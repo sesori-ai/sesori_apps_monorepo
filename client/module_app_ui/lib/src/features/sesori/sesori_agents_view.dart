@@ -12,9 +12,10 @@ import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
 import "sesori_status_view.dart";
 
-/// The open profile's Sesori and its agents: what each one runs on, what it
-/// is doing, its label and when its next duty fires, then the agents Sesori
-/// retired. Read-only; Sesori manages agents in the chat.
+/// The open profile's Sesori with its own work list, and its agents: what
+/// each one runs on, what it is doing, its label and when its next duty
+/// fires, then the agents Sesori retired. Read-only; Sesori manages agents in
+/// the chat.
 class const SesoriAgentsView({
   super.key,
   required final AgentsCubit Function() createCubit,
@@ -22,11 +23,18 @@ class const SesoriAgentsView({
 
   /// Goes back to Sesori's chat.
   required final VoidCallback onOpenSesori,
+
+  /// Opens Sesori's own work list.
+  required final VoidCallback onOpenSesoriWork,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => createCubit(),
-    child: SesoriAgentsPage(onOpenAgent: onOpenAgent, onOpenSesori: onOpenSesori),
+    child: SesoriAgentsPage(
+      onOpenAgent: onOpenAgent,
+      onOpenSesori: onOpenSesori,
+      onOpenSesoriWork: onOpenSesoriWork,
+    ),
   );
 }
 
@@ -36,6 +44,7 @@ class const SesoriAgentsPage({
   super.key,
   required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
   required final VoidCallback onOpenSesori,
+  required final VoidCallback onOpenSesoriWork,
 }) extends StatelessWidget {
   /// A pull to refresh that fails while the page shows says so, and why.
   Future<void> _refresh({required BuildContext context}) async {
@@ -85,7 +94,12 @@ class const SesoriAgentsPage({
             sliver: SliverPadding(
               padding: const EdgeInsets.all(PregoSpacing.xl),
               sliver: SliverToBoxAdapter(
-                child: _AgentRows(loaded: state, onOpenAgent: onOpenAgent, onOpenSesori: onOpenSesori),
+                child: _AgentRows(
+                  loaded: state,
+                  onOpenAgent: onOpenAgent,
+                  onOpenSesori: onOpenSesori,
+                  onOpenSesoriWork: onOpenSesoriWork,
+                ),
               ),
             ),
           ),
@@ -99,6 +113,7 @@ class const _AgentRows({
   required final AgentsLoaded loaded,
   required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
   required final VoidCallback onOpenSesori,
+  required final VoidCallback onOpenSesoriWork,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -124,6 +139,16 @@ class const _AgentRows({
               ),
               trailing: const Icon(TablerRegular.chevron_right),
               onTap: onOpenSesori,
+            ),
+            // Sesori's own list, apart from its chat and from the user's
+            // To-dos.
+            PregoGroupedRow(
+              key: const Key("sesori-agents-sesori-work"),
+              icon: TablerRegular.list_check,
+              title: Text(loc.sesoriWorkListTitle),
+              subtitle: Text(loc.sesoriWorkListRowSubtitle),
+              trailing: const Icon(TablerRegular.chevron_right),
+              onTap: onOpenSesoriWork,
             ),
             for (final AgentsRow(:agent, :activity, :nextDueAt) in loaded.agents)
               PregoGroupedRow(

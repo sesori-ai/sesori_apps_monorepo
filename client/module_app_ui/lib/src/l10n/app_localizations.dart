@@ -7354,6 +7354,54 @@ abstract class AppLocalizations {
   /// **'Orchestrator'**
   String get sesoriOrchestrator;
 
+  /// Title of Sesori's own work list, on its row in the agents list and atop its read-only page. Not the user's To-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori\'s work list'**
+  String get sesoriWorkListTitle;
+
+  /// Subtitle of the row in the agents list that opens Sesori's own work list.
+  ///
+  /// In en, this message translates to:
+  /// **'What Sesori is doing and what\'s next'**
+  String get sesoriWorkListRowSubtitle;
+
+  /// Sesori's work list page with no items.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori\'s list is empty.'**
+  String get sesoriWorkListEmpty;
+
+  /// Note under Sesori's read-only work list, telling it apart from the user's To-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'Only Sesori changes this list. Your own To-dos are in the To-dos tab.'**
+  String get sesoriWorkListFooter;
+
+  /// Sesori's work list page when its first load fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load Sesori\'s work list.'**
+  String get sesoriWorkListLoadFailed;
+
+  /// Alert when a pull to refresh of Sesori's work list fails while the last list keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh Sesori\'s work list'**
+  String get sesoriWorkListRefreshFailed;
+
+  /// Sesori's work list page while the profile has no Sesori because its chat restarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori is restarting.'**
+  String get sesoriWorkListRestarting;
+
+  /// Body under sesoriWorkListRestarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Its work list shows once it\'s back.'**
+  String get sesoriWorkListRestartingBody;
+
   /// State of an agent, or of Sesori, that is not working.
   ///
   /// In en, this message translates to:

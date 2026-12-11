@@ -384,7 +384,7 @@ $SesoriOrchestratorSummaryCopyWith<$Res>? get orchestrator {
 /// @nodoc
 mixin _$SesoriOrchestratorSummary {
 
- String get projectId; String get sessionId;
+ String get agentId; String get projectId; String get sessionId;
 /// Create a copy of SesoriOrchestratorSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -398,20 +398,20 @@ $SesoriOrchestratorSummaryCopyWith<SesoriOrchestratorSummary> get copyWith => _$
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriOrchestratorSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriOrchestratorSummary&&(identical(other.projectId, _this.projectId) || other.projectId == _this.projectId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriOrchestratorSummary&&(identical(other.agentId, _this.agentId) || other.agentId == _this.agentId)&&(identical(other.projectId, _this.projectId) || other.projectId == _this.projectId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriOrchestratorSummary;
-  return Object.hash(runtimeType,_this.projectId,_this.sessionId);
+  return Object.hash(runtimeType,_this.agentId,_this.projectId,_this.sessionId);
 }
 
 @override
 String toString() {
   final _this = this as SesoriOrchestratorSummary;
-  return 'SesoriOrchestratorSummary(projectId: ${_this.projectId}, sessionId: ${_this.sessionId})';
+  return 'SesoriOrchestratorSummary(agentId: ${_this.agentId}, projectId: ${_this.projectId}, sessionId: ${_this.sessionId})';
 }
 
 
@@ -422,7 +422,7 @@ abstract mixin class $SesoriOrchestratorSummaryCopyWith<$Res>  {
   factory $SesoriOrchestratorSummaryCopyWith(SesoriOrchestratorSummary value, $Res Function(SesoriOrchestratorSummary) _then) = _$SesoriOrchestratorSummaryCopyWithImpl;
 @useResult
 $Res call({
- String projectId, String sessionId
+ String agentId, String projectId, String sessionId
 });
 
 
@@ -439,9 +439,10 @@ class _$SesoriOrchestratorSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriOrchestratorSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? projectId = null,Object? sessionId = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? agentId = null,Object? projectId = null,Object? sessionId = null,}) {
   return _then(SesoriOrchestratorSummary(
-projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,
   ));
@@ -455,9 +456,10 @@ as String,
 @JsonSerializable()
 
 class _SesoriOrchestratorSummary implements SesoriOrchestratorSummary {
-  const _SesoriOrchestratorSummary({required this.projectId, required this.sessionId});
+  const _SesoriOrchestratorSummary({required this.agentId, required this.projectId, required this.sessionId});
   factory _SesoriOrchestratorSummary.fromJson(Map<String, dynamic> json) => _$SesoriOrchestratorSummaryFromJson(json);
 
+@override final  String agentId;
 @override final  String projectId;
 @override final  String sessionId;
 
@@ -474,18 +476,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriOrchestratorSummary&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriOrchestratorSummary&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,projectId,sessionId);
+    return Object.hash(runtimeType,agentId,projectId,sessionId);
 }
 
 @override
 String toString() {
-    return 'SesoriOrchestratorSummary(projectId: $projectId, sessionId: $sessionId)';
+    return 'SesoriOrchestratorSummary(agentId: $agentId, projectId: $projectId, sessionId: $sessionId)';
 }
 
 
@@ -496,7 +498,7 @@ abstract mixin class _$SesoriOrchestratorSummaryCopyWith<$Res> implements $Sesor
   factory _$SesoriOrchestratorSummaryCopyWith(_SesoriOrchestratorSummary value, $Res Function(_SesoriOrchestratorSummary) _then) = __$SesoriOrchestratorSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String projectId, String sessionId
+ String agentId, String projectId, String sessionId
 });
 
 
@@ -513,9 +515,10 @@ class __$SesoriOrchestratorSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriOrchestratorSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? projectId = null,Object? sessionId = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? projectId = null,Object? sessionId = null,}) {
   return _then(_SesoriOrchestratorSummary(
-projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,
   ));

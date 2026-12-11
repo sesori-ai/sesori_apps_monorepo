@@ -52,10 +52,15 @@ sealed class SesoriProfileSummary with _$SesoriProfileSummary {
   factory fromJson(Map<String, dynamic> json) => _$SesoriProfileSummaryFromJson(json);
 }
 
-/// The orchestrator's session, which the app opens as Sesori's chat.
+/// The orchestrator's session, which the app opens as Sesori's chat, and its
+/// roster id, under which `GET /agents/:id/work` lists its own work.
 @Freezed(fromJson: true, toJson: true)
 sealed class SesoriOrchestratorSummary with _$SesoriOrchestratorSummary {
-  const factory({required String projectId, required String sessionId}) = _SesoriOrchestratorSummary;
+  const factory({
+    required String agentId,
+    required String projectId,
+    required String sessionId,
+  }) = _SesoriOrchestratorSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriOrchestratorSummaryFromJson(json);
 }

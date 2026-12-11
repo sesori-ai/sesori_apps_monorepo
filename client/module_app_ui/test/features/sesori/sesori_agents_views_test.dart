@@ -191,12 +191,14 @@ void main() {
     );
     final opened = <String>[];
     var openedSesori = 0;
+    var openedSesoriWork = 0;
     await tester.pumpWidget(
       _app(
         child: SesoriAgentsView(
           createCubit: () => cubit,
           onOpenAgent: ({required agent}) => opened.add(agent.id),
           onOpenSesori: () => openedSesori++,
+          onOpenSesoriWork: () => openedSesoriWork++,
         ),
       ),
     );
@@ -214,6 +216,18 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-agents-sesori")));
     expect(opened, ["billing"]);
     expect(openedSesori, 1);
+
+    // Sesori's own list has its own row, apart from its chat.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key("sesori-agents-sesori-work")),
+        matching: find.text("Sesori's work list"),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key("sesori-agents-sesori-work")));
+    expect(openedSesori, 1);
+    expect(openedSesoriWork, 1);
   });
 
   testWidgets("Agents lists retired agents under Retired, and each still opens its page", (tester) async {
@@ -232,6 +246,7 @@ void main() {
           createCubit: () => cubit,
           onOpenAgent: ({required agent}) => opened.add(agent.id),
           onOpenSesori: () {},
+          onOpenSesoriWork: () {},
         ),
       ),
     );
@@ -262,6 +277,7 @@ void main() {
           createCubit: () => listCubit,
           onOpenAgent: ({required agent}) {},
           onOpenSesori: () {},
+          onOpenSesoriWork: () {},
         ),
       ),
     );
@@ -710,7 +726,12 @@ void main() {
     when(cubit.refresh).thenAnswer((_) async => false);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentsView(createCubit: () => cubit, onOpenAgent: ({required agent}) {}, onOpenSesori: () {}),
+        child: SesoriAgentsView(
+          createCubit: () => cubit,
+          onOpenAgent: ({required agent}) {},
+          onOpenSesori: () {},
+          onOpenSesoriWork: () {},
+        ),
       ),
     );
     await tester.pumpAndSettle();

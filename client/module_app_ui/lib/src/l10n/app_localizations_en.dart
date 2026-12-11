@@ -4297,6 +4297,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriOrchestrator => 'Orchestrator';
 
   @override
+  String get sesoriWorkListTitle => 'Sesori\'s work list';
+
+  @override
+  String get sesoriWorkListRowSubtitle => 'What Sesori is doing and what\'s next';
+
+  @override
+  String get sesoriWorkListEmpty => 'Sesori\'s list is empty.';
+
+  @override
+  String get sesoriWorkListFooter => 'Only Sesori changes this list. Your own To-dos are in the To-dos tab.';
+
+  @override
+  String get sesoriWorkListLoadFailed => 'Couldn\'t load Sesori\'s work list.';
+
+  @override
+  String get sesoriWorkListRefreshFailed => 'Couldn\'t refresh Sesori\'s work list';
+
+  @override
+  String get sesoriWorkListRestarting => 'Sesori is restarting.';
+
+  @override
+  String get sesoriWorkListRestartingBody => 'Its work list shows once it\'s back.';
+
+  @override
   String get sesoriAgentIdle => 'idle';
 
   @override

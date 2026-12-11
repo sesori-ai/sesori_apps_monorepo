@@ -3,9 +3,9 @@
 ## Capability
 
 The open profile's agents and duties are visible, read-only, from Sesori's home. Agents lists Sesori and each agent
-with its harness, what it is doing and its label. An agent's page shows what it and Sesori said to each other, its
-work, recurring duties and watched pull requests, and its instructions and skills, and offers "Ask Sesori about
-<name>". Calendar is a day-by-day agenda of the next two weeks of duty fires, with script checks listed apart. The user
+with its harness, what it is doing and its label, plus a row for Sesori's own work list. An agent's page shows what
+it and Sesori said to each other, its work, recurring duties and watched pull requests, and its instructions and
+skills, and offers "Ask Sesori about <name>". Calendar is a day-by-day agenda of the next two weeks of duty fires, with script checks listed apart. The user
 changes none of this here: Sesori and its agents manage agents and duties through the bridge's tools (see
 [Sesori MCP for agents](sesori-mcp.md)), and the user asks Sesori in the chat.
 
@@ -26,6 +26,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Each screen loads again on every reconnect (changes made while the app was away are not replayed) and on pull to
   refresh. A failed first load shows a status page with Retry; a later failed refresh keeps the last data and shows an
   error popup, "Your computer didn't answer. Showing what loaded last." Only the newest load's outcome shows.
+- Sesori's work list reads `GET /agents/:id/work` with the orchestrator's roster id, which `GET /sesori` carries as
+  each profile's `orchestrator.agentId`. It loads again when a turn of Sesori ends, and when a new Sesori replaces the
+  profile's orchestrator.
 - Agents loads again when a turn of Sesori or of one of its agents ends, since turns add, pause, resume, retire, merge
   and move agents.
 - An agent page loads again when a turn of that agent or of Sesori ends (Sesori's turns message and change a paused
@@ -40,6 +43,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 
 - The first row is Sesori: its mark, "Orchestrator · <state>", or "restarting" while it has no orchestrator session.
   Tapping it goes back to Sesori's chat.
+- Under it, "Sesori's work list" ("What Sesori is doing and what's next") opens Sesori's own list on its own page
+  (`/sesori/work` on the phone; inside the side panel's Agents tab on desktop).
 - Each agent row, oldest first: initials, name, then harness display name, state and, when it has an enabled scheduled
   duty, "next: <when>" for the earliest one. Script checks never count as a next fire. A label shows as a tag. When the
   calendar cannot be read, agents still list, without next fires.
@@ -75,6 +80,15 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   with "Show all" to expand and "Show less" to collapse again, animated unless motion is reduced. Text up to 4 lines
   tall shows whole, with no toggle.
 - An agent not in the open profile, such as one moved to another profile, shows "This agent is gone." with no Retry.
+
+### Sesori's work list
+
+- Titled "Sesori's work list" and read-only: the agent page's Open, Blocked and Done sections, with the same cards,
+  selectable text and Done fold, and nothing that completes or edits an item. A footer says only Sesori changes it
+  and the user's own To-dos are in the To-dos tab, so it never reads as To-dos. An empty list says "Sesori's list is
+  empty."
+- While the profile has no orchestrator it says "Sesori is restarting." with "Its work list shows once it's back."
+  A failed first load offers Try again.
 
 ### Ask Sesori about an agent
 
@@ -116,7 +130,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Not included | Not included | Not included | Not included |
-| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, Ask Sesori unless restarting, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits), `sesori_collapsible_markdown_test` (instructions and skill collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
+| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, Ask Sesori unless restarting, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions and skill collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item blocked on a To-do the user can't do, a watched PR and skills, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; Ask Sesori lands "About <name>: " after an existing draft and returns to Chat; open a PR row's card and Open on GitHub. On macOS: the agent page in the panel's Agents tab, Ask Sesori focusing the composer, and a chat talk fold opening the page. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; Ask Sesori while Sesori restarts; a duty in a far time zone and across a daylight saving change; a chosen category or project that disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |

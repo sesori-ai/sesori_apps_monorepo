@@ -122,6 +122,12 @@ class const DesktopSesoriScreen({
           agentsService: getIt<SesoriAgentsService>(),
           connectionService: getIt<ConnectionService>(),
         ),
+        createSesoriWorkCubit: () => SesoriWorkCubit(
+          profileService: getIt<SesoriProfileService>(),
+          agentsRepository: getIt<AgentsRepository>(),
+          sseEventTracker: getIt<SseEventTracker>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
       ),
     ),
   );

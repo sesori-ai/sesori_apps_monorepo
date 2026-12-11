@@ -60,6 +60,7 @@ Map<String, dynamic> _$SesoriProfileSummaryToJson(
 
 _SesoriOrchestratorSummary _$SesoriOrchestratorSummaryFromJson(Map json) =>
     _SesoriOrchestratorSummary(
+      agentId: json['agentId'] as String,
       projectId: json['projectId'] as String,
       sessionId: json['sessionId'] as String,
     );
@@ -67,6 +68,7 @@ _SesoriOrchestratorSummary _$SesoriOrchestratorSummaryFromJson(Map json) =>
 Map<String, dynamic> _$SesoriOrchestratorSummaryToJson(
   _SesoriOrchestratorSummary instance,
 ) => <String, dynamic>{
+  'agentId': instance.agentId,
   'projectId': instance.projectId,
   'sessionId': instance.sessionId,
 };

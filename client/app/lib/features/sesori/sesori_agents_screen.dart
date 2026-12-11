@@ -27,6 +27,7 @@ class const SesoriAgentsScreen({super.key}) extends StatelessWidget {
     ),
     onOpenAgent: ({required agent}) => unawaited(openSesoriAgent(context: context, agent: agent)),
     onOpenSesori: () => context.pop<SesoriReturnedToChat>(true),
+    onOpenSesoriWork: () => unawaited(context.pushRoute<void>(const AppRoute.sesoriWork())),
   );
 }
 
@@ -72,6 +73,19 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
       // The page that opened it shows the chat.
       onAskedSesori: () => context.pop<SesoriReturnedToChat>(true),
       openExternalLink: openExternalLink,
+    ),
+  );
+}
+
+/// The open profile's Sesori's own work list, read-only.
+class const SesoriWorkScreen({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => SesoriWorkView(
+    createCubit: () => SesoriWorkCubit(
+      profileService: getIt<SesoriProfileService>(),
+      agentsRepository: getIt<AgentsRepository>(),
+      sseEventTracker: getIt<SseEventTracker>(),
+      connectionService: getIt<ConnectionService>(),
     ),
   );
 }
