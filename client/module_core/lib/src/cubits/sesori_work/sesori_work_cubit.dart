@@ -50,9 +50,14 @@ class SesoriWorkCubit({
   /// Loads the list again, such as after a failed first load. False when the
   /// load failed while a list kept showing, for the page to say so; a failed
   /// first load shows as [SesoriWorkLoadFailed] instead.
-  Future<bool> refresh() {
+  Future<bool> refresh() async {
+    // Without a Sesori the computer's state failed, so that loads again.
+    if (_sesori == null) {
+      await _profileService.refresh();
+      return true;
+    }
     if (state is SesoriWorkLoadFailed) emit(const SesoriWorkState.loading());
-    return _load();
+    return await _load();
   }
 
   void _onComputer(SesoriComputerState computer) {
@@ -62,7 +67,11 @@ class SesoriWorkCubit({
         const SesoriWorkState.loading(),
       ),
       SesoriComputerReady() => (null, const SesoriWorkState.restarting()),
-      _ => (null, const SesoriWorkState.loading()),
+      SesoriComputerPending() => (null, const SesoriWorkState.loading()),
+      // Not set up, outdated or failed: say so, with Try again.
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerNotSetUp() ||
+      SesoriComputerLoadFailed() => (null, const SesoriWorkState.loadFailed()),
     };
     if (sesori != null && sesori.agentId == _sesori?.agentId) return;
     _sesori = sesori;

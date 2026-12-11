@@ -136,4 +136,18 @@ void main() {
     expect(await cubit.refresh(), isFalse);
     expect((cubit.state as SesoriWorkLoaded).openItems, [_open]);
   });
+
+  test("a failed Sesori state lookup shows as failed, and Try again reloads it", () async {
+    computer.add(const SesoriComputerState.loadFailed(bridgeId: "bridge"));
+    when(() => profileService.refresh()).thenAnswer((_) async => computer.add(readyComputer(profile: mainProfile)));
+    final cubit = createCubit();
+    await pumpEventQueue();
+    expect(cubit.state, const SesoriWorkState.loadFailed());
+    verifyNever(() => agentsRepository.loadWork(agentId: "sesori"));
+
+    await cubit.refresh();
+    await pumpEventQueue();
+    verify(() => profileService.refresh()).called(1);
+    expect(cubit.state, SesoriWorkState.loaded(openItems: [_open], blockedItems: [_blocked], doneItems: [_done]));
+  });
 }
