@@ -21,6 +21,7 @@ import "../repositories/session_repository.dart";
 import "learning_service.dart";
 import "outside_session_service.dart";
 import "permission_auto_approval_service.dart";
+import "plugin_lifecycle_service.dart" show HarnessStartBlocker;
 import "project_mutation_service.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
@@ -59,9 +60,6 @@ enum SesoriAgentRefusal() {
   /// The harness cannot serve Sesori's tools, or this bridge does not run it.
   harnessNotEligible,
 
-  /// The harness cannot start a session now.
-  harnessUnavailable,
-
   /// The harness does not offer the model asked for.
   modelNotOffered,
   folderNotAbsolute,
@@ -82,6 +80,12 @@ enum SesoriAgentRefusal() {
 class const SesoriAgentRefusedException({required final SesoriAgentRefusal reason}) implements Exception {
   @override
   String toString() => "SesoriAgentRefusedException: ${reason.name}";
+}
+
+/// The harness asked for cannot start a session now, for [blocker].
+class const SesoriHarnessUnavailableException({required final HarnessStartBlocker blocker}) implements Exception {
+  @override
+  String toString() => "SesoriHarnessUnavailableException: ${blocker.name}";
 }
 
 /// What [SesoriAgentService.brief] tells an orchestrator or agent about
@@ -147,10 +151,16 @@ class SesoriAgentService({
   static const int maxNameLength = 40;
   static const int maxLabelLength = 40;
 
-  /// The harnesses an agent can run on, as `GET /sesori` lists them.
-  Future<List<SesoriEligibleHarness>> listHarnesses({required SesoriToolCaller caller}) async {
+  /// The harnesses an agent can run on, as `GET /sesori` lists them, each
+  /// with why it cannot start a session now, or null when it can.
+  Future<List<({SesoriEligibleHarness harness, HarnessStartBlocker? blocker})>> listHarnesses({
+    required SesoriToolCaller caller,
+  }) async {
     await _orchestrator(caller: caller);
-    return _setup.eligibleHarnesses();
+    return [
+      for (final harness in _setup.eligibleHarnesses())
+        (harness: harness, blocker: _setup.harnessStartBlocker(pluginId: harness.pluginId)),
+    ];
   }
 
   /// Starts a new agent in the caller's profile: its session on [pluginId] in
@@ -753,7 +763,9 @@ class SesoriAgentService({
   Future<void> _requireHarness({required String pluginId}) async {
     final harness = _setup.eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
     if (harness == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
-    if (!harness.available) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessUnavailable);
+    if (_setup.harnessStartBlocker(pluginId: pluginId) case final blocker?) {
+      throw SesoriHarnessUnavailableException(blocker: blocker);
+    }
     // A dormant harness declares tool support before it knows its own
     // version, so start it and ask again before anything is stored.
     await _sessions.ensurePluginRoutable(pluginId: pluginId, operation: SessionOperation.createSession);

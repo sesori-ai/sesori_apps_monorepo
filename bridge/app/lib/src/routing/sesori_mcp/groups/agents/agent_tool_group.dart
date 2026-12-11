@@ -5,6 +5,7 @@ import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
 import "../../../../services/outside_session_service.dart";
+import "../../../../services/plugin_lifecycle_service.dart" show HarnessStartBlocker;
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "agent_tool.dart";
@@ -57,6 +58,10 @@ class AgentToolGroup({
       );
     } on SesoriAgentRefusedException catch (error) {
       return SesoriToolFailure(text: _refusal(reason: error.reason));
+    } on SesoriHarnessUnavailableException catch (error) {
+      return SesoriToolFailure(
+        text: "That harness cannot start a session now: ${_blockerText(blocker: error.blocker)}.",
+      );
     } on OutsideSessionRefusedException catch (error) {
       return SesoriToolFailure(text: _outsideSessionRefusal(reason: error.reason));
     }
@@ -74,8 +79,12 @@ class AgentToolGroup({
         final harnesses = await _agents.listHarnesses(caller: caller);
         if (harnesses.isEmpty) return "No harness on this computer can run an agent.";
         return [
-          for (final harness in harnesses)
-            "- ${harness.name} (harness: ${harness.pluginId})${harness.available ? "" : ", cannot start now"}",
+          for (final (:harness, :blocker) in harnesses)
+            switch (blocker) {
+              null => "- ${harness.name} (harness: ${harness.pluginId})",
+              final blocker =>
+                "- ${harness.name} (harness: ${harness.pluginId}), cannot start now: ${_blockerText(blocker: blocker)}",
+            },
         ].join("\n");
       case AgentTool.createAgent:
         final args = _arguments.parse(json: arguments, fromJson: CreateAgentArguments.fromJson);
@@ -247,7 +256,6 @@ class AgentToolGroup({
       SesoriAgentRefusal.blankRole => "role is empty.",
       SesoriAgentRefusal.roleTooLong => "role is longer than ${LearningRepository.maxInstructionsBytes} bytes.",
       SesoriAgentRefusal.harnessNotEligible => "That harness cannot run an agent. Pick one from list_harnesses.",
-      SesoriAgentRefusal.harnessUnavailable => "That harness cannot start a session now.",
       SesoriAgentRefusal.modelNotOffered => "That harness does not offer that model. Leave model out for its default.",
       SesoriAgentRefusal.folderNotAbsolute => "folder must be an absolute path.",
       SesoriAgentRefusal.folderNotFound => "folder does not exist.",
@@ -256,6 +264,24 @@ class AgentToolGroup({
       SesoriAgentRefusal.notPaused => "That agent is not paused.",
       SesoriAgentRefusal.sameAgent => "An agent cannot be merged into itself.",
       SesoriAgentRefusal.targetPaused => "The agent to merge into is paused; resume it with resume_agent first.",
+    };
+  }
+
+  /// Why a harness cannot start now, and what gets it going, for Sesori to
+  /// pass on to the user.
+  String _blockerText({required HarnessStartBlocker blocker}) {
+    const settings = "in the Sesori app under Settings > Harnesses";
+    return switch (blocker) {
+      HarnessStartBlocker.installing => "it is still installing; try again once it finishes",
+      HarnessStartBlocker.notInstalled => "it is not installed; the user can install it $settings",
+      HarnessStartBlocker.outdated => "its installed version is too old; the user can update it $settings",
+      HarnessStartBlocker.signInRequired => "it needs sign-in; the user can sign in $settings",
+      HarnessStartBlocker.unusable =>
+        "it is installed but cannot be used on this computer; the user can check it $settings",
+      HarnessStartBlocker.failed => "it failed to start; the user can restart it $settings",
+      HarnessStartBlocker.stopping => "it is stopping or restarting; try again shortly",
+      HarnessStartBlocker.turnedOff => "it is turned off; the user can turn it on $settings",
+      HarnessStartBlocker.setupUnknown => "its setup could not be checked; the user can check it $settings",
     };
   }
 }

@@ -409,4 +409,7 @@ class SesoriSetupService({
           available: _plugins.canStartSessions(pluginId: metadata.id),
         ),
   ];
+
+  /// Why [pluginId]'s harness cannot start a session now, or null when it can.
+  HarnessStartBlocker? harnessStartBlocker({required String pluginId}) => _plugins.startBlocker(pluginId: pluginId);
 }

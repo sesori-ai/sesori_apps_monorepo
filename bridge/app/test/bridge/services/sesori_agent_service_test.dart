@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/sesori_playbook.dart";
+import "package:sesori_bridge/src/runtime/plugin_runtime.dart" show PluginRuntimeBlocked, PluginRuntimeFailed;
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
@@ -46,7 +47,8 @@ import "package:sesori_bridge/src/services/session_send_rejected_exception.dart"
 import "package:sesori_bridge/src/services/session_send_service.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSessionRelease;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show PluginSessionRelease, PluginSetupAuthenticationRequired, PluginSetupReady, PluginSetupRuntimeMissing;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -414,6 +416,44 @@ void main() {
     gate.complete();
 
     expect((await created).text, "That harness cannot run an agent. Pick one from list_harnesses.");
+    expect(creation.created, isEmpty);
+  });
+
+  test("list_harnesses and create_agent say why a harness cannot start now", () async {
+    const settings = "in the Sesori app under Settings > Harnesses";
+    for (final (state, setup, reason) in [
+      (
+        const PluginRuntimeBlocked(),
+        const PluginSetupAuthenticationRequired(actionHint: null),
+        "it needs sign-in; the user can sign in $settings",
+      ),
+      (
+        const PluginRuntimeBlocked(),
+        const PluginSetupRuntimeMissing(actionHint: null),
+        "it is not installed; the user can install it $settings",
+      ),
+      (
+        const PluginRuntimeFailed(userFacingReason: null),
+        const PluginSetupReady(),
+        "it failed to start; the user can restart it $settings",
+      ),
+    ]) {
+      runtime.emitRuntimeState(pluginId: "fake", state: state, setup: setup);
+      await pumpEventQueue();
+
+      expect(
+        await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"),
+        "- fake (harness: fake), cannot start now: $reason",
+      );
+      expect(
+        await refused(
+          tool: "create_agent",
+          sessionId: "orchestrator-a",
+          arguments: {"name": "SEO", "role": "Rank.", "harness": "fake"},
+        ),
+        "That harness cannot start a session now: $reason.",
+      );
+    }
     expect(creation.created, isEmpty);
   });
 

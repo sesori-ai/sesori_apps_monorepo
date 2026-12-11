@@ -57,6 +57,7 @@ class TestPluginRuntime({
   final Set<String> _eligiblePluginIds = Set<String>.unmodifiable(eligiblePluginIds ?? plugins.keys);
   final Map<String, PluginRuntimeState> _states = {};
   final Map<String, PluginRuntimeTransition> _transitions = {};
+  final Map<String, PluginSetupStatus> _setups = {};
   final StreamController<List<PluginRuntimeSnapshot>> _snapshotChanges = StreamController.broadcast(sync: true);
   final StreamController<SourcedPluginRuntimeEvent> _runtimeEvents = StreamController.broadcast(sync: true);
 
@@ -204,9 +205,11 @@ class TestPluginRuntime({
     required String pluginId,
     required PluginRuntimeState state,
     PluginRuntimeTransition transition = PluginRuntimeTransition.none,
+    PluginSetupStatus setup = const PluginSetupReady(),
   }) {
     if (!_plugins.containsKey(pluginId)) throw ArgumentError.value(pluginId, "pluginId", "is not registered");
     _states[pluginId] = state;
+    _setups[pluginId] = setup;
     _transitions[pluginId] = transition;
     _snapshotChanges.add(snapshot);
   }
@@ -431,7 +434,7 @@ class TestPluginRuntime({
       projectOwnership: plugin is NativeProjectsPluginApi
           ? PluginProjectOwnership.native
           : PluginProjectOwnership.bridgeDerived,
-      setup: const PluginSetupReady(),
+      setup: _setups[plugin.id] ?? const PluginSetupReady(),
       setupSource: PluginSetupSource.inspection,
       accessGate: PluginRuntimeAccessGate.enabled,
       startAllowed: true,
