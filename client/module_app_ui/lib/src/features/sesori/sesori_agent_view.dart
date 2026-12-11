@@ -518,8 +518,9 @@ class const _SkillRows({
             showPregoBottomSheet<void>(
               context: context,
               title: skill.name,
-              builder: (sheetContext) =>
-                  SesoriCollapsibleMarkdown(data: skill.text, fadeColor: sheetContext.prego.colors.bgSecondary),
+              // Tapping the skill already asked to see it, so the sheet shows
+              // it whole rather than behind another "Show all" fold.
+              builder: (_) => SesoriAgentMarkdown(data: skill.text),
             ),
           ),
         ),
