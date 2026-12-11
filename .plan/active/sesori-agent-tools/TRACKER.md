@@ -5,4 +5,4 @@ retirement.
 
 | Step | Title | Status |
 |------|-------|--------|
-| 1 | ⚙️ Sesori can retire an agent (raises the plan) | in progress |
+| 1 | ⚙️ Sesori can retire an agent (raises the plan) | in review: #3166 |
