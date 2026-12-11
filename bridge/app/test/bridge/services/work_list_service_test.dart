@@ -80,7 +80,6 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
-      block: null,
     );
     await pumpEventQueue();
     return added.item.id;
@@ -461,7 +460,6 @@ void main() {
         caller: caller,
         agentId: null,
         draft: WorkItemDraft(name: "Done $index", summary: null, details: null, subtasks: const []),
-        block: null,
       );
       await service.completeItem(caller: caller, agentId: null, itemId: added.item.id, note: null);
     }
@@ -469,7 +467,6 @@ void main() {
       caller: caller,
       agentId: null,
       draft: const WorkItemDraft(name: "Open", summary: null, details: null, subtasks: []),
-      block: null,
     );
 
     final items = await workOf(agentId: seo.id);
@@ -525,7 +522,6 @@ void main() {
         caller: SesoriToolCaller(sessionId: sessionId),
         agentId: null,
         draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
-        block: null,
       );
       return added.item.id;
     }

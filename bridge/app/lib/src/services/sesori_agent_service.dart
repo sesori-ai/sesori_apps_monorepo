@@ -599,31 +599,7 @@ class SesoriAgentService({
         },
       );
       final retirement = await _retire(agent: source, dutiesToAgentId: target.id);
-      final refused = <WorkItem>[];
-      for (final item in retirement.openWork) {
-        try {
-          await _work.addItem(
-            caller: caller,
-            agentId: target.id,
-            draft: WorkItemDraft(
-              name: item.name,
-              summary: item.summary,
-              details: item.details,
-              subtasks: [
-                for (final subtask in item.subtasks)
-                  if (subtask.completedAt == null) subtask.text,
-              ],
-            ),
-            block: switch (item.state) {
-              WorkItemBlocked(:final block) => block,
-              WorkItemOpen() || WorkItemCompleted() => null,
-            },
-          );
-        } on WorkListRefusedException catch (error) {
-          Log.w("Could not carry item ${item.id} of agent ${source.id} into ${target.id}: ${error.reason.name}");
-          refused.add(item);
-        }
-      }
+      final refused = await _work.carryOver(from: source, into: target, items: retirement.openWork);
       notice = _mergedNotice(retirement: retirement, target: target, refused: refused);
     } on _MergeOutdatedException catch (error) {
       Log.w("Did not finish merging agent ${source.id} into ${target.id}: ${error.reason}");

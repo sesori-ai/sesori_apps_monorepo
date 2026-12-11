@@ -565,7 +565,6 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
-      block: null,
     );
     await pumpEventQueue();
     // Only the opening notice reached it.
@@ -643,7 +642,6 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Ship the fix", summary: "Small", details: null, subtasks: ["One", "Two"]),
-      block: null,
     );
     final item = (await work.openItemsOf(member: seo)).single;
     await work.completeSubtask(
@@ -699,7 +697,6 @@ void main() {
       caller: sesori,
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: []),
-      block: null,
     );
     final blocked = await work.blockItem(
       caller: sesori,
@@ -719,6 +716,44 @@ void main() {
     final carried = (await work.openItemsOf(member: docs)).single;
     expect(carried.name, "Publish the post");
     expect(carried.state, blocked.item.state);
+  });
+
+  test("merge_agent points waits on a carried item at its copy", () async {
+    const sesori = SesoriToolCaller(sessionId: "orchestrator-a");
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final ops = await createAgent(name: "Ops");
+    Future<WorkItem> add({required SesoriAgent owner, required String name}) async => (await work.addItem(
+      caller: sesori,
+      agentId: owner.id,
+      draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+    )).item;
+    final draft = await add(owner: seo, name: "Draft the post");
+    final publish = await add(owner: seo, name: "Publish the post");
+    final announce = await add(owner: ops, name: "Announce the post");
+    for (final (owner, item) in [(seo, publish), (ops, announce)]) {
+      await work.blockItem(
+        caller: sesori,
+        agentId: owner.id,
+        itemId: item.id,
+        reason: "After the draft",
+        waitingOn: [WorkLinkRequestWorkItem(agentId: seo.id, itemId: draft.id)],
+      );
+    }
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+    );
+    await pumpEventQueue();
+    Future<WorkItem> copy({required String name}) async =>
+        (await work.openItemsOf(member: docs)).firstWhere((item) => item.name == name);
+    final draftCopy = await copy(name: "Draft the post");
+    await work.completeItem(caller: sesori, agentId: docs.id, itemId: draftCopy.id, note: null);
+
+    expect((await copy(name: "Publish the post")).state, const WorkItemState.open());
+    expect((await work.openItemsOf(member: ops)).single.state, const WorkItemState.open());
   });
 
   test("a failed merge changes nothing and tells Sesori why", () async {
@@ -894,7 +929,6 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
-      block: null,
     );
     final item = (await work.openItemsOf(member: seo)).single;
 
@@ -971,7 +1005,6 @@ void main() {
       caller: sesori,
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: ["Test", "Merge"]),
-      block: null,
     );
     await work.completeSubtask(
       caller: sesori,
@@ -983,20 +1016,17 @@ void main() {
       caller: sesori,
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Audit links", summary: null, details: null, subtasks: []),
-      block: null,
     );
     final done = await work.addItem(
       caller: sesori,
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Old step", summary: null, details: null, subtasks: []),
-      block: null,
     );
     await work.completeItem(caller: sesori, agentId: seo.id, itemId: done.item.id, note: null);
     await work.addItem(
       caller: sesori,
       agentId: null,
       draft: const WorkItemDraft(name: "Plan the week", summary: null, details: null, subtasks: []),
-      block: null,
     );
 
     expect(

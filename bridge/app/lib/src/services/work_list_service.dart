@@ -132,28 +132,106 @@ class WorkListService({
     return (owner: target.owner, item: await _item(owner: target.owner, itemId: itemId));
   }
 
-  /// Adds [draft] to the list, blocked by [block] when given, such as an
-  /// item a merge carries over with its waits.
   Future<({SesoriAgent owner, WorkItem item})> addItem({
     required SesoriToolCaller caller,
     required String? agentId,
     required WorkItemDraft draft,
-    required WorkBlock? block,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
     final item = await _edit(
       target: target,
       edit: () async {
-        final added = await add(owner: target.owner, draft: draft);
-        if (block == null) return (item: added, change: "added “${added.name}”");
-        final item = await _save(
-          owner: target.owner,
-          item: added.copyWith(state: WorkItemState.blocked(block: block)),
-        );
-        return (item: item, change: "added “${item.name}”, blocked: ${block.reason}");
+        final item = await add(owner: target.owner, draft: draft);
+        return (item: item, change: "added “${item.name}”");
       },
     );
     return (owner: target.owner, item: item);
+  }
+
+  /// Copies [items] of the merged agent [from] onto [into]'s list, blocked
+  /// items with their waits, and points every wait on one of them, the
+  /// copies' own included, at its copy, all in one transaction. Returns the
+  /// items refused, such as one whose text no longer fits.
+  Future<List<WorkItem>> carryOver({
+    required SesoriAgent from,
+    required SesoriAgent into,
+    required List<WorkItem> items,
+  }) async {
+    final refused = <WorkItem>[];
+    final told = await _work.transaction(
+      action: () async {
+        final copies = <String, WorkItem>{};
+        for (final item in items) {
+          try {
+            final draft = WorkItemDraft(
+              name: item.name,
+              summary: item.summary,
+              details: item.details,
+              subtasks: [
+                for (final subtask in item.subtasks)
+                  if (subtask.completedAt == null) subtask.text,
+              ],
+            );
+            copies[item.id] = await add(owner: into, draft: draft);
+          } on WorkListRefusedException catch (error) {
+            Log.w("Could not carry item ${item.id} of agent ${from.id} into ${into.id}: ${error.reason.name}");
+            refused.add(item);
+          }
+        }
+        WorkLink moved(WorkLink link) => switch (link) {
+          WorkLinkWorkItem(:final agentId, :final itemId, :final itemName, :final resolution) when agentId == from.id =>
+            switch (copies[itemId]) {
+              WorkItem(:final id) => WorkLinkWorkItem(
+                agentId: into.id,
+                itemId: id,
+                itemName: itemName,
+                resolution: resolution,
+              ),
+              null => link,
+            },
+          _ => link,
+        };
+        WorkBlock movedBlock(WorkBlock block) => switch (block.until) {
+          WorkUnblockLinks(:final links) => block.copyWith(until: WorkUnblock.links(links: links.map(moved).toList())),
+          _ => block,
+        };
+        for (final item in items) {
+          final copy = copies[item.id];
+          if (copy == null) continue;
+          var text = "added “${copy.name}”";
+          if (item.state case WorkItemBlocked(:final block)) {
+            final kept = movedBlock(block);
+            await _save(
+              owner: into,
+              item: copy.copyWith(state: WorkItemState.blocked(block: kept)),
+            );
+            text = "$text, blocked: ${kept.reason}";
+          }
+          await _work.addChange(
+            sessionId: into.sessionId,
+            itemId: copy.id,
+            itemName: copy.name,
+            text: text,
+            now: _now(),
+          );
+        }
+        // Every other wait on a carried item, across profiles as resolving
+        // matches; the copies already point at each other.
+        for (final blocked in await _work.blockedItems()) {
+          if (blocked.item.state case WorkItemBlocked(:final block)) {
+            final kept = movedBlock(block);
+            if (kept == block) continue;
+            await _work.put(
+              sessionId: blocked.sessionId,
+              item: blocked.item.copyWith(state: WorkItemState.blocked(block: kept)),
+            );
+          }
+        }
+        return copies.isNotEmpty;
+      },
+    );
+    if (told) unawaited(_deliver(agent: into));
+    return refused;
   }
 
   /// Adds [draft] to [owner]'s list without telling anyone, as a duty that
