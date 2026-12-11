@@ -60,6 +60,33 @@ sealed class SesoriOrchestratorSummary with _$SesoriOrchestratorSummary {
   factory fromJson(Map<String, dynamic> json) => _$SesoriOrchestratorSummaryFromJson(json);
 }
 
+/// Why a harness cannot start a Sesori session now.
+enum SesoriHarnessUnavailableReason() {
+  /// Its runtime is being installed or updated.
+  installing,
+  notInstalled,
+
+  /// The installed runtime is too old.
+  outdated,
+  signInRequired,
+
+  /// The runtime is present but unsupported or otherwise unusable.
+  unusable,
+  failed,
+
+  /// It is stopping for a restart or an idle stop.
+  stopping,
+
+  /// It is turned off, or being turned off.
+  turnedOff,
+
+  /// Its setup could not be determined.
+  setupUnknown,
+
+  /// A reason this app does not know yet.
+  unknown,
+}
+
 @Freezed(fromJson: true, toJson: true)
 sealed class SesoriEligibleHarness with _$SesoriEligibleHarness {
   const factory({
@@ -70,6 +97,12 @@ sealed class SesoriEligibleHarness with _$SesoriEligibleHarness {
 
     /// Whether Sesori can start on it now: it is enabled and set up.
     required bool available,
+
+    /// Why Sesori cannot start on it now; null while it is [available].
+    // COMPATIBILITY 2026-12-11: older bridges omit it, so an unavailable
+    // harness from one has none either.
+    @JsonKey(unknownEnumValue: SesoriHarnessUnavailableReason.unknown)
+    required SesoriHarnessUnavailableReason? unavailableReason,
   }) = _SesoriEligibleHarness;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriEligibleHarnessFromJson(json);

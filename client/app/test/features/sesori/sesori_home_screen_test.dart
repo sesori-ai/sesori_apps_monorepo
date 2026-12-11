@@ -169,6 +169,7 @@ void main() {
           ),
         ),
         GoRoute(path: AppRouteDef.settings.path, builder: (_, _) => const Text("settings-route")),
+        GoRoute(path: AppRouteDef.settingsHarnesses.path, builder: (_, _) => const Text("harnesses-route")),
       ],
     );
     addTearDown(router.dispose);
@@ -505,5 +506,30 @@ void main() {
     pullRequestStates.add(const SesoriPullRequestsState.loaded(pullRequests: []));
     await tester.pumpAndSettle();
     expect(find.text("the chat").hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("the first run says a harness needs sign-in, and Sign in opens harness settings", (tester) async {
+    when(home.refresh).thenAnswer((_) async {});
+    await tester.pumpWidget(app);
+    homeStates.add(
+      const SesoriHomeState.firstRun(
+        eligibleHarnesses: [
+          SesoriEligibleHarness(
+            pluginId: "codex",
+            name: "Codex",
+            available: false,
+            unavailableReason: SesoriHarnessUnavailableReason.signInRequired,
+          ),
+        ],
+        setup: SesoriFirstRunSetup.idle(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Needs sign-in"), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-first-run-how-codex")));
+    await tester.pumpAndSettle();
+
+    expect(find.text("harnesses-route"), findsOneWidget);
   });
 }

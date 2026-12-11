@@ -211,9 +211,6 @@ class PluginLifecycleService({
   /// presentation order. A disabled harness is not offered anywhere.
   List<PluginMetadata> get metadataSnapshot => _orderedMetadata();
 
-  /// Whether [pluginId]'s harness can start a session now.
-  bool canStartSessions({required String pluginId}) => startBlocker(pluginId: pluginId) == null;
-
   /// Why [pluginId]'s harness cannot start a session now, or null when it
   /// can, read from the state the bridge already tracks.
   HarnessStartBlocker? startBlocker({required String pluginId}) {

@@ -11,7 +11,7 @@ class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
 
-const _harness = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true);
+const _harness = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null);
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",

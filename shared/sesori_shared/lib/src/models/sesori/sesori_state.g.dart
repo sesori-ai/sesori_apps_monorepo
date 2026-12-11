@@ -76,6 +76,11 @@ _SesoriEligibleHarness _$SesoriEligibleHarnessFromJson(Map json) =>
       pluginId: json['pluginId'] as String,
       name: json['name'] as String,
       available: json['available'] as bool,
+      unavailableReason: $enumDecodeNullable(
+        _$SesoriHarnessUnavailableReasonEnumMap,
+        json['unavailableReason'],
+        unknownValue: SesoriHarnessUnavailableReason.unknown,
+      ),
     );
 
 Map<String, dynamic> _$SesoriEligibleHarnessToJson(
@@ -84,4 +89,19 @@ Map<String, dynamic> _$SesoriEligibleHarnessToJson(
   'pluginId': instance.pluginId,
   'name': instance.name,
   'available': instance.available,
+  'unavailableReason':
+      ?_$SesoriHarnessUnavailableReasonEnumMap[instance.unavailableReason],
+};
+
+const _$SesoriHarnessUnavailableReasonEnumMap = {
+  SesoriHarnessUnavailableReason.installing: 'installing',
+  SesoriHarnessUnavailableReason.notInstalled: 'notInstalled',
+  SesoriHarnessUnavailableReason.outdated: 'outdated',
+  SesoriHarnessUnavailableReason.signInRequired: 'signInRequired',
+  SesoriHarnessUnavailableReason.unusable: 'unusable',
+  SesoriHarnessUnavailableReason.failed: 'failed',
+  SesoriHarnessUnavailableReason.stopping: 'stopping',
+  SesoriHarnessUnavailableReason.turnedOff: 'turnedOff',
+  SesoriHarnessUnavailableReason.setupUnknown: 'setupUnknown',
+  SesoriHarnessUnavailableReason.unknown: 'unknown',
 };

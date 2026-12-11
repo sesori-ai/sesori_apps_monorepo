@@ -26,7 +26,12 @@ class _MemoryPersister() extends Fake implements PersisterRepository {
   }
 }
 
-const _harness = SesoriEligibleHarness(pluginId: "claude-code", name: "Claude Code", available: true);
+const _harness = SesoriEligibleHarness(
+  pluginId: "claude-code",
+  name: "Claude Code",
+  available: true,
+  unavailableReason: null,
+);
 
 SesoriProfileSummary _profile({required String id}) => SesoriProfileSummary(
   id: id,

@@ -23,7 +23,7 @@ class _MemoryPersister() extends Fake implements PersisterRepository {
       values[key.storageKey] = value;
 }
 
-const _codex = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true);
+const _codex = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null);
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",

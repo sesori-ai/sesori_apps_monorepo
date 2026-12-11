@@ -403,12 +403,29 @@ class SesoriSetupService({
   List<SesoriEligibleHarness> eligibleHarnesses() => [
     for (final metadata in _plugins.metadataSnapshot)
       if (_sessions.sesoriToolsSupported(pluginId: metadata.id))
-        SesoriEligibleHarness(
-          pluginId: metadata.id,
-          name: metadata.displayName,
-          available: _plugins.canStartSessions(pluginId: metadata.id),
-        ),
+        _eligibleHarness(pluginId: metadata.id, name: metadata.displayName),
   ];
+
+  SesoriEligibleHarness _eligibleHarness({required String pluginId, required String name}) {
+    final blocker = _plugins.startBlocker(pluginId: pluginId);
+    return SesoriEligibleHarness(
+      pluginId: pluginId,
+      name: name,
+      available: blocker == null,
+      unavailableReason: switch (blocker) {
+        null => null,
+        HarnessStartBlocker.installing => SesoriHarnessUnavailableReason.installing,
+        HarnessStartBlocker.notInstalled => SesoriHarnessUnavailableReason.notInstalled,
+        HarnessStartBlocker.outdated => SesoriHarnessUnavailableReason.outdated,
+        HarnessStartBlocker.signInRequired => SesoriHarnessUnavailableReason.signInRequired,
+        HarnessStartBlocker.unusable => SesoriHarnessUnavailableReason.unusable,
+        HarnessStartBlocker.failed => SesoriHarnessUnavailableReason.failed,
+        HarnessStartBlocker.stopping => SesoriHarnessUnavailableReason.stopping,
+        HarnessStartBlocker.turnedOff => SesoriHarnessUnavailableReason.turnedOff,
+        HarnessStartBlocker.setupUnknown => SesoriHarnessUnavailableReason.setupUnknown,
+      },
+    );
+  }
 
   /// Why [pluginId]'s harness cannot start a session now, or null when it can.
   HarnessStartBlocker? harnessStartBlocker({required String pluginId}) => _plugins.startBlocker(pluginId: pluginId);
