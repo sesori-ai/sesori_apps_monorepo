@@ -6,6 +6,7 @@ import "../../../../repositories/models/work_item.dart";
 import "../../../../services/work_link_text_builder.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/work_tool_arguments.dart";
+import "work_list_refusal_text.dart";
 import "work_tool.dart";
 
 /// The work lists of Sesori's orchestrators and agents: each keeps its own,
@@ -24,6 +25,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
   );
 
   static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
+  static const WorkListRefusalText _refusals = WorkListRefusalText();
 
   @override
   SesoriToolGroupId get id => SesoriToolGroupIds.work;
@@ -64,7 +66,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
         text: await _call(tool: tool, caller: caller, arguments: arguments),
       );
     } on WorkListRefusedException catch (error) {
-      return SesoriToolFailure(text: _refusal(reason: error.reason));
+      return SesoriToolFailure(text: _refusals.text(reason: error.reason));
     }
   }
 
@@ -282,51 +284,5 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
             "- [${subtask.completedAt == null ? " " : "x"}] ${subtask.text} (id: ${subtask.id})",
         ].join("\n"),
     ].join("\n\n");
-  }
-
-  String _refusal({required WorkListRefusal reason}) {
-    return switch (reason) {
-      WorkListRefusal.notSesori => "Only Sesori and its agents use these tools.",
-      WorkListRefusal.orchestratorOnly => "Only Sesori, the orchestrator, can use another member's work list.",
-      WorkListRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
-      WorkListRefusal.unknownItem => "That work list has no item of that id. Find ids with list_work.",
-      WorkListRefusal.unknownSubtask => "That item has no subtask of that id. Find ids with get_work_item.",
-      WorkListRefusal.nameTooLong => "name is longer than ${WorkListService.maxNameLength} characters.",
-      WorkListRefusal.summaryTooLong => "summary is longer than ${WorkListService.maxSummaryLength} characters.",
-      WorkListRefusal.detailsTooLong => "details is longer than ${WorkListService.maxDetailsLength} characters.",
-      WorkListRefusal.noteTooLong => "note is longer than ${WorkListService.maxNoteLength} characters.",
-      WorkListRefusal.subtaskTooLong => "A subtask is longer than ${WorkListService.maxSubtaskLength} characters.",
-      WorkListRefusal.reasonTooLong => "reason is longer than ${WorkListService.maxReasonLength} characters.",
-      WorkListRefusal.noticeMarker =>
-        "A name, subtask, reason or unblock note cannot contain [SESORI NOTICE], [FOR THE AGENT] or "
-            "[END SESORI NOTICE]; reword it without them.",
-      WorkListRefusal.itemCompleted => "That item is completed; only an open or blocked item can be blocked.",
-      WorkListRefusal.notBlocked => "That item is not blocked.",
-      WorkListRefusal.unknownLinkedItem =>
-        "waiting_on names a work item your profile does not have. Find ids with list_work.",
-      WorkListRefusal.linkedItemCompleted =>
-        "waiting_on names a work item that is already completed, so there is nothing to wait for; go ahead.",
-      WorkListRefusal.timeNotInFuture => "waiting_on names a time that already passed.",
-      WorkListRefusal.unknownLinkedTodo => "waiting_on names a To-do your profile does not have.",
-      WorkListRefusal.unknownLinkedPage => "waiting_on names a question page your profile does not have.",
-      WorkListRefusal.linkNotForAgent =>
-        "An agent's item can wait only on a To-do or question page filed for that agent (for_agent). Sesori relays "
-            "the answers to anything else, so block the item on Sesori instead: leave waiting_on out.",
-      WorkListRefusal.linkedTodoDone =>
-        "waiting_on names a To-do the user already did, so there is nothing to wait for; go ahead.",
-      WorkListRefusal.linkedTodoCantDo =>
-        "waiting_on names a To-do the user already rejected as can't do; it will not be done, so decide what "
-            "happens instead.",
-      WorkListRefusal.linkedTodoWithdrawn =>
-        "waiting_on names a withdrawn To-do; link the To-do that replaced it, if any.",
-      WorkListRefusal.linkedPageAnswered =>
-        "waiting_on names a question page the user already answered, so there is nothing to wait for; act on "
-            "its answers.",
-      WorkListRefusal.linkedPageRejected =>
-        "waiting_on names a question page the user already rejected; act on none of its questions and decide "
-            "what happens instead.",
-      WorkListRefusal.linkedPageWithdrawn =>
-        "waiting_on names a withdrawn question page; link the page that replaced it, if any.",
-    };
   }
 }

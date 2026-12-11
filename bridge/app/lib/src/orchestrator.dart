@@ -1141,6 +1141,7 @@ class Orchestrator({
       agents: _sesoriAgents,
       messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
       notices: sessionNoticeService,
+      work: workListService,
     );
     final dutyService = DutyService(
       agents: _sesoriAgents,

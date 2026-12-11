@@ -50,7 +50,8 @@ enum WorkTool({
     description:
         "Add an item to your work list, or to one of your agents' lists (Sesori only; the agent is told). The work "
         "list is your own record of what you are doing and what is next; it is not the user's To-dos. When an item "
-        "has to wait, block it with block_work_item instead of writing ON HOLD, PAUSED or blocked into its name.",
+        "has to wait, block it with block_work_item instead of writing ON HOLD, PAUSED or blocked into its name. To "
+        "hand an agent new work, use message_agent with work_item instead, so the item and the message go together.",
     inputSchema: {
       "type": "object",
       "properties": {

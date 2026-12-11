@@ -46,7 +46,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_outside_sessions` | Orchestrator: the newest active root sessions on this computer that are no profile's orchestrator or agent (terminal, IDE and 1.x app sessions, any harness), with session id, harness, folder, title, last activity and running or idle. Optional `harness`, `folder` (absolute), `limit` (default 20, 1–50) and `rescan`. |
 | `create_agent_from_session` | Orchestrator: hands one of those sessions to a new agent by `session_id`, `name`, `role` and optional `label`; the session itself becomes the agent's conversation. |
 | `pause_self` | Agent: pauses itself with a `reason` until the orchestrator resumes it. |
-| `message_agent` | Orchestrator: sends one of its profile's agents a message by `agent_id` and `text`. |
+| `message_agent` | Orchestrator: sends one of its profile's agents a message by `agent_id` and `text`, and with optional `work_item` (`name`, `summary`, `details`, `subtasks`) hands work over: the item lands on the agent's list in the same call and the result names its id. |
 | `message_sesori` | Agent: sends the orchestrator a message with `text`. |
 | `list_work` | Orchestrator or agent: the open items on its own work list, or (orchestrator) on an agent's by `agent_id`, with ids, summaries and subtask progress; `include_completed` adds the completed ones. |
 | `get_work_item` | One work item in full: its block (reason, since when, and each wait with its outcome so far) or completion and note, summary, details and subtasks with ids. |
@@ -123,8 +123,13 @@ active Hermes profile has no MCP servers of its own, because a session given one
   user cannot edit it and agents never get it. It has Sesori keep a `success-<project>` skill per project, revised
   through its existing `skill_id`, keep proposing the agents, duties and work that close the gap, propose new agents
   and duties on a question page and create them only once the user approves (work for existing agents needs no
-  approval), propose moving an agent to another profile with `move_agent` (which files its own approval page, so
-  Sesori files none), and ask about priorities, constraints and deadlines instead of guessing.
+  approval, and is handed over with `message_agent`'s `work_item`; `add_work_item` with `agent_id` is only for list
+  edits that need no message), keep its own promises and expected results as items on its own list blocked on what it
+  waits for, tag a page or To-do for one agent with `for_agent` and link it on that agent's item (a page mixing agents
+  is Sesori's to split and relay), message an agent with the replacement when withdrawing a page or To-do it waits on,
+  never relay again an answer marked "already sent to it", propose moving an agent to another profile with
+  `move_agent` (which files its own approval page, so Sesori files none), and ask about priorities, constraints and
+  deadlines instead of guessing.
 - A new profile's orchestrator (first setup and `addProfile`) gets an opening notice whose guidance is the role line
   plus a first run. Sesori files one question page with one single-choice question, "Learn from my past sessions" or
   "Start fresh", that says what a scan reads and that it stays on this computer (the harness's model provider sees
@@ -286,6 +291,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   directions together, the newest 200 sent plus every one still waiting, in the `messages` tool records keyed on the
   agent's session) and then delivered as one notice per conversation and direction carrying every unsent message,
   oldest first. A busy recipient gets it mid-turn where the harness steers, otherwise after the turn.
+- `message_agent` with `work_item` checks the text with its closing line first, then adds the item to the agent's list
+  (the `add_work_item` limits and refusal texts; the agent gets no separate work-change notice), then stores the message
+  ending "Added to your work list: “<name>” (id: …)". A refused text or item stores neither. The result adds "Added
+  “<name>” (id: …) to <agent>'s work list."; the app's line previews only Sesori's text. Nested argument errors name
+  their place (`work_item.<field>`).
 - A paused agent holds the orchestrator's messages: `message_agent` says the message waits, and `resume_agent` delivers
   everything waiting. Messages to the orchestrator wait while its profile has none; the startup pass runs after orchestrator recovery
   (below), so a recovered orchestrator gets them.

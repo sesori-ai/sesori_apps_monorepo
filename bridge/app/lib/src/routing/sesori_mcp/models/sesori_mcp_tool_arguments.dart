@@ -306,9 +306,27 @@ sealed class PauseSelfArguments with _$PauseSelfArguments {
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class MessageAgentArguments with _$MessageAgentArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
-  const factory({@JsonKey(name: "agent_id") required String agentId, required String text}) = _MessageAgentArguments;
+  const factory({
+    @JsonKey(name: "agent_id") required String agentId,
+    required String text,
+    @JsonKey(name: "work_item") required MessageWorkItemArgument? workItem,
+  }) = _MessageAgentArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$MessageAgentArgumentsFromJson(json);
+}
+
+/// The item a message hands over, added to the agent's work list.
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class MessageWorkItemArgument with _$MessageWorkItemArgument {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String name,
+    required String? summary,
+    required String? details,
+    required List<String>? subtasks,
+  }) = _MessageWorkItemArgument;
+
+  factory fromJson(Map<String, dynamic> json) => _$MessageWorkItemArgumentFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)

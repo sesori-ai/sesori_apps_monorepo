@@ -200,7 +200,7 @@ void main() {
       notices: notices,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
-      messages: SesoriMessageService(agents: agents, messages: messages, notices: notices),
+      messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
       relays: InboxRelayRepository(dao: records, clock: ticking),
     );
     addTearDown(service.dispose);
