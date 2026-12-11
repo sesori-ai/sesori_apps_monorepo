@@ -108,6 +108,11 @@ the lane separates them too:
   `appStoreVersions ... is not in valid state ... You must provide a value for
   the attribute 'whatsNew'`. The version's release notes path is exposed via
   `IOS_RELEASE_NOTES_PATH`, set independently of the publish gate.
+- **Pass 1c** — header and search results images only (`submit_for_review:
+  false`), after a `WAITING_FOR_REVIEW` submission for this version is cancelled,
+  because deliver places them only on an editable version. Their placement
+  groups are resolved before Pass 1, so a bad image tree fails before anything
+  changes.
 - **Pass 2** — attach the existing build (`build_number:`) and submit for review
   (`skip_metadata: true`, since the earlier passes handled it).
   `automatic_release: false`, so a human approves the actual release after
@@ -165,11 +170,11 @@ nothing image-related is touched.
 App Store **header and search results images** (iOS/iPadOS 27+, per locale and
 per version) live in `ios/creative_assets/<locale>/header.*` and
 `search_results.*`; the private repo's README lists the sizes and its validator
-checks them. Pass 1 passes them to `deliver`'s `creative_assets` option with
+checks them. Pass 1c passes them to `deliver`'s `creative_assets` option with
 `overwrite_creative_assets: true` (fastlane 2.243+, from
 [fastlane#30442](https://github.com/fastlane/fastlane/pull/30442)). The lane
-picks the one placement group Apple's reference data allows per placement type
-and fails before any upload if there isn't exactly one. Deleting a file there
+picks the one placement group Apple's reference data allows for each placement
+type that has a file, and fails before any upload if there isn't exactly one. Deleting a file there
 does not remove its App Store placement; remove it in App Store Connect.
 
 ⚠️ Caveat if you do manage screenshots here: iOS `deliver` **hard-fails** on a

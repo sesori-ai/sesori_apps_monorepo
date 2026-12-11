@@ -99,24 +99,25 @@ CREATIVE_ASSET_PLACEMENTS = {
 
 # deliver's creative_assets entries (fastlane 2.243+) for every image under `dir`.
 def creative_assets(dir)
-  groups = creative_asset_groups
-  Dir.glob("*/*", base: dir).sort.map do |relative|
-    locale, file = relative.split("/")
-    placement_type = CREATIVE_ASSET_PLACEMENTS.fetch(File.basename(file, ".*"))
-    { locale: locale, path: File.join(dir, relative), placement_type: placement_type,
+  files = Dir.glob("*/*", base: dir).sort.map do |relative|
+    [relative, CREATIVE_ASSET_PLACEMENTS.fetch(File.basename(relative, ".*"))]
+  end
+  groups = creative_asset_groups(files.map(&:last).uniq)
+  files.map do |relative, placement_type|
+    { locale: relative.split("/").first, path: File.join(dir, relative), placement_type: placement_type,
       placement_group: groups.fetch(placement_type) }
   end
 end
 
 # The one placement group Apple's reference data lets App Store versions use for
-# each placement type (the check deliver's uploader makes). More than one (say,
+# each of `placement_types` (the check deliver's uploader makes). More than one (say,
 # per device) needs a decision here rather than a guess, so it fails before
 # anything changes.
-def creative_asset_groups
+def creative_asset_groups(placement_types)
   reference = Spaceship::ConnectAPI::AppAssetLibraryRefDatum.all.first
   UI.user_error!("Apple returned no App Asset Library reference data") if reference.nil?
   feature = (reference.features || []).find { |item| item["featureId"] == "APP_STORE_VERSIONS" } || {}
-  CREATIVE_ASSET_PLACEMENTS.values.to_h do |placement_type|
+  placement_types.to_h do |placement_type|
     policy = feature.fetch("placementPolicies", []).find { |item| item["placementType"] == placement_type } || {}
     allowed = policy.fetch("groupLimits", []).select { |group| group.fetch("maxCount", 0).positive? }
     type = (reference.placement_types || []).find { |item| item["placementTypeId"] == placement_type } || {}
@@ -464,18 +465,21 @@ platform :ios do
       metadata_dir = metadata_dir_from_env("IOS_METADATA_PATH")
       screenshots_dir = metadata_dir_from_env("IOS_SCREENSHOTS_PATH")
       creative_assets_dir = metadata_dir_from_env("IOS_CREATIVE_ASSETS_PATH")
+      # Resolved now (read-only) so a bad image tree fails before anything
+      # changes; uploaded in Pass 1c, after a waiting review is cancelled,
+      # because deliver only places creative assets on an editable version.
+      creative_asset_entries = creative_assets_dir && creative_assets(creative_assets_dir)
 
       # Pass 1 — metadata only, NO submission. deliver uploads metadata and
       # submits for review in two separate API calls, so we separate them too:
       # a metadata error here fails BEFORE the build is attached/submitted and
       # therefore can never orphan a half-submitted version. The already-
       # uploaded TestFlight binary is never touched (skip_binary_upload).
-      if metadata_dir || screenshots_dir || creative_assets_dir
+      if metadata_dir || screenshots_dir
         UI.message(
           "Uploading App Store metadata" \
           "#{metadata_dir ? " from #{metadata_dir}" : ''}" \
-          "#{screenshots_dir ? " (+ screenshots from #{screenshots_dir})" : ''}" \
-          "#{creative_assets_dir ? " (+ header/search results images from #{creative_assets_dir})" : ''}"
+          "#{screenshots_dir ? " (+ screenshots from #{screenshots_dir})" : ''}"
         )
         meta_opts = {
           api_key: api_key,
@@ -491,12 +495,6 @@ platform :ios do
         if screenshots_dir
           meta_opts[:screenshots_path] = screenshots_dir
           meta_opts[:overwrite_screenshots] = true # deterministic set in the targeted locales
-        end
-        if creative_assets_dir
-          # Replaces the placement of every image in the folder (a new Asset
-          # Library upload each run). A removed file leaves its placement.
-          meta_opts[:creative_assets] = creative_assets(creative_assets_dir)
-          meta_opts[:overwrite_creative_assets] = true
         end
         deliver(meta_opts)
       end
@@ -560,6 +558,25 @@ platform :ios do
         version: version,
         build_number: build_number
       )
+
+      # Pass 1c — header and search results images, no submission. Replaces the
+      # placement of every image in the folder (a new Asset Library upload each
+      # run). A removed file leaves its placement.
+      if creative_asset_entries
+        UI.message("Uploading header/search results images from #{creative_assets_dir}")
+        deliver(
+          api_key: api_key,
+          app_version: version,
+          skip_binary_upload: true,
+          skip_screenshots: true,
+          skip_metadata: true,
+          submit_for_review: false,
+          force: true,
+          run_precheck_before_submit: false,
+          creative_assets: creative_asset_entries,
+          overwrite_creative_assets: true
+        )
+      end
 
       # Pass 2 — attach the already-uploaded build and submit for review.
       # `skip_binary_upload: true` + `build_number:` picks the existing build
