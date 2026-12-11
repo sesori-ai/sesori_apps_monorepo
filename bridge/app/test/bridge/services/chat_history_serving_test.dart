@@ -805,7 +805,7 @@ void main() {
       final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
         ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: stored)
         ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: offered)
-        ..reportedModelNames = const {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5"};
+        ..conflatedModelIds = const {"opus", "opus[1m]"};
       final history = createTestChatHistory(sessionRepository: repository, sessionOptions: catalogOffering());
 
       final page = await history.service.getSessionMessages(sessionId: "ses_a");
@@ -814,7 +814,7 @@ void main() {
       expect(page.replayedPromptDefaults?.model, offered);
     });
 
-    test("keeps a stored model history reports under the same name as the one it names", () async {
+    test("keeps a stored model history records alike with the one it names", () async {
       // Claude reports both `opus` and `opus[1m]` as `claude-opus-5-5`.
       const opus1m = AgentModel(providerID: "anthropic", modelID: "opus[1m]", variant: "high");
       final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
@@ -823,11 +823,7 @@ void main() {
           agent: "Agent",
           model: AgentModel(providerID: "anthropic", modelID: "opus", variant: "low"),
         )
-        ..reportedModelNames = const {
-          "opus": "claude-opus-5-5",
-          "opus[1m]": "claude-opus-5-5",
-          "sonnet": "claude-sonnet-5",
-        };
+        ..conflatedModelIds = const {"opus", "opus[1m]"};
       final options = FakeSessionOptionsService()
         ..cacheOutcome = SessionOptionsAvailable(response: _catalogOffering(models: const [stored, offered, opus1m]));
       final history = createTestChatHistory(sessionRepository: repository, sessionOptions: options);
@@ -944,12 +940,15 @@ class _FakeSessionRepository({required var List<MessageWithParts> transcript, va
   /// Whether the bridge holds a binding row for the session at all.
   bool sessionKnown = true;
 
-  /// The model names the plugin reports per model id.
-  Map<String, String> reportedModelNames = const {};
+  /// The model ids whose turns the plugin's history records alike.
+  Set<String> conflatedModelIds = const {};
 
   @override
-  Future<String?> reportedModelName({required String pluginId, required String modelId}) async =>
-      reportedModelNames[modelId];
+  Future<bool> historyConflatesModels({
+    required String pluginId,
+    required String modelId,
+    required String otherModelId,
+  }) async => conflatedModelIds.containsAll([modelId, otherModelId]);
 
   @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {

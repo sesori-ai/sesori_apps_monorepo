@@ -1475,7 +1475,11 @@ class ChatHistoryService({
       if (storedModel.providerID == importedModel.providerID &&
           storedModel.modelID != importedModel.modelID &&
           calculator.isModelAvailable(providers: providers, model: storedModel) &&
-          await _sameReportedModel(pluginId: session.pluginId, first: storedModel, second: importedModel)) {
+          await _sessionRepository.historyConflatesModels(
+            pluginId: session.pluginId,
+            modelId: storedModel.modelID,
+            otherModelId: importedModel.modelID,
+          )) {
         // History does record the effort, so a native effort change carries over.
         Log.i("Kept the stored model of session $sessionId: its history can't tell it from the model it names");
         return imported.copyWith(model: storedModel.copyWith(variant: importedModel.variant ?? storedModel.variant));
@@ -1485,16 +1489,6 @@ class ChatHistoryService({
       Log.w("Could not check the imported model of session $sessionId against its catalog", error, stackTrace);
       return imported;
     }
-  }
-
-  Future<bool> _sameReportedModel({
-    required String pluginId,
-    required AgentModel first,
-    required AgentModel second,
-  }) async {
-    final reported = await _sessionRepository.reportedModelName(pluginId: pluginId, modelId: first.modelID);
-    return reported != null &&
-        reported == await _sessionRepository.reportedModelName(pluginId: pluginId, modelId: second.modelID);
   }
 
   /// Records the [leftover] running turn an earlier bridge run left as the

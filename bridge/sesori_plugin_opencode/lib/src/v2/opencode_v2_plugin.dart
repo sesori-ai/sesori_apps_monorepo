@@ -372,7 +372,7 @@ class OpenCodeV2Plugin._({
       _service.getSessionSelection(sessionId: sessionId);
 
   @override
-  Future<String?> reportedModelName({required String modelId}) async => null;
+  Future<bool> historyConflatesModels({required String modelId, required String otherModelId}) async => false;
 
   /// OpenCode lists Sesori's tools per folder on an unbound grant, which
   /// carries the agent tools when Sesori had a profile as it was minted, and

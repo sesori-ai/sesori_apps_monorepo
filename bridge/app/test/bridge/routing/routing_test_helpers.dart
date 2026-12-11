@@ -325,8 +325,11 @@ class FakeSessionRepository({
   bool inlineImagesSupported({required String pluginId}) => true;
 
   @override
-  Future<String?> reportedModelName({required String pluginId, required String modelId}) =>
-      _plugin.reportedModelName(modelId: modelId);
+  Future<bool> historyConflatesModels({
+    required String pluginId,
+    required String modelId,
+    required String otherModelId,
+  }) => _plugin.historyConflatesModels(modelId: modelId, otherModelId: otherModelId);
 
   /// Whether the plugin declares Sesori's own tools.
   bool sesoriTools = false;

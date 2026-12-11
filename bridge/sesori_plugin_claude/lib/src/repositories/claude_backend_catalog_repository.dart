@@ -38,6 +38,13 @@ final class const ClaudeBackendCatalog({
     return null;
   }
 
+  /// Whether Claude reports turns on picker ids [modelId] and [otherModelId]
+  /// under the same API model name, as it does for `opus` and `opus[1m]`.
+  bool reportsAlike({required String modelId, required String otherModelId}) {
+    final reported = reportedModelsByModelId[modelId];
+    return reported != null && reported == reportedModelsByModelId[otherModelId];
+  }
+
   static String _bareModel(String model) => model.replaceFirst(RegExp(r"\[[^\]]*\]$"), "");
 }
 

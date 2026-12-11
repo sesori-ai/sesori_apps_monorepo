@@ -285,8 +285,8 @@ final class ClaudePlugin({
   }
 
   @override
-  Future<String?> reportedModelName({required String modelId}) async =>
-      _catalogService.latest?.reportedModelsByModelId[modelId];
+  Future<bool> historyConflatesModels({required String modelId, required String otherModelId}) async =>
+      _catalogService.latest?.reportsAlike(modelId: modelId, otherModelId: otherModelId) ?? false;
 
   /// The catalog of the session's [directory], which maps a transcript's API
   /// model names to picker ids and names its commands' kinds. A failed probe

@@ -1216,7 +1216,7 @@ class CodexPlugin._({
   Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) async => null;
 
   @override
-  Future<String?> reportedModelName({required String modelId}) async => null;
+  Future<bool> historyConflatesModels({required String modelId, required String otherModelId}) async => false;
 
   /// Codex reconnects a thread's MCP servers on `thread/resume`, even while
   /// the thread is still loaded within its unload delay (live-checked on

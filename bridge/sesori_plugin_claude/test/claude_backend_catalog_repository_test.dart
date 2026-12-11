@@ -277,6 +277,9 @@ void main() {
         reason: "Claude reports a 1M-context turn without the suffix",
       );
       expect(catalog.reportedModelsByModelId["sonnet"], "claude-sonnet-5");
+      expect(catalog.reportsAlike(modelId: "opus[1m]", otherModelId: "opus"), isTrue);
+      expect(catalog.reportsAlike(modelId: "opus", otherModelId: "sonnet"), isFalse);
+      expect(catalog.reportsAlike(modelId: "opus", otherModelId: "unknown"), isFalse);
     });
 
     test("filters malformed entries and falls back to the first model", () {
