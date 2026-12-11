@@ -129,7 +129,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
   is Sesori's to split and relay), message an agent with the replacement when withdrawing a page or To-do it waits on,
   never relay again an answer marked "already sent to it", propose moving an agent to another profile with
   `move_agent` (which files its own approval page, so Sesori files none), and ask about priorities, constraints and
-  deadlines instead of guessing.
+  deadlines instead of guessing. It keeps the user's lasting preferences in one `sesori-preferences` skill shared with
+  everyone, reads it before filing a question page and asks only what it leaves open, and after each answer (one
+  already sent to an agent included) adds any lasting rule through the skill's `skill_id`, with no dated history and
+  under the 8 KB cap.
 - A new profile's orchestrator (first setup and `addProfile`) gets an opening notice whose guidance is the role line
   plus a first run. Sesori files one question page with one single-choice question, "Learn from my past sessions" or
   "Start fresh", that says what a scan reads and that it stays on this computer (the harness's model provider sees

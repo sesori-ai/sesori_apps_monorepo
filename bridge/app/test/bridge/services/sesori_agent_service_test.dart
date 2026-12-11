@@ -1037,6 +1037,18 @@ void main() {
     expect(sesoriPlaybook, isNot(contains("add it to their work lists or message them")));
   });
 
+  test("the playbook reads the preferences skill before asking and updates it after each answer", () {
+    expect(
+      sesoriPlaybook,
+      allOf([
+        contains("one skill named sesori-preferences, shared with everyone"),
+        contains("Read it before you file a question page, and ask only what it leaves open."),
+        contains("After each answer, an answer already sent to an agent included, add any lasting rule it shows"),
+        contains("to stay under the 8 KB cap"),
+      ]),
+    );
+  });
+
   test("get_brief lists the caller's own open work, and leaves the section out when there is none", () async {
     const sesori = SesoriToolCaller(sessionId: "orchestrator-a");
     final seo = await createAgent(name: "SEO");
