@@ -2681,6 +2681,37 @@ void main() {
     expect(service.managementSnapshot.plugins.single.setup.runtimeVersion, "1.1.0");
   });
 
+  test("a startup upgrade of an installed harness that needs sign-in stays silent", () async {
+    final repository =
+        _CommandLifecycleRepository(
+            inspectionResult: const PluginSetupAuthenticationRequired(actionHint: "Sign in to One."),
+            inspectionGate: null,
+            startFailureMessage: null,
+          )
+          ..installEvents = const [ProvisionReady(binaryPath: "/managed/one")]
+          ..needsUpgrade = true;
+    addTearDown(repository.dispose);
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: installCapableManagementCapabilities,
+      disabledPluginIds: const {},
+      setupById: const {"one": PluginSetupAuthenticationRequired(actionHint: "Sign in to One.")},
+    );
+    addTearDown(service.dispose);
+    final progress = <PluginInstallProgressUpdate>[];
+    final progressSubscription = service.installProgress.listen(progress.add);
+    addTearDown(progressSubscription.cancel);
+
+    await service.upgradeManagedRuntimes();
+    expect(service.managementSnapshot.plugins.single.installActivity, PluginInstallActivity.idle);
+    // Waits for the active install to settle.
+    await service.dispose();
+
+    expect(repository.installCalls, 1);
+    expect(progress, isEmpty, reason: "its runtime already works; only the sign-in is missing");
+  });
+
   test("an explicit install joins a running startup upgrade and a refresh conflicts", () async {
     final installGate = Completer<void>();
     final repository =

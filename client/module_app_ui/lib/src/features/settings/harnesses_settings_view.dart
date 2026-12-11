@@ -163,12 +163,7 @@ class const _ReadyView({
           items: [
             for (final group in _HarnessGroup.values)
               if (response.plugins.any(
-                (plugin) =>
-                    _group(
-                      plugin: plugin,
-                      install: state.installFor(plugin: plugin),
-                    ) ==
-                    group,
+                (plugin) => _group(plugin: plugin, install: state.installs[plugin.setup.id]) == group,
               ))
                 group,
           ],
@@ -184,12 +179,7 @@ class const _ReadyView({
                   PregoAnimatedList<PluginManagementMetadata>(
                     items: [
                       for (final plugin in response.plugins)
-                        if (_group(
-                              plugin: plugin,
-                              install: state.installFor(plugin: plugin),
-                            ) ==
-                            group)
-                          plugin,
+                        if (_group(plugin: plugin, install: state.installs[plugin.setup.id]) == group) plugin,
                     ],
                     itemKey: (plugin) => ValueKey(plugin.setup.id),
                     itemBuilder: (context, index, plugin) => Column(
@@ -249,7 +239,7 @@ class const _HarnessOverviewRow({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final install = state.installFor(plugin: plugin);
+    final install = state.installs[plugin.setup.id];
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
     return PregoGroupedRow(

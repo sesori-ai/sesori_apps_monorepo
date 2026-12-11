@@ -4510,6 +4510,12 @@ abstract class AppLocalizations {
   /// **'Sign in to {harnessName} to continue.'**
   String sessionDetailHarnessAuthenticationReason(String harnessName);
 
+  /// No description provided for @sessionDetailHarnessInstallingReason.
+  ///
+  /// In en, this message translates to:
+  /// **'{harnessName} is installing…'**
+  String sessionDetailHarnessInstallingReason(String harnessName);
+
   /// No description provided for @sessionDetailHarnessRuntimeMissingReason.
   ///
   /// In en, this message translates to:

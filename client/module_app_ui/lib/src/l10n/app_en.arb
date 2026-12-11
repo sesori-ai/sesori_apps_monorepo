@@ -1947,6 +1947,8 @@
   "@sessionDetailHarnessDisabledReason": {"placeholders": {"harnessName": {"type": "String"}}},
   "sessionDetailHarnessAuthenticationReason": "Sign in to {harnessName} to continue.",
   "@sessionDetailHarnessAuthenticationReason": {"placeholders": {"harnessName": {"type": "String"}}},
+  "sessionDetailHarnessInstallingReason": "{harnessName} is installing…",
+  "@sessionDetailHarnessInstallingReason": {"placeholders": {"harnessName": {"type": "String"}}},
   "sessionDetailHarnessRuntimeMissingReason": "{harnessName} is not installed or cannot be used.",
   "@sessionDetailHarnessRuntimeMissingReason": {"placeholders": {"harnessName": {"type": "String"}}},
   "sessionDetailHarnessUnavailableReason": "{harnessName} is unavailable.",

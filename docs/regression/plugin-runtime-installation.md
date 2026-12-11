@@ -112,9 +112,11 @@ from the app or management API, or at bridge start when Sesori manages an older 
   with its install hint. Failure detail stays in the bridge log.
 - While an install runs, the management row reports it as in progress, so a client that
   connected after its progress events still shows the harness as installing with no
-  Install action. A startup upgrade of a harness that is already ready stays silent: no
-  progress events and no in-progress row, so the harness keeps reading as ready while its
-  replacement downloads. An explicit Install that joins it makes it visible from then on.
+  Install action, and its open sessions say "<Harness> is installing…" instead of asking
+  for an install. A startup upgrade of a harness that already runs (ready, or installed
+  but waiting for sign-in) stays silent: no progress events and no in-progress row, so the
+  harness keeps its state while the replacement downloads. An explicit Install that joins
+  it makes it visible from then on.
 
 - The client marks a requested installation busy immediately, before its command response or
   first progress event. Only reported download percentage is determinate; verification,

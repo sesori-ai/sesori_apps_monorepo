@@ -77,6 +77,17 @@ class const SessionInteractionCalculator() {
       );
     }
 
+    // A harness whose runtime the bridge is installing reads as missing until
+    // the install ends, so the install explains the block, not the setup.
+    if (metadata.installActivity == PluginInstallActivity.inProgress) {
+      return SessionInteractionState.blocked(
+        reason: SessionInteractionBlockedReason.installing,
+        displayName: displayName,
+        actionHint: null,
+        refreshError: refreshError,
+      );
+    }
+
     final setupReason = switch (metadata.setup.state) {
       PluginSetupState.ready => null,
       PluginSetupState.authenticationRequired => SessionInteractionBlockedReason.authenticationRequired,

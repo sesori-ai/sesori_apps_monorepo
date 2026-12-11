@@ -2631,6 +2631,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sessionDetailHarnessInstallingReason(String harnessName) {
+    return '$harnessName is installing…';
+  }
+
+  @override
   String sessionDetailHarnessRuntimeMissingReason(String harnessName) {
     return '$harnessName is not installed or cannot be used.';
   }
