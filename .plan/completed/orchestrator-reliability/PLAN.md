@@ -540,7 +540,7 @@ minutes with no quiet hours. The app ran on the headless iOS simulator `sesori-d
 | 1 | Block an agent's item on a question page, answer in the app | PASS | Sesori filed "Alpha colour check" `for_agent` Alpha and blocked Alpha's "Page wait" on it. Answering Teal in the app relayed the full answer to Alpha with the rules 4–6 guidance and the filed time, then "unblocked “Page wait”: question page “Alpha colour check”: answered". Sesori's `pagesAnswered` notice tagged the page "for “Alpha” …, already sent to it". |
 | 2 | Block on another agent's item, then complete it | PASS | Alpha's "Beta wait" was blocked on Beta's "Delegated probe". Beta's `complete_work_item` unblocked it at once: "work item “Delegated probe” (…): completed". |
 | 3 | Block on a time a few minutes ahead | PASS | "Time wait" until 14:37:00Z was unblocked at 14:37:20Z by the 30 s timer pass: "the time 2026-12-11T14:37:00.000Z: reached". |
-| 4 | Block on a watched scratch PR and merge it | BLOCKED | The scratch-repo token (`~/.config/sesori-l3/scratch-gh-token`) doesn't exist, so no watch or merge on the scratch repo was possible. Not worked around. The link logic is covered by step 4's tests. Deferred: it runs with the PR monitor L3 rerun (Sesori Eng work item `work-335a6215482a6de6`) once the user's scratch-token To-do is done. |
+| 4 | Block on a watched scratch PR and merge it | PASS | Rerun on 2026-12-11 with the PR monitor L3 rerun (see below). Sesori called `watch_pr` on scratch PR #21, added "PR G wait" and blocked it with a `pull_request` link: "waiting on PR …#21: waiting". A hand squash merge at 19:49:52Z gave Sesori "PR monitor: …#21 — merged" and "Unblocked: “PR G wait” … — PR …#21: merged" at 19:50:44Z, the next poll. Blocking on a PR the profile does not watch was refused: "waiting_on names a PR no session of your profile watches, …; watch it with watch_pr first." |
 | 5 | Delegate with `message_agent` `work_item` | PASS | One call added "Delegated probe" to Beta's list and returned its id. Beta's message ended "Added to your work list: “Delegated probe” (id: …)". |
 | 6 | Idle agent woken, then "no progress" after two wakes | PASS | Gamma, whose role was to answer only "noted", was woken at 14:40:50 and 14:51:20 ("Sesori woke Gamma to continue its open work"). At 15:01:50 Sesori got `agentStalled`: "Sesori woke Gamma … 2 times … and its list did not change". Sesori then messaged Gamma. |
 | 7 | A check-in shows the digest | PASS | The 14:44 check-in listed only "your “Sesori decision probe” …: Needs my call on the probe (Sesori decides)", and Sesori unblocked it. The 14:59 check-in had an empty digest ("All work lists are moving …"). |
@@ -554,6 +554,11 @@ Test-environment note: agent sessions that only received notices stored the 9rou
 (`gpt-5.6-luna`) as their default, so one notice turn (Alpha, after check 2) failed with an unknown-model error. The
 notice itself had been delivered. Prompting each session once with the pinned `sonnet` alias kept the defaults stable
 for the rest of the run. This comes from the proxy, not from this plan's code.
+
+Check 4 rerun (2026-12-11): origin/main `83b84c4d9d`, a source bridge on slot 3 (debug port 9973, account 3) under
+`env -i` with the isolated HOME of `l3-sandbox.sh` (all checks PASS). Its `gh` shim read only the fine-grained
+scratch-repo token, whose one repository is the private scratch repo. Sesori ran on Claude Code through the local
+9router `test-oai`.
 
 ## Cleanup assessment
 
