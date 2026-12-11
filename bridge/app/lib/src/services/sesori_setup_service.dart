@@ -4,6 +4,8 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Par
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/mappers/harness_start_blocker_mapper.dart";
+import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_profile.dart";
 import "../repositories/models/session_notice.dart";
@@ -412,18 +414,7 @@ class SesoriSetupService({
       pluginId: pluginId,
       name: name,
       available: blocker == null,
-      unavailableReason: switch (blocker) {
-        null => null,
-        HarnessStartBlocker.installing => SesoriHarnessUnavailableReason.installing,
-        HarnessStartBlocker.notInstalled => SesoriHarnessUnavailableReason.notInstalled,
-        HarnessStartBlocker.outdated => SesoriHarnessUnavailableReason.outdated,
-        HarnessStartBlocker.signInRequired => SesoriHarnessUnavailableReason.signInRequired,
-        HarnessStartBlocker.unusable => SesoriHarnessUnavailableReason.unusable,
-        HarnessStartBlocker.failed => SesoriHarnessUnavailableReason.failed,
-        HarnessStartBlocker.stopping => SesoriHarnessUnavailableReason.stopping,
-        HarnessStartBlocker.turnedOff => SesoriHarnessUnavailableReason.turnedOff,
-        HarnessStartBlocker.setupUnknown => SesoriHarnessUnavailableReason.setupUnknown,
-      },
+      unavailableReason: blocker?.toUnavailableReason(),
     );
   }
 

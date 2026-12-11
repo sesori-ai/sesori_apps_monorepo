@@ -1,11 +1,11 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/learning_repository.dart";
+import "../../../../repositories/models/harness_start_blocker.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
 import "../../../../services/outside_session_service.dart";
-import "../../../../services/plugin_lifecycle_service.dart" show HarnessStartBlocker;
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "agent_tool.dart";
