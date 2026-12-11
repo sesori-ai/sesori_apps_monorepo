@@ -6,36 +6,54 @@ part of 'plugin_management.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_PluginInstallProgress _$PluginInstallProgressFromJson(Map json) =>
-    _PluginInstallProgress(
-      phase: $enumDecode(
-        _$PluginInstallPhaseEnumMap,
-        json['phase'],
-        unknownValue: PluginInstallPhase.unknown,
-      ),
-      percent: (json['percent'] as num?)?.toInt(),
-      receivedBytes: (json['receivedBytes'] as num?)?.toInt(),
-      totalBytes: (json['totalBytes'] as num?)?.toInt(),
-    );
+PluginInstallProgressDownloading _$PluginInstallProgressDownloadingFromJson(
+  Map json,
+) => PluginInstallProgressDownloading(
+  percent: (json['percent'] as num?)?.toInt(),
+  receivedBytes: (json['receivedBytes'] as num?)?.toInt(),
+  totalBytes: (json['totalBytes'] as num?)?.toInt(),
+  $type: json['phase'] as String?,
+);
 
-Map<String, dynamic> _$PluginInstallProgressToJson(
-  _PluginInstallProgress instance,
+Map<String, dynamic> _$PluginInstallProgressDownloadingToJson(
+  PluginInstallProgressDownloading instance,
 ) => <String, dynamic>{
-  'phase': _$PluginInstallPhaseEnumMap[instance.phase]!,
   'percent': ?instance.percent,
   'receivedBytes': ?instance.receivedBytes,
   'totalBytes': ?instance.totalBytes,
+  'phase': instance.$type,
 };
 
-const _$PluginInstallPhaseEnumMap = {
-  PluginInstallPhase.downloading: 'downloading',
-  PluginInstallPhase.verifying: 'verifying',
-  PluginInstallPhase.extracting: 'extracting',
-  PluginInstallPhase.finalizing: 'finalizing',
-  PluginInstallPhase.completed: 'completed',
-  PluginInstallPhase.failed: 'failed',
-  PluginInstallPhase.unknown: 'unknown',
-};
+PluginInstallProgressVerifying _$PluginInstallProgressVerifyingFromJson(
+  Map json,
+) => PluginInstallProgressVerifying($type: json['phase'] as String?);
+
+Map<String, dynamic> _$PluginInstallProgressVerifyingToJson(
+  PluginInstallProgressVerifying instance,
+) => <String, dynamic>{'phase': instance.$type};
+
+PluginInstallProgressExtracting _$PluginInstallProgressExtractingFromJson(
+  Map json,
+) => PluginInstallProgressExtracting($type: json['phase'] as String?);
+
+Map<String, dynamic> _$PluginInstallProgressExtractingToJson(
+  PluginInstallProgressExtracting instance,
+) => <String, dynamic>{'phase': instance.$type};
+
+PluginInstallProgressFinalizing _$PluginInstallProgressFinalizingFromJson(
+  Map json,
+) => PluginInstallProgressFinalizing($type: json['phase'] as String?);
+
+Map<String, dynamic> _$PluginInstallProgressFinalizingToJson(
+  PluginInstallProgressFinalizing instance,
+) => <String, dynamic>{'phase': instance.$type};
+
+PluginInstallProgressUnknown _$PluginInstallProgressUnknownFromJson(Map json) =>
+    PluginInstallProgressUnknown($type: json['phase'] as String?);
+
+Map<String, dynamic> _$PluginInstallProgressUnknownToJson(
+  PluginInstallProgressUnknown instance,
+) => <String, dynamic>{'phase': instance.$type};
 
 _PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) =>
     _PluginManagementMetadata(

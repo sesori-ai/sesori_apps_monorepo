@@ -51,7 +51,10 @@ typedef PluginStartupPolicy = ({
 /// One producer-coalesced install progress update, ready for wire mapping.
 typedef PluginInstallProgressUpdate = ({
   String pluginId,
-  PluginInstallProgress progress,
+  PluginInstallPhase phase,
+  int? percent,
+  int? receivedBytes,
+  int? totalBytes,
   String? message,
 });
 
@@ -264,7 +267,13 @@ class PluginLifecycleService({
       bridgeId: bridgeId,
       defaultPluginId: snapshot.defaultPluginId,
       defaultIdleTimeoutMins: snapshot.defaultIdleTimeoutMins,
-      plugins: snapshot.plugins,
+      // Download bytes move without republishing, so serve the latest ones.
+      plugins: [
+        for (final plugin in snapshot.plugins)
+          plugin.installProgress == null
+              ? plugin
+              : plugin.copyWith(installProgress: _installProgressOf(pluginId: plugin.setup.id)),
+      ],
     );
   }
 
@@ -863,35 +872,50 @@ class PluginLifecycleService({
     } else {
       _lastInstallDownloadEmit.remove(pluginId);
     }
-    final progress = PluginInstallProgress(
-      phase: phase,
-      percent: switch (download) {
-        ProvisionDownloading(:final receivedBytes, totalBytes: final totalBytes?) when totalBytes > 0 =>
-          (receivedBytes * 100 ~/ totalBytes).clamp(0, 100),
-        _ => null,
+    final percent = switch (download) {
+      ProvisionDownloading(:final receivedBytes, totalBytes: final totalBytes?) when totalBytes > 0 =>
+        (receivedBytes * 100 ~/ totalBytes).clamp(0, 100),
+      _ => null,
+    };
+    _recordSnapshotInstallProgress(
+      command: command,
+      progress: switch (phase) {
+        PluginInstallPhase.downloading => PluginInstallProgress.downloading(
+          percent: percent,
+          receivedBytes: download?.receivedBytes,
+          totalBytes: download?.totalBytes,
+        ),
+        PluginInstallPhase.verifying => const PluginInstallProgress.verifying(),
+        PluginInstallPhase.extracting => const PluginInstallProgress.extracting(),
+        PluginInstallPhase.finalizing => const PluginInstallProgress.finalizing(),
+        // The command's removal ends the snapshot's install.
+        PluginInstallPhase.completed || PluginInstallPhase.failed || PluginInstallPhase.unknown => null,
       },
+    );
+    if (!command.announced) return;
+    _installProgressController.add((
+      pluginId: pluginId,
+      phase: phase,
+      percent: percent,
       receivedBytes: download?.receivedBytes,
       totalBytes: download?.totalBytes,
-    );
-    _recordSnapshotInstallProgress(command: command, progress: progress);
-    if (!command.announced) return;
-    _installProgressController.add((pluginId: pluginId, progress: progress, message: message));
+      message: message,
+    ));
   }
 
   /// Keeps [progress] on [command] for the management snapshot, republishing
-  /// it only when the phase changes. Download bytes ride along on that publish
-  /// (and any later one) without forcing a refetch per chunk: a client that
-  /// joins mid-download gets the phase from the snapshot, and the next progress
-  /// event fills in the bytes. Terminal phases are left out, because the
-  /// command's removal ends the snapshot's install.
+  /// it only when the phase changes so a long download doesn't refetch the
+  /// snapshot per chunk. Served snapshots still read the latest bytes; see
+  /// [_buildManagementResponse].
   void _recordSnapshotInstallProgress({
     required _ActiveRuntimeProvisionCommand command,
-    required PluginInstallProgress progress,
+    required PluginInstallProgress? progress,
   }) {
-    if (progress.phase == PluginInstallPhase.completed || progress.phase == PluginInstallPhase.failed) return;
-    final phaseChanged = command.progress?.phase != progress.phase;
+    if (progress == null) return;
+    final stillDownloading =
+        progress is PluginInstallProgressDownloading && command.progress is PluginInstallProgressDownloading;
     command.progress = progress;
-    if (phaseChanged) _publishManagementIfChanged();
+    if (!stillDownloading) _publishManagementIfChanged();
   }
 
   Future<PluginManagementResponse> updateIdleTimeout({required PluginIdleTimeoutUpdateRequest request}) {
@@ -1396,10 +1420,7 @@ class PluginLifecycleService({
         _ActiveRuntimeProvisionCommand(announced: true) => PluginInstallActivity.inProgress,
         _ActiveRuntimeProvisionCommand() || _ActiveResponseCommand() || null => PluginInstallActivity.idle,
       },
-      installProgress: switch (_activePluginCommands[plugin.id]) {
-        _ActiveRuntimeProvisionCommand(announced: true, :final progress) => progress,
-        _ActiveRuntimeProvisionCommand() || _ActiveResponseCommand() || null => null,
-      },
+      installProgress: _installProgressOf(pluginId: plugin.id),
       idleTimeoutMins: _effectiveIdleTimeoutMins(plugin.id),
       hasIdleTimeoutOverride: settings.plugins.settingsByPluginId[plugin.id]?.idleTimeoutMins != null,
       managementCapabilities: {
@@ -1486,6 +1507,11 @@ class PluginLifecycleService({
       plugins: [for (final plugin in _registeredPlugins) _managementRow(plugin: plugin)],
     );
   }
+
+  PluginInstallProgress? _installProgressOf({required String pluginId}) => switch (_activePluginCommands[pluginId]) {
+    _ActiveRuntimeProvisionCommand(announced: true, :final progress) => progress,
+    _ActiveRuntimeProvisionCommand() || _ActiveResponseCommand() || null => null,
+  };
 
   void _publishManagementIfChanged() {
     if (_managementSnapshotTokenController.isClosed || !_hasCompleteManagementRuntimeSnapshot) return;

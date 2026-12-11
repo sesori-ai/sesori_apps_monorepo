@@ -2461,8 +2461,7 @@ void main() {
         service.installStates.value,
         const {
           "codex": PluginInstallState.inProgress(
-            progress: PluginInstallProgress(
-              phase: PluginInstallPhase.downloading,
+            progress: PluginInstallProgress.downloading(
               percent: 30,
               receivedBytes: null,
               totalBytes: null,
@@ -2477,12 +2476,7 @@ void main() {
         service.installStates.value,
         const {
           "codex": PluginInstallState.inProgress(
-            progress: PluginInstallProgress(
-              phase: PluginInstallPhase.extracting,
-              percent: null,
-              receivedBytes: null,
-              totalBytes: null,
-            ),
+            progress: PluginInstallProgress.extracting(),
           ),
         },
       );
@@ -2555,12 +2549,7 @@ void main() {
       expect(
         service.installStates.value["one"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(
-            phase: PluginInstallPhase.unknown,
-            percent: null,
-            receivedBytes: null,
-            totalBytes: null,
-          ),
+          progress: PluginInstallProgress.unknown(),
         ),
       );
 
@@ -2571,12 +2560,7 @@ void main() {
       expect(
         service.installStates.value["one"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(
-            phase: PluginInstallPhase.extracting,
-            percent: null,
-            receivedBytes: null,
-            totalBytes: null,
-          ),
+          progress: PluginInstallProgress.extracting(),
         ),
         reason: "the row never replaces progress this connection saw",
       );
@@ -2589,8 +2573,7 @@ void main() {
     });
 
     test("a client that joined mid-download takes the bytes from the snapshot", () async {
-      const snapshotProgress = PluginInstallProgress(
-        phase: PluginInstallPhase.downloading,
+      const snapshotProgress = PluginInstallProgress.downloading(
         percent: 12,
         receivedBytes: 20000000,
         totalBytes: 164000000,
@@ -2628,12 +2611,7 @@ void main() {
       expect(
         service.installStates.value["one"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(
-            phase: PluginInstallPhase.verifying,
-            percent: null,
-            receivedBytes: null,
-            totalBytes: null,
-          ),
+          progress: PluginInstallProgress.verifying(),
         ),
         reason: "the snapshot never replaces a progress event",
       );
@@ -2707,12 +2685,7 @@ void main() {
       expect(
         service.installStates.value["one"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(
-            phase: PluginInstallPhase.extracting,
-            percent: null,
-            receivedBytes: null,
-            totalBytes: null,
-          ),
+          progress: PluginInstallProgress.extracting(),
         ),
       );
     });
@@ -2922,8 +2895,7 @@ void main() {
       expect(
         service.installStates.value["codex"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(
-            phase: PluginInstallPhase.downloading,
+          progress: PluginInstallProgress.downloading(
             percent: 5,
             receivedBytes: null,
             totalBytes: null,

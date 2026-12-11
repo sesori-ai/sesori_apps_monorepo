@@ -1255,8 +1255,7 @@ void main() {
     // continuously, so never settle here.
     installStates.add(const {
       "future-harness": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(
-          phase: PluginInstallPhase.downloading,
+        progress: PluginInstallProgress.downloading(
           percent: 42,
           receivedBytes: null,
           totalBytes: null,
@@ -1269,12 +1268,7 @@ void main() {
 
     installStates.add(const {
       "future-harness": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(
-          phase: PluginInstallPhase.extracting,
-          percent: null,
-          receivedBytes: null,
-          totalBytes: null,
-        ),
+        progress: PluginInstallProgress.extracting(),
       ),
     });
     await tester.pump();
@@ -1294,12 +1288,7 @@ void main() {
     // A phase only a newer bridge names still reads as work in progress.
     installStates.add(const {
       "future-harness": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(
-          phase: PluginInstallPhase.unknown,
-          percent: null,
-          receivedBytes: null,
-          totalBytes: null,
-        ),
+        progress: PluginInstallProgress.unknown(),
       ),
     });
     await tester.pump();
@@ -1309,8 +1298,7 @@ void main() {
 
   testWidgets("a client that reconnected mid-download shows the megabytes from the snapshot", (tester) async {
     _useTallSurface(tester);
-    const progress = PluginInstallProgress(
-      phase: PluginInstallPhase.downloading,
+    const progress = PluginInstallProgress.downloading(
       percent: 12,
       receivedBytes: 20000000,
       totalBytes: 164000000,
@@ -1351,8 +1339,7 @@ void main() {
     // A download of unknown size shows the megabytes alone.
     installStates.add(const {
       "future-harness": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(
-          phase: PluginInstallPhase.downloading,
+        progress: PluginInstallProgress.downloading(
           percent: null,
           receivedBytes: 20400000,
           totalBytes: null,

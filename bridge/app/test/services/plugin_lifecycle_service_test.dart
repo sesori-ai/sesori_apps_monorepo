@@ -2213,14 +2213,14 @@ void main() {
     expect(repository.inspectCalls, 1);
     expect(repository.startCalls, 1);
     expect(settingsRepository.settings.plugins.isDisabled(pluginId: "one"), isFalse);
-    expect(progress.map((update) => update.progress.phase).toList(), const [
+    expect(progress.map((update) => update.phase).toList(), const [
       PluginInstallPhase.downloading,
       PluginInstallPhase.verifying,
       PluginInstallPhase.extracting,
       PluginInstallPhase.finalizing,
       PluginInstallPhase.completed,
     ]);
-    expect(progress.first.progress.percent, 10);
+    expect(progress.first.percent, 10);
   });
 
   test("a failed install reports a terminal failure without enabling the plugin", () async {
@@ -2255,7 +2255,7 @@ void main() {
     await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
     await installSettled(progress: progress);
 
-    expect(progress.last.progress.phase, PluginInstallPhase.failed);
+    expect(progress.last.phase, PluginInstallPhase.failed);
     // The descriptor's failure text never reaches the wire.
     expect(progress.last.message, isNot(contains("checksum")));
     expect(repository.inspectCalls, isZero);
@@ -2285,7 +2285,7 @@ void main() {
     await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
     await installSettled(progress: progress);
 
-    expect(progress.map((update) => update.progress.phase).toList(), const [
+    expect(progress.map((update) => update.phase).toList(), const [
       PluginInstallPhase.finalizing,
       PluginInstallPhase.completed,
     ]);
@@ -2327,7 +2327,7 @@ void main() {
     installGate.complete();
     await disposal;
     expect(disposed, isTrue);
-    expect(progress.single.progress.phase, PluginInstallPhase.failed);
+    expect(progress.single.phase, PluginInstallPhase.failed);
   });
 
   test("dispose waits for an active lifecycle command before closing owned streams", () async {
@@ -2453,7 +2453,7 @@ void main() {
     installGate.complete();
     await installSettled(progress: progress);
     expect(repository.startCalls, isZero, reason: "a startup upgrade never spawns a process");
-    expect(progress.last.progress.phase, PluginInstallPhase.completed);
+    expect(progress.last.phase, PluginInstallPhase.completed);
   });
 
   test("startup does not admit an upgrade after disposal begins during its PATH probe", () async {
@@ -2667,28 +2667,30 @@ void main() {
     download.add(const ProvisionDownloading(receivedBytes: 20000000, totalBytes: 164000000));
     await pumpEventQueue();
 
-    const downloading = PluginInstallProgress(
-      phase: PluginInstallPhase.downloading,
-      percent: 12,
-      receivedBytes: 20000000,
-      totalBytes: 164000000,
+    expect(
+      service.managementSnapshot.plugins.single.installProgress,
+      const PluginInstallProgress.downloading(percent: 12, receivedBytes: 20000000, totalBytes: 164000000),
     );
-    expect(service.managementSnapshot.plugins.single.installProgress, downloading);
-    expect(progress.single.progress, downloading);
+    expect(progress.single.receivedBytes, 20000000);
+    expect(progress.single.totalBytes, 164000000);
     final publishedTokens = tokens.length;
 
-    // Past the event throttle, later chunks reach the live event but don't
-    // republish the snapshot; only a phase change does.
+    // Past the event throttle, later chunks reach the live event and the served
+    // snapshot, but don't republish it; only a phase change does. A client that
+    // reconnects while the download stalls still reads the latest bytes.
     await Future<void>.delayed(const Duration(milliseconds: 300));
     download.add(const ProvisionDownloading(receivedBytes: 40000000, totalBytes: 164000000));
     await pumpEventQueue();
-    expect(progress.last.progress.receivedBytes, 40000000);
-    expect(service.managementSnapshot.plugins.single.installProgress, downloading);
+    expect(progress.last.receivedBytes, 40000000);
+    expect(
+      service.managementSnapshot.plugins.single.installProgress,
+      const PluginInstallProgress.downloading(percent: 24, receivedBytes: 40000000, totalBytes: 164000000),
+    );
     expect(tokens, hasLength(publishedTokens));
 
     download.add(const ProvisionVerifying());
     await pumpEventQueue();
-    expect(service.managementSnapshot.plugins.single.installProgress?.phase, PluginInstallPhase.verifying);
+    expect(service.managementSnapshot.plugins.single.installProgress, const PluginInstallProgress.verifying());
     expect(tokens, hasLength(publishedTokens + 1));
 
     download.add(const ProvisionReady(binaryPath: "/managed/one"));
@@ -3640,8 +3642,7 @@ const installCapableManagementCapabilities = <PluginControlCapability>{
 /// subscribe its collector before issuing the install command.
 Future<void> installSettled({required List<PluginInstallProgressUpdate> progress}) async {
   while (!progress.any(
-    (update) =>
-        update.progress.phase == PluginInstallPhase.completed || update.progress.phase == PluginInstallPhase.failed,
+    (update) => update.phase == PluginInstallPhase.completed || update.phase == PluginInstallPhase.failed,
   )) {
     await Future<void>.delayed(Duration.zero);
   }

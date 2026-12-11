@@ -1021,8 +1021,7 @@ void main() {
     );
     installs.add(const {
       "missing": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(
-          phase: PluginInstallPhase.downloading,
+        progress: PluginInstallProgress.downloading(
           percent: 40,
           receivedBytes: null,
           totalBytes: null,
@@ -1038,12 +1037,7 @@ void main() {
     expect(find.byType(PregoButtonsSolid), findsNothing);
     installs.add(const {
       "missing": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(
-          phase: PluginInstallPhase.extracting,
-          percent: 40,
-          receivedBytes: null,
-          totalBytes: null,
-        ),
+        progress: PluginInstallProgress.extracting(),
       ),
     });
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));

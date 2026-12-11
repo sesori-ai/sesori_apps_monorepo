@@ -108,22 +108,32 @@ enum PluginAuthenticationConflictReason() {
   unknown,
 }
 
-/// How far a managed runtime install got, as the `plugin.install.progress` SSE
-/// event and the management snapshot report it. Only the latest is kept.
-@Freezed(fromJson: true, toJson: true)
+/// How far a running managed runtime install got. Only the downloading phase
+/// carries data; terminal phases are not progress. On the wire the phase names
+/// the variant, so the JSON matches the flat `plugin.install.progress` event.
+@Freezed(unionKey: "phase", fallbackUnion: "unknown", fromJson: true, toJson: true)
 sealed class PluginInstallProgress with _$PluginInstallProgress {
-  const factory({
-    @JsonKey(unknownEnumValue: PluginInstallPhase.unknown) required PluginInstallPhase phase,
-
-    /// Download completion, only present while downloading with a known total.
+  /// [receivedBytes] is null only from an older bridge, which reports
+  /// [percent] alone; [totalBytes] and [percent] are null while the size is
+  /// unknown.
+  @FreezedUnionValue("downloading")
+  const factory downloading({
     required int? percent,
-
-    /// Bytes downloaded so far, only present while downloading.
     required int? receivedBytes,
-
-    /// The download's size, only present while downloading with a known total.
     required int? totalBytes,
-  }) = _PluginInstallProgress;
+  }) = PluginInstallProgressDownloading;
+
+  @FreezedUnionValue("verifying")
+  const factory verifying() = PluginInstallProgressVerifying;
+
+  @FreezedUnionValue("extracting")
+  const factory extracting() = PluginInstallProgressExtracting;
+
+  @FreezedUnionValue("finalizing")
+  const factory finalizing() = PluginInstallProgressFinalizing;
+
+  /// A phase this build can't name, or no phase reported yet.
+  const factory unknown() = PluginInstallProgressUnknown;
 
   factory fromJson(Map<String, dynamic> json) => _$PluginInstallProgressFromJson(json);
 }

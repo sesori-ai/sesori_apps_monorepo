@@ -12,19 +12,39 @@ part of 'plugin_management.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
+PluginInstallProgress _$PluginInstallProgressFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['phase']) {
+                  case 'downloading':
+          return PluginInstallProgressDownloading.fromJson(
+            json
+          );
+                case 'verifying':
+          return PluginInstallProgressVerifying.fromJson(
+            json
+          );
+                case 'extracting':
+          return PluginInstallProgressExtracting.fromJson(
+            json
+          );
+                case 'finalizing':
+          return PluginInstallProgressFinalizing.fromJson(
+            json
+          );
+        
+          default:
+            return PluginInstallProgressUnknown.fromJson(
+  json
+);
+        }
+      
+}
 
 /// @nodoc
 mixin _$PluginInstallProgress {
 
-@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) PluginInstallPhase get phase;/// Download completion, only present while downloading with a known total.
- int? get percent;/// Bytes downloaded so far, only present while downloading.
- int? get receivedBytes;/// The download's size, only present while downloading with a known total.
- int? get totalBytes;
-/// Create a copy of PluginInstallProgress
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$PluginInstallProgressCopyWith<PluginInstallProgress> get copyWith => _$PluginInstallProgressCopyWithImpl<PluginInstallProgress>(this as PluginInstallProgress, _$identity);
+
 
   /// Serializes this PluginInstallProgress to a JSON map.
   Map<String, dynamic> toJson();
@@ -32,58 +52,24 @@ $PluginInstallProgressCopyWith<PluginInstallProgress> get copyWith => _$PluginIn
 
 @override
 bool operator ==(Object other) {
-  final _this = this as PluginInstallProgress;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallProgress&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.percent, _this.percent) || other.percent == _this.percent)&&(identical(other.receivedBytes, _this.receivedBytes) || other.receivedBytes == _this.receivedBytes)&&(identical(other.totalBytes, _this.totalBytes) || other.totalBytes == _this.totalBytes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallProgress);
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode {
-  final _this = this as PluginInstallProgress;
-  return Object.hash(runtimeType,_this.phase,_this.percent,_this.receivedBytes,_this.totalBytes);
-}
+int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  final _this = this as PluginInstallProgress;
-  return 'PluginInstallProgress(phase: ${_this.phase}, percent: ${_this.percent}, receivedBytes: ${_this.receivedBytes}, totalBytes: ${_this.totalBytes})';
+    return 'PluginInstallProgress()';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $PluginInstallProgressCopyWith<$Res>  {
-  factory $PluginInstallProgressCopyWith(PluginInstallProgress value, $Res Function(PluginInstallProgress) _then) = _$PluginInstallProgressCopyWithImpl;
-@useResult
-$Res call({
-@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) PluginInstallPhase phase, int? percent, int? receivedBytes, int? totalBytes
-});
-
-
-
-
-}
-/// @nodoc
-class _$PluginInstallProgressCopyWithImpl<$Res>
-    implements $PluginInstallProgressCopyWith<$Res> {
-  _$PluginInstallProgressCopyWithImpl(this._self, this._then);
-
-  final PluginInstallProgress _self;
-  final $Res Function(PluginInstallProgress) _then;
-
-/// Create a copy of PluginInstallProgress
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? phase = null,Object? percent = freezed,Object? receivedBytes = freezed,Object? totalBytes = freezed,}) {
-  return _then(PluginInstallProgress(
-phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
-as PluginInstallPhase,percent: freezed == percent ? _self.percent : percent // ignore: cast_nullable_to_non_nullable
-as int?,receivedBytes: freezed == receivedBytes ? _self.receivedBytes : receivedBytes // ignore: cast_nullable_to_non_nullable
-as int?,totalBytes: freezed == totalBytes ? _self.totalBytes : totalBytes // ignore: cast_nullable_to_non_nullable
-as int?,
-  ));
-}
-
+class $PluginInstallProgressCopyWith<$Res>  {
+$PluginInstallProgressCopyWith(PluginInstallProgress _, $Res Function(PluginInstallProgress) __);
 }
 
 
@@ -91,54 +77,54 @@ as int?,
 /// @nodoc
 @JsonSerializable()
 
-class _PluginInstallProgress implements PluginInstallProgress {
-  const _PluginInstallProgress({@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) required this.phase, required this.percent, required this.receivedBytes, required this.totalBytes});
-  factory _PluginInstallProgress.fromJson(Map<String, dynamic> json) => _$PluginInstallProgressFromJson(json);
+class PluginInstallProgressDownloading implements PluginInstallProgress {
+  const PluginInstallProgressDownloading({required this.percent, required this.receivedBytes, required this.totalBytes,  String? $type}): $type = $type ?? 'downloading';
+  factory PluginInstallProgressDownloading.fromJson(Map<String, dynamic> json) => _$PluginInstallProgressDownloadingFromJson(json);
 
-@override@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) final  PluginInstallPhase phase;
-/// Download completion, only present while downloading with a known total.
-@override final  int? percent;
-/// Bytes downloaded so far, only present while downloading.
-@override final  int? receivedBytes;
-/// The download's size, only present while downloading with a known total.
-@override final  int? totalBytes;
+ final  int? percent;
+ final  int? receivedBytes;
+ final  int? totalBytes;
+
+@JsonKey(name: 'phase')
+final String $type;
+
 
 /// Create a copy of PluginInstallProgress
 /// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
+@JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-_$PluginInstallProgressCopyWith<_PluginInstallProgress> get copyWith => __$PluginInstallProgressCopyWithImpl<_PluginInstallProgress>(this, _$identity);
+$PluginInstallProgressDownloadingCopyWith<PluginInstallProgressDownloading> get copyWith => _$PluginInstallProgressDownloadingCopyWithImpl<PluginInstallProgressDownloading>(this, _$identity);
 
 @override
 Map<String, dynamic> toJson() {
-  return _$PluginInstallProgressToJson(this, );
+  return _$PluginInstallProgressDownloadingToJson(this, );
 }
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginInstallProgress&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.percent, percent) || other.percent == percent)&&(identical(other.receivedBytes, receivedBytes) || other.receivedBytes == receivedBytes)&&(identical(other.totalBytes, totalBytes) || other.totalBytes == totalBytes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallProgressDownloading&&(identical(other.percent, percent) || other.percent == percent)&&(identical(other.receivedBytes, receivedBytes) || other.receivedBytes == receivedBytes)&&(identical(other.totalBytes, totalBytes) || other.totalBytes == totalBytes));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,phase,percent,receivedBytes,totalBytes);
+    return Object.hash(runtimeType,percent,receivedBytes,totalBytes);
 }
 
 @override
 String toString() {
-    return 'PluginInstallProgress(phase: $phase, percent: $percent, receivedBytes: $receivedBytes, totalBytes: $totalBytes)';
+    return 'PluginInstallProgress.downloading(percent: $percent, receivedBytes: $receivedBytes, totalBytes: $totalBytes)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class _$PluginInstallProgressCopyWith<$Res> implements $PluginInstallProgressCopyWith<$Res> {
-  factory _$PluginInstallProgressCopyWith(_PluginInstallProgress value, $Res Function(_PluginInstallProgress) _then) = __$PluginInstallProgressCopyWithImpl;
-@override @useResult
+abstract mixin class $PluginInstallProgressDownloadingCopyWith<$Res> implements $PluginInstallProgressCopyWith<$Res> {
+  factory $PluginInstallProgressDownloadingCopyWith(PluginInstallProgressDownloading value, $Res Function(PluginInstallProgressDownloading) _then) = _$PluginInstallProgressDownloadingCopyWithImpl;
+@useResult
 $Res call({
-@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) PluginInstallPhase phase, int? percent, int? receivedBytes, int? totalBytes
+ int? percent, int? receivedBytes, int? totalBytes
 });
 
 
@@ -146,19 +132,18 @@ $Res call({
 
 }
 /// @nodoc
-class __$PluginInstallProgressCopyWithImpl<$Res>
-    implements _$PluginInstallProgressCopyWith<$Res> {
-  __$PluginInstallProgressCopyWithImpl(this._self, this._then);
+class _$PluginInstallProgressDownloadingCopyWithImpl<$Res>
+    implements $PluginInstallProgressDownloadingCopyWith<$Res> {
+  _$PluginInstallProgressDownloadingCopyWithImpl(this._self, this._then);
 
-  final _PluginInstallProgress _self;
-  final $Res Function(_PluginInstallProgress) _then;
+  final PluginInstallProgressDownloading _self;
+  final $Res Function(PluginInstallProgressDownloading) _then;
 
 /// Create a copy of PluginInstallProgress
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? phase = null,Object? percent = freezed,Object? receivedBytes = freezed,Object? totalBytes = freezed,}) {
-  return _then(_PluginInstallProgress(
-phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
-as PluginInstallPhase,percent: freezed == percent ? _self.percent : percent // ignore: cast_nullable_to_non_nullable
+@pragma('vm:prefer-inline') $Res call({Object? percent = freezed,Object? receivedBytes = freezed,Object? totalBytes = freezed,}) {
+  return _then(PluginInstallProgressDownloading(
+percent: freezed == percent ? _self.percent : percent // ignore: cast_nullable_to_non_nullable
 as int?,receivedBytes: freezed == receivedBytes ? _self.receivedBytes : receivedBytes // ignore: cast_nullable_to_non_nullable
 as int?,totalBytes: freezed == totalBytes ? _self.totalBytes : totalBytes // ignore: cast_nullable_to_non_nullable
 as int?,
@@ -167,6 +152,162 @@ as int?,
 
 
 }
+
+/// @nodoc
+@JsonSerializable()
+
+class PluginInstallProgressVerifying implements PluginInstallProgress {
+  const PluginInstallProgressVerifying({ String? $type}): $type = $type ?? 'verifying';
+  factory PluginInstallProgressVerifying.fromJson(Map<String, dynamic> json) => _$PluginInstallProgressVerifyingFromJson(json);
+
+
+
+@JsonKey(name: 'phase')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PluginInstallProgressVerifyingToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallProgressVerifying);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PluginInstallProgress.verifying()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PluginInstallProgressExtracting implements PluginInstallProgress {
+  const PluginInstallProgressExtracting({ String? $type}): $type = $type ?? 'extracting';
+  factory PluginInstallProgressExtracting.fromJson(Map<String, dynamic> json) => _$PluginInstallProgressExtractingFromJson(json);
+
+
+
+@JsonKey(name: 'phase')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PluginInstallProgressExtractingToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallProgressExtracting);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PluginInstallProgress.extracting()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PluginInstallProgressFinalizing implements PluginInstallProgress {
+  const PluginInstallProgressFinalizing({ String? $type}): $type = $type ?? 'finalizing';
+  factory PluginInstallProgressFinalizing.fromJson(Map<String, dynamic> json) => _$PluginInstallProgressFinalizingFromJson(json);
+
+
+
+@JsonKey(name: 'phase')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PluginInstallProgressFinalizingToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallProgressFinalizing);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PluginInstallProgress.finalizing()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PluginInstallProgressUnknown implements PluginInstallProgress {
+  const PluginInstallProgressUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory PluginInstallProgressUnknown.fromJson(Map<String, dynamic> json) => _$PluginInstallProgressUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'phase')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PluginInstallProgressUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallProgressUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PluginInstallProgress.unknown()';
+}
+
+
+}
+
+
+
 
 
 /// @nodoc

@@ -189,8 +189,7 @@ void main() {
   test("install progress round-trips and reads as null for older bridges", () {
     final installing = plugin.copyWith(
       installActivity: PluginInstallActivity.inProgress,
-      installProgress: const PluginInstallProgress(
-        phase: PluginInstallPhase.downloading,
+      installProgress: const PluginInstallProgress.downloading(
         percent: 12,
         receivedBytes: 20000000,
         totalBytes: 164000000,
@@ -205,6 +204,11 @@ void main() {
     });
     expect(PluginManagementMetadata.fromJson(json), installing);
 
+    expect(
+      PluginInstallProgress.fromJson({"phase": "verifying"}),
+      const PluginInstallProgress.verifying(),
+    );
+    expect(PluginInstallProgress.fromJson({"phase": "futurePhase"}), const PluginInstallProgress.unknown());
     expect(PluginManagementMetadata.fromJson(json..remove("installProgress")).installProgress, isNull);
   });
 
