@@ -260,5 +260,6 @@ const Map<String, Object?> _prioritySchema = {
 const Map<String, Object?> _forAgentSchema = {
   "type": "string",
   "description":
-      "The id of the agent this is for, shown as a tag. Answers still come to you. Find ids with list_agents.",
+      "The id of one of your agents this is for, shown as a tag. Answers still come to you. Leave it out when "
+      "the item is for no agent, such as your own questions. Find ids with list_agents.",
 };
