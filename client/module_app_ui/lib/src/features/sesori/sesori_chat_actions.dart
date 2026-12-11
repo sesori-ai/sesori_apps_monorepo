@@ -93,7 +93,6 @@ void openSettledInboxTodos({
   required InboxState inbox,
   required List<String> todoIds,
   required void Function({required SesoriInboxTodo todo}) openTodo,
-  required VoidCallback showTodos,
   required VoidCallback showClosedTodos,
   required VoidCallback showGone,
 }) {

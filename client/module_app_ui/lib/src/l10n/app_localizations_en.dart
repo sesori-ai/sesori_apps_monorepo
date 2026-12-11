@@ -4354,6 +4354,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriWorkHideDone => 'Hide';
 
   @override
+  String get sesoriInboxShowSettled => 'Show';
+
+  @override
+  String get sesoriInboxHideSettled => 'Hide';
+
+  @override
   String get sesoriWorkEmpty => 'No work yet.';
 
   @override

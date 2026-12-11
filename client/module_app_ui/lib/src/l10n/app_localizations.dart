@@ -7432,6 +7432,18 @@ abstract class AppLocalizations {
   /// **'Hide'**
   String get sesoriWorkHideDone;
 
+  /// Unfolds the answered questions or closed To-dos below the waiting ones.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get sesoriInboxShowSettled;
+
+  /// Folds the answered questions or closed To-dos away.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get sesoriInboxHideSettled;
+
   /// Work tab with no items and no duties.
   ///
   /// In en, this message translates to:

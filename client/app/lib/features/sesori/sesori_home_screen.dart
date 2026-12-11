@@ -410,7 +410,6 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     todoIds: todoIds,
     // The card is about its outcome: closed even while the lists catch up.
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),
-    showTodos: () => _select(tab: SesoriTab.todos),
     showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );

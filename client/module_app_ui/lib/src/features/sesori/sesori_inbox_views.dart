@@ -335,9 +335,9 @@ typedef _Outcome = ({String tag, String? detail});
 /// How a settled page ended: what the user answered, that they rejected it
 /// (with their note), or that Sesori withdrew it (with its reason).
 _Outcome? _pageOutcome({required SesoriInboxPage page, required AppLocalizations loc}) => switch (page.state) {
-  SesoriInboxPageAnswered(:final answers) => (
+  SesoriInboxPageAnswered(:final answers, :final note) => (
     tag: loc.sesoriQuestionsAnswered,
-    detail: _answerSummary(page: page.page, answers: answers, loc: loc),
+    detail: [_answerSummary(page: page.page, answers: answers, loc: loc), ?_nonBlank(text: note)].join(" · "),
   ),
   SesoriInboxPageRejected(:final note) => (tag: loc.questionPageRejected, detail: _nonBlank(text: note)),
   SesoriInboxPageWithdrawn(:final reason) => (tag: loc.questionPageWithdrawnTitle, detail: _nonBlank(text: reason)),
@@ -365,7 +365,7 @@ class const _SettledHeading({
       heading: heading,
       isFirst: isFirst,
       action: (
-        label: expanded ? loc.sesoriWorkHideDone : loc.sesoriWorkShowDone,
+        label: expanded ? loc.sesoriInboxHideSettled : loc.sesoriInboxShowSettled,
         onTap: () => context.read<InboxCubit>().setExpanded(section: section, expanded: !expanded),
       ),
       accent: null,

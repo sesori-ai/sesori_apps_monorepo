@@ -14,10 +14,10 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 
 ### Lists and counts
 
-- `InboxCubit` loads `GET /inbox?profile=<id>&settledLimit=20` for the open profile: on open, on a profile switch (showing loading,
-  and dropping a load still on its way for the old profile), on every reconnect after the first, on each
-  `sesori.inbox.counts` event for that profile, after every send, and when a question page closes. Only the newest
-  load lands. A failed first load shows "Couldn't load them from your computer." with Retry; a failed reload keeps
+- `InboxCubit` loads `GET /inbox?profile=<id>&settledLimit=20` for the open profile: on open, on a profile switch
+  (showing loading, and dropping a load still on its way for the old profile), on every reconnect after the first,
+  on each `sesori.inbox.counts` event for that profile, after every send, and when a question page closes. Only the
+  newest load lands. A failed first load shows "Couldn't load them from your computer." with Retry; a failed reload keeps
   the shown lists.
 - Waiting pages and open To-dos sort by priority (Urgent, High, Normal, Whenever; an unknown one last), then oldest
   first. The settled items show below, newest first, in a section that folds them (see Settled sections).

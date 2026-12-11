@@ -435,6 +435,11 @@ void main() {
       questions: const [],
       state: const SesoriInboxPageState.withdrawn(reason: "Answered in chat", settledAt: 2),
     );
+    final noted = _page(
+      id: "noted",
+      questions: const [],
+      state: const SesoriInboxPageState.answered(answers: [], note: "Ship it", settledAt: 2),
+    );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
         settledPageCount: 0,
@@ -443,7 +448,7 @@ void main() {
         olderTodos: const InboxOlder.none(),
         expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: [updated, _compare],
-        answeredPages: [rejected, quiet, withdrawn],
+        answeredPages: [rejected, quiet, withdrawn, noted],
         openTodos: const [],
         settledTodos: const [],
         quickAnswers: const {},
@@ -456,11 +461,13 @@ void main() {
     );
 
     expect(find.textContaining("Updated"), findsOneWidget);
-    expect(find.text("Answered · 3"), findsOneWidget, reason: "the rows loaded count when the total lags behind");
+    expect(find.text("Answered · 4"), findsOneWidget, reason: "the rows loaded count when the total lags behind");
     expect(find.text("Rejected"), findsNWidgets(2));
     expect(find.text("Not now"), findsOneWidget);
     expect(find.text("Withdrawn by Sesori"), findsOneWidget);
     expect(find.text("Answered in chat"), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining(" · Ship it"), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining(" · Ship it"), findsOneWidget, reason: "an answered page's note follows its answers");
   });
 
   testWidgets("Answered folds its rows under its count, and Show unfolds it", (tester) async {
@@ -1101,7 +1108,6 @@ void main() {
       inbox: inbox,
       todoIds: todoIds,
       openTodo: ({required todo}) => opened.add(todo.id),
-      showTodos: () => opened.add("list"),
       showClosedTodos: () => opened.add("closed"),
       showGone: () => opened.add("gone"),
     );
