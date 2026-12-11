@@ -51,15 +51,28 @@ class ComputerPeekClient({
         return ApiResponse.error(ApiError.dartHttpClient(Exception("Computer $bridgeId is offline")));
       }
       final response = await relayClient.sendRequest(
-        request: RelayRequest(id: _requestIdGenerator(), method: "GET", path: path, headers: const {}, body: null),
+        request: RelayRequest(
+          id: _requestIdGenerator(),
+          method: HttpMethod.get.dioName,
+          path: path,
+          headers: const {},
+          body: null,
+        ),
         timeout: _requestTimeout,
       );
       final body = response.body;
+      if (response.status == 401) return ApiResponse.error(ApiError.notAuthenticated());
       if (response.status < 200 || response.status >= 300) {
         return ApiResponse.error(ApiError.nonSuccessCode(errorCode: response.status, rawErrorString: body));
       }
       if (body == null || body.isEmpty) return ApiResponse.error(ApiError.emptyResponse());
-      return ApiResponse.success(fromJson(jsonDecodeMap(body)));
+      try {
+        return ApiResponse.success(fromJson(jsonDecodeMap(body)));
+      } catch (error, stackTrace) {
+        final failure = ApiError.jsonParsing(jsonString: body, innerError: error);
+        loge("Failed to parse $path from computer $bridgeId", failure, stackTrace);
+        return ApiResponse.error(failure);
+      }
     } on Object catch (error, stackTrace) {
       logw("Reading $path from computer $bridgeId failed", error, stackTrace);
       return ApiResponse.error(ApiError.generic());

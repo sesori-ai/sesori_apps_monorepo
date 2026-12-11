@@ -114,7 +114,7 @@ class const PregoMenuStatusItem({
   required final VoidCallback onTap,
 
   /// Shown at the row's end, before the selection check, such as a count.
-  final Widget? trailing,
+  required final Widget? trailing,
 }) extends PregoMenuEntry;
 
 /// A thin separator line between entries.
