@@ -819,7 +819,10 @@ void main() {
       const opus1m = AgentModel(providerID: "anthropic", modelID: "opus[1m]", variant: "high");
       final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
         ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: opus1m)
-        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: offered)
+        ..replayedPromptDefaults = const SessionPromptDefaults(
+          agent: "Agent",
+          model: AgentModel(providerID: "anthropic", modelID: "opus", variant: "low"),
+        )
         ..reportedModelNames = const {
           "opus": "claude-opus-5-5",
           "opus[1m]": "claude-opus-5-5",
@@ -831,8 +834,10 @@ void main() {
 
       final page = await history.service.getSessionMessages(sessionId: "ses_a");
 
-      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: opus1m)]);
-      expect(page.replayedPromptDefaults?.model, opus1m);
+      // The id history can't tell apart stays; the effort it does record carries over.
+      const kept = AgentModel(providerID: "anthropic", modelID: "opus[1m]", variant: "low");
+      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: kept)]);
+      expect(page.replayedPromptDefaults?.model, kept);
     });
 
     test("takes the imported model when the session has none stored", () async {

@@ -1448,7 +1448,7 @@ class ChatHistoryService({
   /// offers still wins, so a model changed natively in the harness carries
   /// over, unless the stored model is offered too and the backend reports
   /// both under the same name (Claude's `opus` and `opus[1m]`): history can't
-  /// tell those apart. Without a cached catalog to judge by, the stored model
+  /// tell those apart, so the stored id stays with the imported effort. Without a cached catalog to judge by, the stored model
   /// is kept: a session only Sesori prompts, such as an agent's, often has
   /// none. Without a stored model, [imported] is returned unchanged.
   Future<SessionPromptDefaults?> keepingStoredModel({
@@ -1476,8 +1476,9 @@ class ChatHistoryService({
           storedModel.modelID != importedModel.modelID &&
           calculator.isModelAvailable(providers: providers, model: storedModel) &&
           await _sameReportedModel(pluginId: session.pluginId, first: storedModel, second: importedModel)) {
+        // History does record the effort, so a native effort change carries over.
         Log.i("Kept the stored model of session $sessionId: its history can't tell it from the model it names");
-        return imported.copyWith(model: storedModel);
+        return imported.copyWith(model: storedModel.copyWith(variant: importedModel.variant ?? storedModel.variant));
       }
       return imported;
     } on Object catch (error, stackTrace) {
