@@ -34,6 +34,7 @@ const _managed = PluginManagementMetadata(
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.idle,
   installActivity: PluginInstallActivity.idle,
+  installProgress: null,
   idleTimeoutMins: 20,
   hasIdleTimeoutOverride: true,
   managementCapabilities: {
@@ -57,6 +58,7 @@ const _externalOpenCode = PluginManagementMetadata(
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.idle,
   installActivity: PluginInstallActivity.idle,
+  installProgress: null,
   idleTimeoutMins: 0,
   hasIdleTimeoutOverride: false,
   managementCapabilities: {PluginManagementCapability.setupRefresh},
@@ -76,6 +78,7 @@ const _authenticationRequired = PluginManagementMetadata(
   runtimeState: PluginRuntimeState.blocked,
   workState: PluginManagementWorkState.idle,
   installActivity: PluginInstallActivity.idle,
+  installProgress: null,
   authenticationState: PluginAuthenticationState.idle,
   idleTimeoutMins: 0,
   hasIdleTimeoutOverride: false,
@@ -1252,7 +1255,11 @@ void main() {
     // continuously, so never settle here.
     installStates.add(const {
       "future-harness": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(phase: PluginInstallPhase.downloading, percent: 42),
+        progress: PluginInstallProgress.downloading(
+          percent: 42,
+          receivedBytes: null,
+          totalBytes: null,
+        ),
       ),
     });
     await tester.pump();
@@ -1261,7 +1268,7 @@ void main() {
 
     installStates.add(const {
       "future-harness": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+        progress: PluginInstallProgress.extracting(),
       ),
     });
     await tester.pump();
@@ -1281,12 +1288,67 @@ void main() {
     // A phase only a newer bridge names still reads as work in progress.
     installStates.add(const {
       "future-harness": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
+        progress: PluginInstallProgress.unknown(),
       ),
     });
     await tester.pump();
     await tester.pump();
     expect(find.text("Installing…"), findsOneWidget);
+  });
+
+  testWidgets("a client that reconnected mid-download shows the megabytes from the snapshot", (tester) async {
+    _useTallSurface(tester);
+    const progress = PluginInstallProgress.downloading(
+      percent: 12,
+      receivedBytes: 20000000,
+      totalBytes: 164000000,
+    );
+    // No progress event reached this connection; the service took the
+    // progress from the snapshot's row.
+    snapshots.add(
+      PluginManagementLoadResult.supported(
+        response: _response.copyWith(
+          plugins: [
+            _managed.copyWith(
+              setup: _managed.setup.copyWith(state: PluginSetupState.runtimeMissing, actionHint: null),
+              runtimeState: PluginRuntimeState.blocked,
+              managementCapabilities: {..._managed.managementCapabilities, PluginManagementCapability.install},
+              installActivity: PluginInstallActivity.inProgress,
+              installProgress: progress,
+            ),
+          ],
+        ),
+        refreshError: null,
+      ),
+    );
+    installStates.add(const {"future-harness": PluginInstallState.inProgress(progress: progress)});
+
+    await tester.pumpWidget(_app());
+    await tester.pump();
+    await tester.pump();
+    // The progress indicator animates continuously, so never settle here.
+    final row = find.byKey(const Key("harnesses_card_future-harness"));
+    await tester.tap(find.descendant(of: row, matching: find.byType(Text)).first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text("Downloading 20 / 164 MB"), findsOneWidget);
+    final bar = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+    expect(bar.value, closeTo(20 / 164, 0.0001));
+
+    // A download of unknown size shows the megabytes alone.
+    installStates.add(const {
+      "future-harness": PluginInstallState.inProgress(
+        progress: PluginInstallProgress.downloading(
+          percent: null,
+          receivedBytes: 20400000,
+          totalBytes: null,
+        ),
+      ),
+    });
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("Downloading 20 MB"), findsOneWidget);
   });
 
   testWidgets("direct detail keeps invalid-runtime guidance visible before install", (tester) async {

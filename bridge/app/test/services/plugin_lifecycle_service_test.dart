@@ -2640,6 +2640,65 @@ void main() {
     expect(settled.setup.state, PluginSetupState.ready);
   });
 
+  test("a snapshot taken mid-download carries the bytes downloaded and the total", () async {
+    final download = StreamController<RuntimeProvisionProgress>();
+    final repository = _CommandLifecycleRepository(
+      inspectionResult: const PluginSetupReady(),
+      inspectionGate: null,
+      startFailureMessage: null,
+    )..installController = download;
+    addTearDown(repository.dispose);
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: installCapableManagementCapabilities,
+      disabledPluginIds: const {},
+      setupById: const {"one": PluginSetupRuntimeMissing(actionHint: "Install")},
+    );
+    addTearDown(service.dispose);
+    final progress = <PluginInstallProgressUpdate>[];
+    final progressSubscription = service.installProgress.listen(progress.add);
+    addTearDown(progressSubscription.cancel);
+    final tokens = <String>[];
+    final tokenSubscription = service.managementSnapshotTokens.listen(tokens.add);
+    addTearDown(tokenSubscription.cancel);
+
+    await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
+    download.add(const ProvisionDownloading(receivedBytes: 20000000, totalBytes: 164000000));
+    await pumpEventQueue();
+
+    expect(
+      service.managementSnapshot.plugins.single.installProgress,
+      const PluginInstallProgress.downloading(percent: 12, receivedBytes: 20000000, totalBytes: 164000000),
+    );
+    expect(progress.single.receivedBytes, 20000000);
+    expect(progress.single.totalBytes, 164000000);
+    final publishedTokens = tokens.length;
+
+    // Past the event throttle, later chunks reach the live event and the served
+    // snapshot, but don't republish it; only a phase change does. A client that
+    // reconnects while the download stalls still reads the latest bytes.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    download.add(const ProvisionDownloading(receivedBytes: 40000000, totalBytes: 164000000));
+    await pumpEventQueue();
+    expect(progress.last.receivedBytes, 40000000);
+    expect(
+      service.managementSnapshot.plugins.single.installProgress,
+      const PluginInstallProgress.downloading(percent: 24, receivedBytes: 40000000, totalBytes: 164000000),
+    );
+    expect(tokens, hasLength(publishedTokens));
+
+    download.add(const ProvisionVerifying());
+    await pumpEventQueue();
+    expect(service.managementSnapshot.plugins.single.installProgress, const PluginInstallProgress.verifying());
+    expect(tokens, hasLength(publishedTokens + 1));
+
+    download.add(const ProvisionReady(binaryPath: "/managed/one"));
+    await installSettled(progress: progress);
+    expect(service.managementSnapshot.plugins.single.installProgress, isNull);
+    await download.close();
+  });
+
   test("a startup upgrade of a ready harness stays silent and keeps it ready", () async {
     final installGate = Completer<void>();
     final repository =
@@ -3892,6 +3951,9 @@ class _CommandLifecycleRepository({
   int prepareDisableCalls = 0;
   int installCalls = 0;
   List<RuntimeProvisionProgress> installEvents = const [];
+
+  /// Replaces [installEvents] for a test that feeds the install step by step.
+  StreamController<RuntimeProvisionProgress>? installController;
   Completer<void>? installGate;
   bool needsUpgrade = false;
   Completer<void>? upgradeGate;
@@ -3946,7 +4008,7 @@ class _CommandLifecycleRepository({
   Stream<RuntimeProvisionProgress> installRuntime({required String pluginId}) async* {
     installCalls++;
     await installGate?.future;
-    yield* Stream.fromIterable(installEvents);
+    yield* installController?.stream ?? Stream.fromIterable(installEvents);
   }
 
   @override

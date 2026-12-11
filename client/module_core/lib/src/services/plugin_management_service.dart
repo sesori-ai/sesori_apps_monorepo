@@ -787,8 +787,8 @@ class PluginManagementService({
       _applyAuthenticationProgress(pluginId: pluginId, progress: progress);
       return;
     }
-    if (event.data case SesoriPluginInstallProgress(:final pluginId, :final phase, :final percent)) {
-      _applyInstallProgress(pluginId: pluginId, phase: phase, percent: percent);
+    if (event.data case final SesoriPluginInstallProgress progress) {
+      _applyInstallProgress(event: progress);
       return;
     }
     if (event.data case SesoriPluginManagementChanged(:final snapshotToken)) {
@@ -985,12 +985,9 @@ class PluginManagementService({
     _authenticationChallenges.add(const {});
   }
 
-  void _applyInstallProgress({
-    required String pluginId,
-    required PluginInstallPhase phase,
-    required int? percent,
-  }) {
+  void _applyInstallProgress({required SesoriPluginInstallProgress event}) {
     if (_disposed || _installStates.isClosed) return;
+    final SesoriPluginInstallProgress(:pluginId, :phase) = event;
     final next = Map<String, PluginInstallState>.from(_installStates.value);
     switch (phase) {
       case PluginInstallPhase.completed || PluginInstallPhase.failed:
@@ -1009,22 +1006,34 @@ class PluginManagementService({
         } else if (_selfStartedInstalls.remove(pluginId)) {
           _reportInstallOutcome(phase: phase);
         }
-      case PluginInstallPhase.downloading ||
-          PluginInstallPhase.verifying ||
-          PluginInstallPhase.extracting ||
-          PluginInstallPhase.finalizing:
+      case PluginInstallPhase.downloading:
         next[pluginId] = PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: phase, percent: percent),
+          progress: PluginInstallProgress.downloading(
+            percent: event.percent,
+            receivedBytes: event.receivedBytes,
+            totalBytes: event.totalBytes,
+          ),
         );
+      case PluginInstallPhase.verifying:
+        next[pluginId] = const PluginInstallState.inProgress(progress: PluginInstallProgress.verifying());
+      case PluginInstallPhase.extracting:
+        next[pluginId] = const PluginInstallState.inProgress(progress: PluginInstallProgress.extracting());
+      case PluginInstallPhase.finalizing:
+        next[pluginId] = const PluginInstallState.inProgress(progress: PluginInstallProgress.finalizing());
       case PluginInstallPhase.unknown:
         // A newer bridge phase: keep the row in an in-progress state without
         // claiming a phase this app can name.
-        next[pluginId] = const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
-        );
+        next[pluginId] = const PluginInstallState.inProgress(progress: PluginInstallProgress.unknown());
     }
     _publishInstallStates(next);
   }
+
+  /// Whether [install] shows a phase, which comes from a progress event or an
+  /// earlier snapshot that events have been updating since.
+  bool _hasInstallProgressEvent({required PluginInstallState? install}) => switch (install) {
+    PluginInstallInProgress(:final progress) => progress is! PluginInstallProgressUnknown,
+    PluginInstallFailed() || null => false,
+  };
 
   /// Drops [pluginId]'s progress entry so its Install row is tappable again.
   /// Only meaningful once authorship has been released, since
@@ -1045,7 +1054,7 @@ class PluginManagementService({
       next.putIfAbsent(
         pluginId,
         () => const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
+          progress: PluginInstallProgress.unknown(),
         ),
       );
     }
@@ -1266,9 +1275,12 @@ class PluginManagementService({
           // connection never saw, such as a startup upgrade that began before
           // it connected, and ends one whose terminal event it missed.
           switch (plugin.installActivity) {
-            case PluginInstallActivity.inProgress when installs[pluginId] is! PluginInstallInProgress:
-              installs[pluginId] = const PluginInstallState.inProgress(
-                progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
+            // Its progress only seeds a connection that has seen no progress
+            // event yet; after that, events keep it current and an older
+            // snapshot must not move it backwards.
+            case PluginInstallActivity.inProgress when !_hasInstallProgressEvent(install: installs[pluginId]):
+              installs[pluginId] = PluginInstallState.inProgress(
+                progress: plugin.installProgress ?? const PluginInstallProgress.unknown(),
               );
             // While this app's own request is in flight, the bridge may not have
             // admitted it yet, so the tap's busy row stays.

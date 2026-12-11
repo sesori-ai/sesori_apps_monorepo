@@ -108,6 +108,36 @@ enum PluginAuthenticationConflictReason() {
   unknown,
 }
 
+/// How far a running managed runtime install got. Only the downloading phase
+/// carries data; terminal phases are not progress. On the wire the phase names
+/// the variant, so the JSON matches the flat `plugin.install.progress` event.
+@Freezed(unionKey: "phase", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class PluginInstallProgress with _$PluginInstallProgress {
+  /// [receivedBytes] is null only from an older bridge, which reports
+  /// [percent] alone; [totalBytes] and [percent] are null while the size is
+  /// unknown.
+  @FreezedUnionValue("downloading")
+  const factory downloading({
+    required int? percent,
+    required int? receivedBytes,
+    required int? totalBytes,
+  }) = PluginInstallProgressDownloading;
+
+  @FreezedUnionValue("verifying")
+  const factory verifying() = PluginInstallProgressVerifying;
+
+  @FreezedUnionValue("extracting")
+  const factory extracting() = PluginInstallProgressExtracting;
+
+  @FreezedUnionValue("finalizing")
+  const factory finalizing() = PluginInstallProgressFinalizing;
+
+  /// A phase this build can't name, or no phase reported yet.
+  const factory unknown() = PluginInstallProgressUnknown;
+
+  factory fromJson(Map<String, dynamic> json) => _$PluginInstallProgressFromJson(json);
+}
+
 @Freezed(fromJson: true, toJson: true)
 sealed class PluginManagementMetadata with _$PluginManagementMetadata {
   const factory({
@@ -129,6 +159,15 @@ sealed class PluginManagementMetadata with _$PluginManagementMetadata {
     // so null says nothing about a running install. Make it non-nullable once the
     // minimum supported bridge sends it.
     @JsonKey(unknownEnumValue: PluginInstallActivity.unknown) required PluginInstallActivity? installActivity,
+
+    /// The latest progress of the install [installActivity] reports, so a
+    /// client that joined mid-install shows how far it got. Null while no
+    /// install runs, and before the running one reports its first phase.
+    // COMPATIBILITY 2026-12-11 (v2.0.0): Older bridge payloads omit
+    // installProgress, which reads as null: the client shows their installs
+    // without progress, as before. Older clients ignore the field. Nothing to
+    // remove later, since null keeps its meaning while no install runs.
+    required PluginInstallProgress? installProgress,
     required int idleTimeoutMins,
     required bool hasIdleTimeoutOverride,
     @JsonKey(unknownEnumValue: PluginManagementCapability.unknown)

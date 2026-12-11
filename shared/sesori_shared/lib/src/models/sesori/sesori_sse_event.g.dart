@@ -146,6 +146,8 @@ SesoriPluginInstallProgress _$SesoriPluginInstallProgressFromJson(Map json) =>
         unknownValue: PluginInstallPhase.unknown,
       ),
       percent: (json['percent'] as num?)?.toInt(),
+      receivedBytes: (json['receivedBytes'] as num?)?.toInt(),
+      totalBytes: (json['totalBytes'] as num?)?.toInt(),
       message: json['message'] as String?,
       $type: json['type'] as String?,
     );
@@ -156,6 +158,8 @@ Map<String, dynamic> _$SesoriPluginInstallProgressToJson(
   'pluginId': instance.pluginId,
   'phase': _$PluginInstallPhaseEnumMap[instance.phase]!,
   'percent': ?instance.percent,
+  'receivedBytes': ?instance.receivedBytes,
+  'totalBytes': ?instance.totalBytes,
   'message': ?instance.message,
   'type': instance.$type,
 };

@@ -13,6 +13,7 @@ void main() {
     runtimeState: PluginRuntimeState.active,
     workState: PluginManagementWorkState.idle,
     installActivity: PluginInstallActivity.idle,
+    installProgress: null,
     authenticationState: PluginAuthenticationState.idle,
     idleTimeoutMins: 0,
     hasIdleTimeoutOverride: true,
@@ -183,6 +184,32 @@ void main() {
       PluginManagementMetadata.fromJson(plugin.toJson()..["installActivity"] = "futureState").installActivity,
       PluginInstallActivity.unknown,
     );
+  });
+
+  test("install progress round-trips and reads as null for older bridges", () {
+    final installing = plugin.copyWith(
+      installActivity: PluginInstallActivity.inProgress,
+      installProgress: const PluginInstallProgress.downloading(
+        percent: 12,
+        receivedBytes: 20000000,
+        totalBytes: 164000000,
+      ),
+    );
+    final json = installing.toJson();
+    expect(json["installProgress"], {
+      "phase": "downloading",
+      "percent": 12,
+      "receivedBytes": 20000000,
+      "totalBytes": 164000000,
+    });
+    expect(PluginManagementMetadata.fromJson(json), installing);
+
+    expect(
+      PluginInstallProgress.fromJson({"phase": "verifying"}),
+      const PluginInstallProgress.verifying(),
+    );
+    expect(PluginInstallProgress.fromJson({"phase": "futurePhase"}), const PluginInstallProgress.unknown());
+    expect(PluginManagementMetadata.fromJson(json..remove("installProgress")).installProgress, isNull);
   });
 
   test("authentication challenge and progress variants round-trip", () {

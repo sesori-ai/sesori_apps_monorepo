@@ -242,6 +242,7 @@ PluginManagementLoadResult managementFixture({
         runtimeState: runtime,
         workState: PluginManagementWorkState.idle,
         installActivity: PluginInstallActivity.idle,
+        installProgress: null,
         idleTimeoutMins: 45,
         hasIdleTimeoutOverride: false,
         managementCapabilities: const {},

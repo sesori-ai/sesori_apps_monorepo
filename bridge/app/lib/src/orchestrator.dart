@@ -1840,6 +1840,8 @@ class OrchestratorSession._({
               pluginId: update.pluginId,
               phase: update.phase,
               percent: update.percent,
+              receivedBytes: update.receivedBytes,
+              totalBytes: update.totalBytes,
               message: update.message,
             ),
           );

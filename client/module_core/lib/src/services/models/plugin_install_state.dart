@@ -23,18 +23,3 @@ final class const PluginInstallFailed() extends PluginInstallState {
   @override
   int get hashCode => runtimeType.hashCode;
 }
-
-/// The last reported phase, not a percentage of the entire installation.
-@immutable
-final class const PluginInstallProgress({
-  required final PluginInstallPhase phase,
-
-  /// Download completion, only present while downloading with a known total.
-  required final int? percent,
-}) {
-  @override
-  bool operator ==(Object other) => other is PluginInstallProgress && other.phase == phase && other.percent == percent;
-
-  @override
-  int get hashCode => Object.hash(phase, percent);
-}

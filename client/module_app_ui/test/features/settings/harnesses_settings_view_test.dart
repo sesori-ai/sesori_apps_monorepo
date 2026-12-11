@@ -26,6 +26,7 @@ const _ready = PluginManagementMetadata(
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.idle,
   installActivity: PluginInstallActivity.idle,
+  installProgress: null,
   idleTimeoutMins: 10,
   hasIdleTimeoutOverride: false,
   managementCapabilities: {
@@ -1020,7 +1021,11 @@ void main() {
     );
     installs.add(const {
       "missing": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(phase: PluginInstallPhase.downloading, percent: 40),
+        progress: PluginInstallProgress.downloading(
+          percent: 40,
+          receivedBytes: null,
+          totalBytes: null,
+        ),
       ),
     });
     await tester.pumpWidget(app(detailId: "missing"));
@@ -1032,7 +1037,7 @@ void main() {
     expect(find.byType(PregoButtonsSolid), findsNothing);
     installs.add(const {
       "missing": PluginInstallState.inProgress(
-        progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: 40),
+        progress: PluginInstallProgress.extracting(),
       ),
     });
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));

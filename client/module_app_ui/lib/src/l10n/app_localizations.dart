@@ -1342,6 +1342,18 @@ abstract class AppLocalizations {
   /// **'Downloading… {percent}%'**
   String harnessManagementInstallDownloadingPercent(int percent);
 
+  /// No description provided for @harnessManagementInstallDownloadingMegabytesOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {received} / {total} MB'**
+  String harnessManagementInstallDownloadingMegabytesOfTotal(int received, int total);
+
+  /// No description provided for @harnessManagementInstallDownloadingMegabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {received} MB'**
+  String harnessManagementInstallDownloadingMegabytes(int received);
+
   /// No description provided for @harnessManagementInstallVerifying.
   ///
   /// In en, this message translates to:
