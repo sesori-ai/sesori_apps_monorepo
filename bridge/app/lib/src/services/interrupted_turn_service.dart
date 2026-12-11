@@ -23,8 +23,10 @@ class InterruptedTurnService({
   /// by an earlier run.
   final DateTime _runStartedAt = _clock.now();
 
-  /// Returns the sessions whose turn the bridge stop cut off.
-  Future<Set<String>> resolve({required String pluginId}) async {
+  /// Returns the sessions whose turn the bridge stop cut off, or null when
+  /// the plugin's statuses could not be read and the rows wait for a later
+  /// readiness.
+  Future<Set<String>?> resolve({required String pluginId}) async {
     final leftovers = await _interruptions.readLeftovers(pluginId: pluginId, startedBefore: _runStartedAt);
     if (leftovers.isEmpty) return const {};
     final Map<String, SessionStatus> statuses;
@@ -34,7 +36,7 @@ class InterruptedTurnService({
       // No evidence the turns ended: keep the rows for the next readiness or
       // bridge run.
       Log.w("Could not read session statuses of plugin $pluginId to resolve left running turns", error, stackTrace);
-      return const {};
+      return null;
     }
     final cutOff = <String>{};
     for (final leftover in leftovers) {

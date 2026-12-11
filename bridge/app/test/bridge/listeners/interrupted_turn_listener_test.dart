@@ -33,12 +33,48 @@ void main() {
       "notify claude {claude-cut}",
     ]);
   });
+
+  test("tells the members only after a resolution that could read the plugin's statuses", () async {
+    final ready = StreamController<List<String>>();
+    final calls = <String>[];
+    final listener = InterruptedTurnListener(
+      readyPluginIds: ready.stream,
+      service: _Resolver(calls: calls, incompleteReads: 1),
+      restartNotices: _Notifier(calls: calls),
+    );
+    listener.start();
+
+    ready.add(["codex"]);
+    await pumpEventQueue();
+    ready.add([]);
+    ready.add(["codex"]);
+    await pumpEventQueue();
+    ready.add([]);
+    ready.add(["codex"]);
+    await pumpEventQueue();
+    await listener.dispose();
+    await ready.close();
+
+    expect(calls, [
+      "resolve codex",
+      "resolve codex",
+      "notify codex {codex-cut}",
+      "resolve codex",
+    ]);
+  });
 }
 
-class _Resolver({required final List<String> calls}) implements InterruptedTurnService {
+/// Fails to read the plugin's statuses for the first [incompleteReads] calls.
+class _Resolver({required final List<String> calls, int incompleteReads = 0}) implements InterruptedTurnService {
+  int _incompleteReads = incompleteReads;
+
   @override
-  Future<Set<String>> resolve({required String pluginId}) async {
+  Future<Set<String>?> resolve({required String pluginId}) async {
     calls.add("resolve $pluginId");
+    if (_incompleteReads > 0) {
+      _incompleteReads--;
+      return null;
+    }
     return {"$pluginId-cut"};
   }
 

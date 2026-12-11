@@ -91,7 +91,7 @@ void main() {
   });
 
   test("keeps every row when the plugin's statuses cannot be read", () async {
-    expect(await service(sessions: _Statuses(statuses: null)).resolve(pluginId: "codex"), isEmpty);
+    expect(await service(sessions: _Statuses(statuses: null)).resolve(pluginId: "codex"), isNull);
 
     expect(await interruptions.readMany(sessionIds: {"idle", "missing", "busy", "empty"}), isEmpty);
     expect(await interruptions.readLeftovers(pluginId: "codex", startedBefore: thisRun), hasLength(4));

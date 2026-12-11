@@ -640,12 +640,14 @@ reconnect or restart.
   acknowledged one stays stored. Sessions from a bridge without this report no interruption.
 - After every bridge restart, Sesori and its agents pick their work up again by
   themselves. Once a plugin's left running turns are resolved, at its first
-  readiness in the run, each orchestrator on it and each of its agents that is
-  not paused or retired and has open work items or a turn the restart cut off
-  gets one Sesori notice (`bridgeRestarted`, summary "Sesori restarted") after
-  its turn: "Sesori restarted. Any sub-agents or background tasks you had
-  running were stopped; relaunch them from their worktrees and continue. Don't
-  ask Sesori first." For a cut-off turn that notice is the continuation, so the
+  readiness in the run whose session statuses could be read (a failed read
+  keeps the notice for the next readiness), each orchestrator on it and each
+  of its agents that is not paused or retired and has open work items or a
+  turn the restart cut off gets one Sesori notice (`bridgeRestarted`, summary
+  "Sesori restarted") after its turn: "Sesori restarted. Sub-agents or
+  background tasks you had running may have been stopped; check which are
+  still running, relaunch only the ones that stopped from their worktrees, and
+  continue. Don't ask Sesori first." For a cut-off turn that notice is the continuation, so the
   session gets no second message and the bridge accepting it acknowledges the
   interruption. An agent paused while the notice waits gets nothing. Ordinary
   sessions keep the interruption and the manual Continue.

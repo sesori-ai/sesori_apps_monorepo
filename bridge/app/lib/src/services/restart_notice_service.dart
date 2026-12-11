@@ -10,12 +10,13 @@ import "../repositories/sesori_profile_repository.dart";
 import "../repositories/work_list_repository.dart";
 import "session_notice_service.dart";
 
-/// Gets Sesori's work going again after a bridge restart. A restart stops
-/// every harness process, and with it the sub-agents and background tasks
+/// Gets Sesori's work going again after a bridge restart. A restart can stop
+/// the harness processes, and with them the sub-agents and background tasks
 /// an orchestrator or agent left running, often after its own turn ended,
-/// so no running turn records them. Each orchestrator, and each agent that
-/// is not paused and has open work or a turn the restart cut off, gets one
-/// notice, after its turn, to relaunch that work and continue. A cut-off
+/// so no running turn records them; a shared harness server (OpenCode 2) may
+/// keep them running. Each orchestrator, and each agent that is not paused
+/// and has open work or a turn the restart cut off, gets one notice, after
+/// its turn, to relaunch the work that stopped and continue. A cut-off
 /// turn's notice is its continuation and clears its interruption, as the
 /// user's Continue does.
 class RestartNoticeService({
@@ -25,8 +26,8 @@ class RestartNoticeService({
   required final SessionNoticeService _notices,
 }) {
   static const String guidance =
-      "Sesori restarted. Any sub-agents or background tasks you had running were stopped; relaunch them from their "
-      "worktrees and continue. Don't ask Sesori first.";
+      "Sesori restarted. Sub-agents or background tasks you had running may have been stopped; check which are "
+      "still running, relaunch only the ones that stopped from their worktrees, and continue. Don't ask Sesori first.";
 
   /// Tells the members whose sessions run on [pluginId]; [cutOffSessionIds]
   /// are the sessions whose turn the restart cut off. Starts the deliveries
