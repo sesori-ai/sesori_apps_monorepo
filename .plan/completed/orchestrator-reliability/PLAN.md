@@ -528,6 +528,33 @@ Run the matrix below, record the result, and move the plan to `.plan/completed/o
   - up to two extra wakes after a restart;
   - a PR merged while nobody watches it never resolves its link. It shows up as stale in the check-in.
 
+### Live verification (step 11, 2026-12-11)
+
+Run on origin/main `e7c79d20ef` with a source bridge on slot 2 (debug port 9972, account 2), under `env -i` with
+the isolated HOME of `l3-sandbox.sh` (all checks PASS). Sesori and three agents (Alpha, Beta, Gamma) ran on Claude
+Code through the local 9router `test-oai`, with every Claude alias pinned to it. Check-in cadence was set to 15
+minutes with no quiet hours. The app ran on the headless iOS simulator `sesori-dev-2`.
+
+| # | Check | Result | Evidence |
+|---|-------|--------|----------|
+| 1 | Block an agent's item on a question page, answer in the app | PASS | Sesori filed "Alpha colour check" `for_agent` Alpha and blocked Alpha's "Page wait" on it. Answering Teal in the app relayed the full answer to Alpha with the rules 4–6 guidance and the filed time, then "unblocked “Page wait”: question page “Alpha colour check”: answered". Sesori's `pagesAnswered` notice tagged the page "for “Alpha” …, already sent to it". |
+| 2 | Block on another agent's item, then complete it | PASS | Alpha's "Beta wait" was blocked on Beta's "Delegated probe". Beta's `complete_work_item` unblocked it at once: "work item “Delegated probe” (…): completed". |
+| 3 | Block on a time a few minutes ahead | PASS | "Time wait" until 14:37:00Z was unblocked at 14:37:20Z by the 30 s timer pass: "the time 2026-12-11T14:37:00.000Z: reached". |
+| 4 | Block on a watched scratch PR and merge it | BLOCKED | The scratch-repo token (`~/.config/sesori-l3/scratch-gh-token`) doesn't exist, so no watch or merge on the scratch repo was possible. Not worked around. The link logic is covered by step 4's tests. |
+| 5 | Delegate with `message_agent` `work_item` | PASS | One call added "Delegated probe" to Beta's list and returned its id. Beta's message ended "Added to your work list: “Delegated probe” (id: …)". |
+| 6 | Idle agent woken, then "no progress" after two wakes | PASS | Gamma, whose role was to answer only "noted", was woken at 14:40:50 and 14:51:20 ("Sesori woke Gamma to continue its open work"). At 15:01:50 Sesori got `agentStalled`: "Sesori woke Gamma … 2 times … and its list did not change". Sesori then messaged Gamma. |
+| 7 | A check-in shows the digest | PASS | The 14:44 check-in listed only "your “Sesori decision probe” …: Needs my call on the probe (Sesori decides)", and Sesori unblocked it. The 14:59 check-in had an empty digest ("All work lists are moving …"). |
+
+Screens (headless `sesori-dev-2`, QA fixture data, from a temporary uncommitted integration test): the Work tab's
+"Blocked · 1" card with its reason and "Waiting on Question “Alpha colour check”", the page answered in the app, the
+first-run privacy note, the settings note above the Legal card, and the "Does Sesori keep my session histories?" FAQ
+answer. All show the locked wording. Images are on the `pr-media` branch under `orchestrator-reliability-step11/`.
+
+Test-environment note: agent sessions that only received notices stored the 9router's reported model
+(`gpt-5.6-luna`) as their default, so one notice turn (Alpha, after check 2) failed with an unknown-model error. The
+notice itself had been delivered. Prompting each session once with the pinned `sonnet` alias kept the defaults stable
+for the rest of the run. This comes from the proxy, not from this plan's code.
+
 ## Cleanup assessment
 
 - Wire `SesoriWorkCompletion` and `SesoriWorkItem.completion` are replaced by `SesoriWorkItemState` in step 5. The
