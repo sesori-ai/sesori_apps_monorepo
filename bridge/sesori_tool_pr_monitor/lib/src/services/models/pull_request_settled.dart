@@ -15,16 +15,7 @@ enum PullRequestSettlement() {
 /// a merge or a close, by the poll that first sees it; a restart may emit it
 /// again.
 @immutable
-class const PullRequestSettled({required final PullRequestTarget target, required final PullRequestSettlement outcome});
-
-/// What the watches of some sessions know of a PR.
-enum PullRequestWatchState() {
-  /// None of them watches it.
-  none,
-
-  /// Watched, and neither approved at its current head nor ended.
-  open,
-  approved,
-  merged,
-  closed,
-}
+final class const PullRequestSettled({
+  required final PullRequestTarget target,
+  required final PullRequestSettlement outcome,
+});

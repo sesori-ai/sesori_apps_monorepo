@@ -18,6 +18,7 @@ import "package:sesori_tool_pr_monitor/src/services/models/pull_request_effectiv
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_merge_state.dart";
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_settled.dart";
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_watch_results.dart";
+import "package:sesori_tool_pr_monitor/src/services/models/pull_request_watch_state.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_config_description_builder.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_merge_service.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_watch_service.dart";
