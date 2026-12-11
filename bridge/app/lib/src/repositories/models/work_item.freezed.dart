@@ -1978,7 +1978,11 @@ mixin _$WorkChange {
 
  String get id; String get itemId;/// The item's name when it changed.
  String get itemName;/// What changed, as the notice says it, such as `added “Audit pricing”`.
- String get text; DateTime get createdAt;
+ String get text; DateTime get createdAt;/// True when a wait on the item ended on its own rather than someone
+/// editing the list: the notice tells it as what happened, not as an edit.
+/// Absent in changes stored before it existed, which were all edits or
+/// told as such.
+ bool get waitEnded;
 /// Create a copy of WorkChange
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1992,20 +1996,20 @@ $WorkChangeCopyWith<WorkChange> get copyWith => _$WorkChangeCopyWithImpl<WorkCha
 @override
 bool operator ==(Object other) {
   final _this = this as WorkChange;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkChange&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.itemId, _this.itemId) || other.itemId == _this.itemId)&&(identical(other.itemName, _this.itemName) || other.itemName == _this.itemName)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkChange&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.itemId, _this.itemId) || other.itemId == _this.itemId)&&(identical(other.itemName, _this.itemName) || other.itemName == _this.itemName)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.waitEnded, _this.waitEnded) || other.waitEnded == _this.waitEnded));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as WorkChange;
-  return Object.hash(runtimeType,_this.id,_this.itemId,_this.itemName,_this.text,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.itemId,_this.itemName,_this.text,_this.createdAt,_this.waitEnded);
 }
 
 @override
 String toString() {
   final _this = this as WorkChange;
-  return 'WorkChange(id: ${_this.id}, itemId: ${_this.itemId}, itemName: ${_this.itemName}, text: ${_this.text}, createdAt: ${_this.createdAt})';
+  return 'WorkChange(id: ${_this.id}, itemId: ${_this.itemId}, itemName: ${_this.itemName}, text: ${_this.text}, createdAt: ${_this.createdAt}, waitEnded: ${_this.waitEnded})';
 }
 
 
@@ -2016,7 +2020,7 @@ abstract mixin class $WorkChangeCopyWith<$Res>  {
   factory $WorkChangeCopyWith(WorkChange value, $Res Function(WorkChange) _then) = _$WorkChangeCopyWithImpl;
 @useResult
 $Res call({
- String id, String itemId, String itemName, String text, DateTime createdAt
+ String id, String itemId, String itemName, String text, DateTime createdAt, bool waitEnded
 });
 
 
@@ -2033,14 +2037,15 @@ class _$WorkChangeCopyWithImpl<$Res>
 
 /// Create a copy of WorkChange
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? itemId = null,Object? itemName = null,Object? text = null,Object? createdAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? itemId = null,Object? itemName = null,Object? text = null,Object? createdAt = null,Object? waitEnded = null,}) {
   return _then(WorkChange(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,itemId: null == itemId ? _self.itemId : itemId // ignore: cast_nullable_to_non_nullable
 as String,itemName: null == itemName ? _self.itemName : itemName // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,waitEnded: null == waitEnded ? _self.waitEnded : waitEnded // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -2052,7 +2057,7 @@ as DateTime,
 @JsonSerializable()
 
 class _WorkChange implements WorkChange {
-  const _WorkChange({required this.id, required this.itemId, required this.itemName, required this.text, required this.createdAt});
+  const _WorkChange({required this.id, required this.itemId, required this.itemName, required this.text, required this.createdAt, this.waitEnded = false});
   factory _WorkChange.fromJson(Map<String, dynamic> json) => _$WorkChangeFromJson(json);
 
 @override final  String id;
@@ -2062,6 +2067,11 @@ class _WorkChange implements WorkChange {
 /// What changed, as the notice says it, such as `added “Audit pricing”`.
 @override final  String text;
 @override final  DateTime createdAt;
+/// True when a wait on the item ended on its own rather than someone
+/// editing the list: the notice tells it as what happened, not as an edit.
+/// Absent in changes stored before it existed, which were all edits or
+/// told as such.
+@override@JsonKey() final  bool waitEnded;
 
 /// Create a copy of WorkChange
 /// with the given fields replaced by the non-null parameter values.
@@ -2076,18 +2086,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkChange&&(identical(other.id, id) || other.id == id)&&(identical(other.itemId, itemId) || other.itemId == itemId)&&(identical(other.itemName, itemName) || other.itemName == itemName)&&(identical(other.text, text) || other.text == text)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkChange&&(identical(other.id, id) || other.id == id)&&(identical(other.itemId, itemId) || other.itemId == itemId)&&(identical(other.itemName, itemName) || other.itemName == itemName)&&(identical(other.text, text) || other.text == text)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.waitEnded, waitEnded) || other.waitEnded == waitEnded));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,itemId,itemName,text,createdAt);
+    return Object.hash(runtimeType,id,itemId,itemName,text,createdAt,waitEnded);
 }
 
 @override
 String toString() {
-    return 'WorkChange(id: $id, itemId: $itemId, itemName: $itemName, text: $text, createdAt: $createdAt)';
+    return 'WorkChange(id: $id, itemId: $itemId, itemName: $itemName, text: $text, createdAt: $createdAt, waitEnded: $waitEnded)';
 }
 
 
@@ -2098,7 +2108,7 @@ abstract mixin class _$WorkChangeCopyWith<$Res> implements $WorkChangeCopyWith<$
   factory _$WorkChangeCopyWith(_WorkChange value, $Res Function(_WorkChange) _then) = __$WorkChangeCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String itemId, String itemName, String text, DateTime createdAt
+ String id, String itemId, String itemName, String text, DateTime createdAt, bool waitEnded
 });
 
 
@@ -2115,14 +2125,15 @@ class __$WorkChangeCopyWithImpl<$Res>
 
 /// Create a copy of WorkChange
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? itemId = null,Object? itemName = null,Object? text = null,Object? createdAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? itemId = null,Object? itemName = null,Object? text = null,Object? createdAt = null,Object? waitEnded = null,}) {
   return _then(_WorkChange(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,itemId: null == itemId ? _self.itemId : itemId // ignore: cast_nullable_to_non_nullable
 as String,itemName: null == itemName ? _self.itemName : itemName // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,waitEnded: null == waitEnded ? _self.waitEnded : waitEnded // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

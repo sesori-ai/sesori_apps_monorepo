@@ -234,6 +234,7 @@ _WorkChange _$WorkChangeFromJson(Map json) => _WorkChange(
   itemName: json['itemName'] as String,
   text: json['text'] as String,
   createdAt: DateTime.parse(json['createdAt'] as String),
+  waitEnded: json['waitEnded'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$WorkChangeToJson(_WorkChange instance) => <String, dynamic>{
@@ -242,4 +243,5 @@ Map<String, dynamic> _$WorkChangeToJson(_WorkChange instance) => <String, dynami
   'itemName': instance.itemName,
   'text': instance.text,
   'createdAt': instance.createdAt.toIso8601String(),
+  'waitEnded': instance.waitEnded,
 };
