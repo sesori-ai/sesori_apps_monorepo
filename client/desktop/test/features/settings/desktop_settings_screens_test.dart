@@ -454,6 +454,37 @@ void main() {
     verify(bridgeControl.restartToUpdate).called(1);
   });
 
+  testWidgets("while the controls are locked, Restart to update says why instead of restarting", (tester) async {
+    updateStates.add(const DesktopUpdateReady(version: "1.10.0", internalBuildNumber: null));
+    whenListen(
+      bridgeControl,
+      const Stream<BridgeControlState>.empty(),
+      initialState: const BridgeControlState(
+        trayAvailability: SystemTrayAvailability.available,
+        activity: BridgeControlActivity.toggling,
+        statusLabel: "Off",
+        statusDetail: null,
+        processState: BridgeProcessStopped(),
+        desiredState: BridgeProcessDesiredState.off,
+        toggleTarget: BridgeProcessDesiredState.on,
+        launchAtLoginEnabled: false,
+        controlStatus: BridgeControlStatus.offline,
+        updateState: DesktopUpdateReady(version: "1.10.0", internalBuildNumber: null),
+      ),
+    );
+    when(bridgeControl.restartToUpdate).thenAnswer((_) async {});
+    await tester.pumpWidget(updateSection());
+    await tester.pumpAndSettle();
+    const reason = "Wait for the bridge to finish turning on or off, then restart.";
+    expect(find.text(reason), findsNothing);
+
+    await tester.tap(find.text("Restart to update"));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(reason), findsOneWidget);
+    verifyNever(bridgeControl.restartToUpdate);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+  });
+
   testWidgets("Check for updates shows progress, then up to date for a few seconds", (tester) async {
     updateStates.add(const DesktopUpdateIdle());
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);

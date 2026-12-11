@@ -53,10 +53,11 @@ computer button and Settings, on every page. Its tooltip names the version as th
 does, and page toolbars keep clear of it. It runs the same restart to update as the Settings
 row: mid-turn agents get their continuation and paused agents stay paused. While another action
 locks the controls (bridge turning on or off, sign-out, launch at login change, quitting) it
-greys out, and a tap shows the reason in its tooltip instead of restarting. It is absent while
-no update is ready, on DEB/RPM until a new bundle is installed, and on development builds.
+greys out, and a tap shows the reason in its tooltip instead of restarting. The Settings row
+answers a locked tap the same way, with the same reason. The button is absent while no update
+is ready, on DEB/RPM until a new bundle is installed, and on development builds.
 Failure signals: the button never appears once Settings offers the restart, a page title slides
-under it, a locked tap does nothing visible, or a tap restarts without the update.
+under it, a locked tap on either does nothing visible, or a tap restarts without the update.
 
 A phone connected to this computer's bridge can also restart into a ready update (see
 `bridge-installation-and-updates.md`). That request runs the same restart to update as the

@@ -11,6 +11,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "desktop_bridge_popover.dart";
+import "desktop_restart_locked_reason.dart";
 
 /// Keeps a page's top-start corner clear for what the cockpit draws on the
 /// title line there: the traffic lights on macOS, then [DesktopTitleLineControls].
@@ -419,13 +420,7 @@ class _RestartToUpdateButtonState() extends State<_RestartToUpdateButton> {
   Widget build(BuildContext context) {
     final loc = context.loc;
     final activity = context.select((BridgeControlCubit cubit) => cubit.state.activity);
-    final String? lockedReason = switch (activity) {
-      BridgeControlActivity.idle => null,
-      BridgeControlActivity.toggling => loc.desktopUpdatesRestartLockedToggling,
-      BridgeControlActivity.signingOut => loc.desktopUpdatesRestartLockedSigningOut,
-      BridgeControlActivity.configuringLaunchAtLogin => loc.desktopUpdatesRestartLockedLaunchAtLogin,
-      BridgeControlActivity.quitting => loc.desktopUpdatesRestartLockedQuitting,
-    };
+    final lockedReason = desktopRestartLockedReason(loc: loc, activity: activity);
     final ready = widget.ready;
     final String version = switch (ready.internalBuildNumber) {
       final int build => loc.desktopUpdatesInternalBuildVersion(ready.version, build),
