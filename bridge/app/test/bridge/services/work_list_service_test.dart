@@ -874,14 +874,12 @@ void main() {
 }
 
 /// A work list whose blocked-items scan fails on demand.
-class _FlakyWorkList extends WorkListRepository {
-  _FlakyWorkList({required super.dao});
-
+class _FlakyWorkList({required super.dao}) extends WorkListRepository {
   bool failBlockedItems = false;
 
   @override
   Future<List<({String sessionId, WorkItem item})>> blockedItems() async {
     if (failBlockedItems) throw StateError("The scan failed");
-    return super.blockedItems();
+    return await super.blockedItems();
   }
 }
