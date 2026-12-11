@@ -159,6 +159,7 @@ const _metadata = PluginManagementMetadata(
   ),
   runtimeState: PluginRuntimeState.blocked,
   workState: PluginManagementWorkState.unknown,
+  installActivity: PluginInstallActivity.idle,
   authenticationState: PluginAuthenticationState.idle,
   idleTimeoutMins: 0,
   hasIdleTimeoutOverride: false,

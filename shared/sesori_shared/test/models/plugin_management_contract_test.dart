@@ -12,6 +12,7 @@ void main() {
     ),
     runtimeState: PluginRuntimeState.active,
     workState: PluginManagementWorkState.idle,
+    installActivity: PluginInstallActivity.idle,
     authenticationState: PluginAuthenticationState.idle,
     idleTimeoutMins: 0,
     hasIdleTimeoutOverride: true,
@@ -169,14 +170,14 @@ void main() {
     );
   });
 
-  test("install activity round-trips, defaults to idle for older bridges, and fails closed", () {
+  test("install activity round-trips, reads as null for older bridges, and fails closed", () {
     final json = plugin.copyWith(installActivity: PluginInstallActivity.inProgress).toJson();
     expect(json["installActivity"], "inProgress");
     expect(PluginManagementMetadata.fromJson(json).installActivity, PluginInstallActivity.inProgress);
 
     expect(
       PluginManagementMetadata.fromJson(plugin.toJson()..remove("installActivity")).installActivity,
-      PluginInstallActivity.idle,
+      isNull,
     );
     expect(
       PluginManagementMetadata.fromJson(plugin.toJson()..["installActivity"] = "futureState").installActivity,

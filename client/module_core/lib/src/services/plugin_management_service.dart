@@ -1272,7 +1272,11 @@ class PluginManagementService({
               );
             case PluginInstallActivity.idle when installs[pluginId] is PluginInstallInProgress:
               installs.remove(pluginId);
-            case PluginInstallActivity.inProgress || PluginInstallActivity.idle || PluginInstallActivity.unknown:
+            // An older bridge (null) doesn't report installs, so its rows leave install state alone.
+            case PluginInstallActivity.inProgress ||
+                PluginInstallActivity.idle ||
+                PluginInstallActivity.unknown ||
+                null:
               break;
           }
         }

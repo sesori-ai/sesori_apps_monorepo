@@ -2568,6 +2568,38 @@ void main() {
       expect(reportedEvents, isEmpty);
     });
 
+    test("rows from an older bridge without install activity leave a tracked install alone", () async {
+      final missing = _conflict([]).current.copyWith(
+        setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing),
+        installActivity: null,
+      );
+      final repository = _FakePluginRepository()
+        ..queueLoad(_supported(_response(token: "one").copyWith(plugins: [missing])))
+        ..queueLoad(_supported(_response(token: "two").copyWith(plugins: [missing])));
+      final connection = _FakeConnectionService(initialStatus: _connected);
+      final service = _pluginManagementService(
+        pluginRepository: repository,
+        connectionService: connection,
+        productAnalyticsService: analytics,
+      );
+      addTearDown(() async {
+        await service.onDispose();
+        await connection.dispose();
+      });
+      await _waitFor(() => service.snapshots.hasValue);
+      await _pump();
+      connection.emitInstallProgress(pluginId: "one", phase: PluginInstallPhase.extracting);
+      await _pump();
+      await service.refresh();
+      await _pump();
+      expect(
+        service.installStates.value["one"],
+        const PluginInstallState.inProgress(
+          progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+        ),
+      );
+    });
+
     test("failed installs replay, survive missing snapshots, recover, and reset on disconnect", () async {
       final missing = _conflict([]).current
           .copyWith(setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing));
@@ -2992,6 +3024,7 @@ PluginLifecycleConflict _conflict(List<PluginLifecycleConflictReason> reasons) {
       ),
       runtimeState: PluginRuntimeState.dormant,
       workState: PluginManagementWorkState.idle,
+      installActivity: PluginInstallActivity.idle,
       idleTimeoutMins: 10,
       hasIdleTimeoutOverride: false,
       managementCapabilities: {
