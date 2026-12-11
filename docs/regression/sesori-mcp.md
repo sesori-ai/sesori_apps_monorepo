@@ -565,7 +565,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   did not start, not to propose a rejected change again, that a sub-agent asked when one did, and to reply in one
   short line (Grok fails a turn that ends with no visible text). Proposal results and tool descriptions say this message follows, so agents do not poll `get_task`.
 - A harness that steers (Claude Code, Codex, Pi, Oh My Pi, OpenCode) takes the notice into a running turn; on the
-  others it waits until the session is quiet and nothing waits on the user. The session's lane re-checks just before
+  others it waits until the session is quiet and nothing waits on the user. A notice due while a question or permission
+  waits on the user is held until it is answered, then re-checked at once, so it joins the turn that goes on after the
+  answer on a harness that steers instead of waiting for that turn to end. The session's lane re-checks just before
   sending, so a turn started meanwhile makes it wait again. A scheduled run's session always hears it after the turn,
   so a notice never lands inside the run's own turn and the run's final reply stays its own. A finished scheduled run
   is woken by it. Archived and
@@ -831,8 +833,9 @@ task to its start and compare it with the app's view of the session. Use fixture
 - A duty's script runs twice at once, holds up the pass, runs without its state folder or id, fires on blank output
   or a failure, or Sesori hears about a failing script other than once per three failures after a success.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
-- An outcome notice stops a running turn, lands while a question or permission waits on the user, reaches an
-  archived session, shows as the user's own message, or moves the session's last user message time.
+- An outcome notice stops a running turn, lands while a question or permission waits on the user, waits for the turn
+  to end after that question or permission is answered on a harness that steers, reaches an archived session, shows
+  as the user's own message, or moves the session's last user message time.
 
 ## Known Limitations
 
