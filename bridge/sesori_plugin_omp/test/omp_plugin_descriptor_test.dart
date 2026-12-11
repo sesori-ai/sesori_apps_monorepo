@@ -322,12 +322,14 @@ void main() {
               required processFactory,
               required clock,
               required sesoriMcp,
+              required userMcp,
             }) => OmpPlugin(
               binaryPath: binaryPath,
               launchDirectory: launchDirectory,
               scratchDirectory: scratchDirectory,
               clock: clock,
               sesoriMcp: sesoriMcp,
+              userMcp: userMcp,
               processFactory: (_) async => throw StateError("connection failed"),
             ),
         buildRuntimeAssetService: _runtimeAssets,
@@ -355,6 +357,7 @@ void main() {
               required processFactory,
               required clock,
               required sesoriMcp,
+              required userMcp,
             }) {
               received = sesoriMcp;
               return OmpPlugin(
@@ -363,6 +366,7 @@ void main() {
                 scratchDirectory: scratchDirectory,
                 clock: clock,
                 sesoriMcp: sesoriMcp,
+                userMcp: userMcp,
                 processFactory: (_) async => throw StateError("connection failed"),
               );
             },
@@ -389,12 +393,14 @@ void main() {
               required processFactory,
               required clock,
               required sesoriMcp,
+              required userMcp,
             }) => OmpPlugin(
               binaryPath: binaryPath,
               launchDirectory: launchDirectory,
               scratchDirectory: scratchDirectory,
               clock: clock,
               sesoriMcp: sesoriMcp,
+              userMcp: userMcp,
               processFactory: (_) async {
                 if (attempts++ == 0) throw StateError("connection failed");
                 return process;

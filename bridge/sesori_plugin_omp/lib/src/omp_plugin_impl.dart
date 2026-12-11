@@ -2,6 +2,7 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "api/omp_acp_api.dart";
+import "api/omp_user_mcp_api.dart";
 import "models/omp_catalog_models.dart";
 import "omp_approval_registry.dart";
 import "omp_binary.dart";
@@ -47,6 +48,7 @@ class OmpPlugin._({
     required String? scratchDirectory,
     required AcpProcessFactory processFactory,
     required SesoriMcpAccess? sesoriMcp,
+    required OmpUserMcpApi userMcp,
     required ServerClock clock,
   }) {
     final launchSpec = OmpBinary.launchSpec(
@@ -62,6 +64,10 @@ class OmpPlugin._({
     Future<AcpProcessHandle> spawn(AcpLaunchSpec spec) => processFactory(
       spec.withArguments(arguments: OmpBinary.skillArguments(skills: sesoriMcp?.skillBundle)),
     );
+    // Only the live process loads the user's MCP servers; the catalog and
+    // cleanup leases would start them for nothing.
+    Future<AcpProcessHandle> liveSpawn(AcpLaunchSpec spec) async =>
+        await spawn(spec.withArguments(arguments: await userMcp.overlayArguments()));
     final catalogApi = OmpAcpApi(
       binaryPath: binaryPath,
       processFactory: spawn,
@@ -118,7 +124,7 @@ class OmpPlugin._({
       ompSessionOptionsService: ompSessionOptionsService,
       cleanupService: cleanupService,
       steeringService: OmpSteeringService(repository: OmpSteeringRepository(api: catalogApi)),
-      processFactory: spawn,
+      processFactory: liveSpawn,
       sesoriMcp: sesoriMcp,
     );
   }
