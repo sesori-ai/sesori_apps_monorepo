@@ -434,6 +434,36 @@ void main() {
     expect(find.text("Could not cancel the wake-up. It may still run. Reconnect and try again."), findsOneWidget);
   });
 
+  testWidgets("the Wake-ups section closes, rather than jumps away, when its last wake-up is cancelled", (
+    tester,
+  ) async {
+    final cubit = _MockAgentDetailCubit();
+    final states = StreamController<AgentDetailState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: _page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+    final duty = find.byKey(const Key("sesori-agent-duty-rankings"));
+    final before = tester.getTopLeft(duty).dy;
+
+    states.add((_page as AgentDetailLoaded).copyWith(wakeUps: const []));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    final midway = tester.getTopLeft(duty).dy;
+    expect(midway, lessThan(before));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Wake-ups"), findsNothing);
+    expect(tester.getTopLeft(duty).dy, lessThan(midway), reason: "the rows below rise over time, not at once");
+  });
+
   testWidgets("an agent's Work tab lists blocked work after open work, with what each item waits on", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_page);

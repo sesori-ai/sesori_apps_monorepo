@@ -303,15 +303,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SesoriActiveWorkSections(open: open, blocked: blocked),
-        if (wakeUps.isNotEmpty) ...[
-          SessionListHeading(
-            heading: loc.sessionWakeUpsTitle,
-            isFirst: open.isEmpty && blocked.isEmpty,
-            action: null,
-            accent: null,
-          ),
-          _WakeUpRows(wakeUps: wakeUps),
-        ],
+        _WakeUpSection(wakeUps: wakeUps, isFirst: open.isEmpty && blocked.isEmpty),
         if (recurring.isNotEmpty) ...[
           SessionListHeading(
             heading: loc.sesoriWorkRecurring,
@@ -376,7 +368,10 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
 
 /// The agent's wake-ups, soonest first: when each fires next, whether it
 /// repeats or runs a command, and its Cancel. A cancel that fails says so.
-class const _WakeUpRows({required final List<SessionWakeUp> wakeUps}) extends StatelessWidget {
+/// A cancelled row closes while the rows below rise into its place, and the
+/// section closes with its last row; both happen at once under reduced motion.
+class const _WakeUpSection({required final List<SessionWakeUp> wakeUps, required final bool isFirst})
+    extends StatelessWidget {
   Future<void> _cancel({required BuildContext context, required String wakeUpId}) async {
     final presenter = PregoPopupAlertPresenter.of(context);
     final failed = context.loc.sessionWakeUpCancelFailed;
@@ -387,29 +382,47 @@ class const _WakeUpRows({required final List<SessionWakeUp> wakeUps}) extends St
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    return PregoGroupedRows(
-      children: [
-        for (final wakeUp in wakeUps)
-          PregoGroupedRow(
-            key: Key("sesori-agent-wake-up-${wakeUp.id}"),
-            icon: wakeUp.repeats ? TablerRegular.repeat : TablerRegular.alarm,
-            title: Text(wakeUp.label),
-            subtitle: Text(
-              [
-                sesoriWhenText(context: context, ms: wakeUp.nextDueAt),
-                if (wakeUp.repeats) loc.sessionWakeUpRepeats,
-                if (wakeUp.runsCommand) loc.sessionWakeUpRunsCommand,
-              ].join(" · "),
+    return PregoAnimatedSize(
+      duration: pregoAnimatedListItemDuration,
+      alignment: Alignment.topCenter,
+      child: wakeUps.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SessionListHeading(heading: loc.sessionWakeUpsTitle, isFirst: isFirst, action: null, accent: null),
+                PregoGroupedRows(
+                  children: [
+                    PregoAnimatedList<SessionWakeUp>(
+                      items: wakeUps,
+                      itemKey: (wakeUp) => ValueKey(wakeUp.id),
+                      itemBuilder: (context, index, wakeUp) => PregoGroupedRowPosition(
+                        isLast: index == wakeUps.length - 1,
+                        child: PregoGroupedRow(
+                          key: Key("sesori-agent-wake-up-${wakeUp.id}"),
+                          icon: wakeUp.repeats ? TablerRegular.repeat : TablerRegular.alarm,
+                          title: Text(wakeUp.label),
+                          subtitle: Text(
+                            [
+                              sesoriWhenText(context: context, ms: wakeUp.nextDueAt),
+                              if (wakeUp.repeats) loc.sessionWakeUpRepeats,
+                              if (wakeUp.runsCommand) loc.sessionWakeUpRunsCommand,
+                            ].join(" · "),
+                          ),
+                          trailing: PregoButtonsSolid(
+                            key: Key("sesori-agent-wake-up-cancel-${wakeUp.id}"),
+                            label: loc.sessionWakeUpCancel,
+                            hierarchy: PregoButtonsSolidHierarchy.secondary,
+                            size: PregoButtonsSolidSize.xs,
+                            onPressed: () => unawaited(_cancel(context: context, wakeUpId: wakeUp.id)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            trailing: PregoButtonsSolid(
-              key: Key("sesori-agent-wake-up-cancel-${wakeUp.id}"),
-              label: loc.sessionWakeUpCancel,
-              hierarchy: PregoButtonsSolidHierarchy.secondary,
-              size: PregoButtonsSolidSize.xs,
-              onPressed: () => unawaited(_cancel(context: context, wakeUpId: wakeUp.id)),
-            ),
-          ),
-      ],
     );
   }
 }

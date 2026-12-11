@@ -204,6 +204,25 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
   });
 
+  test("a refresh that read the wake-ups before a cancel does not bring the cancelled one back", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    // The refresh reads the old wake-ups, then waits on its skills.
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final refreshed = cubit.refresh();
+    await pumpEventQueue();
+
+    when(() => sessionRepository.cancelWakeUp(sessionId: "seo-session", wakeUpId: "w1")).thenAnswer(
+      (_) async => ApiResponse.success(testSession(id: "seo-session").copyWith(wakeUps: const [_recheck])),
+    );
+    expect(await cubit.cancelWakeUp(wakeUpId: "w1"), isTrue);
+    skills.complete(ApiResponse.success(_skills));
+    await refreshed;
+
+    expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
+  });
+
   test("a page whose session cannot load fails like its other parts", () async {
     when(
       () => sessionRepository.getSession(sessionId: "seo-session"),
