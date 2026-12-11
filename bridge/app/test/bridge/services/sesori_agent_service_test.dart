@@ -76,7 +76,7 @@ void main() {
   late SesoriAgentService service;
   late _RecordingImports imports;
   late _RecordingApprovals approvals;
-  late DutyRepository duties;
+  late _Duties duties;
   late _WakeUps wakeUps;
   late _Continuations continuations;
   late _Sends sends;
@@ -183,7 +183,7 @@ void main() {
       clock: clock,
     );
     final learningService = LearningService(agents: agents, learning: learning, notices: notices, clock: clock);
-    duties = DutyRepository(dao: SesoriDutyDao(database: db));
+    duties = _Duties(dao: SesoriDutyDao(database: db));
     wakeUps = _WakeUps();
     continuations = _Continuations();
     sends = _Sends();
@@ -659,6 +659,23 @@ void main() {
     final docs = await createAgent(name: "Docs");
     final duty = await dutyOf(owner: seo, name: "Audit pages");
     sends.afterTargetCheck = () => agents.retire(agentId: docs.id);
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+    );
+    await pumpEventQueue();
+
+    expect((await duties.get(dutyId: duty.id))?.ownerAgentId, isNull);
+    expect(notices.delivered.last.notice.guidance, contains("Its duties are yours now: Audit pages."));
+  });
+
+  test("a target retired just before the source's retirement transaction never gets its duties", () async {
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final duty = await dutyOf(owner: seo, name: "Audit pages");
+    duties.beforeTransaction = () => agents.retire(agentId: docs.id);
 
     await succeeded(
       tool: "merge_agent",
@@ -1434,6 +1451,19 @@ class _Continuations() implements SessionContinuationService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Duties({required super.dao}) extends DutyRepository {
+  /// When set, runs right before the next transaction starts, once.
+  Future<void> Function()? beforeTransaction;
+
+  @override
+  Future<T> transaction<T>({required Future<T> Function() action}) async {
+    final before = beforeTransaction;
+    beforeTransaction = null;
+    await before?.call();
+    return await super.transaction(action: action);
+  }
 }
 
 class _Sends() implements SessionSendService {

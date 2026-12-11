@@ -106,9 +106,11 @@ final class const SesoriBrief({
 final class const SesoriAgentRetirement({
   required final SesoriAgent agent,
 
-  /// The retired agent's duties, now the orchestrator's or, after a merge,
-  /// the target's, oldest first.
+  /// The retired agent's duties, now [dutiesOwner]'s, oldest first.
   required final List<SesoriDuty> duties,
+
+  /// The agent the duties went to, or null for the orchestrator.
+  required final SesoriAgent? dutiesOwner,
 
   /// The open items that stay on the retired agent's list.
   required final List<WorkItem> openWork,
@@ -485,7 +487,7 @@ class SesoriAgentService({
   /// history.
   Future<SesoriAgentRetirement> retireAgent({required SesoriToolCaller caller, required String agentId}) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
-    return await _retire(agent: agent, dutiesTo: null);
+    return await _retire(agent: agent, dutiesToAgentId: null);
   }
 
   /// Starts merging the agent [agentId] into the agent [intoAgentId], both of
@@ -526,10 +528,7 @@ class SesoriAgentService({
           SesoriAgent() => null,
         },
       );
-      // A target retired since that check leaves the duties with the
-      // orchestrator.
-      final dutiesOwner = await _agents.agentById(agentId: target.id);
-      final retirement = await _retire(agent: source, dutiesTo: dutiesOwner);
+      final retirement = await _retire(agent: source, dutiesToAgentId: target.id);
       final refused = <WorkItem>[];
       for (final item in retirement.openWork) {
         try {
@@ -551,7 +550,7 @@ class SesoriAgentService({
           refused.add(item);
         }
       }
-      notice = _mergedNotice(retirement: retirement, target: target, dutiesOwner: dutiesOwner, refused: refused);
+      notice = _mergedNotice(retirement: retirement, target: target, refused: refused);
     } on SessionSendRejectedException catch (error) {
       final description = "Could not merge agent ${source.id} into ${target.id}: ${error.code.name}";
       if (error.cause case final cause?) {
@@ -590,7 +589,6 @@ class SesoriAgentService({
   SessionNotice _mergedNotice({
     required SesoriAgentRetirement retirement,
     required SesoriAgent target,
-    required SesoriAgent? dutiesOwner,
     required List<WorkItem> refused,
   }) {
     final source = retirement.agent;
@@ -598,7 +596,10 @@ class SesoriAgentService({
       for (final item in retirement.openWork)
         if (!refused.contains(item)) item,
     ];
-    final dutiesOwnerName = dutiesOwner == null ? "yours" : "${dutiesOwner.name}'s";
+    final dutiesOwnerName = switch (retirement.dutiesOwner) {
+      null => "yours",
+      final owner => "${owner.name}'s",
+    };
     final refusedNames = [for (final item in refused) "${item.name} (id: ${item.id})"].join(", ");
     return SessionNotice(
       summary: "Merged ${source.name} into ${target.name}.",
@@ -616,14 +617,19 @@ class SesoriAgentService({
     );
   }
 
-  /// Retires [agent]: its duties go to [dutiesTo], or with null back to the
-  /// orchestrator.
-  Future<SesoriAgentRetirement> _retire({required SesoriAgent agent, required SesoriAgent? dutiesTo}) async {
-    // One transaction, so a restart never leaves duties on a retired agent.
-    final duties = await _duties.transaction(
+  /// Retires [agent]: its duties go to the agent [dutiesToAgentId], or back
+  /// to the orchestrator with null or once that agent is retired.
+  Future<SesoriAgentRetirement> _retire({required SesoriAgent agent, required String? dutiesToAgentId}) async {
+    // One transaction, so a restart never leaves duties on a retired agent,
+    // and the recipient is read inside it, so none retired meanwhile gets them.
+    final (duties, dutiesTo) = await _duties.transaction(
       action: () async {
         await _agents.retire(agentId: agent.id);
-        return await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now());
+        final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
+        return (
+          await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now()),
+          dutiesTo,
+        );
       },
     );
     await _wakeUps.cancelAllOfSession(sessionId: agent.sessionId);
@@ -632,6 +638,7 @@ class SesoriAgentService({
     return SesoriAgentRetirement(
       agent: agent,
       duties: duties,
+      dutiesOwner: dutiesTo,
       openWork: await _work.openItemsOf(member: agent),
     );
   }
