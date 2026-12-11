@@ -106,7 +106,6 @@ export "src/utils/bridge_install.dart";
 export "src/utils/copy_text_to_clipboard.dart";
 export "src/utils/syntax_highlight.dart";
 export "src/widgets/bridge_update_sheet.dart";
-export "src/widgets/centred_safe_area.dart";
 export "src/widgets/code_block.dart";
 export "src/widgets/computer_menu.dart";
 export "src/widgets/computer_offline_heading.dart";

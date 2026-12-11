@@ -5,7 +5,8 @@ import "package:material_ui/material_ui.dart";
 /// A [SafeArea] that insets both sides by the larger side inset, so centred
 /// content stays centred on the screen where the safe area is one-sided, such
 /// as beside a foldable's camera.
-class const CentredSafeArea({super.key, final bool top = true, required final Widget child}) extends StatelessWidget {
+class const PregoCentredSafeArea({super.key, final bool top = true, required final Widget child})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);

@@ -3,10 +3,10 @@ import "dart:math" as math;
 import "package:material_ui/material_ui.dart";
 
 import "../prego_size_observer.dart";
-import "prego_top_bar_fade.dart";
 
-/// Lays [bar] over the top of [child], with a [PregoTopBarFade] in [fadeColor]
-/// between them, so content scrolls under the bar and fades out there.
+/// Lays [bar] over the top of [child], on a solid [backgroundColor] the
+/// bar's height, so content scrolling up out of view never shows behind the
+/// bar's title and controls.
 ///
 /// [child] gets the bar's measured height as its top padding, or the host's own
 /// top padding when that is larger, so a bar that sits in the safe area itself
@@ -16,7 +16,7 @@ import "prego_top_bar_fade.dart";
 class const PregoTopBarOverlay({
   super.key,
   required final Widget bar,
-  required final Color fadeColor,
+  required final Color backgroundColor,
   required final Widget child,
 }) extends StatefulWidget {
   @override
@@ -52,7 +52,12 @@ class _PregoTopBarOverlayState() extends State<PregoTopBarOverlay> {
           top: 0,
           left: 0,
           right: 0,
-          child: PregoTopBarFade(color: widget.fadeColor, height: barHeight ?? 0),
+          child: IgnorePointer(
+            child: ColoredBox(
+              color: widget.backgroundColor,
+              child: SizedBox(height: barHeight ?? 0),
+            ),
+          ),
         ),
         Positioned(
           top: 0,

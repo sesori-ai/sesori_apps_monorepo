@@ -40,8 +40,10 @@ export 'components/navigation/prego_top_bar_inset.dart'
 export 'components/navigation/prego_top_bar_overlay.dart';
 export 'components/navigation/prego_top_navigation.dart';
 export 'components/navigation/prego_top_navigation_sheets.dart';
+export 'components/prego_centred_safe_area.dart';
 export 'components/prego_ellipsis_text.dart';
 export 'components/prego_floating_bottom_controls_layout.dart';
+export 'components/prego_inline_code_text.dart';
 export 'components/prego_kept_suffix_text.dart';
 export 'components/prego_readable_selection_area.dart';
 export 'components/prego_single_child_scroll_view.dart';

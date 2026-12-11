@@ -7,7 +7,6 @@ import "package:theme_prego/module_prego.dart";
 
 import "../extensions/build_context_x.dart";
 import "../features/session_detail/widgets/transcript_motion.dart";
-import "inline_code_text.dart";
 
 /// Stands in for a composer that cannot send: why, what to do about it, and
 /// the way to harness settings, the bridge update steps, and a recheck when
@@ -50,7 +49,7 @@ class const HarnessBlockedNotice({
               Text(title, style: prego.textTheme.textMd.bold),
               if (details != null && details.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                InlineCodeText(
+                PregoInlineCodeText(
                   text: details,
                   style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
                 ),

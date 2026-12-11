@@ -866,9 +866,9 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     if (pageChrome != null) {
       return _PageFocus(
         child: Scaffold(
-          // The transcript scrolls under the header, which fades it out there.
+          // The transcript scrolls under the header, which hides it there.
           body: PregoTopBarOverlay(
-            fadeColor: Theme.of(context).scaffoldBackgroundColor,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             bar: pageChrome.headerBuilder(
               context: context,
               title: title,

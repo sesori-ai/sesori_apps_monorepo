@@ -10,7 +10,7 @@ void main() {
         padding: EdgeInsets.only(top: hostTop),
       ),
       child: PregoTopBarOverlay(
-        fadeColor: const Color(0xFF123456),
+        backgroundColor: const Color(0xFF123456),
         bar: SizedBox(height: barHeight),
         child: Builder(
           builder: (context) => Text("${MediaQuery.paddingOf(context).top}", key: const Key("inset")),
@@ -21,14 +21,20 @@ void main() {
 
   double insetOf(WidgetTester tester) => double.parse(tester.widget<Text>(find.byKey(const Key("inset"))).data ?? "");
 
-  testWidgets("hides the content until the bar is measured, then insets it by the bar under a fade", (tester) async {
+  testWidgets("hides the content until the bar is measured, then insets it by the bar over a solid backdrop", (
+    tester,
+  ) async {
     await tester.pumpWidget(harness(hostTop: 0, barHeight: 62));
     expect(find.byKey(const Key("inset")).hitTestable(), findsNothing);
 
     await tester.pump();
     expect(find.byKey(const Key("inset")).hitTestable(), findsOneWidget);
     expect(insetOf(tester), 62);
-    expect(tester.getSize(find.byType(PregoTopBarFade)).height, 62);
+    final backdrop = find.byWidgetPredicate((w) => w is ColoredBox && w.color == const Color(0xFF123456));
+    expect(
+      tester.getRect(backdrop),
+      Rect.fromLTWH(0, 0, tester.view.physicalSize.width / tester.view.devicePixelRatio, 62),
+    );
   });
 
   testWidgets("keeps the host's inset under an empty bar", (tester) async {

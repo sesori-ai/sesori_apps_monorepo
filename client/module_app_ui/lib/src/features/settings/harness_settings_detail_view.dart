@@ -247,7 +247,7 @@ class const _HarnessControlCard({
           "action_hint",
           PregoGroupedRow(
             key: Key("harness_management_action_hint_$pluginId"),
-            title: InlineCodeText(text: actionHint),
+            title: PregoInlineCodeText(text: actionHint),
           ),
         ),
       if (showExternal)

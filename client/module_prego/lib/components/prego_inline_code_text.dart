@@ -1,11 +1,13 @@
 import "package:markdown/markdown.dart" as md;
 import "package:material_ui/material_ui.dart";
-import "package:theme_prego/module_prego.dart";
+
+import "../theme/font/prego_text_theme.dart";
 
 /// Text that may carry Markdown inline code, such as a harness's setup hint
 /// naming a command: the code shows in monospace without its backticks, and
 /// any other Markdown reads as its words.
-class const InlineCodeText({super.key, required final String text, final TextStyle? style}) extends StatelessWidget {
+class const PregoInlineCodeText({super.key, required final String text, final TextStyle? style})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final code = (style ?? DefaultTextStyle.of(context).style).monospace;
