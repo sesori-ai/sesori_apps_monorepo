@@ -546,14 +546,16 @@ class SesoriAgentService({
 
   /// Pauses the agent [agentId] of the caller's profile with [reason] and
   /// stops its running turn. An agent already paused keeps its first pause,
-  /// which this returns with the agent.
-  Future<({SesoriAgent agent, SesoriAgentPause pause})> pauseAgent({
+  /// which this returns with the agent as it was and whether the turn
+  /// stopped.
+  Future<({SesoriAgent agent, SesoriAgentPause pause, bool stopped})> pauseAgent({
     required SesoriToolCaller caller,
     required String agentId,
     required String reason,
   }) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
-    return (agent: agent, pause: await _pauseAndStop(agent: agent, reason: reason, pausedBy: SesoriAgentPauser.sesori));
+    final (:pause, :stopped) = await _pauseAndStop(agent: agent, reason: reason, pausedBy: SesoriAgentPauser.sesori);
+    return (agent: agent, pause: pause, stopped: stopped);
   }
 
   /// Pauses the agent [agentId] for the user, from the app, and stops its
@@ -588,15 +590,15 @@ class SesoriAgentService({
 
   /// Pauses [agent] by [pausedBy] and stops its running turn. An agent
   /// paused already keeps its first pause, and its turn is stopped again, so
-  /// a second Pause retries a stop that did not take.
-  Future<SesoriAgentPause> _pauseAndStop({
+  /// a second Pause retries a stop that did not take. Says whether the turn
+  /// stopped.
+  Future<({SesoriAgentPause pause, bool stopped})> _pauseAndStop({
     required SesoriAgent agent,
     required String reason,
     required SesoriAgentPauser pausedBy,
   }) async {
     final pause = agent.pause ?? await _pause(agent: agent, reason: reason, pausedBy: pausedBy);
-    await _stopTurn(agent: agent);
-    return pause;
+    return (pause: pause, stopped: await _stopTurn(agent: agent));
   }
 
   Future<SesoriAgentPause> _pause({
@@ -797,23 +799,26 @@ class SesoriAgentService({
     );
   }
 
-  /// Stops [agent]'s running turn the way Stop does, sub-agents included. A
-  /// failure is only logged: the agent is paused or retired either way, so it
-  /// gets nothing new.
-  Future<void> _stopTurn({required SesoriAgent agent}) async {
+  /// Stops [agent]'s running turn the way Stop does, sub-agents included, and
+  /// says whether nothing runs any more. A failure is logged: the agent is
+  /// paused or retired either way, so it gets nothing new.
+  Future<bool> _stopTurn({required SesoriAgent agent}) async {
     try {
       // An agent waiting on a quota reset has no turn to stop, but would get
       // "Continue." once the reset comes.
       await _continuations.cancelPending(sessionId: agent.sessionId);
-      if (!await _sessions.sessionHasWork(sessionId: agent.sessionId)) return;
+      if (!await _sessions.sessionHasWork(sessionId: agent.sessionId)) return true;
       final result = await _abort.abortSession(
         sessionId: agent.sessionId,
         subAgents: SessionAbortSubAgentPolicy.stop,
         useAtomicStop: true,
       );
-      if (result is! SessionAborted || result.workKept) Log.w("Agent ${agent.id} did not fully stop");
+      if (result is SessionAborted && !result.workKept) return true;
+      Log.w("Agent ${agent.id} did not fully stop");
+      return false;
     } on Object catch (error, stackTrace) {
       Log.w("Could not stop the turn of agent ${agent.id}", error, stackTrace);
+      return false;
     }
   }
 

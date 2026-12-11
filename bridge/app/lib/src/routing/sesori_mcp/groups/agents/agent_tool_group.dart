@@ -117,17 +117,21 @@ class AgentToolGroup({
         return [for (final agent in agents) _agentLine(agent: agent)].join("\n");
       case AgentTool.pauseAgent:
         final args = _arguments.parse(json: arguments, fromJson: PauseAgentArguments.fromJson);
-        final (:agent, :pause) = await _agents.pauseAgent(
+        final (:agent, :pause, :stopped) = await _agents.pauseAgent(
           caller: caller,
           agentId: args.agentId,
           reason: requiredToolText(value: args.reason, field: "reason"),
         );
         // The agent as it was before the call, and the pause that holds: one
         // already there, or the user's that landed first, stays.
-        return switch ((agent.pause, pause.pausedBy)) {
+        final paused = switch ((agent.pause, pause.pausedBy)) {
           (null, SesoriAgentPauser.sesori) => "Paused ${agent.name}. Resume it with resume_agent.",
           _ => "${agent.name} was already ${_pausedText(pause: pause)}; that pause stays.",
         };
+        return stopped
+            ? paused
+            : "$paused It takes no new work, but its current turn could not be stopped; "
+                  "call pause_agent again to retry.";
       case AgentTool.resumeAgent:
         final args = _arguments.parse(json: arguments, fromJson: AgentIdArguments.fromJson);
         final agent = await _agents.resumeAgent(caller: caller, agentId: args.agentId);

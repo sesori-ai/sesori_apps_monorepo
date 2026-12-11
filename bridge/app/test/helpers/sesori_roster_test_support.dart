@@ -34,9 +34,14 @@ class const FakeSesoriAgents({final Map<String, SesoriAgentRole> roles = const {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// A roster that knows only which sessions belong to retired agents.
+/// A roster that knows only which sessions belong to retired and to paused
+/// agents.
 final class RetiredSessionAgents() implements SesoriAgentRepository {
   final Set<String> retiredSessionIds = {};
+  final Set<String> pausedSessionIds = {};
+
+  @override
+  Future<bool> isPausedSession({required String sessionId}) async => pausedSessionIds.contains(sessionId);
 
   @override
   Future<bool> isRetiredSession({required String sessionId}) async => retiredSessionIds.contains(sessionId);

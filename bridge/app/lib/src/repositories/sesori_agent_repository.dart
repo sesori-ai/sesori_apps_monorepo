@@ -106,6 +106,10 @@ class SesoriAgentRepository._({
   /// Whether [sessionId] is the session of a retired agent.
   Future<bool> isRetiredSession({required String sessionId}) => _dao.isRetiredSession(sessionId: sessionId);
 
+  /// Whether [sessionId] is the session of a paused agent.
+  Future<bool> isPausedSession({required String sessionId}) async =>
+      (await agentForSession(sessionId: sessionId))?.pause != null;
+
   /// Takes the agent [agentId] off the roster now, for good. An opening
   /// notice it still waited for is never sent.
   Future<void> retire({required String agentId}) =>

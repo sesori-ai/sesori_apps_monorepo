@@ -624,6 +624,17 @@ void main() {
     );
     // A second pause stops the turn again, in case the first stop did not take.
     expect(continuations.cancelledSessions, [seo.sessionId, seo.sessionId]);
+    continuations.failCancel = true;
+    expect(
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "reason": "Other"},
+      ),
+      "SEO was already paused by Sesori (Waiting on the launch); that pause stays. It takes no new work, but its "
+      "current turn could not be stopped; call pause_agent again to retry.",
+    );
+    continuations.failCancel = false;
     expect(
       (await agents.agentById(agentId: seo.id))?.pause,
       isA<SesoriAgentPause>()
@@ -2163,8 +2174,14 @@ class _Continuations() implements SessionContinuationService {
   final List<String> disabledSessions = [];
   final List<String> cancelledSessions = [];
 
+  /// Makes the stop that a pause runs fail.
+  bool failCancel = false;
+
   @override
-  Future<void> cancelPending({required String sessionId}) async => cancelledSessions.add(sessionId);
+  Future<void> cancelPending({required String sessionId}) async {
+    if (failCancel) throw StateError("the harness is gone");
+    cancelledSessions.add(sessionId);
+  }
 
   @override
   Future<Session> setEnabled({required String sessionId, required bool enabled}) async {
