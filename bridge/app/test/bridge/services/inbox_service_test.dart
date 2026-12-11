@@ -1743,7 +1743,6 @@ void main() {
         caller: _orchestrator,
         agentId: seo.id,
         draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
-        block: null,
       );
       await work.blockItem(
         caller: _orchestrator,
@@ -1897,7 +1896,6 @@ void main() {
         caller: const SesoriToolCaller(sessionId: "seo"),
         agentId: null,
         draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: []),
-        block: null,
       );
 
       Future<void> refusedWith({required String pageId, required WorkListRefusal reason}) => expectLater(
@@ -1918,7 +1916,6 @@ void main() {
         caller: _orchestrator,
         agentId: null,
         draft: const WorkItemDraft(name: "Plan the launch", summary: null, details: null, subtasks: []),
-        block: null,
       );
       await work.blockItem(
         caller: _orchestrator,
