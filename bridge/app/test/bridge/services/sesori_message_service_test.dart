@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:convert";
 
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
@@ -7,12 +6,12 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
-import "package:sesori_bridge/src/routing/get_agent_messages_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -26,7 +25,6 @@ import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
-import "../routing/routing_test_helpers.dart";
 
 void main() {
   late AppDatabase db;
@@ -70,18 +68,9 @@ void main() {
     return result.text;
   }
 
-  Future<List<SesoriAgentMessage>> conversationOf({required String agentId}) async {
-    final handler = GetAgentMessagesHandler(messages: service);
-    final path = "/agents/$agentId/messages";
-    final request = makeRequest("GET", path);
-    expect(handler.canHandle(request), isTrue);
-    final response = await handler.handleInternal(
-      request: request,
-      targetParams: handler.extractTargetParams(target: Uri.parse(path)),
-    );
-    expect(response.status, 200);
-    return SesoriAgentMessageList.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>).messages;
-  }
+  /// What the agent [agent] and its orchestrator said to each other, oldest first.
+  Future<List<SesoriMessage>> conversationOf({required SesoriAgent agent}) =>
+      repository.messagesOf(agentSessionId: agent.sessionId);
 
   Future<void> addSession({required String sessionId}) => insertTestSession(
     db: db,
@@ -179,7 +168,7 @@ void main() {
     expect(delivery.timing, SessionNoticeTiming.derived);
     expect(delivery.notice.summary, "Audit the pricing page.");
     expect(delivery.notice.guidance, contains("message_sesori"));
-    final conversation = await conversationOf(agentId: seo.id);
+    final conversation = await conversationOf(agent: seo);
     expect(
       delivery.notice.detail,
       SesoriNotice.agentMessage(
@@ -224,7 +213,7 @@ void main() {
     // The app's line previews what Sesori wrote, not the closing line.
     expect(result?.detail.payload, {"agentId": seo.id, "agentName": "SEO", "preview": "Audit the pricing page."});
     final text = "Audit the pricing page.\n\nAdded to your work list: “Pricing audit” (id: ${item.id})";
-    expect((await conversationOf(agentId: seo.id)).single.text, text);
+    expect((await conversationOf(agent: seo)).single.text, text);
     // One notice, the message: the item needs no work-change notice of its own.
     expect(notices.sent.single.notice.summary, text);
     expect(await work.changesOf(sessionId: "seo"), isEmpty);
@@ -300,7 +289,7 @@ void main() {
     );
 
     expect(await work.itemsOf(sessionId: "seo"), isEmpty);
-    expect([for (final message in await conversationOf(agentId: seo.id)) message.text], [text]);
+    expect([for (final message in await conversationOf(agent: seo)) message.text], [text]);
   });
 
   test("message_sesori reaches the orchestrator of the agent's profile", () async {
@@ -318,7 +307,7 @@ void main() {
           .having((detail) => detail.direction, "direction", SesoriMessageDirection.toSesori)
           .having((detail) => detail.agentName, "agentName", "SEO"),
     );
-    expect((await conversationOf(agentId: seo.id)).single.text, "Done: 3 fixes.");
+    expect((await conversationOf(agent: seo)).single.text, "Done: 3 fixes.");
   });
 
   test("each tool checks the caller's role and profile", () async {
@@ -370,7 +359,7 @@ void main() {
       "text cannot contain [SESORI NOTICE], [FOR THE AGENT] or [END SESORI NOTICE]; reword it without them.",
     );
     expect(notices.sent, isEmpty);
-    expect(await conversationOf(agentId: seo.id), isEmpty);
+    expect(await conversationOf(agent: seo), isEmpty);
   });
 
   test("a paused agent takes no message, naming who paused it; what waited before arrives once it resumes", () async {
@@ -419,7 +408,7 @@ void main() {
       "your chat if it should go on.",
     );
     // A refused message stores nothing, its work item included.
-    expect((await conversationOf(agentId: seo.id)).map((message) => message.text), ["First.", "Second."]);
+    expect((await conversationOf(agent: seo)).map((message) => message.text), ["First.", "Second."]);
     expect(await work.itemsOf(sessionId: "seo"), isEmpty);
 
     await agents.setPause(agentId: seo.id, pause: null);
@@ -427,7 +416,7 @@ void main() {
     await service.resumePending(agentId: seo.id);
 
     expect(notices.sent.single.notice.summary, "First.\n\n---\n\nSecond.");
-    expect((await conversationOf(agentId: seo.id)).map((message) => message.sentAt), everyElement(isNotNull));
+    expect((await conversationOf(agent: seo)).map((message) => message.sentAt), everyElement(isNotNull));
   });
 
   test("an agent's messages wait while its opening notice does", () async {
@@ -445,7 +434,7 @@ void main() {
     notices.mode = ScriptedNoticeMode.drop;
     await messageSeo("First.");
     expect(notices.sent, isEmpty);
-    expect((await conversationOf(agentId: seo.id)).single.sentAt, isNull);
+    expect((await conversationOf(agent: seo)).single.sentAt, isNull);
 
     notices.mode = ScriptedNoticeMode.send;
     await messageSeo("Second.");
@@ -460,7 +449,7 @@ void main() {
     expect(notices.sent.last.sessionId, "orchestrator-a");
     expect(notices.sent.last.notice.summary, "On it.");
     expect(notices.sent, hasLength(2));
-    expect((await conversationOf(agentId: seo.id)).map((message) => message.sentAt), everyElement(isNotNull));
+    expect((await conversationOf(agent: seo)).map((message) => message.sentAt), everyElement(isNotNull));
   });
 
   test("a crash between the send and its record sends that message at most once more", () async {
@@ -480,7 +469,7 @@ void main() {
     for (var index = 0; index < SesoriMessageRepository.maxMessages + 2; index++) {
       await add(index: index);
     }
-    expect(await conversationOf(agentId: seo.id), hasLength(SesoriMessageRepository.maxMessages + 2));
+    expect(await conversationOf(agent: seo), hasLength(SesoriMessageRepository.maxMessages + 2));
 
     await repository.markSent(
       agentSessionId: "seo",
@@ -488,21 +477,9 @@ void main() {
     );
     await add(index: SesoriMessageRepository.maxMessages + 2);
 
-    final conversation = await conversationOf(agentId: seo.id);
+    final conversation = await conversationOf(agent: seo);
     expect(conversation, hasLength(SesoriMessageRepository.maxMessages));
     expect(conversation.first.text, "Message 3");
     expect(conversation.last.text, "Message 202");
-  });
-
-  test("GET /agents/:id/messages answers 404 for an unknown agent or an orchestrator", () async {
-    final handler = GetAgentMessagesHandler(messages: service);
-    for (final agentId in ["agent-missing", (await agents.agentForSession(sessionId: "orchestrator-a"))?.id]) {
-      final path = "/agents/$agentId/messages";
-      final response = await handler.handleInternal(
-        request: makeRequest("GET", path),
-        targetParams: handler.extractTargetParams(target: Uri.parse(path)),
-      );
-      expect(response.status, 404);
-    }
   });
 }
