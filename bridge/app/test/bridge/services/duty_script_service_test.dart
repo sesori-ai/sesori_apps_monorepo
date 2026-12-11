@@ -384,7 +384,11 @@ void main() {
         await work.put(
           sessionId: "seo",
           item: item.copyWith(
-            details: details.replaceFirst("Update the pricing page.", "Update the pricing page and FAQ."),
+            details: details.replaceFirst(
+              "Update the pricing page.",
+              // Quoting the header's words is not output.
+              "Update the pricing page and FAQ.\nIts script printed lines are prices.",
+            ),
           ),
         );
       }
@@ -394,11 +398,13 @@ void main() {
     expect(details.length, lessThanOrEqualTo(WorkListService.maxDetailsLength));
     expect(
       details,
-      startsWith("Update the pricing page and FAQ.\n\n(Older output was trimmed.)\n\nIts script printed ("),
+      startsWith(
+        "Update the pricing page and FAQ.\nIts script printed lines are prices.\n\n(Older output was trimmed.)\n\nIts script printed (",
+      ),
     );
     expect(details, isNot(contains("a" * 3000)), reason: "the oldest output went");
     expect(details, endsWith("Its script printed (2026-12-08 06:07 UTC):\n${"g" * 3000}"));
-    expect("Its script printed".allMatches(details), hasLength(5), reason: "the five newest whole sections fit");
+    expect("Its script printed (".allMatches(details), hasLength(5), reason: "the five newest whole sections fit");
   });
 
   test("only sessions that approve everything write a script, and its owner's runs it", () async {

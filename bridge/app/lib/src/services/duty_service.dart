@@ -461,6 +461,13 @@ class DutyService({
   /// How each section of a script's output starts.
   static const String _scriptSectionLead = "Its script printed";
 
+  /// A section's first line as [fire] writes it, so text that only quotes
+  /// [_scriptSectionLead] is never taken for output.
+  static final RegExp _sectionHeader = RegExp(
+    r"^Its script printed \(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\):$",
+    multiLine: true,
+  );
+
   /// Stands where older output was trimmed.
   static const String _trimmedLine = "(Older output was trimmed.)";
 
@@ -472,13 +479,13 @@ class DutyService({
   static String _withOutput({required String? details, required String section}) {
     final joined = details == null ? section : "$details\n\n$section";
     if (joined.length <= WorkListService.maxDetailsLength) return joined;
-    final ownText = joined.substring(0, joined.indexOf(_scriptSectionLead)).replaceFirst(_trimmedLine, "").trim();
+    final ownText = joined.substring(0, _sectionHeader.firstMatch(joined)?.start).replaceFirst(_trimmedLine, "").trim();
     final kept = "${ownText.isEmpty ? "" : "$ownText\n\n"}$_trimmedLine\n\n";
     final room = WorkListService.maxDetailsLength - kept.length;
     // Text so long that the newest output alone does not fit is cut as a new
     // item's would be.
     if (room < section.length) return _appended(details: ownText.isEmpty ? null : ownText, text: section);
-    return "$kept${joined.substring(joined.indexOf(_scriptSectionLead, joined.length - room))}";
+    return "$kept${joined.substring(_sectionHeader.allMatches(joined, joined.length - room).first.start)}";
   }
 
   /// [at] in UTC to the minute, such as `2026-12-08 06:00 UTC`.
