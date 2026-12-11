@@ -118,11 +118,11 @@ from the app or management API, or at bridge start when Sesori manages an older 
   but waiting for sign-in) stays silent: no progress events and no in-progress row, so the
   harness keeps its state while the replacement downloads. An explicit Install that joins
   it makes it visible from then on.
-- The row also carries the install's phase, republished only when the phase changes, plus
-  the download bytes known at that publish. A client that joined mid-download shows the
-  downloading phase from the row (with those bytes when present) until the next progress
-  event, at most about 250 ms later, brings the current "Downloading 20 / 164 MB" and bar.
-  A progress event this connection saw is never replaced by the snapshot.
+- The row also carries the install's progress. Its change notification fires only when the
+  phase changes, but every fetch reads the latest download bytes, so a client that joins
+  mid-download (even while the download stalls) shows the same "Downloading 20 / 164 MB"
+  and bar as the one that started it; later progress events keep it moving. A progress
+  event this connection saw is never replaced by the snapshot.
 
 - The client marks a requested installation busy immediately, before its command response or
   first progress event. Only a download with a reported total (or, from an older bridge, its

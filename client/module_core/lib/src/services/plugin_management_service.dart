@@ -1276,8 +1276,8 @@ class PluginManagementService({
           // it connected, and ends one whose terminal event it missed.
           switch (plugin.installActivity) {
             // Its progress only seeds a connection that has seen no progress
-            // event yet: the bridge republishes it on phase changes alone, so
-            // its bytes lag, and the next event brings the current ones.
+            // event yet; after that, events keep it current and an older
+            // snapshot must not move it backwards.
             case PluginInstallActivity.inProgress when !_hasInstallProgressEvent(install: installs[pluginId]):
               installs[pluginId] = PluginInstallState.inProgress(
                 progress: plugin.installProgress ?? const PluginInstallProgress.unknown(),
