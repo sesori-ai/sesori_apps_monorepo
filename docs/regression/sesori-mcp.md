@@ -456,8 +456,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   save's answer never replaces a newer edit. It also lists each agent as running or paused by itself, with its reason.
   Skills lists `GET /skills?profile=` by audience (everyone, Sesori only, each agent with its count and newest), newest
   first, each with who learned it and when ("a removed agent" when its agent is gone). Agent rows on both pages open the
-  agent's page, and Ask Sesori there closes Settings, opened from Sesori's home, onto its Chat tab with the
-  question in the composer. Both pages reload after a reconnect. A 1.x bridge, which sends no `checkIns`, shows the check-ins as failed to load.
+  agent's page. Both pages reload after a reconnect. A 1.x bridge, which sends no `checkIns`, shows the check-ins as failed to load.
 - The `inbox` tools are the orchestrator's only; an agent or any other session is refused, and `for_agent` must name
   an agent of the caller's profile. Question pages and To-dos live in `sesori_question_pages` and `sesori_todos`,
   keyed to the profile, never on a session's question flow, so the orchestrator stays promptable while items wait.

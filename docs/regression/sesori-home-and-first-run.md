@@ -65,8 +65,7 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 ### Chat shell
 
 - The header reads "Sesori · <profile> ▾" (it opens the Profiles sheet), then Agents, Calendar, the computer button
-  and Settings. Agents, or an agent page, closing onto the chat with Ask Sesori, and Settings closing the same way,
-  select the Chat tab.
+  and Settings. Agents closing onto the chat from its Sesori row selects the Chat tab.
 - A floating glass tab bar holds Chat, Questions and To-dos, and PRs once the profile has watched a pull request.
   PRs stays while selected, even after its last pull request ends, and goes once the user leaves it or another
   profile without any opens. The bar adds or removes PRs only once nothing touches it for a moment.
