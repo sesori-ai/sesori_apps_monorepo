@@ -703,14 +703,17 @@ void main() {
       await tester.pumpAndSettle();
 
       final row = find.byKey(const Key("sesori-todo-dns"));
-      expect(await dragAcross(tester, find.descendant(of: row, matching: find.text("Add a DNS record"))), isNotEmpty);
+      expect(
+        await dragAcross(tester, find.descendant(of: row, matching: find.text("Add a DNS record"))),
+        "Add a DNS record",
+      );
 
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
       // Neither the Questions tab, hidden under the panel, nor the list under
       // the To-do joins the selection.
-      expect(await dragAcross(tester, find.textContaining("Open Cloudflare", findRichText: true)), isNotEmpty);
+      expect(await dragAcross(tester, find.textContaining("Open Cloudflare", findRichText: true)), "Open Cloudflare");
     },
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );
