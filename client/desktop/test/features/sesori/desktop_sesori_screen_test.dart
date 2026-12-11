@@ -42,6 +42,7 @@ void main() {
     pluginId: "codex",
     sessionId: "seo-session",
     pause: null,
+    retiredAt: null,
   );
 
   const profile = SesoriProfileSummary(
@@ -89,6 +90,7 @@ void main() {
       initialState: const AgentsState.loaded(
         sesori: SesoriAgentActivity.idle(),
         agents: [AgentsRow(agent: seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
+        retired: [],
       ),
     );
     agent = _MockAgentDetailCubit();

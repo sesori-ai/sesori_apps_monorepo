@@ -1192,6 +1192,9 @@ class Orchestrator({
       outsideSessions: outsideSessionService,
       sessionMutations: sessionMutationDispatcher,
       autoApproval: permissionAutoApprovalService,
+      duties: dutyRepository,
+      wakeUps: sessionWakeUpService,
+      abort: sessionAbortService,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[

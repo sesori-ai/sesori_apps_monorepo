@@ -87,7 +87,10 @@ final class const SesoriToolSession({
 
   /// Where the session's agent works: its worktree, or its project folder.
   required final String workingDirectory,
-  required final bool archived,
+
+  /// Archived, or the session of an agent Sesori retired: no agent works in
+  /// it any more, so a group should end what it does for it.
+  required final bool ended,
 });
 
 /// How a [SesoriToolHost.requestApproval] began.

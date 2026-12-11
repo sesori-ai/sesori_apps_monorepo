@@ -10,8 +10,8 @@ import "../../models/sesori_mcp_tool_arguments.dart";
 import "agent_tool.dart";
 import "sesori_playbook.dart";
 
-/// The roster of a profile: its orchestrator starts, lists and resumes
-/// agents, an agent pauses itself, and both read their brief.
+/// The roster of a profile: its orchestrator starts, lists, resumes and
+/// retires agents, an agent pauses itself, and both read their brief.
 class AgentToolGroup({
   required final SesoriAgentService _agents,
   required final OutsideSessionService _outsideSessions,
@@ -97,6 +97,11 @@ class AgentToolGroup({
         final args = _arguments.parse(json: arguments, fromJson: AgentIdArguments.fromJson);
         final agent = await _agents.resumeAgent(caller: caller, agentId: args.agentId);
         return "Resumed ${agent.name}.";
+      case AgentTool.retireAgent:
+        final args = _arguments.parse(json: arguments, fromJson: AgentIdArguments.fromJson);
+        return _retirementText(
+          retirement: await _agents.retireAgent(caller: caller, agentId: args.agentId),
+        );
       case AgentTool.listOutsideSessions:
         final args = _arguments.parse(json: arguments, fromJson: ListOutsideSessionsArguments.fromJson);
         final list = await _outsideSessions.list(
@@ -152,6 +157,25 @@ class AgentToolGroup({
     final open = item.subtasks.where((subtask) => subtask.completedAt == null).length;
     return "- ${item.name} (id: ${item.id})"
         "${item.subtasks.isEmpty ? "" : ", $open of ${item.subtasks.length} subtasks open"}";
+  }
+
+  String _retirementText({required SesoriAgentRetirement retirement}) {
+    final name = retirement.agent.name;
+    return [
+      "Retired $name.",
+      if (retirement.duties.isEmpty)
+        "$name owned no duties."
+      else
+        [
+          "$name's duties are yours now; give each to another agent with update_duty, or delete it:",
+          for (final duty in retirement.duties) "- ${duty.name} (id: ${duty.id})",
+        ].join("\n"),
+      if (retirement.openWork.isNotEmpty)
+        [
+          "These open items stay on $name's list as history; add what still matters to another agent's list:",
+          for (final item in retirement.openWork) _openWorkLine(item: item),
+        ].join("\n"),
+    ].join("\n\n");
   }
 
   String _agentLine({required SesoriAgent agent}) {

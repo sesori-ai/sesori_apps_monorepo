@@ -368,7 +368,7 @@ void main() {
     h.host.knownSessions["s1"] = const SesoriToolSession(
       rootSessionId: "s1",
       workingDirectory: "/repo",
-      archived: true,
+      ended: true,
     );
     h.host.knownSessions.remove("s2");
     final fetches = h.snapshots.fetches.length;

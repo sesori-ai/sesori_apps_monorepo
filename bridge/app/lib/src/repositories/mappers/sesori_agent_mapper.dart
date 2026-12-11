@@ -3,7 +3,7 @@ import "package:sesori_shared/sesori_shared.dart" show SesoriAgentPauseSummary, 
 import "../models/sesori_agent.dart";
 
 extension SesoriAgentMapper on SesoriAgent {
-  /// The agent as `GET /agents` lists it; the pause time in UTC milliseconds.
+  /// The agent as `GET /agents` lists it; times in UTC milliseconds.
   SesoriAgentSummary toSummary() => SesoriAgentSummary(
     id: id,
     name: name,
@@ -17,5 +17,6 @@ extension SesoriAgentMapper on SesoriAgent {
         reason: reason,
       ),
     },
+    retiredAt: retiredAt?.millisecondsSinceEpoch,
   );
 }

@@ -165,6 +165,19 @@ class SessionWakeUpService({
     return WakeUpCancelResult.cancelled;
   }
 
+  /// Cancels every wake-up of [sessionId], as when Sesori retires its agent.
+  /// A delivery still waiting for the session's turn to end sends nothing.
+  Future<void> cancelAllOfSession({required String sessionId}) async {
+    final wakeUps = await _wakeUps.forSession(sessionId: sessionId);
+    for (final wakeUp in wakeUps) {
+      await _wakeUps.remove(id: wakeUp.id);
+    }
+    if (wakeUps.isNotEmpty) {
+      Log.i("Cancelled the ${wakeUps.length} wake-ups of session $sessionId");
+      await _mutations.armingUpdated(sessionId: sessionId);
+    }
+  }
+
   /// Applies the user's answer to a wake-up command request, then tells the
   /// session. A confirmed command runs in the background, so this returns
   /// before it ends.

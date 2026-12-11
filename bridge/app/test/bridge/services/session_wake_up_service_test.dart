@@ -256,6 +256,22 @@ void main() {
     expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
   });
 
+  test("cancelling all of a session's wake-ups removes each one and announces the arming once", () async {
+    final service = buildService();
+    await schedule(service: service, when: const WakeUpInMinutes(minutes: 5));
+    await schedule(service: service, when: const WakeUpEveryMinutes(minutes: 10));
+    mutations.armedSessionIds.clear();
+
+    await service.cancelAllOfSession(sessionId: "s1");
+
+    expect(await wakeUps.forSession(sessionId: "s1"), isEmpty);
+    expect(mutations.armedSessionIds, ["s1"]);
+    now = now.add(const Duration(minutes: 10));
+    await service.runDue();
+    await pumpEventQueue();
+    expect(notices.sent, isEmpty);
+  });
+
   test("a one-shot whose delivery a shutdown dropped fires again after a restart", () async {
     final first = buildService();
     final wakeUp = await schedule(service: first, when: const WakeUpInMinutes(minutes: 1));

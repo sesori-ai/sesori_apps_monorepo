@@ -4281,6 +4281,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriAgentRetired => 'retired';
+
+  @override
+  String get sesoriAgentsRetired => 'Retired';
+
+  @override
   String sesoriAgentPaused(String reason) {
     return 'paused · $reason';
   }

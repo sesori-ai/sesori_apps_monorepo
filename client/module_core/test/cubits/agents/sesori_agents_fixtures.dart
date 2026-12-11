@@ -45,6 +45,7 @@ SesoriAgentSummary agentSummary({required String id, required SesoriAgentPauseSu
   pluginId: "codex",
   sessionId: "$id-session",
   pause: pause,
+  retiredAt: null,
 );
 
 SesoriCalendarDuty calendarDuty({

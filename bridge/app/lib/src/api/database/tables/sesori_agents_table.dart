@@ -19,7 +19,8 @@ enum SesoriOpeningNoticeKind() {
 }
 
 /// The orchestrator and agents of each profile. Each has exactly one session,
-/// and the row goes with its profile or its session.
+/// and the row goes with its profile or its session. A retired agent keeps
+/// its row and session, off the roster, so its history stays readable.
 @DataClassName("SesoriAgentDto")
 @TableIndex(name: "idx_sesori_agents_session", columns: {#sessionId}, unique: true)
 @TableIndex.sql(
@@ -54,6 +55,11 @@ class SesoriAgentsTable() extends Table {
   TextColumn get pendingOpeningNotice => textEnum<SesoriOpeningNoticeKind>().nullable().customConstraint(
     "NULL CHECK (pending_opening_notice IS NULL OR kind = 'agent')",
   )();
+
+  /// UTC milliseconds of the agent's retirement; null while it is on the
+  /// roster, and always for an orchestrator. A column check, as above.
+  IntColumn get retiredAt =>
+      integer().nullable().customConstraint("NULL CHECK (retired_at IS NULL OR kind = 'agent')")();
 
   @override
   Set<Column> get primaryKey => {id};

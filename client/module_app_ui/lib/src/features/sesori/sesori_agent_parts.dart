@@ -22,14 +22,15 @@ String sesoriActivityText({required AppLocalizations loc, required SesoriAgentAc
   SesoriAgentAwaitingInput() => loc.sesoriAgentAwaitingInput,
 };
 
-/// An agent's state: paused with its reason, or what it is doing.
+/// An agent's state: retired, paused with its reason, or what it is doing.
 String sesoriAgentStateText({
   required AppLocalizations loc,
   required SesoriAgentSummary agent,
   required SesoriAgentActivity activity,
-}) => switch (agent.pause) {
-  SesoriAgentPauseSummary(:final reason) => loc.sesoriAgentPaused(reason),
-  null => sesoriActivityText(loc: loc, activity: activity),
+}) => switch ((agent.retiredAt, agent.pause)) {
+  (_?, _) => loc.sesoriAgentRetired,
+  (null, SesoriAgentPauseSummary(:final reason)) => loc.sesoriAgentPaused(reason),
+  (null, null) => sesoriActivityText(loc: loc, activity: activity),
 };
 
 /// How often [duty] fires, in a line: "Every day at 9:00 AM", "Checks every

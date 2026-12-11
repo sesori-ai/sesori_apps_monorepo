@@ -771,15 +771,15 @@ class PullRequestWatchService({
   bool _served({required _PullRequestRuntime runtime}) =>
       runtime.watches.keys.any((sessionId) => _host.serves(sessionId: sessionId));
 
-  /// Ends watches whose session was archived or deleted, with one lookup
-  /// for every watching session.
+  /// Ends watches whose session ended or was deleted, with one lookup for
+  /// every watching session.
   Future<void> _dropInactiveWatches() async {
     final sessionIds = {for (final runtime in _runtimes.values) ...runtime.watches.keys};
     if (sessionIds.isEmpty) return;
     final sessions = await _host.sessions(sessionIds: sessionIds);
     for (final runtime in [..._runtimes.values]) {
       for (final sessionId in [...runtime.watches.keys]) {
-        if (sessions[sessionId] case SesoriToolSession(archived: false)) continue;
+        if (sessions[sessionId] case SesoriToolSession(ended: false)) continue;
         await _endWatch(runtime: runtime, sessionId: sessionId);
       }
     }

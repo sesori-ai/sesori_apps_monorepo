@@ -162,10 +162,31 @@ void main() {
     expect(found.keys, unorderedEquals(["root", "child", "archived"]));
     expect(found["root"]?.rootSessionId, "root");
     expect(found["root"]?.workingDirectory, "/repo");
-    expect(found["root"]?.archived, isFalse);
+    expect(found["root"]?.ended, isFalse);
     expect(found["child"]?.rootSessionId, "root");
     expect(found["child"]?.workingDirectory, "/worktrees/child");
-    expect(found["archived"]?.archived, isTrue);
+    expect(found["archived"]?.ended, isTrue);
+  });
+
+  test("sessions reports a retired agent's session as ended", () async {
+    await insertSession(sessionId: "agent", worktreePath: null);
+    final profile = await (await loadTestSesoriProfiles(
+      database: db,
+    )).createProfile(name: "Work", orchestratorPluginId: "fake");
+    final agent = await agents.addAgent(
+      profileId: profile.id,
+      role: SesoriAgentRole.agent,
+      name: "Reviewer",
+      label: null,
+      sessionId: "agent",
+      pluginId: "fake",
+    );
+    final host = hostFor(groupId: _monitor);
+    expect((await host.sessions(sessionIds: {"agent"}))["agent"]?.ended, isFalse);
+
+    await agents.retire(agentId: agent.id);
+
+    expect((await host.sessions(sessionIds: {"agent"}))["agent"]?.ended, isTrue);
   });
 
   test("serves every session while the group's toggle and the master switch are on", () async {

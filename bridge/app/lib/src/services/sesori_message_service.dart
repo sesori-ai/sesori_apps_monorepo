@@ -115,10 +115,10 @@ class SesoriMessageService({
     }
   }
 
-  /// The conversation of the agent [agentId], or null when there is no such
-  /// agent.
+  /// The conversation of the agent [agentId], retired or not, or null when
+  /// there is no such agent.
   Future<SesoriAgentMessageList?> messagesOfAgent({required String agentId}) async {
-    final agent = await _agents.agentById(agentId: agentId);
+    final agent = await _agents.agentIncludingRetired(agentId: agentId);
     if (agent == null || agent.role != SesoriAgentRole.agent) return null;
     return SesoriAgentMessageList(
       messages: [

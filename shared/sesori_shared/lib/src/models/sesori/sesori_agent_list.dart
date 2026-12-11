@@ -4,7 +4,7 @@ part "sesori_agent_list.freezed.dart";
 part "sesori_agent_list.g.dart";
 
 /// `GET /agents?profile=`: the agents of one Sesori profile, without its
-/// orchestrator.
+/// orchestrator, its retired agents included.
 @Freezed(fromJson: true, toJson: true)
 sealed class SesoriAgentList with _$SesoriAgentList {
   const factory({
@@ -30,6 +30,10 @@ sealed class SesoriAgentSummary with _$SesoriAgentSummary {
 
     /// Null while it runs.
     required SesoriAgentPauseSummary? pause,
+
+    /// When Sesori retired it, in UTC milliseconds; null while it is on the
+    /// roster. A retired agent takes no more work; its history stays readable.
+    required int? retiredAt,
   }) = _SesoriAgentSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentSummaryFromJson(json);

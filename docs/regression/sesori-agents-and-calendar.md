@@ -32,7 +32,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - The Calendar does not reload on turn ends; a new or changed duty shows after a reconnect, a profile change or a pull
   to refresh.
 - What an agent is doing comes live from its session's activity, not from the roster: idle, "working", or
-  "working · N sub-tasks". The roster carries only the pause, which wins: "paused · <reason>".
+  "working · N sub-tasks". The roster carries only the pause, which wins: "paused · <reason>". A retired agent reads
+  "retired", ahead of any pause or activity.
 
 ### Agents list
 
@@ -41,6 +42,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Each agent row, oldest first: initials, name, then harness display name, state and, when it has an enabled scheduled
   duty, "next: <when>" for the earliest one. Script checks never count as a next fire. A label shows as a tag. When the
   calendar cannot be read, agents still list, without next fires.
+- Agents Sesori retired list after them under a "Retired" heading, oldest first: initials, name, "<harness> · retired"
+  and a chevron, with no label or next fire. Tapping one opens its page, which still shows its messages, work and
+  skills. The heading is absent when none is retired.
 - A footer says Sesori creates, retires and assigns agents.
 
 ### Agent page
@@ -94,7 +98,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 ### Other entry points
 
 - Settings' Check-ins and Skills pages (Sesori section) list agents whose rows open the same agent page; its Ask Sesori
-  closes back to the chat.
+  closes back to the chat. Skills leaves retired agents out, and the profile sheet's agent count does not count them.
 - The profile sheet shows "Sesori + N agents · N skills" per profile ("Sesori alone" with no agents). The counts come
   with Sesori's state (`SesoriProfileSummary.agentCount`/`skillCount`, required on the wire), so a new agent or skill
   shows at the next reload of that state.

@@ -18,8 +18,11 @@ sealed class AgentsState with _$AgentsState {
     /// restarts.
     required SesoriAgentActivity? sesori,
 
-    /// Oldest first.
+    /// The agents on the roster, oldest first.
     required List<AgentsRow> agents,
+
+    /// The agents Sesori retired, oldest first; their pages still open.
+    required List<SesoriAgentSummary> retired,
   }) = AgentsLoaded;
 }
 

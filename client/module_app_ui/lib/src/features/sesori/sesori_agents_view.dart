@@ -8,12 +8,13 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
 import "sesori_status_view.dart";
 
 /// The open profile's Sesori and its agents: what each one runs on, what it
-/// is doing, its label and when its next duty fires. Read-only; Sesori
-/// manages agents in the chat.
+/// is doing, its label and when its next duty fires, then the agents Sesori
+/// retired. Read-only; Sesori manages agents in the chat.
 class const SesoriAgentsView({
   super.key,
   required final AgentsCubit Function() createCubit,
@@ -146,6 +147,26 @@ class const _AgentRows({
               ),
           ],
         ),
+        if (loaded.retired.isNotEmpty) ...[
+          SessionListHeading(heading: loc.sesoriAgentsRetired, isFirst: false, action: null, accent: null),
+          PregoGroupedRows(
+            children: [
+              for (final agent in loaded.retired)
+                PregoGroupedRow(
+                  key: Key("sesori-agent-${agent.id}"),
+                  leading: SesoriAgentInitials(name: agent.name),
+                  title: Text(agent.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    "${PregoBrandLogo.displayNameFor(agent.pluginId)} · ${loc.sesoriAgentRetired}",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(TablerRegular.chevron_right),
+                  onTap: () => onOpenAgent(agent: agent),
+                ),
+            ],
+          ),
+        ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.lg),
           child: Text(

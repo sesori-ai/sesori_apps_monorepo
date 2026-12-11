@@ -136,11 +136,16 @@ class AgentsCubit({
         },
         agents: [
           for (final agent in roster.agents)
-            AgentsRow(
-              agent: agent,
-              activity: activity.activityOf(sessionId: agent.sessionId),
-              nextDueAt: roster.nextDueAt[agent.id],
-            ),
+            if (agent.retiredAt == null)
+              AgentsRow(
+                agent: agent,
+                activity: activity.activityOf(sessionId: agent.sessionId),
+                nextDueAt: roster.nextDueAt[agent.id],
+              ),
+        ],
+        retired: [
+          for (final agent in roster.agents)
+            if (agent.retiredAt != null) agent,
         ],
       ),
     );

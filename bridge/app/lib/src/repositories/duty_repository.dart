@@ -84,6 +84,15 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
   /// True when the duty existed.
   Future<bool> delete({required String dutyId}) => _dao.deleteDuty(id: dutyId);
 
+  /// Gives every duty of the agent [agentId] back to its profile's
+  /// orchestrator, edited [now], and returns them, oldest first.
+  Future<List<SesoriDuty>> handBack({required String agentId, required DateTime now}) async {
+    return [
+      for (final row in await _dao.handBackOwnedBy(ownerAgentId: agentId, updatedAt: now.millisecondsSinceEpoch))
+        _fromRow(row: row),
+    ];
+  }
+
   static SesoriDutyDto _toRow({required SesoriDuty duty}) => SesoriDutyDto(
     id: duty.id,
     profileId: duty.profileId,
