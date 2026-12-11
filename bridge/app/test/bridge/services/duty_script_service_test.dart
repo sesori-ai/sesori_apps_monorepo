@@ -332,17 +332,31 @@ void main() {
     expect(notices.sent.last.notice.summary, "Duty “Price watch” added “Check the new prices” to the work list.");
   });
 
-  test("output past the details limit drops the oldest whole sections", () async {
+  test("output past the details limit drops the oldest whole sections and keeps the item's own text", () async {
     final duty = await createScript(script: "./long", everyMinutes: 1);
     for (var run = 0; run < 7; run++) {
       now = now.add(const Duration(minutes: 1));
       await dutyService.fire(dutyId: duty.id, output: String.fromCharCode(0x61 + run) * 3000);
       await pumpEventQueue();
+      if (run == 0) {
+        // The owner edits the item's own text, which trimming keeps.
+        final item = (await work.itemsOf(sessionId: "seo")).single;
+        final details = item.details ?? fail("no details");
+        await work.put(
+          sessionId: "seo",
+          item: item.copyWith(
+            details: details.replaceFirst("Update the pricing page.", "Update the pricing page and FAQ."),
+          ),
+        );
+      }
     }
 
     final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
     expect(details.length, lessThanOrEqualTo(WorkListService.maxDetailsLength));
-    expect(details, startsWith("Update the pricing page.\n\n(Older output was trimmed.)\n\nIts script printed ("));
+    expect(
+      details,
+      startsWith("Update the pricing page and FAQ.\n\n(Older output was trimmed.)\n\nIts script printed ("),
+    );
     expect(details, isNot(contains("a" * 3000)), reason: "the oldest output went");
     expect(details, endsWith("Its script printed (2026-12-08 06:07 UTC):\n${"g" * 3000}"));
     expect("Its script printed".allMatches(details), hasLength(5), reason: "the five newest whole sections fit");

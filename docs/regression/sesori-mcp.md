@@ -394,7 +394,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   that item's details instead of adding another item, and the owner's after-turn notice is a `dutyOutputAdded{dutyName,
   itemName}` notice ("Duty “<name>” added new output to “<item>”.", a card "Duty “<name>” ran" / "Added new output to
   “<item>”." in the app; an older app shows the summary line), and a paused owner's resume notice says the same. Past the 16,000-character details limit the
-  oldest whole sections go: the duty's own details stay first, then "(Older output was trimmed.)", then the newest
+  oldest whole sections go: the item's own text (what precedes its first output, kept as its owner edited it) stays first, then "(Older output was trimmed.)", then the newest
   sections that fit. Once the item is completed, the next fire adds a new item. Items added by hand, and items a duty
   added before items recorded their duty, never take output. Scheduled duties still add one item per fire. Exit 0 with blank output is a quiet run. Any other ending (exit code, timeout,
   could not start) counts a failure; the third in a row sends Sesori one after-turn `dutyScriptFailing{dutyId,

@@ -399,7 +399,7 @@ class DutyService({
         final item = await _workList.replaceDutyDetails(
           owner: owner,
           item: open,
-          details: _withOutput(details: open.details, head: duty.template.details, section: section),
+          details: _withOutput(details: open.details, section: section),
         );
         Log.i("Duty ${duty.id} added its script's output to work item ${item.id} of ${owner.id}");
         return await _toTell(owner: owner, duty: duty, item: item, change: DutyItemChange.appended);
@@ -461,18 +461,23 @@ class DutyService({
   /// How each section of a script's output starts.
   static const String _scriptSectionLead = "Its script printed";
 
+  /// Stands where older output was trimmed.
+  static const String _trimmedLine = "(Older output was trimmed.)";
+
   /// [section] after an item's [details]. When that passes the work list's
-  /// limit, the oldest output goes: the duty's own details, [head], stay
-  /// first, then a line saying output was trimmed, then the newest whole
-  /// sections that fit.
-  static String _withOutput({required String? details, required String? head, required String section}) {
+  /// limit, the oldest output goes: the item's own text, what comes before
+  /// its first output as the duty added it or its owner edited it since,
+  /// stays first, then a line saying output was trimmed, then the newest
+  /// whole sections that fit.
+  static String _withOutput({required String? details, required String section}) {
     final joined = details == null ? section : "$details\n\n$section";
     if (joined.length <= WorkListService.maxDetailsLength) return joined;
-    final kept = "${head == null ? "" : "$head\n\n"}(Older output was trimmed.)\n\n";
+    final ownText = joined.substring(0, joined.indexOf(_scriptSectionLead)).replaceFirst(_trimmedLine, "").trim();
+    final kept = "${ownText.isEmpty ? "" : "$ownText\n\n"}$_trimmedLine\n\n";
     final room = WorkListService.maxDetailsLength - kept.length;
-    // Details so long that the newest output alone does not fit are cut as a
-    // new item's would be.
-    if (room < section.length) return _appended(details: head, text: section);
+    // Text so long that the newest output alone does not fit is cut as a new
+    // item's would be.
+    if (room < section.length) return _appended(details: ownText.isEmpty ? null : ownText, text: section);
     return "$kept${joined.substring(joined.indexOf(_scriptSectionLead, joined.length - room))}";
   }
 
