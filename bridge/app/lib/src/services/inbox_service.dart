@@ -855,31 +855,38 @@ class InboxService({
   }
 
   /// Ends the work-item waits on [page] once the user answered or rejected
-  /// it. A withdrawal ends no wait. Repeats change nothing.
+  /// it. A withdrawal ends no wait. Repeats change nothing. Only the outcome
+  /// goes on the waits: a waiter may have moved to another profile, so the
+  /// user's note reaches the agent only through the profile-checked relay.
   Future<void> _resolvePageLinks({required QuestionPage page}) async {
-    final target = WorkLinkTarget.questionPage(pageId: page.page.id);
-    switch (page.state) {
-      case QuestionPageAnswered():
-        await _work.resolveLinks(target: target, outcome: WorkLinkOutcome.answered, detail: null);
-      case QuestionPageRejected(:final note):
-        await _work.resolveLinks(target: target, outcome: WorkLinkOutcome.rejected, detail: note);
-      case QuestionPagePending() || QuestionPageWithdrawn():
-        break;
-    }
+    final outcome = switch (page.state) {
+      QuestionPageAnswered() => WorkLinkOutcome.answered,
+      QuestionPageRejected() => WorkLinkOutcome.rejected,
+      QuestionPagePending() || QuestionPageWithdrawn() => null,
+    };
+    if (outcome == null) return;
+    await _work.resolveLinks(
+      target: WorkLinkTarget.questionPage(pageId: page.page.id),
+      outcome: outcome,
+      detail: null,
+    );
   }
 
-  /// Ends the work-item waits on [todo] once the user did it or could not.
-  /// A withdrawal or a refine request ends no wait. Repeats change nothing.
+  /// Ends the work-item waits on [todo] once the user did it or could not,
+  /// with the outcome only, as for a page. A withdrawal or a refine request
+  /// ends no wait. Repeats change nothing.
   Future<void> _resolveTodoLinks({required Todo todo}) async {
-    final target = WorkLinkTarget.todo(todoId: todo.id);
-    switch (todo.state) {
-      case TodoDone(:final note):
-        await _work.resolveLinks(target: target, outcome: WorkLinkOutcome.done, detail: note);
-      case TodoCantDo(:final note):
-        await _work.resolveLinks(target: target, outcome: WorkLinkOutcome.cantDo, detail: note.isEmpty ? null : note);
-      case TodoOpen() || TodoWithdrawn():
-        break;
-    }
+    final outcome = switch (todo.state) {
+      TodoDone() => WorkLinkOutcome.done,
+      TodoCantDo() => WorkLinkOutcome.cantDo,
+      TodoOpen() || TodoWithdrawn() => null,
+    };
+    if (outcome == null) return;
+    await _work.resolveLinks(
+      target: WorkLinkTarget.todo(todoId: todo.id),
+      outcome: outcome,
+      detail: null,
+    );
   }
 
   /// Sends [text], the user's answer on the page or To-do [id], to the agent

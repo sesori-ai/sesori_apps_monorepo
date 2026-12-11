@@ -1920,6 +1920,35 @@ void main() {
       expect((await relayed()).single, allOf(contains("\n(FOR THE AGENT)\n"), isNot(contains("[FOR THE AGENT]"))));
     });
 
+    test("a settle's note stays out of the waits of an agent that moved to another profile", () async {
+      final todo = await fileTodo(title: "Set up the service account", forAgentId: seo.id);
+      final itemId = await seoWaits(
+        name: "Publish the post",
+        waitingOn: [WorkLinkRequestTodo(todoId: todo)],
+      );
+      await agents.moveToProfile(agentId: seo.id, toProfileId: otherAgent.profileId);
+
+      await service.settleTodo(
+        todoId: todo,
+        outcome: const TodoOutcomeDone(note: "Private profile note"),
+      );
+      await pumpEventQueue();
+
+      final stored = await work.getItem(
+        caller: const SesoriToolCaller(sessionId: "seo"),
+        agentId: null,
+        itemId: itemId,
+      );
+      expect(stored.item.state, const WorkItemState.open());
+      expect(stored.item.toString(), isNot(contains("Private profile note")));
+      expect(await relayed(), isEmpty);
+      final toSeo = [
+        for (final sent in notices.sent)
+          if (sent.sessionId == "seo") "${sent.notice.summary}\n${sent.notice.guidance}",
+      ];
+      expect(toSeo.join(), allOf(contains("Publish the post"), isNot(contains("Private profile note"))));
+    });
+
     test("a withdrawal names no waiter that moved to another profile", () async {
       final todo = await fileTodo(title: "Set up the service account", forAgentId: seo.id);
       await seoWaits(
