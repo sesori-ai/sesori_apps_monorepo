@@ -634,6 +634,11 @@ class const CodexRolloutToolMapper({
     if (RegExp(r"^aborted by user\b", caseSensitive: false).hasMatch(output)) {
       return true;
     }
+    // Codex's exec_command handler answers every failure to start the command
+    // (a rejected approval, a spawn error) with `exec_command failed: <error>`
+    // and no executor envelope. Its `success: false` stays internal and is not
+    // written to the rollout, so this leading prefix is the only signal.
+    if (output.startsWith("exec_command failed: ")) return true;
     final lines = output.split(RegExp(r"\r?\n"));
     final outputBoundary = lines.indexWhere(
       (line) => RegExp(r"^(?:Final )?Output:\s*$", caseSensitive: false).hasMatch(line),
