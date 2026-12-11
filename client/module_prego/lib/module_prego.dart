@@ -61,6 +61,7 @@ export 'icons/vespr_icons.g.dart';
 export 'interactions/prego_context_menu.dart';
 export 'interactions/prego_horizontal_drag_gesture_detector.dart';
 export 'interactions/prego_interaction_scope.dart';
+export 'interactions/prego_selectable_tap_target.dart';
 export 'interactions/prego_swipe_actions.dart';
 export 'motion/prego_animated_size.dart';
 export 'motion/prego_breathing.dart';

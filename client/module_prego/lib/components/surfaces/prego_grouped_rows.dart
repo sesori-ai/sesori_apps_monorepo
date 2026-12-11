@@ -8,6 +8,7 @@ library;
 import "package:material_ui/material_ui.dart";
 
 import "../../interactions/prego_interaction_scope.dart";
+import "../../interactions/prego_selectable_tap_target.dart";
 import "../../motion/prego_reduced_motion.dart";
 import "../../theme/prego_theme.dart";
 import "../loaders/prego_activity_indicator.dart";
@@ -119,6 +120,10 @@ class const PregoGroupedRow({
   /// Trailing slot. Icon descendants default to 20px in the tertiary colour.
   final Widget? trailing,
   final VoidCallback? onTap,
+
+  /// Whether a tappable row's text is worth copying, as a To-do's summary is,
+  /// rather than a settings label. How it selects is [PregoSelectableTapTarget]'s.
+  final bool selectableText = false,
   final double? minHeight,
 
   /// Vertical content inset, independently of the minimum row height.
@@ -204,9 +209,10 @@ class const PregoGroupedRow({
     if (onTap != null) {
       // A tappable row is a control: a drag over the page selects around it,
       // and a click stays the row's. A read-only row's text stays selectable.
-      tile = SelectionContainer.disabled(
-        child: InkWell(mouseCursor: WidgetStateMouseCursor.clickable, onTap: onTap, child: tile),
-      );
+      final inkWell = InkWell(mouseCursor: WidgetStateMouseCursor.clickable, onTap: onTap, child: tile);
+      tile = selectableText
+          ? PregoSelectableTapTarget(tappable: true, child: inkWell)
+          : SelectionContainer.disabled(child: inkWell);
     }
 
     if (PregoGroupedRowPosition.isLastOf(context)) return tile;

@@ -220,12 +220,17 @@ Every new widget follows these two rules:
     Material buttons (through the Prego theme) wrap their label in
     `SelectionContainer.disabled`, and every custom `InkWell` or tapping
     `GestureDetector` around text does the same. The toolbar band is not
-    selectable, so a drag from it moves the window. A read-only card built on
-    `PregoTappable` opts its text in with `selectableWhenInert: true`, and a
-    custom row whose tap is optional wraps its label only while it has a tap. A feature with its own selection (the
+    selectable, so a drag from it moves the window. A whole-row tap target
+    whose text is worth copying (a To-do row, an option, a card) is no plain
+    control: wrap it in `PregoSelectableTapTarget`, or pass
+    `selectableText: true` to `PregoTappable` or `PregoGroupedRow`. On desktop a
+    drag selects its text and a click still taps it with the hand cursor; on
+    mobile its text stays out. A feature with its own selection (the
     chat transcript, side chat, question page, file preview) stands under
     `SelectionContainer.disabled` as an island, never as a second area nested
-    in the page's.
+    in the page's. Text that stays built but hidden, as a kept-alive tab or a
+    page covered by another, joins no selection: it lies under the shown text,
+    and a drag there would select it.
   - Mobile: only content where copying makes sense is selectable, such as
     messages, To-do and page bodies, and detail text. Wrap it in
     `PregoReadableSelectionArea`. Lists and controls never answer a long press

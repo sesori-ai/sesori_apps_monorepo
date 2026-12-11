@@ -195,6 +195,47 @@ void main() {
   PageEditing editing({required PageDraft draft, PageFeedback feedback = const PageFeedbackNone()}) =>
       PageEditing(page: _questionsPage, draft: draft, feedback: feedback);
 
+  testWidgets(
+    "under a pointer, a drag selects an option's text and a click still picks it",
+    (tester) async {
+      whenListen(cubit, states.stream, initialState: editing(draft: PageDraft.empty));
+      await tester.pumpWidget(
+        PregoInteractionScope(
+          mode: PregoInteractionMode.pointer,
+          child: _scoped(
+            createPendingPageCubit: ({required requestId, required sessionId}) => cubit,
+            child: BlocProvider<PendingPageCubit>.value(
+              value: cubit,
+              child: QuestionPageScreen(title: null, source: null, onClose: () {}, onSettledHere: () {}),
+            ),
+          ),
+        ),
+      );
+      await settle(tester, animating: false);
+
+      final option = find.text("Canary");
+      final rect = tester.getRect(option);
+      final gesture = await tester.startGesture(rect.centerLeft + const Offset(1, 0), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      await gesture.moveTo(rect.centerRight - const Offset(1, 0));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final selected = tester
+          .stateList<PregoReadableSelectionAreaState>(
+            find.ancestor(of: option, matching: find.byType(PregoReadableSelectionArea)),
+          )
+          .map((area) => area.selectedText)
+          .firstWhere((text) => text != null, orElse: () => null);
+      expect(selected, isNotEmpty);
+      verifyNever(() => cubit.setChoice(questionId: "plan", optionId: "canary"));
+
+      await tester.tap(option, kind: PointerDeviceKind.mouse);
+      verify(() => cubit.setChoice(questionId: "plan", optionId: "canary")).called(1);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
   testWidgets("names its source and sends picks, text and notes to the cubit", (tester) async {
     await pumpScreen(
       tester,

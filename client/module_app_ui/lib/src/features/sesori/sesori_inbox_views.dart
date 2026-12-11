@@ -386,6 +386,7 @@ class const _SettledRow({
     final prego = context.prego;
     final detail = outcome.detail;
     return PregoGroupedRow(
+      selectableText: true,
       title: Text(
         title,
         maxLines: 1,
@@ -667,6 +668,7 @@ class const _TodoRow({required final SesoriInboxTodo todo, required final VoidCa
     final summary = _todoSummary(todo: todo);
     return PregoGroupedRow(
       key: Key("sesori-todo-${todo.id}"),
+      selectableText: true,
       title: Text(markdownLinePlainText(line: todo.title), maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1226,9 +1228,7 @@ class const _InboxCard({
         ),
       ),
     );
-    // A card that opens on a tap is a control: a page drag selects around it,
-    // and its click cursor is not overridden by the text's I-beam.
-    return onTap == null ? card : SelectionContainer.disabled(child: card);
+    return PregoSelectableTapTarget(tappable: onTap != null, child: card);
   }
 }
 

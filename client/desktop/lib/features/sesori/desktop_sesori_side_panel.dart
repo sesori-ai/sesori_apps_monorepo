@@ -272,24 +272,36 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   }
 }
 
-/// One tab's page, kept built while another shows.
-class const _TabPage({super.key, required final bool isSelected, required final Widget child}) extends StatelessWidget {
+/// One tab's page, kept built while another shows. A hidden page's text joins
+/// no selection: it lies under the shown one, and a drag there would select it.
+class const _TabPage({super.key, required final bool isSelected, required final Widget child}) extends StatefulWidget {
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: !isSelected,
-    child: ExcludeFocus(
-      excluding: !isSelected,
-      child: ExcludeSemantics(
+  State<_TabPage> createState() => _TabPageState();
+}
+
+class _TabPageState() extends State<_TabPage> {
+  final _child = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final isSelected = widget.isSelected;
+    final child = KeyedSubtree(key: _child, child: widget.child);
+    return IgnorePointer(
+      ignoring: !isSelected,
+      child: ExcludeFocus(
         excluding: !isSelected,
-        child: AnimatedOpacity(
-          opacity: isSelected ? 1 : 0,
-          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          child: child,
+        child: ExcludeSemantics(
+          excluding: !isSelected,
+          child: AnimatedOpacity(
+            opacity: isSelected ? 1 : 0,
+            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            child: isSelected ? child : SelectionContainer.disabled(child: child),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Questions and To-dos by name with what waits in each, then Calendar,
