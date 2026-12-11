@@ -827,6 +827,44 @@ void main() {
       );
     });
 
+    test("every change to a list, a wait ending included, names its member on listChanges", () async {
+      final changed = <String>[];
+      final subscription = service.listChanges.listen(changed.add);
+      addTearDown(subscription.cancel);
+
+      final itemId = await adds(sessionId: "seo", name: "Check the rankings");
+      await succeeded(tool: "add_work_item", sessionId: "orchestrator-a", arguments: {"name": "Plan the week"});
+      await pumpEventQueue();
+      expect(changed, [seo.id, orchestrator.id]);
+
+      changed.clear();
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "seo",
+        arguments: {
+          "item_id": itemId,
+          "reason": "Rankings settle in a day",
+          "waiting_on": [
+            {"kind": "time", "at": "2026-12-09T11:00:00+02:00"},
+          ],
+        },
+      );
+      await pumpEventQueue();
+      expect(changed, [seo.id]);
+
+      changed.clear();
+      now = DateTime.utc(2026, 12, 9, 9);
+      await service.resolveDueTimes();
+      await pumpEventQueue();
+      expect(changed, [seo.id]);
+
+      changed.clear();
+      await succeeded(tool: "add_subtask", sessionId: "seo", arguments: {"item_id": itemId, "text": "Top ten"});
+      await succeeded(tool: "delete_work_item", sessionId: "seo", arguments: {"item_id": itemId});
+      await pumpEventQueue();
+      expect(changed, [seo.id, seo.id]);
+    });
+
     test("one notice tells Sesori's edits as its changes and an ended wait as what happened", () async {
       final itemId = await adds(sessionId: "seo", name: "Check the rankings");
       await succeeded(

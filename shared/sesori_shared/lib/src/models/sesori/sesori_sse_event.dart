@@ -76,6 +76,12 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
   @FreezedUnionValue("pullRequestWatches.changed")
   const factory pullRequestWatchesChanged() = SesoriPullRequestWatchesChanged;
 
+  /// Invalidation only: an item or subtask on the work list of Sesori or of
+  /// its agent [agentId] changed, so a screen showing that list refetches
+  /// `GET /agents/:id/work`.
+  @FreezedUnionValue("workList.changed")
+  const factory workListChanged({required String agentId}) = SesoriWorkListChanged;
+
   /// How many question pages and To-dos wait for the user in one Sesori
   /// profile, sent whenever one is filed or settled. Open inbox screens
   /// refetch `GET /inbox`.

@@ -56,6 +56,10 @@ SesoriSseEvent _$SesoriSseEventFromJson(
           return SesoriPullRequestWatchesChanged.fromJson(
             json
           );
+                case 'workList.changed':
+          return SesoriWorkListChanged.fromJson(
+            json
+          );
                 case 'sesori.inbox.counts':
           return SesoriInboxCounts.fromJson(
             json
@@ -780,6 +784,81 @@ String toString() {
 
 
 
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriWorkListChanged implements SesoriSseEvent {
+  const SesoriWorkListChanged({required this.agentId,  String? $type}): $type = $type ?? 'workList.changed';
+  factory SesoriWorkListChanged.fromJson(Map<String, dynamic> json) => _$SesoriWorkListChangedFromJson(json);
+
+ final  String agentId;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriWorkListChangedCopyWith<SesoriWorkListChanged> get copyWith => _$SesoriWorkListChangedCopyWithImpl<SesoriWorkListChanged>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriWorkListChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriWorkListChanged&&(identical(other.agentId, agentId) || other.agentId == agentId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,agentId);
+}
+
+@override
+String toString() {
+    return 'SesoriSseEvent.workListChanged(agentId: $agentId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriWorkListChangedCopyWith<$Res> implements $SesoriSseEventCopyWith<$Res> {
+  factory $SesoriWorkListChangedCopyWith(SesoriWorkListChanged value, $Res Function(SesoriWorkListChanged) _then) = _$SesoriWorkListChangedCopyWithImpl;
+@useResult
+$Res call({
+ String agentId
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriWorkListChangedCopyWithImpl<$Res>
+    implements $SesoriWorkListChangedCopyWith<$Res> {
+  _$SesoriWorkListChangedCopyWithImpl(this._self, this._then);
+
+  final SesoriWorkListChanged _self;
+  final $Res Function(SesoriWorkListChanged) _then;
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? agentId = null,}) {
+  return _then(SesoriWorkListChanged(
+agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
 
 /// @nodoc
 @JsonSerializable()

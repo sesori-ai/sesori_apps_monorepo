@@ -1807,6 +1807,9 @@ class OrchestratorSession._({
           _enqueueWireEvent(const SesoriSseEvent.pullRequestWatchesChanged());
         })
         .addTo(_subscriptions);
+    _workListService.listChanges
+        .listen((agentId) => _enqueueWireEvent(SesoriSseEvent.workListChanged(agentId: agentId)))
+        .addTo(_subscriptions);
     _mcpAuthenticationService.inventoryChanges
         .listen(
           (change) =>
@@ -2989,6 +2992,7 @@ class OrchestratorSession._({
       SesoriMcpAuthenticationChanged() ||
       SesoriScheduledTasksChanged() ||
       SesoriPullRequestWatchesChanged() ||
+      SesoriWorkListChanged() ||
       SesoriInboxCounts() ||
       SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
@@ -3293,6 +3297,7 @@ class OrchestratorSession._({
           SesoriMcpAuthenticationChanged() ||
           SesoriScheduledTasksChanged() ||
           SesoriPullRequestWatchesChanged() ||
+          SesoriWorkListChanged() ||
           SesoriInboxCounts() ||
           SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
