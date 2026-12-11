@@ -237,31 +237,25 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     }
   }
 
+  /// [item] in one line, without its summary or details, which
+  /// get_work_item shows: a long list stays short.
   String _itemLine({required WorkItem item}) {
     final done = item.subtasks.where((subtask) => subtask.completedAt != null).length;
     return [
-      "- ${item.name} (id: ${item.id})",
-      if (item.summary case final summary?) "  summary: $summary",
-      if (item.subtasks.isNotEmpty) "  subtasks: $done of ${item.subtasks.length} done",
-      switch (item.state) {
-        WorkItemOpen() => null,
-        WorkItemBlocked() => "  blocked: ${_blockLine(item: item)}",
-        WorkItemCompleted(:final completion) => "  completed: ${completion.completedAt.toIso8601String()}",
-      },
-    ].nonNulls.join("\n");
+      "- ${item.name} (id: ${item.id}): ${switch (item.state) {
+        WorkItemOpen() => "open",
+        WorkItemBlocked() => "blocked",
+        WorkItemCompleted(:final completion) => "completed ${completion.completedAt.toIso8601String()}",
+      }}",
+      if (item.subtasks.isNotEmpty) "subtasks $done of ${item.subtasks.length} done",
+      if (item.state is WorkItemBlocked) _blockLine(item: item),
+    ].join("; ");
   }
 
   /// The block's reason and what it waits on, in one line.
   String _blockLine({required WorkItem item}) => switch (item.state) {
-    WorkItemBlocked(:final block) => "${block.reason} (${_waits(block: block)})",
+    WorkItemBlocked(:final block) => "${block.reason} (${_linkText.waits(block: block)})",
     WorkItemOpen() || WorkItemCompleted() => "not blocked",
-  };
-
-  String _waits({required WorkBlock block}) => switch (block.until) {
-    WorkUnblockSesoriDecides() => "Sesori decides",
-    WorkUnblockLinks(:final links) when block.waitsOnSesori =>
-      "Sesori decides after ${_linkText.statuses(links: links)}",
-    WorkUnblockLinks(:final links) => "waiting on ${_linkText.statuses(links: links)}",
   };
 
   String _itemText({required WorkItem item}) {

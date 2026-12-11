@@ -1053,6 +1053,7 @@ class Orchestrator({
     final checkInService = CheckInService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
+      work: workListRepository,
       settings: _bridgeSettingsRepository,
       notices: sessionNoticeService,
       clock: clock,

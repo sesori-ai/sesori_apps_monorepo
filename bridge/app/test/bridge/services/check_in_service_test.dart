@@ -1,11 +1,14 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -18,6 +21,7 @@ import "../../helpers/test_database.dart";
 void main() {
   late AppDatabase db;
   late SesoriAgentRepository agents;
+  late WorkListRepository work;
   late BridgeSettingsRepository settings;
   late _GatedNotices notices;
   late CheckInService service;
@@ -63,6 +67,33 @@ void main() {
 
   List<String> checkedIn() => [for (final sent in notices.sent) sent.sessionId];
 
+  /// The guidance of the check-in [sessionId] got last.
+  String guidanceOf({required String sessionId}) =>
+      notices.sent.lastWhere((sent) => sent.sessionId == sessionId).notice.guidance;
+
+  /// Adds an item named [name] to the list of [sessionId], last changed at
+  /// [at], blocked there on [until] when given.
+  Future<WorkItem> addItem({
+    required String sessionId,
+    required String name,
+    required DateTime at,
+    WorkUnblock? until,
+  }) async {
+    final item = await work.add(
+      sessionId: sessionId,
+      draft: WorkItemDraft(name: name, summary: "A long summary", details: null, subtasks: const []),
+      now: at,
+    );
+    if (until == null) return item;
+    final blocked = item.copyWith(
+      state: WorkItemState.blocked(
+        block: WorkBlock(reason: "Waits for $name", blockedAt: at, until: until),
+      ),
+    );
+    await work.put(sessionId: sessionId, item: blocked);
+    return blocked;
+  }
+
   setUp(() async {
     db = createTestDatabase();
     addTearDown(db.close);
@@ -70,12 +101,14 @@ void main() {
     now = DateTime(2026, 12, 8, 9);
     final profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
+    work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     settings = await loadTestBridgeSettings(config: null);
     addTearDown(settings.dispose);
     notices = _GatedNotices();
     service = CheckInService(
       profiles: profiles,
       agents: agents,
+      work: work,
       settings: settings,
       notices: notices,
       clock: Clock(() => now),
@@ -260,6 +293,119 @@ void main() {
     expect(service.allowAutoWake(), isTrue);
     expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
     expect(service.allowAutoWake(), isFalse);
+  });
+
+  test("with every list moving, the check-in says so and asks to leave the lists alone", () async {
+    await useSettings(cadenceMinutes: 60, quietHours: null);
+    await addItem(sessionId: seo.sessionId, name: "Fresh work", at: DateTime(2026, 12, 8, 6));
+    await addItem(
+      sessionId: seo.sessionId,
+      name: "Fresh wait",
+      at: DateTime(2026, 12, 8, 9),
+      until: WorkUnblock.links(
+        links: [WorkLink.time(at: DateTime(2026, 12, 9), resolution: null)],
+      ),
+    );
+    await passAt(DateTime(2026, 12, 8, 9));
+
+    await passAt(DateTime(2026, 12, 8, 10));
+    final guidance = guidanceOf(sessionId: "sesori-a");
+    expect(guidance, contains("All work lists are moving"));
+    expect(guidance, contains("Leave the lists alone."));
+    expect(guidance, isNot(contains("list_agents")));
+    expect(guidance, isNot(contains("Fresh")));
+  });
+
+  test("the digest names stalled agents, blocks that wait on Sesori and stale blocks, Sesori's own last", () async {
+    await useSettings(cadenceMinutes: 60, quietHours: null);
+    final at = DateTime(2026, 12, 8, 10);
+    // Profile A: SEO's open work moved within 6 hours, so SEO is not stalled.
+    await addItem(sessionId: seo.sessionId, name: "Old open work", at: at.subtract(const Duration(hours: 9)));
+    final decides = await addItem(
+      sessionId: seo.sessionId,
+      name: "Pick a CDN",
+      at: at.subtract(const Duration(hours: 2)),
+      until: const WorkUnblock.sesoriDecides(),
+    );
+    final stale = await addItem(
+      sessionId: seo.sessionId,
+      name: "Quiet wait",
+      at: at.subtract(const Duration(hours: 25)),
+      until: WorkUnblock.links(links: [WorkLink.time(at: DateTime(2026, 12, 20), resolution: null)]),
+    );
+    await addItem(
+      sessionId: seo.sessionId,
+      name: "Moving wait",
+      at: at.subtract(const Duration(hours: 25)),
+      until: WorkUnblock.links(
+        links: [
+          WorkLink.time(at: DateTime(2026, 12, 20), resolution: null),
+          WorkLink.time(
+            at: at.subtract(const Duration(hours: 3)),
+            resolution: WorkLinkResolution(
+              outcome: WorkLinkOutcome.reached,
+              resolvedAt: at.subtract(const Duration(hours: 3)),
+              detail: null,
+            ),
+          ),
+        ],
+      ),
+    );
+    final own = await addItem(
+      sessionId: "sesori-a",
+      name: "Report to the user",
+      at: at.subtract(const Duration(days: 2)),
+      until: WorkUnblock.links(links: [WorkLink.time(at: DateTime(2026, 12, 20), resolution: null)]),
+    );
+    // Profile B: Billing's open work stood still for 7 hours.
+    await addItem(sessionId: billing.sessionId, name: "Invoices", at: at.subtract(const Duration(hours: 7)));
+    await passAt(DateTime(2026, 12, 8, 9));
+
+    await passAt(at);
+    final lines = guidanceOf(sessionId: "sesori-a").split("\n").where((line) => line.startsWith("- ")).toList();
+    final later = DateTime(2026, 12, 20).toIso8601String();
+    expect(lines, [
+      "- SEO's (agent_id: ${seo.id}) “Pick a CDN” (id: ${decides.id}), blocked since 2026-12-08 08:00: Waits for Pick a CDN (Sesori decides)",
+      "- SEO's (agent_id: ${seo.id}) “Quiet wait” (id: ${stale.id}), blocked since 2026-12-07 09:00: Waits for Quiet wait (waiting on the time $later: waiting)",
+      "- your “Report to the user” (id: ${own.id}), blocked since 2026-12-06 10:00: Waits for Report to the user (waiting on the time $later: waiting)",
+    ]);
+    expect(guidanceOf(sessionId: "sesori-a"), contains("Open a work list (list_work, get_work_item) only for what"));
+
+    final billingLines = guidanceOf(sessionId: "sesori-b").split("\n").where((line) => line.startsWith("- "));
+    expect(billingLines, [
+      "- Billing (agent_id: ${billing.id}) has 1 open, unblocked item, and its list has not changed since 2026-12-08 03:00.",
+    ]);
+  });
+
+  test("a paused agent's open work is left out of the digest", () async {
+    await useSettings(cadenceMinutes: 60, quietHours: null);
+    await addItem(sessionId: billing.sessionId, name: "Invoices", at: DateTime(2026, 12, 7));
+    await agents.setPause(
+      agentId: billing.id,
+      pause: SesoriAgentPause(pausedAt: DateTime(2026, 12, 7), reason: "Waiting on the user"),
+    );
+    await passAt(DateTime(2026, 12, 8, 9));
+
+    await passAt(DateTime(2026, 12, 8, 10));
+    expect(guidanceOf(sessionId: "sesori-b"), contains("All work lists are moving"));
+  });
+
+  test("the digest lists at most 15 lines and counts the rest", () async {
+    await useSettings(cadenceMinutes: 60, quietHours: null);
+    for (var index = 0; index < 17; index++) {
+      await addItem(
+        sessionId: seo.sessionId,
+        name: "Decision $index",
+        at: DateTime(2026, 12, 8, 8),
+        until: const WorkUnblock.sesoriDecides(),
+      );
+    }
+    await passAt(DateTime(2026, 12, 8, 9));
+
+    await passAt(DateTime(2026, 12, 8, 10));
+    final lines = guidanceOf(sessionId: "sesori-a").split("\n").where((line) => line.startsWith("- ")).toList();
+    expect(lines, hasLength(16));
+    expect(lines.last, "- and 2 more");
   });
 
   test("new settings apply from the next pass", () async {

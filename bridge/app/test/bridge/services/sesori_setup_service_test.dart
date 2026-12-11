@@ -629,6 +629,7 @@ void main() {
       final checkIns = CheckInService(
         profiles: profiles,
         agents: agents,
+        work: work,
         settings: settings,
         notices: notices,
         clock: Clock(() => now),

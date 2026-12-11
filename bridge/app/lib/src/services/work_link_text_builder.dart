@@ -26,6 +26,14 @@ class const WorkLinkTextBuilder() {
   /// [links]' statuses in one line.
   String statuses({required Iterable<WorkLink> links}) => [for (final link in links) status(link: link)].join("; ");
 
+  /// What [block] waits on, in one line: "Sesori decides", or its links'
+  /// statuses.
+  String waits({required WorkBlock block}) => switch (block.until) {
+    WorkUnblockSesoriDecides() => "Sesori decides",
+    WorkUnblockLinks(:final links) when block.waitsOnSesori => "Sesori decides after ${statuses(links: links)}",
+    WorkUnblockLinks(:final links) => "waiting on ${statuses(links: links)}",
+  };
+
   /// [text] with its brackets turned to parentheses when it holds a notice
   /// marker, as in relayed answers: Sesori's titles land in work-list
   /// notices.

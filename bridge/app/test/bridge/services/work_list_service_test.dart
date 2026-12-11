@@ -204,7 +204,7 @@ void main() {
     expect([for (final subtask in item.subtasks) subtask.text], ["Free plan", "Pro plan"]);
     expect(
       await succeeded(tool: "list_work", sessionId: "seo"),
-      "- Audit pricing (id: ${item.id})\n  summary: Every plan page checked.\n  subtasks: 0 of 2 done",
+      "- Audit pricing (id: ${item.id}): open; subtasks 0 of 2 done",
     );
 
     await succeeded(
@@ -256,7 +256,7 @@ void main() {
     expect(await succeeded(tool: "list_work", sessionId: "seo"), "Nothing is open on your work list.");
     expect(
       await succeeded(tool: "list_work", sessionId: "seo", arguments: {"include_completed": true}),
-      startsWith("- Audit pricing (id: ${item.id})"),
+      startsWith("- Audit pricing (id: ${item.id}): completed 2026-"),
     );
     final completed = (await workOf(agentId: seo.id)).single;
     expect(completed.state, isA<SesoriWorkItemCompleted>().having((state) => state.note, "note", "Two typos fixed."));
@@ -516,7 +516,7 @@ void main() {
     );
     final id = await sesoriAdds(name: "Audit pricing");
 
-    expect(await succeeded(tool: "list_work", sessionId: "seo"), "- Audit pricing (id: $id)");
+    expect(await succeeded(tool: "list_work", sessionId: "seo"), "- Audit pricing (id: $id): open");
     await succeeded(tool: "complete_work_item", sessionId: "seo", arguments: {"item_id": id});
     expect(await succeeded(tool: "list_work", sessionId: "seo"), "Nothing is open on your work list.");
   });
@@ -660,7 +660,7 @@ void main() {
       expect(blocked.state, isA<WorkItemBlocked>().having((state) => state.block.waitsOnSesori, "waitsOnSesori", true));
       expect(
         await succeeded(tool: "list_work", sessionId: "seo"),
-        "- Ship pricing (id: $itemId)\n  blocked: Waiting for the user's pick (Sesori decides)",
+        "- Ship pricing (id: $itemId): blocked; Waiting for the user's pick (Sesori decides)",
       );
       expect(
         await succeeded(tool: "get_work_item", sessionId: "seo", arguments: {"item_id": itemId}),

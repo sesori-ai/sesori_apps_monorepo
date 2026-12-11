@@ -121,6 +121,7 @@ void main() {
       checkIns: CheckInService(
         profiles: profiles,
         agents: agents,
+        work: work,
         settings: settings,
         notices: notices,
         clock: clock,
