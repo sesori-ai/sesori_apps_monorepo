@@ -101,10 +101,10 @@ Later phases (rough what and why only):
 
 - **One work-item model; no new table.** `WorkItem.completion` is replaced by a sealed `WorkItemState` with
   `open`, `blocked(WorkBlock)` and `completed(WorkCompletion)` variants, stored in the same JSON records under `state`.
-  A completed item with a block can't be represented. Sesori's waits are blocked items on its own list. Stored records
-  from before this step have no `state` key: the record reader maps them from their old `completion` key (present →
-  completed, absent → open), so the dogfood lists of internal 2.0 builds survive without a migration. The **wire** gets
-  the matching sealed `SesoriWorkItemState` in step 5.
+  A completed item with a block can't be represented. Sesori's waits are blocked items on its own list. Only
+  unpublished 2.0 builds have stored work items, so there is no legacy-format reader (root AGENTS.md: no fallbacks for
+  unpublished builds); internal dogfood lists start empty after this step. The **wire** gets the matching sealed
+  `SesoriWorkItemState` in step 5.
 - **One owner for "actionable".** `WorkItem.isActionable` means open with no block. The mapper, the loop, the digest
   and `list_work` all use it, instead of each deciding again.
 - **Unblock shape.** `WorkBlock { reason, blockedAt, until: WorkUnblock }`. `WorkUnblock` is sealed:
@@ -235,8 +235,7 @@ Client only. The step has no dependencies, so it can land first and ship with 2.
 
 Bridge only, not on the wire: the mapper sends a blocked item as open until step 5. PR links come in step 4.
 
-- **Model** (`work_item.dart`): `WorkItem.state: WorkItemState` replacing `completion`, with the legacy-record
-  mapping from Decisions; and `WorkBlock`, `WorkUnblock`, `WorkLink`,
+- **Model** (`work_item.dart`): `WorkItem.state: WorkItemState` replacing `completion`; and `WorkBlock`, `WorkUnblock`, `WorkLink`,
   `WorkLinkResolution` and `WorkLinkOutcome` as in Decisions. Freezed sealed classes with `unionKey: "kind"`.
 - **Tools** (`work_tool.dart`, `work_tool_arguments.dart`, `WorkToolGroup`; add the names to
   `sesori_mcp_access.dart`):
@@ -250,7 +249,8 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
     clears "Sesori decides", and how anyone ends a wait early.
 - **`WorkListService`:**
   - `blockItem` validates, then stores in one `_edit`, so validation and the store share one transaction. Validation:
-    - the item is open;
+    - the item is open or already blocked (re-blocking replaces the block, e.g. to relink a withdrawn page to its
+      replacement); a completed item is refused;
     - the reason is at most 500 characters;
     - a linked work item exists in the profile and is still open or blocked: an already completed one is refused
       with "already completed", so a wait registered just after the item finished never hangs;
@@ -319,7 +319,7 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   - completing clears the block;
   - blocking on a work item that already completed is refused, including a wait registered right after the item
     finished;
-  - a stored record without `state` reads as open or completed from its old `completion` key;
+  - re-blocking a blocked item whose page was withdrawn replaces the link without the item turning actionable;
   - the unblock notice reaches an agent and Sesori;
   - an idempotent repeat.
 
@@ -494,8 +494,8 @@ Run the matrix below, record the result, and move the plan to `.plan/completed/o
 
 ## Complexity budget
 
-- **Persistent:** the sealed `state` field replaces `completion` inside the existing work-item JSON records; old
-  records are mapped on read. No table, no migration.
+- **Persistent:** the sealed `state` field replaces `completion` inside the existing work-item JSON records. No table,
+  no migration, no legacy reader (only unpublished builds stored items).
 - **In memory:**
   - the loop's `_idleSince`, `_wakes` (fingerprint and count) and `_noProgressTold`, each keyed by agent;
   - one broadcast `StreamController` in `PullRequestWatchService`.
