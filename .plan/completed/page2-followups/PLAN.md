@@ -182,9 +182,25 @@ Verification: bridge tool, service and migration tests (filing for an agent and 
 sign-in, no settlement for another server or plugin), shared JSON tests, client widget test for the button, analyze,
 headless iOS simulator before/after screenshots of an MCP sign-in To-do, and the step 5 L3 run.
 
-## Later steps (rough)
+## Step 5: verification (2026-12-11)
 
-5. **Verify and retire.** Run the matrix below and move the plan to `.plan/completed/`.
+L3 run on `main` at `375c8381c5`: the bridge built from source, run under `env -i` in an l3-sandbox.sh HOME (`check`
+all PASS), signed in to a dev slot account, with OpenCode 2.5.1 on the 9router `test-oai` model; the app on the
+headless iOS simulator `sesori-dev-1`. The test MCP server was a local stdlib OAuth server (dynamic registration,
+PKCE, an HTTPS authorize endpoint on a throwaway CA trusted only in that simulator) that approves at once.
+
+| Check | Result | Evidence |
+|-------|--------|----------|
+| Sesori files `file_todo` with `mcp_server`, for an agent and for itself | PASS | `mcpSignIn` points at the agent's session, or Sesori's own; `list_todos` names the server |
+| The To-do's Sign in button opens that session's MCP inventory; Manage connection, Sign in reach the browser challenge | PASS | [To-do](https://github.com/sesori-ai/sesori_apps_monorepo/blob/54c7f1b197822915727092d7a56218525a9b0cf4/docs/page2-step5-verification/mcp-todo.png), [challenge](https://github.com/sesori-ai/sesori_apps_monorepo/blob/54c7f1b197822915727092d7a56218525a9b0cf4/docs/page2-step5-verification/mcp-challenge.png) |
+| A completed sign-in settles the open sign-in To-dos it covers as Done, "Signed in from the app." | PASS | OpenCode's sign-in is harness-wide, so all four To-dos for `testauth` settled, the agent's and Sesori's; Sesori got one "You did …" notice per batch. [Closed list](https://github.com/sesori-ai/sesori_apps_monorepo/blob/54c7f1b197822915727092d7a56218525a9b0cf4/docs/page2-step5-verification/mcp-todos-settled.png) |
+| The browser hop itself | Done from the shell | A headless simulator can't run the `ASWebAuthenticationSession` sheet ("The browser could not continue"), so the authorize URL was fetched with curl and its callback posted to `/mcp/authentication/continue`, which is what the app does with the captured callback |
+| Session-scoped settlement (only the session signed in) | Unit tests only | No locally runnable harness has a session-effect sign-in: OpenCode's is harness-wide, and Claude and Codex need real accounts |
+| Pause from the agent page; `message_agent` refused naming the user; `resume_agent` refused for a user pause; Resume from the page | PASS | "seo is paused by the user, so it takes no messages…"; "The user paused that agent, so only they can resume it…". [Paused](https://github.com/sesori-ai/sesori_apps_monorepo/blob/54c7f1b197822915727092d7a56218525a9b0cf4/docs/page2-step5-verification/agent-paused-by-you.png), [resumed](https://github.com/sesori-ai/sesori_apps_monorepo/blob/54c7f1b197822915727092d7a56218525a9b0cf4/docs/page2-step5-verification/agent-resumed.png) |
+| `pause_agent`, then `message_agent` refused naming Sesori, then `resume_agent` | PASS | "Paused seo: L3 check." / "seo is paused by you (L3 check), so it takes no messages. Resume it with resume_agent first…" / "Resumed seo."; no refused message reached the agent |
+
+Known limit, not a failure: on Claude Code the Sign in button needs the session's live process (option A above,
+pending the user's answer).
 
 ## Verification matrix
 
