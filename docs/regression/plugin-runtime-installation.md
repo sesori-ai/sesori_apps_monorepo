@@ -45,6 +45,9 @@ from the app or management API, or at bridge start when Sesori manages an older 
   and package tree, so installation never depends on system Node or npm.
   GitHub Copilot installs the official bare `copilot`/`copilot.exe` from exactly
   six arm64/x64 macOS, Linux, and Windows archives for the pinned release.
+  Muse Code installs Meta's raw `muse`/`muse.exe` executable for `1.4.28` (build `1.4.28-R10562.1`) from
+  `lookaside.facebook.com`, with six sha256-pinned direct-binary mappings for macOS, Linux, and Windows on arm64 and
+  x64. `1.4.28` is also the minimum PATH version. A configured `--muse-bin` remains authoritative and removes Install.
   Antigravity installs Google's proprietary official server and local-harness pair as one package directory on macOS
   x64/arm64, Linux x64/arm64, and Windows x64/arm64. The user must review
   [Google's terms](https://antigravity.google/terms) and
@@ -231,6 +234,8 @@ home directory: managed runtimes install under `~/.local/share/sesori/`
   verified. A 2026-11-21 macOS arm64 run of the complete managed pipeline (hardened extraction, initialize-only
   validation, `ProvisionReady` and the digest sentinel) passed for `1.5.2`; other native targets and authenticated
   behavior remain unverified. Earlier `1.2.1` and `1.3.0` native observations do not verify this pin.
+- Muse Code's managed install of `1.4.28` ran on macOS arm64 in an isolated HOME on 2026-12-11. Other native
+  targets have not been run; the full regression pass is pending the step 7 live run.
 - Startup upgrade replaces only an existing Sesori-managed runtime; otherwise Install remains explicit. A PATH runtime
   preserves managed directories and suppresses automatic managed downloads.
 - There is no hot swap: a generation started on the older supported runtime keeps it until
@@ -253,7 +258,8 @@ home directory: managed runtimes install under `~/.local/share/sesori/`
   `bridge/app/lib/src/runtime/bridge_runtime_runner.dart`,
   `bridge/sesori_plugin_deepseek/lib/src/runtime/deepseek_runtime_manifest.dart`,
   `bridge/sesori_plugin_copilot/lib/src/runtime/copilot_runtime_manifest.dart`,
-  `bridge/sesori_plugin_antigravity/lib/src/runtime/antigravity_runtime_manifest.dart`
+  `bridge/sesori_plugin_antigravity/lib/src/runtime/antigravity_runtime_manifest.dart`,
+  `bridge/sesori_plugin_muse/lib/src/runtime/muse_runtime_manifest.dart`
 - `client/module_core/lib/src/services/plugin_management_service.dart`,
   `client/app/lib/features/settings/harnesses_settings_screen.dart`
 - Tests: `bridge/app/test/services/plugin_lifecycle_service_test.dart`, per-plugin

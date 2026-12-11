@@ -229,6 +229,11 @@ reaches the backend so the turn continues.
   preservation, isolation, and cleanup remain unexecuted. Phone automation was
   blocked before any visible interaction, so no phone permission result is
   claimed. No native Grok question channel is claimed.
+- Muse Code sessions keep Muse's default ACP mode, an approval posture that
+  Sesori does not offer as a picker. Its permission requests go through the
+  shared ACP permission path and Sesori's approvals. It does not advertise form
+  elicitation, so no Muse question channel is claimed. Not verified live;
+  pending the step 7 live run.
 - A sessionless ACP request first resolves its top-level or nested
   `toolCall.toolCallId` against tracked calls. An exact match retains its session;
   an ambiguous match cancels rather than falling back to another active turn.
@@ -647,7 +652,7 @@ the prompt write is held, proving cancellation does not remove the later request
 - `bridge/sesori_plugin_antigravity/lib/src/services/antigravity_interaction_service.dart`, its mapper/registry tests,
   and the shared ACP pending registry.
 - `bridge/sesori_plugin_copilot/lib/src/copilot_plugin_impl.dart`,
-  `bridge/sesori_plugin_grok/`, and the shared ACP approval registry.
+  `bridge/sesori_plugin_grok/`, `bridge/sesori_plugin_muse/`, and the shared ACP approval registry.
 - ACP array ownership and focused tests:
   `bridge/sesori_plugin_acp/lib/src/repositories/mappers/acp_elicitation_mapper.dart`,
   `bridge/sesori_plugin_acp/test/acp_elicitation_test.dart`,

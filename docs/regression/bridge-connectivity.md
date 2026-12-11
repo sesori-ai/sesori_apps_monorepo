@@ -30,8 +30,8 @@ account and per-bridge ownership, and the connection states the app presents.
   connection health check and the attachment fetch. For an asking request the
   bridge deflates the response plaintext inside the encryption, behind a
   leading `0x00` marker byte; the outer frame and its version byte are
-  unchanged. Shutdown rejections stay plain. Live events, key exchange,
-  rekey and resume messages, and app-to-bridge requests are never compressed.
+  unchanged. Shutdown rejections stay plain. Key exchange, rekey and resume
+  messages, and app-to-bridge requests are never compressed.
   The app reads both deflated and plain responses. Compatibility: a v1.9.0
   bridge ignores the ask and replies plain, which the app reads as before; a
   v1.9.0 app never asks and receives plain responses byte for byte as before.
@@ -39,6 +39,14 @@ account and per-bridge ownership, and the connection states the app presents.
   parses one that may hold about 256 KB of JSON or more (2 KB of deflated
   plaintext, 256 KB of plain) on a short-lived isolate, so a whole-session
   response does not stall the UI; smaller responses decode in place.
+- Live events are deflated the same way when the app asks. The app's
+  `sse_subscribe` sets `acceptsDeflatedEvents: true`. For such a subscription
+  the bridge deflates every event it sends on that connection, backlog included,
+  behind the same `0x00` marker inside the encryption. A subscription without
+  the field (v1.9.0 and older apps) gets plain events byte for byte as before.
+  The app reads events through the same decoder as responses, so it reads
+  deflated and plain events alike; an older bridge ignores the field and sends
+  plain events.
 - Frames are handled sequentially per connection, but a slow route or unresponsive
   harness must not stall key exchange, disconnect detection, or further requests.
 - Matched handler failures are mapped at one route boundary: unmatched routes
@@ -322,7 +330,8 @@ an id.
   `registered_bridges_service_test.dart` for the list stream and presence notices.
 - Deflate negotiation: `relay_plaintext_codec_test.dart`,
   `orchestrator_request_concurrency_test.dart`, `relay_request_test.dart`,
-  `relay_http_client_test.dart`, and `relay_client_handshake_replay_test.dart`.
+  `relay_http_client_test.dart`, `relay_client_handshake_replay_test.dart`, and `sse_manager_test.dart`
+  (deflated events).
 - Bridge orchestrator, `client_test.dart`, `key_exchange_test.dart`, sleep, and control suites.
 - `bridge/app/test/integration/supervised_e2e_test.dart` (native helper + fake auth/relay/control).
 - Historical: `.plan/completed/relay-request-concurrency/`

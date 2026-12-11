@@ -135,7 +135,8 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   pinned `workspace_kind` (`no_project`, `dedicated_worktree` or `project`), so the auth server keeps accepting them.
 - `session_message_sent` (and a v1.16 app's `session_created_with_message`) report a pinned `harness` for the
   session's backend plugin: `opencode`, `codex`, `github_copilot`, `cursor`, `claude_code`, `hermes_agent`, `pi`,
-  `oh_my_pi`, `deepseek`, `grok_build`, `antigravity`, or `other` for a plugin ID no built-in harness claims. The raw
+  `oh_my_pi`, `deepseek`, `grok_build`, `antigravity`, `muse_code` (accepted by the auth server since
+  sesori_auth_server#135), or `other` for a plugin ID no built-in harness claims. The raw
   plugin ID never reaches the wire, and no model, provider, agent, tool or command name rides with it. Reporting infers
   each account's first-session harness from its earliest such outcome. The desktop sends `harness` to the auth server,
   like the mobile app.
