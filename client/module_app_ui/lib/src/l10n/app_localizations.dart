@@ -7411,7 +7411,7 @@ abstract class AppLocalizations {
   /// Body under sesoriAgentMissing.
   ///
   /// In en, this message translates to:
-  /// **'Sesori may have retired it.'**
+  /// **'It moved to another profile, or its profile closed.'**
   String get sesoriAgentMissingBody;
 
   /// Line at the top of an agent page's Messages tab, saying what the tab holds.

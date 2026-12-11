@@ -2828,7 +2828,7 @@
   "@sesoriAgentLoadFailed": {"description": "Agent page when its first load fails."},
   "sesoriAgentMissing": "This agent is gone.",
   "@sesoriAgentMissing": {"description": "Agent page for an agent the profile no longer has."},
-  "sesoriAgentMissingBody": "Sesori may have retired it.",
+  "sesoriAgentMissingBody": "It moved to another profile, or its profile closed.",
   "@sesoriAgentMissingBody": {"description": "Body under sesoriAgentMissing."},
   "sesoriAgentMessagesSubtitle": "What Sesori and {name} said to each other",
   "@sesoriAgentMessagesSubtitle": {"description": "Line at the top of an agent page's Messages tab, saying what the tab holds.", "placeholders": {"name": {"type": "String"}}},
