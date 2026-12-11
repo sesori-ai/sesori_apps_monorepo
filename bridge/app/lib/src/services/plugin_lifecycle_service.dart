@@ -212,8 +212,35 @@ class PluginLifecycleService({
   List<PluginMetadata> get metadataSnapshot => _orderedMetadata();
 
   /// Whether [pluginId]'s harness can start a session now.
-  bool canStartSessions({required String pluginId}) =>
-      _lifecycleRepository.snapshot.any((snapshot) => snapshot.pluginId == pluginId && _isSelectable(snapshot));
+  bool canStartSessions({required String pluginId}) => startBlocker(pluginId: pluginId) == null;
+
+  /// Why [pluginId]'s harness cannot start a session now, or null when it
+  /// can, read from the state the bridge already tracks.
+  HarnessStartBlocker? startBlocker({required String pluginId}) {
+    final snapshot = _lifecycleRepository.snapshot.where((snapshot) => snapshot.pluginId == pluginId).firstOrNull;
+    if (snapshot == null) return HarnessStartBlocker.turnedOff;
+    if (_isSelectable(snapshot)) return null;
+    if (_activePluginCommands[pluginId] is _ActiveRuntimeProvisionCommand) return HarnessStartBlocker.installing;
+    if (snapshot.accessGate != PluginRuntimeAccessGate.enabled) return HarnessStartBlocker.turnedOff;
+    return switch (snapshot.state) {
+      PluginRuntimeFailed() => HarnessStartBlocker.failed,
+      // A restart or idle stop; a stop after refused authentication is not
+      // allowed to start again and is explained by its setup.
+      PluginRuntimeStopping() when snapshot.startAllowed => HarnessStartBlocker.stopping,
+      PluginRuntimeStopping() || PluginRuntimeBlocked() || PluginRuntimeDisabled() => switch (snapshot.setup) {
+        PluginSetupRuntimeMissing() => HarnessStartBlocker.notInstalled,
+        PluginSetupRuntimeOutdated() => HarnessStartBlocker.outdated,
+        PluginSetupAuthenticationRequired() => HarnessStartBlocker.signInRequired,
+        PluginSetupUnavailable() => HarnessStartBlocker.unusable,
+        PluginSetupNotInspected() ||
+        PluginSetupReady() ||
+        PluginSetupManagedInstallBlockedUnknown() ||
+        PluginSetupUnknown() => HarnessStartBlocker.setupUnknown,
+      },
+      // Selectable with the gate enabled, so answered above.
+      PluginRuntimeDormant() || PluginRuntimeStarting() || PluginRuntimeActive() || PluginRuntimeDegraded() => null,
+    };
+  }
 
   /// What [pluginId]'s harness does with a prompt sent while a turn runs, or
   /// null when no such plugin is registered.
@@ -1732,6 +1759,30 @@ class const PluginManagementCommandFailedException({required final String messag
 }
 
 class const PluginManagementMutationOutcomeUncertainException() implements Exception;
+
+/// Why a harness cannot start a session now.
+enum HarnessStartBlocker() {
+  /// Its runtime is being installed or updated.
+  installing,
+  notInstalled,
+
+  /// The installed runtime is too old.
+  outdated,
+  signInRequired,
+
+  /// The runtime is present but unsupported or otherwise unusable.
+  unusable,
+  failed,
+
+  /// It is stopping for a restart or an idle stop.
+  stopping,
+
+  /// It is turned off, or being turned off.
+  turnedOff,
+
+  /// Its setup could not be determined.
+  setupUnknown,
+}
 
 /// What a finished install does with the plugin it just provisioned.
 enum InstallCompletion() {
