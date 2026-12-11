@@ -57,6 +57,7 @@ import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
 import "listeners/check_in_timer_listener.dart";
 import "listeners/first_session_turn_listener.dart";
+import "listeners/inbox_action_decision_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
@@ -1434,6 +1435,10 @@ class Orchestrator({
       sesoriMcpRequests: _sesoriMcpRequests,
       sesoriMcpRequestDispatcher: sesoriMcpRequestDispatcher,
       toolGroups: toolGroups,
+      inboxActionDecisionListener: InboxActionDecisionListener(
+        decisions: inboxService.actionDecisions,
+        agents: sesoriAgentService,
+      ),
       skillBundleListener: SesoriSkillBundleListener(
         settings: _bridgeSettingsRepository,
         groups: toolGroups,
@@ -1610,6 +1615,7 @@ class OrchestratorSession._({
   required final SesoriMcpRequestDispatcher _sesoriMcpRequestDispatcher,
   required final List<SesoriToolGroup> _toolGroups,
   required final SesoriSkillBundleListener _skillBundleListener,
+  required final InboxActionDecisionListener _inboxActionDecisionListener,
   required final ToolGroupApprovalService _toolGroupApprovalService,
   required final AgentApprovalRepository _agentApprovalRepository,
   required final AgentPageRepository _agentPageRepository,
@@ -1730,11 +1736,6 @@ class OrchestratorSession._({
         .addTo(_subscriptions);
     Rx.merge([_scheduledTaskService.changes, _scheduledTaskRunService.changes])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.scheduledTasksChanged()))
-        .addTo(_subscriptions);
-    // A decided bridge page runs its action; resumePending emits the ones a
-    // restart left undecided, after this subscribes.
-    _inboxService.actionDecisions
-        .listen((decision) => unawaited(_sesoriAgentService.decideMove(decision: decision)))
         .addTo(_subscriptions);
     _inboxService.countChanges
         .listen(
@@ -1899,6 +1900,9 @@ class OrchestratorSession._({
     // clients.
     _interruptedTurnListener.start();
     _agentQuestionGuardListener.start();
+    // Before _recoverSesori, whose resumePending emits the decisions a
+    // restart left unclaimed.
+    _inboxActionDecisionListener.start();
     unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
@@ -2257,7 +2261,9 @@ class OrchestratorSession._({
     await attempt(_firstSessionMilestones.dispose);
     await attempt(_scheduledTaskFailurePushListener.dispose);
     await attempt(_inboxPushListener.dispose);
-    // After its push listener; the SSE subscription goes with the session's.
+    await attempt(_inboxActionDecisionListener.dispose);
+    // After its push and decision listeners; the SSE subscription goes with
+    // the session's.
     await attempt(_inboxService.dispose);
     Log.v("[shutdown] completion listener disposed (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(_maintenanceListener.dispose);

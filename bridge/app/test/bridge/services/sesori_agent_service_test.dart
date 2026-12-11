@@ -1391,6 +1391,8 @@ void main() {
       );
       await pumpEventQueue();
       await Future.wait(decided);
+      // The notices go out on their own after the decision.
+      await pumpEventQueue();
     }
 
     Future<SesoriDuty> dutyOf({required SesoriAgent owner}) => duties.create(
@@ -1646,6 +1648,21 @@ void main() {
       expect(sent.notice.summary, "The user approved moving SEO to B, but the move failed.");
     });
 
+    test("a target Sesori that waits on the user holds up neither the outcome nor the agent's notice", () async {
+      final seo = await createAgent(name: "SEO");
+      final page = await requestMove(agent: seo);
+      notices.stuckSessionIds.add("orchestrator-b");
+
+      await decide(page: page, option: QuestionPageActionOption.approve);
+
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileB);
+      expect(notices.delivered.map((sent) => sent.sessionId), unorderedEquals(["orchestrator-a", seo.sessionId]));
+      expect(
+        notices.delivered.singleWhere((sent) => sent.sessionId == "orchestrator-a").notice.summary,
+        "Moved SEO to B, as the user approved.",
+      );
+    });
+
     test("a rejection moves nothing and tells Sesori", () async {
       final seo = await createAgent(name: "SEO");
 
@@ -1697,6 +1714,7 @@ void main() {
         await restarted.resumePending();
         await pumpEventQueue();
         await Future.wait(decided);
+        await pumpEventQueue();
       }
 
       expect((await agents.agentById(agentId: seo.id))?.profileId, profileB);

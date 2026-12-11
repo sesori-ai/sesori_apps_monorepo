@@ -771,9 +771,11 @@ class SesoriAgentService({
   }
 
   /// Runs the move the user approved on the page of [decision], or drops
-  /// the one they rejected, then tells the page's Sesori, and after a move
-  /// the target profile's Sesori and the agent. A decision claimed before,
-  /// such as one a restart decides again, is skipped. Never throws.
+  /// the one they rejected, then starts telling the page's Sesori, and after
+  /// a move the target profile's Sesori and the agent, each on its own so a
+  /// session that is busy or waits on the user holds up no other. A decision
+  /// claimed before, such as one a restart decides again, is skipped. Never
+  /// throws.
   Future<void> decideMove({required InboxActionDecision decision}) async {
     final pageId = decision.page.page.id;
     final fromProfileId = decision.page.profileId;
@@ -803,14 +805,15 @@ class SesoriAgentService({
             toName: toName,
           );
       }
-      await _tell(profileId: fromProfileId, notice: notice, what: "move of agent $agentId");
+      _tell(profileId: fromProfileId, notice: notice, what: "move of agent $agentId");
     } on Object catch (error, stackTrace) {
       Log.e("Could not decide the move of agent $agentId on page $pageId", error, stackTrace);
     }
   }
 
-  /// Runs the move the user approved and tells the target profile's Sesori
-  /// and the agent; returns the notice for the page's Sesori.
+  /// Runs the move the user approved and starts telling the target
+  /// profile's Sesori and the agent; returns the notice for the page's
+  /// Sesori.
   Future<SessionNotice> _approvedMove({
     required String agentId,
     required String fromProfileId,
@@ -838,13 +841,8 @@ class SesoriAgentService({
         detail: null,
       );
     }
-    final notice = _movedNotice(move: move);
-    try {
-      await _tellMoved(move: move);
-    } on Object catch (error, stackTrace) {
-      Log.e("Could not tell profile $toProfileId and agent $agentId about the move", error, stackTrace);
-    }
-    return notice;
+    _tellMoved(move: move);
+    return _movedNotice(move: move);
   }
 
   /// Moves the agent [agentId] from the profile [fromProfileId] to
@@ -959,11 +957,11 @@ class SesoriAgentService({
     );
   }
 
-  /// Tells the Sesori of the profile [move] went to, and the agent itself,
-  /// that it moved.
-  Future<void> _tellMoved({required SesoriAgentMove move}) async {
+  /// Starts telling the Sesori of the profile [move] went to, and the agent
+  /// itself, that it moved.
+  void _tellMoved({required SesoriAgentMove move}) {
     final agent = move.agent;
-    await _tell(
+    _tell(
       profileId: move.to.id,
       notice: SessionNotice(
         summary: "${agent.name} (id: ${agent.id}) joined your profile from ${move.from.name}, as the user approved.",
@@ -982,36 +980,60 @@ class SesoriAgentService({
     // A notice would start a paused agent's turn; its new Sesori asks it to
     // read its brief once it resumes it.
     if (agent.pause != null) return;
-    final outcome = await _notices.deliver(
-      sessionId: agent.sessionId,
-      timing: SessionNoticeTiming.derived,
-      build: () => SessionNotice(
-        summary: "You moved from the profile ${move.from.name} to ${move.to.name}, as the user approved.",
-        guidance:
-            "The Sesori of ${move.to.name} gives you your work from now on, and your skills changed. Call get_brief "
-            "now for your instructions and skills.",
-        reference: null,
-        detail: null,
+    unawaited(
+      _send(
+        sessionId: agent.sessionId,
+        notice: SessionNotice(
+          summary: "You moved from the profile ${move.from.name} to ${move.to.name}, as the user approved.",
+          guidance:
+              "The Sesori of ${move.to.name} gives you your work from now on, and your skills changed. Call get_brief "
+              "now for your instructions and skills.",
+          reference: null,
+          detail: null,
+        ),
+        what: "move notice of agent ${agent.id}",
       ),
-      onSent: null,
     );
-    Log.i("Move notice of agent ${agent.id}: ${outcome.name}");
   }
 
-  /// Delivers [notice] to the Sesori of [profileId], when it has one.
-  Future<void> _tell({required String profileId, required SessionNotice notice, required String what}) async {
-    final orchestrator = await _agents.orchestratorOf(profileId: profileId);
+  /// Starts delivering [notice] to the Sesori of [profileId], when it has
+  /// one, without waiting for it.
+  void _tell({required String profileId, required SessionNotice notice, required String what}) {
+    unawaited(_tellNow(profileId: profileId, notice: notice, what: what));
+  }
+
+  Future<void> _tellNow({required String profileId, required SessionNotice notice, required String what}) async {
+    final SesoriAgent? orchestrator;
+    try {
+      orchestrator = await _agents.orchestratorOf(profileId: profileId);
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not find the Sesori of profile $profileId to tell about the $what", error, stackTrace);
+      return;
+    }
     if (orchestrator == null) {
       Log.w("Profile $profileId has no Sesori to tell about the $what");
       return;
     }
-    final outcome = await _notices.deliver(
+    await _send(
       sessionId: orchestrator.sessionId,
-      timing: SessionNoticeTiming.derived,
-      build: () => notice,
-      onSent: null,
+      notice: notice,
+      what: "notice to profile $profileId about the $what",
     );
-    Log.i("Notice to profile $profileId about the $what: ${outcome.name}");
+  }
+
+  /// Delivers [notice] to [sessionId] and logs how it went. Never throws.
+  Future<void> _send({required String sessionId, required SessionNotice notice, required String what}) async {
+    try {
+      final outcome = await _notices.deliver(
+        sessionId: sessionId,
+        timing: SessionNoticeTiming.derived,
+        build: () => notice,
+        onSent: null,
+      );
+      Log.i("The $what: ${outcome.name}");
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not deliver the $what", error, stackTrace);
+    }
   }
 
   static String _names(Iterable<String> names) => names.join(", ");
