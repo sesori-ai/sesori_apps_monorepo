@@ -66,7 +66,11 @@ final class _SendService() implements SessionSendService {
   Object? failure;
 
   @override
-  Future<void> send({required String sourceSessionId, required String targetSessionId}) async {
+  Future<void> send({
+    required String sourceSessionId,
+    required String targetSessionId,
+    required Future<String?> Function()? targetRefusal,
+  }) async {
     if (failure case final failure?) throw failure;
     sends.add((sourceSessionId, targetSessionId));
   }

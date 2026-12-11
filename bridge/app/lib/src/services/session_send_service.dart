@@ -104,7 +104,15 @@ class SessionSendService({
   }
 
   /// Completes once the target has accepted the handoff prompt.
-  Future<void> send({required String sourceSessionId, required String targetSessionId}) async {
+  ///
+  /// [targetRefusal] runs once the summary is ready, right before the
+  /// handoff prompt goes out; a reason it returns ends the send as
+  /// `targetRefused` with that reason.
+  Future<void> send({
+    required String sourceSessionId,
+    required String targetSessionId,
+    required Future<String?> Function()? targetRefusal,
+  }) async {
     if (sourceSessionId == targetSessionId) throw _rejected(code: SendToSessionErrorCode.sameSession);
     final source = await _views.get(sessionId: sourceSessionId);
     final target = await _views.get(sessionId: targetSessionId);
@@ -121,14 +129,18 @@ class SessionSendService({
     }
     _sendingChanges.add(null);
     try {
-      await _handOff(source: source, target: target);
+      await _handOff(source: source, target: target, targetRefusal: targetRefusal);
     } finally {
       _sending.remove(source.id);
       _sendingChanges.add(null);
     }
   }
 
-  Future<void> _handOff({required Session source, required Session target}) async {
+  Future<void> _handOff({
+    required Session source,
+    required Session target,
+    required Future<String?> Function()? targetRefusal,
+  }) async {
     final promptId = SessionPromptService.generatePromptId();
     Log.i("Sending session ${source.id} to ${target.id}; requesting the summary as prompt $promptId");
     // Watching starts before the send, so the echo cannot be missed.
@@ -156,6 +168,7 @@ class SessionSendService({
         turn: turn,
         requestText: requestText,
         notSent: notSent,
+        targetRefusal: targetRefusal,
       );
     } on Object {
       // A send that did not complete keeps its summary exchange hidden behind
@@ -202,6 +215,7 @@ class SessionSendService({
     required _SummaryTurn turn,
     required String requestText,
     required MessageHandoffNotSent notSent,
+    required Future<String?> Function()? targetRefusal,
   }) async {
     final String summaryRequestMessageId;
     try {
@@ -217,6 +231,14 @@ class SessionSendService({
     );
     try {
       if (summary == null) throw _rejected(code: SendToSessionErrorCode.summaryMissing);
+      if (await targetRefusal?.call() case final reason?) {
+        throw SessionSendRejectedException(
+          code: SendToSessionErrorCode.targetRefused,
+          userFacingReason: reason,
+          cause: null,
+          causeStackTrace: null,
+        );
+      }
       await _deliverHandoff(source: source, target: target, transcript: transcript, summary: summary);
     } on Object {
       // The refresh can have replaced the live echo with a replayed message

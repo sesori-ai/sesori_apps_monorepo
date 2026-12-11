@@ -48,6 +48,7 @@ const Set<String> sesoriToolNames = {
   "list_wakeups",
   "list_work",
   "mark_pr_ready",
+  "merge_agent",
   "message_agent",
   "message_sesori",
   "pause_self",

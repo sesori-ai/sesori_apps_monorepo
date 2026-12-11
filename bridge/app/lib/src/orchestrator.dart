@@ -1198,6 +1198,7 @@ class Orchestrator({
       continuations: sessionContinuationService,
       wakeUps: sessionWakeUpService,
       abort: sessionAbortService,
+      sends: sessionSendService,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[

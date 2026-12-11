@@ -83,13 +83,70 @@ deferred. Nothing here may block either, so no step deletes an agent's session, 
 - Analyze and test `bridge/app`, `bridge/sesori_tool_interface`, `bridge/sesori_tool_pr_monitor`,
   `shared/sesori_shared`, `client/module_core`, `client/module_app_ui`.
 
+## Step 2: Sesori can merge one agent into another
+
+### Current behavior
+
+Sesori can retire an agent (step 1), but it cannot hand one agent's conversation to another. The app's Send to
+session (`SessionSendService.send`) already does the hard part for any two root sessions: the source writes a handoff
+summary in a normal turn (up to 15 minutes), its transcript is saved, and the target gets both as a prompt.
+
+### Behavior
+
+- New Sesori-only tool `merge_agent` (`agent_id`, `into_agent_id`), both agents of the caller's profile.
+  - Refused at once:
+    - an unknown or retired agent (either one);
+    - the same agent twice;
+    - a paused target, because the handoff starts a turn in it.
+  - Otherwise it replies at once that the merge started, and the rest runs in the background, because the summary
+    can take minutes.
+- On start, the source's waiting opening notice is dropped. An agent made a moment earlier by
+  `create_agent_from_session` is merged rather than introduced, which replaces a separate read_outside_session tool.
+- The background merge runs `SessionSendService.send(source, target)`. When the target has accepted the handoff:
+  - the source's open work is added to the target's list (open subtasks only), and the target is told the usual way;
+  - the source is retired with step 1's behavior, except that its duties go to the target rather than to Sesori.
+    Its turn stops, its wake-ups and watches end, and its history stays readable.
+  - Sesori gets a notice naming the moved duties and work.
+- A failed send changes nothing: the source keeps its conversation, work and duties. Sesori gets a notice with the
+  send's error code and can try again.
+- It stays agent-to-agent, so whole-profile merges can later run it once per agent.
+
+### Changes
+
+- Duty hand-back takes a new owner (null for Sesori). Retirement takes that owner.
+- `SesoriAgentService.mergeAgent` plus a background step, using `SessionSendService` and `WorkListService.addItem`.
+- `merge_agent` in `AgentTool`, its group text, `sesoriToolNames`, the tools_list golden and the regression docs.
+- No wire change and no app change: a merged agent shows under Retired.
+
+### Complexity budget
+
+- No new persistent state. The background merge is not resumed after a bridge restart: the send fails, nothing
+  moves, and Sesori can call `merge_agent` again.
+- Deliberately not added:
+  - per-code failure wording (the notice names the error code);
+  - moving completed work;
+  - moving the source's own skills (they stay readable on its page);
+  - user approval (retire needs none either).
+- Accepted risks (rare):
+  - a source retired or paused while its merge runs is still merged (a target paused or retired before the handoff
+    prompt fails the merge; one retired right after it hands the duties to Sesori);
+  - a failed merge leaves the source's opening notice dropped;
+  - a work item the target's list refuses (too long) is named in the notice and stays on the source's list as
+    history.
+
+### Verification
+
+- Bridge unit tests:
+  - `mergeAgent` refusals;
+  - a successful merge (work added, duties to the target, source retired, notice);
+  - a failed send (nothing changed, failure notice);
+  - an opening notice dropped at start;
+  - the tool group text;
+  - the tools_list golden.
+- Analyze and test `bridge/app` and `bridge/sesori_plugin_interface`.
+
 ## Later work (rough; each gets detail when it starts)
 
-- **merge_agent (agent A into B).** Why: the user picked it to replace send-to-session, and it is how an outside
-  session joins an existing agent. What: on the kept send-to-session summary-and-merge backend, summarize A's
-  conversation into B, carry over A's open work and duties, then retire A with step 1's behavior. It must work for an
-  agent made by `create_agent_from_session` (#3105) a moment earlier, which replaces a separate read_outside_session
-  tool. Keep it agent-to-agent so whole-profile merges can build on it later.
 - **move_agent (to another profile).** Why: the user asked that an agent, with its duties and work, can move between
   profiles. What: re-home the roster row, its duties and its skills, only after the user approves on a question page.
   Must not assume a profile merge never happens.

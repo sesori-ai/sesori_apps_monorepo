@@ -1145,6 +1145,55 @@ String toString() {
 
 
 /// @nodoc
+mixin _$MergeAgentArguments {
+
+@JsonKey(name: "agent_id") String get agentId;@JsonKey(name: "into_agent_id") String get intoAgentId;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as MergeAgentArguments;
+  return 'MergeAgentArguments(agentId: ${_this.agentId}, intoAgentId: ${_this.intoAgentId})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _MergeAgentArguments implements MergeAgentArguments {
+  const _MergeAgentArguments({@JsonKey(name: "agent_id") required this.agentId, @JsonKey(name: "into_agent_id") required this.intoAgentId});
+  factory _MergeAgentArguments.fromJson(Map<String, dynamic> json) => _$MergeAgentArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String agentId;
+@override@JsonKey(name: "into_agent_id") final  String intoAgentId;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'MergeAgentArguments(agentId: $agentId, intoAgentId: $intoAgentId)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$PauseSelfArguments {
 
  String get reason;

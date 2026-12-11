@@ -58,19 +58,23 @@ class SesoriDutyDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     );
   }
 
-  /// Gives every duty of the agent [ownerAgentId] back to its profile's
-  /// orchestrator, edited at [updatedAt], and returns them as they are now,
-  /// oldest first.
-  Future<List<SesoriDutyDto>> handBackOwnedBy({required String ownerAgentId, required int updatedAt}) {
+  /// Gives every duty of the agent [ownerAgentId] to [newOwnerAgentId], or
+  /// with null to its profile's orchestrator, edited at [updatedAt], and
+  /// returns them as they are now, oldest first.
+  Future<List<SesoriDutyDto>> reassignOwnedBy({
+    required String ownerAgentId,
+    required String? newOwnerAgentId,
+    required int updatedAt,
+  }) {
     return transaction(() async {
       final owned = (select(sesoriDutiesTable)
         ..where((row) => row.ownerAgentId.equals(ownerAgentId))
         ..orderBy([(row) => OrderingTerm.asc(row.createdAt), (row) => OrderingTerm.asc(row.id)]));
       final rows = await owned.get();
       await (update(sesoriDutiesTable)..where((row) => row.ownerAgentId.equals(ownerAgentId))).write(
-        SesoriDutiesTableCompanion(ownerAgentId: const Value(null), updatedAt: Value(updatedAt)),
+        SesoriDutiesTableCompanion(ownerAgentId: Value(newOwnerAgentId), updatedAt: Value(updatedAt)),
       );
-      return [for (final row in rows) row.copyWith(ownerAgentId: const Value(null), updatedAt: updatedAt)];
+      return [for (final row in rows) row.copyWith(ownerAgentId: Value(newOwnerAgentId), updatedAt: updatedAt)];
     });
   }
 
