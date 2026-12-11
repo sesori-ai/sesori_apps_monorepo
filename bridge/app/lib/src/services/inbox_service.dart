@@ -603,22 +603,10 @@ class InboxService({
       agentId == null ? null : members.where((member) => member.id == agentId).firstOrNull;
 
   /// [todo] as the app lists it, among its profile's [members].
-  static SesoriInboxTodo _inboxTodo({required Todo todo, required List<SesoriAgent> members}) {
-    final session = _mcpSession(todo: todo, members: members);
-    return todo.toInboxTodo(
-      forAgent: _agentTag(members: members, agentId: todo.forAgentId),
-      mcpSignIn: switch ((todo.mcpServerKey, session)) {
-        (final serverKey?, final session?) => SesoriInboxTodoMcpSignIn(
-          inventory: McpInventoryRequest(
-            pluginId: session.pluginId,
-            scope: McpSessionScope(sessionId: session.sessionId),
-          ),
-          serverKey: serverKey,
-        ),
-        _ => null,
-      },
-    );
-  }
+  static SesoriInboxTodo _inboxTodo({required Todo todo, required List<SesoriAgent> members}) => todo.toInboxTodo(
+    forAgent: _agentTag(members: members, agentId: todo.forAgentId),
+    mcpSession: _mcpSession(todo: todo, members: members),
+  );
 
   /// The agent whose session an MCP sign-in To-do signs in from: its agent,
   /// or Sesori when it is for none. Null once its agent is gone.
