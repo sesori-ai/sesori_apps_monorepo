@@ -1,0 +1,16 @@
+name: muse_plugin
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  acp_plugin:
+    path: ../sesori_plugin_acp
+  sesori_plugin_interface:
+    path: ../sesori_plugin_interface
+
+dev_dependencies:
+  test: ^1.33.0

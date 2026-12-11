@@ -20,7 +20,7 @@ class CopilotSessionOptionsService({
   CopilotSessionConfigSnapshot? _snapshot;
   String? _defaultModelValue;
   String? _defaultModeValue;
-  final _reasoningByModel = <String, ({String? configId, List<CopilotCatalogOption> options})>{};
+  final _reasoningByModel = <String, ({String? configId, List<CopilotCatalogOption> options, String? selected})>{};
   ({String? reasoningModelId, Future<PluginSessionOptionsDiscoveryResult> operation})? _inFlight;
   ({PluginOperationException error, StackTrace stack})? _lastDiscoveryFailure;
 
@@ -54,11 +54,9 @@ class CopilotSessionOptionsService({
 
   Future<PluginSessionOptionsDiscoveryResult> _discover({required String? reasoningModelId}) async {
     _lastDiscoveryFailure = null;
-    if (reasoningModelId == null) {
-      _reasoningByModel.clear();
-    } else {
-      _reasoningByModel.remove(reasoningModelId);
-    }
+    // Published reasoning levels stay usable while the probe runs, so a queued
+    // turn's selection is not judged stale mid-refresh; each probed model's
+    // entry is overwritten when its levels arrive.
     final stopwatch = Stopwatch()..start();
     final expectedCommandRevision = _commandTracker.revision;
     String? sessionId;
@@ -87,8 +85,14 @@ class CopilotSessionOptionsService({
       }
       try {
         await _repository.waitForCommandSnapshot(timeout: _remaining(stopwatch: stopwatch));
-      } on TimeoutException {
+      } on TimeoutException catch (error, stack) {
         // Commands are optional; the coherent config catalog remains usable.
+        Log.w(
+          "[${CopilotPluginIdentity.id}] option discovery got no command list before its deadline; "
+          "continuing without commands",
+          error,
+          stack,
+        );
       }
       if (_commandTracker.revision == expectedCommandRevision) {
         if (_repository.hasCommandSnapshot) _commandTracker.replaceSnapshot(commands: _repository.commands);
@@ -145,7 +149,9 @@ class CopilotSessionOptionsService({
   }) {
     final snapshot = CopilotCatalogRepository.mapSessionResult(result: result);
     _snapshot = snapshot;
-    _captureReasoning(snapshot);
+    // A probe or a fresh session reports the model's default level; a loaded
+    // session reports its own choice.
+    _captureReasoning(snapshot, reportsDefault: sessionId == null || fromNewSession);
     final modelValue = snapshot.currentModelValue;
     if (fromNewSession) {
       _defaultModelValue = modelValue;
@@ -292,7 +298,7 @@ class CopilotSessionOptionsService({
       };
       if (applied != value) throw StateError("GitHub Copilot returned a different session option value");
       _snapshot = updated;
-      _captureReasoning(updated);
+      _captureReasoning(updated, reportsDefault: false);
       final modelValue = updated.currentModelValue;
       if (modelValue != null) {
         _configurationTracker.setSessionOverride(
@@ -368,9 +374,12 @@ class CopilotSessionOptionsService({
                   fastMode: null,
                   id: model.value,
                   name: model.name,
-                  // Strongest first; Copilot's first-listed level stays the default.
+                  // Strongest first; the level Copilot's session selects stays the default.
                   variants: CatalogStrengthOrder.variants(_reasoningLevels(modelValue: model.value)),
-                  defaultVariant: CatalogStrengthOrder.backendDefault(_reasoningLevels(modelValue: model.value)),
+                  defaultVariant: CatalogStrengthOrder.selectedOrBackendDefault(
+                    variants: _reasoningLevels(modelValue: model.value),
+                    selected: _reasoningByModel[model.value]?.selected,
+                  ),
                   family: null,
                   isAvailable: true,
                   releaseDate: null,
@@ -389,10 +398,17 @@ class CopilotSessionOptionsService({
       thoughtLevel.value,
   ];
 
-  void _captureReasoning(CopilotSessionConfigSnapshot snapshot) {
+  /// Records [snapshot]'s reasoning levels for its model. Only a snapshot that
+  /// [reportsDefault] sets the advertised default; a live turn's override keeps
+  /// the default discovery saw.
+  void _captureReasoning(CopilotSessionConfigSnapshot snapshot, {required bool reportsDefault}) {
     final model = snapshot.currentModelValue;
     if (model == null) return;
-    _reasoningByModel[model] = (configId: snapshot.thoughtLevelConfigId, options: snapshot.thoughtLevels);
+    _reasoningByModel[model] = (
+      configId: snapshot.thoughtLevelConfigId,
+      options: snapshot.thoughtLevels,
+      selected: reportsDefault ? snapshot.currentThoughtLevelValue : _reasoningByModel[model]?.selected,
+    );
   }
 
   Duration _remaining({required Stopwatch stopwatch}) {

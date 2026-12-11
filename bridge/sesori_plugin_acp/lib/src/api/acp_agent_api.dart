@@ -67,6 +67,27 @@ class AcpAgentApi({required final AcpStdioClient client}) {
     return init;
   }
 
+  /// [initialize] without the `authenticate` step, for an agent whose only
+  /// advertised method is an interactive sign-in. Such an agent checks its
+  /// login itself and refuses `session/new` with ACP `auth_required` while
+  /// logged out; the caller maps that refusal. Still rejects an unsupported
+  /// protocol version.
+  Future<AcpInitializeResult> initializeWithoutAuthentication({
+    required AcpClientIdentity clientIdentity,
+    required bool formElicitation,
+    required Map<String, dynamic>? capabilityMeta,
+    required Duration timeout,
+  }) async {
+    final init = await initializeOnly(
+      clientIdentity: clientIdentity,
+      formElicitation: formElicitation,
+      capabilityMeta: capabilityMeta,
+      timeout: timeout,
+    );
+    _validateProtocolVersion(init);
+    return init;
+  }
+
   /// Sends and parses only the standard ACP `initialize` request.
   ///
   /// This deliberately returns the negotiated version and advertised auth

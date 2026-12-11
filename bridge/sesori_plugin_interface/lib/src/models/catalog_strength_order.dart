@@ -52,6 +52,11 @@ abstract final class const CatalogStrengthOrder() {
   static String? backendDefault(Iterable<String> variants) =>
       variants.where((variant) => variant != "none").firstOrNull;
 
+  /// The level a backend's session reports as selected when it is one of
+  /// [variants], otherwise [backendDefault].
+  static String? selectedOrBackendDefault({required Iterable<String> variants, required String? selected}) =>
+      selected != null && selected != "none" && variants.contains(selected) ? selected : backendDefault(variants);
+
   /// [models] strongest first. Ranked vendors group in order of first
   /// appearance; within a vendor, newest generation first, then the tier
   /// (Fable, Opus, Sonnet, Haiku; Astra, Sol, Terra, Luna, then the bare

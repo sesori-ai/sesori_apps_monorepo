@@ -46,7 +46,7 @@ void main() {
         "custom/team/model-v2": OmpThinkingOptions(
           configId: "thinking",
           variants: const ["off", "high"],
-          currentValue: "off",
+          currentValue: "high",
         ),
       },
       commands: const [],
@@ -76,7 +76,8 @@ void main() {
     expect(providers.providers.first.defaultModelID, "custom/team/model-v2");
     expect(providers.providers.first.models.single.id, "custom/team/model-v2");
     expect(providers.providers.first.models.single.variants, ["high", "off"]);
-    expect(providers.providers.first.models.single.defaultVariant, "off");
+    // The session's selected level, not the first-listed one.
+    expect(providers.providers.first.models.single.defaultVariant, "high");
   });
 
   test("new sessions and reconnect clear stale shared configuration", () {
