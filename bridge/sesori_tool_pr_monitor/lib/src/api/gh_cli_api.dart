@@ -74,6 +74,25 @@ class GhCliApi({required final CommandExecutor _commandExecutor}) {
     );
   }
 
+  /// The next page of each reviewer's latest APPROVED, CHANGES_REQUESTED or
+  /// DISMISSED review, which is what GitHub's merge rules read.
+  Future<GhReviewConnectionDto> fetchLatestOpinionatedReviewsPage({
+    required PullRequestTarget target,
+    required String cursor,
+  }) async {
+    final data = await _query(
+      query: _latestOpinionatedReviewsPageQuery,
+      target: target,
+      extraFields: {"cursor": cursor},
+      includeNumber: true,
+    );
+    return _decode<GhReviewConnectionDto>(
+      () => GhReviewConnectionDto.fromJson(
+        _pullRequestField(data: data, target: target, field: "latestOpinionatedReviews"),
+      ),
+    );
+  }
+
   Future<GhReviewThreadConnectionDto> fetchReviewThreadsPage({
     required PullRequestTarget target,
     required String cursor,
@@ -379,6 +398,10 @@ $_checkContextNodes
         pageInfo { hasNextPage endCursor }
 $_latestReviewNodes
       }
+      latestOpinionatedReviews(first: 50) {
+        pageInfo { hasNextPage endCursor }
+$_latestReviewNodes
+      }
       reviewThreads(first: 100) {
         pageInfo { hasNextPage endCursor }
 $_reviewThreadNodes
@@ -415,6 +438,19 @@ query(\$owner: String!, \$repo: String!, \$number: Int!, \$cursor: String!) {
   repository(owner: \$owner, name: \$repo) {
     pullRequest(number: \$number) {
       latestReviews(first: 50, after: \$cursor) {
+        pageInfo { hasNextPage endCursor }
+$_latestReviewNodes
+      }
+    }
+  }
+}""";
+
+const String _latestOpinionatedReviewsPageQuery =
+    """
+query(\$owner: String!, \$repo: String!, \$number: Int!, \$cursor: String!) {
+  repository(owner: \$owner, name: \$repo) {
+    pullRequest(number: \$number) {
+      latestOpinionatedReviews(first: 50, after: \$cursor) {
         pageInfo { hasNextPage endCursor }
 $_latestReviewNodes
       }

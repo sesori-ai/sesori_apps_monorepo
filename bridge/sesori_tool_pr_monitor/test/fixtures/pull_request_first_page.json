@@ -48,6 +48,13 @@
             { "id": "R_ghost", "author": null, "state": "COMMENTED", "submittedAt": "2026-11-20T11:15:00Z", "body": "From a deleted account", "comments": { "totalCount": 0 } }
           ]
         },
+        "latestOpinionatedReviews": {
+          "pageInfo": { "hasNextPage": true, "endCursor": "opinionated-1" },
+          "nodes": [
+            { "id": "R_approved", "author": { "login": "reviewer-b", "__typename": "User" }, "state": "APPROVED", "submittedAt": "2026-11-20T11:00:00Z", "body": "", "comments": { "totalCount": 0 }, "commit": { "oid": "0123456789abcdef0123456789abcdef01234567" } },
+            { "id": "R_changes", "author": { "login": "reviewer-c", "__typename": "User" }, "state": "CHANGES_REQUESTED", "submittedAt": "2026-11-20T11:05:00Z", "body": "", "comments": { "totalCount": 0 }, "commit": { "oid": "0123456789abcdef0123456789abcdef01234567" } }
+          ]
+        },
         "reviewThreads": {
           "pageInfo": { "hasNextPage": true, "endCursor": "threads-1" },
           "nodes": [

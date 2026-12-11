@@ -84,6 +84,10 @@ sealed class GhPullRequestDto with _$GhPullRequestDto {
     required GhCommitConnectionDto commits,
     required GhReviewRequestConnectionDto reviewRequests,
     required GhReviewConnectionDto latestReviews,
+
+    /// Each reviewer's latest review that is not COMMENTED, as GitHub's
+    /// merge rules see it: a later comment does not hide an approval.
+    required GhReviewConnectionDto latestOpinionatedReviews,
     required GhReviewThreadConnectionDto reviewThreads,
     required GhIssueCommentConnectionDto comments,
     required GhLabelConnectionDto labels,

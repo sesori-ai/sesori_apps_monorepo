@@ -26,9 +26,9 @@ final class const PullRequestPaginationException({
 /// Fetches a pull request through [GhCliApi], following every overflowing
 /// connection, and normalizes it into a [PullRequestSnapshot].
 ///
-/// Checks, latest reviews, review threads and labels are paginated. Issue
-/// comments and each thread's comments are the latest 100, and review requests
-/// the first 50, as in the plugin this ports.
+/// Checks, latest and latest opinionated reviews, review threads and labels
+/// are paginated. Issue comments and each thread's comments are the latest
+/// 100, and review requests the first 50, as in the plugin this ports.
 class PullRequestSnapshotRepository({required final GhCliApi _api}) {
   /// Throws a `GhCliException` from the API (`GhCliNotFoundException` when the
   /// PR is gone) or a [PullRequestPaginationException].
@@ -66,6 +66,15 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
         return (nodes: page.nodes, pageInfo: page.pageInfo);
       },
     );
+    final opinionatedReviews = await _collect(
+      connection: "latest-opinionated-review",
+      nodes: pullRequest.latestOpinionatedReviews.nodes,
+      pageInfo: pullRequest.latestOpinionatedReviews.pageInfo,
+      fetchPage: (cursor) async {
+        final page = await _api.fetchLatestOpinionatedReviewsPage(target: target, cursor: cursor);
+        return (nodes: page.nodes, pageInfo: page.pageInfo);
+      },
+    );
     final threads = await _collect(
       connection: "review-thread",
       nodes: pullRequest.reviewThreads.nodes,
@@ -88,6 +97,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       pullRequest: pullRequest,
       contexts: contexts,
       reviews: reviews,
+      opinionatedReviews: opinionatedReviews,
       threads: threads,
       labels: labels,
       selfLogin: selfLogin,
@@ -133,6 +143,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required GhPullRequestDto pullRequest,
     required List<GhCheckContextDto> contexts,
     required List<GhReviewDto> reviews,
+    required List<GhReviewDto> opinionatedReviews,
     required List<GhReviewThreadDto> threads,
     required List<GhLabelDto> labels,
     required String selfLogin,
@@ -156,9 +167,13 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
         .where((comment) => comment.origin == PullRequestCommentOrigin.agentReply)
         .length;
     final issueCommentsTotal = pullRequest.comments.totalCount - agentReplyCount;
+    // Approvals come from the opinionated reviews: latestReviews keeps a later
+    // COMMENTED review, which would hide an approval GitHub still counts.
     final approvedHead = {
-      for (final (:review, :author, submittedAt: _) in submittedReviews)
-        if (review.state == GhReviewStateDto.approved && review.commit?.oid == pullRequest.headRefOid)
+      for (final review in opinionatedReviews)
+        if ((review.author, review.state, review.commit?.oid)
+            case (final GhActorDto author, GhReviewStateDto.approved, final String oid)
+            when oid == pullRequest.headRefOid)
           _restLogin(author: author),
     };
 
