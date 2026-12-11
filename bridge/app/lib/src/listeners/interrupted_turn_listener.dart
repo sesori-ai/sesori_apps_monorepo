@@ -8,8 +8,9 @@ import "../services/restart_notice_service.dart";
 
 /// Resolves the turns an earlier bridge run left running, for each plugin as
 /// it becomes ready: only a ready plugin can say whether they still run.
-/// Then tells Sesori's members on the plugin about the restart, after the
-/// resolution, so a cut-off turn's notice clears the interruption it wrote.
+/// At the plugin's first readiness in the run, it then tells Sesori's
+/// members on the plugin about the restart, after the resolution, so a
+/// cut-off turn's notice clears the interruption it wrote.
 class InterruptedTurnListener({
   required final Stream<List<String>> _readyPluginIds,
   required final InterruptedTurnService _service,
@@ -17,6 +18,9 @@ class InterruptedTurnListener({
 }) {
   StreamSubscription<List<String>>? _subscription;
   Set<String> _previousReadyIds = const {};
+
+  /// The plugins whose Sesori members were told about the restart.
+  final Set<String> _notifiedPluginIds = {};
   final PendingOperations _pendingResolutions = PendingOperations();
   Future<void>? _disposeFuture;
   bool _disposed = false;
@@ -47,7 +51,9 @@ class InterruptedTurnListener({
             } on Object catch (error, stackTrace) {
               Log.w('Could not resolve left running turns of plugin "$pluginId"', error, stackTrace);
             }
-            await _restartNotices.notify(pluginId: pluginId, cutOffSessionIds: cutOff);
+            if (_notifiedPluginIds.add(pluginId)) {
+              await _restartNotices.notify(pluginId: pluginId, cutOffSessionIds: cutOff);
+            }
           }(),
         ),
       );

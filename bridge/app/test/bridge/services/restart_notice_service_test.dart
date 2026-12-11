@@ -125,15 +125,11 @@ void main() {
     expect(told(), unorderedEquals(["sesori", "cut", "cut-with-work"]));
   });
 
-  test("tells the members of each plugin once per bridge run", () async {
+  test("tells only the members on the plugin that became ready", () async {
     await addWork(
       agent: await addMember(sessionId: "other", role: SesoriAgentRole.agent, pluginId: "codex"),
     );
 
-    await notify(cutOff: const {});
-    expect(told(), ["sesori"]);
-
-    // The plugin became ready again.
     await notify(cutOff: const {});
     expect(told(), ["sesori"]);
 

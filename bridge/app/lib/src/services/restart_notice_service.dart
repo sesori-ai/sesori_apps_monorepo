@@ -28,15 +28,10 @@ class RestartNoticeService({
       "Sesori restarted. Any sub-agents or background tasks you had running were stopped; relaunch them from their "
       "worktrees and continue. Don't ask Sesori first.";
 
-  /// The plugins whose members were told in this bridge run.
-  final Set<String> _toldPluginIds = {};
-
-  /// Tells the members whose sessions run on [pluginId], once per bridge
-  /// run, as the plugin first becomes ready; [cutOffSessionIds] are the
-  /// sessions whose turn the restart cut off. Starts the deliveries without
-  /// waiting for them; never throws.
+  /// Tells the members whose sessions run on [pluginId]; [cutOffSessionIds]
+  /// are the sessions whose turn the restart cut off. Starts the deliveries
+  /// without waiting for them; never throws.
   Future<void> notify({required String pluginId, required Set<String> cutOffSessionIds}) async {
-    if (!_toldPluginIds.add(pluginId)) return;
     try {
       for (final profile in await _profiles.listProfiles()) {
         if (profile.archivedAt != null) continue;

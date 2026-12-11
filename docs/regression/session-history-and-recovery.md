@@ -915,7 +915,8 @@ pagination cursor; client detail load service and cubit. Claude's active-branch 
 Interrupted turns: `RunningTurnListener` and `InterruptedTurnListener` in `bridge/app/lib/src/listeners/`,
 `InterruptedTurnService` and `RestartNoticeService` in `bridge/app/lib/src/services/` and
 `SessionInterruptionRepository` in `bridge/app/lib/src/repositories/`,
-with `running_turn_listener_test.dart`, `interrupted_turn_service_test.dart`, `restart_notice_service_test.dart`,
+with `running_turn_listener_test.dart`, `interrupted_turn_listener_test.dart`, `interrupted_turn_service_test.dart`,
+`restart_notice_service_test.dart`,
 `session_interruption_repository_test.dart`, the anchor group in
 `chat_history_capture_test.dart` and `session_interruptions_migration_test.dart`.
 OpenCode v2: `bridge/sesori_plugin_opencode/lib/src/v2/repositories/v2_message_mapper.dart`,
