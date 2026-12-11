@@ -69,6 +69,23 @@ class SesoriToolRecordDao({required AppDatabase database})
     return row != null;
   }
 
+  /// [groupId]'s records of every session with a non-null value at
+  /// [jsonPath] of their JSON.
+  Future<List<SesoriToolSessionRecordDto>> listSessionRecordsWithValueAt({
+    required String groupId,
+    required String jsonPath,
+  }) {
+    return (select(sesoriToolSessionRecordsTable)..where(
+          (row) =>
+              row.groupId.equals(groupId) &
+              FunctionCallExpression<String>("json_extract", [
+                row.valueJson,
+                Variable.withString(jsonPath),
+              ]).isNotNull(),
+        ))
+        .get();
+  }
+
   /// [groupId]'s records of every session.
   Future<List<SesoriToolSessionRecordDto>> listSessionRecords({required String groupId}) {
     return (select(sesoriToolSessionRecordsTable)

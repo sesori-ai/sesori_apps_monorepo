@@ -16,11 +16,13 @@ import "random_hex_id.dart";
 class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   static const int maxCompletedItems = 50;
 
-  /// The items' group in `sesori_tool_session_records`: the tools'.
-  static final String _itemsGroupId = SesoriToolGroupIds.work.value;
+  /// The items' group in `sesori_tool_session_records`. Items moved here
+  /// from the tools' group when they gained a state; rows of the old format
+  /// stay behind unread, as no published build stored any.
+  static final String _itemsGroupId = "${SesoriToolGroupIds.work.value}_items";
 
   /// The waiting changes' group, beside the items.
-  static final String _changesGroupId = "${SesoriToolGroupIds.work.value}_changes";
+  static final String _changesGroupId = "${SesoriToolGroupIds.work.value}_item_changes";
 
   static final Random _secureRandom = Random.secure();
 
@@ -39,7 +41,7 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
       subtasks: [for (final text in draft.subtasks) newSubtask(text: text)],
       createdAt: now,
       updatedAt: now,
-      completion: null,
+      state: const WorkItemState.open(),
     );
     await _putItem(sessionId: sessionId, item: item);
     return item;
@@ -49,7 +51,7 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   Future<bool> anyCompleted({required List<String> sessionIds}) => _dao.anySessionRecordHasValueAt(
     groupId: _itemsGroupId,
     sessionIds: sessionIds,
-    jsonPath: r"$.completion",
+    jsonPath: r"$.state.completion",
   );
 
   /// A new open subtask for an item to take.
@@ -76,7 +78,14 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   /// [maxCompletedItems].
   Future<void> put({required String sessionId, required WorkItem item}) async {
     await _putItem(sessionId: sessionId, item: item);
-    if (item.completion != null) await _dropOldCompleted(sessionId: sessionId);
+    if (item.isCompleted) await _dropOldCompleted(sessionId: sessionId);
+  }
+
+  /// Every blocked item, with the session whose list it is on, in one query
+  /// that skips the rest.
+  Future<List<({String sessionId, WorkItem item})>> blockedItems() async {
+    final rows = await _dao.listSessionRecordsWithValueAt(groupId: _itemsGroupId, jsonPath: r"$.state.block");
+    return [for (final row in rows) (sessionId: row.sessionId, item: WorkItem.fromJson(jsonDecodeMap(row.valueJson)))];
   }
 
   /// True when the item existed.
@@ -135,7 +144,7 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   Future<void> _dropOldCompleted({required String sessionId}) async {
     final completed = [
       for (final item in await itemsOf(sessionId: sessionId))
-        if (item.completion case final completion?) (item: item, completedAt: completion.completedAt),
+        if (item.state case WorkItemCompleted(:final completion)) (item: item, completedAt: completion.completedAt),
     ]..sort((a, b) => b.completedAt.compareTo(a.completedAt));
     for (final old in completed.skip(maxCompletedItems)) {
       await delete(sessionId: sessionId, itemId: old.item.id);

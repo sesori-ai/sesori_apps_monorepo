@@ -6,7 +6,7 @@ part "work_item.g.dart";
 /// One item on the work list of a profile's orchestrator or one of its
 /// agents, kept with that member's session.
 @Freezed(fromJson: true, toJson: true)
-sealed class WorkItem with _$WorkItem {
+sealed class const WorkItem._() with _$WorkItem {
   const factory({
     required String id,
     required String name,
@@ -17,12 +17,25 @@ sealed class WorkItem with _$WorkItem {
     required List<WorkSubtask> subtasks,
     required DateTime createdAt,
     required DateTime updatedAt,
-
-    /// Null while the item is open.
-    required WorkCompletion? completion,
+    required WorkItemState state,
   }) = _WorkItem;
 
   factory fromJson(Map<String, dynamic> json) => _$WorkItemFromJson(json);
+
+  /// Open with nothing to wait for: its owner can work on it now.
+  bool get isActionable => state is WorkItemOpen;
+
+  bool get isCompleted => state is WorkItemCompleted;
+}
+
+/// Where an item stands. A completed item has no block.
+@Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)
+sealed class WorkItemState with _$WorkItemState {
+  const factory open() = WorkItemOpen;
+  const factory blocked({required WorkBlock block}) = WorkItemBlocked;
+  const factory completed({required WorkCompletion completion}) = WorkItemCompleted;
+
+  factory fromJson(Map<String, dynamic> json) => _$WorkItemStateFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -50,8 +63,115 @@ sealed class WorkCompletion with _$WorkCompletion {
   factory fromJson(Map<String, dynamic> json) => _$WorkCompletionFromJson(json);
 }
 
-/// A change the orchestrator, or a duty while the agent was paused, made to
-/// one of its agents' work lists that the agent has not been told about yet.
+/// Why an item waits, and what ends the wait.
+@Freezed(fromJson: true, toJson: true)
+sealed class const WorkBlock._() with _$WorkBlock {
+  const factory({required String reason, required DateTime blockedAt, required WorkUnblock until}) = _WorkBlock;
+
+  factory fromJson(Map<String, dynamic> json) => _$WorkBlockFromJson(json);
+
+  /// Whether only Sesori can move the item on: nothing else ends the wait,
+  /// or a link ended in a refusal, which keeps the block.
+  bool get waitsOnSesori => switch (until) {
+    WorkUnblockSesoriDecides() => true,
+    WorkUnblockLinks(:final links) => links.any((link) => link.resolution?.outcome.keepsBlock ?? false),
+  };
+}
+
+@Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)
+sealed class WorkUnblock with _$WorkUnblock {
+  /// Sesori lifts the block by hand.
+  const factory sesoriDecides() = WorkUnblockSesoriDecides;
+
+  /// The block clears once every link of [links], never empty, resolved.
+  const factory links({required List<WorkLink> links}) = WorkUnblockLinks;
+
+  factory fromJson(Map<String, dynamic> json) => _$WorkUnblockFromJson(json);
+}
+
+/// One thing a blocked item waits on. Each keeps the title its target had
+/// when the block was set, for display.
+@Freezed(unionKey: "kind", fromJson: true, toJson: true)
+sealed class const WorkLink._() with _$WorkLink {
+  const factory pullRequest({
+    required String repo,
+    required int number,
+    required WorkLinkResolution? resolution,
+  }) = WorkLinkPullRequest;
+
+  /// An item on the list of the member [agentId], the orchestrator included.
+  const factory workItem({
+    required String agentId,
+    required String itemId,
+    required String itemName,
+    required WorkLinkResolution? resolution,
+  }) = WorkLinkWorkItem;
+  const factory todo({required String todoId, required String title, required WorkLinkResolution? resolution}) =
+      WorkLinkTodo;
+  const factory questionPage({
+    required String pageId,
+    required String title,
+    required WorkLinkResolution? resolution,
+  }) = WorkLinkQuestionPage;
+
+  /// Resolved by the timer pass once [at] passed, not by a target's event.
+  const factory time({required DateTime at, required WorkLinkResolution? resolution}) = WorkLinkTime;
+
+  factory fromJson(Map<String, dynamic> json) => _$WorkLinkFromJson(json);
+
+  /// What an event names to resolve it; null for a time.
+  WorkLinkTarget? get target => switch (this) {
+    WorkLinkPullRequest(:final repo, :final number) => WorkLinkTarget.pullRequest(repo: repo, number: number),
+    WorkLinkWorkItem(:final agentId, :final itemId) => WorkLinkTarget.workItem(agentId: agentId, itemId: itemId),
+    WorkLinkTodo(:final todoId) => WorkLinkTarget.todo(todoId: todoId),
+    WorkLinkQuestionPage(:final pageId) => WorkLinkTarget.questionPage(pageId: pageId),
+    WorkLinkTime() => null,
+  };
+}
+
+@Freezed(fromJson: true, toJson: true)
+sealed class WorkLinkResolution with _$WorkLinkResolution {
+  const factory({
+    required WorkLinkOutcome outcome,
+    required DateTime resolvedAt,
+
+    /// More on the outcome, such as the user's note on a To-do they can't do.
+    required String? detail,
+  }) = _WorkLinkResolution;
+
+  factory fromJson(Map<String, dynamic> json) => _$WorkLinkResolutionFromJson(json);
+}
+
+/// How a link resolved, across every kind of link.
+enum WorkLinkOutcome() {
+  approved,
+  merged,
+  closed,
+  completed,
+  deleted,
+  done,
+  cantDo,
+  answered,
+  rejected,
+  reached;
+
+  /// A refusal resolves the link but keeps the block, so Sesori decides
+  /// what comes next.
+  bool get keepsBlock => this == rejected || this == cantDo;
+}
+
+/// What an event names: the thing a link waits on, without its title.
+@freezed
+sealed class WorkLinkTarget with _$WorkLinkTarget {
+  const factory pullRequest({required String repo, required int number}) = WorkLinkTargetPullRequest;
+  const factory workItem({required String agentId, required String itemId}) = WorkLinkTargetWorkItem;
+  const factory todo({required String todoId}) = WorkLinkTargetTodo;
+  const factory questionPage({required String pageId}) = WorkLinkTargetQuestionPage;
+}
+
+/// A change to a member's work list that it has not been told about yet: one
+/// the orchestrator made to an agent's list, one a duty made while the agent
+/// was paused, or a wait on an item that ended.
 @Freezed(fromJson: true, toJson: true)
 sealed class WorkChange with _$WorkChange {
   const factory({

@@ -86,7 +86,9 @@ void main() {
     final item = await addWork(agent: done);
     await work.put(
       sessionId: done.sessionId,
-      item: item.copyWith(completion: WorkCompletion(completedAt: DateTime.utc(2026, 12, 11), note: null)),
+      item: item.copyWith(
+        state: WorkItemState.completed(completion: WorkCompletion(completedAt: DateTime.utc(2026, 12, 11), note: null)),
+      ),
     );
 
     await notify(cutOff: const {});

@@ -19,12 +19,13 @@ extension WorkItemMapper on WorkItem {
     ],
     createdAt: createdAt.millisecondsSinceEpoch,
     updatedAt: updatedAt.millisecondsSinceEpoch,
-    completion: switch (completion) {
-      final completion? => SesoriWorkCompletion(
+    // A blocked item goes out as open until the wire has the blocked state.
+    completion: switch (state) {
+      WorkItemCompleted(:final completion) => SesoriWorkCompletion(
         completedAt: completion.completedAt.millisecondsSinceEpoch,
         note: completion.note,
       ),
-      null => null,
+      WorkItemOpen() || WorkItemBlocked() => null,
     },
   );
 }

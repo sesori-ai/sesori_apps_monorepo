@@ -496,6 +496,8 @@ void main() {
           "update_work_item",
           "complete_work_item",
           "delete_work_item",
+          "block_work_item",
+          "unblock_work_item",
           "add_subtask",
           "update_subtask",
           "complete_subtask",

@@ -612,7 +612,9 @@ void main() {
 
       await work.put(
         sessionId: "seo",
-        item: item.copyWith(completion: WorkCompletion(completedAt: now, note: null)),
+        item: item.copyWith(
+          state: WorkItemState.completed(completion: WorkCompletion(completedAt: now, note: null)),
+        ),
       );
       expect((await listed("Work")).hasCompletedAgentWork, isTrue);
     });

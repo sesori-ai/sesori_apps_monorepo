@@ -51,7 +51,7 @@ class RestartNoticeService({
   }
 
   Future<bool> _hasOpenWork({required SesoriAgent member}) async =>
-      (await _work.itemsOf(sessionId: member.sessionId)).any((item) => item.completion == null);
+      (await _work.itemsOf(sessionId: member.sessionId)).any((item) => item.isActionable);
 
   Future<void> _tell({required SesoriAgent member}) async {
     final outcome = await _notices.deliver(

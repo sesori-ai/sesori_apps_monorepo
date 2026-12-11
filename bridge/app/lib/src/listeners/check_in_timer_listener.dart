@@ -3,11 +3,13 @@ import "dart:async";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../services/check_in_service.dart";
+import "../services/work_list_service.dart";
 
-/// Gives Sesori's orchestrators their check-ins: a pass at start, then 30
-/// seconds after each pass. A wake from sleep is caught by the next pass
-/// comparing wall-clock time.
-class CheckInTimerListener({required final CheckInService _service}) {
+/// Gives Sesori's orchestrators their check-ins and ends the work-item waits
+/// whose time came: a pass at start, then 30 seconds after each pass. A wake
+/// from sleep is caught by the next pass comparing wall-clock time. A failure
+/// of one leaves the other's turn in the pass alone.
+class CheckInTimerListener({required final CheckInService _service, required final WorkListService _work}) {
   Timer? _timer;
   Future<void>? _tick;
   bool _disposed = false;
@@ -18,7 +20,12 @@ class CheckInTimerListener({required final CheckInService _service}) {
 
   Future<void> _run() async {
     try {
-      await _service.runDue();
+      await _work.resolveDueTimes();
+    } on Object catch (error, stackTrace) {
+      Log.w("Work-item time links timer failed", error, stackTrace);
+    }
+    try {
+      if (!_disposed) await _service.runDue();
     } on Object catch (error, stackTrace) {
       Log.w("Check-in timer failed", error, stackTrace);
     } finally {

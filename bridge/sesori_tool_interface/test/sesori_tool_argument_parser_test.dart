@@ -79,6 +79,23 @@ void main() {
     );
   });
 
+  test("each nested argument of a list is checked", () {
+    expect(
+      _reason(
+        () => _parser.parse(
+          json: {
+            "when": [
+              {"kind": "in", "minutes": 5},
+              {"kind": "daily"},
+            ],
+          },
+          fromJson: (json) => json,
+        ),
+      ),
+      "when.time is required when when.kind is daily.",
+    );
+  });
+
   test("blank text is required or absent", () {
     expect(_reason(() => requiredToolText(value: "  ", field: "title")), "title is required.");
     expect(requiredToolText(value: "Hi", field: "title"), "Hi");

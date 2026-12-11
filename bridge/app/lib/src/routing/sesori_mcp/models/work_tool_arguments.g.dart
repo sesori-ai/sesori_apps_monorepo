@@ -124,26 +124,77 @@ _SubtaskArguments _$SubtaskArgumentsFromJson(Map json) => $checkedCreate(
   },
 );
 
-_UpdateSubtaskArguments _$UpdateSubtaskArgumentsFromJson(Map json) =>
-    $checkedCreate(
-      '_UpdateSubtaskArguments',
+_UpdateSubtaskArguments _$UpdateSubtaskArgumentsFromJson(Map json) => $checkedCreate(
+  '_UpdateSubtaskArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
       json,
-      ($checkedConvert) {
-        $checkKeys(
-          json,
-          allowedKeys: const ['agent_id', 'item_id', 'subtask_id', 'text'],
-        );
-        final val = _UpdateSubtaskArguments(
-          agentId: $checkedConvert('agent_id', (v) => v as String?),
-          itemId: $checkedConvert('item_id', (v) => v as String),
-          subtaskId: $checkedConvert('subtask_id', (v) => v as String),
-          text: $checkedConvert('text', (v) => v as String),
-        );
-        return val;
-      },
-      fieldKeyMap: const {
-        'agentId': 'agent_id',
-        'itemId': 'item_id',
-        'subtaskId': 'subtask_id',
-      },
+      allowedKeys: const ['agent_id', 'item_id', 'subtask_id', 'text'],
     );
+    final val = _UpdateSubtaskArguments(
+      agentId: $checkedConvert('agent_id', (v) => v as String?),
+      itemId: $checkedConvert('item_id', (v) => v as String),
+      subtaskId: $checkedConvert('subtask_id', (v) => v as String),
+      text: $checkedConvert('text', (v) => v as String),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'agentId': 'agent_id',
+    'itemId': 'item_id',
+    'subtaskId': 'subtask_id',
+  },
+);
+
+_BlockWorkItemArguments _$BlockWorkItemArgumentsFromJson(Map json) => $checkedCreate(
+  '_BlockWorkItemArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      allowedKeys: const ['agent_id', 'item_id', 'reason', 'waiting_on'],
+    );
+    final val = _BlockWorkItemArguments(
+      agentId: $checkedConvert('agent_id', (v) => v as String?),
+      itemId: $checkedConvert('item_id', (v) => v as String),
+      reason: $checkedConvert('reason', (v) => v as String),
+      waitingOn: $checkedConvert(
+        'waiting_on',
+        (v) => (v as List<dynamic>?)
+            ?.map(
+              (e) => WorkLinkArgument.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .toList(),
+      ),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'agentId': 'agent_id',
+    'itemId': 'item_id',
+    'waitingOn': 'waiting_on',
+  },
+);
+
+WorkItemLinkArgument _$WorkItemLinkArgumentFromJson(Map json) => WorkItemLinkArgument(
+  agentId: json['agent_id'] as String?,
+  itemId: json['item_id'] as String,
+  $type: json['kind'] as String?,
+);
+
+TimeLinkArgument _$TimeLinkArgumentFromJson(Map json) =>
+    TimeLinkArgument(at: json['at'] as String, $type: json['kind'] as String?);
+
+_UnblockWorkItemArguments _$UnblockWorkItemArgumentsFromJson(Map json) =>
+    $checkedCreate('_UnblockWorkItemArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['agent_id', 'item_id', 'note']);
+      final val = _UnblockWorkItemArguments(
+        agentId: $checkedConvert('agent_id', (v) => v as String?),
+        itemId: $checkedConvert('item_id', (v) => v as String),
+        note: $checkedConvert('note', (v) => v as String?),
+      );
+      return val;
+    }, fieldKeyMap: const {'agentId': 'agent_id', 'itemId': 'item_id'});

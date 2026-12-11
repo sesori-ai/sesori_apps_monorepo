@@ -689,6 +689,85 @@ void main() {
     );
   });
 
+  test("merge_agent carries a blocked item over with its block and waits", () async {
+    const sesori = SesoriToolCaller(sessionId: "orchestrator-a");
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final added = await work.addItem(
+      caller: sesori,
+      agentId: seo.id,
+      draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: []),
+    );
+    final blocked = await work.blockItem(
+      caller: sesori,
+      agentId: seo.id,
+      itemId: added.item.id,
+      reason: "After the launch",
+      waitingOn: [WorkLinkRequestTime(at: clock.now().add(const Duration(days: 1)))],
+    );
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+    );
+    await pumpEventQueue();
+
+    final carried = (await work.openItemsOf(member: docs)).single;
+    expect(carried.name, "Publish the post");
+    expect(carried.state, blocked.item.state);
+  });
+
+  test("merge_agent points waits on a carried item at its copy", () async {
+    const sesori = SesoriToolCaller(sessionId: "orchestrator-a");
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final ops = await createAgent(name: "Ops");
+    Future<WorkItem> add({required SesoriAgent owner, required String name}) async => (await work.addItem(
+      caller: sesori,
+      agentId: owner.id,
+      draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+    )).item;
+    final draft = await add(owner: seo, name: "Draft the post");
+    final publish = await add(owner: seo, name: "Publish the post");
+    final announce = await add(owner: ops, name: "Announce the post");
+    for (final (owner, item) in [(seo, publish), (ops, announce)]) {
+      await work.blockItem(
+        caller: sesori,
+        agentId: owner.id,
+        itemId: item.id,
+        reason: "After the draft",
+        waitingOn: [WorkLinkRequestWorkItem(agentId: seo.id, itemId: draft.id)],
+      );
+    }
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+    );
+    await pumpEventQueue();
+    Future<WorkItem> copy({required String name}) async =>
+        (await work.openItemsOf(member: docs)).firstWhere((item) => item.name == name);
+    final draftCopy = await copy(name: "Draft the post");
+    await work.completeItem(caller: sesori, agentId: docs.id, itemId: draftCopy.id, note: null);
+
+    expect((await copy(name: "Publish the post")).state, const WorkItemState.open());
+    expect((await work.openItemsOf(member: ops)).single.state, const WorkItemState.open());
+    // The retired SEO's own rows are left as they were.
+    final original = (await work.openItemsOf(member: seo)).firstWhere((item) => item.name == "Publish the post");
+    expect(
+      original.state,
+      isA<WorkItemBlocked>().having(
+        (state) => state.block.until,
+        "until",
+        WorkUnblock.links(
+          links: [WorkLinkWorkItem(agentId: seo.id, itemId: draft.id, itemName: "Draft the post", resolution: null)],
+        ),
+      ),
+    );
+  });
+
   test("a failed merge changes nothing and tells Sesori why", () async {
     final seo = await createAgent(name: "SEO");
     final docs = await createAgent(name: "Docs");

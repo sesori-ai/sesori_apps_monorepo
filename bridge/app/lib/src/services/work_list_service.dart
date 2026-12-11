@@ -13,6 +13,7 @@ import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/work_list_repository.dart";
 import "session_notice_service.dart";
+import "work_link_text_builder.dart";
 
 /// Why [WorkListService] refused a call.
 enum WorkListRefusal() {
@@ -35,11 +36,39 @@ enum WorkListRefusal() {
   detailsTooLong,
   noteTooLong,
   subtaskTooLong,
+  reasonTooLong,
 
-  /// A name or subtask holds a marker that frames a notice, which could hide
-  /// part of the notice that names it from the user.
+  /// A name, subtask, block reason or unblock note holds a marker that frames
+  /// a notice, which could hide part of the notice that names it from the
+  /// user.
   noticeMarker,
+
+  /// Only an open or blocked item can be blocked.
+  itemCompleted,
+
+  /// Only a blocked item can be unblocked.
+  notBlocked,
+
+  /// A link names a work item the profile does not have.
+  unknownLinkedItem,
+
+  /// A link names a work item that already completed, so the wait would never
+  /// end.
+  linkedItemCompleted,
+
+  /// A link names a time that already passed.
+  timeNotInFuture,
 }
+
+/// A link a block asks for, before it is checked and titled.
+sealed class const WorkLinkRequest();
+
+/// The item [itemId] on the list of the member [agentId], or on the blocked
+/// item's own list when that is null.
+final class const WorkLinkRequestWorkItem({required final String? agentId, required final String itemId})
+    extends WorkLinkRequest;
+
+final class const WorkLinkRequestTime({required final DateTime at}) extends WorkLinkRequest;
 
 class const WorkListRefusedException({required final WorkListRefusal reason}) implements Exception {
   @override
@@ -52,11 +81,16 @@ class const WorkListRefusedException({required final WorkListRefusal reason}) im
 /// A member works on its own list; the orchestrator also works on its agents'
 /// lists. Each of its changes to an agent's list is stored for the agent and
 /// told to it in a notice that steers into its running turn where the harness
-/// can, or arrives after the turn. A notice carries every change the agent
+/// can, or arrives after the turn. A notice carries every change the member
 /// has not been told about and forgets them only after the send, so telling
 /// is at least once. A paused agent is told nothing until it is resumed, and
 /// then hears every change made while it was paused in one notice, with the
 /// items its duties added meanwhile.
+///
+/// An item can be blocked until links resolve: other work items and times
+/// here, and the events that resolve them come through [resolveLinks] and
+/// [resolveDueTimes]. When a wait ends, or a link ends in a refusal, the
+/// item's owner is told, the orchestrator included.
 class WorkListService({
   required final SesoriAgentRepository _agents,
   required final WorkListRepository _work,
@@ -68,6 +102,9 @@ class WorkListService({
   static const int maxDetailsLength = 16000;
   static const int maxNoteLength = 4000;
   static const int maxSubtaskLength = 500;
+  static const int maxReasonLength = 500;
+
+  static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
 
   /// The list of [agentId], or of the caller when null: its open items, and
   /// its completed ones too when [includeCompleted].
@@ -81,7 +118,7 @@ class WorkListService({
       owner: target.owner,
       items: [
         for (final item in _ordered(items: await _work.itemsOf(sessionId: target.owner.sessionId)))
-          if (includeCompleted || item.completion == null) item,
+          if (includeCompleted || !item.isCompleted) item,
       ],
     );
   }
@@ -109,6 +146,94 @@ class WorkListService({
       },
     );
     return (owner: target.owner, item: item);
+  }
+
+  /// Copies [items] of the merged agent [from] onto [into]'s list, blocked
+  /// items with their waits, and points every wait on one of them, the
+  /// copies' own included, at its copy, all in one transaction. Returns the
+  /// items refused, such as one whose text no longer fits.
+  Future<List<WorkItem>> carryOver({
+    required SesoriAgent from,
+    required SesoriAgent into,
+    required List<WorkItem> items,
+  }) async {
+    final refused = <WorkItem>[];
+    final told = await _work.transaction(
+      action: () async {
+        final copies = <String, WorkItem>{};
+        for (final item in items) {
+          try {
+            final draft = WorkItemDraft(
+              name: item.name,
+              summary: item.summary,
+              details: item.details,
+              subtasks: [
+                for (final subtask in item.subtasks)
+                  if (subtask.completedAt == null) subtask.text,
+              ],
+            );
+            copies[item.id] = await add(owner: into, draft: draft);
+          } on WorkListRefusedException catch (error) {
+            Log.w("Could not carry item ${item.id} of agent ${from.id} into ${into.id}: ${error.reason.name}");
+            refused.add(item);
+          }
+        }
+        WorkLink moved(WorkLink link) => switch (link) {
+          WorkLinkWorkItem(:final agentId, :final itemId, :final itemName, :final resolution) when agentId == from.id =>
+            switch (copies[itemId]) {
+              WorkItem(:final id) => WorkLinkWorkItem(
+                agentId: into.id,
+                itemId: id,
+                itemName: itemName,
+                resolution: resolution,
+              ),
+              null => link,
+            },
+          _ => link,
+        };
+        WorkBlock movedBlock(WorkBlock block) => switch (block.until) {
+          WorkUnblockLinks(:final links) => block.copyWith(until: WorkUnblock.links(links: links.map(moved).toList())),
+          _ => block,
+        };
+        for (final item in items) {
+          final copy = copies[item.id];
+          if (copy == null) continue;
+          var text = "added “${copy.name}”";
+          if (item.state case WorkItemBlocked(:final block)) {
+            final kept = movedBlock(block);
+            await _save(
+              owner: into,
+              item: copy.copyWith(state: WorkItemState.blocked(block: kept)),
+            );
+            text = "$text, blocked: ${kept.reason}";
+          }
+          await _work.addChange(
+            sessionId: into.sessionId,
+            itemId: copy.id,
+            itemName: copy.name,
+            text: text,
+            now: _now(),
+          );
+        }
+        // Every other wait on a carried item, across profiles as resolving
+        // matches; the copies already point at each other, and the retired
+        // source's own rows stay as they were.
+        for (final blocked in await _work.blockedItems()) {
+          if (blocked.sessionId == from.sessionId) continue;
+          if (blocked.item.state case WorkItemBlocked(:final block)) {
+            final kept = movedBlock(block);
+            if (kept == block) continue;
+            await _work.put(
+              sessionId: blocked.sessionId,
+              item: blocked.item.copyWith(state: WorkItemState.blocked(block: kept)),
+            );
+          }
+        }
+        return copies.isNotEmpty;
+      },
+    );
+    if (told) unawaited(_deliver(agent: into));
+    return refused;
   }
 
   /// Adds [draft] to [owner]'s list without telling anyone, as a duty that
@@ -180,20 +305,32 @@ class WorkListService({
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
     final checkedNote = _optional(text: note, max: maxNoteLength, refusal: WorkListRefusal.noteTooLong);
+    final waiters = <SesoriAgent>[];
     final item = await _edit(
       target: target,
       edit: () async {
         final current = await _item(owner: target.owner, itemId: itemId);
-        if (current.completion != null) return (item: current, change: null);
+        if (current.isCompleted) return (item: current, change: null);
         final item = await _save(
           owner: target.owner,
           item: current.copyWith(
-            completion: WorkCompletion(completedAt: _now(), note: checkedNote),
+            state: WorkItemState.completed(
+              completion: WorkCompletion(completedAt: _now(), note: checkedNote),
+            ),
+          ),
+        );
+        // In the same transaction, so a wait never outlives what it waits on.
+        waiters.addAll(
+          await _resolveLinks(
+            target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
+            outcome: WorkLinkOutcome.completed,
+            detail: null,
           ),
         );
         return (item: item, change: "completed “${item.name}”");
       },
     );
+    _deliverAll(owners: waiters);
     return (owner: target.owner, item: item);
   }
 
@@ -204,15 +341,124 @@ class WorkListService({
     required String itemId,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
+    final waiters = <SesoriAgent>[];
     final item = await _edit(
       target: target,
       edit: () async {
         final item = await _item(owner: target.owner, itemId: itemId);
         await _work.delete(sessionId: target.owner.sessionId, itemId: item.id);
+        waiters.addAll(
+          await _resolveLinks(
+            target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
+            outcome: WorkLinkOutcome.deleted,
+            detail: null,
+          ),
+        );
         return (item: item, change: "removed “${item.name}”");
       },
     );
+    _deliverAll(owners: waiters);
     return (owner: target.owner, item: item);
+  }
+
+  /// Blocks the item until every link of [waitingOn] resolved, or until
+  /// Sesori lifts it by hand when there is none. Re-blocking replaces the
+  /// block. The links are checked in the same transaction that stores them.
+  Future<({SesoriAgent owner, WorkItem item})> blockItem({
+    required SesoriToolCaller caller,
+    required String? agentId,
+    required String itemId,
+    required String reason,
+    required List<WorkLinkRequest> waitingOn,
+  }) async {
+    final target = await _target(caller: caller, agentId: agentId);
+    final checkedReason = _noticeText(text: reason, max: maxReasonLength, tooLong: WorkListRefusal.reasonTooLong);
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        if (current.isCompleted) throw const WorkListRefusedException(reason: WorkListRefusal.itemCompleted);
+        final now = _now();
+        final links = [for (final request in waitingOn) await _link(owner: target.owner, request: request, now: now)];
+        final item = await _save(
+          owner: target.owner,
+          item: current.copyWith(
+            state: WorkItemState.blocked(
+              block: WorkBlock(
+                reason: checkedReason,
+                blockedAt: now,
+                until: links.isEmpty ? const WorkUnblock.sesoriDecides() : WorkUnblock.links(links: links),
+              ),
+            ),
+          ),
+        );
+        return (item: item, change: "blocked “${item.name}”: $checkedReason");
+      },
+    );
+    return (owner: target.owner, item: item);
+  }
+
+  /// Lifts the item's block by hand, with an optional [note] on why.
+  Future<({SesoriAgent owner, WorkItem item})> unblockItem({
+    required SesoriToolCaller caller,
+    required String? agentId,
+    required String itemId,
+    required String? note,
+  }) async {
+    final target = await _target(caller: caller, agentId: agentId);
+    final trimmed = note?.trim();
+    final checkedNote = trimmed == null || trimmed.isEmpty
+        ? null
+        : _noticeText(text: trimmed, max: maxNoteLength, tooLong: WorkListRefusal.noteTooLong);
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        if (current.state is! WorkItemBlocked) throw const WorkListRefusedException(reason: WorkListRefusal.notBlocked);
+        final item = await _save(
+          owner: target.owner,
+          item: current.copyWith(state: const WorkItemState.open()),
+        );
+        return (item: item, change: ["unblocked “${item.name}”", ?checkedNote].join(": "));
+      },
+    );
+    return (owner: target.owner, item: item);
+  }
+
+  /// Resolves every unresolved link, on any member's list, that waits on
+  /// [target] as [outcome], and tells each owner whose item it unblocks, or
+  /// keeps blocked on a refusal. A target's ids are unique, so a wait still
+  /// resolves after either side moved to another profile. A repeated event
+  /// changes nothing. Never throws: the event that resolves it already
+  /// happened.
+  Future<void> resolveLinks({
+    required WorkLinkTarget target,
+    required WorkLinkOutcome outcome,
+    required String? detail,
+  }) async {
+    try {
+      _deliverAll(
+        owners: await _work.transaction(
+          action: () => _resolveLinks(target: target, outcome: outcome, detail: detail),
+        ),
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not resolve the work-item links to $target as ${outcome.name}", error, stackTrace);
+    }
+  }
+
+  /// Resolves every time link whose time came as reached, for the timer
+  /// pass.
+  Future<void> resolveDueTimes() async {
+    final now = _now();
+    final resolution = WorkLinkResolution(outcome: WorkLinkOutcome.reached, resolvedAt: now, detail: null);
+    _deliverAll(
+      owners: await _work.transaction(
+        action: () => _resolve(
+          resolve: (link) => link is WorkLinkTime && !link.at.isAfter(now) ? resolution : null,
+        ),
+      ),
+    );
   }
 
   /// Adds an open subtask at the end of the item's subtasks.
@@ -317,9 +563,9 @@ class WorkListService({
     return (owner: target.owner, item: item);
   }
 
-  /// Tells agents the changes they have not heard about: [agentId] when
-  /// given, such as an agent just resumed, otherwise every agent with
-  /// changes waiting, as at startup. Completes once each delivery ends;
+  /// Tells members the changes they have not heard about: the agent
+  /// [agentId] when given, such as one just resumed, otherwise every member
+  /// with changes waiting, as at startup. Completes once each delivery ends;
   /// never throws.
   Future<void> resumePending({required String? agentId}) async {
     try {
@@ -345,10 +591,10 @@ class WorkListService({
     }
   }
 
-  /// The open items of [member]'s own list, in list order.
+  /// The open and blocked items of [member]'s own list, in list order.
   Future<List<WorkItem>> openItemsOf({required SesoriAgent member}) async => [
     for (final item in _ordered(items: await _work.itemsOf(sessionId: member.sessionId)))
-      if (item.completion == null) item,
+      if (!item.isCompleted) item,
   ];
 
   /// The work list of the orchestrator or agent [agentId], retired or not,
@@ -360,6 +606,121 @@ class WorkListService({
       items: [for (final item in _ordered(items: await _work.itemsOf(sessionId: member.sessionId))) item.toWire()],
     );
   }
+
+  /// [_resolve] for the links that wait on [target], as [outcome].
+  Future<List<SesoriAgent>> _resolveLinks({
+    required WorkLinkTarget target,
+    required WorkLinkOutcome outcome,
+    required String? detail,
+  }) {
+    final resolution = WorkLinkResolution(outcome: outcome, resolvedAt: _now(), detail: detail);
+    return _resolve(resolve: (link) => link.target == target ? resolution : null);
+  }
+
+  /// Resolves the unresolved links of every blocked item that [resolve]
+  /// gives a resolution, and stores a change for each item whose block
+  /// cleared or that a refusal keeps blocked. Runs in the caller's
+  /// transaction; returns the owners to tell once it commits.
+  Future<List<SesoriAgent>> _resolve({required WorkLinkResolution? Function(WorkLink link) resolve}) async {
+    final owners = <SesoriAgent>[];
+    final waiting = <String, List<WorkItem>>{};
+    for (final blocked in await _work.blockedItems()) {
+      if (_links(item: blocked.item).any((link) => link.resolution == null && resolve(link) != null)) {
+        (waiting[blocked.sessionId] ??= []).add(blocked.item);
+      }
+    }
+    for (final MapEntry(key: sessionId, value: items) in waiting.entries) {
+      final owner = await _agents.agentForSession(sessionId: sessionId);
+      if (owner == null) continue;
+      var told = false;
+      for (final item in items) {
+        if (item.state case WorkItemBlocked(:final block)) {
+          final change = await _resolveItem(owner: owner, item: item, block: block, resolve: resolve);
+          if (change == null) continue;
+          await _work.addChange(
+            sessionId: owner.sessionId,
+            itemId: item.id,
+            itemName: item.name,
+            text: change,
+            now: _now(),
+          );
+          told = true;
+        }
+      }
+      if (told) owners.add(owner);
+    }
+    return owners;
+  }
+
+  /// Starts telling each of [owners] about its changes. The notices may wait
+  /// for each owner's turn to end; the event does not.
+  void _deliverAll({required List<SesoriAgent> owners}) {
+    for (final owner in owners) {
+      unawaited(_deliver(agent: owner));
+    }
+  }
+
+  /// Stores [item] with the links [resolve] resolves, and returns the change
+  /// its owner hears: the block cleared, or a refusal keeps it. Null when
+  /// nothing resolved, or the wait goes on silently.
+  Future<String?> _resolveItem({
+    required SesoriAgent owner,
+    required WorkItem item,
+    required WorkBlock block,
+    required WorkLinkResolution? Function(WorkLink link) resolve,
+  }) async {
+    final links = <WorkLink>[];
+    final resolvedNow = <WorkLink>[];
+    for (final link in _links(item: item)) {
+      final resolution = link.resolution == null ? resolve(link) : null;
+      if (resolution == null) {
+        links.add(link);
+      } else {
+        final resolved = link.copyWith(resolution: resolution);
+        links.add(resolved);
+        resolvedNow.add(resolved);
+      }
+    }
+    if (resolvedNow.isEmpty) return null;
+    final kept = block.copyWith(until: WorkUnblock.links(links: links));
+    final cleared = !kept.waitsOnSesori && links.every((link) => link.resolution != null);
+    await _save(
+      owner: owner,
+      item: item.copyWith(state: cleared ? const WorkItemState.open() : WorkItemState.blocked(block: kept)),
+    );
+    if (cleared) return "unblocked “${item.name}”: ${_linkText.statuses(links: links)}";
+    final refusals = [
+      for (final link in resolvedNow)
+        if (link.resolution?.outcome.keepsBlock ?? false) link,
+    ];
+    if (refusals.isEmpty) return null;
+    return "“${item.name}” stays blocked: ${_linkText.statuses(links: refusals)}; Sesori decides";
+  }
+
+  /// Checks [request] for a block on [owner]'s list and makes its link.
+  Future<WorkLink> _link({required SesoriAgent owner, required WorkLinkRequest request, required DateTime now}) async {
+    switch (request) {
+      case WorkLinkRequestTime(:final at):
+        if (!at.isAfter(now)) throw const WorkListRefusedException(reason: WorkListRefusal.timeNotInFuture);
+        return WorkLinkTime(at: at.toUtc(), resolution: null);
+      case WorkLinkRequestWorkItem(:final agentId, :final itemId):
+        final member = agentId == null ? owner : await _agents.agentById(agentId: agentId);
+        final linked = member == null || member.profileId != owner.profileId
+            ? null
+            : await _work.item(sessionId: member.sessionId, itemId: itemId);
+        if (member == null || linked == null) {
+          throw const WorkListRefusedException(reason: WorkListRefusal.unknownLinkedItem);
+        }
+        if (linked.isCompleted) throw const WorkListRefusedException(reason: WorkListRefusal.linkedItemCompleted);
+        return WorkLinkWorkItem(agentId: member.id, itemId: linked.id, itemName: linked.name, resolution: null);
+    }
+  }
+
+  /// The links of [item]'s block; none when it waits on no link.
+  static List<WorkLink> _links({required WorkItem item}) => switch (item.state) {
+    WorkItemBlocked(block: WorkBlock(until: WorkUnblockLinks(:final links))) => links,
+    _ => const [],
+  };
 
   /// Whose list a call works on: [agentId]'s, or the caller's own when null.
   /// [editor] is the caller.
@@ -422,7 +783,7 @@ class WorkListService({
   }
 
   /// Sends one notice with every change to [agent]'s list it has not been
-  /// told about, once it can hear it.
+  /// told about, once it can hear it. [agent] may be the orchestrator.
   Future<void> _deliver({required SesoriAgent agent}) async {
     try {
       var batch = const <WorkChange>[];
@@ -450,34 +811,40 @@ class WorkListService({
     for (final change in changes) {
       items.putIfAbsent(change.itemId, () => SesoriWorkItemRef(id: change.itemId, name: change.itemName));
     }
+    final ids = items.keys.join(", ");
+    const waits =
+        "An unblocked item names how each of its waits ended, and you decide the next step; a refusal keeps it "
+        "blocked until Sesori decides. ";
+    const read = "Read an item with get_work_item when you need its details; you need not confirm the change.";
     return SessionNotice(
       summary: [
-        "Sesori changed ${agent.name}'s work list:",
+        switch (agent.role) {
+          SesoriAgentRole.orchestrator => "Your work list changed:",
+          SesoriAgentRole.agent => "Sesori changed ${agent.name}'s work list:",
+        },
         for (final change in changes) "- ${change.text}",
       ].join("\n"),
-      guidance:
-          "Sesori, your orchestrator, or one of your duties made the changes above to your work list "
-          "(items: ${items.keys.join(", ")}). "
-          "Read an item with get_work_item when you need its details; you need not confirm the change.",
+      guidance: switch (agent.role) {
+        SesoriAgentRole.orchestrator => "Waits on your work list ended or changed as above (items: $ids). $waits$read",
+        SesoriAgentRole.agent =>
+          "Sesori, your orchestrator, one of your duties, or a wait that ended made the changes above to your work "
+              "list (items: $ids). $waits$read",
+      },
       reference: null,
       detail: SesoriNotice.workChanged(agentId: agent.id, agentName: agent.name, items: [...items.values]),
     );
   }
 
-  String _name({required String text}) {
-    final trimmed = text.trim();
-    if (trimmed.length > maxNameLength) throw const WorkListRefusedException(reason: WorkListRefusal.nameTooLong);
-    if (containsSessionNoticeMarker(text: trimmed)) {
-      throw const WorkListRefusedException(reason: WorkListRefusal.noticeMarker);
-    }
-    return trimmed;
-  }
+  String _name({required String text}) =>
+      _noticeText(text: text, max: maxNameLength, tooLong: WorkListRefusal.nameTooLong);
 
-  String _subtaskText({required String text}) {
+  String _subtaskText({required String text}) =>
+      _noticeText(text: text, max: maxSubtaskLength, tooLong: WorkListRefusal.subtaskTooLong);
+
+  /// [text] trimmed, checked for a notice that will name it.
+  static String _noticeText({required String text, required int max, required WorkListRefusal tooLong}) {
     final trimmed = text.trim();
-    if (trimmed.length > maxSubtaskLength) {
-      throw const WorkListRefusedException(reason: WorkListRefusal.subtaskTooLong);
-    }
+    if (trimmed.length > max) throw WorkListRefusedException(reason: tooLong);
     if (containsSessionNoticeMarker(text: trimmed)) {
       throw const WorkListRefusedException(reason: WorkListRefusal.noticeMarker);
     }
@@ -512,16 +879,16 @@ class WorkListService({
     );
   }
 
-  /// Open items oldest first, then completed items most recently completed
-  /// first.
+  /// Open and blocked items oldest first, then completed items most recently
+  /// completed first.
   static List<WorkItem> _ordered({required List<WorkItem> items}) {
     final open = [
       for (final item in items)
-        if (item.completion == null) item,
+        if (!item.isCompleted) item,
     ];
     final completed = [
       for (final item in items)
-        if (item.completion case final completion?) (item: item, completedAt: completion.completedAt),
+        if (item.state case WorkItemCompleted(:final completion)) (item: item, completedAt: completion.completedAt),
     ]..sort((a, b) => b.completedAt.compareTo(a.completedAt));
     return [...open, for (final entry in completed) entry.item];
   }

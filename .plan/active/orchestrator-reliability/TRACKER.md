@@ -3,8 +3,8 @@
 | Step | Title | Depends on | Status |
 |------|-------|------------|--------|
 | 1 | 🌱 Raise the plan | – | in-review |
-| 2 | 🌿 Privacy wording in the app | – | in-review. The settings note sits above the Legal card, since a note can't sit between its rows; desktop's General tab shares that section and shows it too |
-| 3 | 🚧 Blocked items with typed links (bridge) | 1 | pending |
+| 2 | 🌿 Privacy wording in the app | – | merged (#3191). The settings note sits above the Legal card, since a note can't sit between its rows; desktop's General tab shares that section and shows it too |
+| 3 | 🚧 Blocked items with typed links (bridge) | 1 | split: 3.a (model, tools, `workItem` and `time` links) in-review; 3.b (To-do and page links, direct answers) pending. Deviations: `resolveLinks` also takes the outcome's `detail`; a `work_item` link's `agent_id` may be left out for the same list; `time.at` is ISO 8601 with offset; `SesoriToolArgumentParser` checks `kindFields` in lists |
 | 4 | 🌿 PR links | 3 | pending |
 | 5 | ⚙️ Blocked items in the app | 3 | pending |
 | 6 | ⚙️ Delegation lands on the list, and Sesori's waits | 3 | pending |

@@ -997,6 +997,13 @@ class Orchestrator({
       notices: sessionNoticeService,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     );
+    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
+    final workListService = WorkListService(
+      agents: _sesoriAgents,
+      work: workListRepository,
+      notices: sessionNoticeService,
+      clock: clock,
+    );
     final checkInService = CheckInService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
@@ -1039,7 +1046,7 @@ class Orchestrator({
       toolGroupApprovals: toolGroupApprovalService,
     );
     final sessionWakeUpTimer = SessionWakeUpTimerListener(service: sessionWakeUpService);
-    final checkInTimer = CheckInTimerListener(service: checkInService);
+    final checkInTimer = CheckInTimerListener(service: checkInService, work: workListService);
     final pullRequestMonitorHost = BridgeSesoriToolHostImpl(
       groupId: SesoriToolGroupIds.prMonitor,
       store: pullRequestMonitorStore,
@@ -1098,7 +1105,6 @@ class Orchestrator({
       notices: sessionNoticeService,
       clock: clock,
     );
-    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final interruptedTurnListener = InterruptedTurnListener(
       readyPluginIds: _pluginLifecycleService.readyPluginIds,
       service: InterruptedTurnService(
@@ -1132,12 +1138,6 @@ class Orchestrator({
       agents: _sesoriAgents,
       messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
       notices: sessionNoticeService,
-    );
-    final workListService = WorkListService(
-      agents: _sesoriAgents,
-      work: workListRepository,
-      notices: sessionNoticeService,
-      clock: clock,
     );
     final dutyService = DutyService(
       agents: _sesoriAgents,
