@@ -405,9 +405,32 @@ class ChatHistoryService({
   }
 
   /// Re-reads the session in the background when an import waited for the
-  /// turn that just ended, and announces it on [historyRefreshes].
+  /// turn that just ended, or is still fetching, and announces it on
+  /// [historyRefreshes].
+  ///
+  /// The plugin reports idle before the bridge has stored the turn's last
+  /// events, so a read in that gap can import while those events wait behind
+  /// it. That import never saw the reply's final text, keeps the live row
+  /// beside the replayed one, and the text then fills the live row: the reply
+  /// shows twice. So a fetching import is not joined; a fresh one runs after
+  /// it and drops the live row the earlier import already covered.
   void reimportAfterTurn({required String sessionId}) {
-    if (_importsAwaitingTurnEnd.remove(sessionId)) _startBackgroundRefresh(sessionId: sessionId);
+    final awaited = _importsAwaitingTurnEnd.remove(sessionId);
+    final inFlight = _inFlightBackfills[sessionId];
+    if (inFlight != null) {
+      _startRefreshAfter(sessionId: sessionId, inFlight: inFlight);
+    } else if (awaited) {
+      _startBackgroundRefresh(sessionId: sessionId);
+    }
+  }
+
+  void _startRefreshAfter({required String sessionId, required Future<void> inFlight}) {
+    // The in-flight import's own reader handles its failure.
+    final refresh = inFlight
+        .then<void>((_) {}, onError: (Object _) {})
+        .then((_) => _refreshFromHarness(sessionId: sessionId));
+    _backgroundRefreshes.add(refresh);
+    unawaited(refresh.whenComplete(() => _backgroundRefreshes.remove(refresh)));
   }
 
   /// Waits for the background re-reads, which never throw, during shutdown.
