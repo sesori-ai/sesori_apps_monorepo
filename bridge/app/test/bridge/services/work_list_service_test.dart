@@ -764,7 +764,7 @@ void main() {
       expect(notice.sessionId, "seo");
       expect(
         notice.notice.summary,
-        "Sesori changed SEO's work list:\n- unblocked “Publish the post”: "
+        "Unblocked: “Publish the post” ($itemId) — "
         "work item “Review the draft” ($reviewId): completed; work item “Make the images” ($imagesId): deleted",
       );
       expect(notice.notice.guidance, contains("you decide the next step"));
@@ -791,7 +791,7 @@ void main() {
       expect(notice.sessionId, "orchestrator-a");
       expect(
         notice.notice.summary,
-        "Your work list changed:\n- unblocked “Announce the launch”: work item “Publish the post” ($postId): completed",
+        "Unblocked: “Announce the launch” ($itemId) — work item “Publish the post” ($postId): completed",
       );
       expect(notice.notice.guidance, startsWith("Waits on your work list ended or changed as above"));
     });
@@ -819,7 +819,48 @@ void main() {
       expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
       expect(
         notices.sent.single.notice.summary,
-        "Sesori changed SEO's work list:\n- unblocked “Check the rankings”: the time 2026-12-09T09:00:00.000Z: reached",
+        "Unblocked: “Check the rankings” ($itemId) — the time 2026-12-09T09:00:00.000Z: reached",
+      );
+    });
+
+    test("one notice tells Sesori's edits as its changes and an ended wait as what happened", () async {
+      final itemId = await adds(sessionId: "seo", name: "Check the rankings");
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "seo",
+        arguments: {
+          "item_id": itemId,
+          "reason": "Rankings settle in a day",
+          "waiting_on": [
+            {"kind": "time", "at": "2026-12-09T11:00:00+02:00"},
+          ],
+        },
+      );
+      await agents.setPause(
+        agentId: seo.id,
+        pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 8, 9), reason: "Blocked on review"),
+      );
+      await sesoriAdds(name: "Audit pricing");
+      now = DateTime.utc(2026, 12, 9, 9);
+      await service.resolveDueTimes();
+      // A later edit to the unblocked item comes after its unblock, so the
+      // last line tells the item's state.
+      now = DateTime.utc(2026, 12, 9, 10);
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "item_id": itemId, "reason": "Hold until launch"},
+      );
+      expect(notices.sent, isEmpty);
+
+      await agents.setPause(agentId: seo.id, pause: null);
+      await service.resumePending(agentId: seo.id);
+
+      expect(
+        notices.sent.single.notice.summary,
+        "Sesori changed SEO's work list:\n- added “Audit pricing”\n"
+        "Unblocked: “Check the rankings” ($itemId) — the time 2026-12-09T09:00:00.000Z: reached\n"
+        "Sesori changed SEO's work list:\n- blocked “Check the rankings”: Hold until launch",
       );
     });
 
@@ -925,7 +966,7 @@ void main() {
       expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
       expect(
         notices.sent.single.notice.summary,
-        "Sesori changed SEO's work list:\n- unblocked “Release the fix”: PR sesori-ai/x#2: approved",
+        "Unblocked: “Release the fix” ($itemId) — PR sesori-ai/x#2: approved",
       );
     });
 
@@ -965,7 +1006,7 @@ void main() {
       );
       expect(
         notices.sent.single.notice.summary,
-        "Sesori changed SEO's work list:\n- “Set up analytics” stays blocked: "
+        "Still blocked: “Set up analytics” ($itemId) — "
         "To-do “Set up the service account”: can't do: No admin access; Sesori decides",
       );
     });

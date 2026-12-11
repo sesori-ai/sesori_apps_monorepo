@@ -93,12 +93,14 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
       _dao.deleteSessionRecord(groupId: _itemsGroupId, sessionId: sessionId, recordKey: itemId);
 
   /// Records a change to the item [itemId], named [itemName], on the list of
-  /// the agent whose session is [sessionId], for its next notice.
+  /// the agent whose session is [sessionId], for its next notice. [waitEnded]
+  /// marks a wait on the item that ended on its own, not an edit.
   Future<void> addChange({
     required String sessionId,
     required String itemId,
     required String itemName,
     required String text,
+    required bool waitEnded,
     required DateTime now,
   }) async {
     final change = WorkChange(
@@ -107,6 +109,7 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
       itemName: itemName,
       text: text,
       createdAt: now,
+      waitEnded: waitEnded,
     );
     await _dao.upsertSessionRecord(
       row: SesoriToolSessionRecordDto(

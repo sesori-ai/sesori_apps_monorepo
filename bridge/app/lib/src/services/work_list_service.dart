@@ -258,6 +258,7 @@ class WorkListService({
             itemId: copy.id,
             itemName: copy.name,
             text: text,
+            waitEnded: false,
             now: _now(),
           );
         }
@@ -306,6 +307,7 @@ class WorkListService({
       itemId: item.id,
       itemName: item.name,
       text: "duty “$dutyName” added “${item.name}”",
+      waitEnded: false,
       now: _now(),
     );
   }
@@ -718,6 +720,7 @@ class WorkListService({
             itemId: item.id,
             itemName: item.name,
             text: change,
+            waitEnded: true,
             now: _now(),
           );
           told = true;
@@ -764,13 +767,13 @@ class WorkListService({
       owner: owner,
       item: item.copyWith(state: cleared ? const WorkItemState.open() : WorkItemState.blocked(block: kept)),
     );
-    if (cleared) return "unblocked “${item.name}”: ${_linkText.statuses(links: links)}";
+    if (cleared) return "Unblocked: “${item.name}” (${item.id}) — ${_linkText.statuses(links: links)}";
     final refusals = [
       for (final link in resolvedNow)
         if (link.resolution?.outcome.keepsBlock ?? false) link,
     ];
     if (refusals.isEmpty) return null;
-    return "“${item.name}” stays blocked: ${_linkText.statuses(links: refusals)}; Sesori decides";
+    return "Still blocked: “${item.name}” (${item.id}) — ${_linkText.statuses(links: refusals)}; Sesori decides";
   }
 
   /// Checks [request] for a block on [owner]'s list and makes its link.
@@ -899,6 +902,7 @@ class WorkListService({
             itemId: edited.item.id,
             itemName: edited.item.name,
             text: text,
+            waitEnded: false,
             now: _now(),
           );
         }
@@ -940,17 +944,26 @@ class WorkListService({
       items.putIfAbsent(change.itemId, () => SesoriWorkItemRef(id: change.itemId, name: change.itemName));
     }
     final ids = items.keys.join(", ");
+    final heading = switch (agent.role) {
+      SesoriAgentRole.orchestrator => "Your work list changed:",
+      SesoriAgentRole.agent => "Sesori changed ${agent.name}'s work list:",
+    };
     const waits =
         "An unblocked item names how each of its waits ended, and you decide the next step; a refusal keeps it "
         "blocked until Sesori decides. ";
     const read = "Read an item with get_work_item when you need its details; you need not confirm the change.";
     return SessionNotice(
+      // Oldest first, so the last line about an item is its state. Edits are
+      // told as someone's changes under a heading per run; an ended wait
+      // says itself.
       summary: [
-        switch (agent.role) {
-          SesoriAgentRole.orchestrator => "Your work list changed:",
-          SesoriAgentRole.agent => "Sesori changed ${agent.name}'s work list:",
-        },
-        for (final change in changes) "- ${change.text}",
+        for (final (index, change) in changes.indexed)
+          if (change.waitEnded)
+            change.text
+          else ...[
+            if (index == 0 || changes[index - 1].waitEnded) heading,
+            "- ${change.text}",
+          ],
       ].join("\n"),
       guidance: switch (agent.role) {
         SesoriAgentRole.orchestrator => "Waits on your work list ended or changed as above (items: $ids). $waits$read",

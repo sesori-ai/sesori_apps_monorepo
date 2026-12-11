@@ -195,6 +195,12 @@ sealed class WorkChange with _$WorkChange {
     /// What changed, as the notice says it, such as `added “Audit pricing”`.
     required String text,
     required DateTime createdAt,
+
+    /// True when a wait on the item ended on its own rather than someone
+    /// editing the list: the notice tells it as what happened, not as an edit.
+    /// Absent in changes stored before it existed, which were all edits or
+    /// told as such.
+    @Default(false) bool waitEnded,
   }) = _WorkChange;
 
   factory fromJson(Map<String, dynamic> json) => _$WorkChangeFromJson(json);
