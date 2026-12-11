@@ -324,6 +324,7 @@ class const _ComputerButton({
     return PregoAnchorMenu(
       flat: true,
       menuWidth: 264,
+      onOpenChanged: (open) => ComputerMenu.refreshWaitingCountsOnOpen(context: context, open: open),
       triggerBuilder: (context, toggle) => SelectionContainer.disabled(
         child: Tooltip(
           message: description,

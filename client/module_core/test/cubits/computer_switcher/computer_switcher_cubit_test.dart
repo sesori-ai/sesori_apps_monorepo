@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -7,6 +9,8 @@ import "package:test/test.dart";
 import "../../helpers/test_helpers.dart";
 
 class _MockSelectedComputerService() extends Mock implements SelectedComputerService;
+
+class _MockSesoriRepository() extends Mock implements SesoriRepository;
 
 class _Locality({required final BehaviorSubject<String?> _localId}) implements ActiveBridgeLocality {
   @override
@@ -29,6 +33,7 @@ void main() {
   late BehaviorSubject<ConnectionStatus> status;
   late _MockSelectedComputerService selectedComputer;
   late BehaviorSubject<String?> localId;
+  late _MockSesoriRepository sesori;
   String? storedTarget;
 
   setUp(() {
@@ -37,6 +42,7 @@ void main() {
     status = BehaviorSubject<ConnectionStatus>.seeded(const ConnectionStatus.disconnected());
     selectedComputer = _MockSelectedComputerService();
     localId = BehaviorSubject<String?>.seeded(null);
+    sesori = _MockSesoriRepository();
     storedTarget = null;
     when(() => connection.status).thenAnswer((_) => status.stream);
     when(() => connection.currentStatus).thenAnswer((_) => status.value);
@@ -54,6 +60,7 @@ void main() {
       connectionService: connection,
       selectedComputerService: selectedComputer,
       activeBridgeLocality: _Locality(localId: localId),
+      sesoriRepository: sesori,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -92,7 +99,15 @@ void main() {
 
     expect(state.targetId, isNull);
     expect(state.currentId, "a");
-    expect(ComputerSwitcherState(computers: state.computers, targetId: "b", localId: null).currentId, "b");
+    expect(
+      ComputerSwitcherState(
+        computers: state.computers,
+        targetId: "b",
+        localId: null,
+        waitingCounts: const {},
+      ).currentId,
+      "b",
+    );
   });
 
   test("without a target it views this computer, never another one", () async {
@@ -147,8 +162,18 @@ void main() {
 
   test("this computer is the local one only, and none on a surface without one", () {
     final computers = [testBridgeSummary(id: "local"), testBridgeSummary(id: "other")];
-    final desktop = ComputerSwitcherState(computers: computers, targetId: "other", localId: "local");
-    final phone = ComputerSwitcherState(computers: computers, targetId: "local", localId: null);
+    final desktop = ComputerSwitcherState(
+      computers: computers,
+      targetId: "other",
+      localId: "local",
+      waitingCounts: const {},
+    );
+    final phone = ComputerSwitcherState(
+      computers: computers,
+      targetId: "local",
+      localId: null,
+      waitingCounts: const {},
+    );
 
     expect(desktop.isThisComputer(bridgeId: "local"), isTrue);
     expect(desktop.isThisComputer(bridgeId: "other"), isFalse);
@@ -161,8 +186,18 @@ void main() {
       testBridgeSummary(id: "online"),
       testBridgeSummary(id: "offline", status: BridgeRegistrationStatus.inactive),
     ];
-    final desktop = ComputerSwitcherState(computers: computers, targetId: "online", localId: "local");
-    final phone = ComputerSwitcherState(computers: computers, targetId: "online", localId: null);
+    final desktop = ComputerSwitcherState(
+      computers: computers,
+      targetId: "online",
+      localId: "local",
+      waitingCounts: const {},
+    );
+    final phone = ComputerSwitcherState(
+      computers: computers,
+      targetId: "online",
+      localId: null,
+      waitingCounts: const {},
+    );
 
     expect(desktop.canRemove(bridgeId: "offline"), isTrue);
     expect(desktop.canRemove(bridgeId: "online"), isFalse);
@@ -179,5 +214,62 @@ void main() {
     await pumpEventQueue();
 
     expect(cubit.state.targetId, "a");
+  });
+
+  test("reads what waits on each other online computer, one at a time, and badges only those", () async {
+    registeredBridges.emitBridges(
+      bridges: [
+        testBridgeSummary(id: "current"),
+        testBridgeSummary(id: "studio"),
+        testBridgeSummary(id: "laptop"),
+        testBridgeSummary(id: "offline", status: BridgeRegistrationStatus.inactive),
+      ],
+    );
+    status.add(_reconnectingTo(bridgeId: "current"));
+    final studio = Completer<int?>();
+    when(() => sesori.waitingCountOn(bridgeId: "studio")).thenAnswer((_) => studio.future);
+    when(() => sesori.waitingCountOn(bridgeId: "laptop")).thenAnswer((_) async => 0);
+    final cubit = build();
+
+    final refresh = cubit.refreshWaitingCounts();
+    // A second open while the first read runs reads nothing more.
+    await cubit.refreshWaitingCounts();
+    await pumpEventQueue();
+    verify(() => sesori.waitingCountOn(bridgeId: "studio")).called(1);
+    verifyNever(() => sesori.waitingCountOn(bridgeId: "laptop"));
+
+    studio.complete(3);
+    await refresh;
+
+    verifyNever(() => sesori.waitingCountOn(bridgeId: "current"));
+    verifyNever(() => sesori.waitingCountOn(bridgeId: "offline"));
+    expect(cubit.state.waitingCounts, {"studio": 3, "laptop": 0});
+    expect(cubit.state.waitingCount(bridgeId: "studio"), 3);
+    expect(cubit.state.waitingCount(bridgeId: "laptop"), 0);
+  });
+
+  test("a computer that cannot be read loses its count, and the current one shows none", () async {
+    registeredBridges.emitBridges(
+      bridges: [
+        testBridgeSummary(id: "current"),
+        testBridgeSummary(id: "studio"),
+      ],
+    );
+    status.add(_reconnectingTo(bridgeId: "current"));
+    int? count = 2;
+    when(() => sesori.waitingCountOn(bridgeId: "studio")).thenAnswer((_) async => count);
+    final cubit = build();
+    await cubit.refreshWaitingCounts();
+    expect(cubit.state.waitingCount(bridgeId: "studio"), 2);
+
+    count = null;
+    await cubit.refreshWaitingCounts();
+    expect(cubit.state.waitingCounts, isEmpty);
+
+    count = 2;
+    await cubit.refreshWaitingCounts();
+    status.add(_reconnectingTo(bridgeId: "studio"));
+    await pumpEventQueue();
+    expect(cubit.state.waitingCount(bridgeId: "studio"), 0);
   });
 }

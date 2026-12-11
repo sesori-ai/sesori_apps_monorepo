@@ -375,6 +375,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
             connectionService: getIt<ConnectionService>(),
             selectedComputerService: getIt<SelectedComputerService>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+            sesoriRepository: getIt<SesoriRepository>(),
           ),
         ),
         BlocProvider(

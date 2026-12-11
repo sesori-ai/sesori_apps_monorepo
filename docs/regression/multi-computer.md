@@ -31,7 +31,13 @@ area documents linked below own the detail.
   first (from the phone button, the current one first), with platform icon, name, online or last-seen state, and a
   check on the current one. A small dot centred on the state's line leads its grey words:
   green for "Online", and red for "Offline" or "Offline · last seen …", in the computer button's dot colours, in
-  both themes. The dot is silent for screen readers, which read only the words. The Computers
+  both themes. The dot is silent for screen readers, which read only the words. Each time a menu listing the
+  computers opens, the app reads `GET /sesori` from every other online computer, one at a time, over a short-lived
+  relay connection of its own pinned to that computer (its room key stays in memory); the main connection is
+  untouched. An online computer other than the current one with questions or To-dos waiting across its profiles shows
+  their total as a dark count badge before the check, which scales in when the read answers, also while the menu is
+  open, and which screen readers read as "n waiting". The current computer, an offline one, one with nothing waiting
+  and one whose read failed show no badge; a count stays from the last read until the next open. The Computers
   page rows and the Settings entry lead their presence with the same dot. From the
   Settings entry, from the desktop button while it lists computers, and from the phone button while the account has
   more than one computer, the menu

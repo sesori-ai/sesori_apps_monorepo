@@ -120,6 +120,13 @@ void _registerListServices({
     getIt.unregister<ActiveBridgeLocality>();
   }
   getIt.registerSingleton<ActiveBridgeLocality>(const FakeActiveBridgeLocality());
+  // The computer menu reads other computers' waiting counts when it opens.
+  if (getIt.isRegistered<SesoriRepository>()) {
+    getIt.unregister<SesoriRepository>();
+  }
+  final sesoriRepository = _MockSesoriRepository();
+  when(() => sesoriRepository.waitingCountOn(bridgeId: any(named: "bridgeId"))).thenAnswer((_) async => null);
+  getIt.registerSingleton<SesoriRepository>(sesoriRepository);
   if (getIt.isRegistered<ProjectInventoryService>()) {
     getIt.unregister<ProjectInventoryService>();
   }
@@ -134,6 +141,8 @@ void _registerListServices({
     ),
   );
 }
+
+class _MockSesoriRepository() extends Mock implements SesoriRepository;
 
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 
@@ -164,6 +173,7 @@ Widget testHome() {
             connectionService: getIt<ConnectionService>(),
             selectedComputerService: getIt<SelectedComputerService>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+            sesoriRepository: getIt<SesoriRepository>(),
           ),
         ),
       ],

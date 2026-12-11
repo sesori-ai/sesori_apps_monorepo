@@ -22,6 +22,8 @@ import 'package:sesori_dart_core/src/api/attribution_api.dart' as _i557;
 import 'package:sesori_dart_core/src/api/bridge_api.dart' as _i385;
 import 'package:sesori_dart_core/src/api/bridge_settings_api.dart' as _i415;
 import 'package:sesori_dart_core/src/api/calendar_api.dart' as _i256;
+import 'package:sesori_dart_core/src/api/client/computer_peek_client.dart'
+    as _i183;
 import 'package:sesori_dart_core/src/api/client/relay_http_client.dart'
     as _i857;
 import 'package:sesori_dart_core/src/api/connection_notification_observation_api.dart'
@@ -343,6 +345,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i414.SessionInteractionCalculator>(
       () => const _i414.SessionInteractionCalculator(),
+    );
+    gh.lazySingleton<_i183.ComputerPeekClient>(
+      () => _i183.ComputerPeekClient(
+        cryptoService: gh<_i553.RelayCryptoService>(),
+        authTokenProvider: gh<_i442.AuthTokenProvider>(),
+      ),
     );
     gh.lazySingleton<_i176.VoiceApi>(
       () => _i176.VoiceApi(gh<_i442.AuthenticatedHttpApiClient>()),
@@ -682,6 +690,12 @@ extension GetItInjectableX on _i174.GetIt {
         installedAppBuildRepository: gh<_i507.InstalledAppBuildRepository>(),
       ),
     );
+    gh.lazySingleton<_i581.SesoriApi>(
+      () => _i581.SesoriApi(
+        client: gh<_i857.RelayHttpApiClient>(),
+        peekClient: gh<_i183.ComputerPeekClient>(),
+      ),
+    );
     gh.lazySingleton<_i204.ProductAnalyticsService>(
       () => _i204.ProductAnalyticsService(
         analyticsRepository: gh<_i274.AnalyticsRepository>(),
@@ -727,9 +741,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i675.PullRequestWatchApi>(
       () => _i675.PullRequestWatchApi(client: gh<_i857.RelayHttpApiClient>()),
-    );
-    gh.lazySingleton<_i581.SesoriApi>(
-      () => _i581.SesoriApi(client: gh<_i857.RelayHttpApiClient>()),
     );
     gh.lazySingleton<_i603.SessionApi>(
       () => _i603.SessionApi(client: gh<_i857.RelayHttpApiClient>()),

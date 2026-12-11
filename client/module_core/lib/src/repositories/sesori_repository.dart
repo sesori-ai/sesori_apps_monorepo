@@ -14,6 +14,14 @@ class SesoriRepository({required final SesoriApi _api}) {
   /// on. No profile means Sesori is not set up there yet.
   Future<ApiResponse<SesoriState>> loadState() => _api.getState();
 
+  /// How many questions and To-dos wait across every profile on the computer
+  /// [bridgeId], which need not be the connected one, or null when it could
+  /// not be read.
+  Future<int?> waitingCountOn({required String bridgeId}) async => switch (await _api.getStateOn(bridgeId: bridgeId)) {
+    SuccessResponse(:final data) => data.profiles.fold<int>(0, (sum, profile) => sum + profile.openCount),
+    ErrorResponse() => null,
+  };
+
   /// Sets Sesori up with its first profile [profileName], whose orchestrator
   /// runs on the harness [pluginId], and answers with the new state.
   Future<ApiResponse<SesoriState>> setUp({required String profileName, required String pluginId}) => _api.setUp(

@@ -20,6 +20,12 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../helpers/test_helpers.dart";
 
+/// Reads no waiting counts, as if every other computer were unreachable.
+class _NoCountsSesoriRepository() extends Fake implements SesoriRepository {
+  @override
+  Future<int?> waitingCountOn({required String bridgeId}) async => null;
+}
+
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockSesoriAgentsService() extends Mock implements SesoriAgentsService;
@@ -116,6 +122,7 @@ Widget _app({required AppearanceCubit appearance, ChatInputModeCubit? chatInputM
           connectionService: GetIt.instance<ConnectionService>(),
           selectedComputerService: GetIt.instance<SelectedComputerService>(),
           activeBridgeLocality: GetIt.instance<ActiveBridgeLocality>(),
+          sesoriRepository: _NoCountsSesoriRepository(),
         ),
       ),
     ],

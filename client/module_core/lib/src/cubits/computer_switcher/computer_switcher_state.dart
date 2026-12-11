@@ -15,6 +15,11 @@ final class const ComputerSwitcherState({
   /// The bridge this surface supervises on its own computer, or `null` when it
   /// supervises none (the phone) or its id is not known yet.
   required final String? localId,
+
+  /// How many questions and To-dos wait on each other computer, by bridge id,
+  /// as last read. A computer missing here has not been read, or its read
+  /// failed.
+  required final Map<String, int> waitingCounts,
 }) {
   /// The computer to mark as current. Without a target that is this computer;
   /// a surface without one of its own is served the most recently seen
@@ -37,4 +42,15 @@ final class const ComputerSwitcherState({
   bool canRemove({required String bridgeId}) =>
       !isThisComputer(bridgeId: bridgeId) &&
       computers.any((computer) => computer.id == bridgeId && computer.status == BridgeRegistrationStatus.inactive);
+
+  /// How many questions and To-dos wait on [bridgeId], for a badge: 0 for the
+  /// current computer, whose profiles carry their own badges, and for one that
+  /// is offline or has not been read.
+  int waitingCount({required String bridgeId}) {
+    if (bridgeId == currentId) return 0;
+    final online = computers.any(
+      (computer) => computer.id == bridgeId && computer.status == BridgeRegistrationStatus.active,
+    );
+    return online ? waitingCounts[bridgeId] ?? 0 : 0;
+  }
 }

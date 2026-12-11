@@ -225,13 +225,63 @@ acting on them.
   - the tools_list golden.
 - Analyze and test `bridge/app` and `bridge/sesori_plugin_interface`.
 
-## Later work (rough; each gets detail when it starts)
+## Step 4: The computer menu shows what waits on each other computer (#2924)
 
-- **Each computer's waiting count in the computer menu (#2924).** Why: audit item 18 adapts the Computers entry. What:
-  the menu shows how many pages and To-dos wait on each computer, from data the bridges already serve.
+### Current behavior
+
+- The app talks to one computer at a time. The computer menu (phone home's computer button, the Settings entry, the
+  offline card's "+ n others" row, and the desktop title line's menu through `ComputerMenu.entries`) lists the
+  account's computers from the auth server's `BridgeSummary` list: name, platform and registered presence only.
+- What waits for the user lives on each bridge: `GET /sesori` already returns every profile with its `openCount`
+  (pending pages plus open To-dos). The app reads it only from the connected computer, for the profile badges.
+- The relay lets a phone pin the bridge it talks to (`bridgeId` in its auth message) and allows five phone
+  connections per account. A bridge takes any phone's key exchange and does nothing else on a phone connecting.
+
+### Behavior
+
+- Each time a computer menu opens, the app reads `GET /sesori` from every other computer the auth server lists as
+  online, one at a time, over a short-lived relay connection pinned to that computer. The connection's room key stays
+  in memory, so the app's own connection and its stored key are untouched. One read holds at most one extra phone
+  slot.
+- An online computer other than the current one with questions or To-dos waiting shows their total, summed across its
+  profiles, as the same dark count badge the profile sheet uses, before the row's check. A badge scales in when its
+  read answers, also while the menu is open. Screen readers read "n waiting".
+- The current computer shows no badge: its profiles and tabs already carry theirs. An offline computer, one with
+  nothing waiting, and one whose read failed show none either. A count stays from the last read until the next open.
+
+### Changes
+
+- `ComputerPeekClient` (module_core, transport): opens a `RelayClient` pinned to a bridge with an in-memory room key,
+  sends one GET, closes. `SesoriApi.getStateOn` and `SesoriRepository.waitingCountOn` on top of it.
+- `ComputerSwitcherState.waitingCounts` and `waitingCount(bridgeId:)`; `ComputerSwitcherCubit.refreshWaitingCounts`.
+- `PregoMenuStatusItem.trailing`; `ComputerMenu` shows the badge and refreshes on open (also the desktop title
+  line's menu); one l10n string.
+- No wire, bridge, relay or auth-server change.
+
+### Complexity budget
+
+- No persistent state. In memory: the counts map in the cubit and one "reading" flag, so a second open while reads
+  run starts no second round.
+- Deliberately not added:
+  - a relay or auth-server signal pushed by bridges (#2924's first idea), which would need a relay change and an
+    auth-server deploy;
+  - background polling or reading on connect: reads happen only when the user opens a menu;
+  - parallel reads (they could fill the account's five phone slots);
+  - a badge on the computer button itself, the Computers page or the offline card.
+- Accepted risks (rare): an account already using all five phone slots gets no counts (the read is refused, no
+  badge); a computer registered online whose bridge just dropped costs one short connection that answers offline.
+
+### Verification
+
+- module_core tests: the peek client (pinned bridge, in-memory key, closes on success, offline and failure), the
+  repository sum, the cubit's reads (others online only, one at a time, no second round, failure drops the count).
+- module_app_ui widget test: opening refreshes, and a count arriving while the menu is open shows on the right row with
+  its screen-reader label; none on the current or an offline computer.
+- Analyze `module_core`, `module_prego`, `module_app_ui`, `app`, `desktop`; their test suites.
+- Headless iOS simulator check of the phone's computer menu with fixture data, before and after screenshots.
 
 ## Lifecycle
 
 After the feature steps, one step reconciles `docs/regression/` and one runs the recorded coverage and moves this plan
 to `.plan/completed/`. Coverage level: L2 (bridge and client tests) for every step, plus a headless iOS simulator check
-of the Agents screen for any step that changes it.
+of the Agents screen for any step that changes it, and of the computer menu for step 4.
