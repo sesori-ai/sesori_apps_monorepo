@@ -295,6 +295,11 @@ abstract class AcpPlugin({
   /// behavior accepts every advertised non-terminal method.
   Set<String>? get authMethodAllowlist => null;
 
+  /// Whether the handshake sends `authenticate` when the agent advertises auth
+  /// methods. An agent whose only method is an interactive sign-in turns this
+  /// off: it checks its own login and refuses `session/new` while logged out.
+  bool get authenticatesOnConnect => true;
+
   /// Standard client identity used consistently by live and replay connections.
   AcpClientIdentity get initializeClientIdentity => acpDefaultClientIdentity;
 
@@ -761,14 +766,22 @@ abstract class AcpPlugin({
   /// plugin) rather than driving the agent with a protocol it rejected.
   Future<AcpInitializeResult> _initialize(AcpStdioClient client) async {
     try {
-      final result = await AcpAgentApi(client: client).initialize(
-        clientIdentity: initializeClientIdentity,
-        formElicitation: supportsFormElicitation,
-        capabilityMeta: initializeCapabilityMeta,
-        authMethodId: authMethodId,
-        authMethodAllowlist: authMethodAllowlist,
-        timeout: initializeTimeout,
-      );
+      final api = AcpAgentApi(client: client);
+      final result = authenticatesOnConnect
+          ? await api.initialize(
+              clientIdentity: initializeClientIdentity,
+              formElicitation: supportsFormElicitation,
+              capabilityMeta: initializeCapabilityMeta,
+              authMethodId: authMethodId,
+              authMethodAllowlist: authMethodAllowlist,
+              timeout: initializeTimeout,
+            )
+          : await api.initializeWithoutAuthentication(
+              clientIdentity: initializeClientIdentity,
+              formElicitation: supportsFormElicitation,
+              capabilityMeta: initializeCapabilityMeta,
+              timeout: initializeTimeout,
+            );
       validateInitializeResult(result);
       return result;
     } on Object catch (error, stackTrace) {

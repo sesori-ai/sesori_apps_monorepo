@@ -92,6 +92,50 @@ void main() {
       expect((await initializing).protocolVersion, 2);
     });
 
+    test("initializeWithoutAuthentication keeps advertised methods and sends no authenticate", () async {
+      final initializing = api.initializeWithoutAuthentication(
+        clientIdentity: acpDefaultClientIdentity,
+        formElicitation: false,
+        capabilityMeta: null,
+        timeout: const Duration(seconds: 5),
+      );
+      final initialize = await waitForFrame("initialize");
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": initialize["id"],
+        "result": initializeResult(
+          authMethods: [
+            {"id": "device-login", "name": "Sign in with a device code"},
+          ],
+        ),
+      });
+
+      final result = await initializing;
+
+      expect(result.requiresAuth, isTrue);
+      expect(fake.written.where((frame) => frame["method"] == "authenticate"), isEmpty);
+    });
+
+    test("initializeWithoutAuthentication rejects an unsupported negotiated version", () async {
+      final initializing = api.initializeWithoutAuthentication(
+        clientIdentity: acpDefaultClientIdentity,
+        formElicitation: false,
+        capabilityMeta: null,
+        timeout: const Duration(seconds: 5),
+      );
+      final initialize = await waitForFrame("initialize");
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": initialize["id"],
+        "result": {
+          ...initializeResult(authMethods: const []),
+          "protocolVersion": 2,
+        },
+      });
+
+      await expectLater(initializing, throwsA(isA<StateError>()));
+    });
+
     test("authenticate can continue an initializeOnly result", () async {
       final initializing = api.initializeOnly(
         clientIdentity: acpDefaultClientIdentity,
