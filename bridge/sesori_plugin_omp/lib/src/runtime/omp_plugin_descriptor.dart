@@ -9,6 +9,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 
 import "../api/omp_linux_libc_probe_api.dart";
+import "../api/omp_user_mcp_api.dart";
 import "../omp_binary.dart";
 import "../omp_identity.dart";
 import "../omp_plugin_impl.dart";
@@ -23,6 +24,7 @@ typedef OmpPluginFactory = OmpPlugin Function({
   required AcpProcessFactory processFactory,
   required ServerClock clock,
   required SesoriMcpAccess? sesoriMcp,
+  required OmpUserMcpApi userMcp,
 });
 
 typedef OmpRuntimeAssetServiceFactory = OmpRuntimeAssetService Function({
@@ -55,6 +57,7 @@ OmpPlugin _buildOmpPlugin({
   required AcpProcessFactory processFactory,
   required ServerClock clock,
   required SesoriMcpAccess? sesoriMcp,
+  required OmpUserMcpApi userMcp,
 }) => OmpPlugin(
   binaryPath: binaryPath,
   launchDirectory: launchDirectory,
@@ -62,6 +65,7 @@ OmpPlugin _buildOmpPlugin({
   processFactory: processFactory,
   clock: clock,
   sesoriMcp: sesoriMcp,
+  userMcp: userMcp,
 );
 
 final class const OmpPluginDescriptor({
@@ -348,6 +352,10 @@ final class const OmpPluginDescriptor({
       ),
       clock: host.clock,
       sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
+      userMcp: OmpUserMcpApi(
+        homeDirectory: OmpUserMcpApi.defaultProfileHome(environment: host.environment),
+        stateDirectory: host.stateDirectory,
+      ),
     );
     return await AcpBridgePlugin.start(plugin: omp, host: host, connectBudget: _connectBudget);
   }

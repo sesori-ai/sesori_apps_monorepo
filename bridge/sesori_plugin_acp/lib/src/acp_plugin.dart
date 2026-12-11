@@ -700,11 +700,15 @@ abstract class AcpPlugin({
   @override
   Stream<BridgeSseEvent> get events => _eventBuffer.stream;
 
-  AcpStdioClient _createClient({required String logTag}) {
+  /// Spawns the short-lived history-replay process: the live factory unless a
+  /// plugin keeps live-only launch arguments off it.
+  AcpProcessFactory get replayProcessFactory => _processFactory;
+
+  AcpStdioClient _createClient({required String logTag, required AcpProcessFactory processFactory}) {
     final interceptors = createOutputInterceptors();
     return AcpStdioClient(
       launchSpec: launchSpec,
-      processFactory: _processFactory,
+      processFactory: processFactory,
       logTag: logTag,
       stdoutInterceptor: interceptors.stdout,
       stderrInterceptor: interceptors.stderr,
@@ -716,7 +720,7 @@ abstract class AcpPlugin({
     if (existing != null) return existing;
     final future = () async {
       _authenticationFailure = null;
-      final client = _createClient(logTag: id);
+      final client = _createClient(logTag: id, processFactory: _processFactory);
       _client = client;
       try {
         await client.connect();
@@ -2979,7 +2983,7 @@ abstract class AcpPlugin({
     }
     // History via `session/load` replay on a dedicated short-lived client so
     // replayed updates don't interleave with the live session's stream.
-    final replayClient = _createClient(logTag: "$id-replay");
+    final replayClient = _createClient(logTag: "$id-replay", processFactory: replayProcessFactory);
     late final AcpSessionReplayCollector replayCollector;
     List<PluginMessageWithParts> buildReplay() => replayCollector.buildWithAssistantSelection(
       modelId: eventMapper.modelForSession(sessionId: sessionId),

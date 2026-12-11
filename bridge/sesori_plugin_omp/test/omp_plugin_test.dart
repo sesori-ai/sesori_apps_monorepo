@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:acp_plugin/acp_testing.dart";
@@ -20,6 +21,7 @@ void main() {
       spawns = 0;
       plugin = OmpPlugin(
         sesoriMcp: null,
+        userMcp: OmpUserMcpApi(homeDirectory: null, stateDirectory: "/unused"),
         binaryPath: OmpBinary.defaultBinary,
         launchDirectory: "/repo",
         scratchDirectory: null,
@@ -153,6 +155,59 @@ void main() {
       expect(authenticate["params"], {"methodId": "agent"});
       respond(authenticate, const {});
       expect(await connecting, isTrue);
+    });
+
+    test("launches the live process with the user's MCP servers named in a config overlay", () async {
+      await plugin.dispose();
+      final home = Directory.systemTemp.createTempSync("omp-home-");
+      addTearDown(() => home.deleteSync(recursive: true));
+      Directory("${home.path}/.omp/agent").createSync(recursive: true);
+      File("${home.path}/.omp/agent/mcp.json").writeAsStringSync('{"mcpServers": {"probe": {"command": "x"}}}');
+      plugin = OmpPlugin(
+        sesoriMcp: null,
+        userMcp: OmpUserMcpApi(homeDirectory: home.path, stateDirectory: "${home.path}/state"),
+        binaryPath: OmpBinary.defaultBinary,
+        launchDirectory: "/repo",
+        scratchDirectory: null,
+        clock: const ServerClock(),
+        processFactory: (spec) async {
+          launchSpec = spec;
+          return fake;
+        },
+      );
+
+      unawaited(plugin.ensureConnected());
+      await waitForFrame(AcpMethods.initialize);
+
+      expect(launchSpec.args, ["acp", "--config", "${home.path}/state/omp-acp-mcp.yml"]);
+
+      await plugin.replayProcessFactory(plugin.launchSpec);
+      expect(launchSpec.args, ["acp"], reason: "history replay starts no user MCP servers");
+    });
+
+    test("launches without the overlay when the user's MCP config is broken", () async {
+      await plugin.dispose();
+      final home = Directory.systemTemp.createTempSync("omp-home-");
+      addTearDown(() => home.deleteSync(recursive: true));
+      Directory("${home.path}/.omp/agent").createSync(recursive: true);
+      File("${home.path}/.omp/agent/mcp.json").writeAsStringSync("[1]");
+      plugin = OmpPlugin(
+        sesoriMcp: null,
+        userMcp: OmpUserMcpApi(homeDirectory: home.path, stateDirectory: "${home.path}/state"),
+        binaryPath: OmpBinary.defaultBinary,
+        launchDirectory: "/repo",
+        scratchDirectory: null,
+        clock: const ServerClock(),
+        processFactory: (spec) async {
+          launchSpec = spec;
+          return fake;
+        },
+      );
+
+      unawaited(plugin.ensureConnected());
+      await waitForFrame(AcpMethods.initialize);
+
+      expect(launchSpec.args, ["acp"]);
     });
 
     test("advertises form elicitation", () {
@@ -1458,6 +1513,7 @@ void main() {
       final specs = <AcpLaunchSpec>[];
       plugin = OmpPlugin(
         sesoriMcp: null,
+        userMcp: OmpUserMcpApi(homeDirectory: null, stateDirectory: "/unused"),
         binaryPath: OmpBinary.defaultBinary,
         launchDirectory: "/repo",
         scratchDirectory: null,
@@ -1477,6 +1533,11 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await plugin.resetConnectionAfterExit();
       final reconnecting = plugin.ensureConnected();
+      // The live spawn reads the user's MCP config first, so wait for the
+      // replacement process before reading its frames.
+      for (var i = 0; i < 200 && processes.length < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
       final initialize = await waitForFrame(AcpMethods.initialize);
       respond(initialize, {
         "protocolVersion": 1,
