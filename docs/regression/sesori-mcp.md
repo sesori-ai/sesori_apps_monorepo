@@ -184,8 +184,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   list. Sesori then gets a notice naming the moved duties and work. A failed send leaves the source's conversation, work
   and duties (its opening notice stays dropped), and Sesori gets a notice with the reason (the send's user-facing
   reason, else its error code); any other failure is logged and Sesori is told to check both agents. A restart during
-  the merge fails the send the same way. A target paused or retired while the summary is
-  written gets no handoff prompt: the send fails as `targetRefused` with that reason, so nothing moves. Both agents
+  the merge fails the send the same way. A target paused, retired or moved to another
+  profile while the summary is written, or a source retired or moved meanwhile, gets no handoff prompt: the send fails as `targetRefused` with that reason, so nothing moves. Both agents
   are read again inside the transaction that retires the source: a source retired meanwhile, or either agent moved to
   another profile, stops the merge there (the target keeps the handoff, nothing else moves, and Sesori is told why);
   a target retired by then gets no duties, they go to Sesori, and the notice says so. A source paused meanwhile is

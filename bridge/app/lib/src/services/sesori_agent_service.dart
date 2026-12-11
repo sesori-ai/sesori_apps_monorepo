@@ -585,10 +585,17 @@ class SesoriAgentService({
       await _sends.send(
         sourceSessionId: source.sessionId,
         targetSessionId: target.sessionId,
-        targetRefusal: () async => switch (await _agents.agentById(agentId: target.id)) {
-          null => "${target.name} was retired meanwhile",
-          SesoriAgent(pause: _?) => "${target.name} was paused meanwhile",
-          SesoriAgent() => null,
+        targetRefusal: () async {
+          if ((await _agents.agentById(agentId: source.id))?.profileId != source.profileId) {
+            return "${source.name} was retired or moved to another profile meanwhile";
+          }
+          return switch (await _agents.agentById(agentId: target.id)) {
+            null => "${target.name} was retired meanwhile",
+            SesoriAgent(:final profileId) when profileId != source.profileId =>
+              "${target.name} was moved to another profile meanwhile",
+            SesoriAgent(pause: _?) => "${target.name} was paused meanwhile",
+            SesoriAgent() => null,
+          };
         },
       );
       final retirement = await _retire(agent: source, dutiesToAgentId: target.id);

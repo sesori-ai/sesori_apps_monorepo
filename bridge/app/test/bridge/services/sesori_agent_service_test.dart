@@ -729,6 +729,33 @@ void main() {
   });
 
   for (final moved in ["source", "target"]) {
+    test("a $moved moved to another profile before the handoff gets no handoff, and nothing moves", () async {
+      final seo = await createAgent(name: "SEO");
+      final docs = await createAgent(name: "Docs");
+      final duty = await dutyOf(owner: seo, name: "Audit pages");
+      final summaryWritten = Completer<void>();
+      sends.next = summaryWritten.future;
+
+      await succeeded(
+        tool: "merge_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+      );
+      await agents.moveToProfile(agentId: moved == "source" ? seo.id : docs.id, toProfileId: profileB);
+      summaryWritten.complete();
+      await pumpEventQueue();
+
+      expect((await agents.agentIncludingRetired(agentId: seo.id))?.retiredAt, isNull);
+      expect((await duties.get(dutyId: duty.id))?.ownerAgentId, seo.id);
+      final last = notices.delivered.lastWhere((delivery) => delivery.sessionId == "orchestrator-a");
+      expect(
+        last.notice.summary,
+        moved == "source"
+            ? "Could not merge SEO into Docs: SEO was retired or moved to another profile meanwhile."
+            : "Could not merge SEO into Docs: Docs was moved to another profile meanwhile.",
+      );
+    });
+
     test("a $moved moved to another profile during the summary stops the merge before anything moves", () async {
       final seo = await createAgent(name: "SEO");
       final docs = await createAgent(name: "Docs");
