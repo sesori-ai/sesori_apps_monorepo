@@ -308,12 +308,13 @@ class WorkListService({
   ].lastOrNull;
 
   /// Gives [item] of [owner]'s list [details] without telling anyone, as a
-  /// duty that tells its owner itself does. [details] must fit
-  /// [maxDetailsLength].
+  /// duty that tells its owner itself does.
   Future<WorkItem> replaceDutyDetails({required SesoriAgent owner, required WorkItem item, required String details}) =>
       _save(
         owner: owner,
-        item: item.copyWith(details: details),
+        item: item.copyWith(
+          details: _optional(text: details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong),
+        ),
       );
 
   /// Stores [text], what a duty did to [item] on the list of [agent], which

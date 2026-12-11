@@ -1100,6 +1100,8 @@
   "@sesoriNoticeDutyFired": {"description": "Title of the transcript card for a duty that fired.", "placeholders": {"dutyName": {"type": "String"}}},
   "sesoriNoticeDutyFiredBody": "{subtaskCount, plural, =0{Added “{itemName}” to the work list.} =1{Added “{itemName}” with 1 subtask to the work list.} other{Added “{itemName}” with {subtaskCount} subtasks to the work list.}}",
   "@sesoriNoticeDutyFiredBody": {"description": "Body of the card for a duty that fired: the work item it added.", "placeholders": {"itemName": {"type": "String"}, "subtaskCount": {"type": "int"}}},
+  "sesoriNoticeDutyOutputAddedBody": "Added new output to “{itemName}”.",
+  "@sesoriNoticeDutyOutputAddedBody": {"description": "Body of the card for a script duty that fired while its earlier work item was still open: its new output went into that item.", "placeholders": {"itemName": {"type": "String"}}},
   "sesoriNoticeReassignDuties": "{count, plural, =1{Sesori took over 1 duty from before it was set up} other{Sesori took over {count} duties from before it was set up}}",
   "@sesoriNoticeReassignDuties": {"description": "Title of the transcript card where the scheduled tasks the computer ran before Sesori were handed to Sesori.", "placeholders": {"count": {"type": "int"}}},
   "sesoriNoticeSkillLearned": "{agentName} learned a skill",

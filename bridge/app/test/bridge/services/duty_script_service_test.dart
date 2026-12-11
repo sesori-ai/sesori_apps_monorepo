@@ -300,6 +300,10 @@ void main() {
     expect(notices.sent.last.timing, SessionNoticeTiming.afterTurn);
     expect(notices.sent.last.notice.summary, "Duty “Price watch” added new output to “Check the new prices”.");
     expect(notices.sent.last.notice.guidance, contains("(id: ${first.id})"));
+    expect(
+      notices.sent.last.notice.detail,
+      const SesoriNotice.dutyOutputAdded(dutyName: "Price watch", itemName: "Check the new prices"),
+    );
 
     await work.put(
       sessionId: "seo",

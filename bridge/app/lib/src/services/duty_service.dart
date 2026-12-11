@@ -638,7 +638,14 @@ class DutyService({
           "Your duty “${duty.name}” (id: ${duty.id}) came due and $what, do it, and complete it with "
           "complete_work_item.${skillIndex == null ? "" : "\n\n$skillIndex"}",
       reference: null,
-      detail: SesoriNotice.dutyFired(dutyName: duty.name, itemName: item.name, subtaskCount: item.subtasks.length),
+      detail: switch (change) {
+        DutyItemChange.added => SesoriNotice.dutyFired(
+          dutyName: duty.name,
+          itemName: item.name,
+          subtaskCount: item.subtasks.length,
+        ),
+        DutyItemChange.appended => SesoriNotice.dutyOutputAdded(dutyName: duty.name, itemName: item.name),
+      },
     );
   }
 

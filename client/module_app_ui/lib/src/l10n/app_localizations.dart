@@ -2584,6 +2584,12 @@ abstract class AppLocalizations {
   /// **'{subtaskCount, plural, =0{Added “{itemName}” to the work list.} =1{Added “{itemName}” with 1 subtask to the work list.} other{Added “{itemName}” with {subtaskCount} subtasks to the work list.}}'**
   String sesoriNoticeDutyFiredBody(String itemName, int subtaskCount);
 
+  /// Body of the card for a script duty that fired while its earlier work item was still open: its new output went into that item.
+  ///
+  /// In en, this message translates to:
+  /// **'Added new output to “{itemName}”.'**
+  String sesoriNoticeDutyOutputAddedBody(String itemName);
+
   /// Title of the transcript card where the scheduled tasks the computer ran before Sesori were handed to Sesori.
   ///
   /// In en, this message translates to:

@@ -2206,6 +2206,11 @@ void main() {
                 parts: [text("script", "The script of duty “Uptime” failed 3 times in a row.")],
               ),
               sesoriRow(
+                "output",
+                notice: const SesoriNotice.dutyOutputAdded(dutyName: "Price watch", itemName: "Check prices"),
+                parts: [text("output", "Duty “Price watch” added new output to “Check prices”.")],
+              ),
+              sesoriRow(
                 "answers",
                 notice: const SesoriNotice.pagesAnswered(pageIds: ["p1"], todoIds: []),
                 parts: [text("answers", "You answered “Tax ID”.")],
@@ -2227,6 +2232,9 @@ void main() {
       expect(find.text("Sesori checked in on its own"), findsOneWidget);
       expect(find.text("SEO learned a skill"), findsOneWidget);
       expect(find.textContaining("“Search Console first”. SEO only.", findRichText: true), findsOneWidget);
+
+      expect(find.text("Duty “Price watch” ran"), findsOneWidget);
+      expect(find.textContaining("Added new output to “Check prices”.", findRichText: true), findsOneWidget);
 
       expect(find.text("A duty's script keeps failing"), findsOneWidget);
       expect(find.textContaining("Could not resolve host", findRichText: true), findsOneWidget);

@@ -391,8 +391,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   output fires the duty: a section "Its script printed (<YYYY-MM-DD HH:MM> UTC):" with the first 4 KB of stdout (its last lines when it printed over 16 KB) ends the item's details, and the
   usual `dutyFired` notice follows. Each item records the duty that added it. While the item a script duty added is
   not completed (open or blocked) and still on its current owner's list, the next fire adds its section to the end of
-  that item's details instead of adding another item, and the owner's after-turn notice says "Duty “<name>” added new
-  output to “<item>”" (a paused owner's resume notice says the same). Past the 16,000-character details limit the
+  that item's details instead of adding another item, and the owner's after-turn notice is a `dutyOutputAdded{dutyName,
+  itemName}` notice ("Duty “<name>” added new output to “<item>”.", a card "Duty “<name>” ran" / "Added new output to
+  “<item>”." in the app; an older app shows the summary line), and a paused owner's resume notice says the same. Past the 16,000-character details limit the
   oldest whole sections go: the duty's own details stay first, then "(Older output was trimmed.)", then the newest
   sections that fit. Once the item is completed, the next fire adds a new item. Items added by hand, and items a duty
   added before items recorded their duty, never take output. Scheduled duties still add one item per fire. Exit 0 with blank output is a quiet run. Any other ending (exit code, timeout,
