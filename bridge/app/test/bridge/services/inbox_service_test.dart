@@ -237,6 +237,23 @@ void main() {
     );
   });
 
+  test("a page with no questions is refused, sections or not", () async {
+    for (final sections in [
+      const <PageSectionDraft>[],
+      [_section(questions: const [])],
+    ]) {
+      await expectLater(
+        service.filePage(
+          caller: _orchestrator,
+          draft: PageDraft(title: "Launch", intro: null, sections: sections),
+          priority: SesoriInboxPriority.normal,
+          forAgentId: null,
+        ),
+        throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.noQuestions)),
+      );
+    }
+  });
+
   test("a filed page leaves the orchestrator promptable and shows in its profile's inbox", () async {
     final pageId = await filePage(
       questions: [_question(id: "q1", isRequired: true)],
@@ -623,8 +640,14 @@ void main() {
   });
 
   test("only urgent items push, naming their profile", () async {
-    await filePage(questions: const [], priority: SesoriInboxPriority.high);
-    final urgentPage = await filePage(questions: const [], priority: SesoriInboxPriority.urgent);
+    await filePage(
+      questions: [_question(id: "q1", isRequired: false)],
+      priority: SesoriInboxPriority.high,
+    );
+    final urgentPage = await filePage(
+      questions: [_question(id: "q1", isRequired: false)],
+      priority: SesoriInboxPriority.urgent,
+    );
     final urgentTodo = await service.fileTodo(
       caller: _orchestrator,
       title: "Renew the domain",
@@ -1083,9 +1106,9 @@ void main() {
   });
 
   test("the inbox pages its settled items with older cursors and counts", () async {
-    final waiting = await filePage(questions: const []);
+    final waiting = await filePage(questions: [_question(id: "q1", isRequired: false)]);
     final pageIds = [
-      for (var i = 0; i < 3; i++) await filePage(questions: const []),
+      for (var i = 0; i < 3; i++) await filePage(questions: [_question(id: "q1", isRequired: false)]),
     ];
     for (final id in pageIds) {
       await service.withdrawPage(caller: _orchestrator, pageId: id, reason: "Done");

@@ -40,6 +40,9 @@ enum InboxRefusal() {
 
   /// The page changed while the added questions were checked against it.
   pageChanged,
+
+  /// A new page was filed without a single question.
+  noQuestions,
   titleTooLong,
   detailsTooLong,
   reasonTooLong,
@@ -153,6 +156,9 @@ class InboxService({
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     await _requireAgent(orchestrator: orchestrator, agentId: forAgentId);
+    if (draft.sections.every((section) => section.questions.isEmpty)) {
+      throw const InboxRefusedException(reason: InboxRefusal.noQuestions);
+    }
     final PageComposed composed;
     switch (await _pageDrafts.compose(sessionId: orchestrator.sessionId, draft: draft)) {
       case final PageDraftProblem problem:
