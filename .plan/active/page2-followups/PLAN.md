@@ -119,11 +119,71 @@ Verification: bridge service, tool and route tests (pause, refusals, resume rule
 the default, cubit and widget tests, analyze, and headless iOS simulator before/after screenshots of the agent page
 running and paused.
 
+## Step 4: MCP sign-in as a To-do (31)
+
+Current behavior: To-dos are text only. Signing in to an MCP server works in the app only from an MCP inventory
+screen: a session page's menu (session scope) or Settings › Harnesses › harness › MCP. `McpAuthenticationService`
+on the bridge owns the one running sign-in and knows when it completes (`McpAuthenticationCompleted`, with the plugin
+id and the `McpServerTarget`). No harness pushes "this server needs sign-in": the inventory is read on demand, and
+Claude Code answers it only for a live session.
+
+Design, following the user's rule for 31 that harness needs go to Sesori first and Sesori decides what reaches the
+user: Sesori files the sign-in To-do with `file_todo`; the bridge does not file it by itself. An agent that hits an
+MCP server needing sign-in tells Sesori, as it does for any blocker. Every MCP-capable harness (Claude Code, Codex,
+OpenCode) answers session-scope inventory, so the To-do points at the agent's own session.
+
+Split into two PRs, because the bridge part changes the database and the wire.
+
+### 4a: bridge and wire
+
+- `file_todo` gains an optional `mcp_server` (the server's name as the harness lists it, which is its inventory key).
+  The To-do points at the `for_agent` agent's session, or at Sesori's own session when it is for no agent, so Sesori
+  can file one for its own MCP servers too. The bridge does not read the inventory at filing time (Claude Code needs a
+  live session for that); a wrong name shows up on the MCP screen as a missing server.
+- `sesori_todos` gains a nullable `mcp_server_key`, schema v47. The harness and session come from the To-do's agent,
+  so nothing else is stored.
+- Wire: `SesoriInboxTodo.mcpSignIn` (`SesoriInboxTodoMcpSignIn`: the `McpInventoryRequest` for the agent's session
+  scope and the `serverKey`). Null for a plain To-do, and when the agent is gone. Older bridges omit it, so it is
+  nullable with a COMPATIBILITY marker. Older apps ignore it and show the To-do as text; the tool description asks
+  Sesori to keep the details readable on their own, and the user can still settle it by hand.
+- `McpAuthenticationService` gains a `completed` stream of each succeeded sign-in (server key and the
+  `McpInventoryRequest` it changed); a listener wires it to `InboxService.settleMcpSignIns`, so the two services stay independent. There, every
+  open MCP sign-in To-do whose agent runs on that plugin
+  and whose server key matches settles as done through the existing `settleTodo` path, with the note "Signed in from
+  the app", so Sesori hears it as it hears a user's Done. It also matches on the sign-in's effect scope: a
+  harness-wide sign-in settles every session's To-do, a session one only its own. A project-wide sign-in made from a
+  project screen settles nothing (the To-do stays open for the user to mark). `McpSignInTodoListener` in
+  `lib/src/listeners/` owns the subscription.
+- `list_todos` shows the server of an MCP sign-in To-do. `update_todo` cannot change it.
+- `docs/regression/sesori-mcp.md` records the parameter and the settlement.
+
+### 4b: the To-do page
+
+- An open MCP sign-in To-do shows a "Sign in to <server>" button above its details. It opens the existing MCP
+  inventory for the agent's session (`showMcpInventory` with `mutationsAllowed: true`), where the server's row runs
+  the existing sign-in. `SesoriTodoDetail` lives in `module_app_ui`, so it takes a sign-in callback that the phone
+  (`sesori_home_screen.dart`) and desktop (`desktop_sesori_screen.dart`, `desktop_sesori_side_panel.dart`) shells
+  provide. The To-do settles itself when the sign-in succeeds; the inbox refresh shows it done.
+- The list row gets no new tag; the title says what it is.
+
+Not added: the bridge filing sign-in To-dos by itself (no harness pushes the need, and the rule sends needs through
+Sesori), a dedicated sign-in screen (the inventory row already runs it), and checking at filing time that the server
+exists.
+
+Accepted limit for now (open question to the user, 2026-12-11): for Claude Code the MCP screen needs the agent's
+session process to be live, and otherwise says "Start or resume this session to inspect its MCP servers". An idle
+process stops after 45 minutes, so a sign-in To-do opened later often lands there. The sign-in itself covers the whole
+harness. The alternative is to have the button start the session's process without a turn, which is new machinery.
+
+Plan review (sub-agent, 2026-12-11): applied the `completed` stream seam, filing for Sesori's own session instead of
+refusing without `for_agent`, and the named 4b wiring; raised the Claude Code live-session limit above as a question.
+
+Verification: bridge tool, service and migration tests (filing for an agent and for Sesori, settlement on a completed
+sign-in, no settlement for another server or plugin), shared JSON tests, client widget test for the button, analyze,
+headless iOS simulator before/after screenshots of an MCP sign-in To-do, and the step 5 L3 run.
+
 ## Later steps (rough)
 
-4. **MCP sign-in as a To-do (31).** When an agent's harness reports an MCP server that needs sign-in, a To-do of a new
-   kind opens the existing in-app MCP authentication and settles when it succeeds. Needs a new To-do shape on the wire,
-   so an older app needs an honest fallback.
 5. **Verify and retire.** Run the matrix below and move the plan to `.plan/completed/`.
 
 ## Verification matrix

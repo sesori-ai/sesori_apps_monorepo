@@ -1,5 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "mcp.dart";
 import "pending_page.dart";
 
 part "sesori_inbox.freezed.dart";
@@ -174,9 +175,24 @@ sealed class SesoriInboxTodo with _$SesoriInboxTodo {
     /// The user's latest question about the To-do; null if they never asked.
     required SesoriInboxTodoQuestion? question,
     required SesoriInboxTodoState state,
+
+    /// What to sign in to when the To-do asks the user to sign in to an MCP
+    /// server; null for any other To-do, and once its agent is gone.
+    // COMPATIBILITY 2026-12-11 (v2.0.0): bridges before MCP sign-in To-dos
+    // omit it, which reads as null.
+    required SesoriInboxTodoMcpSignIn? mcpSignIn,
   }) = _SesoriInboxTodo;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoFromJson(json);
+}
+
+/// The MCP server an MCP sign-in To-do asks the user to sign in to: [serverKey]
+/// in the inventory [inventory] answers, which is the agent's own session.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxTodoMcpSignIn with _$SesoriInboxTodoMcpSignIn {
+  const factory({required McpInventoryRequest inventory, required String serverKey}) = _SesoriInboxTodoMcpSignIn;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoMcpSignInFromJson(json);
 }
 
 @Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)

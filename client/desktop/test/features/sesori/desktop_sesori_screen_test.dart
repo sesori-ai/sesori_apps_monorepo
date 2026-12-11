@@ -990,6 +990,7 @@ const _dns = SesoriInboxTodo(
   updatedAt: null,
   question: SesoriInboxTodoQuestion.asked(question: "Which zone?", askedAt: 2),
   state: SesoriInboxTodoState.open(),
+  mcpSignIn: null,
 );
 
 const _doneMx = SesoriInboxTodo(
@@ -1003,6 +1004,7 @@ const _doneMx = SesoriInboxTodo(
   updatedAt: null,
   question: null,
   state: SesoriInboxTodoState.done(note: null, settledAt: 3),
+  mcpSignIn: null,
 );
 
 const _withDns = InboxState.loaded(

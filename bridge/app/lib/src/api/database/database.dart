@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 46;
+  int get schemaVersion => 47;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -551,6 +551,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
         // paused agent paused itself.
         await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.pausedBy);
         await customStatement("UPDATE sesori_agents SET paused_by = 'self' WHERE paused_at IS NOT NULL");
+      },
+      from46To47: (m, schema) async {
+        await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.mcpServerKey);
       },
     ),
     beforeOpen: (details) async {

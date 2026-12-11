@@ -78,6 +78,11 @@ class SesoriTodosTable() extends Table {
   /// Sesori's reason; set exactly when the To-do is withdrawn.
   TextColumn get withdrawReason => text().nullable()();
 
+  /// For a To-do asking the user to sign in to an MCP server: the server's key
+  /// in the MCP inventory of [forAgentId]'s session, which settles the To-do
+  /// once a sign-in to it succeeds. Null for any other To-do.
+  TextColumn get mcpServerKey => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 

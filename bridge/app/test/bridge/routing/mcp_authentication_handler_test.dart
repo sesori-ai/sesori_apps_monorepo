@@ -36,6 +36,7 @@ void main() {
   late PostMcpAuthenticationContinueHandler continueHandler;
   final changes = <Object?>[];
   final inventoryChanges = <McpInventoryRequest>[];
+  final completed = <McpSignInCompletion>[];
 
   setUp(() async {
     db = createTestDatabase();
@@ -48,8 +49,10 @@ void main() {
     continueHandler = PostMcpAuthenticationContinueHandler(service: service);
     changes.clear();
     inventoryChanges.clear();
+    completed.clear();
     service.changes.listen(changes.add);
     service.inventoryChanges.listen(inventoryChanges.add);
+    service.completed.listen(completed.add);
     await recordSessionBinding(
       database: db,
       sessionId: "bridge-session",
@@ -110,11 +113,14 @@ void main() {
     await _pump();
     expect(state(), isA<McpAuthenticationCallbackChallenge>());
     expect(inventoryChanges, isEmpty);
+    expect(completed, isEmpty);
     await plugin.authEvents.close();
     await _pump();
     expect(state(), isA<McpAuthenticationCompleted>());
     expect(jsonEncode(service.current), isNot(contains("fixture-private")));
     expect(inventoryChanges.single.scope, const McpHarnessScope());
+    expect(completed.single.serverKey, "opaque-server");
+    expect(completed.single.inventory, inventoryChanges.single);
   });
 
   test("competing starts are busy during native preparation without replacing the target", () async {

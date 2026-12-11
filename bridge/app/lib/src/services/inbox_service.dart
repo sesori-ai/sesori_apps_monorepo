@@ -163,6 +163,9 @@ class InboxService({
   /// names no limit, and the most a request may ask for.
   static const int maxSettledLimit = 50;
 
+  /// The note an MCP sign-in To-do settles with once the sign-in succeeds.
+  static const String mcpSignedInNote = "Signed in from the app.";
+
   /// The id of an action page's one question.
   static const String actionQuestionId = "decision";
 
@@ -424,6 +427,7 @@ class InboxService({
     required String? summary,
     required SesoriInboxPriority priority,
     required String? forAgentId,
+    required String? mcpServerKey,
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     if (title.length > maxTodoTitleLength) throw const InboxRefusedException(reason: InboxRefusal.titleTooLong);
@@ -437,6 +441,7 @@ class InboxService({
       summary: summary,
       priority: priority,
       forAgentId: forAgentId,
+      mcpServerKey: mcpServerKey,
     );
     Log.i("Sesori filed To-do ${todo.id}");
     await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: title);
@@ -521,21 +526,24 @@ class InboxService({
   /// `GET /inbox`: [profileId]'s waiting items, then its [settledLimit] most
   /// recently settled ones of each kind.
   Future<SesoriInbox> inbox({required String profileId, required int settledLimit}) async {
-    final (pending, answered, open, settled, pageCount, todoCount, tag) = await (
+    final (pending, answered, open, settled, pageCount, todoCount, members) = await (
       _pages.pending(profileId: profileId, query: null),
       _pages.settled(profileId: profileId, before: null, limit: settledLimit),
       _todos.open(profileId: profileId),
       _todos.settled(profileId: profileId, before: null, limit: settledLimit),
       _pages.countSettled(profileId: profileId),
       _todos.countSettled(profileId: profileId),
-      _agentTagger(profileId: profileId),
+      _agents.membersOfProfile(profileId: profileId),
     ).wait;
     return SesoriInbox(
       pages: [
-        for (final page in [...pending, ...answered.items]) page.toInboxPage(forAgent: tag(page.forAgentId)),
+        for (final page in [...pending, ...answered.items])
+          page.toInboxPage(
+            forAgent: _agentTag(members: members, agentId: page.forAgentId),
+          ),
       ],
       todos: [
-        for (final todo in [...open, ...settled.items]) todo.toInboxTodo(forAgent: tag(todo.forAgentId)),
+        for (final todo in [...open, ...settled.items]) _inboxTodo(todo: todo, members: members),
       ],
       settledPageCount: pageCount,
       settledTodoCount: todoCount,
@@ -551,12 +559,17 @@ class InboxService({
     required InboxSettledCursor before,
     required int limit,
   }) async {
-    final (slice, tag) = await (
+    final (slice, members) = await (
       _pages.settled(profileId: profileId, before: before, limit: limit),
-      _agentTagger(profileId: profileId),
+      _agents.membersOfProfile(profileId: profileId),
     ).wait;
     return SesoriInboxSettledPages(
-      pages: [for (final page in slice.items) page.toInboxPage(forAgent: tag(page.forAgentId))],
+      pages: [
+        for (final page in slice.items)
+          page.toInboxPage(
+            forAgent: _agentTag(members: members, agentId: page.forAgentId),
+          ),
+      ],
       older: slice.older?.encode(),
     );
   }
@@ -568,29 +581,40 @@ class InboxService({
     required InboxSettledCursor before,
     required int limit,
   }) async {
-    final (slice, tag) = await (
+    final (slice, members) = await (
       _todos.settled(profileId: profileId, before: before, limit: limit),
-      _agentTagger(profileId: profileId),
+      _agents.membersOfProfile(profileId: profileId),
     ).wait;
     return SesoriInboxSettledTodos(
-      todos: [for (final todo in slice.items) todo.toInboxTodo(forAgent: tag(todo.forAgentId))],
+      todos: [for (final todo in slice.items) _inboxTodo(todo: todo, members: members)],
       older: slice.older?.encode(),
     );
   }
 
-  /// Turns an item's agent id into its display tag; null for no agent, or an
-  /// agent no longer in [profileId].
-  Future<SesoriInboxAgentTag? Function(String? agentId)> _agentTagger({required String profileId}) async {
-    final members = await _agents.membersOfProfile(profileId: profileId);
-    final names = {for (final member in members) member.id: member.name};
-    return (String? agentId) => switch (agentId) {
-      final id? => switch (names[id]) {
-        final name? => SesoriInboxAgentTag(id: id, name: name),
+  /// [agentId]'s display tag; null for no agent, or one no longer among the
+  /// profile's [members].
+  static SesoriInboxAgentTag? _agentTag({required List<SesoriAgent> members, required String? agentId}) =>
+      switch (_member(members: members, agentId: agentId)) {
+        final agent? => SesoriInboxAgentTag(id: agent.id, name: agent.name),
         null => null,
-      },
-      null => null,
-    };
-  }
+      };
+
+  static SesoriAgent? _member({required List<SesoriAgent> members, required String? agentId}) =>
+      agentId == null ? null : members.where((member) => member.id == agentId).firstOrNull;
+
+  /// [todo] as the app lists it, among its profile's [members].
+  static SesoriInboxTodo _inboxTodo({required Todo todo, required List<SesoriAgent> members}) => todo.toInboxTodo(
+    forAgent: _agentTag(members: members, agentId: todo.forAgentId),
+    mcpSession: _mcpSession(todo: todo, members: members),
+  );
+
+  /// The agent whose session an MCP sign-in To-do signs in from: its agent,
+  /// or Sesori when it is for none. Null once its agent is gone.
+  static SesoriAgent? _mcpSession({required Todo todo, required List<SesoriAgent> members}) =>
+      switch (todo.forAgentId) {
+        final agentId? => _member(members: members, agentId: agentId),
+        null => members.where((member) => member.role == SesoriAgentRole.orchestrator).firstOrNull,
+      };
 
   /// The user opened page [pageId], so Sesori can no longer add questions.
   /// Returns whether the page exists.
@@ -688,6 +712,31 @@ class InboxService({
     await _resolveTodoLinks(todo: settled);
     unawaited(deliverAnswers(profileId: settled.profileId));
     return const TodoSettleAccepted();
+  }
+
+  /// A sign-in to the MCP server [serverKey] succeeded and changed
+  /// [inventory], so every open To-do asking for it from a session it covers
+  /// settles as done, as if the user marked it: any session of the harness
+  /// for a harness-wide sign-in, else only the session it was made for.
+  // ponytail: a project-wide sign-in made from a project, not a session,
+  // settles nothing; the To-do stays open for the user to mark. Match on the
+  // session's project if that ever matters.
+  Future<void> settleMcpSignIns({required McpInventoryRequest inventory, required String serverKey}) async {
+    for (final todo in await _todos.openMcpSignIns(serverKey: serverKey)) {
+      final members = await _agents.membersOfProfile(profileId: todo.profileId);
+      final session = _mcpSession(todo: todo, members: members);
+      if (session == null || session.pluginId != inventory.pluginId) continue;
+      final covered = switch (inventory.scope) {
+        McpHarnessScope() => true,
+        McpSessionScope(:final sessionId) => sessionId == session.sessionId,
+        McpProjectScope() => false,
+      };
+      if (!covered) continue;
+      await settleTodo(
+        todoId: todo.id,
+        outcome: const TodoOutcomeDone(note: mcpSignedInNote),
+      );
+    }
   }
 
   /// The user sent the open To-do [todoId] back to Sesori to refine, with

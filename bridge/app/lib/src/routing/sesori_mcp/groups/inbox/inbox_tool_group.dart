@@ -135,6 +135,7 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
           summary: optionalToolText(value: args.summary),
           priority: _priority(value: args.priority),
           forAgentId: optionalToolText(value: args.forAgent),
+          mcpServerKey: optionalToolText(value: args.mcpServer),
         );
         return SesoriToolSuccess(
           text: "Filed To-do ${todo.id} for the user. Their outcome comes back to you as a Sesori notice.",
@@ -306,7 +307,11 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       TodoQuestionAnswered() || null => "",
     };
     final updated = todo.updatedAt == null ? "" : ", changed by you since filing";
-    return "- ${todo.id}: “${todo.title}”, ${todo.priority.name}$updated$question";
+    final mcp = switch (todo.mcpServerKey) {
+      final server? => ", sign-in to MCP server ${_text.plainText(text: server)}",
+      null => "",
+    };
+    return "- ${todo.id}: “${todo.title}”, ${todo.priority.name}$mcp$updated$question";
   }
 
   String _refusal({required InboxRefusal reason}) {

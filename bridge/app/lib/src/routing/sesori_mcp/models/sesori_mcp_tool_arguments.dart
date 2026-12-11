@@ -425,6 +425,7 @@ sealed class FileTodoArguments with _$FileTodoArguments {
     required String? summary,
     @Default(SesoriInboxPriority.normal) SesoriInboxPriority priority,
     @JsonKey(name: "for_agent") required String? forAgent,
+    @JsonKey(name: "mcp_server") required String? mcpServer,
   }) = _FileTodoArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$FileTodoArgumentsFromJson(json);

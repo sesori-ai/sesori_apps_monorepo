@@ -21,6 +21,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     required String? summary,
     required SesoriInboxPriority priority,
     required String? forAgentId,
+    required String? mcpServerKey,
   }) async {
     final row = SesoriTodoDto(
       id: generateRandomHexId(secureRandom: _secureRandom, prefix: "todo-", byteLength: 16),
@@ -42,6 +43,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       answeredAt: null,
       reply: null,
       withdrawReason: null,
+      mcpServerKey: mcpServerKey,
     );
     await _dao.insertTodo(row: row);
     return _fromRow(row: row);
@@ -50,6 +52,11 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   Future<Todo?> find({required String id}) async {
     final row = await _dao.getTodo(id: id);
     return row == null ? null : _fromRow(row: row);
+  }
+
+  /// Every open To-do asking the user to sign in to the MCP server [serverKey].
+  Future<List<Todo>> openMcpSignIns({required String serverKey}) async {
+    return [for (final row in await _dao.listOpenMcpSignIns(serverKey: serverKey)) _fromRow(row: row)];
   }
 
   /// [profileId]'s open To-dos, oldest first.
@@ -269,6 +276,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         // the repository always withdraws with a reason.
         _ => const TodoOpen(),
       },
+      mcpServerKey: row.mcpServerKey,
     );
   }
 

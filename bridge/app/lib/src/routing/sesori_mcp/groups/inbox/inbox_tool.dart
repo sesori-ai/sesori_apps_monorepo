@@ -152,6 +152,15 @@ enum InboxTool({
         "summary": _summarySchema,
         "priority": _prioritySchema,
         "for_agent": _forAgentSchema,
+        "mcp_server": {
+          "type": "string",
+          "minLength": 1,
+          "description":
+              "Only when the To-do is to sign in to an MCP server: the server's name as the harness lists it. The "
+              "app then shows a Sign in button that opens that server in the MCP list of the for_agent agent's "
+              "session (yours when for_agent is left out), and the To-do settles as done by itself once the "
+              "sign-in succeeds. Older apps show only the details, so still write them as steps.",
+        },
       },
       "required": ["title", "details"],
       "additionalProperties": false,

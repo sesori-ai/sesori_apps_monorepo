@@ -1767,7 +1767,7 @@ String toString() {
 /// @nodoc
 mixin _$FileTodoArguments {
 
- String get title; String get details; String? get summary; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent;
+ String get title; String get details; String? get summary; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent;@JsonKey(name: "mcp_server") String? get mcpServer;
 
 
 
@@ -1776,7 +1776,7 @@ mixin _$FileTodoArguments {
 @override
 String toString() {
   final _this = this as FileTodoArguments;
-  return 'FileTodoArguments(title: ${_this.title}, details: ${_this.details}, summary: ${_this.summary}, priority: ${_this.priority}, forAgent: ${_this.forAgent})';
+  return 'FileTodoArguments(title: ${_this.title}, details: ${_this.details}, summary: ${_this.summary}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, mcpServer: ${_this.mcpServer})';
 }
 
 
@@ -1790,7 +1790,7 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _FileTodoArguments implements FileTodoArguments {
-  const _FileTodoArguments({required this.title, required this.details, required this.summary, this.priority = SesoriInboxPriority.normal, @JsonKey(name: "for_agent") required this.forAgent});
+  const _FileTodoArguments({required this.title, required this.details, required this.summary, this.priority = SesoriInboxPriority.normal, @JsonKey(name: "for_agent") required this.forAgent, @JsonKey(name: "mcp_server") required this.mcpServer});
   factory _FileTodoArguments.fromJson(Map<String, dynamic> json) => _$FileTodoArgumentsFromJson(json);
 
 @override final  String title;
@@ -1798,6 +1798,7 @@ class _FileTodoArguments implements FileTodoArguments {
 @override final  String? summary;
 @override@JsonKey() final  SesoriInboxPriority priority;
 @override@JsonKey(name: "for_agent") final  String? forAgent;
+@override@JsonKey(name: "mcp_server") final  String? mcpServer;
 
 
 
@@ -1806,7 +1807,7 @@ class _FileTodoArguments implements FileTodoArguments {
 
 @override
 String toString() {
-    return 'FileTodoArguments(title: $title, details: $details, summary: $summary, priority: $priority, forAgent: $forAgent)';
+    return 'FileTodoArguments(title: $title, details: $details, summary: $summary, priority: $priority, forAgent: $forAgent, mcpServer: $mcpServer)';
 }
 
 

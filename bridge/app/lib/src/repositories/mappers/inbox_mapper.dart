@@ -1,9 +1,12 @@
 import "package:sesori_shared/sesori_shared.dart"
     show
+        McpInventoryRequest,
+        McpSessionScope,
         SesoriInboxAgentTag,
         SesoriInboxPage,
         SesoriInboxPageState,
         SesoriInboxTodo,
+        SesoriInboxTodoMcpSignIn,
         SesoriInboxTodoQuestion,
         SesoriInboxTodoState,
         SesoriTodoCantDo,
@@ -12,6 +15,7 @@ import "package:sesori_shared/sesori_shared.dart"
         SesoriTodoOutcomeUnknown;
 
 import "../models/question_page.dart";
+import "../models/sesori_agent.dart";
 import "../models/todo.dart";
 
 extension QuestionPageMapper on QuestionPage {
@@ -45,7 +49,12 @@ extension QuestionPageMapper on QuestionPage {
 
 extension TodoMapper on Todo {
   /// The To-do as `GET /inbox` lists it; times in UTC milliseconds.
-  SesoriInboxTodo toInboxTodo({required SesoriInboxAgentTag? forAgent}) => SesoriInboxTodo(
+  /// [mcpSession] is the agent whose session an MCP sign-in To-do signs in
+  /// from, or null once it is gone.
+  SesoriInboxTodo toInboxTodo({
+    required SesoriInboxAgentTag? forAgent,
+    required SesoriAgent? mcpSession,
+  }) => SesoriInboxTodo(
     id: id,
     title: title,
     details: details,
@@ -82,6 +91,16 @@ extension TodoMapper on Todo {
         reason: reason,
         settledAt: settledAt.millisecondsSinceEpoch,
       ),
+    },
+    mcpSignIn: switch ((mcpServerKey, mcpSession)) {
+      (final serverKey?, final session?) => SesoriInboxTodoMcpSignIn(
+        inventory: McpInventoryRequest(
+          pluginId: session.pluginId,
+          scope: McpSessionScope(sessionId: session.sessionId),
+        ),
+        serverKey: serverKey,
+      ),
+      _ => null,
     },
   );
 }

@@ -26,6 +26,13 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         .get();
   }
 
+  /// Every open To-do asking the user to sign in to the MCP server [serverKey].
+  Future<List<SesoriTodoDto>> listOpenMcpSignIns({required String serverKey}) {
+    return (select(
+      sesoriTodosTable,
+    )..where((row) => row.mcpServerKey.equals(serverKey) & row.status.equalsValue(SesoriTodoStatus.open))).get();
+  }
+
   /// [profileId]'s newest [limit] settled To-dos, most recently settled first.
   Future<List<SesoriTodoDto>> listSettled({
     required String profileId,
