@@ -1,0 +1,26 @@
+# Tracker: orchestrator-reliability
+
+| Step | Title | Depends on | Status |
+|------|-------|------------|--------|
+| 1 | 🌱 Raise the plan | – | in-review |
+| 2 | 🌿 Privacy wording in the app | – | pending |
+| 3 | 🚧 Blocked items with typed links (bridge) | 1 | pending |
+| 4 | 🌿 PR links | 3 | pending |
+| 5 | ⚙️ Blocked items in the app | 3 | pending |
+| 6 | ⚙️ Delegation lands on the list, and Sesori's waits | 3 | pending |
+| 7 | 🚧 Auto-wake loop | 3 | pending |
+| 8 | ⚙️ Small check-in digest and a compact `list_work` | 3, 7 | pending |
+| 9 | 🌿 Preferences skill | 6 | pending |
+| 10 | 🌱 Regression docs | 2–9 | pending |
+| 11 | 🌱 Verify and retire | 10 | pending |
+
+Steps 2 and 3 can run in parallel. After step 3, steps 4, 5, 6 and 7 touch mostly different files and can run in
+parallel. Steps 6 and 7 both edit `orchestrator.dart` wiring, so whichever merges second resolves an ordinary conflict.
+
+## Answered questions (user, 2026-12-11)
+
+1. **Auto-wake budget:** auto-wakes share quiet hours and the daily cap only. The 120-minute per-agent wait is dropped.
+2. **PR approval:** a PR link also resolves on approval, in addition to merged or closed.
+3. **Preferences store:** a shared Sesori skill seeded from the decision profile within 8 KB (lasting rules, no dated
+   history), updated by Sesori after each answer. It is step 9.
+4. **Phase 1:** approved; one PR per step under the usual gate.
