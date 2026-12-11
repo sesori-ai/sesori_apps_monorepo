@@ -54,7 +54,7 @@ class _DisconnectedComputerSliversState() extends State<DisconnectedComputerSliv
         ),
         SliverFillRemaining(
           hasScrollBody: false,
-          child: SafeArea(
+          child: PregoCentredSafeArea(
             top: false,
             child: Align(
               alignment: Alignment.bottomCenter,

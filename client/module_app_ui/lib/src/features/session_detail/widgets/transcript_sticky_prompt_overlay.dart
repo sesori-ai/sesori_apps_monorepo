@@ -528,8 +528,9 @@ class _StickyPromptsElement(super.widget) extends MultiChildRenderObjectElement 
 }
 
 /// Lays out one copy of bubble content per opener in [openerIds], and paints
-/// the ones [stickyLayout] pins. Each pin's halo hugs its bubble, at the
-/// bubble's own width and corner radius, so the rows beside it stay in view.
+/// the ones [stickyLayout] pins. Each pin's halo masks the transcript's whole
+/// width from its top edge down to just below the bubble, so no row shows
+/// beside a pin or above it.
 /// Hit testing is translucent: a pin's halo claims a tap, a right-click and a
 /// long-press, so a press on it does nothing rather than reaching a row the
 /// halo hides, while a drag or a wheel that starts on it still scrolls the rows.
@@ -814,17 +815,19 @@ class RenderTranscriptStickyPrompts({
 
   /// Whether [pin]'s halo, or its bubble while no halo paints, holds
   /// [position]. A painted halo, faint or full, claims its whole solid part:
-  /// the bubble's shape grown by [_haloSpread], short of the scrollbar's
-  /// track. Its blur beyond that only shows.
+  /// the strip down to the bubble's bottom grown by [_haloSpread], short of
+  /// the scrollbar's track. Its fade beyond that only shows.
   bool _haloHolds({required TranscriptPinnedPrompt pin, required RenderBox child, required Offset position}) {
     final bubble = _bubbleOf(pin: pin, child: child);
     if (pin.elevation <= 0) return bubble.contains(position);
-    if (position.dx < _scrollbarTrack.left || position.dx >= size.width - _scrollbarTrack.right) return false;
-    return RRect.fromRectAndRadius(
-      bubble,
-      Radius.circular(_surfaceOf(child: child).radius),
-    ).inflate(_haloSpread).contains(position);
+    return _haloStrip(bubble: bubble, spread: _haloSpread).contains(position);
   }
+
+  /// The solid part of a pin's halo, for a pin showing [bubble]: the whole
+  /// width short of the scrollbar's track, from the top edge to [spread] below
+  /// the bubble.
+  Rect _haloStrip({required Rect bubble, required double spread}) =>
+      Rect.fromLTRB(_scrollbarTrack.left, 0, size.width - _scrollbarTrack.right, bubble.bottom + spread);
 
   /// The front-most pin whose halo, or bubble while no halo paints, holds
   /// [position].
@@ -989,28 +992,22 @@ class RenderTranscriptStickyPrompts({
     };
     final shape = RRect.fromRectAndRadius(shown, Radius.circular(surface.radius));
     if (pin.elevation > 0) {
-      // Unclipped above and below, so above the pin line it melts into the
-      // bar's fade, but kept off the scrollbar's track so the thumb shows.
-      final halo = pregoPageHaloShadow(color: _haloColor.withValues(alpha: _haloColor.a * pin.elevation));
-      final haloShape = shape.shift(offset).inflate(halo.spreadRadius);
-      final canvas = context.canvas;
-      if (_scrollbarTrack == EdgeInsets.zero) {
-        canvas.drawRRect(haloShape, halo.toPaint());
-      } else {
-        final reach = haloShape.outerRect.inflate(transcriptStickyHaloReach);
-        canvas
-          ..save()
-          ..clipRect(
-            Rect.fromLTRB(
-              offset.dx + _scrollbarTrack.left,
-              reach.top,
-              offset.dx + size.width - _scrollbarTrack.right,
-              reach.bottom,
-            ),
-          )
-          ..drawRRect(haloShape, halo.toPaint())
-          ..restore();
-      }
+      // A solid strip, so no row shows beside the bubble, that fades into
+      // the rows below; off the scrollbar's track so the thumb shows.
+      final color = _haloColor.withValues(alpha: _haloColor.a * pin.elevation);
+      final strip = _haloStrip(bubble: shown, spread: _haloSpread).shift(offset);
+      final tail = Rect.fromLTRB(strip.left, strip.bottom, strip.right, strip.bottom + transcriptStickyHaloReach);
+      context.canvas
+        ..drawRect(strip, Paint()..color = color)
+        ..drawRect(
+          tail,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [color, color.withValues(alpha: 0)],
+            ).createShader(tail),
+        );
     }
     context.canvas.drawRRect(shape.shift(offset), Paint()..color = fill);
     handle.layer = context.pushClipRRect(

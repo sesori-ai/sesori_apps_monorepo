@@ -6004,6 +6004,15 @@ void main() {
       return Rect.fromLTWH(content.left - 10, pin.top, content.width + 20, pin.height);
     }
 
+    /// The solid strip a full pin's halo paints for [bubble]: the whole width,
+    /// from the top edge to the halo's 14 px spread below the bubble.
+    Rect haloStrip(WidgetTester tester, {required Rect bubble}) =>
+        Rect.fromLTRB(0, 0, pins(tester).size.width, bubble.bottom + 14);
+
+    /// Whether the pins claim a press at [point].
+    bool claims(WidgetTester tester, Offset point) =>
+        tester.hitTestOnBinding(point).path.any((entry) => entry.target is RenderTranscriptStickyPrompts);
+
     Finder slotOf(String openerId) =>
         find.descendant(of: _messageKey(openerId), matching: find.byType(TranscriptPromptSlot));
 
@@ -6464,26 +6473,7 @@ void main() {
       });
     });
 
-    testWidgets("lifts off the rows under it with a halo the pin line does not clip", (tester) async {
-      debugDisableShadows = false;
-      await _pumpTurns(tester, messages: tallTurns);
-      await _scrollRowTo(tester, rowId: "a6-1", top: _topInset - 100);
-
-      final pin = pinOf(tester, "u6") ?? fail("u6 is not pinned");
-      expect(pin.elevation, 1);
-      // The pins paint from the list's top edge, behind the bar, not from the
-      // pin line, so the halo reaches up into the bar's fade.
-      expect(tester.getTopLeft(overlay).dy, tester.getTopLeft(find.byKey(_listViewKey)).dy);
-      final halo = RRect.fromRectAndRadius(
-        pinnedBubble(tester, "u6"),
-        const Radius.circular(UserMessageBubble.radius),
-      ).inflate(14);
-      expect(halo.top, lessThan(pinTop));
-      expect(pins(tester), paints..rrect(rrect: halo));
-      debugDisableShadows = true;
-    });
-
-    testWidgets("keeps the compacted pin's halo to the bubble's width and corners", (tester) async {
+    testWidgets("masks the rows from the list's top edge down to just below the pin", (tester) async {
       debugDisableShadows = false;
       addTearDown(() => debugDisableShadows = true);
       await _pumpTurns(tester, messages: tallTurns);
@@ -6491,12 +6481,17 @@ void main() {
 
       final pin = pinOf(tester, "u6") ?? fail("u6 is not pinned");
       expect(pin.elevation, 1);
+      // The pins paint from the list's top edge, behind the bar, not from the
+      // pin line, so no row shows between the bar and the pin either.
+      expect(tester.getTopLeft(overlay).dy, tester.getTopLeft(find.byKey(_listViewKey)).dy);
       final bubble = pinnedBubble(tester, "u6");
-      final halo = RRect.fromRectAndRadius(bubble, const Radius.circular(UserMessageBubble.radius)).inflate(14);
-      expect(bubble.width, lessThan(pins(tester).size.width / 2), reason: "the fixture's bubble must not fill the row");
-      expect(halo.outerRect.width, moreOrLessEquals(bubble.width + 28));
-      expect(pins(tester), paints..rrect(rrect: halo));
-      expect(pins(tester), _paintsNothingWiderThan(width: halo.outerRect.width, besideTopEdge: false));
+      expect(bubble.top, pinTop);
+      expect(
+        pins(tester),
+        paints
+          ..rect(rect: haloStrip(tester, bubble: bubble))
+          ..rect(rect: Rect.fromLTRB(0, bubble.bottom + 14, pins(tester).size.width, bubble.bottom + 14 + 42)),
+      );
     });
 
     testWidgets("compacts a long prompt to a three-line bubble", (tester) async {
@@ -6562,19 +6557,14 @@ void main() {
 
           final pin = pinOf(tester, "u6") ?? fail("u6 is not pinned");
           expect(pin.elevation, 1);
-          final halo = RRect.fromRectAndRadius(
-            pinnedBubble(tester, "u6"),
-            const Radius.circular(UserMessageBubble.radius),
-          ).inflate(14);
-          // The rows fade out at the top edge, and the halo, hugging the
-          // bubble, lifts it off them.
+          // The rows fade out at the top edge, and the halo masks them across
+          // the column down to just below the pin.
           expect(
             pins(tester),
             paints
               ..rect(rect: Rect.fromLTWH(0, 0, width, 10))
-              ..rrect(rrect: halo),
+              ..rect(rect: haloStrip(tester, bubble: pinnedBubble(tester, "u6"))),
           );
-          expect(pins(tester), _paintsNothingWiderThan(width: halo.outerRect.width, besideTopEdge: true));
         });
 
         testWidgets("compacts a prompt with an image to three lines in a $width column", (tester) async {
@@ -6938,15 +6928,32 @@ void main() {
       expect(pinOf(tester, "u8"), isNotNull);
     });
 
-    testWidgets("a long-press on a reply beyond the halo opens its menu", (tester) async {
+    testWidgets("masks the whole width beside a narrow pinned bubble", (tester) async {
+      debugDisableShadows = false;
+      addTearDown(() => debugDisableShadows = true);
+      await _pumpTurns(tester, messages: wideTurns);
+      await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
+
+      final pin = pinOf(tester, "u8") ?? fail("u8 is not pinned");
+      expect(pin.elevation, 1);
+      final bubble = pinnedBubble(tester, "u8");
+      expect(bubble.width, lessThan(pins(tester).size.width / 2), reason: "the fixture's bubble must not fill the row");
+      final beside = Offset(bubble.left - 40, bubble.center.dy);
+      final under = tester.hitTestOnBinding(beside).path.map((entry) => entry.target).toList();
+      expect(under.whereType<RenderParagraph>(), isNotEmpty, reason: "the fixture must have a reply's words there");
+      expect(pins(tester), paints..rect(rect: haloStrip(tester, bubble: bubble)));
+      expect(claims(tester, Offset(1, bubble.center.dy)), isTrue, reason: "the strip reaches the row's left edge");
+    });
+
+    testWidgets("a long-press on a reply below the halo opens its menu", (tester) async {
       await _pumpTurns(tester, messages: wideTurns);
       await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
       final bubble = pinnedBubble(tester, "u8");
-      final beyond = Offset(bubble.left - 40, bubble.center.dy);
+      final beyond = Offset(bubble.left - 40, bubble.bottom + 40);
       expect(
         tester.hitTestOnBinding(beyond).path.any((entry) => entry.target is RenderParagraph),
         isTrue,
-        reason: "a reply's words must show beside the halo",
+        reason: "a reply's words must show below the halo",
       );
 
       await tester.longPressAt(beyond);
@@ -6992,19 +6999,10 @@ void main() {
       expect(
         pins(tester),
         paints
-          ..something(
-            (method, arguments) => switch ((method, arguments.firstOrNull)) {
-              (#clipRect, final Rect clip) => clip.left == 0 && clip.right == width - 12,
-              _ => false,
-            },
-          )
-          ..rrect(rrect: RRect.fromRectAndRadius(bubble, const Radius.circular(UserMessageBubble.radius)).inflate(14)),
+          ..rect(rect: Rect.fromLTRB(0, 0, width - 12, bubble.bottom + 14))
+          ..rect(rect: Rect.fromLTRB(0, bubble.bottom + 14, width - 12, bubble.bottom + 14 + 42)),
       );
     });
-
-    /// Whether the pins claim a press at [point].
-    bool claims(WidgetTester tester, Offset point) =>
-        tester.hitTestOnBinding(point).path.any((entry) => entry.target is RenderTranscriptStickyPrompts);
 
     /// Pins u8 with its halo at [elevation]: its bubble's top on the pin line,
     /// where the pin takes over with no rows under it yet, then scrolled on
@@ -7031,27 +7029,24 @@ void main() {
       expect(claims(tester, bubble.center), isTrue);
     });
 
-    testWidgets("a faint halo claims its whole solid spread, and its blur none", (tester) async {
+    testWidgets("a faint halo claims its whole solid strip, and its fade none", (tester) async {
       await pinAtElevation(tester, elevation: 0.5);
       final bubble = pinnedBubble(tester, "u8");
 
-      expect(claims(tester, Offset(bubble.left - 10, bubble.center.dy)), isTrue);
+      expect(claims(tester, Offset(1, bubble.center.dy)), isTrue);
       expect(claims(tester, Offset(bubble.center.dx, bubble.bottom + 10)), isTrue);
-      expect(claims(tester, Offset(bubble.left - 20, bubble.center.dy)), isFalse);
       expect(claims(tester, Offset(bubble.center.dx, bubble.bottom + 20)), isFalse);
     });
 
-    testWidgets("the halo claims presses within its rounded corners only", (tester) async {
+    testWidgets("the halo claims presses across the whole width, square to its spread", (tester) async {
       await _pumpTurns(tester, messages: wideTurns);
       await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
       expect(pinOf(tester, "u8")?.elevation, 1);
       final bubble = pinnedBubble(tester, "u8");
 
-      // Inside the halo's square box, outside its rounded corner.
-      expect(claims(tester, Offset(bubble.left - 12, bubble.bottom + 12)), isFalse);
-      // On its straight edges, the whole spread.
-      expect(claims(tester, Offset(bubble.left - 12, bubble.center.dy)), isTrue);
-      expect(claims(tester, Offset(bubble.center.dx, bubble.bottom + 12)), isTrue);
+      expect(claims(tester, Offset(1, bubble.bottom + 12)), isTrue);
+      expect(claims(tester, Offset(bubble.left - 12, bubble.top - 20)), isTrue, reason: "the strip runs up to the top");
+      expect(claims(tester, Offset(1, bubble.bottom + 16)), isFalse);
     });
 
     testWidgets("a tap on the front pin's halo never reaches the pin it covers", (tester) async {
@@ -8966,19 +8961,3 @@ QueuedSessionSubmission _textSubmission({required String promptId, required Stri
       agentModel: null,
       fastMode: false,
     );
-
-/// Fails when the pins paint any surface wider than [width]: a band of the page
-/// across the row rather than a halo hugging the bubble. Under a pointer the
-/// rows' fade over the top edge's first 10 pixels spans the row, so it is
-/// allowed [besideTopEdge].
-PaintPattern _paintsNothingWiderThan({required double width, required bool besideTopEdge}) =>
-    paints..everything((method, arguments) {
-      final rect = switch ((method, arguments.firstOrNull)) {
-        (#drawRect, final Rect rect) => rect,
-        (#drawRRect, final RRect rrect) => rrect.outerRect,
-        _ => null,
-      };
-      if (rect == null || rect.width <= width + 0.5) return true;
-      if (besideTopEdge && rect.top == 0 && rect.height == 10) return true;
-      throw "painted $rect, ${rect.width} wide, wider than the halo's $width";
-    });

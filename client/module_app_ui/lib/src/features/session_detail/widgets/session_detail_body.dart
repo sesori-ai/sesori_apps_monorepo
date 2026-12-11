@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../../utils/markdown_plain_text.dart";
 import "../../../widgets/composer_or_notice.dart";
 import "../../session_prompts/session_prompts_view.dart";
 import "../session_auto_continuation_menu.dart";
@@ -486,7 +487,8 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       ),
       SessionDetailAuthenticationRequired(:final actionHint) => (
         context.loc.sessionDetailAuthenticationRequired,
-        actionHint,
+        // A toast shows plain text, so a command in the hint loses its backticks.
+        markdownPlainText(markdown: actionHint, nameImage: null),
         PregoPopupAlertsNotificationsVariant.warning,
         const Duration(seconds: 8),
       ),
@@ -864,9 +866,9 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     if (pageChrome != null) {
       return _PageFocus(
         child: Scaffold(
-          // The transcript scrolls under the header, which fades it out there.
+          // The transcript scrolls under the header, which hides it there.
           body: PregoTopBarOverlay(
-            fadeColor: Theme.of(context).scaffoldBackgroundColor,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             bar: pageChrome.headerBuilder(
               context: context,
               title: title,

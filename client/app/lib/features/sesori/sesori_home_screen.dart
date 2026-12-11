@@ -443,7 +443,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     return BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
       listener: (_, state) => _onPullRequests(state: state),
       child: PregoTopBarOverlay(
-        fadeColor: context.prego.colors.bgSurface1,
+        backgroundColor: context.prego.colors.bgSurface1,
         bar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

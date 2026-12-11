@@ -15,7 +15,7 @@ class const SesoriStatusView({
     final prego = context.prego;
     final body = this.body;
     final leading = this.leading;
-    return SafeArea(
+    return PregoCentredSafeArea(
       child: Center(
         // Tabs keep several of these mounted at once; none may take the
         // route's primary scroll controller.

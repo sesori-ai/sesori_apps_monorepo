@@ -656,8 +656,14 @@ void main() {
       expect(toolbar.top, 0);
       expect(tester.getRect(find.byType(SessionDetailLoadedView)).top, 0);
       expect(list.topInset, toolbar.bottom);
-      // The toolbar's scroll-edge fade lies between them.
-      expect(tester.getRect(find.byType(PregoTopBarFade)), toolbar);
+      // The toolbar's solid backdrop lies between them.
+      final backdrops = find.descendant(
+        of: find.byType(PregoTopBarOverlay),
+        matching: find.byWidgetPredicate((widget) => widget is IgnorePointer && widget.child is ColoredBox),
+      );
+      expect([
+        for (var i = 0; i < backdrops.evaluate().length; i++) tester.getRect(backdrops.at(i)),
+      ], contains(toolbar));
       // The transcript reads in its own, wider column; the composer keeps the
       // narrower one, both centred in the same pane.
       expect(list.horizontalInset, (1400 - desktopTranscriptWidth) / 2);

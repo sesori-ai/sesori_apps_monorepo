@@ -249,7 +249,7 @@ class const DesktopSesoriView({
                   // The toolbar stays while the page under it changes; only what it
                   // shows fades.
                   child: PregoTopBarOverlay(
-                    fadeColor: Theme.of(context).scaffoldBackgroundColor,
+                    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                     bar: _SesoriToolbar(
                       title: switcher(
                         child: switch (chatState) {
@@ -1001,7 +1001,7 @@ class const DesktopSesoriNewProfileScreen({
         color: Theme.of(context).scaffoldBackgroundColor,
         // The page scrolls under its toolbar, which fades it out there.
         child: PregoTopBarOverlay(
-          fadeColor: Theme.of(context).scaffoldBackgroundColor,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           bar: DesktopPageToolbar(
             breadcrumb: (label: sesoriName, onPressed: onBack),
             status: null,

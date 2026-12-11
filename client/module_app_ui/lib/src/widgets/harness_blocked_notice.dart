@@ -49,7 +49,10 @@ class const HarnessBlockedNotice({
               Text(title, style: prego.textTheme.textMd.bold),
               if (details != null && details.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(details, style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary)),
+                PregoInlineCodeText(
+                  text: details,
+                  style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+                ),
               ],
               if (onOpenHarnessSettings != null || onShowBridgeUpdate != null || recheck != null) ...[
                 const SizedBox(height: 12),
