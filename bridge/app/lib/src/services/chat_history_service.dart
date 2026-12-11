@@ -1446,8 +1446,9 @@ class ChatHistoryService({
   /// History records the model name the backend's API answered with, which a
   /// gateway can rename; sending that name back fails. A model the catalog
   /// offers still wins, so a model changed natively in the harness carries
-  /// over. Without a stored model, or without a cached catalog to judge by,
-  /// [imported] is returned unchanged.
+  /// over. Without a cached catalog to judge by, the stored model is kept: a
+  /// session only Sesori prompts, such as an agent's, often has none. Without
+  /// a stored model, [imported] is returned unchanged.
   Future<SessionPromptDefaults?> keepingStoredModel({
     required String sessionId,
     required SessionPromptDefaults? imported,
@@ -1459,12 +1460,12 @@ class ChatHistoryService({
       final storedModel = session?.promptDefaults?.model;
       if (session == null || storedModel == null || storedModel == importedModel) return imported;
       final catalog = await _sessionOptions.loadCacheOnly(pluginId: session.pluginId, projectId: session.projectID);
-      if (catalog is! SessionOptionsAvailable) return imported;
       const calculator = SessionOptionsCatalogCalculator();
-      if (calculator.isModelAvailable(providers: catalog.response.providers.items, model: importedModel)) {
+      if (catalog is SessionOptionsAvailable &&
+          calculator.isModelAvailable(providers: catalog.response.providers.items, model: importedModel)) {
         return imported;
       }
-      Log.i("Kept the stored model of session $sessionId: its history names a model the catalog doesn't offer");
+      Log.i("Kept the stored model of session $sessionId: no cached catalog offers the model its history names");
       return imported.copyWith(model: storedModel);
     } on Object catch (error, stackTrace) {
       Log.w("Could not check the imported model of session $sessionId against its catalog", error, stackTrace);

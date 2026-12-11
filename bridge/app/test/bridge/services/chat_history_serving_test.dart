@@ -823,15 +823,18 @@ void main() {
       expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: unknown)]);
     });
 
-    test("takes the imported model when no catalog is cached to judge it by", () async {
+    test("keeps the stored model when no catalog is cached to judge the imported one by", () async {
+      // A session only Sesori prompts, such as an agent's, may never have had
+      // its catalog loaded; a gateway-renamed model must not replace its own.
       final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
         ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: stored)
         ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: unknown);
       final history = createTestChatHistory(sessionRepository: repository);
 
-      await history.service.getSessionMessages(sessionId: "ses_a");
+      final page = await history.service.getSessionMessages(sessionId: "ses_a");
 
-      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: unknown)]);
+      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: stored)]);
+      expect(page.replayedPromptDefaults?.model, stored);
     });
   });
 }
