@@ -78,6 +78,26 @@ class SesoriDutyDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     });
   }
 
+  /// Moves every duty of the agent [ownerAgentId] to the profile
+  /// [profileId], edited at [updatedAt], and returns them as they are now,
+  /// oldest first.
+  Future<List<SesoriDutyDto>> moveOwnedBy({
+    required String ownerAgentId,
+    required String profileId,
+    required int updatedAt,
+  }) {
+    return transaction(() async {
+      final owned = (select(sesoriDutiesTable)
+        ..where((row) => row.ownerAgentId.equals(ownerAgentId))
+        ..orderBy([(row) => OrderingTerm.asc(row.createdAt), (row) => OrderingTerm.asc(row.id)]));
+      final rows = await owned.get();
+      await (update(sesoriDutiesTable)..where((row) => row.ownerAgentId.equals(ownerAgentId))).write(
+        SesoriDutiesTableCompanion(profileId: Value(profileId), updatedAt: Value(updatedAt)),
+      );
+      return [for (final row in rows) row.copyWith(profileId: profileId, updatedAt: updatedAt)];
+    });
+  }
+
   /// True when the duty existed.
   Future<bool> deleteDuty({required String id}) async {
     final count = await (delete(sesoriDutiesTable)..where((row) => row.id.equals(id))).go();

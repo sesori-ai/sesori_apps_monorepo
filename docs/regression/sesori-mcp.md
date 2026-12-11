@@ -41,6 +41,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`. |
 | `retire_agent` | Orchestrator: retires one of its profile's agents for good by `agent_id`; its duties come back to Sesori and the reply lists them and its open work. |
 | `merge_agent` | Orchestrator: merges `agent_id` into `into_agent_id` (both its profile's agents) in the background: a handoff, then the first's open work and duties go to the second and the first is retired. |
+| `list_profiles` | Orchestrator: every profile on this computer, archived ones included, oldest first: name, id, its own and archived marked. |
+| `move_agent` | Orchestrator: files a bridge-owned page asking the user to approve moving `agent_id` to `to_profile_id`; on Approve the agent moves with its session, duties, instructions and own skills. |
 | `list_outside_sessions` | Orchestrator: the newest active root sessions on this computer that are no profile's orchestrator or agent (terminal, IDE and 1.x app sessions, any harness), with session id, harness, folder, title, last activity and running or idle. Optional `harness`, `folder` (absolute), `limit` (default 20, 1–50) and `rescan`. |
 | `create_agent_from_session` | Orchestrator: hands one of those sessions to a new agent by `session_id`, `name`, `role` and optional `label`; the session itself becomes the agent's conversation. |
 | `pause_self` | Agent: pauses itself with a `reason` until the orchestrator resumes it. |
@@ -102,7 +104,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   non-pivot session
   never reaches them; they are not in the settings list, the `toolGroups` wire or `sesori-bridge config tool-group`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor
-  an agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `resume_agent`, `retire_agent` and `merge_agent` refuse an agent, and
+  an agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `resume_agent`, `retire_agent`, `merge_agent`, `list_profiles` and `move_agent` refuse an agent, and
   `pause_self` refuses the orchestrator. The orchestrator reaches only its own profile's agents; another profile's
   agent id reads as unknown.
 - `create_agent` refuses a blank or over-40-character name, a name its profile already uses (case-insensitive,
@@ -182,10 +184,25 @@ active Hermes profile has no MCP servers of its own, because a session given one
   list. Sesori then gets a notice naming the moved duties and work. A failed send leaves the source's conversation, work
   and duties (its opening notice stays dropped), and Sesori gets a notice with the reason (the send's user-facing
   reason, else its error code); any other failure is logged and Sesori is told to check both agents. A restart during
-  the merge fails the send the same way. A target paused or retired while the summary is
-  written gets no handoff prompt: the send fails as `targetRefused` with that reason, so nothing moves. A source
-  retired or paused while its merge runs is still merged; the duties' recipient is read inside the transaction that
-  retires the source, so a target retired by then never gets them: they go to Sesori, and the notice says so.
+  the merge fails the send the same way. A target paused, retired or moved to another
+  profile while the summary is written, or a source retired or moved meanwhile, gets no handoff prompt: the send fails as `targetRefused` with that reason, so nothing moves. Both agents
+  are read again inside the transaction that retires the source: a source retired meanwhile, or either agent moved to
+  another profile, stops the merge there (the target keeps the handoff, nothing else moves, and Sesori is told why);
+  a target retired by then gets no duties, they go to Sesori, and the notice says so. A source paused meanwhile is
+  still merged.
+- `move_agent` refuses an unknown or retired agent as unknown, an unknown or archived profile, the caller's own
+  profile, and a name (case-insensitive) a member of the target already uses. Otherwise it moves nothing and files a
+  page the bridge owns in the caller's inbox, tagged for the agent, with one required question "Move <agent> from
+  <profile> to <profile>?" answered Approve or Reject; the move is stored on the page (`action_json`).
+  `update_question_page`, `add_to_question_page` and `dismiss_question_page` refuse that page. Once the user decides,
+  the bridge claims the decision (the page's `notified_at`) so it acts once, also when `resumePending` re-emits a
+  decision a restart left unclaimed. Reject, or a whole-page reject, moves nothing. Approve checks everything again in
+  one transaction with the move of the roster row and the agent's duties; a failed check moves nothing. Then its
+  instructions file, its duties' state folders and the skills whose audience is only it move (a fresh id when the
+  target has that id); it leaves every other skill's agent list. A file that fails to move stays, logged, and the
+  notice names it. Sesori gets one notice with the outcome; after a move the target's Sesori and the agent (unless
+  paused) get one too, the agent's asking it to call `get_brief`. Its session, work list, wake-ups, pull request
+  watches and messages follow it unchanged, and a running turn is not stopped; pages and To-dos tagged for it stay.
 - `create_agent` sends the new agent an opening notice that starts its first turn: who it is, to call `get_brief`, and
   to wait for Sesori's first message.
 - `list_outside_sessions` reads the catalog the 1.x all-sessions list reads (`SessionRepository.getSessionPage`, active

@@ -100,6 +100,21 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     return [for (final row in rows) _fromRow(row: row)];
   }
 
+  /// Moves every duty of the agent [agentId] to the profile [toProfileId],
+  /// edited [now], and returns them, oldest first.
+  Future<List<SesoriDuty>> moveOwnedBy({
+    required String agentId,
+    required String toProfileId,
+    required DateTime now,
+  }) async {
+    final rows = await _dao.moveOwnedBy(
+      ownerAgentId: agentId,
+      profileId: toProfileId,
+      updatedAt: now.millisecondsSinceEpoch,
+    );
+    return [for (final row in rows) _fromRow(row: row)];
+  }
+
   static SesoriDutyDto _toRow({required SesoriDuty duty}) => SesoriDutyDto(
     id: duty.id,
     profileId: duty.profileId,

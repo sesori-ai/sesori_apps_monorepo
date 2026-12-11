@@ -91,6 +91,16 @@ class LearningRepository({
     );
   }
 
+  /// Moves the agent [agent]'s instructions file to [toProfileId]'s learning
+  /// folder, when it has one.
+  Future<void> moveInstructions({required SesoriAgent agent, required String toProfileId}) async {
+    final from = _instructionsPath(member: agent);
+    if (_files.entityType(path: from) == FileSystemEntityType.notFound) return;
+    final to = _instructionsFile(profileId: toProfileId, fileName: agent.id);
+    await _files.createOwnerOnlyDirectory(path: p.dirname(to));
+    await _files.renameFile(from: from, to: to);
+  }
+
   /// Every skill of [profileId], oldest first. A skill whose file does not
   /// parse is left out, and logged.
   Future<List<SesoriSkill>> skillsOfProfile({required String profileId}) async {
@@ -183,6 +193,19 @@ class LearningRepository({
     );
   }
 
+  /// Whether [profileId] has a skill folder named [skillId], parsing or not.
+  bool skillIdTaken({required String profileId, required String skillId}) => _files.directoryExists(
+    path: _skillDirectory(profileId: profileId, skillId: skillId),
+  );
+
+  /// Deletes the skill [skillId] of [profileId], folder and all.
+  Future<void> deleteSkill({required String profileId, required String skillId}) async {
+    if (!isSkillId(value: skillId)) throw ArgumentError.value(skillId, "skillId", "Not a skill id");
+    await _files.deleteDirectoryRecursivelyAsync(
+      path: _skillDirectory(profileId: profileId, skillId: skillId),
+    );
+  }
+
   /// Whether [profileId] was given the PR format skill, which it keeps even
   /// once the skill is edited or deleted.
   bool prFormatSkillSeeded({required String profileId}) =>
@@ -270,13 +293,16 @@ class LearningRepository({
     await _files.renameFile(from: temporary, to: path);
   }
 
-  String _instructionsPath({required SesoriAgent member}) {
-    final fileName = switch (member.role) {
+  String _instructionsPath({required SesoriAgent member}) => _instructionsFile(
+    profileId: member.profileId,
+    fileName: switch (member.role) {
       SesoriAgentRole.orchestrator => "orchestrator",
       SesoriAgentRole.agent => member.id,
-    };
-    return p.join(_directoryOf(profileId: member.profileId), "instructions", "$fileName.md");
-  }
+    },
+  );
+
+  String _instructionsFile({required String profileId, required String fileName}) =>
+      p.join(_directoryOf(profileId: profileId), "instructions", "$fileName.md");
 
   String _prFormatSeededPath({required String profileId}) {
     if (!_folderNamePattern.hasMatch(profileId)) throw ArgumentError.value(profileId, "profileId", "Not a profile id");

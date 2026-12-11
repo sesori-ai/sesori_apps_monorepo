@@ -10079,6 +10079,11 @@ mixin $SesoriQuestionPagesTableTableToColumns
   /// the same write by every update and every addition. A submit names the
   /// revision the user saw and settles only while it is still current.
   int get revision;
+
+  /// What the bridge does once the user decides the page, as JSON, for a
+  /// page the bridge filed itself rather than Sesori; null for Sesori's
+  /// pages. Sesori cannot change or withdraw a page that has one.
+  String? get actionJson;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -10119,6 +10124,9 @@ mixin $SesoriQuestionPagesTableTableToColumns
       map['updated_at'] = Variable<int>(updatedAt);
     }
     map['revision'] = Variable<int>(revision);
+    if (!nullToAbsent || actionJson != null) {
+      map['action_json'] = Variable<String>(actionJson);
+    }
     return map;
   }
 }
@@ -10279,6 +10287,17 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _actionJsonMeta = const VerificationMeta(
+    'actionJson',
+  );
+  @override
+  late final GeneratedColumn<String> actionJson = GeneratedColumn<String>(
+    'action_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -10294,6 +10313,7 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
     notifiedAt,
     updatedAt,
     revision,
+    actionJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -10376,6 +10396,12 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
         revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
       );
     }
+    if (data.containsKey('action_json')) {
+      context.handle(
+        _actionJsonMeta,
+        actionJson.isAcceptableOrUnknown(data['action_json']!, _actionJsonMeta),
+      );
+    }
     return context;
   }
 
@@ -10443,6 +10469,10 @@ class $SesoriQuestionPagesTableTable extends SesoriQuestionPagesTable
         DriftSqlType.int,
         data['${effectivePrefix}revision'],
       )!,
+      actionJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action_json'],
+      ),
     );
   }
 
@@ -10516,6 +10546,12 @@ class SesoriQuestionPageDto extends DataClass
   /// revision the user saw and settles only while it is still current.
   @override
   final int revision;
+
+  /// What the bridge does once the user decides the page, as JSON, for a
+  /// page the bridge filed itself rather than Sesori; null for Sesori's
+  /// pages. Sesori cannot change or withdraw a page that has one.
+  @override
+  final String? actionJson;
   const SesoriQuestionPageDto({
     required this.id,
     required this.profileId,
@@ -10530,6 +10566,7 @@ class SesoriQuestionPageDto extends DataClass
     this.notifiedAt,
     this.updatedAt,
     required this.revision,
+    this.actionJson,
   });
   SesoriQuestionPagesTableCompanion toCompanion(bool nullToAbsent) {
     return SesoriQuestionPagesTableCompanion(
@@ -10558,6 +10595,9 @@ class SesoriQuestionPageDto extends DataClass
           ? const Value.absent()
           : Value(updatedAt),
       revision: Value(revision),
+      actionJson: actionJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(actionJson),
     );
   }
 
@@ -10584,6 +10624,7 @@ class SesoriQuestionPageDto extends DataClass
       notifiedAt: serializer.fromJson<int?>(json['notifiedAt']),
       updatedAt: serializer.fromJson<int?>(json['updatedAt']),
       revision: serializer.fromJson<int>(json['revision']),
+      actionJson: serializer.fromJson<String?>(json['actionJson']),
     );
   }
   @override
@@ -10607,6 +10648,7 @@ class SesoriQuestionPageDto extends DataClass
       'notifiedAt': serializer.toJson<int?>(notifiedAt),
       'updatedAt': serializer.toJson<int?>(updatedAt),
       'revision': serializer.toJson<int>(revision),
+      'actionJson': serializer.toJson<String?>(actionJson),
     };
   }
 
@@ -10624,6 +10666,7 @@ class SesoriQuestionPageDto extends DataClass
     Value<int?> notifiedAt = const Value.absent(),
     Value<int?> updatedAt = const Value.absent(),
     int? revision,
+    Value<String?> actionJson = const Value.absent(),
   }) => SesoriQuestionPageDto(
     id: id ?? this.id,
     profileId: profileId ?? this.profileId,
@@ -10638,6 +10681,7 @@ class SesoriQuestionPageDto extends DataClass
     notifiedAt: notifiedAt.present ? notifiedAt.value : this.notifiedAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     revision: revision ?? this.revision,
+    actionJson: actionJson.present ? actionJson.value : this.actionJson,
   );
   SesoriQuestionPageDto copyWithCompanion(
     SesoriQuestionPagesTableCompanion data,
@@ -10662,6 +10706,9 @@ class SesoriQuestionPageDto extends DataClass
           : this.notifiedAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       revision: data.revision.present ? data.revision.value : this.revision,
+      actionJson: data.actionJson.present
+          ? data.actionJson.value
+          : this.actionJson,
     );
   }
 
@@ -10680,7 +10727,8 @@ class SesoriQuestionPageDto extends DataClass
           ..write('settledAt: $settledAt, ')
           ..write('notifiedAt: $notifiedAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('revision: $revision')
+          ..write('revision: $revision, ')
+          ..write('actionJson: $actionJson')
           ..write(')'))
         .toString();
   }
@@ -10700,6 +10748,7 @@ class SesoriQuestionPageDto extends DataClass
     notifiedAt,
     updatedAt,
     revision,
+    actionJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -10717,7 +10766,8 @@ class SesoriQuestionPageDto extends DataClass
           other.settledAt == this.settledAt &&
           other.notifiedAt == this.notifiedAt &&
           other.updatedAt == this.updatedAt &&
-          other.revision == this.revision);
+          other.revision == this.revision &&
+          other.actionJson == this.actionJson);
 }
 
 class SesoriQuestionPagesTableCompanion
@@ -10735,6 +10785,7 @@ class SesoriQuestionPagesTableCompanion
   final Value<int?> notifiedAt;
   final Value<int?> updatedAt;
   final Value<int> revision;
+  final Value<String?> actionJson;
   const SesoriQuestionPagesTableCompanion({
     this.id = const Value.absent(),
     this.profileId = const Value.absent(),
@@ -10749,6 +10800,7 @@ class SesoriQuestionPagesTableCompanion
     this.notifiedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.revision = const Value.absent(),
+    this.actionJson = const Value.absent(),
   });
   SesoriQuestionPagesTableCompanion.insert({
     required String id,
@@ -10764,6 +10816,7 @@ class SesoriQuestionPagesTableCompanion
     this.notifiedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.revision = const Value.absent(),
+    this.actionJson = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
        pageJson = Value(pageJson),
@@ -10784,6 +10837,7 @@ class SesoriQuestionPagesTableCompanion
     Expression<int>? notifiedAt,
     Expression<int>? updatedAt,
     Expression<int>? revision,
+    Expression<String>? actionJson,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -10799,6 +10853,7 @@ class SesoriQuestionPagesTableCompanion
       if (notifiedAt != null) 'notified_at': notifiedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (revision != null) 'revision': revision,
+      if (actionJson != null) 'action_json': actionJson,
     });
   }
 
@@ -10816,6 +10871,7 @@ class SesoriQuestionPagesTableCompanion
     Value<int?>? notifiedAt,
     Value<int?>? updatedAt,
     Value<int>? revision,
+    Value<String?>? actionJson,
   }) {
     return SesoriQuestionPagesTableCompanion(
       id: id ?? this.id,
@@ -10831,6 +10887,7 @@ class SesoriQuestionPagesTableCompanion
       notifiedAt: notifiedAt ?? this.notifiedAt,
       updatedAt: updatedAt ?? this.updatedAt,
       revision: revision ?? this.revision,
+      actionJson: actionJson ?? this.actionJson,
     );
   }
 
@@ -10882,6 +10939,9 @@ class SesoriQuestionPagesTableCompanion
     if (revision.present) {
       map['revision'] = Variable<int>(revision.value);
     }
+    if (actionJson.present) {
+      map['action_json'] = Variable<String>(actionJson.value);
+    }
     return map;
   }
 
@@ -10900,7 +10960,8 @@ class SesoriQuestionPagesTableCompanion
           ..write('settledAt: $settledAt, ')
           ..write('notifiedAt: $notifiedAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('revision: $revision')
+          ..write('revision: $revision, ')
+          ..write('actionJson: $actionJson')
           ..write(')'))
         .toString();
   }
@@ -22554,6 +22615,7 @@ typedef $$SesoriQuestionPagesTableTableCreateCompanionBuilder =
       Value<int?> notifiedAt,
       Value<int?> updatedAt,
       Value<int> revision,
+      Value<String?> actionJson,
     });
 typedef $$SesoriQuestionPagesTableTableUpdateCompanionBuilder =
     SesoriQuestionPagesTableCompanion Function({
@@ -22570,6 +22632,7 @@ typedef $$SesoriQuestionPagesTableTableUpdateCompanionBuilder =
       Value<int?> notifiedAt,
       Value<int?> updatedAt,
       Value<int> revision,
+      Value<String?> actionJson,
     });
 
 final class $$SesoriQuestionPagesTableTableReferences
@@ -22697,6 +22760,11 @@ class $$SesoriQuestionPagesTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get actionJson => $composableBuilder(
+    column: $table.actionJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$SesoriProfilesTableTableFilterComposer get profileId {
     final $$SesoriProfilesTableTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -22808,6 +22876,11 @@ class $$SesoriQuestionPagesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get actionJson => $composableBuilder(
+    column: $table.actionJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SesoriProfilesTableTableOrderingComposer get profileId {
     final $$SesoriProfilesTableTableOrderingComposer composer =
         $composerBuilder(
@@ -22902,6 +22975,11 @@ class $$SesoriQuestionPagesTableTableAnnotationComposer
 
   GeneratedColumn<int> get revision =>
       $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get actionJson => $composableBuilder(
+    column: $table.actionJson,
+    builder: (column) => column,
+  );
 
   $$SesoriProfilesTableTableAnnotationComposer get profileId {
     final $$SesoriProfilesTableTableAnnotationComposer composer =
@@ -23004,6 +23082,7 @@ class $$SesoriQuestionPagesTableTableTableManager
                 Value<int?> notifiedAt = const Value.absent(),
                 Value<int?> updatedAt = const Value.absent(),
                 Value<int> revision = const Value.absent(),
+                Value<String?> actionJson = const Value.absent(),
               }) => SesoriQuestionPagesTableCompanion(
                 id: id,
                 profileId: profileId,
@@ -23018,6 +23097,7 @@ class $$SesoriQuestionPagesTableTableTableManager
                 notifiedAt: notifiedAt,
                 updatedAt: updatedAt,
                 revision: revision,
+                actionJson: actionJson,
               ),
           createCompanionCallback:
               ({
@@ -23034,6 +23114,7 @@ class $$SesoriQuestionPagesTableTableTableManager
                 Value<int?> notifiedAt = const Value.absent(),
                 Value<int?> updatedAt = const Value.absent(),
                 Value<int> revision = const Value.absent(),
+                Value<String?> actionJson = const Value.absent(),
               }) => SesoriQuestionPagesTableCompanion.insert(
                 id: id,
                 profileId: profileId,
@@ -23048,6 +23129,7 @@ class $$SesoriQuestionPagesTableTableTableManager
                 notifiedAt: notifiedAt,
                 updatedAt: updatedAt,
                 revision: revision,
+                actionJson: actionJson,
               ),
           withReferenceMapper: (p0) => p0
               .map(

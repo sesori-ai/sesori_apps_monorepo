@@ -34,6 +34,9 @@ class RecordingSessionNotices() implements SessionNoticeService {
   /// one waits for the session's turn to end.
   Future<void>? hold;
 
+  /// Sessions whose deliveries never complete, as one waiting on the user.
+  final Set<String> stuckSessionIds = {};
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -46,6 +49,7 @@ class RecordingSessionNotices() implements SessionNoticeService {
     final built = build();
     final notice = built is Future<SessionNotice?> ? await built : built;
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
+    if (stuckSessionIds.contains(sessionId)) await Completer<void>().future;
     if (hold case final hold?) await hold;
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     await onSent?.call();

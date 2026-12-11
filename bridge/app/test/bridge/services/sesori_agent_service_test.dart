@@ -12,7 +12,9 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
+import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
+import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
@@ -20,17 +22,23 @@ import "package:sesori_bridge/src/repositories/project_catalog_identity_calculat
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/sesori_playbook.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart" show PluginRuntimeBlocked, PluginRuntimeFailed;
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
+import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
+import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/outside_session_service.dart";
+import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
+import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
@@ -83,7 +91,11 @@ void main() {
   late _Continuations continuations;
   late _Sends sends;
   late SessionMutationDispatcher mutations;
-  late AgentToolGroup group;
+  late AgentToolGroup tools;
+  late SesoriProfileRepository profiles;
+  late QuestionPageRepository pages;
+  late InboxService inbox;
+  late DutyStateRepository dutyStates;
   late String profileA;
   late String profileB;
 
@@ -91,7 +103,7 @@ void main() {
     required String tool,
     required String sessionId,
     Map<String, Object?> arguments = const {},
-  }) => group.call(
+  }) => tools.call(
     tool: tool,
     caller: SesoriToolCaller(sessionId: sessionId),
     arguments: arguments,
@@ -140,7 +152,7 @@ void main() {
       unseenCalculator: const SessionUnseenCalculator(),
       runtime: runtime,
     );
-    final profiles = await loadTestSesoriProfiles(database: db);
+    profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
     final learningRoot = Directory.systemTemp.createTempSync("sesori_agent_service_test_");
     addTearDown(() => learningRoot.deleteSync(recursive: true));
@@ -189,9 +201,34 @@ void main() {
     wakeUps = _WakeUps();
     continuations = _Continuations();
     sends = _Sends();
+    pages = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: db),
+      clock: clock,
+    );
+    inbox = InboxService(
+      agents: agents,
+      profiles: profiles,
+      pages: pages,
+      todos: TodoRepository(
+        dao: SesoriTodoDao(database: db),
+        clock: clock,
+      ),
+      pageDrafts: buildTestPageDraftService(imagesRoot: p.join(learningRoot.path, "images")),
+      validator: const PageSubmissionValidator(),
+      notices: notices,
+      answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+    );
+    addTearDown(inbox.dispose);
+    dutyStates = DutyStateRepository(
+      files: const FilesystemApi(),
+      directoryOf: ({required profileId, required dutyId}) => p.join(learningRoot.path, "duties", profileId, dutyId),
+    );
     service = SesoriAgentService(
       agents: agents,
       duties: duties,
+      dutyStates: dutyStates,
+      profiles: profiles,
+      inbox: inbox,
       wakeUps: wakeUps,
       abort: _UnusedAborts(),
       continuations: continuations,
@@ -201,10 +238,7 @@ void main() {
         profiles: profiles,
         agents: agents,
         learning: learningService,
-        pages: QuestionPageRepository(
-          dao: SesoriQuestionPageDao(database: db),
-          clock: clock,
-        ),
+        pages: pages,
         todos: TodoRepository(
           dao: SesoriTodoDao(database: db),
           clock: clock,
@@ -229,7 +263,7 @@ void main() {
       autoApproval: approvals,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
-    group = AgentToolGroup(agents: service, outsideSessions: outsideSessions);
+    tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions);
 
     for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
       final profile = await profiles.createProfile(name: name, orchestratorPluginId: "fake");
@@ -693,6 +727,56 @@ void main() {
     expect(await agents.agentById(agentId: seo.id), isNotNull);
     expect(notices.delivered.last.notice.summary, "Could not merge SEO into Docs: Docs was paused meanwhile.");
   });
+
+  for (final moved in ["source", "target"]) {
+    test("a $moved moved to another profile before the handoff gets no handoff, and nothing moves", () async {
+      final seo = await createAgent(name: "SEO");
+      final docs = await createAgent(name: "Docs");
+      final duty = await dutyOf(owner: seo, name: "Audit pages");
+      final summaryWritten = Completer<void>();
+      sends.next = summaryWritten.future;
+
+      await succeeded(
+        tool: "merge_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+      );
+      await agents.moveToProfile(agentId: moved == "source" ? seo.id : docs.id, toProfileId: profileB);
+      summaryWritten.complete();
+      await pumpEventQueue();
+
+      expect((await agents.agentIncludingRetired(agentId: seo.id))?.retiredAt, isNull);
+      expect((await duties.get(dutyId: duty.id))?.ownerAgentId, seo.id);
+      final last = notices.delivered.lastWhere((delivery) => delivery.sessionId == "orchestrator-a");
+      expect(
+        last.notice.summary,
+        moved == "source"
+            ? "Could not merge SEO into Docs: SEO was retired or moved to another profile meanwhile."
+            : "Could not merge SEO into Docs: Docs was moved to another profile meanwhile.",
+      );
+    });
+
+    test("a $moved moved to another profile during the summary stops the merge before anything moves", () async {
+      final seo = await createAgent(name: "SEO");
+      final docs = await createAgent(name: "Docs");
+      final duty = await dutyOf(owner: seo, name: "Audit pages");
+      sends.afterTargetCheck = () =>
+          agents.moveToProfile(agentId: moved == "source" ? seo.id : docs.id, toProfileId: profileB);
+
+      await succeeded(
+        tool: "merge_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+      );
+      await pumpEventQueue();
+
+      expect((await agents.agentIncludingRetired(agentId: seo.id))?.retiredAt, isNull);
+      expect((await duties.get(dutyId: duty.id))?.ownerAgentId, seo.id);
+      final movedName = moved == "source" ? "SEO was retired or" : "Docs was";
+      final last = notices.delivered.lastWhere((delivery) => delivery.sessionId == "orchestrator-a");
+      expect(last.notice.summary, startsWith("Could not finish merging SEO into Docs: $movedName"));
+    });
+  }
 
   test("duties of a target retired right after its handoff go to Sesori, and the notice says so", () async {
     final seo = await createAgent(name: "SEO");
@@ -1322,6 +1406,370 @@ void main() {
     await pumpEventQueue();
     expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
     expect(await agents.pendingOpeningNotice(agentId: docs.id), isNull);
+  });
+
+  group("move_agent", () {
+    late List<Future<void>> decided;
+
+    setUp(() {
+      decided = [];
+      inbox.actionDecisions.listen((decision) => decided.add(service.decideMove(decision: decision)));
+    });
+
+    Future<QuestionPage> requestMove({required SesoriAgent agent}) async {
+      await succeeded(
+        tool: "move_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": agent.id, "to_profile_id": profileB},
+      );
+      return (await pages.pending(profileId: profileA, query: null)).single;
+    }
+
+    Future<void> decide({required QuestionPage page, required QuestionPageActionOption option}) async {
+      notices.delivered.clear();
+      await inbox.submitPage(
+        pageId: page.page.id,
+        revision: page.revision,
+        answers: [
+          PageAnswer(
+            questionId: InboxService.actionQuestionId,
+            value: PageAnswerValue.choice(optionId: option.name),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+      await pumpEventQueue();
+      await Future.wait(decided);
+      // The notices go out on their own after the decision.
+      await pumpEventQueue();
+    }
+
+    Future<SesoriDuty> dutyOf({required SesoriAgent owner}) => duties.create(
+      profileId: profileA,
+      ownerAgentId: owner.id,
+      name: "Audit pages",
+      category: null,
+      projects: const [],
+      cadence: const DutyCadence.scheduled(
+        schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
+        timeZone: "Europe/Bucharest",
+      ),
+      template: const WorkTemplate(name: "Audit pages", summary: null, details: null, subtasks: [], command: null),
+      enabled: true,
+      nextDueAt: null,
+      needsReassignment: false,
+      now: DateTime.utc(2026, 12, 8, 8),
+    );
+
+    SesoriSkill skill({required String id, required SesoriSkillAudience audience}) => SesoriSkill(
+      id: id,
+      name: id,
+      description: "When it helps",
+      audience: audience,
+      learnedByAgentId: null,
+      createdAt: 1,
+      text: "Steps",
+    );
+
+    Future<Map<String, SesoriSkillAudience>> skillsOf({required String profileId}) async => {
+      for (final skill in await learning.skillsOfProfile(profileId: profileId)) skill.id: skill.audience,
+    };
+
+    test("list_profiles lists every profile with its id, marking the caller's and archived ones", () async {
+      await db.customStatement("UPDATE sesori_profiles SET archived_at = 1 WHERE id = ?", [profileB]);
+      // Both profiles are created in the same millisecond, so either may list first.
+      expect(
+        (await succeeded(tool: "list_profiles", sessionId: "orchestrator-a")).split("\n"),
+        unorderedEquals(["- A (id: $profileA), yours", "- B (id: $profileB), archived"]),
+      );
+      final seo = await createAgent(name: "SEO");
+      expect(
+        await refused(tool: "list_profiles", sessionId: seo.sessionId),
+        "Only Sesori, the orchestrator, can do this.",
+      );
+    });
+
+    test("refuses an agent or profile it cannot move to, and asks nothing", () async {
+      final seo = await createAgent(name: "SEO");
+      Future<String> move({required String sessionId, required String agentId, required String toProfileId}) => refused(
+        tool: "move_agent",
+        sessionId: sessionId,
+        arguments: {"agent_id": agentId, "to_profile_id": toProfileId},
+      );
+
+      expect(
+        await move(sessionId: "orchestrator-b", agentId: seo.id, toProfileId: profileB),
+        "Your profile has no agent of that id. Find ids with list_agents.",
+      );
+      expect(
+        await move(sessionId: seo.sessionId, agentId: seo.id, toProfileId: profileB),
+        "Only Sesori, the orchestrator, can do this.",
+      );
+      expect(
+        await move(sessionId: "orchestrator-a", agentId: seo.id, toProfileId: "profile-missing"),
+        "No profile has that id. Find ids with list_profiles.",
+      );
+      expect(
+        await move(sessionId: "orchestrator-a", agentId: seo.id, toProfileId: profileA),
+        "That agent is in that profile already.",
+      );
+      await agents.addAgent(
+        profileId: profileB,
+        role: SesoriAgentRole.agent,
+        name: "seo",
+        label: null,
+        sessionId: "plain",
+        pluginId: "fake",
+      );
+      expect(
+        await move(sessionId: "orchestrator-a", agentId: seo.id, toProfileId: profileB),
+        "A member of that profile has the agent's name already. Agents of one profile need distinct names.",
+      );
+      await db.customStatement("UPDATE sesori_profiles SET archived_at = 1 WHERE id = ?", [profileB]);
+      expect(
+        await move(sessionId: "orchestrator-a", agentId: seo.id, toProfileId: profileB),
+        "That profile is archived, so it takes no agents.",
+      );
+      await agents.retire(agentId: seo.id);
+      expect(
+        await move(sessionId: "orchestrator-a", agentId: seo.id, toProfileId: profileB),
+        "Your profile has no agent of that id. Find ids with list_agents.",
+      );
+      expect(await pages.pending(profileId: profileA, query: null), isEmpty);
+    });
+
+    test("files a bridge page Sesori cannot change or dismiss, and moves nothing yet", () async {
+      final seo = await createAgent(name: "SEO");
+      final page = await requestMove(agent: seo);
+
+      expect(page.forAgentId, seo.id);
+      expect(page.action, QuestionPageAction.moveAgent(agentId: seo.id, toProfileId: profileB));
+      expect(page.page.title, "Move SEO to B?");
+      final question = page.page.sections.single.questions.single;
+      expect(question.title, "Move SEO from A to B?");
+      expect(question.isRequired, isTrue);
+      expect(
+        (question.kind as PageSingleChoice).options.map((option) => (option.id, option.label)),
+        [("approve", "Approve"), ("reject", "Reject")],
+      );
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
+
+      final inboxTools = InboxToolGroup(inbox: inbox);
+      Future<SesoriToolResult> inboxCall({required String tool, required Map<String, Object?> arguments}) =>
+          inboxTools.call(
+            tool: tool,
+            caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+            arguments: arguments,
+          );
+      const bridgePage =
+          "The bridge filed that page to ask the user's approval, so only the user can answer it; you cannot "
+          "update, extend or dismiss it. You get a notice once they decide.";
+      for (final (tool, arguments) in [
+        ("add_to_question_page", {"page_id": page.page.id, "sections": <Object?>[]}),
+        ("update_question_page", {"page_id": page.page.id, "title": "Other", "sections": <Object?>[]}),
+        ("dismiss_question_page", {"page_id": page.page.id, "reason": "Not needed"}),
+      ]) {
+        final result = await inboxCall(tool: tool, arguments: arguments);
+        expect(result, isA<SesoriToolFailure>(), reason: tool);
+        expect(result.text, bridgePage, reason: tool);
+      }
+      expect((await pages.find(id: page.page.id))?.state, isA<QuestionPagePending>());
+    });
+
+    test("an approval moves the agent, its duties, instructions and own skills, and tells everyone", () async {
+      final seo = await createAgent(name: "SEO");
+      final docs = await createAgent(name: "Docs");
+      final duty = await dutyOf(owner: seo);
+      final statePath = await dutyStates.prepare(profileId: profileA, dutyId: duty.id);
+      File(p.join(statePath, "seen.json")).writeAsStringSync("[]");
+      await learning.writeSkill(
+        profileId: profileA,
+        skill: skill(
+          id: "rankings",
+          audience: SesoriSkillAudience.agents(agentIds: [seo.id]),
+        ),
+      );
+      await learning.writeSkill(
+        profileId: profileA,
+        skill: skill(
+          id: "titles",
+          audience: SesoriSkillAudience.agents(agentIds: [seo.id]),
+        ),
+      );
+      await learning.writeSkill(
+        profileId: profileA,
+        skill: skill(
+          id: "shared",
+          audience: SesoriSkillAudience.agents(agentIds: [seo.id, docs.id]),
+        ),
+      );
+      await learning.writeSkill(
+        profileId: profileA,
+        skill: skill(
+          id: "everyone",
+          audience: SesoriSkillAudience.everyone(returnToAgentIds: [seo.id, docs.id]),
+        ),
+      );
+      // B has a skill of that id already, so the moved one gets a fresh id.
+      await learning.writeSkill(
+        profileId: profileB,
+        skill: skill(id: "rankings", audience: const SesoriSkillAudience.sesori()),
+      );
+      final skillsOfA = await skillsOf(profileId: profileA);
+      final skillsOfB = await skillsOf(profileId: profileB);
+
+      await decide(
+        page: await requestMove(agent: seo),
+        option: QuestionPageActionOption.approve,
+      );
+
+      final moved = await agents.agentById(agentId: seo.id);
+      expect(moved?.profileId, profileB);
+      expect(
+        (await agents.membersOfProfile(profileId: profileA)).map((member) => member.name),
+        unorderedEquals(["Sesori", "Docs"]),
+      );
+      expect((await duties.ofProfile(profileId: profileB)).single.id, duty.id);
+      expect(await duties.ofProfile(profileId: profileA), isEmpty);
+      expect(Directory(statePath).existsSync(), isFalse);
+      final movedState = await dutyStates.prepare(profileId: profileB, dutyId: duty.id);
+      expect(File(p.join(movedState, "seen.json")).readAsStringSync(), "[]");
+      expect(await learning.readInstructions(member: seo), isNull);
+      expect(await learning.readInstructions(member: moved ?? seo), "Write the SEO pages.");
+
+      final afterA = await skillsOf(profileId: profileA);
+      expect(afterA.keys, unorderedEquals(skillsOfA.keys.where((id) => id != "rankings" && id != "titles")));
+      expect(afterA["shared"], SesoriSkillAudience.agents(agentIds: [docs.id]));
+      expect(afterA["everyone"], SesoriSkillAudience.everyone(returnToAgentIds: [docs.id]));
+      final afterB = await skillsOf(profileId: profileB);
+      final freshId = afterB.keys.singleWhere((id) => !skillsOfB.containsKey(id) && id != "titles");
+      expect(freshId, isNot("rankings"));
+      expect(afterB["rankings"], const SesoriSkillAudience.sesori());
+      expect(afterB[freshId], SesoriSkillAudience.agents(agentIds: [seo.id]));
+      expect(afterB["titles"], SesoriSkillAudience.agents(agentIds: [seo.id]));
+
+      final bySession = {for (final sent in notices.delivered) sent.sessionId: sent.notice};
+      expect(bySession.keys, unorderedEquals(["orchestrator-a", "orchestrator-b", seo.sessionId]));
+      expect(bySession["orchestrator-a"]?.summary, "Moved SEO to B, as the user approved.");
+      expect(bySession["orchestrator-a"]?.guidance, contains("Its duties went along: Audit pages."));
+      expect(
+        bySession["orchestrator-b"]?.summary,
+        "SEO (id: ${seo.id}) joined your profile from A, as the user approved.",
+      );
+      expect(bySession[seo.sessionId]?.guidance, contains("Call get_brief"));
+      expect(await pages.pending(profileId: profileA, query: null), isEmpty);
+    });
+
+    test("an approval whose re-check fails moves nothing and tells Sesori why", () async {
+      final seo = await createAgent(name: "SEO");
+      final duty = await dutyOf(owner: seo);
+      final page = await requestMove(agent: seo);
+      await agents.addAgent(
+        profileId: profileB,
+        role: SesoriAgentRole.agent,
+        name: "SEO",
+        label: null,
+        sessionId: "plain",
+        pluginId: "fake",
+      );
+
+      await decide(page: page, option: QuestionPageActionOption.approve);
+
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
+      expect((await duties.ofProfile(profileId: profileA)).single.id, duty.id);
+      expect(await learning.readInstructions(member: seo), "Write the SEO pages.");
+      final sent = notices.delivered.single;
+      expect(sent.sessionId, "orchestrator-a");
+      expect(sent.notice.summary, "The user approved moving SEO to B, but it did not move.");
+      expect(sent.notice.guidance, "B has a member named SEO now. Nothing moved.");
+    });
+
+    test("an approval whose move throws still tells Sesori it failed", () async {
+      final seo = await createAgent(name: "SEO");
+      final page = await requestMove(agent: seo);
+      duties.beforeTransaction = () async => throw StateError("disk full");
+
+      await decide(page: page, option: QuestionPageActionOption.approve);
+
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
+      final sent = notices.delivered.single;
+      expect(sent.sessionId, "orchestrator-a");
+      expect(sent.notice.summary, "The user approved moving SEO to B, but the move failed.");
+    });
+
+    test("a target Sesori that waits on the user holds up neither the outcome nor the agent's notice", () async {
+      final seo = await createAgent(name: "SEO");
+      final page = await requestMove(agent: seo);
+      notices.stuckSessionIds.add("orchestrator-b");
+
+      await decide(page: page, option: QuestionPageActionOption.approve);
+
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileB);
+      expect(notices.delivered.map((sent) => sent.sessionId), unorderedEquals(["orchestrator-a", seo.sessionId]));
+      expect(
+        notices.delivered.singleWhere((sent) => sent.sessionId == "orchestrator-a").notice.summary,
+        "Moved SEO to B, as the user approved.",
+      );
+    });
+
+    test("a rejection moves nothing and tells Sesori", () async {
+      final seo = await createAgent(name: "SEO");
+
+      await decide(
+        page: await requestMove(agent: seo),
+        option: QuestionPageActionOption.reject,
+      );
+
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
+      final sent = notices.delivered.single;
+      expect(sent.sessionId, "orchestrator-a");
+      expect(sent.notice.summary, "The user rejected moving SEO to B.");
+    });
+
+    test("a decision no one acted on before a restart runs once at resume", () async {
+      final seo = await createAgent(name: "SEO");
+      final page = await requestMove(agent: seo);
+      // As if the bridge stopped before acting on the answer.
+      await inbox.dispose();
+      final restarted = InboxService(
+        agents: agents,
+        profiles: profiles,
+        pages: pages,
+        todos: TodoRepository(
+          dao: SesoriTodoDao(database: db),
+          clock: clock,
+        ),
+        pageDrafts: buildTestPageDraftService(imagesRoot: Directory.systemTemp.path),
+        validator: const PageSubmissionValidator(),
+        notices: notices,
+        answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+      );
+      addTearDown(restarted.dispose);
+      await pages.answer(
+        id: page.page.id,
+        revision: page.revision,
+        answers: [
+          const PageAnswer(
+            questionId: InboxService.actionQuestionId,
+            value: PageAnswerValue.choice(optionId: "approve"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+      restarted.actionDecisions.listen((decision) => decided.add(service.decideMove(decision: decision)));
+
+      for (var i = 0; i < 2; i++) {
+        await restarted.resumePending();
+        await pumpEventQueue();
+        await Future.wait(decided);
+        await pumpEventQueue();
+      }
+
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileB);
+      expect(notices.delivered.where((sent) => sent.sessionId == "orchestrator-a"), hasLength(1));
+    });
   });
 }
 

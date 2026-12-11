@@ -7,17 +7,22 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
 import "../repositories/duty_repository.dart";
+import "../repositories/duty_state_repository.dart";
 import "../repositories/learning_repository.dart";
 import "../repositories/mappers/sesori_agent_mapper.dart";
+import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_duty.dart";
+import "../repositories/models/sesori_profile.dart";
 import "../repositories/models/session_abort_result.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
+import "inbox_service.dart";
 import "learning_service.dart";
 import "outside_session_service.dart";
 import "permission_auto_approval_service.dart";
@@ -88,6 +93,26 @@ class const SesoriHarnessUnavailableException({required final HarnessStartBlocke
   String toString() => "SesoriHarnessUnavailableException: ${blocker.name}";
 }
 
+/// Why an agent cannot move to another profile now.
+enum SesoriAgentMoveRefusal() {
+  /// The agent is retired, or no longer in the profile it moves from.
+  agentGone,
+  unknownProfile,
+  profileArchived,
+
+  /// The agent is in that profile already.
+  sameProfile,
+
+  /// A member of the profile it moves to, the orchestrator included, has the
+  /// agent's name.
+  nameTaken,
+}
+
+class const SesoriAgentMoveRefusedException({required final SesoriAgentMoveRefusal reason}) implements Exception {
+  @override
+  String toString() => "SesoriAgentMoveRefusedException: ${reason.name}";
+}
+
 /// What [SesoriAgentService.brief] tells an orchestrator or agent about
 /// itself.
 final class const SesoriBrief({
@@ -120,6 +145,31 @@ final class const SesoriAgentRetirement({
   required final List<WorkItem> openWork,
 });
 
+/// The page [SesoriAgentService.moveAgent] filed for the user's approval.
+final class const SesoriAgentMoveRequest({
+  required final SesoriAgent agent,
+  required final SesoriProfile target,
+  required final QuestionPage page,
+});
+
+/// What [SesoriAgentService.moveToProfile] moved.
+final class const SesoriAgentMove({
+  /// The agent as it was in [from].
+  required final SesoriAgent agent,
+  required final SesoriProfile from,
+  required final SesoriProfile to,
+
+  /// The agent's duties, now in [to], oldest first.
+  required final List<SesoriDuty> duties,
+
+  /// The skills that went along, as they are in [to].
+  required final List<SesoriSkill> skills,
+
+  /// What did not move from [from]'s folder after the database moved, for
+  /// the notice; the log has each error.
+  required final List<String> filesLeft,
+});
+
 /// The two agents of a merge [SesoriAgentService.mergeAgent] started.
 final class const SesoriAgentMergeStart({required final SesoriAgent source, required final SesoriAgent target});
 
@@ -142,6 +192,9 @@ class SesoriAgentService({
   required final SessionMutationDispatcher _sessionMutations,
   required final PermissionAutoApprovalService _autoApproval,
   required final DutyRepository _duties,
+  required final DutyStateRepository _dutyStates,
+  required final SesoriProfileRepository _profiles,
+  required final InboxService _inbox,
   required final SessionContinuationService _continuations,
   required final SessionWakeUpService _wakeUps,
   required final SessionAbortService _abort,
@@ -532,10 +585,17 @@ class SesoriAgentService({
       await _sends.send(
         sourceSessionId: source.sessionId,
         targetSessionId: target.sessionId,
-        targetRefusal: () async => switch (await _agents.agentById(agentId: target.id)) {
-          null => "${target.name} was retired meanwhile",
-          SesoriAgent(pause: _?) => "${target.name} was paused meanwhile",
-          SesoriAgent() => null,
+        targetRefusal: () async {
+          if ((await _agents.agentById(agentId: source.id))?.profileId != source.profileId) {
+            return "${source.name} was retired or moved to another profile meanwhile";
+          }
+          return switch (await _agents.agentById(agentId: target.id)) {
+            null => "${target.name} was retired meanwhile",
+            SesoriAgent(:final profileId) when profileId != source.profileId =>
+              "${target.name} was moved to another profile meanwhile",
+            SesoriAgent(pause: _?) => "${target.name} was paused meanwhile",
+            SesoriAgent() => null,
+          };
         },
       );
       final retirement = await _retire(agent: source, dutiesToAgentId: target.id);
@@ -561,6 +621,16 @@ class SesoriAgentService({
         }
       }
       notice = _mergedNotice(retirement: retirement, target: target, refused: refused);
+    } on _MergeOutdatedException catch (error) {
+      Log.w("Did not finish merging agent ${source.id} into ${target.id}: ${error.reason}");
+      notice = SessionNotice(
+        summary: "Could not finish merging ${source.name} into ${target.name}: ${error.reason}.",
+        guidance:
+            "${target.name} already has ${source.name}'s handoff summary and transcript, but nothing else moved: "
+            "${source.name}'s work and duties stay where they are.",
+        reference: null,
+        detail: null,
+      );
     } on SessionSendRejectedException catch (error) {
       final description = "Could not merge agent ${source.id} into ${target.id}: ${error.code.name}";
       if (error.cause case final cause?) {
@@ -628,14 +698,26 @@ class SesoriAgentService({
   }
 
   /// Retires [agent]: its duties go to the agent [dutiesToAgentId], or back
-  /// to the orchestrator with null or once that agent is retired.
+  /// to the orchestrator with null or once that agent is retired. With a
+  /// recipient (a merge), it throws [_MergeOutdatedException] when [agent] was
+  /// retired or either agent left [agent]'s profile meanwhile.
   Future<SesoriAgentRetirement> _retire({required SesoriAgent agent, required String? dutiesToAgentId}) async {
     // One transaction, so a restart never leaves duties on a retired agent,
-    // and the recipient is read inside it, so none retired meanwhile gets them.
+    // and both agents are read inside it, so a retirement or move meanwhile
+    // is seen.
     final (duties, dutiesTo) = await _duties.transaction(
       action: () async {
-        await _agents.retire(agentId: agent.id);
         final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
+        if (dutiesToAgentId != null) {
+          final current = await _agents.agentById(agentId: agent.id);
+          if (current == null || current.profileId != agent.profileId) {
+            throw _MergeOutdatedException(reason: "${agent.name} was retired or moved to another profile meanwhile");
+          }
+          if (dutiesTo != null && dutiesTo.profileId != agent.profileId) {
+            throw _MergeOutdatedException(reason: "${dutiesTo.name} was moved to another profile meanwhile");
+          }
+        }
+        await _agents.retire(agentId: agent.id);
         return (
           await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now()),
           dutiesTo,
@@ -676,6 +758,314 @@ class SesoriAgentService({
       Log.w("Could not stop retired agent ${agent.id}", error, stackTrace);
     }
   }
+
+  /// Every profile on this computer, archived ones included, oldest first,
+  /// with the caller's own.
+  Future<({List<SesoriProfile> profiles, String ownProfileId})> listProfiles({
+    required SesoriToolCaller caller,
+  }) async {
+    final orchestrator = await _orchestrator(caller: caller);
+    return (profiles: await _profiles.listProfiles(), ownProfileId: orchestrator.profileId);
+  }
+
+  /// Asks the user, on a page the bridge files in the caller's inbox, to
+  /// approve moving the agent [agentId] of the caller's profile to the
+  /// profile [toProfileId]. Nothing moves until they decide; [decideMove]
+  /// then runs or drops the move.
+  Future<SesoriAgentMoveRequest> moveAgent({
+    required SesoriToolCaller caller,
+    required String agentId,
+    required String toProfileId,
+  }) async {
+    final orchestrator = await _orchestrator(caller: caller);
+    final requested = await _agentOfCaller(caller: caller, agentId: agentId);
+    final (:agent, :from, :to) = await _checkMove(
+      agentId: requested.id,
+      fromProfileId: orchestrator.profileId,
+      toProfileId: toProfileId,
+    );
+    final page = await _inbox.fileActionPage(
+      profileId: from.id,
+      sessionId: orchestrator.sessionId,
+      forAgentId: agent.id,
+      title: "Move ${agent.name} to ${to.name}?",
+      intro:
+          "Sesori asks to move the agent ${agent.name} to the profile ${to.name}. Its conversation, work, duties, "
+          "instructions and the skills only it loads go with it; skills it shares with others stay in ${from.name}.",
+      question: "Move ${agent.name} from ${from.name} to ${to.name}?",
+      action: QuestionPageAction.moveAgent(agentId: agent.id, toProfileId: to.id),
+    );
+    Log.i("Asked to move agent ${agent.id} from profile ${from.id} to ${to.id} on page ${page.page.id}");
+    return SesoriAgentMoveRequest(agent: agent, target: to, page: page);
+  }
+
+  /// Runs the move the user approved on the page of [decision], or drops
+  /// the one they rejected, then starts telling the page's Sesori, and after
+  /// a move the target profile's Sesori and the agent, each on its own so a
+  /// session that is busy or waits on the user holds up no other. A decision
+  /// claimed before, such as one a restart decides again, is skipped. Never
+  /// throws.
+  Future<void> decideMove({required InboxActionDecision decision}) async {
+    final pageId = decision.page.page.id;
+    final fromProfileId = decision.page.profileId;
+    final (agentId, toProfileId) = switch (decision.action) {
+      QuestionPageMoveAgent(:final agentId, :final toProfileId) => (agentId, toProfileId),
+    };
+    try {
+      if (!await _inbox.claimDecision(pageId: pageId)) return;
+      final agentName = (await _agents.agentIncludingRetired(agentId: agentId))?.name ?? agentId;
+      final toName = (await _profiles.profileById(id: toProfileId))?.name ?? toProfileId;
+      final SessionNotice notice;
+      switch (decision.decision) {
+        case QuestionPageActionOption.reject:
+          Log.i("The user rejected moving agent $agentId to profile $toProfileId on page $pageId");
+          notice = SessionNotice(
+            summary: "The user rejected moving $agentName to $toName.",
+            guidance: "Nothing moved; $agentName stays in your profile.",
+            reference: null,
+            detail: null,
+          );
+        case QuestionPageActionOption.approve:
+          notice = await _approvedMove(
+            agentId: agentId,
+            fromProfileId: fromProfileId,
+            toProfileId: toProfileId,
+            agentName: agentName,
+            toName: toName,
+          );
+      }
+      _tell(profileId: fromProfileId, notice: notice, what: "move of agent $agentId");
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not decide the move of agent $agentId on page $pageId", error, stackTrace);
+    }
+  }
+
+  /// Runs the move the user approved and starts telling the target
+  /// profile's Sesori and the agent; returns the notice for the page's
+  /// Sesori.
+  Future<SessionNotice> _approvedMove({
+    required String agentId,
+    required String fromProfileId,
+    required String toProfileId,
+    required String agentName,
+    required String toName,
+  }) async {
+    final SesoriAgentMove move;
+    try {
+      move = await moveToProfile(agentId: agentId, fromProfileId: fromProfileId, toProfileId: toProfileId);
+    } on SesoriAgentMoveRefusedException catch (error) {
+      Log.i("Did not move agent $agentId to profile $toProfileId the user approved: ${error.reason.name}");
+      return SessionNotice(
+        summary: "The user approved moving $agentName to $toName, but it did not move.",
+        guidance: "${_moveRefusalReason(reason: error.reason, agentName: agentName, toName: toName)} Nothing moved.",
+        reference: null,
+        detail: null,
+      );
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not move agent $agentId to profile $toProfileId the user approved", error, stackTrace);
+      return SessionNotice(
+        summary: "The user approved moving $agentName to $toName, but the move failed.",
+        guidance: "Check with list_agents whether $agentName is still in your profile; the bridge log has the error.",
+        reference: null,
+        detail: null,
+      );
+    }
+    _tellMoved(move: move);
+    return _movedNotice(move: move);
+  }
+
+  /// Moves the agent [agentId] from the profile [fromProfileId] to
+  /// [toProfileId], with no approval asked, once checked again that it can.
+  /// Its roster row and its duties move in one transaction; then its
+  /// instructions file and its duties' state folders move to the target
+  /// profile's folder, and its skills move as
+  /// [LearningService.moveAgentSkills] does. A file that fails to move then
+  /// stays behind, logged; the database stays moved. Its session, and so its
+  /// work list, wake-ups, pull request watches and messages, goes with it as
+  /// it is: a paused agent stays paused, and a running turn runs on.
+  Future<SesoriAgentMove> moveToProfile({
+    required String agentId,
+    required String fromProfileId,
+    required String toProfileId,
+  }) async {
+    // The checks run inside the transaction, so nothing changes between
+    // them and the move.
+    final (checked, duties) = await _duties.transaction(
+      action: () async {
+        final checked = await _checkMove(agentId: agentId, fromProfileId: fromProfileId, toProfileId: toProfileId);
+        await _agents.moveToProfile(agentId: agentId, toProfileId: toProfileId);
+        return (checked, await _duties.moveOwnedBy(agentId: agentId, toProfileId: toProfileId, now: _clock.now()));
+      },
+    );
+    final (:agent, :from, :to) = checked;
+    final filesLeft = <String>[];
+    try {
+      await _learning.moveInstructions(agent: agent, toProfileId: to.id);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not move the instructions of agent ${agent.id} to profile ${to.id}", error, stackTrace);
+      filesLeft.add("its instructions");
+    }
+    for (final duty in duties) {
+      try {
+        await _dutyStates.move(dutyId: duty.id, fromProfileId: from.id, toProfileId: to.id);
+      } on Object catch (error, stackTrace) {
+        Log.w("Could not move the state folder of duty ${duty.id} to profile ${to.id}", error, stackTrace);
+        filesLeft.add("the state folder of the duty ${duty.name}");
+      }
+    }
+    List<SesoriSkill> skills;
+    try {
+      skills = await _learning.moveAgentSkills(agent: agent, toProfileId: to.id);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not move the skills of agent ${agent.id} to profile ${to.id}", error, stackTrace);
+      skills = const [];
+      filesLeft.add("some of its skills");
+    }
+    Log.i("Moved agent ${agent.id} from profile ${from.id} to ${to.id} with ${duties.length} duties");
+    return SesoriAgentMove(agent: agent, from: from, to: to, duties: duties, skills: skills, filesLeft: filesLeft);
+  }
+
+  /// The agent [agentId] and the profiles it moves between, read now.
+  Future<({SesoriAgent agent, SesoriProfile from, SesoriProfile to})> _checkMove({
+    required String agentId,
+    required String fromProfileId,
+    required String toProfileId,
+  }) async {
+    final agent = await _agents.agentById(agentId: agentId);
+    if (agent == null || agent.role != SesoriAgentRole.agent || agent.profileId != fromProfileId) {
+      throw const SesoriAgentMoveRefusedException(reason: SesoriAgentMoveRefusal.agentGone);
+    }
+    if (toProfileId == fromProfileId) {
+      throw const SesoriAgentMoveRefusedException(reason: SesoriAgentMoveRefusal.sameProfile);
+    }
+    final to =
+        await _profiles.profileById(id: toProfileId) ??
+        (throw const SesoriAgentMoveRefusedException(reason: SesoriAgentMoveRefusal.unknownProfile));
+    if (to.archivedAt != null) {
+      throw const SesoriAgentMoveRefusedException(reason: SesoriAgentMoveRefusal.profileArchived);
+    }
+    final members = await _agents.membersOfProfile(profileId: to.id);
+    if (members.any((member) => member.name.toLowerCase() == agent.name.toLowerCase())) {
+      throw const SesoriAgentMoveRefusedException(reason: SesoriAgentMoveRefusal.nameTaken);
+    }
+    // A profile's agents go with it, so the agent's profile is there.
+    final from =
+        await _profiles.profileById(id: fromProfileId) ??
+        (throw StateError("Agent $agentId is in the missing profile $fromProfileId"));
+    return (agent: agent, from: from, to: to);
+  }
+
+  String _moveRefusalReason({
+    required SesoriAgentMoveRefusal reason,
+    required String agentName,
+    required String toName,
+  }) {
+    return switch (reason) {
+      SesoriAgentMoveRefusal.agentGone => "$agentName was retired or left your profile meanwhile.",
+      SesoriAgentMoveRefusal.unknownProfile => "The profile $toName no longer exists.",
+      SesoriAgentMoveRefusal.profileArchived => "The profile $toName was archived meanwhile.",
+      SesoriAgentMoveRefusal.sameProfile => "$agentName is in $toName already.",
+      SesoriAgentMoveRefusal.nameTaken => "$toName has a member named $agentName now.",
+    };
+  }
+
+  SessionNotice _movedNotice({required SesoriAgentMove move}) {
+    final name = move.agent.name;
+    return SessionNotice(
+      summary: "Moved $name to ${move.to.name}, as the user approved.",
+      guidance: [
+        "$name left your roster for the profile ${move.to.name}, with its conversation and work.",
+        if (move.duties.isNotEmpty) "Its duties went along: ${_names(move.duties.map((duty) => duty.name))}.",
+        if (move.skills.isNotEmpty) "Its own skills went along: ${_names(move.skills.map((skill) => skill.name))}.",
+        "Skills it shared with others stay here, without it.",
+        if (move.filesLeft.isNotEmpty)
+          "These did not move and stay in this profile's folder; the bridge log has why: ${move.filesLeft.join(", ")}.",
+      ].join(" "),
+      reference: null,
+      detail: null,
+    );
+  }
+
+  /// Starts telling the Sesori of the profile [move] went to, and the agent
+  /// itself, that it moved.
+  void _tellMoved({required SesoriAgentMove move}) {
+    final agent = move.agent;
+    _tell(
+      profileId: move.to.id,
+      notice: SessionNotice(
+        summary: "${agent.name} (id: ${agent.id}) joined your profile from ${move.from.name}, as the user approved.",
+        guidance: [
+          "It keeps its conversation and work list; find it with list_agents.",
+          if (move.duties.isNotEmpty) "Its duties are in your profile now: ${_names(move.duties.map((d) => d.name))}.",
+          if (move.skills.isNotEmpty) "Its own skills came along: ${_names(move.skills.map((skill) => skill.name))}.",
+          if (agent.pause case final pause?)
+            "It is paused (${pause.reason}); once you resume it, ask it to call get_brief.",
+        ].join(" "),
+        reference: null,
+        detail: null,
+      ),
+      what: "arrival of agent ${agent.id}",
+    );
+    // A notice would start a paused agent's turn; its new Sesori asks it to
+    // read its brief once it resumes it.
+    if (agent.pause != null) return;
+    unawaited(
+      _send(
+        sessionId: agent.sessionId,
+        notice: SessionNotice(
+          summary: "You moved from the profile ${move.from.name} to ${move.to.name}, as the user approved.",
+          guidance:
+              "The Sesori of ${move.to.name} gives you your work from now on, and your skills changed. Call get_brief "
+              "now for your instructions and skills.",
+          reference: null,
+          detail: null,
+        ),
+        what: "move notice of agent ${agent.id}",
+      ),
+    );
+  }
+
+  /// Starts delivering [notice] to the Sesori of [profileId], when it has
+  /// one, without waiting for it.
+  void _tell({required String profileId, required SessionNotice notice, required String what}) {
+    unawaited(_tellNow(profileId: profileId, notice: notice, what: what));
+  }
+
+  Future<void> _tellNow({required String profileId, required SessionNotice notice, required String what}) async {
+    final SesoriAgent? orchestrator;
+    try {
+      orchestrator = await _agents.orchestratorOf(profileId: profileId);
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not find the Sesori of profile $profileId to tell about the $what", error, stackTrace);
+      return;
+    }
+    if (orchestrator == null) {
+      Log.w("Profile $profileId has no Sesori to tell about the $what");
+      return;
+    }
+    await _send(
+      sessionId: orchestrator.sessionId,
+      notice: notice,
+      what: "notice to profile $profileId about the $what",
+    );
+  }
+
+  /// Delivers [notice] to [sessionId] and logs how it went. Never throws.
+  Future<void> _send({required String sessionId, required SessionNotice notice, required String what}) async {
+    try {
+      final outcome = await _notices.deliver(
+        sessionId: sessionId,
+        timing: SessionNoticeTiming.derived,
+        build: () => notice,
+        onSent: null,
+      );
+      Log.i("The $what: ${outcome.name}");
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not deliver the $what", error, stackTrace);
+    }
+  }
+
+  static String _names(Iterable<String> names) => names.join(", ");
 
   /// Pauses the calling agent with [reason]. An agent already paused keeps
   /// its first pause.
@@ -795,3 +1185,6 @@ class SesoriAgentService({
 class _OpeningNoticeReleaseWait({required final DateTime since}) {
   int keptIdles = 0;
 }
+
+/// A merge whose agents changed while the source wrote its handoff summary.
+final class const _MergeOutdatedException({required final String reason}) implements Exception;

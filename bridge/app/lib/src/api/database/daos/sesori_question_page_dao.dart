@@ -70,10 +70,10 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }
 
   /// Stamps the pages [ids] as told to their orchestrator; a page told
-  /// before keeps its first stamp.
-  Future<void> markNotified({required List<String> ids, required int notifiedAt}) async {
+  /// before keeps its first stamp. Returns how many it stamped.
+  Future<int> markNotified({required List<String> ids, required int notifiedAt}) async {
     final statement = update(sesoriQuestionPagesTable)..where((row) => row.id.isIn(ids) & row.notifiedAt.isNull());
-    await statement.write(SesoriQuestionPagesTableCompanion(notifiedAt: Value(notifiedAt)));
+    return await statement.write(SesoriQuestionPagesTableCompanion(notifiedAt: Value(notifiedAt)));
   }
 
   Future<int> countSettled({required String profileId}) async {

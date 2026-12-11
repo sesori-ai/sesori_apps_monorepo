@@ -76,6 +76,10 @@ enum InboxRefusal() {
 
   /// The user's refine message is too long.
   questionTooLong,
+
+  /// The bridge filed the page to ask for the user's approval, so only the
+  /// user settles it.
+  bridgePage,
 }
 
 class const InboxRefusedException({required final InboxRefusal reason}) implements Exception {
@@ -89,6 +93,14 @@ sealed class const InboxPageWriteResult();
 final class const InboxPageWritten({required final QuestionPage page}) extends InboxPageWriteResult;
 
 final class const InboxPageDraftRejected({required final PageDraftProblem problem}) extends InboxPageWriteResult;
+
+/// The user decided a page the bridge filed: its [action] is to run on
+/// [QuestionPageActionOption.approve] and to drop otherwise.
+final class const InboxActionDecision({
+  required final QuestionPage page,
+  required final QuestionPageAction action,
+  required final QuestionPageActionOption decision,
+});
 
 /// How many items wait for the user in one profile.
 final class const InboxCounts({
@@ -112,6 +124,12 @@ final class const InboxUrgentPush({
 /// one notice with everything it has not heard yet, stamped only after the
 /// send. Delivery is at least once: a dropped send stays unstamped for the
 /// next answer or [resumePending].
+///
+/// The bridge files pages of its own too, each asking the user to approve
+/// one [QuestionPageAction]. Sesori cannot change them, and how they settle
+/// goes to [actionDecisions] instead of Sesori's answer notice: whoever runs
+/// the action tells Sesori, once it claims the decision with
+/// [claimDecision].
 class InboxService({
   required final SesoriAgentRepository _agents,
   required final SesoriProfileRepository _profiles,
@@ -138,14 +156,23 @@ class InboxService({
   /// names no limit, and the most a request may ask for.
   static const int maxSettledLimit = 50;
 
+  /// The id of an action page's one question.
+  static const String actionQuestionId = "decision";
+
   final StreamController<InboxCounts> _countChanges = StreamController.broadcast();
   final StreamController<InboxUrgentPush> _urgentItems = StreamController.broadcast();
+  final StreamController<InboxActionDecision> _actionDecisions = StreamController.broadcast();
 
   /// The counts of a profile whenever an item is filed or settled.
   Stream<InboxCounts> get countChanges => _countChanges.stream;
 
   /// Every urgent item as it is filed.
   Stream<InboxUrgentPush> get urgentItems => _urgentItems.stream;
+
+  /// Every decided action page as the user settles it, and at
+  /// [resumePending] each one decided before a restart that was never
+  /// claimed.
+  Stream<InboxActionDecision> get actionDecisions => _actionDecisions.stream;
 
   /// Files a question page from the calling orchestrator.
   Future<InboxPageWriteResult> filePage({
@@ -174,6 +201,7 @@ class InboxService({
         sections: composed.sections,
         priority: priority,
         forAgentId: forAgentId,
+        action: null,
       );
     } on Object {
       await _pageDrafts.discard(composed: composed);
@@ -183,6 +211,65 @@ class InboxService({
     await _announce(profileId: page.profileId, priority: priority, itemId: page.page.id, title: draft.title);
     return InboxPageWritten(page: page);
   }
+
+  /// Files a page of the bridge's own in [profileId]'s inbox, as from its
+  /// orchestrator's session [sessionId] and for the agent [forAgentId]: one
+  /// required [question], answered Approve or Reject, on whether to run
+  /// [action].
+  Future<QuestionPage> fileActionPage({
+    required String profileId,
+    required String sessionId,
+    required String forAgentId,
+    required String title,
+    required String intro,
+    required String question,
+    required QuestionPageAction action,
+  }) async {
+    final page = await _pages.add(
+      profileId: profileId,
+      sessionId: sessionId,
+      title: title,
+      intro: intro,
+      sections: [
+        PageSection(
+          heading: null,
+          body: null,
+          images: const [],
+          questions: [
+            PageQuestion(
+              id: actionQuestionId,
+              title: question,
+              body: null,
+              images: const [],
+              kind: PageQuestionKind.single(
+                options: [
+                  for (final option in QuestionPageActionOption.values)
+                    PageOption(
+                      id: option.name,
+                      label: option.label,
+                      description: null,
+                      image: null,
+                      recommended: false,
+                    ),
+                ],
+              ),
+              isRequired: true,
+            ),
+          ],
+        ),
+      ],
+      priority: SesoriInboxPriority.normal,
+      forAgentId: forAgentId,
+      action: action,
+    );
+    Log.i("The bridge filed question page ${page.page.id} for ${action.runtimeType}");
+    await _announce(profileId: profileId, priority: SesoriInboxPriority.normal, itemId: page.page.id, title: title);
+    return page;
+  }
+
+  /// Records that the decided action page [pageId] is being acted on, so
+  /// Sesori hears of it once: false when it was claimed before.
+  Future<bool> claimDecision({required String pageId}) async => await _pages.markNotified(ids: [pageId]) == 1;
 
   /// The calling orchestrator's waiting pages that mention [query], or all of
   /// them when it is null, oldest first.
@@ -509,7 +596,8 @@ class InboxService({
     final invalid = _validator.invalidQuestionIds(
       page: page.page,
       answers: answers,
-      required: RequiredAnswers.optional,
+      // An action runs only on an answer.
+      required: page.action == null ? RequiredAnswers.optional : RequiredAnswers.enforced,
     );
     if (invalid.isNotEmpty) return PageSubmitInvalid(questionIds: invalid);
     // Settles only at the revision validated above, so a concurrent update
@@ -523,8 +611,7 @@ class InboxService({
     }
     Log.i("Question page $pageId was answered");
     await _emitCounts(profileId: answered.profileId);
-    // The notice may wait for Sesori's turn to end; the submit does not.
-    unawaited(deliverAnswers(profileId: answered.profileId));
+    _settled(page: answered);
     return const PageSubmitAccepted();
   }
 
@@ -543,7 +630,7 @@ class InboxService({
     if (rejected == null) return const PageSubmitAlreadySettled();
     Log.i("Question page $pageId was rejected");
     await _emitCounts(profileId: rejected.profileId);
-    unawaited(deliverAnswers(profileId: rejected.profileId));
+    _settled(page: rejected);
     return const PageSubmitAccepted();
   }
 
@@ -649,10 +736,16 @@ class InboxService({
           // Read on Sesori's lane: another delivery may have told some of
           // these meanwhile, and more may have been answered.
           final members = await _agents.membersOfProfile(profileId: profileId);
-          (pages, todos) = await (
+          final List<QuestionPage> unnotified;
+          (unnotified, todos) = await (
             _pages.unnotified(profileId: profileId),
             _todos.unnotified(profileId: profileId),
           ).wait;
+          // Whoever runs an action page's action tells Sesori how it went.
+          pages = [
+            for (final page in unnotified)
+              if (page.action == null) page,
+          ];
           if (pages.isEmpty && todos.isEmpty) return null;
           return _answerNotices.answered(
             pages: pages,
@@ -671,8 +764,9 @@ class InboxService({
     }
   }
 
-  /// Delivers the answers that waited across a restart, in every profile.
-  /// Completes once each delivery ends; never throws.
+  /// Delivers the answers that waited across a restart, in every profile,
+  /// and decides again each action page no one claimed. Completes once each
+  /// delivery ends; never throws.
   Future<void> resumePending() async {
     try {
       final (pageProfiles, todoProfiles, questionProfiles) = await (
@@ -680,6 +774,11 @@ class InboxService({
         _todos.profileIdsWithUnnotified(),
         _todos.profileIdsWithUnnotifiedQuestions(),
       ).wait;
+      for (final profileId in pageProfiles) {
+        for (final page in await _pages.unnotified(profileId: profileId)) {
+          if (page.action != null) _settled(page: page);
+        }
+      }
       await Future.wait([
         for (final profileId in {...pageProfiles, ...todoProfiles}) deliverAnswers(profileId: profileId),
         for (final profileId in questionProfiles) deliverQuestions(profileId: profileId),
@@ -692,6 +791,29 @@ class InboxService({
   Future<void> dispose() async {
     await _countChanges.close();
     await _urgentItems.close();
+    await _actionDecisions.close();
+  }
+
+  /// Tells Sesori how [page] settled, or for an action page hands the
+  /// decision to [actionDecisions].
+  void _settled({required QuestionPage page}) {
+    final action = page.action;
+    if (action == null) {
+      // The notice may wait for Sesori's turn to end; the settle does not.
+      unawaited(deliverAnswers(profileId: page.profileId));
+      return;
+    }
+    final decision = switch (page.state) {
+      QuestionPageAnswered(:final answers) => switch (answers.answers.firstOrNull?.value) {
+        PageChoiceAnswer(:final optionId) =>
+          QuestionPageActionOption.values.asNameMap()[optionId] ?? QuestionPageActionOption.reject,
+        // A submit is checked to answer the one question with an option.
+        _ => QuestionPageActionOption.reject,
+      },
+      QuestionPageRejected() || QuestionPageWithdrawn() || QuestionPagePending() => QuestionPageActionOption.reject,
+    };
+    if (_actionDecisions.isClosed) return;
+    _actionDecisions.add(InboxActionDecision(page: page, action: action, decision: decision));
   }
 
   Future<void> _announce({
@@ -762,13 +884,15 @@ class InboxService({
     }
   }
 
-  /// The calling orchestrator's page [pageId], while it still waits.
+  /// The calling orchestrator's page [pageId], while it still waits and is
+  /// its own rather than the bridge's.
   Future<QuestionPage> _ownPendingPage({required SesoriToolCaller caller, required String pageId}) async {
     final orchestrator = await _orchestrator(caller: caller);
     final page = await _pages.find(id: pageId);
     if (page == null || page.profileId != orchestrator.profileId) {
       throw const InboxRefusedException(reason: InboxRefusal.unknownPage);
     }
+    if (page.action != null) throw const InboxRefusedException(reason: InboxRefusal.bridgePage);
     if (page.state is! QuestionPagePending) throw const InboxRefusedException(reason: InboxRefusal.pageSettled);
     return page;
   }

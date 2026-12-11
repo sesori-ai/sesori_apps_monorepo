@@ -331,6 +331,9 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxRefusal.replyTooLong => "reply is longer than ${InboxService.maxTodoReplyLength} characters.",
       // Only the user's refine route refuses a message; no tool takes one.
       InboxRefusal.questionTooLong => "message is longer than ${InboxService.maxTodoQuestionLength} characters.",
+      InboxRefusal.bridgePage =>
+        "The bridge filed that page to ask the user's approval, so only the user can answer it; you cannot update, "
+            "extend or dismiss it. You get a notice once they decide.",
     };
   }
 }

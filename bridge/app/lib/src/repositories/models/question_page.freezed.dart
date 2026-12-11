@@ -12,6 +12,87 @@ part of 'question_page.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
+QuestionPageAction _$QuestionPageActionFromJson(
+  Map<String, dynamic> json
+) {
+    return QuestionPageMoveAgent.fromJson(
+      json
+    );
+}
+
+/// @nodoc
+mixin _$QuestionPageAction {
+
+ String get agentId; String get toProfileId;
+
+  /// Serializes this QuestionPageAction to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as QuestionPageAction;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageAction&&(identical(other.agentId, _this.agentId) || other.agentId == _this.agentId)&&(identical(other.toProfileId, _this.toProfileId) || other.toProfileId == _this.toProfileId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as QuestionPageAction;
+  return Object.hash(runtimeType,_this.agentId,_this.toProfileId);
+}
+
+@override
+String toString() {
+  final _this = this as QuestionPageAction;
+  return 'QuestionPageAction(agentId: ${_this.agentId}, toProfileId: ${_this.toProfileId})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class QuestionPageMoveAgent implements QuestionPageAction {
+  const QuestionPageMoveAgent({required this.agentId, required this.toProfileId});
+  factory QuestionPageMoveAgent.fromJson(Map<String, dynamic> json) => _$QuestionPageMoveAgentFromJson(json);
+
+@override final  String agentId;
+@override final  String toProfileId;
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$QuestionPageMoveAgentToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionPageMoveAgent&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.toProfileId, toProfileId) || other.toProfileId == toProfileId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,agentId,toProfileId);
+}
+
+@override
+String toString() {
+    return 'QuestionPageAction.moveAgent(agentId: $agentId, toProfileId: $toProfileId)';
+}
+
+
+}
+
+
+
+
 
 /// @nodoc
 mixin _$QuestionPageAnswers {

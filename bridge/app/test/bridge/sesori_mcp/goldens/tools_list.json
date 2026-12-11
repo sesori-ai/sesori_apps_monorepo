@@ -1193,6 +1193,42 @@
       }
     },
     {
+      "name": "list_profiles",
+      "description": "List every Sesori profile on this computer, oldest first, archived ones too: its id, name and whether archived, marking yours. Pass an id to move_agent. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "move_agent",
+      "description": "Ask the user to move an agent of your profile to another profile. This files a page in your inbox and moves nothing yet; you get a notice once they approve or reject it, and you cannot change or dismiss that page. On approval the agent leaves your roster with its conversation, work, duties, instructions and the skills only it loads; skills it shares stay here, without it. Find ids with list_agents and list_profiles. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "to_profile_id": {
+            "type": "string",
+            "description": "The profile to move it to, from list_profiles."
+          }
+        },
+        "required": [
+          "agent_id",
+          "to_profile_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "list_outside_sessions",
       "description": "List the newest sessions on this computer that no Sesori orchestrator or agent owns: the ones the user started in a terminal, an IDE or the older Sesori app, on any harness. Each has its session id, harness, folder, title, last activity and whether it is running. Sessions reach this list through Sesori's imports; pass rescan when one the user means is missing. Sesori only.",
       "inputSchema": {
