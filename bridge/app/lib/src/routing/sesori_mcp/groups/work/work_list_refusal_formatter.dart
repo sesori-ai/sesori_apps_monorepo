@@ -2,8 +2,8 @@ import "../../../../services/work_list_service.dart";
 
 /// What a tool result says when [WorkListService] refused a call, for every
 /// tool group that edits a work list.
-class const WorkListRefusalText() {
-  String text({required WorkListRefusal reason}) {
+class const WorkListRefusalFormatter() {
+  String format({required WorkListRefusal reason}) {
     return switch (reason) {
       WorkListRefusal.notSesori => "Only Sesori and its agents use these tools.",
       WorkListRefusal.orchestratorOnly => "Only Sesori, the orchestrator, can use another member's work list.",

@@ -8,7 +8,7 @@ import "../../../../repositories/models/work_item.dart";
 import "../../../../services/sesori_message_service.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
-import "../work/work_list_refusal_text.dart";
+import "../work/work_list_refusal_formatter.dart";
 import "message_tool.dart";
 
 /// Messages between a profile's orchestrator and its agents.
@@ -18,7 +18,7 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
     nestedPlaces: {"_$MessageWorkItemArgument": "work_item."},
     kindFields: {},
   );
-  static const WorkListRefusalText _workRefusals = WorkListRefusalText();
+  static const WorkListRefusalFormatter _workRefusals = WorkListRefusalFormatter();
 
   /// How much of a message to an agent its result repeats for the app's line.
   /// Short enough that the detail line, JSON escaping included, stays within
@@ -65,7 +65,7 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
     } on SesoriMessageRefusedException catch (error) {
       return SesoriToolFailure(text: _refusal(reason: error.reason));
     } on WorkListRefusedException catch (error) {
-      return SesoriToolFailure(text: _workRefusals.text(reason: error.reason));
+      return SesoriToolFailure(text: _workRefusals.format(reason: error.reason));
     }
   }
 

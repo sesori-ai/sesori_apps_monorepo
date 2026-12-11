@@ -6,7 +6,7 @@ import "../../../../repositories/models/work_item.dart";
 import "../../../../services/work_link_text_builder.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/work_tool_arguments.dart";
-import "work_list_refusal_text.dart";
+import "work_list_refusal_formatter.dart";
 import "work_tool.dart";
 
 /// The work lists of Sesori's orchestrators and agents: each keeps its own,
@@ -25,7 +25,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
   );
 
   static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
-  static const WorkListRefusalText _refusals = WorkListRefusalText();
+  static const WorkListRefusalFormatter _refusals = WorkListRefusalFormatter();
 
   @override
   SesoriToolGroupId get id => SesoriToolGroupIds.work;
@@ -66,7 +66,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
         text: await _call(tool: tool, caller: caller, arguments: arguments),
       );
     } on WorkListRefusedException catch (error) {
-      return SesoriToolFailure(text: _refusals.text(reason: error.reason));
+      return SesoriToolFailure(text: _refusals.format(reason: error.reason));
     }
   }
 
