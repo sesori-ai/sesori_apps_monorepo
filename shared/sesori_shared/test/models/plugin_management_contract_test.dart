@@ -52,6 +52,7 @@ void main() {
         "runtimeState",
         "workState",
         "authenticationState",
+        "installActivity",
         "idleTimeoutMins",
         "hasIdleTimeoutOverride",
         "managementCapabilities",
@@ -165,6 +166,21 @@ void main() {
     expect(
       PluginManagementMetadata.fromJson(json).authenticationState,
       PluginAuthenticationState.unknown,
+    );
+  });
+
+  test("install activity round-trips, defaults to idle for older bridges, and fails closed", () {
+    final json = plugin.copyWith(installActivity: PluginInstallActivity.inProgress).toJson();
+    expect(json["installActivity"], "inProgress");
+    expect(PluginManagementMetadata.fromJson(json).installActivity, PluginInstallActivity.inProgress);
+
+    expect(
+      PluginManagementMetadata.fromJson(plugin.toJson()..remove("installActivity")).installActivity,
+      PluginInstallActivity.idle,
+    );
+    expect(
+      PluginManagementMetadata.fromJson(plugin.toJson()..["installActivity"] = "futureState").installActivity,
+      PluginInstallActivity.unknown,
     );
   });
 

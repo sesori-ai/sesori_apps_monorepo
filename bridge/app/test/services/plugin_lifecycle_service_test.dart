@@ -2435,7 +2435,7 @@ void main() {
       settingsRepository: null,
       managementCapabilities: installCapableManagementCapabilities,
       disabledPluginIds: const {},
-      setupById: const {"one": PluginSetupReady()},
+      setupById: const {"one": PluginSetupRuntimeMissing(actionHint: "Install One.")},
     );
     addTearDown(service.dispose);
     final progress = <PluginInstallProgressUpdate>[];
@@ -2586,11 +2586,99 @@ void main() {
     addTearDown(progressSubscription.cancel);
 
     await service.upgradeManagedRuntimes();
-    await installSettled(progress: progress);
+    // Waits for the active install to settle.
+    await service.dispose();
 
-    expect(progress.single.phase, PluginInstallPhase.failed);
+    expect(repository.installCalls, 1);
+    expect(progress, isEmpty, reason: "a background update of a ready harness never reports a failed install");
     expect(repository.inspectCalls, isZero, reason: "a failed upgrade must not re-inspect");
     expect(service.managementSnapshot.plugins.single.setup.runtimeVersion, "1.0.0");
+  });
+
+  test("a startup upgrade of a runtime-missing harness reports the install in progress until it ends", () async {
+    final installGate = Completer<void>();
+    final repository =
+        _CommandLifecycleRepository(
+            inspectionResult: const PluginSetupReady(),
+            inspectionGate: null,
+            startFailureMessage: null,
+          )
+          ..installEvents = const [ProvisionReady(binaryPath: "/managed/one")]
+          ..installGate = installGate
+          ..needsUpgrade = true;
+    addTearDown(repository.dispose);
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: installCapableManagementCapabilities,
+      disabledPluginIds: const {},
+      setupById: const {"one": PluginSetupRuntimeMissing(actionHint: "This bridge needs a newer One.")},
+    );
+    addTearDown(service.dispose);
+    final progress = <PluginInstallProgressUpdate>[];
+    final progressSubscription = service.installProgress.listen(progress.add);
+    addTearDown(progressSubscription.cancel);
+    final tokens = <String>[];
+    final tokenSubscription = service.managementSnapshotTokens.listen(tokens.add);
+    addTearDown(tokenSubscription.cancel);
+    expect(service.managementSnapshot.plugins.single.installActivity, PluginInstallActivity.idle);
+
+    await service.upgradeManagedRuntimes();
+
+    final installing = service.managementSnapshot.plugins.single;
+    expect(installing.installActivity, PluginInstallActivity.inProgress);
+    expect(installing.setup.state, PluginSetupState.runtimeMissing);
+    expect(tokens, hasLength(1), reason: "clients learn of the install before its first progress event");
+
+    await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
+    expect(repository.installCalls, 1, reason: "an Install pressed meanwhile joins the running upgrade");
+
+    installGate.complete();
+    await installSettled(progress: progress);
+    final settled = service.managementSnapshot.plugins.single;
+    expect(settled.installActivity, PluginInstallActivity.idle);
+    expect(settled.setup.state, PluginSetupState.ready);
+  });
+
+  test("a startup upgrade of a ready harness stays silent and keeps it ready", () async {
+    final installGate = Completer<void>();
+    final repository =
+        _CommandLifecycleRepository(
+            inspectionResult: const PluginSetupReady.versioned(runtimeVersion: "1.1.0"),
+            inspectionGate: null,
+            startFailureMessage: null,
+          )
+          ..installEvents = const [
+            ProvisionDownloading(receivedBytes: 1, totalBytes: 2),
+            ProvisionReady(binaryPath: "/managed/one"),
+          ]
+          ..installGate = installGate
+          ..needsUpgrade = true;
+    addTearDown(repository.dispose);
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: installCapableManagementCapabilities,
+      disabledPluginIds: const {},
+      setupById: const {"one": PluginSetupReady.versioned(runtimeVersion: "1.0.0")},
+    );
+    addTearDown(service.dispose);
+    final progress = <PluginInstallProgressUpdate>[];
+    final progressSubscription = service.installProgress.listen(progress.add);
+    addTearDown(progressSubscription.cancel);
+
+    await service.upgradeManagedRuntimes();
+    final updating = service.managementSnapshot.plugins.single;
+    expect(updating.installActivity, PluginInstallActivity.idle);
+    expect(updating.setup.state, PluginSetupState.ready);
+
+    installGate.complete();
+    // Waits for the active install to settle.
+    await service.dispose();
+
+    expect(repository.installCalls, 1);
+    expect(progress, isEmpty, reason: "a working harness must not read as installing while it updates");
+    expect(service.managementSnapshot.plugins.single.setup.runtimeVersion, "1.1.0");
   });
 
   test("an explicit install joins a running startup upgrade and a refresh conflicts", () async {
@@ -2621,6 +2709,11 @@ void main() {
     await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
 
     expect(repository.installCalls, 1, reason: "the explicit install joined the upgrade already in flight");
+    expect(
+      service.managementSnapshot.plugins.single.installActivity,
+      PluginInstallActivity.inProgress,
+      reason: "the joined install is now the user's, so clients see it",
+    );
     expect(
       () => service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.refresh()),
       throwsA(
@@ -2702,8 +2795,10 @@ void main() {
 
     await service.upgradeManagedRuntimes();
     installGate.complete();
-    await installSettled(progress: progress);
+    // Waits for the active install to settle.
+    await service.dispose();
 
+    expect(repository.installCalls, 1);
     expect(repository.startCalls, isZero);
   });
 

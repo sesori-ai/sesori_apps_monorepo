@@ -318,7 +318,10 @@ class PluginLifecycleService({
           // does not start the harness. An explicit Install carries the user's
           // intent to enable and start it, so it takes over the completion.
           if (active case final _ActiveRuntimeProvisionCommand runtimeProvision) {
-            runtimeProvision.installCompletion = InstallCompletion.enableAndStart;
+            runtimeProvision
+              ..installCompletion = InstallCompletion.enableAndStart
+              ..announced = true;
+            _publishManagementIfChanged();
             return Future<PluginManagementResponse>.value(_managementSnapshotAfterMutation);
           }
           throw StateError("An active install must own runtime-provision state.");
@@ -371,8 +374,15 @@ class PluginLifecycleService({
     required InstallCompletion completion,
   }) {
     if (_disposing) return;
-    final command = _ActiveRuntimeProvisionCommand(request: request, installCompletion: completion);
+    final command = _ActiveRuntimeProvisionCommand(
+      request: request,
+      installCompletion: completion,
+      // A background update of a harness that already works stays silent: the
+      // harness keeps reading as ready while its replacement downloads.
+      announced: completion == InstallCompletion.enableAndStart || _setupOf(pluginId: pluginId) is! PluginSetupReady,
+    );
     _activePluginCommands[pluginId] = command;
+    _publishManagementIfChanged();
     unawaited(_executeInstall(pluginId: pluginId, command: command));
   }
 
@@ -710,6 +720,7 @@ class PluginLifecycleService({
         switch (event) {
           case ProvisionDownloading(:final receivedBytes, :final totalBytes):
             _emitInstallProgress(
+              command: command,
               pluginId: pluginId,
               phase: PluginInstallPhase.downloading,
               percent: (totalBytes != null && totalBytes > 0)
@@ -718,9 +729,16 @@ class PluginLifecycleService({
               message: null,
             );
           case ProvisionVerifying():
-            _emitInstallProgress(pluginId: pluginId, phase: PluginInstallPhase.verifying, percent: null, message: null);
+            _emitInstallProgress(
+              command: command,
+              pluginId: pluginId,
+              phase: PluginInstallPhase.verifying,
+              percent: null,
+              message: null,
+            );
           case ProvisionExtracting():
             _emitInstallProgress(
+              command: command,
               pluginId: pluginId,
               phase: PluginInstallPhase.extracting,
               percent: null,
@@ -737,7 +755,13 @@ class PluginLifecycleService({
       }
       switch (terminal) {
         case ProvisionReady():
-          _emitInstallProgress(pluginId: pluginId, phase: PluginInstallPhase.finalizing, percent: null, message: null);
+          _emitInstallProgress(
+            command: command,
+            pluginId: pluginId,
+            phase: PluginInstallPhase.finalizing,
+            percent: null,
+            message: null,
+          );
           // Read now, not at admission: an explicit Install may have joined a
           // startup upgrade while it was downloading.
           switch (command.installCompletion) {
@@ -764,6 +788,7 @@ class PluginLifecycleService({
           final setup = _setupById[pluginId];
           final installed = setup is PluginSetupReady || setup is PluginSetupAuthenticationRequired;
           _emitInstallProgress(
+            command: command,
             pluginId: pluginId,
             phase: installed ? PluginInstallPhase.completed : PluginInstallPhase.failed,
             percent: null,
@@ -774,6 +799,7 @@ class PluginLifecycleService({
           // gets a fixed message and the detail stays in the bridge log.
           Log.w('Plugin "$pluginId" managed runtime install failed: ${terminal.message}');
           _emitInstallProgress(
+            command: command,
             pluginId: pluginId,
             phase: PluginInstallPhase.failed,
             percent: null,
@@ -786,6 +812,7 @@ class PluginLifecycleService({
             ProvisionVerifying() ||
             ProvisionNotice():
           _emitInstallProgress(
+            command: command,
             pluginId: pluginId,
             phase: PluginInstallPhase.failed,
             percent: null,
@@ -795,6 +822,7 @@ class PluginLifecycleService({
     } on PluginStartAbortedException {
       // Shutdown aborted the install; the next attempt redoes it cleanly.
       _emitInstallProgress(
+        command: command,
         pluginId: pluginId,
         phase: PluginInstallPhase.failed,
         percent: null,
@@ -805,6 +833,7 @@ class PluginLifecycleService({
       // detail (post-install enable/start errors may contain paths).
       Log.w('Plugin "$pluginId" managed runtime install failed', error, stackTrace);
       _emitInstallProgress(
+        command: command,
         pluginId: pluginId,
         phase: PluginInstallPhase.failed,
         percent: null,
@@ -825,12 +854,13 @@ class PluginLifecycleService({
   static const Duration _installPercentMinInterval = Duration(milliseconds: 250);
 
   void _emitInstallProgress({
+    required _ActiveRuntimeProvisionCommand command,
     required String pluginId,
     required PluginInstallPhase phase,
     required int? percent,
     required String? message,
   }) {
-    if (_installProgressController.isClosed) return;
+    if (_installProgressController.isClosed || !command.announced) return;
     // Producer-side coalescing: repeated downloading-percent updates are
     // rate-limited; phase changes and terminal events always emit.
     if (phase == PluginInstallPhase.downloading) {
@@ -1338,6 +1368,10 @@ class PluginLifecycleService({
       authenticationState: _activePluginAuthentications.containsKey(plugin.id)
           ? PluginAuthenticationState.inProgress
           : PluginAuthenticationState.idle,
+      installActivity: switch (_activePluginCommands[plugin.id]) {
+        _ActiveRuntimeProvisionCommand(announced: true) => PluginInstallActivity.inProgress,
+        _ActiveRuntimeProvisionCommand() || _ActiveResponseCommand() || null => PluginInstallActivity.idle,
+      },
       idleTimeoutMins: _effectiveIdleTimeoutMins(plugin.id),
       hasIdleTimeoutOverride: settings.plugins.settingsByPluginId[plugin.id]?.idleTimeoutMins != null,
       managementCapabilities: {
@@ -1783,6 +1817,11 @@ final class _ActiveRuntimeProvisionCommand({
   /// Read at the terminal event so an explicit Install that joins a running
   /// startup upgrade can still promote it to enable-and-start behavior.
   required var InstallCompletion installCompletion,
+
+  /// Whether clients see this install, through progress events and the
+  /// management row. Only a startup upgrade of a ready harness starts silent;
+  /// an explicit Install that joins it announces it from then on.
+  required var bool announced,
 }) extends _ActivePluginCommand;
 
 class _ActivePluginAuthentication({required final PluginRuntimeAuthenticationOperation operation}) {

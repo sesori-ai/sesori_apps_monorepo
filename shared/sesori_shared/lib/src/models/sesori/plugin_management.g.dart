@@ -28,6 +28,13 @@ _PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) =>
             unknownValue: PluginAuthenticationState.unknown,
           ) ??
           PluginAuthenticationState.idle,
+      installActivity:
+          $enumDecodeNullable(
+            _$PluginInstallActivityEnumMap,
+            json['installActivity'],
+            unknownValue: PluginInstallActivity.unknown,
+          ) ??
+          PluginInstallActivity.idle,
       idleTimeoutMins: (json['idleTimeoutMins'] as num).toInt(),
       hasIdleTimeoutOverride: json['hasIdleTimeoutOverride'] as bool,
       managementCapabilities: (json['managementCapabilities'] as List<dynamic>)
@@ -60,6 +67,7 @@ Map<String, dynamic> _$PluginManagementMetadataToJson(
   'workState': _$PluginManagementWorkStateEnumMap[instance.workState]!,
   'authenticationState':
       _$PluginAuthenticationStateEnumMap[instance.authenticationState]!,
+  'installActivity': _$PluginInstallActivityEnumMap[instance.installActivity]!,
   'idleTimeoutMins': instance.idleTimeoutMins,
   'hasIdleTimeoutOverride': instance.hasIdleTimeoutOverride,
   'managementCapabilities': instance.managementCapabilities
@@ -94,6 +102,12 @@ const _$PluginAuthenticationStateEnumMap = {
   PluginAuthenticationState.idle: 'idle',
   PluginAuthenticationState.inProgress: 'inProgress',
   PluginAuthenticationState.unknown: 'unknown',
+};
+
+const _$PluginInstallActivityEnumMap = {
+  PluginInstallActivity.idle: 'idle',
+  PluginInstallActivity.inProgress: 'inProgress',
+  PluginInstallActivity.unknown: 'unknown',
 };
 
 const _$PluginManagementCapabilityEnumMap = {
