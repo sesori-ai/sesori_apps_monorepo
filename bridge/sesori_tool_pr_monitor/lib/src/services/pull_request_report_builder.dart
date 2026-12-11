@@ -2,6 +2,7 @@ import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_auto_merge_source.dart";
 import "../repositories/models/pull_request_baseline.dart";
 import "../repositories/models/pull_request_ci_phase.dart";
+import "../repositories/models/pull_request_linked_work.dart";
 import "../repositories/models/pull_request_merge_outcome.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../repositories/pull_request_action_repository.dart";
@@ -42,6 +43,7 @@ class const PullRequestReportBuilder({
     required PullRequestReadinessRetry? readinessFailure,
     required PullRequestMergeAttempt? mergeAttempt,
     required String? retargetedFrom,
+    required List<PullRequestLinkedWork> linkedWork,
     required PullRequestReportOpening opening,
   }) {
     final stateSuffix = switch (snapshot.state) {
@@ -71,6 +73,7 @@ class const PullRequestReportBuilder({
         readinessFailure: readinessFailure,
         mergeAttempt: mergeAttempt,
         retargetedFrom: retargetedFrom,
+        linkedWork: linkedWork,
       ),
       if (snapshot.labels.isNotEmpty) "- Labels: ${snapshot.labels.join(", ")}",
       ?switch (snapshot.state) {
@@ -142,6 +145,7 @@ class const PullRequestReportBuilder({
         readinessFailure: readinessFailure,
         mergeAttempt: null,
         retargetedFrom: null,
+        linkedWork: const [],
       )
     else
       _autoMergeLine(autoMerge: autoMerge, open: false),
@@ -176,6 +180,7 @@ class const PullRequestReportBuilder({
     required int idleMinutes,
     required PullRequestEffectiveAutoMerge autoMerge,
     required PullRequestReadinessRetry? readinessFailure,
+    required List<PullRequestLinkedWork> linkedWork,
   }) {
     final unresolved = snapshot.reviewThreads.where((thread) => !thread.isResolved).length;
     return [
@@ -192,6 +197,7 @@ class const PullRequestReportBuilder({
         readinessFailure: readinessFailure,
         mergeAttempt: null,
         retargetedFrom: null,
+        linkedWork: linkedWork,
       ),
       if (autoMerge.enabled && _readiness.hasReadyLabel(snapshot: snapshot)) _stuckMergeLine(target: target),
     ].join("\n");
@@ -293,11 +299,17 @@ class const PullRequestReportBuilder({
     required PullRequestReadinessRetry? readinessFailure,
     required PullRequestMergeAttempt? mergeAttempt,
     required String? retargetedFrom,
+    required List<PullRequestLinkedWork> linkedWork,
   }) {
     final ready = _readiness.hasReadyLabel(snapshot: snapshot);
-    final blockers = ready || snapshot.state != PullRequestState.open
+    // Linked work holds even a merge retry under the label, so it shows
+    // either way.
+    final blockers = snapshot.state != PullRequestState.open
         ? const <String>[]
-        : _readiness.assess(snapshot: snapshot).blockers;
+        : [
+            if (!ready) ..._readiness.assess(snapshot: snapshot).blockers,
+            for (final work in linkedWork) linkedWorkText(target: target, work: work),
+          ];
     return [
       if (ready)
         '- Ready: YES — label "$agentReadyLabel" is present.'
@@ -312,6 +324,13 @@ class const PullRequestReportBuilder({
       if (!ready && snapshot.state == PullRequestState.open) _requiredNextStepLine(target: target),
     ];
   }
+
+  /// Names an open work item that holds [target]'s merge, and how to end
+  /// the hold.
+  String linkedWorkText({required PullRequestTarget target, required PullRequestLinkedWork work}) =>
+      "open work item “${work.itemName}” (${work.itemId}) of ${work.ownerName} (${work.ownerId}), which links this PR "
+      "and still has open subtasks: finish or complete it, or unblock it to unlink the PR, then call "
+      "${_markReadyCall(target: target)}";
 
   String _markReadyCall({required PullRequestTarget target}) =>
       _inlineCode(value: 'mark_pr_ready(pr: "${target.displayKey}")');

@@ -166,12 +166,16 @@ class PullRequestMergeService({
 
   /// Right before a report: labels an eligible PR ready, and with
   /// [autoMerge] makes the one merge attempt whose result the report shows.
+  /// [heldByWork], an open work item linked to the PR, holds both; the
+  /// report names the item.
   Future<PullRequestMergeStep> prepareReport({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
     required bool autoMerge,
+    required bool heldByWork,
     required PullRequestMergeState state,
   }) async {
+    if (heldByWork) return _step(snapshot: snapshot, state: state);
     // A report after new activity, such as an approval or finished checks,
     // is the one moment a failed merge is tried again. A pending label
     // change, such as a failed withdrawal, holds it back: that label no

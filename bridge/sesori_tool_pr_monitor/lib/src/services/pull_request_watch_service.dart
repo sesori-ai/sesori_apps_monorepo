@@ -9,12 +9,14 @@ import "../models/gh_cli_exception.dart";
 import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_auto_merge_source.dart";
 import "../repositories/models/pull_request_ci_phase.dart";
+import "../repositories/models/pull_request_linked_work.dart";
 import "../repositories/models/pull_request_merge_outcome.dart";
 import "../repositories/models/pull_request_monitor_config.dart";
 import "../repositories/models/pull_request_readiness_hold.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../repositories/models/stored_pull_request_watch.dart";
 import "../repositories/pull_request_action_repository.dart";
+import "../repositories/pull_request_linked_work_repository.dart";
 import "../repositories/pull_request_snapshot_repository.dart";
 import "../repositories/pull_request_watch_repository.dart";
 import "models/pull_request_approval_answer.dart";
@@ -46,6 +48,7 @@ class PullRequestWatchService({
   required final PullRequestSnapshotRepository _snapshots,
   required final PullRequestActionRepository _actions,
   required final PullRequestWatchRepository _watches,
+  required final PullRequestLinkedWorkRepository _linkedWork,
   required final SesoriToolHost _host,
   required final PullRequestActivityCalculator _activity,
   required final PullRequestReadinessCalculator _readiness,
@@ -200,6 +203,7 @@ class PullRequestWatchService({
             readinessFailure: runtime.merge.retry,
             mergeAttempt: null,
             retargetedFrom: null,
+            linkedWork: runtime.linkedWork,
             opening: PullRequestReportOpening.watchStarted,
           ),
           autoMerge: effective,
@@ -434,13 +438,18 @@ class PullRequestWatchService({
 
   /// `mark_pr_ready` or `unmark_pr_ready`. On a watched PR it also settles
   /// readiness, and with auto-merge on a mark makes the one merge attempt; on
-  /// any other PR it only changes the label. Throws when the label change
+  /// any other PR it only changes the label. An open work item linked to the
+  /// PR refuses a mark and changes nothing. Throws when the label change
   /// fails.
   Future<PullRequestReadyChange> setReady({
     required String sessionId,
     required PullRequestTarget target,
     required bool ready,
   }) async {
+    if (ready) {
+      final linkedWork = await _linkedWork.openWorkLinking(target: target);
+      if (linkedWork.isNotEmpty) return PullRequestReadyHeldByWork(linkedWork: linkedWork);
+    }
     final runtime = _runtimes[target.registryKey];
     if (runtime == null) return await _merges.setStandaloneReady(target: target, ready: ready);
     return await _run(
@@ -1010,18 +1019,26 @@ class PullRequestWatchService({
     return step.snapshot;
   }
 
+  /// Reads the open work items linked to the PR first: one holds automatic
+  /// readiness, and the report names it.
   Future<PullRequestSnapshot> _prepareReport({
     required _PullRequestRuntime runtime,
     required PullRequestSnapshot snapshot,
-  }) async => _applyStep(
-    runtime: runtime,
-    step: await _merges.prepareReport(
-      target: runtime.target,
-      snapshot: snapshot,
-      autoMerge: _autoMerge(runtime: runtime),
-      state: runtime.merge,
-    ),
-  );
+  }) async {
+    runtime.linkedWork = snapshot.state == PullRequestState.open
+        ? await _linkedWork.openWorkLinking(target: runtime.target)
+        : const [];
+    return _applyStep(
+      runtime: runtime,
+      step: await _merges.prepareReport(
+        target: runtime.target,
+        snapshot: snapshot,
+        autoMerge: _autoMerge(runtime: runtime),
+        heldByWork: runtime.linkedWork.isNotEmpty,
+        state: runtime.merge,
+      ),
+    );
+  }
 
   /// Sends each watch its report once one is due, or its idle reminder.
   Future<void> _sendDue({required _PullRequestRuntime runtime, required PullRequestSnapshot snapshot}) async {
@@ -1134,6 +1151,7 @@ class PullRequestWatchService({
           idleMinutes: idle.inMinutes,
           autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
           readinessFailure: runtime.merge.retry,
+          linkedWork: runtime.linkedWork,
         ),
         timing: SesoriToolNoticeTiming.afterTurn,
         // Repeats one delay later while the PR stays still.
@@ -1381,6 +1399,7 @@ class PullRequestWatchService({
     readinessFailure: runtime.merge.retry,
     mergeAttempt: runtime.merge.mergeAttempt,
     retargetedFrom: runtime.merge.retargetedFrom,
+    linkedWork: runtime.linkedWork,
     opening: watch.resumed ? PullRequestReportOpening.resumed : PullRequestReportOpening.ongoing,
   );
 
@@ -1496,6 +1515,10 @@ class _PullRequestRuntime({required final PullRequestTarget target, required var
   DateTime? holdStartedAt;
   String? ciFailureReportedSha;
   PullRequestMergeState merge = PullRequestMergeState.initial;
+
+  /// The open work items linked to the PR when its last report was
+  /// prepared, which held automatic readiness.
+  List<PullRequestLinkedWork> linkedWork = const [];
 
   /// The settlement last emitted for the PR, and at which head.
   ({PullRequestSettlement outcome, String headSha})? settledAs;

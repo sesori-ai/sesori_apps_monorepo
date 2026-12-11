@@ -3,9 +3,11 @@ import "dart:collection";
 
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_target.dart";
+import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_linked_work.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_merge_outcome.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_snapshot.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_action_repository.dart";
+import "package:sesori_tool_pr_monitor/src/repositories/pull_request_linked_work_repository.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_snapshot_repository.dart";
 
 /// Answers each fetch with the next queued snapshot or error, or the last
@@ -265,4 +267,12 @@ class FakeHost({required final MemoryStore records}) implements SesoriToolHost {
 
   @override
   SesoriToolStore get store => records;
+}
+
+/// Answers every PR with [linkedWork].
+class FakeLinkedWork() implements PullRequestLinkedWorkRepository {
+  List<PullRequestLinkedWork> linkedWork = const [];
+
+  @override
+  Future<List<PullRequestLinkedWork>> openWorkLinking({required PullRequestTarget target}) async => linkedWork;
 }

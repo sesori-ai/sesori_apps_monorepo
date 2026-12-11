@@ -387,6 +387,9 @@ class PullRequestMonitorToolGroup({
       'Removed the "$agentReadyLabel" label from ${target.displayKey}: it is no longer marked ready.',
     PullRequestUnmarkedReady(wasCarried: false) =>
       '${target.displayKey} did not carry the "$agentReadyLabel" label; nothing to remove.',
+    PullRequestReadyHeldByWork(:final linkedWork) =>
+      "Not marked ready, and not merged: ${target.displayKey}'s merge waits for "
+          "${[for (final work in linkedWork) _reports.linkedWorkText(target: target, work: work)].join("; ")}.",
   };
 
   String _autoMergeText({

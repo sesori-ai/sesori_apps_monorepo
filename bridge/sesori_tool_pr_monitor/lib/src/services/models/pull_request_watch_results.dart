@@ -2,6 +2,7 @@ import "package:sesori_shared/sesori_shared.dart" show PullRequestMergeFailureRe
 
 import "../../models/gh_cli_exception.dart";
 import "../../models/pull_request_target.dart";
+import "../../repositories/models/pull_request_linked_work.dart";
 import "../../repositories/models/pull_request_monitor_config.dart";
 import "../../repositories/models/pull_request_snapshot.dart";
 import "pull_request_config_change.dart";
@@ -97,6 +98,11 @@ final class const PullRequestMarkedReady({required final PullRequestMergeAttempt
     extends PullRequestReadyChange;
 
 final class const PullRequestUnmarkedReady({required final bool wasCarried}) extends PullRequestReadyChange;
+
+/// `mark_pr_ready` refused: [linkedWork], never empty, holds the merge, so
+/// nothing changed.
+final class const PullRequestReadyHeldByWork({required final List<PullRequestLinkedWork> linkedWork})
+    extends PullRequestReadyChange;
 
 /// How `set_pr_auto_merge` ended.
 sealed class const PullRequestAutoMergeResult();

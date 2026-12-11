@@ -15,6 +15,7 @@ String report({required PullRequestSnapshot snapshot, required PullRequestSnapsh
   readinessFailure: null,
   mergeAttempt: null,
   retargetedFrom: null,
+  linkedWork: const [],
   opening: PullRequestReportOpening.ongoing,
 );
 
@@ -223,6 +224,7 @@ void main() {
           readinessFailure: null,
           mergeAttempt: null,
           retargetedFrom: null,
+          linkedWork: const [],
           opening: PullRequestReportOpening.ongoing,
         )
         .split("\n")[1];
@@ -336,6 +338,7 @@ void main() {
       readinessFailure: PullRequestReadinessRetry(ready: true, baseline: emptySnapshot, cause: Exception("boom")),
       mergeAttempt: const PullRequestMergeAttempt(headSha: "abc", outcome: PullRequestMerged(labelError: null)),
       retargetedFrom: null,
+      linkedWork: const [],
       opening: PullRequestReportOpening.ongoing,
     );
 
@@ -367,6 +370,7 @@ void main() {
       idleMinutes: 25,
       autoMerge: autoMergeOn,
       readinessFailure: null,
+      linkedWork: const [],
     );
     final unready = reports.buildIdleReminder(
       target: target,
@@ -374,6 +378,7 @@ void main() {
       idleMinutes: 25,
       autoMerge: autoMergeOff,
       readinessFailure: null,
+      linkedWork: const [],
     );
 
     expect(reminder.split("\n").first, endsWith('— "test PR" — idle reminder'));

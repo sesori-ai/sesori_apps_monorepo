@@ -9,6 +9,7 @@ import "package:sesori_tool_pr_monitor/src/listeners/pull_request_poll_listener.
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_target.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_auto_merge_source.dart";
+import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_linked_work.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_merge_outcome.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_monitor_config.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_snapshot.dart";
@@ -35,6 +36,7 @@ class _Harness() {
     ..addSession(sessionId: "s2");
   final FakeSnapshots snapshots = FakeSnapshots();
   final FakeActions actions = FakeActions();
+  final FakeLinkedWork linkedWork = FakeLinkedWork();
   late PullRequestWatchService service = build();
 
   /// A fresh service over the same store, as after a bridge restart.
@@ -42,6 +44,7 @@ class _Harness() {
     snapshots: snapshots,
     actions: actions,
     watches: PullRequestWatchRepository(store: store),
+    linkedWork: linkedWork,
     host: host,
     activity: activity,
     readiness: readiness,
@@ -1130,6 +1133,48 @@ void main() {
       );
       expect(h.actions.calls, ["add label", "merge head-1"]);
       expect(h.service.statusOf(sessionId: "s1").watches.single.ready, isTrue);
+    });
+
+    group("an open linked work item", () {
+      const item = PullRequestLinkedWork(
+        itemId: "work-1",
+        itemName: "Address review",
+        ownerId: "agent-1",
+        ownerName: "Ada",
+      );
+
+      test("refuses mark_pr_ready and changes nothing", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        h.linkedWork.linkedWork = const [item];
+
+        expect(
+          await h.service.setReady(sessionId: "s1", target: target, ready: true),
+          isA<PullRequestReadyHeldByWork>().having((change) => change.linkedWork, "linkedWork", [item]),
+        );
+        expect(h.actions.calls, isEmpty);
+      });
+
+      test("holds automatic readiness and names the item in the report until it is gone", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        h.linkedWork.linkedWork = const [item];
+        await settle(snapshot: passing);
+
+        expect(h.actions.calls, isEmpty);
+        expect(
+          h.host.sent.single.guidance,
+          contains(
+            "- Automatic readiness blocked by: open work item “Address review” (work-1) of Ada (agent-1), which "
+            "links this PR",
+          ),
+        );
+
+        h.linkedWork.linkedWork = const [];
+        expect(
+          await h.service.setReady(sessionId: "s1", target: target, ready: true),
+          isA<PullRequestMarkedReady>(),
+        );
+        expect(h.actions.calls, ["add label", "merge head-1"]);
+      });
     });
 
     test("a merge made by mark_pr_ready is stored as auto-merged", () async {
