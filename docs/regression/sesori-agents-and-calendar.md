@@ -82,9 +82,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Skills: Instructions first, then "<name>'s own" skills, then "From everyone". An own skill's subtitle says it is
   shared with other agents, or when the agent learned it, else its description. A skill row opens its text in a bottom
   sheet. With none of these the tab says the agent has no skills yet.
-- The instructions card and a skill's sheet show their Markdown collapsed: the first 3 lines and a faded half line,
-  with "Show all" to expand and "Show less" to collapse again, animated unless motion is reduced. Text up to 4 lines
-  tall shows whole, with no toggle.
+- The instructions card shows its Markdown collapsed: the first 3 lines and a faded half line, with "Show all" to
+  expand and "Show less" to collapse again, animated unless motion is reduced. Text up to 4 lines tall shows whole,
+  with no toggle. A skill's sheet shows the whole skill, with no fold: tapping the skill already asked to see it.
 - An agent not in the open profile, such as one moved to another profile, shows "This agent is gone." with no Retry.
 
 ### Sesori's work list
@@ -130,7 +130,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Not included | Not included | Not included | Not included |
-| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions and skill collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
+| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item blocked on a To-do the user can't do, a watched PR and skills, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; open a PR row's card and Open on GitHub. On macOS: the agent page in the panel's Agents tab and a chat talk fold opening the page. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; a duty in a far time zone and across a daylight saving change; a chosen category or project that disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
