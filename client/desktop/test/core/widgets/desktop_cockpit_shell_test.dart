@@ -617,6 +617,33 @@ void main() {
       verify(bridgeControlCubit.restartToUpdate).called(1);
     });
 
+    testWidgets("an update arriving on an open page slides in with the page's clearance", (tester) async {
+      final states = StreamController<BridgeControlState>();
+      addTearDown(states.close);
+      final widget = app(
+        state: running,
+        child: shell(child: toolbarPage),
+      );
+      whenListen(bridgeControlCubit, states.stream, initialState: running);
+      await tester.pumpWidget(widget);
+      await tester.pumpAndSettle();
+      final before = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+
+      states.add(staged);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(DesktopTitleLineScope.resize ~/ 2);
+      // Mid-slide, the button and the page's toolbar move together.
+      final mid = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(mid, greaterThan(before));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(mid));
+
+      await tester.pumpAndSettle();
+      final settled = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(settled, greaterThan(mid));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(tester.getRect(restartButton).right));
+    });
+
     testWidgets("while the controls are locked, a tap says why instead of restarting", (tester) async {
       await tester.pumpWidget(
         app(

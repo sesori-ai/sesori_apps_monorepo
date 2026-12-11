@@ -40,10 +40,7 @@ class const DesktopTitleLineInset({super.key, required final Widget child}) exte
         _gap +
         buttonSize +
         _gap +
-        switch (extent.restart) {
-          (ready: _, :final width) => width + _gap,
-          null => 0,
-        };
+        (extent.restart?.extent ?? 0);
   }
 
   /// Starts [child] past the traffic lights, for a route over the whole
@@ -87,13 +84,18 @@ class _DesktopTitleLineScopeState() extends State<DesktopTitleLineScope> {
   /// text scale.
   String? _measuredName;
 
+  /// The update the restart button offers, kept while it slides away.
+  DesktopUpdateReady? _shownReady;
+
   @override
   Widget build(BuildContext context) {
     final computer = _titleLineComputer(context);
-    final restart = switch (context.select((BridgeControlCubit cubit) => cubit.state.updateState)) {
-      final DesktopUpdateReady ready => (ready: ready, width: _RestartToUpdateButton.width(context: context)),
+    final ready = switch (context.select((BridgeControlCubit cubit) => cubit.state.updateState)) {
+      final DesktopUpdateReady ready => ready,
       DesktopUpdateIdle() || DesktopUpdateManagedBySystem() || DesktopUpdateUnavailable() => null,
     };
+    if (ready != null) _shownReady = ready;
+    final restartWidth = _RestartToUpdateButton.width(context: context);
     // A new name (one arriving, a rename, a switch) slides; a width the window's
     // cap or the text scale changes follows at once, so a live resize never
     // trails the window's edge.
@@ -107,14 +109,33 @@ class _DesktopTitleLineScopeState() extends State<DesktopTitleLineScope> {
       ),
       duration: newName && !context.isReducedMotion ? DesktopTitleLineScope.resize : Duration.zero,
       curve: Curves.easeOut,
-      builder: (context, nameWidth, _) =>
-          _TitleLineExtent(computer: computer, nameWidth: nameWidth, restart: restart, child: widget.child),
+      // The restart button slides in and out with the pages' clearance, as a
+      // new name does; a new text scale changes its width at once.
+      builder: (context, nameWidth, _) => TweenAnimationBuilder<double>(
+        tween: Tween(end: ready == null ? 0 : 1),
+        duration: context.isReducedMotion ? Duration.zero : DesktopTitleLineScope.resize,
+        curve: Curves.easeOut,
+        builder: (context, shown, _) => _TitleLineExtent(
+          computer: computer,
+          nameWidth: nameWidth,
+          restart: switch (_shownReady) {
+            final DesktopUpdateReady ready when shown > 0 => (
+              ready: ready,
+              width: restartWidth,
+              extent: (restartWidth + DesktopTitleLineInset._gap) * shown,
+            ),
+            _ => null,
+          },
+          child: widget.child,
+        ),
+      ),
     );
   }
 }
 
-/// A staged update and how wide its "Restart to update" button is drawn.
-typedef _TitleLineRestart = ({DesktopUpdateReady ready, double width});
+/// A staged update, how wide its "Restart to update" button is drawn, and how
+/// much of the title line it takes with its gap as it slides in or out.
+typedef _TitleLineRestart = ({DesktopUpdateReady ready, double width, double extent});
 
 class const _TitleLineExtent({
   required final _TitleLineComputer computer,
@@ -189,34 +210,50 @@ class const DesktopTitleLineControls({
       start: DesktopTitleLineInset.controlsStart,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: DesktopTitleLineInset._gap,
         children: [
-          SizedBox(
-            height: size,
-            child: _ComputerButton(
-              onSwitchComputer: onSwitchComputer,
-              onManageComputers: onManageComputers,
-              onOpenBridgeSettings: onOpenBridgeSettings,
-            ),
-          ),
-          SizedBox.square(
-            dimension: size,
-            child: IconButton(
-              key: const Key("desktop-title-settings"),
-              tooltip: loc.desktopShortcutHint(
-                loc.settingsTitle,
-                defaultTargetPlatform == TargetPlatform.macOS ? "⌘," : "Ctrl+,",
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DesktopTitleLineInset._gap,
+            children: [
+              SizedBox(
+                height: size,
+                child: _ComputerButton(
+                  onSwitchComputer: onSwitchComputer,
+                  onManageComputers: onManageComputers,
+                  onOpenBridgeSettings: onOpenBridgeSettings,
+                ),
               ),
-              padding: EdgeInsets.zero,
-              onPressed: onOpenSettings,
-              icon: const Icon(TablerLight.settings, size: 16),
-            ),
+              SizedBox.square(
+                dimension: size,
+                child: IconButton(
+                  key: const Key("desktop-title-settings"),
+                  tooltip: loc.desktopShortcutHint(
+                    loc.settingsTitle,
+                    defaultTargetPlatform == TargetPlatform.macOS ? "⌘," : "Ctrl+,",
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: onOpenSettings,
+                  icon: const Icon(TablerLight.settings, size: 16),
+                ),
+              ),
+            ],
           ),
-          if (_TitleLineExtent.of(context).restart case (:final ready, :final width))
+          // Revealed from its start as it slides in, at its full width.
+          if (_TitleLineExtent.of(context).restart case (:final ready, :final width, :final extent))
             SizedBox(
-              width: width,
+              width: extent,
               height: size,
-              child: _RestartToUpdateButton(ready: ready),
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  minWidth: width + DesktopTitleLineInset._gap,
+                  maxWidth: width + DesktopTitleLineInset._gap,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: DesktopTitleLineInset._gap),
+                    child: _RestartToUpdateButton(ready: ready),
+                  ),
+                ),
+              ),
             ),
         ],
       ),
