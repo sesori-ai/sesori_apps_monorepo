@@ -29,7 +29,12 @@ void main() {
 
       expect(
         tester.getSize(find.byType(ComposerOptionsAccordion)).width,
-        ComposerOptionsAccordion.openWidth(showAttachImage: showAttachImage, showSideQuestion: true, pointer: false),
+        ComposerOptionsAccordion.openWidth(
+          showAttachImage: showAttachImage,
+          showCommands: true,
+          showSideQuestion: true,
+          pointer: false,
+        ),
       );
     });
   }
@@ -144,7 +149,12 @@ void main() {
       await tester.pump();
       expect(
         tester.getSize(accordion).width,
-        ComposerOptionsAccordion.openWidth(showAttachImage: true, showSideQuestion: false, pointer: false),
+        ComposerOptionsAccordion.openWidth(
+          showAttachImage: true,
+          showCommands: true,
+          showSideQuestion: false,
+          pointer: false,
+        ),
         reason: "Nothing eases on.",
       );
       await tester.tap(_tooltip("Attach image"));
@@ -152,6 +162,32 @@ void main() {
       expect(tester.getSize(accordion).width, 44);
     });
   }
+
+  testWidgets("a composer without commands, as Sesori's chat, shows no slash action", (tester) async {
+    await _pumpAccordion(
+      tester: tester,
+      brightness: Brightness.light,
+      alwaysOpen: false,
+      actionsEnabled: true,
+      showAttachImage: true,
+      attachSources: const [ComposerPickSource.photos],
+      onAttach: (_) {},
+      onSlashCommandsTap: null,
+    );
+    await tester.tap(_tooltip("More actions"));
+    await tester.pumpAndSettle();
+    expect(_tooltip("Attach image"), findsOneWidget);
+    expect(find.byIcon(TablerRegular.slash), findsNothing);
+    expect(
+      tester.getSize(find.byType(ComposerOptionsAccordion)).width,
+      ComposerOptionsAccordion.openWidth(
+        showAttachImage: true,
+        showCommands: false,
+        showSideQuestion: false,
+        pointer: false,
+      ),
+    );
+  });
 
   testWidgets("command-only harnesses show one centred action without a collapse arrow", (tester) async {
     var commandPicks = 0;
@@ -409,7 +445,7 @@ Future<void> _pumpAccordion({
   required bool showAttachImage,
   required List<ComposerPickSource> attachSources,
   required ValueChanged<ComposerPickSource> onAttach,
-  required VoidCallback onSlashCommandsTap,
+  required VoidCallback? onSlashCommandsTap,
   PregoInteractionMode mode = PregoInteractionMode.touch,
   ComposerSideQuestion? sideQuestion,
 }) async {

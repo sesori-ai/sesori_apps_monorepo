@@ -6,8 +6,8 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 
 /// The composer's advanced-options drawer: a chevron opens a pill containing
-/// the image-attach action, the slash-commands picker and the side-question
-/// action. Choosing an action or
+/// the image-attach action, the slash-commands picker (where the composer
+/// offers one) and the side-question action. Choosing an action or
 /// starting to type collapses the pill; the open state has no manual collapse
 /// control.
 ///
@@ -34,7 +34,10 @@ class const ComposerOptionsAccordion({
   /// Whether the composer holds text. Typing folds the actions away so the
   /// field gets the room; the chevron still reopens them.
   required final bool isTyping,
-  required final VoidCallback onSlashCommandsTap,
+
+  /// Opens the slash-commands picker; null where the composer offers none, as
+  /// in Sesori's chat.
+  required final VoidCallback? onSlashCommandsTap,
 
   /// Where the attach action picks from. None holds its place disabled while
   /// support is still unknown, one opens straight away, and several open a
@@ -60,8 +63,13 @@ class const ComposerOptionsAccordion({
 
   /// The pill's width with its actions open, for placing things beside it without
   /// following its size as it gives way to other controls.
-  static double openWidth({required bool showAttachImage, required bool showSideQuestion, required bool pointer}) {
-    final count = 1 + (showAttachImage ? 1 : 0) + (showSideQuestion ? 1 : 0);
+  static double openWidth({
+    required bool showAttachImage,
+    required bool showCommands,
+    required bool showSideQuestion,
+    required bool pointer,
+  }) {
+    final count = (showAttachImage ? 1 : 0) + (showCommands ? 1 : 0) + (showSideQuestion ? 1 : 0);
     final start = pointer ? 0 : (showAttachImage ? _joinedStartInset : PregoSpacing.sm);
     return start + count * _iconButtonSize + (count - 1) * PregoSpacing.md + PregoSpacing.sm;
   }
@@ -189,6 +197,7 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
     final prego = context.prego;
     final loc = context.loc;
     final sideQuestion = widget.sideQuestion;
+    final onSlashCommandsTap = widget.onSlashCommandsTap;
     final isOpen = _isOpen || _isOpenByDefault;
     _reportOpen(isOpen: isOpen);
 
@@ -227,16 +236,17 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
                 children: [
                   if (isOpen) ...[
                     if (widget.showAttachImage) _buildAttachAction(),
-                    _AccordionIconButton(
-                      icon: TablerRegular.slash,
-                      tooltip: loc.sessionDetailCommandPickerTitle,
-                      onTap: widget.actionsEnabled
-                          ? () {
-                              _collapse();
-                              widget.onSlashCommandsTap();
-                            }
-                          : null,
-                    ),
+                    if (onSlashCommandsTap != null)
+                      _AccordionIconButton(
+                        icon: TablerRegular.slash,
+                        tooltip: loc.sessionDetailCommandPickerTitle,
+                        onTap: widget.actionsEnabled
+                            ? () {
+                                _collapse();
+                                onSlashCommandsTap();
+                              }
+                            : null,
+                      ),
                     if (sideQuestion != null) _buildSideQuestionAction(sideQuestion: sideQuestion),
                   ] else
                     _AccordionIconButton(

@@ -77,7 +77,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   load leaves the tabs without badges until the next event or connect.
 - Chat is the orchestrator's session detail without its own header, full width. Every tab stays built, so the chat
   keeps its scroll and draft across tabs; the chat counts as seen only while its tab shows. The composer does not take
-  the keyboard on open or when text lands in it. Agent links in the chat open the agent page. The chat's cards and
+  the keyboard on open or when text lands in it, and its options pill has no slash-command action: Sesori takes
+  requests in words (the picker code stays for ordinary sessions). Agent links in the chat open the agent page. The chat's cards and
   folded agent talk (check-ins, duties, `dutyScriptFailing`, answered pages, shared-skill Undo) are in
   [session-turns.md](session-turns.md); in this shell an answered-pages card opens its page or the Questions tab.
 - A profile whose `orchestrator` is null shows "Sesori is restarting…" with "Sesori's chat comes back when the bridge
