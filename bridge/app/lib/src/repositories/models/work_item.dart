@@ -76,6 +76,16 @@ sealed class const WorkBlock._() with _$WorkBlock {
     WorkUnblockSesoriDecides() => true,
     WorkUnblockLinks(:final links) => links.any((link) => link.resolution?.outcome.keepsBlock ?? false),
   };
+
+  /// When the wait last moved: the block was set, or one of its links
+  /// resolved.
+  DateTime get lastMovedAt => switch (until) {
+    WorkUnblockSesoriDecides() => blockedAt,
+    WorkUnblockLinks(:final links) => [
+      blockedAt,
+      for (final link in links) ?link.resolution?.resolvedAt,
+    ].reduce((a, b) => a.isAfter(b) ? a : b),
+  };
 }
 
 @Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)

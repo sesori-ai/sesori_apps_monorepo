@@ -7,9 +7,12 @@ import "package:sesori_shared/sesori_shared.dart" show CheckInSettings, SesoriNo
 import "../repositories/bridge_settings_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
+import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
+import "../repositories/work_list_repository.dart";
 import "session_notice_service.dart";
+import "work_link_text_builder.dart";
 
 /// Sesori's proactive turns: the check-ins each orchestrator gets by itself,
 /// the wake-ups its agents set, and the work loop's wakes of idle agents.
@@ -20,16 +23,34 @@ import "session_notice_service.dart";
 /// end. Duties, scripts, messages and answers are not proactive and never
 /// count.
 ///
+/// A check-in carries a digest of what the work loop can't move on its own,
+/// derived from the stored work lists, so Sesori opens only the lists it
+/// names.
+///
 /// All of it is kept in memory: a restart resets the day's count, and each
 /// profile's first check-in comes one cadence after the bridge first sees
 /// it.
 class CheckInService({
   required final SesoriProfileRepository _profiles,
   required final SesoriAgentRepository _agents,
+  required final WorkListRepository _work,
   required final BridgeSettingsRepository _settings,
   required final SessionNoticeService _notices,
   required final Clock _clock,
 }) {
+  /// How long an agent's open, unblocked work may stand still before the
+  /// digest names it: the work loop keeps waking an idle agent well within
+  /// it, unless it stopped for no progress or was held back.
+  static const Duration staleOpenWork = Duration(hours: 6);
+
+  /// How long a block's waits may stand still before the digest names it.
+  static const Duration staleBlock = Duration(hours: 24);
+
+  /// The most digest lines a check-in lists; the rest are counted.
+  static const int maxDigestLines = 15;
+
+  static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
+
   /// When each profile's orchestrator last checked in, or when the bridge
   /// first saw the profile.
   final Map<String, DateTime> _lastCheckInAt = {};
@@ -114,15 +135,17 @@ class CheckInService({
         timing: SessionNoticeTiming.afterTurn,
         // Decided again right before the send: a check-in that waited out a
         // long turn into quiet hours, or past the cap, is not sent.
-        build: () {
+        build: () async {
           final now = _clock.now();
           final settings = _settings.currentSettings.checkIns;
           if (!_take(now: now, settings: settings)) return null;
           _lastCheckInAt[profileId] = now;
+          final capUsedUp = _capLeft(now: now, settings: settings) <= 0;
           return _notice(
             now: now,
             settings: settings,
-            capUsedUp: _capLeft(now: now, settings: settings) <= 0,
+            capUsedUp: capUsedUp,
+            digest: await _digest(profileId: profileId, now: now),
           );
         },
         onSent: null,
@@ -131,6 +154,50 @@ class CheckInService({
     } finally {
       _waiting.remove(profileId);
     }
+  }
+
+  /// What the work loop can't move in the profile [profileId], one line
+  /// each, at most [maxDigestLines] and a count of the rest: agents whose
+  /// open work stood still for [staleOpenWork], every block that waits on
+  /// Sesori, and blocks whose waits stood still for [staleBlock], Sesori's
+  /// own last. Empty when every list is moving.
+  Future<List<String>> _digest({required String profileId, required DateTime now}) async {
+    final stalled = <String>[];
+    final onSesori = <String>[];
+    final staleBlocks = <String>[];
+    final ownOnSesori = <String>[];
+    final ownStaleBlocks = <String>[];
+    for (final member in await _agents.membersOfProfile(profileId: profileId)) {
+      final items = await _work.itemsOf(sessionId: member.sessionId);
+      final isOrchestrator = member.role == SesoriAgentRole.orchestrator;
+      final owner = isOrchestrator ? "your" : "${member.name}'s (agent_id: ${member.id})";
+      // A paused agent is held on purpose; its pause names why.
+      final open = items.where((item) => item.isActionable).length;
+      if (!isOrchestrator && member.pause == null && open > 0) {
+        final lastChange = items.map((item) => item.updatedAt).reduce((a, b) => a.isAfter(b) ? a : b);
+        if (now.difference(lastChange) >= staleOpenWork) {
+          stalled.add(
+            "- ${member.name} (agent_id: ${member.id}) has $open open, unblocked "
+            "${open == 1 ? "item" : "items"}, and its list has not changed since ${_stamp(time: lastChange)}.",
+          );
+        }
+      }
+      for (final item in items) {
+        if (item.state case WorkItemBlocked(:final block)) {
+          final line =
+              "- $owner “${item.name}” (id: ${item.id}), blocked since ${_stamp(time: block.blockedAt)}: "
+              "${_linkText.blockPreview(block: block)}";
+          if (block.waitsOnSesori) {
+            (isOrchestrator ? ownOnSesori : onSesori).add(line);
+          } else if (now.difference(block.lastMovedAt) >= staleBlock) {
+            (isOrchestrator ? ownStaleBlocks : staleBlocks).add(line);
+          }
+        }
+      }
+    }
+    final lines = [...stalled, ...onSesori, ...staleBlocks, ...ownOnSesori, ...ownStaleBlocks];
+    if (lines.length <= maxDigestLines) return lines;
+    return [...lines.take(maxDigestLines), "- and ${lines.length - maxDigestLines} more"];
   }
 
   /// Counts one proactive turn at [now], unless it is quiet hours or the cap
@@ -160,6 +227,7 @@ class CheckInService({
     required DateTime now,
     required CheckInSettings settings,
     required bool capUsedUp,
+    required List<String> digest,
   }) {
     final next = capUsedUp
         ? "that today's check-ins are used up, so the next one comes tomorrow"
@@ -169,15 +237,28 @@ class CheckInService({
     return SessionNotice(
       summary: "Sesori checks in on its own",
       guidance:
-          "This is your regular check-in; the user did not write. Look over your profile: your own work list, your "
-          "agents (list_agents) and their work lists, and the question pages and To-dos waiting on the user. Compare "
-          "where each project stands with its success-<project> skill and name the biggest gap. Propose the agent or "
-          "duty that closes it on a question page, or give the work to an existing agent. For a project with no "
-          "success skill yet, propose one on that page. Act on what needs it, and message the agents that should do something. Then tell the user in a few short lines "
-          "what you found and did, or that all is quiet, and $next.",
+          "This is your regular check-in; the user did not write. ${_digestText(digest: digest)} Look over the "
+          "question pages and To-dos waiting on the user. Compare where each project stands with its "
+          "success-<project> skill and name the biggest gap. Propose the agent or duty that closes it on a question "
+          "page, or give the work to an existing agent. For a project with no success skill yet, propose one on that "
+          "page. Act on what needs it, and message the agents that should do something. Then tell the user in a few "
+          "short lines what you found and did, or that all is quiet, and $next.",
       reference: null,
       detail: const SesoriNotice.checkIn(),
     );
+  }
+
+  static String _digestText({required List<String> digest}) {
+    if (digest.isEmpty) {
+      return "All work lists are moving: no agent's open work has stood still for ${staleOpenWork.inHours} hours, "
+          "no block's waits for ${staleBlock.inHours} hours, and no block waits on you. Leave the lists alone.";
+    }
+    return [
+      "Sesori wakes idle agents with open work and ends waits as they resolve. This is what that can't move:",
+      ...digest,
+      "Open a work list (list_work, get_work_item) only for what this names.",
+      "Unblock or relink a block that waits on you, and find out what holds up a stalled agent.",
+    ].join("\n");
   }
 
   /// One cadence after [now], moved to the end of the quiet hours when it
@@ -194,6 +275,13 @@ class CheckInService({
       quiet.endMinute ~/ 60,
       quiet.endMinute % 60,
     );
+  }
+
+  /// [time] in local time to the minute, such as `2026-12-08 09:05`.
+  static String _stamp({required DateTime time}) {
+    final local = time.toLocal();
+    return "${local.year}-${local.month.toString().padLeft(2, "0")}-${local.day.toString().padLeft(2, "0")} "
+        "${_clockTime(time: local)}";
   }
 
   static String _clockTime({required DateTime time}) =>

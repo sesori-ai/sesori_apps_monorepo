@@ -22,8 +22,9 @@ enum WorkTool({
     wireName: "list_work",
     readOnly: true,
     description:
-        "List the open items on your work list, or on one of your agents' lists (Sesori only), with their ids and "
-        "subtask progress. include_completed also lists the newest 50 completed items.",
+        "List the open and blocked items on your work list, or on one of your agents' lists (Sesori only), one line "
+        "each: name, id, state, subtask progress, and a blocked item's reason and waits. get_work_item shows an "
+        "item's summary and details. include_completed also lists the newest 50 completed items.",
     inputSchema: {
       "type": "object",
       "properties": {

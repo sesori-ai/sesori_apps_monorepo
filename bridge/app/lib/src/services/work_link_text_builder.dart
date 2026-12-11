@@ -26,6 +26,34 @@ class const WorkLinkTextBuilder() {
   /// [links]' statuses in one line.
   String statuses({required Iterable<WorkLink> links}) => [for (final link in links) status(link: link)].join("; ");
 
+  /// The most characters a compact line shows of a block's reason.
+  static const int maxReasonPreview = 160;
+
+  /// The most characters a compact line shows of what a block waits on.
+  static const int maxWaitsPreview = 300;
+
+  /// [block]'s reason and what it waits on, as one bounded line for compact
+  /// lists such as list_work and the check-in digest: line breaks fold into
+  /// spaces and long text is cut. get_work_item shows it in full.
+  String blockPreview({required WorkBlock block}) =>
+      "${_preview(text: block.reason, maxLength: maxReasonPreview)} "
+      "(${_preview(
+        text: _waits(block: block),
+        maxLength: maxWaitsPreview,
+      )})";
+
+  /// What [block] waits on: "Sesori decides", or its links' statuses.
+  String _waits({required WorkBlock block}) => switch (block.until) {
+    WorkUnblockSesoriDecides() => "Sesori decides",
+    WorkUnblockLinks(:final links) when block.waitsOnSesori => "Sesori decides after ${statuses(links: links)}",
+    WorkUnblockLinks(:final links) => "waiting on ${statuses(links: links)}",
+  };
+
+  static String _preview({required String text, required int maxLength}) {
+    final line = text.replaceAll(RegExp(r"\s+"), " ").trim();
+    return line.length <= maxLength ? line : "${line.substring(0, maxLength - 1)}…";
+  }
+
   /// [text] with its brackets turned to parentheses when it holds a notice
   /// marker, as in relayed answers: Sesori's titles land in work-list
   /// notices.

@@ -48,7 +48,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `pause_self` | Agent: pauses itself with a `reason` until the orchestrator resumes it. |
 | `message_agent` | Orchestrator: sends one of its profile's agents a message by `agent_id` and `text`, and with optional `work_item` (`name`, `summary`, `details`, `subtasks`) hands work over: the item lands on the agent's list in the same call and the result names its id. |
 | `message_sesori` | Agent: sends the orchestrator a message with `text`. |
-| `list_work` | Orchestrator or agent: the open items on its own work list, or (orchestrator) on an agent's by `agent_id`, with ids, summaries and subtask progress; `include_completed` adds the completed ones. |
+| `list_work` | Orchestrator or agent: the open items on its own work list, or (orchestrator) on an agent's by `agent_id`, one line per item: name, id, state (`open`, `blocked`, `completed <time>`), subtask progress, and a blocked item's reason and waits; no summary (`get_work_item` has it), so a long list stays short; `include_completed` adds the completed ones. |
 | `get_work_item` | One work item in full: its block (reason, since when, and each wait with its outcome so far) or completion and note, summary, details and subtasks with ids. |
 | `add_work_item`, `update_work_item`, `complete_work_item`, `delete_work_item` | Add an item (`name`, optional `summary`, `details` and `subtasks`), change its name, summary or details, complete it with an optional `note`, or remove it. |
 | `block_work_item`, `unblock_work_item` | Block an open or blocked item with a `reason` (up to 500 characters) and optional `waiting_on` links (`work_item` with `item_id` and optional `agent_id`, `todo` with `todo_id`, `question_page` with `page_id`, `pull_request` with `pr` as `owner/repo#123` or its URL, or `time` with an ISO 8601 `at`); with none, Sesori decides. Re-blocking replaces the block. `unblock_work_item` lifts a block by hand with an optional `note`. |
@@ -329,8 +329,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   closed, is refused with how it settled. Completing a blocked item drops its block; a merge carries a blocked item over with its block. When every link resolved the
   item opens and its owner, the orchestrator included, is told with each link's outcome ("Your work list changed:"
   for the orchestrator); a link resolved as `rejected` or `cantDo` keeps the block on Sesori and still tells the
-  owner. A repeated event changes nothing. `list_work` shows a `blocked:` line, and the app sees a blocked item as
-  open.
+  owner. A repeated event changes nothing. `list_work` shows a blocked item's line as `blocked; <reason> (<waits>)`,
+  and the app sees a blocked item as open.
 - Each change the orchestrator makes to an agent's list is stored for the agent and told in a `workChanged` notice
   ("Sesori changed <agent>'s work list:" with one line per change) that steers into a busy turn where the harness
   steers, otherwise after the turn; one notice carries every change not yet told, oldest first, and they are forgotten
@@ -402,8 +402,14 @@ active Hermes profile has no MCP servers of its own, because a session given one
   `dailyCheckInCap` (0 to 1000, default 24). A PATCH out of bounds answers 400; a stored block out of bounds or
   malformed reads back as the defaults. Every 30 seconds the bridge sends a `checkIn` notice after the turn to the
   orchestrator of each profile that is not archived, one cadence after it first saw the profile and one cadence
-  after its last check-in, with at most one waiting per profile. The notice asks it to review its work list, its
-  agents and their lists, and the waiting pages and To-dos; compare each project with its `success-<project>` skill,
+  after its last check-in, with at most one waiting per profile. The notice carries a digest of what the work loop
+  can't move, read from the stored lists right before the send, at most 15 lines plus "and N more", in this order:
+  agents (not paused) with open, unblocked items whose list has not changed for 6 hours; every agent block that
+  waits on Sesori ("Sesori decides", or a rejected page or can't-do To-do); agent blocks whose waits have not moved
+  (set or a link resolved) for 24 hours; then the orchestrator's own blocks in the same two groups. It asks Sesori
+  to open lists only for what the digest names; an empty digest says all work lists are moving and to leave them
+  alone, and the notice no longer asks it to look over every agent's list. It still asks it to review the waiting
+  pages and To-dos; compare each project with its `success-<project>` skill,
   name the biggest gap, and propose the agent or duty that closes it on a question page or hand the work to an
   existing agent, proposing a success skill where none exists; act, and report briefly, naming the next check-in time
   moved past quiet hours. Agents get no timer check-ins; the work loop below wakes them instead.
@@ -767,6 +773,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 - Transcript text, a prompt or tool arguments show up in bridge logs.
 - A check-in reaches an agent or an archived profile, lands in quiet hours, or check-ins and agent wake-ups pass the
   daily cap together; a held agent wake-up is skipped instead of firing later.
+- A check-in's digest names a list that is moving, misses a block that waits on Sesori, lists another profile's
+  items, or passes 15 lines; or `list_work` prints an item's summary.
 - A page submit after another surface's settles the page again or sends a second notice, an archived session's page
   accepts answers, or a reference line inside a user's note links the notice to another page.
 - A wake-up fires twice for one occurrence, fires inside a running turn on a harness that would stop it or in a

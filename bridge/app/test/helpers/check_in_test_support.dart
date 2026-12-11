@@ -1,6 +1,7 @@
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/check_in_service.dart";
 
 import "scripted_session_notices.dart";
@@ -25,12 +26,18 @@ class FakeCheckIns({final Set<String> held = const {}}) implements CheckInServic
 CheckInService settingsOnlyCheckIns({required BridgeSettingsRepository settings}) => CheckInService(
   profiles: const _NoProfiles(),
   agents: const FakeSesoriAgents(),
+  work: const _NoWork(),
   settings: settings,
   notices: ScriptedSessionNotices(),
   clock: clock,
 );
 
 class const _NoProfiles() implements SesoriProfileRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class const _NoWork() implements WorkListRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
