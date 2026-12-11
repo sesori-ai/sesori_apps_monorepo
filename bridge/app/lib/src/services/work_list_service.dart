@@ -55,6 +55,10 @@ enum WorkListRefusal() {
   /// Only a blocked item can be unblocked.
   notBlocked,
 
+  /// A duty added output to the item since it was last read in full, so it
+  /// cannot be completed before that is read.
+  unreadOutput,
+
   /// A link names a work item the profile does not have.
   unknownLinkedItem,
 
@@ -175,7 +179,17 @@ class WorkListService({
     required String itemId,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    return (owner: target.owner, item: await _item(owner: target.owner, itemId: itemId));
+    final item = await _work.transaction(
+      action: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        if (!current.hasUnreadOutput) return current;
+        // A read, not an edit: the item keeps its updatedAt.
+        final read = current.copyWith(lastReadAt: _now());
+        await _work.put(sessionId: target.owner.sessionId, item: read);
+        return read;
+      },
+    );
+    return (owner: target.owner, item: item);
   }
 
   Future<({SesoriAgent owner, WorkItem item})> addItem({
@@ -314,6 +328,7 @@ class WorkListService({
         owner: owner,
         item: item.copyWith(
           details: _optional(text: details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong),
+          outputAddedAt: _now(),
         ),
       );
 
@@ -378,6 +393,7 @@ class WorkListService({
       edit: () async {
         final current = await _item(owner: target.owner, itemId: itemId);
         if (current.isCompleted) return (item: current, change: null);
+        if (current.hasUnreadOutput) throw const WorkListRefusedException(reason: WorkListRefusal.unreadOutput);
         final item = await _save(
           owner: target.owner,
           item: current.copyWith(

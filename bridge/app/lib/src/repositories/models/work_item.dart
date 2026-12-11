@@ -22,6 +22,13 @@ sealed class const WorkItem._() with _$WorkItem {
     /// The duty that added it; null for one added by hand, or by a duty
     /// before items kept it.
     required String? dutyId,
+
+    /// When a script duty last added output to it; null when none did.
+    required DateTime? outputAddedAt,
+
+    /// When get_work_item last showed it in full after output was added;
+    /// null when never.
+    required DateTime? lastReadAt,
   }) = _WorkItem;
 
   factory fromJson(Map<String, dynamic> json) => _$WorkItemFromJson(json);
@@ -35,6 +42,13 @@ sealed class const WorkItem._() with _$WorkItem {
   List<WorkLink> get links => switch (state) {
     WorkItemBlocked(block: WorkBlock(until: WorkUnblockLinks(:final links))) => links,
     _ => const [],
+  };
+
+  /// Whether a duty added output no one has read with get_work_item since.
+  bool get hasUnreadOutput => switch ((outputAddedAt, lastReadAt)) {
+    (null, _) => false,
+    (_, null) => true,
+    (final added?, final read?) => added.isAfter(read),
   };
 }
 
