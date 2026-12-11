@@ -54,6 +54,12 @@ class AgentDetailCubit({
   /// older list never replaces a newer one.
   int _workLoads = 0;
 
+  /// Set when the work or the pull requests changed before the page first
+  /// showed, so they load again once it does instead of the page showing
+  /// what its load read earlier.
+  bool _workChangedWhileLoading = false;
+  bool _pullRequestsChangedWhileLoading = false;
+
   /// Bumped by every full load and every cancelled wake-up, so a load that
   /// read the wake-ups before a cancel never brings the cancelled one back.
   int _wakeUpLoads = 0;
@@ -247,6 +253,14 @@ class AgentDetailCubit({
             skills: skills,
           ),
         );
+        if (_workChangedWhileLoading) {
+          _workChangedWhileLoading = false;
+          unawaited(_loadWork());
+        }
+        if (_pullRequestsChangedWhileLoading) {
+          _pullRequestsChangedWhileLoading = false;
+          unawaited(_loadPullRequests());
+        }
         return switch ((pullRequests, current)) {
           (ErrorResponse(), AgentDetailLoaded()) => AgentDetailRefresh.pullRequestsFailed,
           _ => AgentDetailRefresh.refreshed,
@@ -263,6 +277,10 @@ class AgentDetailCubit({
   Future<void> _loadPullRequests() async {
     final profileId = _profileId;
     if (profileId == null) return;
+    if (state is! AgentDetailLoaded) {
+      _pullRequestsChangedWhileLoading = true;
+      return;
+    }
     final load = ++_pullRequestLoads;
     final response = await _agentsService.loadPullRequests(profileId: profileId);
     final current = state;
@@ -285,6 +303,10 @@ class AgentDetailCubit({
 
   /// A list change touches only the work, so only it loads again.
   Future<void> _loadWork() async {
+    if (state is! AgentDetailLoaded) {
+      _workChangedWhileLoading = true;
+      return;
+    }
     final load = ++_workLoads;
     final response = await _agentsService.loadWork(agentId: _agentId);
     final current = state;

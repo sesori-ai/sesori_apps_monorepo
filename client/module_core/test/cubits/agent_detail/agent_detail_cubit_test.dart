@@ -459,4 +459,45 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).doneItems, [_done]);
     expect((cubit.state as AgentDetailLoaded).openItems, isEmpty);
   });
+
+  test("a list change during the first load loads the work again once the page shows", () async {
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final cubit = createCubit();
+    // The first load has read the old work and waits on the skills.
+    await pumpEventQueue();
+    expect(cubit.state, const AgentDetailState.loading());
+
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_done]));
+    events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
+    await pumpEventQueue();
+    skills.complete(ApiResponse.success(_skills));
+    await pumpEventQueue();
+
+    final loaded = cubit.state as AgentDetailLoaded;
+    expect(loaded.openItems, isEmpty);
+    expect(loaded.doneItems, [_done]);
+  });
+
+  test("a watch change during the first load loads the pull requests again once the page shows", () async {
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([
+        _listed(
+          sessionId: "seo-session",
+          watch: _seoWatch.copyWith(status: const PullRequestWatchStatus.ready()),
+        ),
+      ]),
+    );
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+    skills.complete(ApiResponse.success(_skills));
+    await pumpEventQueue();
+
+    expect((cubit.state as AgentDetailLoaded).pullRequests.single.watch.status, const PullRequestWatchStatus.ready());
+  });
 }
