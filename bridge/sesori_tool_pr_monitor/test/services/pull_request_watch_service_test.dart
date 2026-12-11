@@ -1175,6 +1175,36 @@ void main() {
         );
         expect(h.actions.calls, ["add label", "merge head-1"]);
       });
+
+      test("drops a failed label add's retry once linked, so it neither labels nor merges", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        h.actions.labelFailure = const GhCliCommandFailedException(exitCode: 1, httpStatus: 403, detail: "forbidden");
+        await settle(snapshot: passing);
+        expect(h.actions.calls, ["add label"]);
+
+        h.actions.labelFailure = null;
+        h.linkedWork.linkedWork = const [item];
+        await h.poll();
+        await h.poll(after: const Duration(minutes: 25));
+
+        expect(h.actions.calls, ["add label"], reason: "no label and no merge while the work holds");
+        expect(h.host.sent.last.summary, "PR monitor: sesori/example#42 — idle reminder");
+        expect(
+          h.host.sent.last.guidance,
+          contains("- Automatic readiness blocked by: open work item “Address review”"),
+        );
+      });
+
+      test("an idle reminder reads the linked work afresh", () async {
+        await h.watch(sessionId: "s1");
+        h.linkedWork.linkedWork = const [item];
+        await h.poll(after: const Duration(minutes: 25));
+        expect(h.host.sent.single.guidance, contains("open work item “Address review”"));
+
+        h.linkedWork.linkedWork = const [];
+        await h.poll(after: const Duration(minutes: 25));
+        expect(h.host.sent.last.guidance, isNot(contains("open work item")));
+      });
     });
 
     test("a merge made by mark_pr_ready is stored as auto-merged", () async {

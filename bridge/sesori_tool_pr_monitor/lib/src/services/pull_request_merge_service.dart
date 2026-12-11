@@ -25,7 +25,9 @@ class PullRequestMergeService({
   /// What one poll means for readiness: withdraw a ready label the new state
   /// invalidates, retry a failed change, and ask for a report when the PR
   /// became ready-eligible or lost its label from outside. [activity] is
-  /// whether the poll found reportable activity.
+  /// whether the poll found reportable activity. [heldByWork], an open work
+  /// item linked to the PR, drops a pending ready-label retry, so it neither
+  /// labels nor merges; the next report or idle reminder names the item.
   Future<PullRequestMergeStep> applyPoll({
     required PullRequestTarget target,
     required PullRequestSnapshot previous,
@@ -33,6 +35,7 @@ class PullRequestMergeService({
     required PullRequestMergeable? lastDefiniteMergeable,
     required bool activity,
     required bool autoMerge,
+    required bool heldByWork,
     required PullRequestMergeState state,
   }) async {
     var current = _bindHold(
@@ -74,7 +77,8 @@ class PullRequestMergeService({
           need: PullRequestReportNeed.now,
         );
       }
-      if (!retry.ready || _readiness.assess(snapshot: next).eligible) {
+      // Linked work drops a ready retry like an ineligible PR's.
+      if (!retry.ready || (!heldByWork && _readiness.assess(snapshot: next).eligible)) {
         final changed = await _change(
           target: target,
           snapshot: next,

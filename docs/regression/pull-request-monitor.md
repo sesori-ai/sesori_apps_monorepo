@@ -105,8 +105,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   PR (resolved or not) and that still has an open subtask holds both the ready label and the merge. `mark_pr_ready`
   refuses, on a watched PR or not, and names each item (title and id) with its owner (name and id), saying to finish
   or complete it, or unblock it to unlink the PR, and call `mark_pr_ready` again. Automatic readiness, including a
-  merge retry under the label, does not run while it holds; the report names the items on its "Automatic readiness
-  blocked by:" line, as later idle reminders do. An item whose subtasks are all done, or that has none, only waits
+  merge retry under the label and the retry of a failed label add, does not run while it holds; the report names the
+  items on its "Automatic readiness blocked by:" line, and each idle reminder reads them afresh, since work-list edits
+  change nothing on GitHub. An item whose subtasks are all done, or that has none, only waits
   for the PR (it is completed once the PR merges) and holds nothing; an open item has no links, and a completed one
   none either. The user's auto-merge switch in the app is their own approval and is not held. Nothing re-runs
   readiness when the item later closes: the agent calls `mark_pr_ready` again, or the next activity's report does it.

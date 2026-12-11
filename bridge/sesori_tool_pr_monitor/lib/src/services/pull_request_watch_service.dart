@@ -967,12 +967,21 @@ class PullRequestWatchService({
               lastDefiniteMergeable: runtime.lastDefiniteMergeable,
               activity: activity,
               autoMerge: _autoMerge(runtime: runtime),
+              heldByWork: await _retryHeldByWork(runtime: runtime, snapshot: snapshot),
               state: runtime.merge,
             ),
     );
     if (snapshot.mergeable != PullRequestMergeable.unknown) runtime.lastDefiniteMergeable = snapshot.mergeable;
     _emitSettled(runtime: runtime, snapshot: current);
     return current;
+  }
+
+  /// Whether linked work holds a pending ready-label retry, which would
+  /// label and merge the PR. Read only while such a retry waits.
+  Future<bool> _retryHeldByWork({required _PullRequestRuntime runtime, required PullRequestSnapshot snapshot}) async {
+    if (runtime.merge.retry?.ready != true || snapshot.state != PullRequestState.open) return false;
+    runtime.linkedWork = await _linkedWork.openWorkLinking(target: runtime.target);
+    return runtime.linkedWork.isNotEmpty;
   }
 
   /// Tells [settled] the first time [runtime] sees [snapshot]'s settlement:
@@ -1044,7 +1053,7 @@ class PullRequestWatchService({
   Future<void> _sendDue({required _PullRequestRuntime runtime, required PullRequestSnapshot snapshot}) async {
     final now = _clock.now();
     if (!runtime.dirty) {
-      _sendIdleReminders(runtime: runtime, snapshot: snapshot, now: now);
+      await _sendIdleReminders(runtime: runtime, snapshot: snapshot, now: now);
       return;
     }
     int? forcedHoldMinutes;
@@ -1118,17 +1127,28 @@ class PullRequestWatchService({
   /// Nudges each watch of an open PR that has had no activity and no report
   /// for the settings' delay, unless it was handed to a human: ready with
   /// auto-merge off, or reminders are off.
-  void _sendIdleReminders({
+  Future<void> _sendIdleReminders({
     required _PullRequestRuntime runtime,
     required PullRequestSnapshot snapshot,
     required DateTime now,
-  }) {
+  }) async {
     final delay = _config.idleReminderDelay;
     if (delay == null || !_awaitsAgent(runtime: runtime, snapshot: snapshot)) return;
-    for (final watch in [...runtime.watches.values]) {
+    Duration idleOf({required _Watch watch}) {
       final lastReportAt = watch.stored.lastReportAt;
-      final idle = now.difference(lastReportAt.isAfter(runtime.lastActivityAt) ? lastReportAt : runtime.lastActivityAt);
-      if (watch.delivering || watch.reminding || idle < delay) continue;
+      return now.difference(lastReportAt.isAfter(runtime.lastActivityAt) ? lastReportAt : runtime.lastActivityAt);
+    }
+
+    final due = [
+      for (final watch in runtime.watches.values)
+        if (!watch.delivering && !watch.reminding && idleOf(watch: watch) >= delay) watch,
+    ];
+    if (due.isEmpty) return;
+    // Work-list edits change no snapshot, so the reminder reads the linked
+    // work afresh.
+    runtime.linkedWork = await _linkedWork.openWorkLinking(target: runtime.target);
+    for (final watch in due) {
+      final idle = idleOf(watch: watch);
       final activityAt = runtime.lastActivityAt;
       _deliver(
         runtime: runtime,
