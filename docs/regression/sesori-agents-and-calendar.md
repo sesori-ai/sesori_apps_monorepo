@@ -36,8 +36,14 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - The Calendar does not reload on turn ends; a new or changed duty shows after a reconnect, a profile change or a pull
   to refresh.
 - What an agent is doing comes live from its session's activity, not from the roster: idle, "working", or
-  "working · N sub-tasks". The roster carries only the pause, which wins: "paused · <reason>". A retired agent reads
-  "retired", ahead of any pause or activity.
+  "working · N sub-tasks". The roster carries only the pause, which wins and names who paused: "paused by you",
+  "paused by Sesori · <reason>" or "paused by itself · <reason>" (an older bridge's pause reads as the agent's own). A
+  retired agent reads "retired", ahead of any pause or activity.
+- An agent's page has Stop while the agent runs a turn (stops it and its sub-agents, as Stop in a chat; the agent is
+  not paused), Pause on an agent that is not paused, and Resume on a paused one, whoever paused it. Pause stops the
+  running turn; a paused agent takes no messages from Sesori and starts no turn until resumed, and Sesori cannot
+  resume an agent the user paused. A failed tap says so; an older bridge answers "Update your bridge to pause and
+  resume agents." A retired agent has none of these.
 
 ### Agents list
 
