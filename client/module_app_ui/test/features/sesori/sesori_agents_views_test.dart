@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
@@ -417,6 +419,43 @@ void main() {
       find.ancestor(of: find.text("Reason launch"), matching: find.byType(PregoReadableSelectionArea)),
       findsOneWidget,
     );
+  });
+
+  testWidgets("an item that blocks while the user touches the Work tab keeps its place until they let go", (
+    tester,
+  ) async {
+    final cubit = _MockAgentDetailCubit();
+    final states = StreamController<AgentDetailState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: _page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+    final opened = find.byKey(const Key("sesori-agent-work-open"));
+    final top = tester.getTopLeft(opened).dy;
+
+    final finger = await tester.startGesture(tester.getCenter(opened));
+    if (_page case final AgentDetailLoaded page) {
+      final blocked = _blocked(id: "open", until: const SesoriWorkUnblock.sesoriDecides(), waitsOnSesori: true);
+      states.add(page.copyWith(openItems: const [], blockedItems: [...page.blockedItems, blocked]));
+    }
+    await tester.pump();
+    await tester.pump();
+    final held = find.byKey(const Key("sesori-agent-blocked-open"));
+    expect(held, findsOneWidget, reason: "the card shows its new state in place");
+    expect(tester.getTopLeft(held).dy, top);
+    expect(find.text("Blocked · 1"), findsOneWidget);
+
+    await finger.up();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text("Blocked · 2"), findsOneWidget);
+    expect(tester.getTopLeft(held).dy, greaterThan(tester.getTopLeft(find.text("Blocked · 2")).dy));
   });
 
   testWidgets("a blocked item names each kind of wait, and a refusal or no waits leave it to Sesori", (tester) async {

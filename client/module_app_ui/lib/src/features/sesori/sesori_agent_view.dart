@@ -256,19 +256,32 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
   /// changing never moves a row under the user's finger.
   List<SesoriPullRequestSection>? _shownPullRequests;
 
+  /// The ids of the open and blocked cards as this tab last showed them, so
+  /// an item that blocks or unblocks keeps its place until the user lets go.
+  ({List<String> open, List<String> blocked})? _shownWork;
+
   @override
-  void regroup() => _shownPullRequests = null;
+  void regroup() {
+    _shownPullRequests = null;
+    _shownWork = null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
-    final AgentDetailLoaded(:openItems, :blockedItems, :doneItems, :recurring, :pullRequests) = widget.loaded;
+    final AgentDetailLoaded(:doneItems, :recurring, :pullRequests) = widget.loaded;
     // Arranged even when nothing shows, so pull requests that come back
     // join their groups afresh rather than where they last were.
     final sections = sesoriPullRequestSections(pullRequests: pullRequests, shown: _shownPullRequests);
     _shownPullRequests = sections;
-    noteMisgrouped(misgrouped: sesoriPullRequestsMisgrouped(sections: sections));
+    final (:openItems, :blockedItems) = _arrangeWork();
+    noteMisgrouped(
+      misgrouped:
+          sesoriPullRequestsMisgrouped(sections: sections) ||
+          openItems.any((item) => item.state is! SesoriWorkItemOpen) ||
+          blockedItems.any((item) => item.state is! SesoriWorkItemBlocked),
+    );
     if (openItems.isEmpty && blockedItems.isEmpty && doneItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty) {
       return _EmptyNote(text: loc.sesoriWorkEmpty);
     }
@@ -286,11 +299,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
       children: [
         if (openItems.isNotEmpty) ...[
           SessionListHeading(heading: loc.sesoriWorkOpen(openItems.length), isFirst: true, action: null, accent: null),
-          for (final item in openItems)
-            Padding(
-              padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
-              child: _OpenItemCard(item: item),
-            ),
+          for (final item in openItems) _WorkCard(item: item),
         ],
         if (blockedItems.isNotEmpty) ...[
           SessionListHeading(
@@ -299,12 +308,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
             action: null,
             accent: null,
           ),
-          for (final item in blockedItems)
-            if (item.state case final SesoriWorkItemBlocked blocked)
-              Padding(
-                padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
-                child: _BlockedItemCard(id: item.id, name: item.name, blocked: blocked),
-              ),
+          for (final item in blockedItems) _WorkCard(item: item),
         ],
         if (recurring.isNotEmpty) ...[
           SessionListHeading(
@@ -395,6 +399,38 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
       ],
     );
   }
+
+  /// Splits the open and blocked items into the sections last shown, adding
+  /// new ones by their state, and remembers the result.
+  ({List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems}) _arrangeWork() {
+    final AgentDetailLoaded(:openItems, :blockedItems) = widget.loaded;
+    final byId = {
+      for (final item in [...openItems, ...blockedItems]) item.id: item,
+    };
+    final shown = _shownWork ?? (open: const <String>[], blocked: const <String>[]);
+    final known = {...shown.open, ...shown.blocked};
+    List<SesoriWorkItem> section({required List<String> shownIds, required List<SesoriWorkItem> current}) => [
+      for (final id in shownIds) ?byId[id],
+      for (final item in current)
+        if (!known.contains(item.id)) item,
+    ];
+    final open = section(shownIds: shown.open, current: openItems);
+    final blocked = section(shownIds: shown.blocked, current: blockedItems);
+    _shownWork = (open: [for (final item in open) item.id], blocked: [for (final item in blocked) item.id]);
+    return (openItems: open, blockedItems: blocked);
+  }
+}
+
+/// A work item's card for its state, with the list's spacing below it.
+class const _WorkCard({required final SesoriWorkItem item}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
+    child: switch (item.state) {
+      final SesoriWorkItemBlocked blocked => _BlockedItemCard(id: item.id, name: item.name, blocked: blocked),
+      SesoriWorkItemOpen() || SesoriWorkItemCompleted() => _OpenItemCard(item: item),
+    },
+  );
 }
 
 /// An open work item with its steps.
