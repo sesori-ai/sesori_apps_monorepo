@@ -2332,6 +2332,12 @@ abstract class AppLocalizations {
   /// **'Privacy policy'**
   String get settingsLegalPrivacy;
 
+  /// Privacy note in the Legal section of Settings, above the Privacy policy row. Locked 2.0 privacy wording: don't reword it, and never imply that nothing leaves the user's computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them.'**
+  String get settingsPrivacyNote;
+
   /// Button that re-fetches a legal document after the load failed
   ///
   /// In en, this message translates to:
@@ -5146,11 +5152,23 @@ abstract class AppLocalizations {
   /// **'Can Sesori\'s servers read my chats?'**
   String get projectsOnboardingWhyFaqReadQuestion;
 
-  /// Answer to the 'can Sesori's servers read my chats' FAQ question. Keep the distinctions: the relay cannot read chats, notification previews pass through Sesori's push service and Apple or Google, and the AI tool's provider sees what agents send it.
+  /// Answer to the 'can Sesori's servers read my chats' FAQ question. Keep the distinctions: the relay cannot read chats, notification previews pass through Sesori's push service and Apple or Google, and the AI providers the user chooses process what agents send them. The last sentence is locked 2.0 privacy wording: don't reword it.
   ///
   /// In en, this message translates to:
-  /// **'Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Notifications show a short preview, which passes through our push service and Apple or Google. Your AI tool\'s provider sees what your agents send it.'**
+  /// **'Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Notifications show a short preview, which passes through our push service and Apple or Google. The AI providers you choose process what your agents send them.'**
   String get projectsOnboardingWhyFaqReadAnswer;
+
+  /// FAQ question about whether Sesori collects or stores the user's session histories.
+  ///
+  /// In en, this message translates to:
+  /// **'Does Sesori keep my session histories?'**
+  String get projectsOnboardingWhyFaqHistoryQuestion;
+
+  /// Answer to the session-history FAQ question. The first two sentences are locked 2.0 privacy wording: don't reword them. Never imply that nothing leaves the user's computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them. Our privacy policy lists who processes what.'**
+  String get projectsOnboardingWhyFaqHistoryAnswer;
 
   /// No description provided for @harnessManagementRefreshSetupDescription.
   ///
@@ -8193,6 +8211,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sesori\'s AI is shown in Settings.'**
   String get sesoriFirstRunFooter;
+
+  /// Privacy note under the AI list on Sesori's first run. Locked 2.0 privacy wording: don't reword it, and never imply that nothing leaves the user's computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them.'**
+  String get sesoriFirstRunPrivacy;
 
   /// Name of the first Sesori profile, created by the first run.
   ///

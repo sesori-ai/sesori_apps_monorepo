@@ -40,4 +40,16 @@ void main() {
     expect(find.text("Book a call with the CEO"), findsNothing);
     expect(find.text("Email"), findsOneWidget);
   });
+
+  testWidgets("states the locked privacy wording above the Privacy policy row", (tester) async {
+    await pumpAppInfo(tester: tester, onBookCall: null);
+
+    final note = find.text(
+      "Sesori doesn't collect or store your session histories. The AI providers you choose process what your "
+      "agents send them.",
+    );
+    expect(note, findsOneWidget);
+    expect(tester.getTopLeft(note).dy, lessThan(tester.getTopLeft(find.text("Privacy policy")).dy));
+    expect(find.textContaining("nothing leaves your computer"), findsNothing);
+  });
 }

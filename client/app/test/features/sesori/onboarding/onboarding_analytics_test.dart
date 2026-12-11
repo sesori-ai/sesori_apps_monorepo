@@ -368,6 +368,35 @@ void main() {
       expect(find.text("Why is this needed?"), findsNWidgets(2));
     });
 
+    testWidgets("the why-bridge FAQ uses the locked privacy wording", (tester) async {
+      await pumpConnectSetup(tester);
+      await tester.tap(find.text("Why is this needed?"));
+      await tester.pumpAndSettle();
+
+      for (final question in ["Can Sesori's servers read my chats?", "Does Sesori keep my session histories?"]) {
+        await tester.ensureVisible(find.text(question));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(question));
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        find.textContaining(
+          "Apple or Google. The AI providers you choose process what your agents send them.",
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          "Sesori doesn't collect or store your session histories. The AI providers you choose process what your "
+          "agents send them. Our privacy policy lists who processes what.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining("nothing leaves your computer", findRichText: true), findsNothing);
+    });
+
     // Two command rows inside the terminal disclosure: the install box (step 1)
     // first, the run box (step 2) below it — hence copy/share at index 0 vs 1.
     testWidgets("copying the default install command shows an info alert and logs curl on unix", (tester) async {

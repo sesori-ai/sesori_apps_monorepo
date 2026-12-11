@@ -1247,6 +1247,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLegalPrivacy => 'Privacy policy';
 
   @override
+  String get settingsPrivacyNote =>
+      'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them.';
+
+  @override
   String get legalDocumentRetry => 'Retry';
 
   @override
@@ -3026,7 +3030,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectsOnboardingWhyFaqReadAnswer =>
-      'Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Notifications show a short preview, which passes through our push service and Apple or Google. Your AI tool\'s provider sees what your agents send it.';
+      'Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Notifications show a short preview, which passes through our push service and Apple or Google. The AI providers you choose process what your agents send them.';
+
+  @override
+  String get projectsOnboardingWhyFaqHistoryQuestion => 'Does Sesori keep my session histories?';
+
+  @override
+  String get projectsOnboardingWhyFaqHistoryAnswer =>
+      'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them. Our privacy policy lists who processes what.';
 
   @override
   String get harnessManagementRefreshSetupDescription => 'Recheck installation, sign-in and runtime status.';
@@ -4816,6 +4827,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriFirstRunFooter => 'Sesori\'s AI is shown in Settings.';
+
+  @override
+  String get sesoriFirstRunPrivacy =>
+      'Sesori doesn\'t collect or store your session histories. The AI providers you choose process what your agents send them.';
 
   @override
   String get sesoriDefaultProfileName => 'Main';

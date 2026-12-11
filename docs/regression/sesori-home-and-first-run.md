@@ -50,6 +50,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   action is Sign in › for Needs sign-in and How › otherwise; both open harness settings as a modal and reload Sesori
   when it closes, and the same reason shows again right after a refused Use. With no eligible harness: "No AI on this computer can run Sesori yet."
   and Set up an AI. A Settings link sits under the list.
+- Under the list, the footer states the locked 2.0 privacy wording: "Sesori doesn't collect or store your session
+  histories. The AI providers you choose process what your agents send them." No copy says "nothing leaves your
+  computer".
 - Use sets Sesori up on that harness with a first profile named "Main" (`POST /sesori/setup`, waiting up to 180 s).
   The button spins; another Use or How tap meanwhile answers "Sesori is starting on <harness>. Wait for it to finish
   first." Success opens the chat, which shows the "Sesori now runs on <harness>" divider as the brief arrives.
@@ -140,6 +143,7 @@ than deleting a real one. Two bridges signed in to the same account share a brid
 - "Sesori is restarting…" stays after the bridge restarted, or blocks Questions and To-dos.
 - The computer switcher or Settings cannot be reached from a loading, update, failed or disconnected home.
 - A tap during a setup or on a blocked control goes unanswered.
+- The first run's privacy note is missing, reworded, or says "nothing leaves your computer".
 
 ## Known Limitations
 

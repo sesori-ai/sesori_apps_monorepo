@@ -207,6 +207,7 @@ class const SettingsAppInfo({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
+    final prego = context.prego;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -247,19 +248,29 @@ class const SettingsAppInfo({
         const SizedBox(height: PregoSpacing.xl),
         SettingsSection(
           title: loc.settingsSectionLegal,
-          child: PregoGroupedRows(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _LegalRow(
-                icon: TablerRegular.file_text,
-                title: loc.settingsLegalTerms,
-                document: LegalDocument.terms,
-                openLegalDocument: openLegalDocument,
+              Text(
+                loc.settingsPrivacyNote,
+                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
               ),
-              _LegalRow(
-                icon: TablerRegular.lock,
-                title: loc.settingsLegalPrivacy,
-                document: LegalDocument.privacy,
-                openLegalDocument: openLegalDocument,
+              const SizedBox(height: PregoSpacing.md),
+              PregoGroupedRows(
+                children: [
+                  _LegalRow(
+                    icon: TablerRegular.file_text,
+                    title: loc.settingsLegalTerms,
+                    document: LegalDocument.terms,
+                    openLegalDocument: openLegalDocument,
+                  ),
+                  _LegalRow(
+                    icon: TablerRegular.lock,
+                    title: loc.settingsLegalPrivacy,
+                    document: LegalDocument.privacy,
+                    openLegalDocument: openLegalDocument,
+                  ),
+                ],
               ),
             ],
           ),
