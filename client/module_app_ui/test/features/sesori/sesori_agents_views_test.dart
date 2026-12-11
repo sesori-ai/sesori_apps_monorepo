@@ -86,16 +86,22 @@ SesoriWorkItem _item({required String id, required SesoriWorkItemState state}) =
   state: state,
 );
 
-SesoriWorkItem _blocked({required String id, required SesoriWorkUnblock until}) => SesoriWorkItem(
-  id: id,
-  name: "Item $id",
-  summary: null,
-  details: null,
-  subtasks: const [],
-  createdAt: 0,
-  updatedAt: 0,
-  state: SesoriWorkItemState.blocked(reason: "Reason $id", blockedAt: 0, until: until),
-);
+SesoriWorkItem _blocked({required String id, required SesoriWorkUnblock until, required bool waitsOnSesori}) =>
+    SesoriWorkItem(
+      id: id,
+      name: "Item $id",
+      summary: null,
+      details: null,
+      subtasks: const [],
+      createdAt: 0,
+      updatedAt: 0,
+      state: SesoriWorkItemState.blocked(
+        reason: "Reason $id",
+        blockedAt: 0,
+        until: until,
+        waitsOnSesori: waitsOnSesori,
+      ),
+    );
 
 const _answered = SesoriWorkLinkResolution(outcome: SesoriWorkLinkOutcome.answered, resolvedAt: 1, detail: null);
 
@@ -145,6 +151,7 @@ final _page = AgentDetailState.loaded(
           SesoriWorkLink.questionPage(pageId: "p1", title: "Pricing tiers", resolution: _answered),
         ],
       ),
+      waitsOnSesori: false,
     ),
   ],
   doneItems: [_item(id: "done", state: const SesoriWorkItemState.completed(completedAt: 3, note: null))],
@@ -446,8 +453,9 @@ void main() {
                 const SesoriWorkLink.unknown(),
               ],
             ),
+            waitsOnSesori: true,
           ),
-          _blocked(id: "pick", until: const SesoriWorkUnblock.sesoriDecides()),
+          _blocked(id: "pick", until: const SesoriWorkUnblock.sesoriDecides(), waitsOnSesori: true),
         ],
       ),
     );

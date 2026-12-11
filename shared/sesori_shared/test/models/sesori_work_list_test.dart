@@ -43,6 +43,7 @@ void main() {
                 SesoriWorkLink.time(at: 9, resolution: null),
               ],
             ),
+            waitsOnSesori: false,
           ),
         ),
         _item(
@@ -51,6 +52,7 @@ void main() {
             reason: "The user picks",
             blockedAt: 2,
             until: SesoriWorkUnblock.sesoriDecides(),
+            waitsOnSesori: true,
           ),
         ),
         _item(
@@ -80,24 +82,5 @@ void main() {
     final links = (until as SesoriWorkUnblockLinks).links;
     expect(links.first, const SesoriWorkLink.unknown());
     expect(links.last.resolution?.outcome, SesoriWorkLinkOutcome.unknown);
-  });
-
-  test("a block waits on Sesori without links, or once a link was refused", () {
-    const refused = SesoriWorkLinkResolution(outcome: SesoriWorkLinkOutcome.cantDo, resolvedAt: 3, detail: "No access");
-    const answered = SesoriWorkLinkResolution(outcome: SesoriWorkLinkOutcome.answered, resolvedAt: 3, detail: null);
-
-    expect(const SesoriWorkUnblock.sesoriDecides().waitsOnSesori, isTrue);
-    expect(
-      const SesoriWorkUnblock.links(
-        links: [SesoriWorkLink.questionPage(pageId: "p1", title: "Pricing", resolution: answered)],
-      ).waitsOnSesori,
-      isFalse,
-    );
-    expect(
-      const SesoriWorkUnblock.links(
-        links: [SesoriWorkLink.todo(todoId: "t1", title: "Set up the account", resolution: refused)],
-      ).waitsOnSesori,
-      isTrue,
-    );
   });
 }

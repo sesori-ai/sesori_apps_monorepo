@@ -6,14 +6,13 @@ part of 'update_session_archive_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_UpdateSessionArchiveRequest _$UpdateSessionArchiveRequestFromJson(Map json) =>
-    _UpdateSessionArchiveRequest(
-      sessionId: json['sessionId'] as String,
-      archived: json['archived'] as bool,
-      deleteWorktree: json['deleteWorktree'] as bool,
-      deleteBranch: json['deleteBranch'] as bool,
-      force: json['force'] as bool,
-    );
+_UpdateSessionArchiveRequest _$UpdateSessionArchiveRequestFromJson(Map json) => _UpdateSessionArchiveRequest(
+  sessionId: json['sessionId'] as String,
+  archived: json['archived'] as bool,
+  deleteWorktree: json['deleteWorktree'] as bool,
+  deleteBranch: json['deleteBranch'] as bool,
+  force: json['force'] as bool,
+);
 
 Map<String, dynamic> _$UpdateSessionArchiveRequestToJson(
   _UpdateSessionArchiveRequest instance,

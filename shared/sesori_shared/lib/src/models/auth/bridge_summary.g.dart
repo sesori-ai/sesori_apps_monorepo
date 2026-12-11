@@ -17,9 +17,7 @@ _BridgeSummary _$BridgeSummaryFromJson(Map json) => _BridgeSummary(
   ),
   status: $enumDecode(_$BridgeRegistrationStatusEnumMap, json['status']),
   addedAt: DateTime.parse(json['addedAt'] as String),
-  lastSeenAt: json['lastSeenAt'] == null
-      ? null
-      : DateTime.parse(json['lastSeenAt'] as String),
+  lastSeenAt: json['lastSeenAt'] == null ? null : DateTime.parse(json['lastSeenAt'] as String),
   kind: $enumDecodeNullable(
     _$BridgeKindEnumMap,
     json['kind'],
@@ -27,17 +25,16 @@ _BridgeSummary _$BridgeSummaryFromJson(Map json) => _BridgeSummary(
   ),
 );
 
-Map<String, dynamic> _$BridgeSummaryToJson(_BridgeSummary instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'name': instance.name,
-      'hostname': instance.hostname,
-      'platform': _$BridgePlatformEnumMap[instance.platform]!,
-      'status': _$BridgeRegistrationStatusEnumMap[instance.status]!,
-      'addedAt': instance.addedAt.toIso8601String(),
-      'lastSeenAt': ?instance.lastSeenAt?.toIso8601String(),
-      'kind': ?_$BridgeKindEnumMap[instance.kind],
-    };
+Map<String, dynamic> _$BridgeSummaryToJson(_BridgeSummary instance) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'hostname': instance.hostname,
+  'platform': _$BridgePlatformEnumMap[instance.platform]!,
+  'status': _$BridgeRegistrationStatusEnumMap[instance.status]!,
+  'addedAt': instance.addedAt.toIso8601String(),
+  'lastSeenAt': ?instance.lastSeenAt?.toIso8601String(),
+  'kind': ?_$BridgeKindEnumMap[instance.kind],
+};
 
 const _$BridgePlatformEnumMap = {
   BridgePlatform.macos: 'macos',

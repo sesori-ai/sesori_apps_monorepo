@@ -6,18 +6,17 @@ part of 'send_notification_payload.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SendNotificationPayload _$SendNotificationPayloadFromJson(Map json) =>
-    _SendNotificationPayload(
-      category: $enumDecode(_$NotificationCategoryEnumMap, json['category']),
-      title: json['title'] as String,
-      body: json['body'] as String,
-      collapseKey: json['collapseKey'] as String?,
-      data: json['data'] == null
-          ? null
-          : NotificationData.fromJson(
-              Map<String, dynamic>.from(json['data'] as Map),
-            ),
-    );
+_SendNotificationPayload _$SendNotificationPayloadFromJson(Map json) => _SendNotificationPayload(
+  category: $enumDecode(_$NotificationCategoryEnumMap, json['category']),
+  title: json['title'] as String,
+  body: json['body'] as String,
+  collapseKey: json['collapseKey'] as String?,
+  data: json['data'] == null
+      ? null
+      : NotificationData.fromJson(
+          Map<String, dynamic>.from(json['data'] as Map),
+        ),
+);
 
 Map<String, dynamic> _$SendNotificationPayloadToJson(
   _SendNotificationPayload instance,

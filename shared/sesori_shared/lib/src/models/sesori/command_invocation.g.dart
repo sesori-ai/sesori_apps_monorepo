@@ -16,12 +16,11 @@ _CommandInvocation _$CommandInvocationFromJson(Map json) => _CommandInvocation(
   arguments: json['arguments'] as String?,
 );
 
-Map<String, dynamic> _$CommandInvocationToJson(_CommandInvocation instance) =>
-    <String, dynamic>{
-      'name': instance.name,
-      'source': _$CommandSourceEnumMap[instance.source]!,
-      'arguments': ?instance.arguments,
-    };
+Map<String, dynamic> _$CommandInvocationToJson(_CommandInvocation instance) => <String, dynamic>{
+  'name': instance.name,
+  'source': _$CommandSourceEnumMap[instance.source]!,
+  'arguments': ?instance.arguments,
+};
 
 const _$CommandSourceEnumMap = {
   CommandSource.command: 'command',

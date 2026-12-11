@@ -37,6 +37,7 @@ final _blocked = _item(
     reason: "Waiting for the pick",
     blockedAt: 3,
     until: SesoriWorkUnblock.sesoriDecides(),
+    waitsOnSesori: true,
   ),
 );
 final _done = _item(id: "done", state: const SesoriWorkItemState.completed(completedAt: 5, note: null));

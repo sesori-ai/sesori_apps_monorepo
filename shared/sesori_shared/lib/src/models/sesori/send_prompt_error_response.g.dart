@@ -6,20 +6,19 @@ part of 'send_prompt_error_response.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SendPromptErrorResponse _$SendPromptErrorResponseFromJson(Map json) =>
-    _SendPromptErrorResponse(
-      code: $enumDecode(
-        _$SendPromptErrorCodeEnumMap,
-        json['code'],
-        unknownValue: SendPromptErrorCode.unknown,
-      ),
-      message: json['message'] as String?,
-      refusalReason: $enumDecodeNullable(
-        _$SendPromptRefusalReasonEnumMap,
-        json['refusalReason'],
-        unknownValue: SendPromptRefusalReason.unknown,
-      ),
-    );
+_SendPromptErrorResponse _$SendPromptErrorResponseFromJson(Map json) => _SendPromptErrorResponse(
+  code: $enumDecode(
+    _$SendPromptErrorCodeEnumMap,
+    json['code'],
+    unknownValue: SendPromptErrorCode.unknown,
+  ),
+  message: json['message'] as String?,
+  refusalReason: $enumDecodeNullable(
+    _$SendPromptRefusalReasonEnumMap,
+    json['refusalReason'],
+    unknownValue: SendPromptRefusalReason.unknown,
+  ),
+);
 
 Map<String, dynamic> _$SendPromptErrorResponseToJson(
   _SendPromptErrorResponse instance,

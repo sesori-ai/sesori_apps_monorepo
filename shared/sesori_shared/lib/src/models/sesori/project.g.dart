@@ -20,9 +20,7 @@ _ProjectSummary _$ProjectSummaryFromJson(Map json) => _ProjectSummary(
   id: json['id'] as String,
   name: json['name'] as String?,
   path: json['path'] as String,
-  time: json['time'] == null
-      ? null
-      : ProjectTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
+  time: json['time'] == null ? null : ProjectTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
   hasUnseenChanges: json['hasUnseenChanges'] as bool? ?? false,
   directoryMissing: json['directoryMissing'] as bool? ?? false,
   kind:
@@ -35,17 +33,16 @@ _ProjectSummary _$ProjectSummaryFromJson(Map json) => _ProjectSummary(
   sessionCount: (json['sessionCount'] as num?)?.toInt() ?? 0,
 );
 
-Map<String, dynamic> _$ProjectSummaryToJson(_ProjectSummary instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'name': ?instance.name,
-      'path': instance.path,
-      'time': ?instance.time?.toJson(),
-      'hasUnseenChanges': instance.hasUnseenChanges,
-      'directoryMissing': instance.directoryMissing,
-      'kind': _$ProjectKindEnumMap[instance.kind]!,
-      'sessionCount': instance.sessionCount,
-    };
+Map<String, dynamic> _$ProjectSummaryToJson(_ProjectSummary instance) => <String, dynamic>{
+  'id': instance.id,
+  'name': ?instance.name,
+  'path': instance.path,
+  'time': ?instance.time?.toJson(),
+  'hasUnseenChanges': instance.hasUnseenChanges,
+  'directoryMissing': instance.directoryMissing,
+  'kind': _$ProjectKindEnumMap[instance.kind]!,
+  'sessionCount': instance.sessionCount,
+};
 
 const _$ProjectKindEnumMap = {
   ProjectKind.folder: 'folder',
@@ -56,13 +53,10 @@ _Project _$ProjectFromJson(Map json) => _Project(
   id: json['id'] as String,
   name: json['name'] as String?,
   path: json['path'] as String,
-  time: json['time'] == null
-      ? null
-      : ProjectTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
+  time: json['time'] == null ? null : ProjectTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
   hasUnseenChanges: json['hasUnseenChanges'] as bool? ?? false,
   directoryMissing: json['directoryMissing'] as bool? ?? false,
-  supportsDedicatedWorktrees:
-      json['supportsDedicatedWorktrees'] as bool? ?? true,
+  supportsDedicatedWorktrees: json['supportsDedicatedWorktrees'] as bool? ?? true,
   voiceGlossaryKey: _$JsonConverterFromJson<String, ProjectGlossaryKey>(
     json['voiceGlossaryKey'],
     const ProjectGlossaryKeyJsonConverter().fromJson,
@@ -98,37 +92,37 @@ _ProjectTime _$ProjectTimeFromJson(Map json) => _ProjectTime(
   updated: (json['updated'] as num).toInt(),
 );
 
-Map<String, dynamic> _$ProjectTimeToJson(_ProjectTime instance) =>
-    <String, dynamic>{'created': instance.created, 'updated': instance.updated};
+Map<String, dynamic> _$ProjectTimeToJson(_ProjectTime instance) => <String, dynamic>{
+  'created': instance.created,
+  'updated': instance.updated,
+};
 
-_ProjectIdRequest _$ProjectIdRequestFromJson(Map json) =>
-    _ProjectIdRequest(projectId: json['projectId'] as String);
+_ProjectIdRequest _$ProjectIdRequestFromJson(Map json) => _ProjectIdRequest(projectId: json['projectId'] as String);
 
-Map<String, dynamic> _$ProjectIdRequestToJson(_ProjectIdRequest instance) =>
-    <String, dynamic>{'projectId': instance.projectId};
+Map<String, dynamic> _$ProjectIdRequestToJson(_ProjectIdRequest instance) => <String, dynamic>{
+  'projectId': instance.projectId,
+};
 
-_ProjectPathRequest _$ProjectPathRequestFromJson(Map json) =>
-    _ProjectPathRequest(path: json['path'] as String);
+_ProjectPathRequest _$ProjectPathRequestFromJson(Map json) => _ProjectPathRequest(path: json['path'] as String);
 
-Map<String, dynamic> _$ProjectPathRequestToJson(_ProjectPathRequest instance) =>
-    <String, dynamic>{'path': instance.path};
+Map<String, dynamic> _$ProjectPathRequestToJson(_ProjectPathRequest instance) => <String, dynamic>{
+  'path': instance.path,
+};
 
-_OpenProjectRequest _$OpenProjectRequestFromJson(Map json) =>
-    _OpenProjectRequest(
-      path: json['path'] as String,
-      gitAction:
-          $enumDecodeNullable(
-            _$OpenProjectGitActionEnumMap,
-            json['gitAction'],
-          ) ??
-          OpenProjectGitAction.openWithoutGit,
-    );
+_OpenProjectRequest _$OpenProjectRequestFromJson(Map json) => _OpenProjectRequest(
+  path: json['path'] as String,
+  gitAction:
+      $enumDecodeNullable(
+        _$OpenProjectGitActionEnumMap,
+        json['gitAction'],
+      ) ??
+      OpenProjectGitAction.openWithoutGit,
+);
 
-Map<String, dynamic> _$OpenProjectRequestToJson(_OpenProjectRequest instance) =>
-    <String, dynamic>{
-      'path': instance.path,
-      'gitAction': _$OpenProjectGitActionEnumMap[instance.gitAction]!,
-    };
+Map<String, dynamic> _$OpenProjectRequestToJson(_OpenProjectRequest instance) => <String, dynamic>{
+  'path': instance.path,
+  'gitAction': _$OpenProjectGitActionEnumMap[instance.gitAction]!,
+};
 
 const _$OpenProjectGitActionEnumMap = {
   OpenProjectGitAction.promptIfNeeded: 'prompt_if_needed',

@@ -18,21 +18,18 @@ _ProviderInfo _$ProviderInfoFromJson(Map json) => _ProviderInfo(
   defaultModelID: json['defaultModelID'] as String?,
 );
 
-Map<String, dynamic> _$ProviderInfoToJson(_ProviderInfo instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'name': instance.name,
-      'models': instance.models.map((k, e) => MapEntry(k, e.toJson())),
-      'defaultModelID': ?instance.defaultModelID,
-    };
+Map<String, dynamic> _$ProviderInfoToJson(_ProviderInfo instance) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'models': instance.models.map((k, e) => MapEntry(k, e.toJson())),
+  'defaultModelID': ?instance.defaultModelID,
+};
 
 _ProviderModel _$ProviderModelFromJson(Map json) => _ProviderModel(
   id: json['id'] as String,
   providerID: json['providerID'] as String,
   name: json['name'] as String,
-  variants: (json['variants'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
+  variants: (json['variants'] as List<dynamic>).map((e) => e as String).toList(),
   defaultVariant: json['defaultVariant'] as String?,
   family: json['family'] as String?,
   isAvailable: json['isAvailable'] as bool? ?? true,
@@ -47,21 +44,20 @@ _ProviderModel _$ProviderModelFromJson(Map json) => _ProviderModel(
   ),
 );
 
-Map<String, dynamic> _$ProviderModelToJson(_ProviderModel instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'providerID': instance.providerID,
-      'name': instance.name,
-      'variants': instance.variants,
-      'defaultVariant': ?instance.defaultVariant,
-      'family': ?instance.family,
-      'isAvailable': instance.isAvailable,
-      'fastMode': ?instance.fastMode?.toJson(),
-      'releaseDate': ?_$JsonConverterToJson<String, DateTime>(
-        instance.releaseDate,
-        dateConverter.toJson,
-      ),
-    };
+Map<String, dynamic> _$ProviderModelToJson(_ProviderModel instance) => <String, dynamic>{
+  'id': instance.id,
+  'providerID': instance.providerID,
+  'name': instance.name,
+  'variants': instance.variants,
+  'defaultVariant': ?instance.defaultVariant,
+  'family': ?instance.family,
+  'isAvailable': instance.isAvailable,
+  'fastMode': ?instance.fastMode?.toJson(),
+  'releaseDate': ?_$JsonConverterToJson<String, DateTime>(
+    instance.releaseDate,
+    dateConverter.toJson,
+  ),
+};
 
 Value? _$JsonConverterFromJson<Json, Value>(
   Object? json,
@@ -78,21 +74,19 @@ FastModeAvailable _$FastModeAvailableFromJson(Map json) => FastModeAvailable(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FastModeAvailableToJson(FastModeAvailable instance) =>
-    <String, dynamic>{
-      'promptCacheTtlSeconds': instance.promptCacheTtlSeconds,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$FastModeAvailableToJson(FastModeAvailable instance) => <String, dynamic>{
+  'promptCacheTtlSeconds': instance.promptCacheTtlSeconds,
+  'type': instance.$type,
+};
 
-FastModeUnavailable _$FastModeUnavailableFromJson(Map json) =>
-    FastModeUnavailable(
-      reason: $enumDecode(
-        _$FastModeUnavailableReasonEnumMap,
-        json['reason'],
-        unknownValue: FastModeUnavailableReason.unknown,
-      ),
-      $type: json['type'] as String?,
-    );
+FastModeUnavailable _$FastModeUnavailableFromJson(Map json) => FastModeUnavailable(
+  reason: $enumDecode(
+    _$FastModeUnavailableReasonEnumMap,
+    json['reason'],
+    unknownValue: FastModeUnavailableReason.unknown,
+  ),
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$FastModeUnavailableToJson(
   FastModeUnavailable instance,
@@ -115,15 +109,14 @@ Map<String, dynamic> _$FastModeSupportUnknownToJson(
   FastModeSupportUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-_ProviderListResponse _$ProviderListResponseFromJson(Map json) =>
-    _ProviderListResponse(
-      items: (json['items'] as List<dynamic>)
-          .map(
-            (e) => ProviderInfo.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      connectedOnly: json['connectedOnly'] as bool,
-    );
+_ProviderListResponse _$ProviderListResponseFromJson(Map json) => _ProviderListResponse(
+  items: (json['items'] as List<dynamic>)
+      .map(
+        (e) => ProviderInfo.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+  connectedOnly: json['connectedOnly'] as bool,
+);
 
 Map<String, dynamic> _$ProviderListResponseToJson(
   _ProviderListResponse instance,

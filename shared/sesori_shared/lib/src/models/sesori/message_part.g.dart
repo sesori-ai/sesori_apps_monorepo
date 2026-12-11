@@ -16,25 +16,23 @@ MessagePartText _$MessagePartTextFromJson(Map json) => MessagePartText(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$MessagePartTextToJson(MessagePartText instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'sessionID': instance.sessionID,
-      'messageID': instance.messageID,
-      'text': instance.text,
-      'noticePageRequestId': ?instance.noticePageRequestId,
-      'mergedSideChatExchanges': ?instance.mergedSideChatExchanges,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$MessagePartTextToJson(MessagePartText instance) => <String, dynamic>{
+  'id': instance.id,
+  'sessionID': instance.sessionID,
+  'messageID': instance.messageID,
+  'text': instance.text,
+  'noticePageRequestId': ?instance.noticePageRequestId,
+  'mergedSideChatExchanges': ?instance.mergedSideChatExchanges,
+  'type': instance.$type,
+};
 
-MessagePartReasoning _$MessagePartReasoningFromJson(Map json) =>
-    MessagePartReasoning(
-      id: json['id'] as String,
-      sessionID: json['sessionID'] as String,
-      messageID: json['messageID'] as String,
-      text: json['text'] as String? ?? "",
-      $type: json['type'] as String?,
-    );
+MessagePartReasoning _$MessagePartReasoningFromJson(Map json) => MessagePartReasoning(
+  id: json['id'] as String,
+  sessionID: json['sessionID'] as String,
+  messageID: json['messageID'] as String,
+  text: json['text'] as String? ?? "",
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$MessagePartReasoningToJson(
   MessagePartReasoning instance,
@@ -69,17 +67,16 @@ MessagePartTool _$MessagePartToolFromJson(Map json) => MessagePartTool(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$MessagePartToolToJson(MessagePartTool instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'sessionID': instance.sessionID,
-      'messageID': instance.messageID,
-      'tool': instance.tool,
-      'state': instance.state.toJson(),
-      'sesoriTool': ?instance.sesoriTool,
-      'sesoriDetail': ?instance.sesoriDetail?.toJson(),
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$MessagePartToolToJson(MessagePartTool instance) => <String, dynamic>{
+  'id': instance.id,
+  'sessionID': instance.sessionID,
+  'messageID': instance.messageID,
+  'tool': instance.tool,
+  'state': instance.state.toJson(),
+  'sesoriTool': ?instance.sesoriTool,
+  'sesoriDetail': ?instance.sesoriDetail?.toJson(),
+  'type': instance.$type,
+};
 
 MessagePartSubtask _$MessagePartSubtaskFromJson(Map json) => MessagePartSubtask(
   id: json['id'] as String,
@@ -88,33 +85,29 @@ MessagePartSubtask _$MessagePartSubtaskFromJson(Map json) => MessagePartSubtask(
   prompt: json['prompt'] as String? ?? "",
   description: json['description'] as String? ?? "",
   agent: json['agent'] as String? ?? "",
-  taskState: json['taskState'] == null
-      ? null
-      : ToolState.fromJson(Map<String, dynamic>.from(json['taskState'] as Map)),
+  taskState: json['taskState'] == null ? null : ToolState.fromJson(Map<String, dynamic>.from(json['taskState'] as Map)),
   childSessionID: json['childSessionID'] as String?,
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$MessagePartSubtaskToJson(MessagePartSubtask instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'sessionID': instance.sessionID,
-      'messageID': instance.messageID,
-      'prompt': instance.prompt,
-      'description': instance.description,
-      'agent': instance.agent,
-      'taskState': ?instance.taskState?.toJson(),
-      'childSessionID': ?instance.childSessionID,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$MessagePartSubtaskToJson(MessagePartSubtask instance) => <String, dynamic>{
+  'id': instance.id,
+  'sessionID': instance.sessionID,
+  'messageID': instance.messageID,
+  'prompt': instance.prompt,
+  'description': instance.description,
+  'agent': instance.agent,
+  'taskState': ?instance.taskState?.toJson(),
+  'childSessionID': ?instance.childSessionID,
+  'type': instance.$type,
+};
 
-MessagePartStepStart _$MessagePartStepStartFromJson(Map json) =>
-    MessagePartStepStart(
-      id: json['id'] as String,
-      sessionID: json['sessionID'] as String,
-      messageID: json['messageID'] as String,
-      $type: json['type'] as String?,
-    );
+MessagePartStepStart _$MessagePartStepStartFromJson(Map json) => MessagePartStepStart(
+  id: json['id'] as String,
+  sessionID: json['sessionID'] as String,
+  messageID: json['messageID'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$MessagePartStepStartToJson(
   MessagePartStepStart instance,
@@ -125,13 +118,12 @@ Map<String, dynamic> _$MessagePartStepStartToJson(
   'type': instance.$type,
 };
 
-MessagePartStepFinish _$MessagePartStepFinishFromJson(Map json) =>
-    MessagePartStepFinish(
-      id: json['id'] as String,
-      sessionID: json['sessionID'] as String,
-      messageID: json['messageID'] as String,
-      $type: json['type'] as String?,
-    );
+MessagePartStepFinish _$MessagePartStepFinishFromJson(Map json) => MessagePartStepFinish(
+  id: json['id'] as String,
+  sessionID: json['sessionID'] as String,
+  messageID: json['messageID'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$MessagePartStepFinishToJson(
   MessagePartStepFinish instance,
@@ -152,22 +144,20 @@ MessagePartFile _$MessagePartFileFromJson(Map json) => MessagePartFile(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$MessagePartFileToJson(MessagePartFile instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'sessionID': instance.sessionID,
-      'messageID': instance.messageID,
-      'attachment': instance.attachment.toJson(),
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$MessagePartFileToJson(MessagePartFile instance) => <String, dynamic>{
+  'id': instance.id,
+  'sessionID': instance.sessionID,
+  'messageID': instance.messageID,
+  'attachment': instance.attachment.toJson(),
+  'type': instance.$type,
+};
 
-MessagePartSnapshot _$MessagePartSnapshotFromJson(Map json) =>
-    MessagePartSnapshot(
-      id: json['id'] as String,
-      sessionID: json['sessionID'] as String,
-      messageID: json['messageID'] as String,
-      $type: json['type'] as String?,
-    );
+MessagePartSnapshot _$MessagePartSnapshotFromJson(Map json) => MessagePartSnapshot(
+  id: json['id'] as String,
+  sessionID: json['sessionID'] as String,
+  messageID: json['messageID'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$MessagePartSnapshotToJson(
   MessagePartSnapshot instance,
@@ -185,13 +175,12 @@ MessagePartPatch _$MessagePartPatchFromJson(Map json) => MessagePartPatch(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$MessagePartPatchToJson(MessagePartPatch instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'sessionID': instance.sessionID,
-      'messageID': instance.messageID,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$MessagePartPatchToJson(MessagePartPatch instance) => <String, dynamic>{
+  'id': instance.id,
+  'sessionID': instance.sessionID,
+  'messageID': instance.messageID,
+  'type': instance.$type,
+};
 
 MessagePartAgent _$MessagePartAgentFromJson(Map json) => MessagePartAgent(
   id: json['id'] as String,
@@ -201,14 +190,13 @@ MessagePartAgent _$MessagePartAgentFromJson(Map json) => MessagePartAgent(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$MessagePartAgentToJson(MessagePartAgent instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'sessionID': instance.sessionID,
-      'messageID': instance.messageID,
-      'agentName': instance.agentName,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$MessagePartAgentToJson(MessagePartAgent instance) => <String, dynamic>{
+  'id': instance.id,
+  'sessionID': instance.sessionID,
+  'messageID': instance.messageID,
+  'agentName': instance.agentName,
+  'type': instance.$type,
+};
 
 MessagePartRetry _$MessagePartRetryFromJson(Map json) => MessagePartRetry(
   id: json['id'] as String,
@@ -219,32 +207,30 @@ MessagePartRetry _$MessagePartRetryFromJson(Map json) => MessagePartRetry(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$MessagePartRetryToJson(MessagePartRetry instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'sessionID': instance.sessionID,
-      'messageID': instance.messageID,
-      'attempt': instance.attempt,
-      'retryError': instance.retryError,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$MessagePartRetryToJson(MessagePartRetry instance) => <String, dynamic>{
+  'id': instance.id,
+  'sessionID': instance.sessionID,
+  'messageID': instance.messageID,
+  'attempt': instance.attempt,
+  'retryError': instance.retryError,
+  'type': instance.$type,
+};
 
-MessagePartCompaction _$MessagePartCompactionFromJson(Map json) =>
-    MessagePartCompaction(
-      id: json['id'] as String,
-      sessionID: json['sessionID'] as String,
-      messageID: json['messageID'] as String,
-      state: json['state'] == null
-          ? const CompactionState.completed(
-              summary: null,
-              freedTokens: null,
-              trigger: null,
-            )
-          : CompactionState.fromJson(
-              Map<String, dynamic>.from(json['state'] as Map),
-            ),
-      $type: json['type'] as String?,
-    );
+MessagePartCompaction _$MessagePartCompactionFromJson(Map json) => MessagePartCompaction(
+  id: json['id'] as String,
+  sessionID: json['sessionID'] as String,
+  messageID: json['messageID'] as String,
+  state: json['state'] == null
+      ? const CompactionState.completed(
+          summary: null,
+          freedTokens: null,
+          trigger: null,
+        )
+      : CompactionState.fromJson(
+          Map<String, dynamic>.from(json['state'] as Map),
+        ),
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$MessagePartCompactionToJson(
   MessagePartCompaction instance,
@@ -256,27 +242,25 @@ Map<String, dynamic> _$MessagePartCompactionToJson(
   'type': instance.$type,
 };
 
-CompactionStateRunning _$CompactionStateRunningFromJson(Map json) =>
-    CompactionStateRunning(
-      summary: json['summary'] as String?,
-      $type: json['status'] as String?,
-    );
+CompactionStateRunning _$CompactionStateRunningFromJson(Map json) => CompactionStateRunning(
+  summary: json['summary'] as String?,
+  $type: json['status'] as String?,
+);
 
 Map<String, dynamic> _$CompactionStateRunningToJson(
   CompactionStateRunning instance,
 ) => <String, dynamic>{'summary': ?instance.summary, 'status': instance.$type};
 
-CompactionStateCompleted _$CompactionStateCompletedFromJson(Map json) =>
-    CompactionStateCompleted(
-      summary: json['summary'] as String?,
-      freedTokens: (json['freedTokens'] as num?)?.toInt(),
-      trigger: $enumDecodeNullable(
-        _$CompactionTriggerEnumMap,
-        json['trigger'],
-        unknownValue: JsonKey.nullForUndefinedEnumValue,
-      ),
-      $type: json['status'] as String?,
-    );
+CompactionStateCompleted _$CompactionStateCompletedFromJson(Map json) => CompactionStateCompleted(
+  summary: json['summary'] as String?,
+  freedTokens: (json['freedTokens'] as num?)?.toInt(),
+  trigger: $enumDecodeNullable(
+    _$CompactionTriggerEnumMap,
+    json['trigger'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
+  $type: json['status'] as String?,
+);
 
 Map<String, dynamic> _$CompactionStateCompletedToJson(
   CompactionStateCompleted instance,
@@ -292,15 +276,14 @@ const _$CompactionTriggerEnumMap = {
   CompactionTrigger.auto: 'auto',
 };
 
-CompactionStateFailed _$CompactionStateFailedFromJson(Map json) =>
-    CompactionStateFailed(
-      reason: $enumDecodeNullable(
-        _$CompactionFailureReasonEnumMap,
-        json['reason'],
-        unknownValue: JsonKey.nullForUndefinedEnumValue,
-      ),
-      $type: json['status'] as String?,
-    );
+CompactionStateFailed _$CompactionStateFailedFromJson(Map json) => CompactionStateFailed(
+  reason: $enumDecodeNullable(
+    _$CompactionFailureReasonEnumMap,
+    json['reason'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
+  $type: json['status'] as String?,
+);
 
 Map<String, dynamic> _$CompactionStateFailedToJson(
   CompactionStateFailed instance,
@@ -316,13 +299,12 @@ const _$CompactionFailureReasonEnumMap = {
   CompactionFailureReason.turnEnded: 'turnEnded',
 };
 
-MessageAttachmentInlineImage _$MessageAttachmentInlineImageFromJson(Map json) =>
-    MessageAttachmentInlineImage(
-      mime: json['mime'] as String,
-      base64: json['base64'] as String,
-      filename: json['filename'] as String?,
-      $type: json['source'] as String?,
-    );
+MessageAttachmentInlineImage _$MessageAttachmentInlineImageFromJson(Map json) => MessageAttachmentInlineImage(
+  mime: json['mime'] as String,
+  base64: json['base64'] as String,
+  filename: json['filename'] as String?,
+  $type: json['source'] as String?,
+);
 
 Map<String, dynamic> _$MessageAttachmentInlineImageToJson(
   MessageAttachmentInlineImage instance,
@@ -333,13 +315,12 @@ Map<String, dynamic> _$MessageAttachmentInlineImageToJson(
   'source': instance.$type,
 };
 
-MessageAttachmentRemoteUrl _$MessageAttachmentRemoteUrlFromJson(Map json) =>
-    MessageAttachmentRemoteUrl(
-      mime: json['mime'] as String,
-      url: json['url'] as String,
-      filename: json['filename'] as String?,
-      $type: json['source'] as String?,
-    );
+MessageAttachmentRemoteUrl _$MessageAttachmentRemoteUrlFromJson(Map json) => MessageAttachmentRemoteUrl(
+  mime: json['mime'] as String,
+  url: json['url'] as String,
+  filename: json['filename'] as String?,
+  $type: json['source'] as String?,
+);
 
 Map<String, dynamic> _$MessageAttachmentRemoteUrlToJson(
   MessageAttachmentRemoteUrl instance,
@@ -350,15 +331,14 @@ Map<String, dynamic> _$MessageAttachmentRemoteUrlToJson(
   'source': instance.$type,
 };
 
-MessageAttachmentStoredImage _$MessageAttachmentStoredImageFromJson(Map json) =>
-    MessageAttachmentStoredImage(
-      attachmentId: json['attachmentId'] as String,
-      bridgeId: json['bridgeId'] as String,
-      mime: json['mime'] as String,
-      filename: json['filename'] as String?,
-      byteLength: (json['byteLength'] as num).toInt(),
-      $type: json['source'] as String?,
-    );
+MessageAttachmentStoredImage _$MessageAttachmentStoredImageFromJson(Map json) => MessageAttachmentStoredImage(
+  attachmentId: json['attachmentId'] as String,
+  bridgeId: json['bridgeId'] as String,
+  mime: json['mime'] as String,
+  filename: json['filename'] as String?,
+  byteLength: (json['byteLength'] as num).toInt(),
+  $type: json['source'] as String?,
+);
 
 Map<String, dynamic> _$MessageAttachmentStoredImageToJson(
   MessageAttachmentStoredImage instance,
@@ -371,12 +351,11 @@ Map<String, dynamic> _$MessageAttachmentStoredImageToJson(
   'source': instance.$type,
 };
 
-MessageAttachmentMetadata _$MessageAttachmentMetadataFromJson(Map json) =>
-    MessageAttachmentMetadata(
-      mime: json['mime'] as String,
-      filename: json['filename'] as String?,
-      $type: json['source'] as String?,
-    );
+MessageAttachmentMetadata _$MessageAttachmentMetadataFromJson(Map json) => MessageAttachmentMetadata(
+  mime: json['mime'] as String,
+  filename: json['filename'] as String?,
+  $type: json['source'] as String?,
+);
 
 Map<String, dynamic> _$MessageAttachmentMetadataToJson(
   MessageAttachmentMetadata instance,
@@ -409,16 +388,15 @@ ToolStateFull _$ToolStateFullFromJson(Map json) => ToolStateFull(
   $type: json['form'] as String?,
 );
 
-Map<String, dynamic> _$ToolStateFullToJson(ToolStateFull instance) =>
-    <String, dynamic>{
-      'status': _$ToolStatusEnumMap[instance.status]!,
-      'title': ?instance.title,
-      'shellCommand': ?instance.shellCommand,
-      'output': ?instance.output,
-      'error': ?instance.error,
-      'attachments': instance.attachments.map((e) => e.toJson()).toList(),
-      'form': instance.$type,
-    };
+Map<String, dynamic> _$ToolStateFullToJson(ToolStateFull instance) => <String, dynamic>{
+  'status': _$ToolStatusEnumMap[instance.status]!,
+  'title': ?instance.title,
+  'shellCommand': ?instance.shellCommand,
+  'output': ?instance.output,
+  'error': ?instance.error,
+  'attachments': instance.attachments.map((e) => e.toJson()).toList(),
+  'form': instance.$type,
+};
 
 const _$ToolStatusEnumMap = {
   ToolStatus.pending: 'pending',
@@ -441,11 +419,10 @@ ToolStateSummary _$ToolStateSummaryFromJson(Map json) => ToolStateSummary(
   $type: json['form'] as String?,
 );
 
-Map<String, dynamic> _$ToolStateSummaryToJson(ToolStateSummary instance) =>
-    <String, dynamic>{
-      'status': _$ToolStatusEnumMap[instance.status]!,
-      'title': ?instance.title,
-      'shellCommand': ?instance.shellCommand,
-      'attachments': instance.attachments.map((e) => e.toJson()).toList(),
-      'form': instance.$type,
-    };
+Map<String, dynamic> _$ToolStateSummaryToJson(ToolStateSummary instance) => <String, dynamic>{
+  'status': _$ToolStatusEnumMap[instance.status]!,
+  'title': ?instance.title,
+  'shellCommand': ?instance.shellCommand,
+  'attachments': instance.attachments.map((e) => e.toJson()).toList(),
+  'form': instance.$type,
+};

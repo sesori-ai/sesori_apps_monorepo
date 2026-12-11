@@ -23,15 +23,14 @@ _NotificationData _$NotificationDataFromJson(Map json) => _NotificationData(
   taskId: json['taskId'] as String?,
 );
 
-Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) =>
-    <String, dynamic>{
-      'category': _$NotificationCategoryEnumMap[instance.category]!,
-      'eventType': ?_$NotificationEventTypeEnumMap[instance.eventType],
-      'sessionId': ?instance.sessionId,
-      'projectId': ?instance.projectId,
-      'bridgeId': ?instance.bridgeId,
-      'taskId': ?instance.taskId,
-    };
+Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) => <String, dynamic>{
+  'category': _$NotificationCategoryEnumMap[instance.category]!,
+  'eventType': ?_$NotificationEventTypeEnumMap[instance.eventType],
+  'sessionId': ?instance.sessionId,
+  'projectId': ?instance.projectId,
+  'bridgeId': ?instance.bridgeId,
+  'taskId': ?instance.taskId,
+};
 
 const _$NotificationCategoryEnumMap = {
   NotificationCategory.aiInteraction: 'ai_interaction',
@@ -44,8 +43,7 @@ const _$NotificationCategoryEnumMap = {
 const _$NotificationEventTypeEnumMap = {
   NotificationEventType.questionAsked: 'question_asked',
   NotificationEventType.permissionAsked: 'permission_asked',
-  NotificationEventType.installationUpdateAvailable:
-      'installation_update_available',
+  NotificationEventType.installationUpdateAvailable: 'installation_update_available',
   NotificationEventType.agentTurnCompleted: 'agent_turn_completed',
   NotificationEventType.scheduledTaskRunFailed: 'scheduled_task_run_failed',
   NotificationEventType.inboxUrgent: 'inbox_urgent',

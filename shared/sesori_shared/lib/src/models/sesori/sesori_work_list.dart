@@ -59,6 +59,10 @@ sealed class SesoriWorkItemState with _$SesoriWorkItemState {
     /// UTC milliseconds.
     required int blockedAt,
     required SesoriWorkUnblock until,
+
+    /// Whether only Sesori can move the item on: it set no waits, or a wait
+    /// ended in a refusal, which keeps the block.
+    required bool waitsOnSesori,
   }) = SesoriWorkItemBlocked;
 
   const factory completed({
@@ -74,7 +78,7 @@ sealed class SesoriWorkItemState with _$SesoriWorkItemState {
 
 /// What ends a block.
 @Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)
-sealed class const SesoriWorkUnblock._() with _$SesoriWorkUnblock {
+sealed class SesoriWorkUnblock with _$SesoriWorkUnblock {
   /// Sesori lifts the block by hand.
   const factory sesoriDecides() = SesoriWorkUnblockSesoriDecides;
 
@@ -82,13 +86,6 @@ sealed class const SesoriWorkUnblock._() with _$SesoriWorkUnblock {
   const factory links({required List<SesoriWorkLink> links}) = SesoriWorkUnblockLinks;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriWorkUnblockFromJson(json);
-
-  /// Whether only Sesori can move the item on: nothing else ends the wait,
-  /// or a link ended in a refusal, which keeps the block.
-  bool get waitsOnSesori => switch (this) {
-    SesoriWorkUnblockSesoriDecides() => true,
-    SesoriWorkUnblockLinks(:final links) => links.any((link) => link.resolution?.outcome.keepsBlock ?? false),
-  };
 }
 
 /// One thing a blocked item waits on, with the title its target had when the
@@ -173,11 +170,7 @@ enum SesoriWorkLinkOutcome() {
   reached,
 
   /// An outcome from a newer bridge.
-  unknown;
-
-  /// A refusal resolves the link but keeps the block, so Sesori decides what
-  /// comes next.
-  bool get keepsBlock => this == rejected || this == cantDo;
+  unknown,
 }
 
 /// A work item a notice names, as it was named when the notice was written.

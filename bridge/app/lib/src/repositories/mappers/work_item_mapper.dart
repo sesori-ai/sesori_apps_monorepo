@@ -39,6 +39,7 @@ extension WorkItemMapper on WorkItem {
             links: [for (final link in links) link._toWire(memberNames: memberNames)],
           ),
         },
+        waitsOnSesori: block.waitsOnSesori,
       ),
       WorkItemCompleted(:final completion) => SesoriWorkItemState.completed(
         completedAt: completion.completedAt.millisecondsSinceEpoch,

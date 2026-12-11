@@ -9,41 +9,35 @@ part of 'sesori_state.dart';
 _SesoriState _$SesoriStateFromJson(Map json) => _SesoriState(
   profiles: (json['profiles'] as List<dynamic>)
       .map(
-        (e) =>
-            SesoriProfileSummary.fromJson(Map<String, dynamic>.from(e as Map)),
+        (e) => SesoriProfileSummary.fromJson(Map<String, dynamic>.from(e as Map)),
       )
       .toList(),
   eligibleHarnesses: (json['eligibleHarnesses'] as List<dynamic>)
       .map(
-        (e) =>
-            SesoriEligibleHarness.fromJson(Map<String, dynamic>.from(e as Map)),
+        (e) => SesoriEligibleHarness.fromJson(Map<String, dynamic>.from(e as Map)),
       )
       .toList(),
 );
 
-Map<String, dynamic> _$SesoriStateToJson(_SesoriState instance) =>
-    <String, dynamic>{
-      'profiles': instance.profiles.map((e) => e.toJson()).toList(),
-      'eligibleHarnesses': instance.eligibleHarnesses
-          .map((e) => e.toJson())
-          .toList(),
-    };
+Map<String, dynamic> _$SesoriStateToJson(_SesoriState instance) => <String, dynamic>{
+  'profiles': instance.profiles.map((e) => e.toJson()).toList(),
+  'eligibleHarnesses': instance.eligibleHarnesses.map((e) => e.toJson()).toList(),
+};
 
-_SesoriProfileSummary _$SesoriProfileSummaryFromJson(Map json) =>
-    _SesoriProfileSummary(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      pluginId: json['pluginId'] as String,
-      openCount: (json['openCount'] as num).toInt(),
-      agentCount: (json['agentCount'] as num).toInt(),
-      skillCount: (json['skillCount'] as num).toInt(),
-      hasCompletedAgentWork: json['hasCompletedAgentWork'] as bool? ?? false,
-      orchestrator: json['orchestrator'] == null
-          ? null
-          : SesoriOrchestratorSummary.fromJson(
-              Map<String, dynamic>.from(json['orchestrator'] as Map),
-            ),
-    );
+_SesoriProfileSummary _$SesoriProfileSummaryFromJson(Map json) => _SesoriProfileSummary(
+  id: json['id'] as String,
+  name: json['name'] as String,
+  pluginId: json['pluginId'] as String,
+  openCount: (json['openCount'] as num).toInt(),
+  agentCount: (json['agentCount'] as num).toInt(),
+  skillCount: (json['skillCount'] as num).toInt(),
+  hasCompletedAgentWork: json['hasCompletedAgentWork'] as bool? ?? false,
+  orchestrator: json['orchestrator'] == null
+      ? null
+      : SesoriOrchestratorSummary.fromJson(
+          Map<String, dynamic>.from(json['orchestrator'] as Map),
+        ),
+);
 
 Map<String, dynamic> _$SesoriProfileSummaryToJson(
   _SesoriProfileSummary instance,
@@ -58,11 +52,10 @@ Map<String, dynamic> _$SesoriProfileSummaryToJson(
   'orchestrator': ?instance.orchestrator?.toJson(),
 };
 
-_SesoriOrchestratorSummary _$SesoriOrchestratorSummaryFromJson(Map json) =>
-    _SesoriOrchestratorSummary(
-      projectId: json['projectId'] as String,
-      sessionId: json['sessionId'] as String,
-    );
+_SesoriOrchestratorSummary _$SesoriOrchestratorSummaryFromJson(Map json) => _SesoriOrchestratorSummary(
+  projectId: json['projectId'] as String,
+  sessionId: json['sessionId'] as String,
+);
 
 Map<String, dynamic> _$SesoriOrchestratorSummaryToJson(
   _SesoriOrchestratorSummary instance,
@@ -71,17 +64,16 @@ Map<String, dynamic> _$SesoriOrchestratorSummaryToJson(
   'sessionId': instance.sessionId,
 };
 
-_SesoriEligibleHarness _$SesoriEligibleHarnessFromJson(Map json) =>
-    _SesoriEligibleHarness(
-      pluginId: json['pluginId'] as String,
-      name: json['name'] as String,
-      available: json['available'] as bool,
-      unavailableReason: $enumDecodeNullable(
-        _$SesoriHarnessUnavailableReasonEnumMap,
-        json['unavailableReason'],
-        unknownValue: SesoriHarnessUnavailableReason.unknown,
-      ),
-    );
+_SesoriEligibleHarness _$SesoriEligibleHarnessFromJson(Map json) => _SesoriEligibleHarness(
+  pluginId: json['pluginId'] as String,
+  name: json['name'] as String,
+  available: json['available'] as bool,
+  unavailableReason: $enumDecodeNullable(
+    _$SesoriHarnessUnavailableReasonEnumMap,
+    json['unavailableReason'],
+    unknownValue: SesoriHarnessUnavailableReason.unknown,
+  ),
+);
 
 Map<String, dynamic> _$SesoriEligibleHarnessToJson(
   _SesoriEligibleHarness instance,
@@ -89,8 +81,7 @@ Map<String, dynamic> _$SesoriEligibleHarnessToJson(
   'pluginId': instance.pluginId,
   'name': instance.name,
   'available': instance.available,
-  'unavailableReason':
-      ?_$SesoriHarnessUnavailableReasonEnumMap[instance.unavailableReason],
+  'unavailableReason': ?_$SesoriHarnessUnavailableReasonEnumMap[instance.unavailableReason],
 };
 
 const _$SesoriHarnessUnavailableReasonEnumMap = {

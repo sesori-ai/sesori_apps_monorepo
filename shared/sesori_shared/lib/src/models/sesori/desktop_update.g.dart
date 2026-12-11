@@ -6,11 +6,10 @@ part of 'desktop_update.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_DesktopUpdateVersion _$DesktopUpdateVersionFromJson(Map json) =>
-    _DesktopUpdateVersion(
-      version: json['version'] as String,
-      internalBuildNumber: (json['internalBuildNumber'] as num?)?.toInt(),
-    );
+_DesktopUpdateVersion _$DesktopUpdateVersionFromJson(Map json) => _DesktopUpdateVersion(
+  version: json['version'] as String,
+  internalBuildNumber: (json['internalBuildNumber'] as num?)?.toInt(),
+);
 
 Map<String, dynamic> _$DesktopUpdateVersionToJson(
   _DesktopUpdateVersion instance,
@@ -26,13 +25,12 @@ Map<String, dynamic> _$DesktopUpdateOfferNoneToJson(
   DesktopUpdateOfferNone instance,
 ) => <String, dynamic>{'status': instance.$type};
 
-DesktopUpdateOfferReady _$DesktopUpdateOfferReadyFromJson(Map json) =>
-    DesktopUpdateOfferReady(
-      update: DesktopUpdateVersion.fromJson(
-        Map<String, dynamic>.from(json['update'] as Map),
-      ),
-      $type: json['status'] as String?,
-    );
+DesktopUpdateOfferReady _$DesktopUpdateOfferReadyFromJson(Map json) => DesktopUpdateOfferReady(
+  update: DesktopUpdateVersion.fromJson(
+    Map<String, dynamic>.from(json['update'] as Map),
+  ),
+  $type: json['status'] as String?,
+);
 
 Map<String, dynamic> _$DesktopUpdateOfferReadyToJson(
   DesktopUpdateOfferReady instance,
@@ -57,10 +55,9 @@ Map<String, dynamic> _$DesktopUpdateOfferRestartWhenIdleToJson(
   'status': instance.$type,
 };
 
-_RestartToUpdateRequest _$RestartToUpdateRequestFromJson(Map json) =>
-    _RestartToUpdateRequest(
-      timing: $enumDecode(_$DesktopRestartTimingEnumMap, json['timing']),
-    );
+_RestartToUpdateRequest _$RestartToUpdateRequestFromJson(Map json) => _RestartToUpdateRequest(
+  timing: $enumDecode(_$DesktopRestartTimingEnumMap, json['timing']),
+);
 
 Map<String, dynamic> _$RestartToUpdateRequestToJson(
   _RestartToUpdateRequest instance,

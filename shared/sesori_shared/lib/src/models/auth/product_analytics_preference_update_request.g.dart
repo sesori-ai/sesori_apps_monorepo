@@ -6,8 +6,7 @@ part of 'product_analytics_preference_update_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_ProductAnalyticsPreferenceUpdateRequest
-_$ProductAnalyticsPreferenceUpdateRequestFromJson(Map json) =>
+_ProductAnalyticsPreferenceUpdateRequest _$ProductAnalyticsPreferenceUpdateRequestFromJson(Map json) =>
     _ProductAnalyticsPreferenceUpdateRequest(
       preference: $enumDecode(
         _$ProductAnalyticsPreferenceUpdateValueEnumMap,
@@ -20,8 +19,7 @@ _$ProductAnalyticsPreferenceUpdateRequestFromJson(Map json) =>
 Map<String, dynamic> _$ProductAnalyticsPreferenceUpdateRequestToJson(
   _ProductAnalyticsPreferenceUpdateRequest instance,
 ) => <String, dynamic>{
-  'preference':
-      _$ProductAnalyticsPreferenceUpdateValueEnumMap[instance.preference]!,
+  'preference': _$ProductAnalyticsPreferenceUpdateValueEnumMap[instance.preference]!,
   'expectedRevision': instance.expectedRevision,
   'operationId': instance.operationId,
 };

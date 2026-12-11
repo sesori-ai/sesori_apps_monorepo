@@ -6,14 +6,13 @@ part of 'register_bridge_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_RegisterBridgeRequest _$RegisterBridgeRequestFromJson(Map json) =>
-    _RegisterBridgeRequest(
-      name: json['name'] as String,
-      platform: json['platform'] as String,
-      bridgeId: json['bridgeId'] as String?,
-      hostKey: json['hostKey'] as String?,
-      kind: $enumDecode(_$BridgeKindEnumMap, json['kind']),
-    );
+_RegisterBridgeRequest _$RegisterBridgeRequestFromJson(Map json) => _RegisterBridgeRequest(
+  name: json['name'] as String,
+  platform: json['platform'] as String,
+  bridgeId: json['bridgeId'] as String?,
+  hostKey: json['hostKey'] as String?,
+  kind: $enumDecode(_$BridgeKindEnumMap, json['kind']),
+);
 
 Map<String, dynamic> _$RegisterBridgeRequestToJson(
   _RegisterBridgeRequest instance,

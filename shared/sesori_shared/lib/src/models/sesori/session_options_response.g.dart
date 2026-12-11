@@ -6,22 +6,21 @@ part of 'session_options_response.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionOptionsResponse _$SessionOptionsResponseFromJson(Map json) =>
-    _SessionOptionsResponse(
-      agents: Agents.fromJson(Map<String, dynamic>.from(json['agents'] as Map)),
-      providers: ProviderListResponse.fromJson(
-        Map<String, dynamic>.from(json['providers'] as Map),
-      ),
-      commands: CommandListResponse.fromJson(
-        Map<String, dynamic>.from(json['commands'] as Map),
-      ),
-      lastUsedPromptDefaults: json['lastUsedPromptDefaults'] == null
-          ? null
-          : SessionPromptDefaults.fromJson(
-              Map<String, dynamic>.from(json['lastUsedPromptDefaults'] as Map),
-            ),
-      stale: json['stale'] as bool? ?? false,
-    );
+_SessionOptionsResponse _$SessionOptionsResponseFromJson(Map json) => _SessionOptionsResponse(
+  agents: Agents.fromJson(Map<String, dynamic>.from(json['agents'] as Map)),
+  providers: ProviderListResponse.fromJson(
+    Map<String, dynamic>.from(json['providers'] as Map),
+  ),
+  commands: CommandListResponse.fromJson(
+    Map<String, dynamic>.from(json['commands'] as Map),
+  ),
+  lastUsedPromptDefaults: json['lastUsedPromptDefaults'] == null
+      ? null
+      : SessionPromptDefaults.fromJson(
+          Map<String, dynamic>.from(json['lastUsedPromptDefaults'] as Map),
+        ),
+  stale: json['stale'] as bool? ?? false,
+);
 
 Map<String, dynamic> _$SessionOptionsResponseToJson(
   _SessionOptionsResponse instance,

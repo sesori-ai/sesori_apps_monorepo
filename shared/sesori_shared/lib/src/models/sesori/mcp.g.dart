@@ -6,27 +6,29 @@ part of 'mcp.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-McpHarnessScope _$McpHarnessScopeFromJson(Map json) =>
-    McpHarnessScope($type: json['type'] as String?);
+McpHarnessScope _$McpHarnessScopeFromJson(Map json) => McpHarnessScope($type: json['type'] as String?);
 
-Map<String, dynamic> _$McpHarnessScopeToJson(McpHarnessScope instance) =>
-    <String, dynamic>{'type': instance.$type};
+Map<String, dynamic> _$McpHarnessScopeToJson(McpHarnessScope instance) => <String, dynamic>{'type': instance.$type};
 
 McpProjectScope _$McpProjectScopeFromJson(Map json) => McpProjectScope(
   projectId: json['projectId'] as String,
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$McpProjectScopeToJson(McpProjectScope instance) =>
-    <String, dynamic>{'projectId': instance.projectId, 'type': instance.$type};
+Map<String, dynamic> _$McpProjectScopeToJson(McpProjectScope instance) => <String, dynamic>{
+  'projectId': instance.projectId,
+  'type': instance.$type,
+};
 
 McpSessionScope _$McpSessionScopeFromJson(Map json) => McpSessionScope(
   sessionId: json['sessionId'] as String,
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$McpSessionScopeToJson(McpSessionScope instance) =>
-    <String, dynamic>{'sessionId': instance.sessionId, 'type': instance.$type};
+Map<String, dynamic> _$McpSessionScopeToJson(McpSessionScope instance) => <String, dynamic>{
+  'sessionId': instance.sessionId,
+  'type': instance.$type,
+};
 
 McpServerTarget _$McpServerTargetFromJson(Map json) => McpServerTarget(
   scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
@@ -34,19 +36,17 @@ McpServerTarget _$McpServerTargetFromJson(Map json) => McpServerTarget(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$McpServerTargetToJson(McpServerTarget instance) =>
-    <String, dynamic>{
-      'scope': instance.scope.toJson(),
-      'serverKey': instance.serverKey,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$McpServerTargetToJson(McpServerTarget instance) => <String, dynamic>{
+  'scope': instance.scope.toJson(),
+  'serverKey': instance.serverKey,
+  'type': instance.$type,
+};
 
-McpConnectorOfferTarget _$McpConnectorOfferTargetFromJson(Map json) =>
-    McpConnectorOfferTarget(
-      scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
-      offerKey: json['offerKey'] as String,
-      $type: json['type'] as String?,
-    );
+McpConnectorOfferTarget _$McpConnectorOfferTargetFromJson(Map json) => McpConnectorOfferTarget(
+  scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
+  offerKey: json['offerKey'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$McpConnectorOfferTargetToJson(
   McpConnectorOfferTarget instance,
@@ -56,22 +56,20 @@ Map<String, dynamic> _$McpConnectorOfferTargetToJson(
   'type': instance.$type,
 };
 
-McpConnectionUnknown _$McpConnectionUnknownFromJson(Map json) =>
-    McpConnectionUnknown($type: json['type'] as String?);
+McpConnectionUnknown _$McpConnectionUnknownFromJson(Map json) => McpConnectionUnknown($type: json['type'] as String?);
 
 Map<String, dynamic> _$McpConnectionUnknownToJson(
   McpConnectionUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-McpConnectionStatus _$McpConnectionStatusFromJson(Map json) =>
-    McpConnectionStatus(
-      phase: $enumDecode(
-        _$McpConnectionPhaseEnumMap,
-        json['phase'],
-        unknownValue: McpConnectionPhase.unknown,
-      ),
-      $type: json['type'] as String?,
-    );
+McpConnectionStatus _$McpConnectionStatusFromJson(Map json) => McpConnectionStatus(
+  phase: $enumDecode(
+    _$McpConnectionPhaseEnumMap,
+    json['phase'],
+    unknownValue: McpConnectionPhase.unknown,
+  ),
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$McpConnectionStatusToJson(
   McpConnectionStatus instance,
@@ -89,29 +87,27 @@ const _$McpConnectionPhaseEnumMap = {
   McpConnectionPhase.disabled: 'disabled',
 };
 
-McpConnectionFailed _$McpConnectionFailedFromJson(Map json) =>
-    McpConnectionFailed(
-      message: json['message'] as String,
-      $type: json['type'] as String?,
-    );
+McpConnectionFailed _$McpConnectionFailedFromJson(Map json) => McpConnectionFailed(
+  message: json['message'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$McpConnectionFailedToJson(
   McpConnectionFailed instance,
 ) => <String, dynamic>{'message': instance.message, 'type': instance.$type};
 
-_McpConfigurationSource _$McpConfigurationSourceFromJson(Map json) =>
-    _McpConfigurationSource(
-      scope: $enumDecode(
-        _$McpConfigurationScopeEnumMap,
-        json['scope'],
-        unknownValue: McpConfigurationScope.unknown,
-      ),
-      mutability: $enumDecode(
-        _$McpConfigurationMutabilityEnumMap,
-        json['mutability'],
-        unknownValue: McpConfigurationMutability.unknown,
-      ),
-    );
+_McpConfigurationSource _$McpConfigurationSourceFromJson(Map json) => _McpConfigurationSource(
+  scope: $enumDecode(
+    _$McpConfigurationScopeEnumMap,
+    json['scope'],
+    unknownValue: McpConfigurationScope.unknown,
+  ),
+  mutability: $enumDecode(
+    _$McpConfigurationMutabilityEnumMap,
+    json['mutability'],
+    unknownValue: McpConfigurationMutability.unknown,
+  ),
+);
 
 Map<String, dynamic> _$McpConfigurationSourceToJson(
   _McpConfigurationSource instance,
@@ -144,20 +140,16 @@ Map<String, dynamic> _$McpToolToJson(_McpTool instance) => <String, dynamic>{
 };
 
 McpToolsAvailable _$McpToolsAvailableFromJson(Map json) => McpToolsAvailable(
-  tools: (json['tools'] as List<dynamic>)
-      .map((e) => McpTool.fromJson(Map<String, dynamic>.from(e as Map)))
-      .toList(),
+  tools: (json['tools'] as List<dynamic>).map((e) => McpTool.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$McpToolsAvailableToJson(McpToolsAvailable instance) =>
-    <String, dynamic>{
-      'tools': instance.tools.map((e) => e.toJson()).toList(),
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$McpToolsAvailableToJson(McpToolsAvailable instance) => <String, dynamic>{
+  'tools': instance.tools.map((e) => e.toJson()).toList(),
+  'type': instance.$type,
+};
 
-McpToolsUnavailable _$McpToolsUnavailableFromJson(Map json) =>
-    McpToolsUnavailable($type: json['type'] as String?);
+McpToolsUnavailable _$McpToolsUnavailableFromJson(Map json) => McpToolsUnavailable($type: json['type'] as String?);
 
 Map<String, dynamic> _$McpToolsUnavailableToJson(
   McpToolsUnavailable instance,
@@ -168,8 +160,10 @@ McpToolsFailed _$McpToolsFailedFromJson(Map json) => McpToolsFailed(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$McpToolsFailedToJson(McpToolsFailed instance) =>
-    <String, dynamic>{'message': instance.message, 'type': instance.$type};
+Map<String, dynamic> _$McpToolsFailedToJson(McpToolsFailed instance) => <String, dynamic>{
+  'message': instance.message,
+  'type': instance.$type,
+};
 
 McpAuthenticationCapabilityUnknown _$McpAuthenticationCapabilityUnknownFromJson(
   Map json,
@@ -179,8 +173,7 @@ Map<String, dynamic> _$McpAuthenticationCapabilityUnknownToJson(
   McpAuthenticationCapabilityUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-McpAuthenticationCapabilityAvailable
-_$McpAuthenticationCapabilityAvailableFromJson(Map json) =>
+McpAuthenticationCapabilityAvailable _$McpAuthenticationCapabilityAvailableFromJson(Map json) =>
     McpAuthenticationCapabilityAvailable(
       effectScope: $enumDecode(
         _$McpActionEffectScopeEnumMap,
@@ -204,8 +197,7 @@ const _$McpActionEffectScopeEnumMap = {
   McpActionEffectScope.session: 'session',
 };
 
-McpAuthenticationCapabilityUnavailable
-_$McpAuthenticationCapabilityUnavailableFromJson(Map json) =>
+McpAuthenticationCapabilityUnavailable _$McpAuthenticationCapabilityUnavailableFromJson(Map json) =>
     McpAuthenticationCapabilityUnavailable(
       reason: $enumDecode(
         _$McpAuthenticationCapabilityUnavailableReasonEnumMap,
@@ -218,8 +210,7 @@ _$McpAuthenticationCapabilityUnavailableFromJson(Map json) =>
 Map<String, dynamic> _$McpAuthenticationCapabilityUnavailableToJson(
   McpAuthenticationCapabilityUnavailable instance,
 ) => <String, dynamic>{
-  'reason':
-      _$McpAuthenticationCapabilityUnavailableReasonEnumMap[instance.reason]!,
+  'reason': _$McpAuthenticationCapabilityUnavailableReasonEnumMap[instance.reason]!,
   'type': instance.$type,
 };
 
@@ -227,23 +218,21 @@ const _$McpAuthenticationCapabilityUnavailableReasonEnumMap = {
   McpAuthenticationCapabilityUnavailableReason.unknown: 'unknown',
   McpAuthenticationCapabilityUnavailableReason.notSupported: 'notSupported',
   McpAuthenticationCapabilityUnavailableReason.notImplemented: 'notImplemented',
-  McpAuthenticationCapabilityUnavailableReason.nativeConfigurationRequired:
-      'nativeConfigurationRequired',
+  McpAuthenticationCapabilityUnavailableReason.nativeConfigurationRequired: 'nativeConfigurationRequired',
 };
 
-_McpServerActionCapability _$McpServerActionCapabilityFromJson(Map json) =>
-    _McpServerActionCapability(
-      action: $enumDecode(
-        _$McpServerActionEnumMap,
-        json['action'],
-        unknownValue: McpServerAction.unknown,
-      ),
-      effectScope: $enumDecode(
-        _$McpActionEffectScopeEnumMap,
-        json['effectScope'],
-        unknownValue: McpActionEffectScope.unknown,
-      ),
-    );
+_McpServerActionCapability _$McpServerActionCapabilityFromJson(Map json) => _McpServerActionCapability(
+  action: $enumDecode(
+    _$McpServerActionEnumMap,
+    json['action'],
+    unknownValue: McpServerAction.unknown,
+  ),
+  effectScope: $enumDecode(
+    _$McpActionEffectScopeEnumMap,
+    json['effectScope'],
+    unknownValue: McpActionEffectScope.unknown,
+  ),
+);
 
 Map<String, dynamic> _$McpServerActionCapabilityToJson(
   _McpServerActionCapability instance,
@@ -309,21 +298,20 @@ McpServerSnapshot _$McpServerSnapshotFromJson(Map json) => McpServerSnapshot(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$McpServerSnapshotToJson(McpServerSnapshot instance) =>
-    <String, dynamic>{
-      'target': instance.serverTarget.toJson(),
-      'name': instance.name,
-      'description': ?instance.description,
-      'endpointOrigin': ?instance.endpointOrigin,
-      'connection': instance.connection.toJson(),
-      'authorization': _$McpAuthorizationStateEnumMap[instance.authorization]!,
-      'authentication': instance.authentication.toJson(),
-      'credentialForgetting': instance.credentialForgetting.toJson(),
-      'configuration': ?instance.configuration?.toJson(),
-      'tools': instance.tools.toJson(),
-      'actions': instance.actions.map((e) => e.toJson()).toList(),
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$McpServerSnapshotToJson(McpServerSnapshot instance) => <String, dynamic>{
+  'target': instance.serverTarget.toJson(),
+  'name': instance.name,
+  'description': ?instance.description,
+  'endpointOrigin': ?instance.endpointOrigin,
+  'connection': instance.connection.toJson(),
+  'authorization': _$McpAuthorizationStateEnumMap[instance.authorization]!,
+  'authentication': instance.authentication.toJson(),
+  'credentialForgetting': instance.credentialForgetting.toJson(),
+  'configuration': ?instance.configuration?.toJson(),
+  'tools': instance.tools.toJson(),
+  'actions': instance.actions.map((e) => e.toJson()).toList(),
+  'type': instance.$type,
+};
 
 const _$McpAuthorizationStateEnumMap = {
   McpAuthorizationState.unknown: 'unknown',
@@ -332,31 +320,30 @@ const _$McpAuthorizationStateEnumMap = {
   McpAuthorizationState.authenticated: 'authenticated',
 };
 
-McpConnectorOfferSnapshot _$McpConnectorOfferSnapshotFromJson(Map json) =>
-    McpConnectorOfferSnapshot(
-      offerTarget: McpConnectorOfferTarget.fromJson(
-        Map<String, dynamic>.from(json['target'] as Map),
-      ),
-      name: json['name'] as String,
-      description: json['description'] as String?,
-      availability: $enumDecode(
-        _$McpConnectorOfferAvailabilityEnumMap,
-        json['availability'],
-        unknownValue: McpConnectorOfferAvailability.unknown,
-      ),
-      actions:
-          (json['actions'] as List<dynamic>?)
-              ?.map(
-                (e) => $enumDecode(
-                  _$McpConnectorActionEnumMap,
-                  e,
-                  unknownValue: McpConnectorAction.unknown,
-                ),
-              )
-              .toList() ??
-          const [],
-      $type: json['type'] as String?,
-    );
+McpConnectorOfferSnapshot _$McpConnectorOfferSnapshotFromJson(Map json) => McpConnectorOfferSnapshot(
+  offerTarget: McpConnectorOfferTarget.fromJson(
+    Map<String, dynamic>.from(json['target'] as Map),
+  ),
+  name: json['name'] as String,
+  description: json['description'] as String?,
+  availability: $enumDecode(
+    _$McpConnectorOfferAvailabilityEnumMap,
+    json['availability'],
+    unknownValue: McpConnectorOfferAvailability.unknown,
+  ),
+  actions:
+      (json['actions'] as List<dynamic>?)
+          ?.map(
+            (e) => $enumDecode(
+              _$McpConnectorActionEnumMap,
+              e,
+              unknownValue: McpConnectorAction.unknown,
+            ),
+          )
+          .toList() ??
+      const [],
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$McpConnectorOfferSnapshotToJson(
   McpConnectorOfferSnapshot instance,
@@ -364,11 +351,8 @@ Map<String, dynamic> _$McpConnectorOfferSnapshotToJson(
   'target': instance.offerTarget.toJson(),
   'name': instance.name,
   'description': ?instance.description,
-  'availability':
-      _$McpConnectorOfferAvailabilityEnumMap[instance.availability]!,
-  'actions': instance.actions
-      .map((e) => _$McpConnectorActionEnumMap[e]!)
-      .toList(),
+  'availability': _$McpConnectorOfferAvailabilityEnumMap[instance.availability]!,
+  'actions': instance.actions.map((e) => _$McpConnectorActionEnumMap[e]!).toList(),
   'type': instance.$type,
 };
 
@@ -384,14 +368,11 @@ const _$McpConnectorActionEnumMap = {
   McpConnectorAction.setup: 'setup',
 };
 
-McpCatalogUnknown _$McpCatalogUnknownFromJson(Map json) =>
-    McpCatalogUnknown($type: json['type'] as String?);
+McpCatalogUnknown _$McpCatalogUnknownFromJson(Map json) => McpCatalogUnknown($type: json['type'] as String?);
 
-Map<String, dynamic> _$McpCatalogUnknownToJson(McpCatalogUnknown instance) =>
-    <String, dynamic>{'type': instance.$type};
+Map<String, dynamic> _$McpCatalogUnknownToJson(McpCatalogUnknown instance) => <String, dynamic>{'type': instance.$type};
 
-McpCatalogAvailable _$McpCatalogAvailableFromJson(Map json) =>
-    McpCatalogAvailable($type: json['type'] as String?);
+McpCatalogAvailable _$McpCatalogAvailableFromJson(Map json) => McpCatalogAvailable($type: json['type'] as String?);
 
 Map<String, dynamic> _$McpCatalogAvailableToJson(
   McpCatalogAvailable instance,
@@ -404,40 +385,36 @@ Map<String, dynamic> _$McpCatalogNotSupportedToJson(
   McpCatalogNotSupported instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-McpCatalogUnavailable _$McpCatalogUnavailableFromJson(Map json) =>
-    McpCatalogUnavailable(
-      message: json['message'] as String,
-      $type: json['type'] as String?,
-    );
+McpCatalogUnavailable _$McpCatalogUnavailableFromJson(Map json) => McpCatalogUnavailable(
+  message: json['message'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$McpCatalogUnavailableToJson(
   McpCatalogUnavailable instance,
 ) => <String, dynamic>{'message': instance.message, 'type': instance.$type};
 
-McpInventoryUnknown _$McpInventoryUnknownFromJson(Map json) =>
-    McpInventoryUnknown($type: json['type'] as String?);
+McpInventoryUnknown _$McpInventoryUnknownFromJson(Map json) => McpInventoryUnknown($type: json['type'] as String?);
 
 Map<String, dynamic> _$McpInventoryUnknownToJson(
   McpInventoryUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-McpInventorySnapshot _$McpInventorySnapshotFromJson(Map json) =>
-    McpInventorySnapshot(
-      scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
-      entries: (json['entries'] as List<dynamic>)
-          .map(
-            (e) =>
-                McpInventoryEntry.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      servers: McpCatalogAvailability.fromJson(
-        Map<String, dynamic>.from(json['servers'] as Map),
-      ),
-      connectors: McpCatalogAvailability.fromJson(
-        Map<String, dynamic>.from(json['connectors'] as Map),
-      ),
-      $type: json['type'] as String?,
-    );
+McpInventorySnapshot _$McpInventorySnapshotFromJson(Map json) => McpInventorySnapshot(
+  scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
+  entries: (json['entries'] as List<dynamic>)
+      .map(
+        (e) => McpInventoryEntry.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+  servers: McpCatalogAvailability.fromJson(
+    Map<String, dynamic>.from(json['servers'] as Map),
+  ),
+  connectors: McpCatalogAvailability.fromJson(
+    Map<String, dynamic>.from(json['connectors'] as Map),
+  ),
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$McpInventorySnapshotToJson(
   McpInventorySnapshot instance,
@@ -449,17 +426,16 @@ Map<String, dynamic> _$McpInventorySnapshotToJson(
   'type': instance.$type,
 };
 
-McpInventoryUnavailable _$McpInventoryUnavailableFromJson(Map json) =>
-    McpInventoryUnavailable(
-      scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
-      reason: $enumDecode(
-        _$McpInventoryUnavailableReasonEnumMap,
-        json['reason'],
-        unknownValue: McpInventoryUnavailableReason.unknown,
-      ),
-      message: json['message'] as String,
-      $type: json['type'] as String?,
-    );
+McpInventoryUnavailable _$McpInventoryUnavailableFromJson(Map json) => McpInventoryUnavailable(
+  scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
+  reason: $enumDecode(
+    _$McpInventoryUnavailableReasonEnumMap,
+    json['reason'],
+    unknownValue: McpInventoryUnavailableReason.unknown,
+  ),
+  message: json['message'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$McpInventoryUnavailableToJson(
   McpInventoryUnavailable instance,
@@ -479,11 +455,10 @@ const _$McpInventoryUnavailableReasonEnumMap = {
   McpInventoryUnavailableReason.readFailed: 'readFailed',
 };
 
-_McpInventoryRequest _$McpInventoryRequestFromJson(Map json) =>
-    _McpInventoryRequest(
-      pluginId: json['pluginId'] as String,
-      scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
-    );
+_McpInventoryRequest _$McpInventoryRequestFromJson(Map json) => _McpInventoryRequest(
+  pluginId: json['pluginId'] as String,
+  scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
+);
 
 Map<String, dynamic> _$McpInventoryRequestToJson(
   _McpInventoryRequest instance,

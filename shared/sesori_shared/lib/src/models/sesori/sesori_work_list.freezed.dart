@@ -581,13 +581,16 @@ String toString() {
 @JsonSerializable()
 
 class SesoriWorkItemBlocked implements SesoriWorkItemState {
-  const SesoriWorkItemBlocked({required this.reason, required this.blockedAt, required this.until,  String? $type}): $type = $type ?? 'blocked';
+  const SesoriWorkItemBlocked({required this.reason, required this.blockedAt, required this.until, required this.waitsOnSesori,  String? $type}): $type = $type ?? 'blocked';
   factory SesoriWorkItemBlocked.fromJson(Map<String, dynamic> json) => _$SesoriWorkItemBlockedFromJson(json);
 
  final  String reason;
 /// UTC milliseconds.
  final  int blockedAt;
  final  SesoriWorkUnblock until;
+/// Whether only Sesori can move the item on: it set no waits, or a wait
+/// ended in a refusal, which keeps the block.
+ final  bool waitsOnSesori;
 
 @JsonKey(name: 'kind')
 final String $type;
@@ -601,18 +604,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriWorkItemBlocked&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.blockedAt, blockedAt) || other.blockedAt == blockedAt)&&(identical(other.until, until) || other.until == until));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriWorkItemBlocked&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.blockedAt, blockedAt) || other.blockedAt == blockedAt)&&(identical(other.until, until) || other.until == until)&&(identical(other.waitsOnSesori, waitsOnSesori) || other.waitsOnSesori == waitsOnSesori));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,reason,blockedAt,until);
+    return Object.hash(runtimeType,reason,blockedAt,until,waitsOnSesori);
 }
 
 @override
 String toString() {
-    return 'SesoriWorkItemState.blocked(reason: $reason, blockedAt: $blockedAt, until: $until)';
+    return 'SesoriWorkItemState.blocked(reason: $reason, blockedAt: $blockedAt, until: $until, waitsOnSesori: $waitsOnSesori)';
 }
 
 
@@ -722,8 +725,8 @@ String toString() {
 /// @nodoc
 @JsonSerializable()
 
-class SesoriWorkUnblockSesoriDecides extends SesoriWorkUnblock {
-  const SesoriWorkUnblockSesoriDecides({ String? $type}): $type = $type ?? 'sesoriDecides',super._();
+class SesoriWorkUnblockSesoriDecides implements SesoriWorkUnblock {
+  const SesoriWorkUnblockSesoriDecides({ String? $type}): $type = $type ?? 'sesoriDecides';
   factory SesoriWorkUnblockSesoriDecides.fromJson(Map<String, dynamic> json) => _$SesoriWorkUnblockSesoriDecidesFromJson(json);
 
 
@@ -761,8 +764,8 @@ String toString() {
 /// @nodoc
 @JsonSerializable()
 
-class SesoriWorkUnblockLinks extends SesoriWorkUnblock {
-  const SesoriWorkUnblockLinks({required  List<SesoriWorkLink> links,  String? $type}): _links = links,$type = $type ?? 'links',super._();
+class SesoriWorkUnblockLinks implements SesoriWorkUnblock {
+  const SesoriWorkUnblockLinks({required  List<SesoriWorkLink> links,  String? $type}): _links = links,$type = $type ?? 'links';
   factory SesoriWorkUnblockLinks.fromJson(Map<String, dynamic> json) => _$SesoriWorkUnblockLinksFromJson(json);
 
  final  List<SesoriWorkLink> _links;

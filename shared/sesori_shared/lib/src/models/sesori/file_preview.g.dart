@@ -6,22 +6,25 @@ part of 'file_preview.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_FilePreviewRequest _$FilePreviewRequestFromJson(Map json) =>
-    _FilePreviewRequest(
-      path: json['path'] as String,
-      acceptsPdf: json['acceptsPdf'] as bool? ?? false,
-    );
+_FilePreviewRequest _$FilePreviewRequestFromJson(Map json) => _FilePreviewRequest(
+  path: json['path'] as String,
+  acceptsPdf: json['acceptsPdf'] as bool? ?? false,
+);
 
-Map<String, dynamic> _$FilePreviewRequestToJson(_FilePreviewRequest instance) =>
-    <String, dynamic>{'path': instance.path, 'acceptsPdf': instance.acceptsPdf};
+Map<String, dynamic> _$FilePreviewRequestToJson(_FilePreviewRequest instance) => <String, dynamic>{
+  'path': instance.path,
+  'acceptsPdf': instance.acceptsPdf,
+};
 
 FilePreviewText _$FilePreviewTextFromJson(Map json) => FilePreviewText(
   content: json['content'] as String,
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FilePreviewTextToJson(FilePreviewText instance) =>
-    <String, dynamic>{'content': instance.content, 'type': instance.$type};
+Map<String, dynamic> _$FilePreviewTextToJson(FilePreviewText instance) => <String, dynamic>{
+  'content': instance.content,
+  'type': instance.$type,
+};
 
 FilePreviewImage _$FilePreviewImageFromJson(Map json) => FilePreviewImage(
   mime: json['mime'] as String,
@@ -30,30 +33,30 @@ FilePreviewImage _$FilePreviewImageFromJson(Map json) => FilePreviewImage(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FilePreviewImageToJson(FilePreviewImage instance) =>
-    <String, dynamic>{
-      'mime': instance.mime,
-      'base64': instance.base64,
-      'byteLength': instance.byteLength,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$FilePreviewImageToJson(FilePreviewImage instance) => <String, dynamic>{
+  'mime': instance.mime,
+  'base64': instance.base64,
+  'byteLength': instance.byteLength,
+  'type': instance.$type,
+};
 
 FilePreviewPdf _$FilePreviewPdfFromJson(Map json) => FilePreviewPdf(
   base64: json['base64'] as String,
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FilePreviewPdfToJson(FilePreviewPdf instance) =>
-    <String, dynamic>{'base64': instance.base64, 'type': instance.$type};
+Map<String, dynamic> _$FilePreviewPdfToJson(FilePreviewPdf instance) => <String, dynamic>{
+  'base64': instance.base64,
+  'type': instance.$type,
+};
 
-FilePreviewMissing _$FilePreviewMissingFromJson(Map json) =>
-    FilePreviewMissing($type: json['type'] as String?);
+FilePreviewMissing _$FilePreviewMissingFromJson(Map json) => FilePreviewMissing($type: json['type'] as String?);
 
-Map<String, dynamic> _$FilePreviewMissingToJson(FilePreviewMissing instance) =>
-    <String, dynamic>{'type': instance.$type};
+Map<String, dynamic> _$FilePreviewMissingToJson(FilePreviewMissing instance) => <String, dynamic>{
+  'type': instance.$type,
+};
 
-FilePreviewTooLarge _$FilePreviewTooLargeFromJson(Map json) =>
-    FilePreviewTooLarge($type: json['type'] as String?);
+FilePreviewTooLarge _$FilePreviewTooLargeFromJson(Map json) => FilePreviewTooLarge($type: json['type'] as String?);
 
 Map<String, dynamic> _$FilePreviewTooLargeToJson(
   FilePreviewTooLarge instance,
@@ -66,8 +69,6 @@ Map<String, dynamic> _$FilePreviewUnsupportedToJson(
   FilePreviewUnsupported instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-FilePreviewDenied _$FilePreviewDeniedFromJson(Map json) =>
-    FilePreviewDenied($type: json['type'] as String?);
+FilePreviewDenied _$FilePreviewDeniedFromJson(Map json) => FilePreviewDenied($type: json['type'] as String?);
 
-Map<String, dynamic> _$FilePreviewDeniedToJson(FilePreviewDenied instance) =>
-    <String, dynamic>{'type': instance.$type};
+Map<String, dynamic> _$FilePreviewDeniedToJson(FilePreviewDenied instance) => <String, dynamic>{'type': instance.$type};

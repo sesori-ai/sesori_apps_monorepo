@@ -286,7 +286,11 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
       children: [
         if (openItems.isNotEmpty) ...[
           SessionListHeading(heading: loc.sesoriWorkOpen(openItems.length), isFirst: true, action: null, accent: null),
-          for (final item in openItems) _OpenItemCard(item: item),
+          for (final item in openItems)
+            Padding(
+              padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
+              child: _OpenItemCard(item: item),
+            ),
         ],
         if (blockedItems.isNotEmpty) ...[
           SessionListHeading(
@@ -296,8 +300,11 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
             accent: null,
           ),
           for (final item in blockedItems)
-            if (item.state case SesoriWorkItemBlocked(:final reason, :final until))
-              _BlockedItemCard(id: item.id, name: item.name, reason: reason, until: until),
+            if (item.state case final SesoriWorkItemBlocked blocked)
+              Padding(
+                padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
+                child: _BlockedItemCard(id: item.id, name: item.name, blocked: blocked),
+              ),
         ],
         if (recurring.isNotEmpty) ...[
           SessionListHeading(
@@ -429,8 +436,7 @@ class const _OpenItemCard({required final SesoriWorkItem item}) extends Stateles
 class const _BlockedItemCard({
   required final String id,
   required final String name,
-  required final String reason,
-  required final SesoriWorkUnblock until,
+  required final SesoriWorkItemBlocked blocked,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -445,13 +451,14 @@ class const _BlockedItemCard({
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(name, style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary)),
-            Text(reason, style: secondary),
+            Text(blocked.reason, style: secondary),
             const SizedBox(height: PregoSpacing.sm),
             Text(loc.sesoriWorkWaitingOn, style: secondary),
-            if (until case SesoriWorkUnblockLinks(:final links))
+            if (blocked.until case SesoriWorkUnblockLinks(:final links))
               for (final link in links) _linkLine(context: context, link: link),
-            // A refused wait keeps the block until Sesori lifts it.
-            if (until.waitsOnSesori)
+            // Without waits, or after a refused one, the block lasts until
+            // Sesori lifts it.
+            if (blocked.waitsOnSesori)
               PregoIconTextLine(icon: TablerRegular.user_circle, text: loc.sesoriWorkSesoriDecides),
           ],
         ),

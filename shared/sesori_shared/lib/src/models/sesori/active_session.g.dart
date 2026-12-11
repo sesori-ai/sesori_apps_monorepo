@@ -10,11 +10,7 @@ _ActiveSession _$ActiveSessionFromJson(Map json) => _ActiveSession(
   id: json['id'] as String,
   mainAgentRunning: json['mainAgentRunning'] as bool? ?? false,
   awaitingInput: json['awaitingInput'] as bool? ?? false,
-  childSessionIds:
-      (json['childSessionIds'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList() ??
-      const [],
+  childSessionIds: (json['childSessionIds'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
   isRetrying: json['isRetrying'] as bool? ?? false,
   lastUserActivityAt: (json['lastUserActivityAt'] as num?)?.toInt(),
   updatedAt: (json['updatedAt'] as num?)?.toInt(),
@@ -34,20 +30,17 @@ _ActiveSession _$ActiveSessionFromJson(Map json) => _ActiveSession(
       const [],
 );
 
-Map<String, dynamic> _$ActiveSessionToJson(_ActiveSession instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'mainAgentRunning': instance.mainAgentRunning,
-      'awaitingInput': instance.awaitingInput,
-      'childSessionIds': instance.childSessionIds,
-      'isRetrying': instance.isRetrying,
-      'lastUserActivityAt': ?instance.lastUserActivityAt,
-      'updatedAt': ?instance.updatedAt,
-      'sending': ?instance.sending?.toJson(),
-      'backgroundCommands': instance.backgroundCommands
-          .map((e) => e.toJson())
-          .toList(),
-    };
+Map<String, dynamic> _$ActiveSessionToJson(_ActiveSession instance) => <String, dynamic>{
+  'id': instance.id,
+  'mainAgentRunning': instance.mainAgentRunning,
+  'awaitingInput': instance.awaitingInput,
+  'childSessionIds': instance.childSessionIds,
+  'isRetrying': instance.isRetrying,
+  'lastUserActivityAt': ?instance.lastUserActivityAt,
+  'updatedAt': ?instance.updatedAt,
+  'sending': ?instance.sending?.toJson(),
+  'backgroundCommands': instance.backgroundCommands.map((e) => e.toJson()).toList(),
+};
 
 _ActiveSessionBackgroundCommand _$ActiveSessionBackgroundCommandFromJson(
   Map json,

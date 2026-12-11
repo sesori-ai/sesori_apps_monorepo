@@ -20,14 +20,13 @@ _QuestionInfo _$QuestionInfoFromJson(Map json) => _QuestionInfo(
   custom: json['custom'] as bool? ?? true,
 );
 
-Map<String, dynamic> _$QuestionInfoToJson(_QuestionInfo instance) =>
-    <String, dynamic>{
-      'question': instance.question,
-      'header': instance.header,
-      'options': instance.options.map((e) => e.toJson()).toList(),
-      'multiple': instance.multiple,
-      'custom': instance.custom,
-    };
+Map<String, dynamic> _$QuestionInfoToJson(_QuestionInfo instance) => <String, dynamic>{
+  'question': instance.question,
+  'header': instance.header,
+  'options': instance.options.map((e) => e.toJson()).toList(),
+  'multiple': instance.multiple,
+  'custom': instance.custom,
+};
 
 _QuestionOption _$QuestionOptionFromJson(Map json) => _QuestionOption(
   label: json['label'] as String,
@@ -35,9 +34,8 @@ _QuestionOption _$QuestionOptionFromJson(Map json) => _QuestionOption(
   isDefault: json['isDefault'] as bool? ?? false,
 );
 
-Map<String, dynamic> _$QuestionOptionToJson(_QuestionOption instance) =>
-    <String, dynamic>{
-      'label': instance.label,
-      'description': instance.description,
-      'isDefault': instance.isDefault,
-    };
+Map<String, dynamic> _$QuestionOptionToJson(_QuestionOption instance) => <String, dynamic>{
+  'label': instance.label,
+  'description': instance.description,
+  'isDefault': instance.isDefault,
+};
