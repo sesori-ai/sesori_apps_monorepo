@@ -1,6 +1,8 @@
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../widgets/centred_safe_area.dart";
+
 /// A centred message on Sesori's home: what it waits for, and what the user
 /// can do meanwhile.
 class const SesoriStatusView({
@@ -15,7 +17,7 @@ class const SesoriStatusView({
     final prego = context.prego;
     final body = this.body;
     final leading = this.leading;
-    return SafeArea(
+    return CentredSafeArea(
       child: Center(
         // Tabs keep several of these mounted at once; none may take the
         // route's primary scroll controller.

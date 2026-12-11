@@ -978,6 +978,25 @@ void main() {
     expect(find.text("Start installation"), findsNothing);
   });
 
+  testWidgets("a setup hint's command shows as code, without Markdown backticks", (tester) async {
+    phone(tester: tester);
+    final grok = _plugin(
+      id: "grok",
+      runtime: PluginRuntimeState.blocked,
+      setup: PluginSetupState.runtimeMissing,
+    ).copyWith(actionHint: "Run `grok login` on this machine, then retry setup detection.");
+    publish(plugins: [grok]);
+    await tester.pumpWidget(app(detailId: "grok"));
+    await tester.pumpAndSettle();
+
+    final hint = find.byKey(const Key("harness_management_action_hint_grok"));
+    expect(
+      find.descendant(of: hint, matching: find.text("Run grok login on this machine, then retry setup detection.")),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: hint, matching: find.textContaining("`")), findsNothing);
+  });
+
   testWidgets("disabled missing runtime keeps a false switch and truthful failed-install status", (tester) async {
     phone(tester: tester);
     publish(

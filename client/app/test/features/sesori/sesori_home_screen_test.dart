@@ -9,7 +9,8 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show AppLocalizations, ConnectionBanner, HomeComputerButton, SesoriChatActions, SesoriTodoDetail, SesoriTodosView;
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart" show ConnectBridgeChecklist;
+import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart"
+    show ConnectBridgeChecklist, NeedHelpMenu;
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart" show PregoDesignSystem;
@@ -220,6 +221,29 @@ void main() {
       expect(find.text("settings-route"), findsOneWidget);
     });
   }
+
+  testWidgets("the outdated-bridge page and the offline page's help stay centred beside a one-sided safe area", (
+    tester,
+  ) async {
+    // A foldable's camera gives only the right side an inset.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app);
+    homeStates.add(const SesoriHomeState.bridgeUpdateRequired(bridgeVersion: "1.9.0", bridgeKind: BridgeKind.cli));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.getCenter(find.text("Update Sesori on this computer")).dx, 233);
+    expect(tester.getCenter(find.text("How to update")).dx, 233);
+
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.getCenter(find.byType(NeedHelpMenu)).dx, 233);
+  });
 
   testWidgets("a failed load's Try again reloads Sesori and a failed project list", (tester) async {
     when(home.refresh).thenAnswer((_) async {});
