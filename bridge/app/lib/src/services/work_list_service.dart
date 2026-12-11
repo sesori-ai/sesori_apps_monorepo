@@ -669,9 +669,18 @@ class WorkListService({
   Future<SesoriWorkList?> workOfAgent({required String agentId}) async {
     final member = await _agents.agentIncludingRetired(agentId: agentId);
     if (member == null) return null;
-    return SesoriWorkList(
-      items: [for (final item in _ordered(items: await _work.itemsOf(sessionId: member.sessionId))) item.toWire()],
-    );
+    final items = _ordered(items: await _work.itemsOf(sessionId: member.sessionId));
+    final memberNames = <String, String>{};
+    for (final item in items) {
+      for (final link in _links(item: item)) {
+        if (link case WorkLinkWorkItem(:final agentId) when !memberNames.containsKey(agentId)) {
+          if (await _agents.agentIncludingRetired(agentId: agentId) case SesoriAgent(:final name)) {
+            memberNames[agentId] = name;
+          }
+        }
+      }
+    }
+    return SesoriWorkList(items: [for (final item in items) item.toWire(memberNames: memberNames)]);
   }
 
   /// [_resolve] for the links that wait on [target], as [outcome].

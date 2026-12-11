@@ -144,11 +144,15 @@ class AgentDetailCubit({
             messages: messages,
             openItems: [
               for (final item in work)
-                if (item.completion == null) item,
+                if (item.state is SesoriWorkItemOpen) item,
+            ],
+            blockedItems: [
+              for (final item in work)
+                if (item.state is SesoriWorkItemBlocked) item,
             ],
             doneItems: [
               for (final item in work)
-                if (item.completion != null) item,
+                if (item.state is SesoriWorkItemCompleted) item,
             ],
             // Pull requests that cannot load, or that a newer watch change
             // already loaded, keep showing as they are.
