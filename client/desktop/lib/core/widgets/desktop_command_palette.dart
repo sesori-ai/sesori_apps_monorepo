@@ -40,6 +40,10 @@ class DesktopPageCommands() {
 
   List<DesktopCommand> get current => _commands?.call() ?? const [];
 
+  /// Who provides the current commands, so a pick made after that page left
+  /// can tell its commands are stale.
+  Object? get providedBy => _providedBy;
+
   void provide({required Object by, required List<DesktopCommand> Function() commands}) {
     _providedBy = by;
     _commands = commands;
