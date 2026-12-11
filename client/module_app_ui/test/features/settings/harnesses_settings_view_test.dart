@@ -26,6 +26,7 @@ const _ready = PluginManagementMetadata(
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.idle,
   installActivity: PluginInstallActivity.idle,
+  installProgress: null,
   idleTimeoutMins: 10,
   hasIdleTimeoutOverride: false,
   managementCapabilities: {

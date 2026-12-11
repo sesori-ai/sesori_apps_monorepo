@@ -34,6 +34,7 @@ const _managed = PluginManagementMetadata(
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.idle,
   installActivity: PluginInstallActivity.idle,
+  installProgress: null,
   idleTimeoutMins: 20,
   hasIdleTimeoutOverride: true,
   managementCapabilities: {
@@ -57,6 +58,7 @@ const _externalOpenCode = PluginManagementMetadata(
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.idle,
   installActivity: PluginInstallActivity.idle,
+  installProgress: null,
   idleTimeoutMins: 0,
   hasIdleTimeoutOverride: false,
   managementCapabilities: {PluginManagementCapability.setupRefresh},
@@ -76,6 +78,7 @@ const _authenticationRequired = PluginManagementMetadata(
   runtimeState: PluginRuntimeState.blocked,
   workState: PluginManagementWorkState.idle,
   installActivity: PluginInstallActivity.idle,
+  installProgress: null,
   authenticationState: PluginAuthenticationState.idle,
   idleTimeoutMins: 0,
   hasIdleTimeoutOverride: false,

@@ -3635,7 +3635,8 @@ const installCapableManagementCapabilities = <PluginControlCapability>{
 /// subscribe its collector before issuing the install command.
 Future<void> installSettled({required List<PluginInstallProgressUpdate> progress}) async {
   while (!progress.any(
-    (update) => update.progress.phase == PluginInstallPhase.completed || update.progress.phase == PluginInstallPhase.failed,
+    (update) =>
+        update.progress.phase == PluginInstallPhase.completed || update.progress.phase == PluginInstallPhase.failed,
   )) {
     await Future<void>.delayed(Duration.zero);
   }

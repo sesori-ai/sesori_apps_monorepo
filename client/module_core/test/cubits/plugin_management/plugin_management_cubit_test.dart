@@ -1543,6 +1543,7 @@ PluginLifecycleConflict _conflict(List<PluginLifecycleConflictReason> reasons) {
       runtimeState: PluginRuntimeState.dormant,
       workState: PluginManagementWorkState.idle,
       installActivity: PluginInstallActivity.idle,
+      installProgress: null,
       idleTimeoutMins: 10,
       hasIdleTimeoutOverride: false,
       managementCapabilities: {
