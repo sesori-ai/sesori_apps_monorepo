@@ -285,3 +285,16 @@ acting on them.
 After the feature steps, one step reconciles `docs/regression/` and one runs the recorded coverage and moves this plan
 to `.plan/completed/`. Coverage level: L2 (bridge and client tests) for every step, plus a headless iOS simulator check
 of the Agents screen for any step that changes it, and of the computer menu for step 4.
+
+### Coverage results (step 6, 2026-12-11, origin/main at ad13f0363d)
+
+- L2 bridge: `bridge/app` full `dart test`: 4341 passed, 3 skipped, 0 failed.
+- L2 client, full `flutter test` of every client package the series touched: module_core 3009, module_prego 518,
+  module_app_ui 1841, app 726, desktop 443; all passed.
+- Headless iOS simulator (`sesori-dev-3`, `xcrun simctl boot`, iOS 27.1), fixture data only, through a throwaway
+  integration test that pumps the real views over mocked cubits (not committed). Both checks passed:
+  - Agents screen: the retired agent Support shows under Retired with "Codex · retired". When the list reloads
+    without Docs, as after a move, Docs is gone and SEO, Billing and Support remain.
+  - Computer menu: opening it calls `refreshWaitingCounts`. Badges 3 (build-box) and 12 (work-laptop) show with
+    "n waiting" labels, and the current studio-mac and the offline old-tower show none.
+- Nothing failed, so the plan moved to `.plan/completed/`.
