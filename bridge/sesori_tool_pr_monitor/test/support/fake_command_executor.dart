@@ -6,6 +6,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 class FakeCommandInvocation({
   required final String executable,
   required final List<String> arguments,
+  required final String? workingDirectory,
   required final Duration? timeout,
 }) {
   /// The value passed with `-f`/`-F` for [field], or null when absent.
@@ -42,7 +43,14 @@ class FakeCommandExecutor() implements CommandExecutor {
     required Map<String, String>? environment,
     required Duration? timeout,
   }) async {
-    invocations.add(FakeCommandInvocation(executable: executable, arguments: arguments, timeout: timeout));
+    invocations.add(
+      FakeCommandInvocation(
+        executable: executable,
+        arguments: arguments,
+        workingDirectory: workingDirectory,
+        timeout: timeout,
+      ),
+    );
     if (_responses.isEmpty) throw StateError("No response queued for $executable ${arguments.take(2).join(" ")}");
     final response = _responses.removeFirst();
     if (response is CommandResult) return response;

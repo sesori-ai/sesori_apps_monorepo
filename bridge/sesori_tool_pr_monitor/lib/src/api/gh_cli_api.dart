@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart" show asStringKeyedMap, jsonDec
 
 import "../models/gh_cli_exception.dart";
 import "../models/pull_request_target.dart";
+import "models/gh_branch_pull_request_dto.dart";
 import "models/gh_graphql_response_dto.dart";
 import "models/gh_pull_request_dto.dart";
 import "models/gh_rest_pull_request_dto.dart";
@@ -19,7 +20,10 @@ class GhCliApi({required final CommandExecutor _commandExecutor}) {
 
   // gh documents exit code 4 as "authentication required".
   static const int _authRequiredExitCode = 4;
-  static final RegExp _notFoundPattern = RegExp("could not resolve to|not found|404", caseSensitive: false);
+  static final RegExp _notFoundPattern = RegExp(
+    "could not resolve to|not found|404|no pull requests found",
+    caseSensitive: false,
+  );
   static final RegExp _unresolvedHostPattern = RegExp("could not resolve host", caseSensitive: false);
   static final RegExp _httpStatusPattern = RegExp(r"\bHTTP\s+(\d{3})\b", caseSensitive: false);
 
@@ -134,6 +138,25 @@ class GhCliApi({required final CommandExecutor _commandExecutor}) {
       ],
     );
     return _decode<GhRestPullRequestDto>(() => GhRestPullRequestDto.fromJson(jsonDecodeMap(stdout)));
+  }
+
+  /// The pull request whose head is [branch], as `gh` finds it from the
+  /// repository checked out at [workingDirectory], or null when the branch
+  /// has none.
+  Future<GhBranchPullRequestDto?> pullRequestForBranch({
+    required String branch,
+    required String workingDirectory,
+  }) async {
+    final String stdout;
+    try {
+      stdout = await _runIn(
+        arguments: ["pr", "view", branch, "--json", "state,headRefOid"],
+        workingDirectory: workingDirectory,
+      );
+    } on GhCliNotFoundException {
+      return null;
+    }
+    return _decode<GhBranchPullRequestDto>(() => GhBranchPullRequestDto.fromJson(jsonDecodeMap(stdout)));
   }
 
   /// Creates [name] in the repository. GitHub refuses a label that already
@@ -320,13 +343,15 @@ class GhCliApi({required final CommandExecutor _commandExecutor}) {
     }
   }
 
-  Future<String> _run({required List<String> arguments}) async {
+  Future<String> _run({required List<String> arguments}) => _runIn(arguments: arguments, workingDirectory: null);
+
+  Future<String> _runIn({required List<String> arguments, required String? workingDirectory}) async {
     final CommandResult result;
     try {
       result = await _commandExecutor.run(
         executable: "gh",
         arguments: arguments,
-        workingDirectory: null,
+        workingDirectory: workingDirectory,
         environment: null,
         timeout: commandTimeout,
       );

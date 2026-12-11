@@ -123,6 +123,35 @@ void main() {
     });
   });
 
+  group("pullRequestForBranch", () {
+    test("views the branch's PR in the checkout", () async {
+      executor.enqueueStdout(stdout: '{"headRefOid":"abc123","state":"MERGED"}\n');
+
+      final pullRequest = await api.pullRequestForBranch(branch: "feature/x", workingDirectory: "/tmp/worktree");
+
+      expect(pullRequest?.state, GhPullRequestStateDto.merged);
+      expect(pullRequest?.headRefOid, "abc123");
+      final invocation = executor.invocations.single;
+      expect(invocation.arguments, ["pr", "view", "feature/x", "--json", "state,headRefOid"]);
+      expect(invocation.workingDirectory, "/tmp/worktree");
+    });
+
+    test("is null when the branch has no PR", () async {
+      executor.enqueueFailure(exitCode: 1, stderr: 'no pull requests found for branch "feature/x"');
+
+      expect(await api.pullRequestForBranch(branch: "feature/x", workingDirectory: "/tmp/worktree"), isNull);
+    });
+
+    test("throws other failures", () async {
+      executor.enqueueFailure(exitCode: 1, stderr: "gh: Server Error (HTTP 502)");
+
+      await expectLater(
+        api.pullRequestForBranch(branch: "feature/x", workingDirectory: "/tmp/worktree"),
+        throwsA(isA<GhCliCommandFailedException>()),
+      );
+    });
+  });
+
   group("failures", () {
     test("a missing gh binary is unavailable and keeps the original error", () async {
       const original = ProcessException("gh", ["api"], "No such file or directory", 2);
