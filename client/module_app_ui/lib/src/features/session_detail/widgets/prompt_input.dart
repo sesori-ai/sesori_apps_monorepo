@@ -210,7 +210,10 @@ class const PromptInput({
   /// Kept at the trailing edge of the strip above the input in every state,
   /// while a staged command or the voice controls take [composerHeader]'s place.
   required final Widget? composerTrailing,
-  required final List<CommandInfo> availableCommands,
+
+  /// The commands the slash picker lists; null where the composer offers no
+  /// picker, as in Sesori's chat.
+  required final List<CommandInfo>? availableCommands,
   required final CommandInfo? stagedCommand,
   required final ValueChanged<CommandInfo> onCommandSelected,
   required final VoidCallback onCommandCleared,
@@ -2214,6 +2217,7 @@ class _PromptInputState() extends State<PromptInput> {
           extraSideWidth: _optionsOpen && _voicePresentation == _VoicePresentation.idle
               ? ComposerOptionsAccordion.openWidth(
                       showAttachImage: _offersAttachImage,
+                      showCommands: widget.availableCommands != null,
                       showSideQuestion: widget.sideQuestion != null,
                       pointer: _pointerShell,
                     ) -
@@ -2363,6 +2367,7 @@ class _PromptInputState() extends State<PromptInput> {
   Widget _buildPointerCaptionHint(BuildContext context, {required Widget hint}) {
     final optionsWidth = ComposerOptionsAccordion.openWidth(
       showAttachImage: _offersAttachImage,
+      showCommands: widget.availableCommands != null,
       showSideQuestion: widget.sideQuestion != null,
       pointer: _pointerShell,
     );
@@ -2991,6 +2996,7 @@ class _PromptInputState() extends State<PromptInput> {
   }
 
   Widget _buildOptionsAccordion() {
+    final commands = widget.availableCommands;
     final attachKind = ComposerPresentationScope.of(context).attachKind;
     final attachSources = _attachSources(attachKind: attachKind);
     return PregoPickerPopover(
@@ -3012,10 +3018,12 @@ class _PromptInputState() extends State<PromptInput> {
             context.loc.sessionDetailAttachPhotosOrFiles,
           ComposerAttachKind.photosAndFiles => context.loc.sessionDetailAttachImage,
         },
-        onSlashCommandsTap: () {
-          _typingPinnedByPicker = _layout == ComposerSurfaceLayout.typing;
-          toggle();
-        },
+        onSlashCommandsTap: commands == null
+            ? null
+            : () {
+                _typingPinnedByPicker = _layout == ComposerSurfaceLayout.typing;
+                toggle();
+              },
         attachSources: attachSources,
         onAttach: (source) => unawaited(_handleAttach(source: source)),
         sideQuestion: widget.sideQuestion,
@@ -3024,7 +3032,8 @@ class _PromptInputState() extends State<PromptInput> {
         },
       ),
       contentBuilder: (context, close) => CommandPicker(
-        commands: widget.availableCommands,
+        // Only the slash action opens the picker, and it shows only with commands.
+        commands: commands ?? const [],
         onCommandSelected: (command) {
           close();
           // App shortcuts can change the session under the open picker.

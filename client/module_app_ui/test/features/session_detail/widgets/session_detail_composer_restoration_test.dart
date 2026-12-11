@@ -201,6 +201,24 @@ void main() {
     expect(editable.focusNode.hasFocus, isTrue);
     expect(editable.controller.selection, const TextSelection.collapsed(offset: 22));
   });
+
+  testWidgets("Sesori's chat offers no slash commands, while an ordinary session does", (tester) async {
+    await pumpComposer(tester, wrap: (child) => child);
+    expect(find.byIcon(TablerRegular.slash), findsOneWidget);
+
+    await pumpComposer(
+      tester,
+      wrap: (child) => SesoriChatActions(
+        openAnsweredPages: ({required pageIds}) {},
+        openTodo: ({required todoId}) {},
+        openSettledTodos: ({required todoIds}) {},
+        undoSkillShare: ({required skillId}) async => SkillShareUndo.undone,
+        composerTakesKeyboard: false,
+        child: child,
+      ),
+    );
+    expect(find.byIcon(TablerRegular.slash), findsNothing);
+  });
 }
 
 class _NoOpImageClipboard() implements ImageClipboard {

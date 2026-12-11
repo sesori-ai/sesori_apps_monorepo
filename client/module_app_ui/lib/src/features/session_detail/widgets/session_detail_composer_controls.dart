@@ -164,8 +164,13 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
               childStatuses: state.childStatuses,
             ),
           ),
-    // An edit resends text and attachments only.
-    availableCommands: state.composerMode is SessionComposerEditing ? const [] : state.availableCommands,
+    availableCommands: switch (state.composerMode) {
+      // Sesori's chat takes requests in words, so it offers no slash commands.
+      _ when SesoriChatActions.maybeOf(context) != null => null,
+      // An edit resends text and attachments only.
+      SessionComposerEditing() => const [],
+      SessionComposerNormal() || SessionComposerSideQuestion() => state.availableCommands,
+    },
     stagedCommand: state.stagedCommand,
     composerMode: state.composerMode,
     sideQuestion: _sideQuestion(context: context, state: state),
@@ -254,7 +259,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
     statusChips,
     required Widget? Function({required PregoComposerSurfaceStyle surfaceStyle, required bool pointer}) wakeUpChip,
     required Widget? composerTrailing,
-    required List<CommandInfo> availableCommands,
+    required List<CommandInfo>? availableCommands,
     required CommandInfo? stagedCommand,
     required SessionComposerMode composerMode,
     required ComposerSideQuestion? sideQuestion,
