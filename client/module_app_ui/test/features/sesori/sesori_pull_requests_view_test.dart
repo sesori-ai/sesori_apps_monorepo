@@ -70,6 +70,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
   activity: const SesoriAgentActivity.idle(),
   messages: const [],
   openItems: const [],
+  blockedItems: const [],
   doneItems: const [],
   pullRequests: pullRequests,
   recurring: const [],

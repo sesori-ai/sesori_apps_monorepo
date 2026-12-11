@@ -30,6 +30,9 @@ sealed class AgentDetailState with _$AgentDetailState {
     /// Its open work items, oldest first.
     required List<SesoriWorkItem> openItems,
 
+    /// Its items that wait on something, oldest first.
+    required List<SesoriWorkItem> blockedItems,
+
     /// Its recently completed items, newest first.
     required List<SesoriWorkItem> doneItems,
 

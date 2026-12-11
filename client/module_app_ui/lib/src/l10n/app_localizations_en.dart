@@ -4410,6 +4410,69 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriWorkBlocked(int count) {
+    return 'Blocked · $count';
+  }
+
+  @override
+  String get sesoriWorkWaitingOn => 'Waiting on';
+
+  @override
+  String sesoriWorkLinkPullRequest(String number) {
+    return 'PR #$number';
+  }
+
+  @override
+  String sesoriWorkLinkItem(String item, String agent) {
+    return '“$item” ($agent)';
+  }
+
+  @override
+  String sesoriWorkLinkItemUnowned(String item) {
+    return '“$item”';
+  }
+
+  @override
+  String sesoriWorkLinkTodo(String title) {
+    return 'To-do “$title”';
+  }
+
+  @override
+  String sesoriWorkLinkQuestion(String title) {
+    return 'Question “$title”';
+  }
+
+  @override
+  String sesoriWorkLinkTime(String when) {
+    return 'Until $when';
+  }
+
+  @override
+  String get sesoriWorkLinkUnknown => 'Something a newer app shows';
+
+  @override
+  String sesoriWorkLinkRejected(String link) {
+    return '$link · rejected';
+  }
+
+  @override
+  String sesoriWorkLinkCantDo(String link) {
+    return '$link · can\'t do';
+  }
+
+  @override
+  String get sesoriWorkSesoriDecides => 'Sesori decides';
+
+  @override
+  String get sesoriWorkLineDone => 'Done';
+
+  @override
+  String get sesoriWorkLineNotDone => 'Not done';
+
+  @override
+  String get sesoriWorkLineWaiting => 'Waiting';
+
+  @override
   String sesoriDutyChecksEvery(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,

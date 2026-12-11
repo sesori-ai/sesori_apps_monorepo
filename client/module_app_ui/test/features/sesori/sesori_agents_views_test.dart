@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
@@ -72,7 +74,7 @@ final _daily = _duty(
 );
 final _uptime = _duty(id: "uptime", cadence: const SesoriDutyCadence.script(everyMinutes: 15), label: "Website");
 
-SesoriWorkItem _item({required String id, required SesoriWorkCompletion? completion}) => SesoriWorkItem(
+SesoriWorkItem _item({required String id, required SesoriWorkItemState state}) => SesoriWorkItem(
   id: id,
   name: "Item $id",
   summary: null,
@@ -83,8 +85,27 @@ SesoriWorkItem _item({required String id, required SesoriWorkCompletion? complet
   ],
   createdAt: 0,
   updatedAt: 0,
-  completion: completion,
+  state: state,
 );
+
+SesoriWorkItem _blocked({required String id, required SesoriWorkUnblock until, required bool waitsOnSesori}) =>
+    SesoriWorkItem(
+      id: id,
+      name: "Item $id",
+      summary: null,
+      details: null,
+      subtasks: const [],
+      createdAt: 0,
+      updatedAt: 0,
+      state: SesoriWorkItemState.blocked(
+        reason: "Reason $id",
+        blockedAt: 0,
+        until: until,
+        waitsOnSesori: waitsOnSesori,
+      ),
+    );
+
+const _answered = SesoriWorkLinkResolution(outcome: SesoriWorkLinkOutcome.answered, resolvedAt: 1, detail: null);
 
 SesoriSkill _skill({required String id, required SesoriSkillAudience audience}) => SesoriSkill(
   id: id,
@@ -115,8 +136,27 @@ final _page = AgentDetailState.loaded(
       sentAt: null,
     ),
   ],
-  openItems: [_item(id: "open", completion: null)],
-  doneItems: [_item(id: "done", completion: const SesoriWorkCompletion(completedAt: 3, note: null))],
+  openItems: [_item(id: "open", state: const SesoriWorkItemState.open())],
+  blockedItems: [
+    _blocked(
+      id: "launch",
+      until: const SesoriWorkUnblock.links(
+        links: [
+          SesoriWorkLink.pullRequest(repo: "octo/site", number: 2015, resolution: null),
+          SesoriWorkLink.workItem(
+            agentId: "orchestrator",
+            agentName: "Sesori",
+            itemId: "review",
+            itemName: "Review the draft",
+            resolution: null,
+          ),
+          SesoriWorkLink.questionPage(pageId: "p1", title: "Pricing tiers", resolution: _answered),
+        ],
+      ),
+      waitsOnSesori: false,
+    ),
+  ],
+  doneItems: [_item(id: "done", state: const SesoriWorkItemState.completed(completedAt: 3, note: null))],
   pullRequests: const [],
   recurring: [_daily, _uptime],
   skills: SesoriAgentSkills(
@@ -317,6 +357,14 @@ void main() {
 
     expect(find.byKey(const Key("sesori-agent-work-open")), findsOneWidget);
     expect(find.text("Fix the sitemap"), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester
+          .getSemantics(find.ancestor(of: find.text("Fix the sitemap"), matching: find.byType(PregoIconTextLine)))
+          .label,
+      "Not done\nFix the sitemap",
+    );
+    semantics.dispose();
     expect(
       find.ancestor(of: find.text("Fix the sitemap"), matching: find.byType(PregoReadableSelectionArea)),
       findsOneWidget,
@@ -328,9 +376,162 @@ void main() {
     expect(find.textContaining("Checks every 15 min"), findsOneWidget);
     expect(find.byKey(const Key("sesori-agent-done-done")).hitTestable(), findsNothing);
 
+    await tester.ensureVisible(find.text("Show"));
+    await tester.pumpAndSettle();
     await tester.tap(find.text("Show"));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-agent-done-done")), findsOneWidget);
+  });
+
+  testWidgets("an agent's Work tab lists blocked work after open work, with what each item waits on", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Blocked · 1"), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text("Blocked · 1")).dy,
+      greaterThan(tester.getTopLeft(find.byKey(const Key("sesori-agent-work-open"))).dy),
+    );
+    expect(tester.getTopLeft(find.text("Blocked · 1")).dy, lessThan(tester.getTopLeft(find.text("Recurring")).dy));
+    final card = find.byKey(const Key("sesori-agent-blocked-launch"));
+    expect(find.descendant(of: card, matching: find.text("Item launch")), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text("Reason launch")), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text("Waiting on")), findsOneWidget);
+
+    Finder line({required String text}) => find.descendant(
+      of: card,
+      matching: find.ancestor(of: find.text(text), matching: find.byType(PregoIconTextLine)),
+    );
+    void expectLine({required String text, required IconData icon}) => expect(
+      find.descendant(
+        of: line(text: text),
+        matching: find.byIcon(icon),
+      ),
+      findsOneWidget,
+      reason: text,
+    );
+    expectLine(text: "PR #2015", icon: TablerRegular.circle);
+    expectLine(text: "“Review the draft” (Sesori)", icon: TablerRegular.circle);
+    // An answered page is checked.
+    expectLine(text: "Question “Pricing tiers”", icon: TablerRegular.circle_check);
+    // A screen reader hears whether each wait ended, not just its name.
+    final semantics = tester.ensureSemantics();
+    expect(tester.getSemantics(line(text: "PR #2015")).label, "Waiting\nPR #2015");
+    expect(tester.getSemantics(line(text: "Question “Pricing tiers”")).label, "Done\nQuestion “Pricing tiers”");
+    semantics.dispose();
+    expect(find.descendant(of: card, matching: find.text("Sesori decides")), findsNothing);
+    expect(
+      find.ancestor(of: find.text("Reason launch"), matching: find.byType(PregoReadableSelectionArea)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("an item that blocks while the user touches the Work tab keeps its place until they let go", (
+    tester,
+  ) async {
+    final cubit = _MockAgentDetailCubit();
+    final states = StreamController<AgentDetailState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: _page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+    final opened = find.byKey(const Key("sesori-agent-work-open"));
+    final top = tester.getTopLeft(opened).dy;
+
+    final finger = await tester.startGesture(tester.getCenter(opened));
+    if (_page case final AgentDetailLoaded page) {
+      final blocked = _blocked(id: "open", until: const SesoriWorkUnblock.sesoriDecides(), waitsOnSesori: true);
+      states.add(page.copyWith(openItems: const [], blockedItems: [...page.blockedItems, blocked]));
+    }
+    await tester.pump();
+    await tester.pump();
+    final held = find.byKey(const Key("sesori-agent-blocked-open"));
+    expect(held, findsOneWidget, reason: "the card shows its new state in place");
+    expect(tester.getTopLeft(held).dy, top);
+    expect(find.text("Blocked · 1"), findsOneWidget);
+
+    await finger.up();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text("Blocked · 2"), findsOneWidget);
+    expect(tester.getTopLeft(held).dy, greaterThan(tester.getTopLeft(find.text("Blocked · 2")).dy));
+  });
+
+  testWidgets("a blocked item names each kind of wait, and a refusal or no waits leave it to Sesori", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    const cantDo = SesoriWorkLinkResolution(outcome: SesoriWorkLinkOutcome.cantDo, resolvedAt: 1, detail: "No access");
+    when(() => cubit.state).thenReturn(
+      (_page as AgentDetailLoaded).copyWith(
+        openItems: const [],
+        recurring: const [],
+        doneItems: const [],
+        blockedItems: [
+          _blocked(
+            id: "setup",
+            until: SesoriWorkUnblock.links(
+              links: [
+                const SesoriWorkLink.todo(todoId: "t1", title: "Set up the account", resolution: cantDo),
+                const SesoriWorkLink.questionPage(
+                  pageId: "p2",
+                  title: "Launch copy",
+                  resolution: SesoriWorkLinkResolution(
+                    outcome: SesoriWorkLinkOutcome.rejected,
+                    resolvedAt: 1,
+                    detail: null,
+                  ),
+                ),
+                SesoriWorkLink.time(at: DateTime(2026, 1, 1, 9).millisecondsSinceEpoch, resolution: null),
+                const SesoriWorkLink.workItem(
+                  agentId: "gone",
+                  agentName: null,
+                  itemId: "x",
+                  itemName: "Old task",
+                  resolution: null,
+                ),
+                const SesoriWorkLink.unknown(),
+              ],
+            ),
+            waitsOnSesori: true,
+          ),
+          _blocked(id: "pick", until: const SesoriWorkUnblock.sesoriDecides(), waitsOnSesori: true),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    final setup = find.byKey(const Key("sesori-agent-blocked-setup"));
+    expect(find.descendant(of: setup, matching: find.text("To-do “Set up the account” · can't do")), findsOneWidget);
+    expect(find.descendant(of: setup, matching: find.text("Question “Launch copy” · rejected")), findsOneWidget);
+    expect(find.descendant(of: setup, matching: find.textContaining("Until ")), findsOneWidget);
+    expect(find.descendant(of: setup, matching: find.text("“Old task”")), findsOneWidget);
+    expect(find.descendant(of: setup, matching: find.text("Something a newer app shows")), findsOneWidget);
+    expect(find.descendant(of: setup, matching: find.byIcon(TablerRegular.circle_x)), findsNWidgets(2));
+    expect(find.descendant(of: setup, matching: find.text("Sesori decides")), findsOneWidget);
+
+    final pick = find.byKey(const Key("sesori-agent-blocked-pick"));
+    expect(find.descendant(of: pick, matching: find.text("Sesori decides")), findsOneWidget);
+    expect(find.text("Blocked · 2"), findsOneWidget);
   });
 
   testWidgets("an agent's Skills tab shows its instructions, its own skills, then shared ones", (tester) async {

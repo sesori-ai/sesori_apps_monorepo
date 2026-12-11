@@ -57,7 +57,12 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Messages: the exchange oldest first, each led by the speaker ("Sesori" or the agent, written literally even with
   Markdown characters), Markdown rendered with links and images inert, selectable. An undelivered message says "Not
   delivered yet". An empty exchange says so. The "Ask Sesori about <name>" button sits below.
-- Work: open items (name, summary, "N of M done" and their sub-tasks, selectable), a Recurring section for the duties
+- Work: open items (name, summary, "N of M done" and their sub-tasks, selectable), then "Blocked · N": each blocked
+  item's name, reason and, under "Waiting on", one line per wait: "PR #n", "“item” (agent)" (just "“item”" when the
+  bridge no longer knows the agent), "To-do “…”", "Question “…”", "Until <when>", or "Something a newer app shows" for a
+  kind this app doesn't know. An ended wait is checked; a rejected page or a To-do the user can't do reads
+  "· rejected" / "· can't do" with a cross, and the card then ends with "Sesori decides", as does a block with no
+  waits. The card's text is selectable like an open item's, and it opens nothing. Then a Recurring section for the duties
   the agent owns, its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. A
   recurring row shows its cadence, then "off" when disabled or "next <when>" for an enabled scheduled duty. A script
   duty reads "Checks every N min". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
@@ -111,8 +116,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Not included | Not included | Not included | Not included |
-| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, Ask Sesori unless restarting, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test`, `sesori_collapsible_markdown_test` (instructions and skill collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`. Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
-| L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a watched PR and skills, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; Ask Sesori lands "About <name>: " after an existing draft and returns to Chat; open a PR row's card and Open on GitHub. On macOS: the agent page in the panel's Agents tab, Ask Sesori focusing the composer, and a chat talk fold opening the page. |
+| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, Ask Sesori unless restarting, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits), `sesori_collapsible_markdown_test` (instructions and skill collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item
+blocked on a To-do the user can't do, a watched PR and skills, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; Ask Sesori lands "About <name>: " after an existing draft and returns to Chat; open a PR row's card and Open on GitHub. On macOS: the agent page in the panel's Agents tab, Ask Sesori focusing the composer, and a chat talk fold opening the page. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; Ask Sesori while Sesori restarts; a duty in a far time zone and across a daylight saving change; a chosen category or project that disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
 
@@ -130,6 +136,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - An agent stays "idle" while its session runs, or a paused agent shows its activity instead of the pause.
 - Agents or an agent page needs a manual refresh after a turn ends.
 - Ask Sesori sends a message, replaces the existing draft, or leaves the user on the agent page or Agents list.
+- A blocked item shows under Open or Done, an ended wait is not checked, or a refused wait does not end in "Sesori
+  decides".
 - Script checks appear as dated fires or as an agent's next fire; a past fire, or a disabled duty's fire, is listed.
 - A cadence omits the zone when the fire lands at another local time, or names it when it does not.
 - Skills are out of order (instructions, own, everyone), or a failed refresh blanks a shown page.

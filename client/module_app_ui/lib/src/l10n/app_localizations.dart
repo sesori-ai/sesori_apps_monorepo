@@ -7528,6 +7528,96 @@ abstract class AppLocalizations {
   /// **'{done} of {total} done'**
   String sesoriWorkSubtasksDone(int done, int total);
 
+  /// Heading over an agent's work items that wait on something.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked · {count}'**
+  String sesoriWorkBlocked(int count);
+
+  /// Label over what a blocked work item waits on.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting on'**
+  String get sesoriWorkWaitingOn;
+
+  /// A blocked work item waits on a pull request.
+  ///
+  /// In en, this message translates to:
+  /// **'PR #{number}'**
+  String sesoriWorkLinkPullRequest(String number);
+
+  /// A blocked work item waits on another work item, of the named agent or of Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'“{item}” ({agent})'**
+  String sesoriWorkLinkItem(String item, String agent);
+
+  /// A blocked work item waits on another work item whose owner is no longer known.
+  ///
+  /// In en, this message translates to:
+  /// **'“{item}”'**
+  String sesoriWorkLinkItemUnowned(String item);
+
+  /// A blocked work item waits on one of the user's To-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'To-do “{title}”'**
+  String sesoriWorkLinkTodo(String title);
+
+  /// A blocked work item waits on the user's answers to a question page.
+  ///
+  /// In en, this message translates to:
+  /// **'Question “{title}”'**
+  String sesoriWorkLinkQuestion(String title);
+
+  /// A blocked work item waits until a time.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String sesoriWorkLinkTime(String when);
+
+  /// A blocked work item waits on a kind of thing this app version doesn't know.
+  ///
+  /// In en, this message translates to:
+  /// **'Something a newer app shows'**
+  String get sesoriWorkLinkUnknown;
+
+  /// What a blocked work item waited on was rejected by the user, so the item still waits.
+  ///
+  /// In en, this message translates to:
+  /// **'{link} · rejected'**
+  String sesoriWorkLinkRejected(String link);
+
+  /// The user said they can't do the To-do a blocked work item waited on, so the item still waits.
+  ///
+  /// In en, this message translates to:
+  /// **'{link} · can\'t do'**
+  String sesoriWorkLinkCantDo(String link);
+
+  /// A blocked work item waits until Sesori lifts the block.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori decides'**
+  String get sesoriWorkSesoriDecides;
+
+  /// Spoken by a screen reader before a work item's step or wait that has ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sesoriWorkLineDone;
+
+  /// Spoken by a screen reader before a work item's step that is still to do.
+  ///
+  /// In en, this message translates to:
+  /// **'Not done'**
+  String get sesoriWorkLineNotDone;
+
+  /// Spoken by a screen reader before something a blocked work item still waits on.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get sesoriWorkLineWaiting;
+
   /// Cadence of a duty that runs a script and wakes its agent only when the script says so.
   ///
   /// In en, this message translates to:

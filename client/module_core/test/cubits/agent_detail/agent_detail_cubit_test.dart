@@ -19,7 +19,7 @@ const _message = SesoriAgentMessage(
   sentAt: 2,
 );
 
-SesoriWorkItem _item({required String id, required SesoriWorkCompletion? completion}) => SesoriWorkItem(
+SesoriWorkItem _item({required String id, required SesoriWorkItemState state}) => SesoriWorkItem(
   id: id,
   name: id,
   summary: null,
@@ -27,11 +27,20 @@ SesoriWorkItem _item({required String id, required SesoriWorkCompletion? complet
   subtasks: const [],
   createdAt: 1,
   updatedAt: 1,
-  completion: completion,
+  state: state,
 );
 
-final _open = _item(id: "open", completion: null);
-final _done = _item(id: "done", completion: const SesoriWorkCompletion(completedAt: 5, note: null));
+final _open = _item(id: "open", state: const SesoriWorkItemState.open());
+final _blocked = _item(
+  id: "blocked",
+  state: const SesoriWorkItemState.blocked(
+    reason: "Waiting for the pick",
+    blockedAt: 3,
+    until: SesoriWorkUnblock.sesoriDecides(),
+    waitsOnSesori: true,
+  ),
+);
+final _done = _item(id: "done", state: const SesoriWorkItemState.completed(completedAt: 5, note: null));
 final _seoDuty = calendarDuty(id: "monday", owner: "seo", nextDueAt: 10, label: null);
 
 const _seoWatch = SessionPullRequestWatch(
@@ -116,7 +125,8 @@ void main() {
     when(
       () => agentsRepository.loadMessages(agentId: "seo"),
     ).thenAnswer((_) async => ApiResponse.success(const [_message]));
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_open, _done]));
+    when(() => agentsRepository.loadWork(agentId: "seo"))
+        .thenAnswer((_) async => ApiResponse.success([_open, _blocked, _done]));
     when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
     when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
       (_) async => ApiResponse.success(
@@ -140,7 +150,7 @@ void main() {
     await sseEventTracker.onDispose();
   });
 
-  test("loads the agent's talk, work split into open and done, its duties and skills", () async {
+  test("loads the agent's talk, work split into open, blocked and done, its duties and skills", () async {
     final cubit = createCubit();
     expect(cubit.state, const AgentDetailState.loading());
     await pumpEventQueue();
@@ -152,6 +162,7 @@ void main() {
         activity: const SesoriAgentActivity.idle(),
         messages: const [_message],
         openItems: [_open],
+        blockedItems: [_blocked],
         doneItems: [_done],
         pullRequests: const [_seoPullRequest],
         recurring: [_seoDuty],

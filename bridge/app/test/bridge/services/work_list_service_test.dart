@@ -259,7 +259,7 @@ void main() {
       startsWith("- Audit pricing (id: ${item.id})"),
     );
     final completed = (await workOf(agentId: seo.id)).single;
-    expect(completed.completion?.note, "Two typos fixed.");
+    expect(completed.state, isA<SesoriWorkItemCompleted>().having((state) => state.note, "note", "Two typos fixed."));
     expect(completed.updatedAt, greaterThan(completed.createdAt));
 
     expect(
@@ -666,8 +666,14 @@ void main() {
         await succeeded(tool: "get_work_item", sessionId: "seo", arguments: {"item_id": itemId}),
         contains("Blocked since 2026-12-08T09:00:"),
       );
-      // The app sees a blocked item as open until the wire has the state.
-      expect((await workOf(agentId: seo.id)).single.completion, isNull);
+      // The app sees the block and that Sesori decides.
+      expect(
+        (await workOf(agentId: seo.id)).single.state,
+        isA<SesoriWorkItemBlocked>()
+            .having((state) => state.reason, "reason", "Waiting for the user's pick")
+            .having((state) => state.until, "until", const SesoriWorkUnblock.sesoriDecides())
+            .having((state) => state.waitsOnSesori, "waitsOnSesori", isTrue),
+      );
 
       await succeeded(
         tool: "unblock_work_item",
@@ -704,6 +710,30 @@ void main() {
       await succeeded(tool: "complete_work_item", sessionId: "orchestrator-a", arguments: {"item_id": reviewId});
       expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isFalse);
       expect(notices.sent, isEmpty);
+      // The app sees each wait with its member's name, the ended one resolved.
+      final wire = (await workOf(agentId: seo.id)).firstWhere((item) => item.id == itemId);
+      expect(
+        wire.state,
+        isA<SesoriWorkItemBlocked>()
+            .having((state) => state.waitsOnSesori, "waitsOnSesori", isFalse)
+            .having(
+              (state) => state.until,
+              "until",
+              isA<SesoriWorkUnblockLinks>().having((until) => until.links, "links", [
+                isA<SesoriWorkLinkWorkItem>()
+                    .having((link) => link.agentName, "agentName", "Sesori")
+                    .having((link) => link.itemName, "itemName", "Review the draft")
+                    .having((link) => link.resolution?.outcome, "outcome", SesoriWorkLinkOutcome.completed),
+                SesoriWorkLink.workItem(
+                  agentId: seo.id,
+                  agentName: "SEO",
+                  itemId: imagesId,
+                  itemName: "Make the images",
+                  resolution: null,
+                ),
+              ]),
+            ),
+      );
 
       await succeeded(tool: "delete_work_item", sessionId: "seo", arguments: {"item_id": imagesId});
       expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
@@ -905,6 +935,11 @@ void main() {
 
       final blocked = await stored(sessionId: "seo", itemId: itemId);
       expect(blocked.state, isA<WorkItemBlocked>().having((state) => state.block.waitsOnSesori, "waitsOnSesori", true));
+      // The app shows the refused wait as Sesori's call too.
+      expect(
+        (await workOf(agentId: seo.id)).single.state,
+        isA<SesoriWorkItemBlocked>().having((state) => state.waitsOnSesori, "waitsOnSesori", isTrue),
+      );
       expect(
         notices.sent.single.notice.summary,
         "Sesori changed SEO's work list:\n- “Set up analytics” stays blocked: "
