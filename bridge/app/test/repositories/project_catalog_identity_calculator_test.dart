@@ -78,8 +78,12 @@ void main() {
         expect(linked.isScratchRoot(path: root), isTrue, reason: root);
         expect(linked.isWithinScratch(path: root), isTrue, reason: root);
         expect(linked.isWithinScratch(path: "$root/2026-12-11-b7vIXq/src"), isTrue, reason: root);
-        expect(linked.isScratchSessionDirectory(path: "$root/2026-12-11-b7vIXq"), isTrue, reason: root);
       }
+    });
+
+    test("deletes session folders only under the configured spelling", () {
+      expect(linked.isScratchSessionDirectory(path: "/tmp/home/.sesori/scratch/2026-12-11-b7vIXq"), isTrue);
+      expect(linked.isScratchSessionDirectory(path: "/private/tmp/home/.sesori/scratch/2026-12-11-b7vIXq"), isFalse);
     });
 
     test("does not count the real path's parents or siblings as scratch", () {

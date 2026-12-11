@@ -71,9 +71,13 @@ class ProjectCatalogIdentityCalculator({
   ///
   /// A `..` segment is refused rather than resolved, because a path that has
   /// to climb back up never came from the bridge's own folder creation.
+  ///
+  /// Only the configured spelling counts: this check guards deleting a
+  /// session folder, and the remaining-session guard compares paths as text,
+  /// so a real-path spelling could miss a fork that still uses the folder.
   bool isScratchSessionDirectory({required String path}) {
     if (_pathContext.split(path).contains("..")) return false;
-    return isScratchRoot(path: _pathContext.dirname(_normalize(path: path)));
+    return _pathContext.equals(scratchRoot, _pathContext.dirname(_normalize(path: path)));
   }
 
   List<String> get _scratchRootSpellings => [scratchRoot, _normalize(path: _scratchRootRealPath)];
