@@ -106,6 +106,10 @@ class SesoriAgentRepository._({
   /// Whether [sessionId] is the session of a retired agent.
   Future<bool> isRetiredSession({required String sessionId}) => _dao.isRetiredSession(sessionId: sessionId);
 
+  /// Whether [sessionId] is the session of a paused agent.
+  Future<bool> isPausedSession({required String sessionId}) async =>
+      (await agentForSession(sessionId: sessionId))?.pause != null;
+
   /// Takes the agent [agentId] off the roster now, for good. An opening
   /// notice it still waited for is never sent.
   Future<void> retire({required String agentId}) =>
@@ -121,13 +125,21 @@ class SesoriAgentRepository._({
     return members.where((member) => member.role == SesoriAgentRole.orchestrator).firstOrNull;
   }
 
-  /// Pauses the agent [agentId], or with a null [pause] resumes it.
-  Future<void> setPause({required String agentId, required SesoriAgentPause? pause}) async {
+  /// Pauses the agent [agentId] unless it is paused already, or with a null
+  /// [pause] resumes it. Answers the pause that holds now.
+  Future<SesoriAgentPause?> setPause({required String agentId, required SesoriAgentPause? pause}) async {
     await _dao.updatePause(
       id: agentId,
       pausedAt: pause?.pausedAt.millisecondsSinceEpoch,
       pauseReason: pause?.reason,
+      pausedBy: switch (pause?.pausedBy) {
+        SesoriAgentPauser.user => SesoriAgentPauserKind.user,
+        SesoriAgentPauser.sesori => SesoriAgentPauserKind.sesori,
+        SesoriAgentPauser.self => SesoriAgentPauserKind.self,
+        null => null,
+      },
     );
+    return (await agentById(agentId: agentId))?.pause;
   }
 
   /// The opening notice the agent [agentId] still waits for; null once it was
@@ -244,6 +256,7 @@ class SesoriAgentRepository._({
         pluginId: pluginId,
         pausedAt: null,
         pauseReason: null,
+        pausedBy: null,
         createdAt: agent.createdAt.millisecondsSinceEpoch,
         pendingOpeningNotice: openingNotice,
         retiredAt: null,
@@ -260,11 +273,16 @@ class SesoriAgentRepository._({
     label: row.label,
     sessionId: row.sessionId,
     pluginId: row.pluginId,
-    // The table holds both or neither.
-    pause: switch ((row.pausedAt, row.pauseReason)) {
-      (final int pausedAt, final String reason) => SesoriAgentPause(
+    // The table holds all three or none.
+    pause: switch ((row.pausedAt, row.pauseReason, row.pausedBy)) {
+      (final int pausedAt, final String reason, final SesoriAgentPauserKind pausedBy) => SesoriAgentPause(
         pausedAt: DateTime.fromMillisecondsSinceEpoch(pausedAt, isUtc: true),
         reason: reason,
+        pausedBy: switch (pausedBy) {
+          SesoriAgentPauserKind.user => SesoriAgentPauser.user,
+          SesoriAgentPauserKind.sesori => SesoriAgentPauser.sesori,
+          SesoriAgentPauserKind.self => SesoriAgentPauser.self,
+        },
       ),
       _ => null,
     },

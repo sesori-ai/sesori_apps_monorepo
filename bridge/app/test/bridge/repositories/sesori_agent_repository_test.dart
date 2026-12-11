@@ -107,11 +107,39 @@ void main() {
     expect(await agents.agentForSession(sessionId: "s3"), isNull);
 
     await db.customStatement(
-      "UPDATE sesori_agents SET paused_at = ?, pause_reason = ? WHERE id = ?",
-      [now.millisecondsSinceEpoch, "Waiting on CI", added.id],
+      "UPDATE sesori_agents SET paused_at = ?, pause_reason = ?, paused_by = ? WHERE id = ?",
+      [now.millisecondsSinceEpoch, "Waiting on CI", "sesori", added.id],
     );
     final paused = await agents.agentForSession(sessionId: "s2");
-    expect((paused?.pause?.pausedAt, paused?.pause?.reason), (stored, "Waiting on CI"));
+    expect(
+      (paused?.pause?.pausedAt, paused?.pause?.reason, paused?.pause?.pausedBy),
+      (stored, "Waiting on CI", SesoriAgentPauser.sesori),
+    );
+  });
+
+  test("a pause never replaces another, and answers the one that holds", () async {
+    final added = await agents.addAgent(
+      profileId: workId,
+      role: SesoriAgentRole.agent,
+      name: "Reviewer",
+      label: null,
+      sessionId: "s2",
+      pluginId: "codex",
+    );
+    final first = SesoriAgentPause(pausedAt: stored, reason: "Paused from the app", pausedBy: SesoriAgentPauser.user);
+
+    final held = isA<SesoriAgentPause>()
+        .having((pause) => pause.reason, "reason", "Paused from the app")
+        .having((pause) => pause.pausedBy, "pausedBy", SesoriAgentPauser.user);
+    expect(await agents.setPause(agentId: added.id, pause: first), held);
+    expect(
+      await agents.setPause(
+        agentId: added.id,
+        pause: SesoriAgentPause(pausedAt: stored, reason: "Later", pausedBy: SesoriAgentPauser.sesori),
+      ),
+      held,
+    );
+    expect(await agents.setPause(agentId: added.id, pause: null), isNull);
   });
 
   test("a profile has at most one orchestrator, and each session at most one member", () async {

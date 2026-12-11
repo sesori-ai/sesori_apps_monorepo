@@ -136,6 +136,12 @@ class const SessionNoticeService({
   }) async {
     final session = await _promptableSession(sessionId: sessionId);
     if (session == null) return const _Skipped();
+    // A paused agent starts no turn, so a notice such as a pull request
+    // update waits for its resume.
+    // ponytail: rechecks once a minute and is lost on a bridge restart, like every wait here.
+    if (await _agents.isPausedSession(sessionId: sessionId)) {
+      return const _Waiting(atMost: _pausedRecheck);
+    }
     final ready = switch (await _sessions.getSessionQuietness(sessionId: sessionId)) {
       SessionQuietness.quiet || SessionQuietness.unknown => true,
       SessionQuietness.working =>
@@ -189,7 +195,8 @@ class const SessionNoticeService({
     return const _Sent();
   }
 
-  /// [sessionId]'s stored session, or null when it is deleted or archived.
+  static const _pausedRecheck = Duration(minutes: 1);
+
   /// The session [sessionId], or null when it is deleted, archived or the
   /// session of a retired agent, which no notice may start a turn in.
   Future<Session?> _promptableSession({required String sessionId}) async {

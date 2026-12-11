@@ -40,6 +40,14 @@ class const SesoriMessageRefusedException({required final SesoriMessageRefusal r
   String toString() => "SesoriMessageRefusedException: ${reason.name}";
 }
 
+/// [SesoriMessageService.messageAgent] refused a message to [agent], which
+/// [pause] holds.
+class const SesoriAgentPausedException({required final SesoriAgent agent, required final SesoriAgentPause pause})
+    implements Exception {
+  @override
+  String toString() => "SesoriAgentPausedException: ${agent.id} paused by ${pause.pausedBy.name}";
+}
+
 /// The outbox between each profile's orchestrator and its agents: the
 /// `messages` tool group and `GET /agents/:id/messages`.
 ///
@@ -61,7 +69,8 @@ class SesoriMessageService({
   /// Sends [text] from the calling orchestrator to its agent [agentId], and
   /// hands over [workItem] when given: it lands on the agent's list first, so
   /// the work cannot be lost, and the message closes by naming it. Returns
-  /// the agent, whose pause says whether the message waits, and the item.
+  /// the agent and the item. A paused agent takes no message: that refuses
+  /// with [SesoriAgentPausedException] before anything is stored.
   ///
   /// The text, closing line included, is checked before anything is stored,
   /// and an invalid draft refuses with [WorkListRefusedException], so a
@@ -81,6 +90,7 @@ class SesoriMessageService({
     if (agent == null || agent.profileId != orchestrator.profileId || agent.role != SesoriAgentRole.agent) {
       throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.unknownAgent);
     }
+    if (agent.pause case final pause?) throw SesoriAgentPausedException(agent: agent, pause: pause);
     if (workItem == null) {
       await _store(
         agent: agent,

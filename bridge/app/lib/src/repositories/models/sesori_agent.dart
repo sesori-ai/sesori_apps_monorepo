@@ -13,8 +13,24 @@ enum SesoriOpeningNotice() {
   takenOver,
 }
 
-/// Why and since when an agent is paused.
-final class const SesoriAgentPause({required final DateTime pausedAt, required final String reason});
+/// Who paused an agent.
+enum SesoriAgentPauser() {
+  /// The user, from the app.
+  user,
+
+  /// Its orchestrator, through `pause_agent`.
+  sesori,
+
+  /// The agent itself, through `pause_self`.
+  self,
+}
+
+/// Why, since when and by whom an agent is paused.
+final class const SesoriAgentPause({
+  required final DateTime pausedAt,
+  required final String reason,
+  required final SesoriAgentPauser pausedBy,
+});
 
 /// A profile's orchestrator or one of its agents, each with exactly one
 /// session.

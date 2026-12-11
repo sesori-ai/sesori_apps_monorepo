@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 45;
+  int get schemaVersion => 46;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -545,6 +545,12 @@ class AppDatabase(super.e) extends _$AppDatabase {
           if (!strayDirectories.contains(normalizeProjectDirectory(directory: row.read<String>("path")))) continue;
           await customStatement("DELETE FROM projects_table WHERE project_id = ?", [row.read<String>("project_id")]);
         }
+      },
+      from45To46: (m, schema) async {
+        // Only pause_self could pause an agent before this version, so every
+        // paused agent paused itself.
+        await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.pausedBy);
+        await customStatement("UPDATE sesori_agents SET paused_by = 'self' WHERE paused_at IS NOT NULL");
       },
     ),
     beforeOpen: (details) async {

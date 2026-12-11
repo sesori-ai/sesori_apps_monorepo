@@ -416,7 +416,11 @@ void main() {
   test("a paused agent's list still changes, and it hears every change at once when resumed", () async {
     await agents.setPause(
       agentId: seo.id,
-      pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 8, 9), reason: "Blocked on review"),
+      pause: SesoriAgentPause(
+        pausedAt: DateTime.utc(2026, 12, 8, 9),
+        reason: "Blocked on review",
+        pausedBy: SesoriAgentPauser.self,
+      ),
     );
 
     expect(
@@ -838,7 +842,11 @@ void main() {
       );
       await agents.setPause(
         agentId: seo.id,
-        pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 8, 9), reason: "Blocked on review"),
+        pause: SesoriAgentPause(
+          pausedAt: DateTime.utc(2026, 12, 8, 9),
+          reason: "Blocked on review",
+          pausedBy: SesoriAgentPauser.self,
+        ),
       );
       await sesoriAdds(name: "Audit pricing");
       now = DateTime.utc(2026, 12, 9, 9);

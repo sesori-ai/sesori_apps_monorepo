@@ -360,7 +360,8 @@ $SesoriAgentPauseSummaryCopyWith<$Res>? get pause {
 mixin _$SesoriAgentPauseSummary {
 
 /// UTC milliseconds.
- int get pausedAt; String get reason;
+ int get pausedAt; String get reason;/// Who paused it.
+@JsonKey(unknownEnumValue: SesoriAgentPausedBy.unknown) SesoriAgentPausedBy get pausedBy;
 /// Create a copy of SesoriAgentPauseSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -374,20 +375,20 @@ $SesoriAgentPauseSummaryCopyWith<SesoriAgentPauseSummary> get copyWith => _$Seso
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentPauseSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentPauseSummary&&(identical(other.pausedAt, _this.pausedAt) || other.pausedAt == _this.pausedAt)&&(identical(other.reason, _this.reason) || other.reason == _this.reason));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentPauseSummary&&(identical(other.pausedAt, _this.pausedAt) || other.pausedAt == _this.pausedAt)&&(identical(other.reason, _this.reason) || other.reason == _this.reason)&&(identical(other.pausedBy, _this.pausedBy) || other.pausedBy == _this.pausedBy));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriAgentPauseSummary;
-  return Object.hash(runtimeType,_this.pausedAt,_this.reason);
+  return Object.hash(runtimeType,_this.pausedAt,_this.reason,_this.pausedBy);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentPauseSummary;
-  return 'SesoriAgentPauseSummary(pausedAt: ${_this.pausedAt}, reason: ${_this.reason})';
+  return 'SesoriAgentPauseSummary(pausedAt: ${_this.pausedAt}, reason: ${_this.reason}, pausedBy: ${_this.pausedBy})';
 }
 
 
@@ -398,7 +399,7 @@ abstract mixin class $SesoriAgentPauseSummaryCopyWith<$Res>  {
   factory $SesoriAgentPauseSummaryCopyWith(SesoriAgentPauseSummary value, $Res Function(SesoriAgentPauseSummary) _then) = _$SesoriAgentPauseSummaryCopyWithImpl;
 @useResult
 $Res call({
- int pausedAt, String reason
+ int pausedAt, String reason,@JsonKey(unknownEnumValue: SesoriAgentPausedBy.unknown) SesoriAgentPausedBy pausedBy
 });
 
 
@@ -415,11 +416,12 @@ class _$SesoriAgentPauseSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentPauseSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pausedAt = null,Object? reason = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pausedAt = null,Object? reason = null,Object? pausedBy = null,}) {
   return _then(SesoriAgentPauseSummary(
 pausedAt: null == pausedAt ? _self.pausedAt : pausedAt // ignore: cast_nullable_to_non_nullable
 as int,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
-as String,
+as String,pausedBy: null == pausedBy ? _self.pausedBy : pausedBy // ignore: cast_nullable_to_non_nullable
+as SesoriAgentPausedBy,
   ));
 }
 
@@ -431,12 +433,14 @@ as String,
 @JsonSerializable()
 
 class _SesoriAgentPauseSummary implements SesoriAgentPauseSummary {
-  const _SesoriAgentPauseSummary({required this.pausedAt, required this.reason});
+  const _SesoriAgentPauseSummary({required this.pausedAt, required this.reason, @JsonKey(unknownEnumValue: SesoriAgentPausedBy.unknown) this.pausedBy = SesoriAgentPausedBy.self});
   factory _SesoriAgentPauseSummary.fromJson(Map<String, dynamic> json) => _$SesoriAgentPauseSummaryFromJson(json);
 
 /// UTC milliseconds.
 @override final  int pausedAt;
 @override final  String reason;
+/// Who paused it.
+@override@JsonKey(unknownEnumValue: SesoriAgentPausedBy.unknown) final  SesoriAgentPausedBy pausedBy;
 
 /// Create a copy of SesoriAgentPauseSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -451,18 +455,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentPauseSummary&&(identical(other.pausedAt, pausedAt) || other.pausedAt == pausedAt)&&(identical(other.reason, reason) || other.reason == reason));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentPauseSummary&&(identical(other.pausedAt, pausedAt) || other.pausedAt == pausedAt)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.pausedBy, pausedBy) || other.pausedBy == pausedBy));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pausedAt,reason);
+    return Object.hash(runtimeType,pausedAt,reason,pausedBy);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentPauseSummary(pausedAt: $pausedAt, reason: $reason)';
+    return 'SesoriAgentPauseSummary(pausedAt: $pausedAt, reason: $reason, pausedBy: $pausedBy)';
 }
 
 
@@ -473,7 +477,7 @@ abstract mixin class _$SesoriAgentPauseSummaryCopyWith<$Res> implements $SesoriA
   factory _$SesoriAgentPauseSummaryCopyWith(_SesoriAgentPauseSummary value, $Res Function(_SesoriAgentPauseSummary) _then) = __$SesoriAgentPauseSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- int pausedAt, String reason
+ int pausedAt, String reason,@JsonKey(unknownEnumValue: SesoriAgentPausedBy.unknown) SesoriAgentPausedBy pausedBy
 });
 
 
@@ -490,11 +494,12 @@ class __$SesoriAgentPauseSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentPauseSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pausedAt = null,Object? reason = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pausedAt = null,Object? reason = null,Object? pausedBy = null,}) {
   return _then(_SesoriAgentPauseSummary(
 pausedAt: null == pausedAt ? _self.pausedAt : pausedAt // ignore: cast_nullable_to_non_nullable
 as int,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
-as String,
+as String,pausedBy: null == pausedBy ? _self.pausedBy : pausedBy // ignore: cast_nullable_to_non_nullable
+as SesoriAgentPausedBy,
   ));
 }
 

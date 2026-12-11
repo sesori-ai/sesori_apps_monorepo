@@ -304,6 +304,14 @@ sealed class PauseSelfArguments with _$PauseSelfArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class PauseAgentArguments with _$PauseAgentArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({@JsonKey(name: "agent_id") required String agentId, required String reason}) = _PauseAgentArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$PauseAgentArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class MessageAgentArguments with _$MessageAgentArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({

@@ -373,25 +373,60 @@ void main() {
     expect(await conversationOf(agentId: seo.id), isEmpty);
   });
 
-  test("a paused agent's messages wait, then arrive together once it is resumed", () async {
-    await agents.setPause(
-      agentId: seo.id,
-      pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 8, 9), reason: "Blocked on review"),
-    );
+  test("a paused agent takes no message, naming who paused it; what waited before arrives once it resumes", () async {
+    // Its opening notice holds the first two back, then it pauses.
+    await db.customStatement("UPDATE sesori_agents SET pending_opening_notice = 'takenOver' WHERE id = ?", [seo.id]);
+    await messageSeo("First.");
+    await messageSeo("Second.");
+
+    Future<String> refusedWhilePausedBy(SesoriAgentPauser pausedBy) async {
+      // A pause never replaces another.
+      await agents.setPause(agentId: seo.id, pause: null);
+      await agents.setPause(
+        agentId: seo.id,
+        pause: SesoriAgentPause(
+          pausedAt: DateTime.utc(2026, 12, 8, 9),
+          reason: "Blocked on review",
+          pausedBy: pausedBy,
+        ),
+      );
+      final result = await call(
+        tool: "message_agent",
+        sessionId: "orchestrator-a",
+        arguments: {
+          "agent_id": seo.id,
+          "text": "Third.",
+          "work_item": {"name": "Ship the fix"},
+        },
+      );
+      expect(result, isA<SesoriToolFailure>(), reason: result.text);
+      return result.text;
+    }
 
     expect(
-      parseSesoriToolDetail(output: await messageSeo("First."))?.text,
-      "SEO is paused (Blocked on review), so your message waits until you resume it with resume_agent.",
+      await refusedWhilePausedBy(SesoriAgentPauser.self),
+      "SEO paused itself (Blocked on review), so it takes no messages. Resume it with resume_agent first, then send "
+      "the message.",
     );
-    await messageSeo("Second.");
-    expect(notices.sent, isEmpty);
-    expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend, SessionNoticeOutcome.nothingToSend]);
+    expect(
+      await refusedWhilePausedBy(SesoriAgentPauser.sesori),
+      "SEO is paused by you (Blocked on review), so it takes no messages. Resume it with resume_agent first, then "
+      "send the message.",
+    );
+    expect(
+      await refusedWhilePausedBy(SesoriAgentPauser.user),
+      "SEO is paused by the user, so it takes no messages. Only the user can resume it, from the app; ask them in "
+      "your chat if it should go on.",
+    );
+    // A refused message stores nothing, its work item included.
+    expect((await conversationOf(agentId: seo.id)).map((message) => message.text), ["First.", "Second."]);
+    expect(await work.itemsOf(sessionId: "seo"), isEmpty);
 
     await agents.setPause(agentId: seo.id, pause: null);
+    await agents.markOpeningNoticeSent(agentId: seo.id);
     await service.resumePending(agentId: seo.id);
 
     expect(notices.sent.single.notice.summary, "First.\n\n---\n\nSecond.");
-    expect(notices.sent.single.notice.guidance, contains("the messages above, oldest first"));
     expect((await conversationOf(agentId: seo.id)).map((message) => message.sentAt), everyElement(isNotNull));
   });
 

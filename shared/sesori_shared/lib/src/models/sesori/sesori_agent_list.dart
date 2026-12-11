@@ -39,12 +39,35 @@ sealed class SesoriAgentSummary with _$SesoriAgentSummary {
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentSummaryFromJson(json);
 }
 
+/// Who paused an agent.
+enum SesoriAgentPausedBy() {
+  /// The user, from the app.
+  user,
+
+  /// Its orchestrator, through `pause_agent`.
+  sesori,
+
+  /// The agent itself, through `pause_self`.
+  self,
+
+  /// A newer bridge's value this app does not know.
+  unknown,
+}
+
 @Freezed(fromJson: true, toJson: true)
 sealed class SesoriAgentPauseSummary with _$SesoriAgentPauseSummary {
   const factory({
     /// UTC milliseconds.
     required int pausedAt,
     required String reason,
+
+    /// Who paused it.
+    // COMPATIBILITY 2026-12-11 (v2.0.0): bridges before pause_agent and the
+    // app's Pause omit it, and on them only the agent itself could pause.
+    // Remove the default once no supported bridge predates the field.
+    @JsonKey(unknownEnumValue: SesoriAgentPausedBy.unknown)
+    @Default(SesoriAgentPausedBy.self)
+    SesoriAgentPausedBy pausedBy,
   }) = _SesoriAgentPauseSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentPauseSummaryFromJson(json);

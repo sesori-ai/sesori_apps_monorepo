@@ -1291,6 +1291,55 @@ String toString() {
 
 
 /// @nodoc
+mixin _$PauseAgentArguments {
+
+@JsonKey(name: "agent_id") String get agentId; String get reason;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as PauseAgentArguments;
+  return 'PauseAgentArguments(agentId: ${_this.agentId}, reason: ${_this.reason})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _PauseAgentArguments implements PauseAgentArguments {
+  const _PauseAgentArguments({@JsonKey(name: "agent_id") required this.agentId, required this.reason});
+  factory _PauseAgentArguments.fromJson(Map<String, dynamic> json) => _$PauseAgentArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String agentId;
+@override final  String reason;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'PauseAgentArguments(agentId: $agentId, reason: $reason)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$MessageAgentArguments {
 
 @JsonKey(name: "agent_id") String get agentId; String get text;@JsonKey(name: "work_item") MessageWorkItemArgument? get workItem;

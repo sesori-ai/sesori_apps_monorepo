@@ -202,7 +202,7 @@ void main() {
     }
     await agents.setPause(
       agentId: paused.id,
-      pause: SesoriAgentPause(pausedAt: now, reason: "Waiting on the user"),
+      pause: SesoriAgentPause(pausedAt: now, reason: "Waiting on the user", pausedBy: SesoriAgentPauser.self),
     );
     await interruptions.markRunning(sessionId: running.sessionId, at: now);
     continuations.outcomes[resetKnown.sessionId] = SessionContinuationOutcome.resetKnown(
@@ -289,7 +289,7 @@ void main() {
       notices.beforeBuild = null;
       await agents.setPause(
         agentId: seo.id,
-        pause: SesoriAgentPause(pausedAt: now, reason: "Paused itself"),
+        pause: SesoriAgentPause(pausedAt: now, reason: "Paused itself", pausedBy: SesoriAgentPauser.self),
       );
     };
 

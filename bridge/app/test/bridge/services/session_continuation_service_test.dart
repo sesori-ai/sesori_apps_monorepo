@@ -192,6 +192,15 @@ void main() {
     expect((await records.read(sessionId: "session")).enabled, isTrue);
   });
 
+  test("cancelPending drops the due send and keeps the preference", () async {
+    await arm();
+    await service.cancelPending(sessionId: "session");
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, isEmpty);
+    expect((await records.read(sessionId: "session")).enabled, isTrue);
+  });
+
   test("uses reset plus buffer, preserves prompt selection, and consumes before one ordinary send", () async {
     await arm();
     now = observed.add(const Duration(minutes: 3));

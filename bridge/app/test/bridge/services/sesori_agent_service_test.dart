@@ -562,18 +562,16 @@ void main() {
       (await agents.agentById(agentId: seo.id))?.pause,
       isA<SesoriAgentPause>()
           .having((pause) => pause.reason, "reason", "Blocked on review")
-          .having((pause) => pause.pausedAt, "pausedAt", DateTime.utc(2026, 12, 8, 9)),
+          .having((pause) => pause.pausedAt, "pausedAt", DateTime.utc(2026, 12, 8, 9))
+          .having((pause) => pause.pausedBy, "pausedBy", SesoriAgentPauser.self),
     );
     expect(
       await succeeded(tool: "get_brief", sessionId: seo.sessionId),
-      contains("You are paused (Blocked on review)."),
+      contains("You paused yourself (Blocked on review)."),
     );
-    expect(await succeeded(tool: "list_agents", sessionId: "orchestrator-a"), endsWith("  paused: Blocked on review"));
-    await messages.messageAgent(
-      caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
-      agentId: seo.id,
-      text: "Review is done.",
-      workItem: null,
+    expect(
+      await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
+      endsWith("  paused by itself (Blocked on review)"),
     );
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
@@ -595,12 +593,121 @@ void main() {
         for (final delivery in notices.delivered.skip(1))
           if (delivery.sessionId == seo.sessionId) delivery.notice.summary,
       ],
-      unorderedEquals(["Review is done.", "Sesori changed SEO's work list:\n- added “Ship the fix”"]),
+      ["Sesori changed SEO's work list:\n- added “Ship the fix”"],
     );
     expect(
       await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
       "That agent is not paused.",
     );
+  });
+
+  test("Sesori pauses an agent with pause_agent and keeps a pause that is already there", () async {
+    final seo = await createAgent(name: "SEO");
+
+    expect(
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "reason": "Waiting on the launch"},
+      ),
+      "Paused SEO. Resume it with resume_agent.",
+    );
+    // An agent waiting on a quota reset gets no "Continue." while paused.
+    expect(continuations.cancelledSessions, [seo.sessionId]);
+    expect(
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "reason": "Other"},
+      ),
+      "SEO was already paused by Sesori (Waiting on the launch); that pause stays.",
+    );
+    // A second pause stops the turn again, in case the first stop did not take.
+    expect(continuations.cancelledSessions, [seo.sessionId, seo.sessionId]);
+    continuations.failCancel = true;
+    expect(
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "reason": "Other"},
+      ),
+      "SEO was already paused by Sesori (Waiting on the launch); that pause stays. It takes no new work, but its "
+      "current turn could not be stopped; call pause_agent again to retry.",
+    );
+    continuations.failCancel = false;
+    expect(
+      (await agents.agentById(agentId: seo.id))?.pause,
+      isA<SesoriAgentPause>()
+          .having((pause) => pause.reason, "reason", "Waiting on the launch")
+          .having((pause) => pause.pausedBy, "pausedBy", SesoriAgentPauser.sesori),
+    );
+    expect(
+      await succeeded(tool: "get_brief", sessionId: seo.sessionId),
+      contains("Sesori paused you (Waiting on the launch). Do nothing until you are resumed."),
+    );
+    expect(
+      await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
+      endsWith("  paused by Sesori (Waiting on the launch)"),
+    );
+    expect(
+      await refused(
+        tool: "pause_agent",
+        sessionId: "orchestrator-b",
+        arguments: {"agent_id": seo.id, "reason": "Mine"},
+      ),
+      "Your profile has no agent of that id. Find ids with list_agents.",
+    );
+    expect(
+      await succeeded(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
+      "Resumed SEO.",
+    );
+  });
+
+  test("the user pauses and resumes an agent from the app, and Sesori cannot resume it", () async {
+    final seo = await createAgent(name: "SEO");
+    await succeeded(tool: "pause_self", sessionId: seo.sessionId, arguments: {"reason": "Blocked on review"});
+
+    expect(await service.pauseForUser(agentId: "agent-missing"), isNull);
+    // An agent already paused keeps its pause.
+    expect(
+      (await service.pauseForUser(agentId: seo.id))?.pause,
+      isA<SesoriAgentPauseSummary>().having((pause) => pause.pausedBy, "pausedBy", SesoriAgentPausedBy.self),
+    );
+    await service.resumeForUser(agentId: seo.id);
+
+    continuations.cancelledSessions.clear();
+    final paused = await service.pauseForUser(agentId: seo.id);
+    expect(continuations.cancelledSessions, [seo.sessionId]);
+    expect(
+      paused?.pause,
+      isA<SesoriAgentPauseSummary>()
+          .having((pause) => pause.pausedBy, "pausedBy", SesoriAgentPausedBy.user)
+          .having((pause) => pause.reason, "reason", "Paused from the app"),
+    );
+    expect(
+      await succeeded(tool: "get_brief", sessionId: seo.sessionId),
+      contains("The user paused you. Do nothing until you are resumed."),
+    );
+    expect(
+      await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
+      endsWith("  paused by the user"),
+    );
+    expect(
+      await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
+      "The user paused that agent, so only they can resume it, from the app. Ask them in your chat if it should go on.",
+    );
+    expect(
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "reason": "Mine"},
+      ),
+      "SEO was already paused by the user; that pause stays.",
+    );
+
+    expect((await service.resumeForUser(agentId: seo.id))?.pause, isNull);
+    expect((await service.resumeForUser(agentId: seo.id))?.pause, isNull);
+    expect(await service.resumeForUser(agentId: "agent-missing"), isNull);
   });
 
   Future<SesoriDuty> dutyOf({required SesoriAgent owner, required String name}) => duties.create(
@@ -638,7 +745,7 @@ void main() {
     await succeeded(tool: "pause_self", sessionId: docs.sessionId, arguments: {"reason": "Blocked"});
     expect(
       await merge(sessionId: "orchestrator-a", from: seo.id, into: docs.id),
-      "The agent to merge into is paused; resume it with resume_agent first.",
+      "The agent to merge into is paused; it must be resumed first (resume_agent, or the user if they paused it).",
     );
     await agents.retire(agentId: docs.id);
     expect(
@@ -2065,6 +2172,16 @@ class _UnusedAborts() implements SessionAbortService {
 
 class _Continuations() implements SessionContinuationService {
   final List<String> disabledSessions = [];
+  final List<String> cancelledSessions = [];
+
+  /// Makes the stop that a pause runs fail.
+  bool failCancel = false;
+
+  @override
+  Future<void> cancelPending({required String sessionId}) async {
+    if (failCancel) throw StateError("the harness is gone");
+    cancelledSessions.add(sessionId);
+  }
 
   @override
   Future<Session> setEnabled({required String sessionId, required bool enabled}) async {

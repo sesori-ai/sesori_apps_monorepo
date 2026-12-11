@@ -273,7 +273,11 @@ void main() {
 
     await agents.setPause(
       agentId: billing.id,
-      pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 8, 8), reason: "Waiting on a To-do"),
+      pause: SesoriAgentPause(
+        pausedAt: DateTime.utc(2026, 12, 8, 8),
+        reason: "Waiting on a To-do",
+        pausedBy: SesoriAgentPauser.self,
+      ),
     );
     expect(await service.allowProactive(sessionId: billing.sessionId), isFalse);
   });
@@ -413,7 +417,11 @@ void main() {
     await addItem(sessionId: billing.sessionId, name: "Invoices", at: DateTime(2026, 12, 7));
     await agents.setPause(
       agentId: billing.id,
-      pause: SesoriAgentPause(pausedAt: DateTime(2026, 12, 7), reason: "Waiting on the user"),
+      pause: SesoriAgentPause(
+        pausedAt: DateTime(2026, 12, 7),
+        reason: "Waiting on the user",
+        pausedBy: SesoriAgentPauser.self,
+      ),
     );
     await passAt(DateTime(2026, 12, 8, 9));
 

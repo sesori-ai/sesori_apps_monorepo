@@ -86,6 +86,17 @@ class const SessionContinuationService({
     },
   );
 
+  /// Drops a "Continue." waiting on a quota reset, as Stop does.
+  Future<void> cancelPending({required String sessionId}) => _operations.dispatch(
+    sessionId: sessionId,
+    operation: SessionOperation.cancelQuotaContinuation,
+    body: () async {
+      if (await _continuations.cancelCurrentObservationAlreadyReserved(sessionId: sessionId)) {
+        await _publish(sessionId: sessionId);
+      }
+    },
+  );
+
   Future<void> runDue() async {
     final now = _clock.now();
     final records = await _continuations.readEnabledReadyToCheck(

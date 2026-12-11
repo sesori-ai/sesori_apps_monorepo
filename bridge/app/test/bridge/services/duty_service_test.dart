@@ -628,7 +628,11 @@ void main() {
     await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
     await agents.setPause(
       agentId: seo.id,
-      pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 8, 6), reason: "waiting on access"),
+      pause: SesoriAgentPause(
+        pausedAt: DateTime.utc(2026, 12, 8, 6),
+        reason: "waiting on access",
+        pausedBy: SesoriAgentPauser.self,
+      ),
     );
 
     await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 5));
@@ -654,7 +658,11 @@ void main() {
 
     await agents.setPause(
       agentId: seo.id,
-      pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 8, 7, 1), reason: "out of budget"),
+      pause: SesoriAgentPause(
+        pausedAt: DateTime.utc(2026, 12, 8, 7, 1),
+        reason: "out of budget",
+        pausedBy: SesoriAgentPauser.self,
+      ),
     );
     turnEnds.complete();
     await pumpEventQueue();

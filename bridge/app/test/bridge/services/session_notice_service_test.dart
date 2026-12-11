@@ -214,6 +214,20 @@ void main() {
     expect(prompts.sent, isEmpty);
   });
 
+  test("a paused agent's session gets the notice only once it is resumed", () async {
+    agents.pausedSessionIds.add("s1");
+    final delivery = _derived(service: service, sessionId: "s1");
+    await pumpEventQueue();
+    events.idle(sessionId: "s1");
+    await pumpEventQueue();
+    expect(prompts.sent, isEmpty);
+
+    agents.pausedSessionIds.clear();
+    events.idle(sessionId: "s1");
+    expect(await delivery, SessionNoticeOutcome.sent);
+    expect(prompts.sent, hasLength(1));
+  });
+
   test("a session archived while the notice waits gets nothing", () async {
     sessions.quietness = SessionQuietness.awaitingUser;
     final delivery = _derived(service: service, sessionId: "s1");
