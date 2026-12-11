@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:codex_plugin/src/api/models/codex_image_bearing_item_dto.dart";
 import "package:codex_plugin/src/api/models/codex_rollout_dto.dart";
 import "package:codex_plugin/src/api/parsers/codex_command_execution_parser.dart";
@@ -1187,6 +1189,27 @@ void main() {
     );
 
     expect(result, isA<CodexRolloutToolErrorResult>());
+  });
+
+  test("a user-rejected exec_command replays as an error", () {
+    // Rollout line Codex 0.174 wrote for a shell call the user rejected.
+    final line = CodexRolloutLineDto.fromJson(
+      jsonDecode(
+        '{"type":"response_item","payload":{"type":"function_call_output","call_id":"call-exec",'
+        r'"output":"exec_command failed: CreateProcess { message: \"Rejected(\\\"rejected by user\\\")\" }"}}',
+      ) as Map<String, dynamic>,
+    );
+
+    final result = mapper.mapResult(payload: (line as CodexRolloutResponseItemLineDto).payload);
+
+    expect(
+      result,
+      isA<CodexRolloutToolErrorResult>().having(
+        (error) => error.output,
+        "output",
+        r'exec_command failed: CreateProcess { message: "Rejected(\"rejected by user\")" }',
+      ),
+    );
   });
 
   test("executor marker text later in ordinary stdout does not fail", () {
