@@ -2,7 +2,13 @@ import "dart:async";
 
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show BridgeSseSessionIdle, Log, PluginBusyPromptHandling;
+    show
+        BridgeSsePermissionReplied,
+        BridgeSseQuestionRejected,
+        BridgeSseQuestionReplied,
+        BridgeSseSessionIdle,
+        Log,
+        PluginBusyPromptHandling;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
@@ -77,12 +83,14 @@ class const SessionNoticeService({
       Log.i("Skipped a notice for session $sessionId: it is archived, deleted or a retired agent's");
       return SessionNoticeOutcome.skippedInactive;
     }
-    // Listening before the first check keeps an idle that lands between a
-    // busy check and the wait from being missed.
+    // Listening before the first check keeps an idle or an answer that lands
+    // between a check and the wait from being missed.
     var idle = Completer<void>();
+    var answered = Completer<void>();
     final subscription = _events.events.listen(
       (sourced) {
         if (_isIdle(event: sourced.event, sessionId: sessionId) && !idle.isCompleted) idle.complete();
+        if (_isAnswer(event: sourced.event, sessionId: sessionId) && !answered.isCompleted) answered.complete();
       },
       // The dispatcher's own consumers report source errors; the wait simply
       // has nothing to observe for a failed event.
@@ -112,11 +120,15 @@ class const SessionNoticeService({
             return SessionNoticeOutcome.nothingToSend;
           case _Waiting(atMost: null):
             await idle.future;
-            idle = Completer<void>();
           case _Waiting(:final atMost?):
             await idle.future.timeout(atMost, onTimeout: () {});
-            idle = Completer<void>();
+          // Once the user answers, the turn usually goes on, and a running
+          // turn may take the notice without waiting for its end.
+          case _AwaitingUser():
+            await Future.any([idle.future, answered.future]);
         }
+        idle = Completer<void>();
+        answered = Completer<void>();
       }
     } on Object catch (error, stackTrace) {
       Log.w("Dropped a notice for session $sessionId", error, stackTrace);
@@ -142,13 +154,15 @@ class const SessionNoticeService({
     if (await _agents.isPausedSession(sessionId: sessionId)) {
       return const _Waiting(atMost: _pausedRecheck);
     }
-    final ready = switch (await _sessions.getSessionQuietness(sessionId: sessionId)) {
-      SessionQuietness.quiet || SessionQuietness.unknown => true,
-      SessionQuietness.working =>
-        !afterTurn && _plugins.busyPromptHandling(pluginId: session.pluginId) == PluginBusyPromptHandling.steer,
-      SessionQuietness.awaitingUser => false,
-    };
-    if (!ready) return const _Waiting(atMost: null);
+    switch (await _sessions.getSessionQuietness(sessionId: sessionId)) {
+      case SessionQuietness.awaitingUser:
+        return const _AwaitingUser();
+      case SessionQuietness.working
+          when afterTurn || _plugins.busyPromptHandling(pluginId: session.pluginId) != PluginBusyPromptHandling.steer:
+        return const _Waiting(atMost: null);
+      case SessionQuietness.quiet || SessionQuietness.unknown || SessionQuietness.working:
+        break;
+    }
     final SessionNotice notice;
     switch (await build()) {
       case SessionNoticeSend(notice: final built):
@@ -217,6 +231,18 @@ class const SessionNoticeService({
       _ => false,
     };
   }
+
+  /// Whether [event] answers a permission or question in [sessionId], or in
+  /// a sub-agent shown inside it.
+  static bool _isAnswer({required NormalizedBridgeEvent event, required String sessionId}) => switch (event) {
+    NormalizedOtherEvent(
+      event: BridgeSsePermissionReplied(:final sessionID, :final displaySessionId) ||
+          BridgeSseQuestionReplied(:final sessionID, :final displaySessionId) ||
+          BridgeSseQuestionRejected(:final sessionID, :final displaySessionId),
+    ) =>
+      sessionID == sessionId || displaySessionId == sessionId,
+    _ => false,
+  };
 }
 
 /// When a notice may reach a session whose agent is working.
@@ -268,3 +294,7 @@ final class const _Skipped() extends _Attempt;
 final class const _NothingToSend() extends _Attempt;
 
 final class const _Waiting({required final Duration? atMost}) extends _Attempt;
+
+/// A question, permission or form waits on the user: check again once it is
+/// answered or the session goes idle.
+final class const _AwaitingUser() extends _Attempt;

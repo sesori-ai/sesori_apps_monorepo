@@ -13,7 +13,8 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage, parseSessionNotice;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginBusyPromptHandling;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show BridgeSsePermissionReplied, PluginBusyPromptHandling;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -200,6 +201,24 @@ void main() {
     sessions.quietness = SessionQuietness.quiet;
     events.idle(sessionId: "s1");
     await delivery;
+    expect(prompts.sent, hasLength(1));
+  });
+
+  test("a notice due during a permission joins the running turn once the permission is answered", () async {
+    sessions.quietness = SessionQuietness.awaitingUser;
+    final delivery = _derived(service: service, sessionId: "s1");
+    await pumpEventQueue();
+    expect(prompts.sent, isEmpty);
+
+    // A sub-agent's permission elsewhere wakes nothing.
+    sessions.quietness = SessionQuietness.working;
+    events.permissionReplied(sessionId: "other", displaySessionId: "other");
+    await pumpEventQueue();
+    expect(prompts.sent, isEmpty);
+
+    // The turn goes on after the answer, with no idle in sight.
+    events.permissionReplied(sessionId: "s1", displaySessionId: "s1-child");
+    expect(await delivery, SessionNoticeOutcome.sent);
     expect(prompts.sent, hasLength(1));
   });
 
@@ -426,6 +445,21 @@ final class _Events() implements SessionEventDispatcher {
     pluginId: "claude",
     generation: 1,
     event: NormalizedStatusEvent(sessionId: sessionId, status: const SessionStatus.idle()),
+    allowDuringStop: false,
+    terminalHandoffConsumed: null,
+  ));
+
+  void permissionReplied({required String sessionId, required String displaySessionId}) => _controller.add((
+    pluginId: "claude",
+    generation: 1,
+    event: NormalizedOtherEvent(
+      event: BridgeSsePermissionReplied(
+        requestID: "permission-1",
+        sessionID: sessionId,
+        displaySessionId: displaySessionId,
+        reply: "once",
+      ),
+    ),
     allowDuringStop: false,
     terminalHandoffConsumed: null,
   ));
