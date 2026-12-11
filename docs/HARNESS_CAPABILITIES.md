@@ -93,7 +93,7 @@ residue is cosmetic and is not migrated.
 | Pi | Skills exposed as `PluginCommandSource.skill` commands. `/skill:name args` is stored as one user message holding a `<skill>` block followed by the arguments, and a prompt template as its expanded text (verified live on 2026-11-12 with Pi 1.5.2) | The expanded message is the user's own turn, shown as `/name args` (see "Command and skill bubbles"). |
 | Oh My Pi | Skills advertised over ACP as `skill:<name>` commands. A user's skill run is stored as a `skill-prompt` custom message holding the injected `SKILL.md` prompt (`User invoked the "<name>" skill…`, then `User: <args>`). The ACP replay drops it when it is plain text, the shape of a Sesori or text-only run, and replays its text and images when the run carried images (an OMP TUI run) | ✅ Listed as skills. A replayed skill prompt shows as `/skill:name args`, named as the skill, never as the injected body. A text-only skill run has no replayed row: the bridge's store keeps the card Sesori sent in its place (see "Command and skill run names"), and a run with no stored card isn't shown. Verified on 2026-11-13 with OMP 18.19.0 (image run from a fixture session). |
 | Oh My Pi (harness notices) | OMP stores its own nudges to the model (the leftover background-process reminder, todo and plan-mode reminders, retry injections) as developer-role messages, each one whole `<system-…>` block. They never stream live, but the ACP replay sends every developer message as a plain `user_message_chunk` with no role or `_meta` marker | ✅ Dropped on replay when every text part of the turn is one whole block of OMP's harness tags (`irc`, `system-*`, and the `tangent-notice` that 19.2.1 and earlier wrote, from its `session/harness-tags.ts`); text with anything outside such a block stays. A notice OMP writes without a harness tag (for example its auto-continue prompt) still replays as a user turn. Verified with an offline `session/load` probe on 2026-11-26 with OMP 19.2.1; 19.3.0 dropped `tangent-notice` from that set and records a finished side agent as a `system-notice`. 19.4.0 adds a `system-notice` for MCP instructions that change mid-conversation, which the same rule drops (from the source), and no longer writes the leftover background-process reminder in ACP mode (probed offline on 2026-11-30). The tag set is unchanged in the 19.4.10 source. From 19.4.10 the replay also sends developer and custom messages stored as a plain string (before, only part arrays replayed); a background-job result is one whole `system-notice` block, so the same rule drops it (from the source, not probed). |
-| Grok, Antigravity, Copilot, Cursor, Hermes, DeepSeek | None | Not applicable: the ACP seam has no skill concept and no harness-authored user turn. |
+| Grok, Antigravity, Copilot, Cursor, Hermes, DeepSeek, Muse | None | Not applicable: the ACP seam has no skill concept and no harness-authored user turn. |
 
 ## Command and skill bubbles
 
@@ -212,13 +212,14 @@ send an empty list.
 | Hermes | ⚠️ From 0.22.3, and only when the active Hermes profile has no MCP servers of its own. On 1.0.2 and older a session that gets any `mcpServers` entry breaks the profile's own servers: their tools stay listed, but calls fail ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502), fix in the open [#166305](https://github.com/NousResearch/hermes-agent/pull/166305)). Verified live on 1.0.0, 2026-12-10, for `config.yaml` `mcp_servers` and for an enabled Agent Plugin's `mcp.json` server. Forwarding the user's servers in `mcpServers` does not help (0.23.4): Hermes adds a working copy under an `editor_` name and the original stays broken. So the plugin reads the active profile read-only (`HERMES_HOME`, `active_profile`, `profiles/<name>`) and counts its enabled `config.yaml` `mcp_servers`, with the managed overlay (`HERMES_MANAGED_DIR` or `/etc/hermes`) merged on top as Hermes does (`enabled: false` or `disabled: true` do not count), plus the `mcp.json` servers of Agent Plugins listed in `plugins.enabled` and not in `plugins.disabled`. With any such server, a config it cannot read, or project plugins turned on (`HERMES_ENABLE_PROJECT_PLUGINS` in the bridge's environment or the profile's or managed `.env`, since those plugins come from each session's folder), Hermes is not offered for Sesori setup, `list_harnesses` or `create_agent`, its sessions get no Sesori server, an existing Sesori profile on Hermes does not start, and its scheduled runs get no tool note. It logs counts and error types only. The check runs again at each setup, listing, agent creation and new session, so a server added later takes Hermes out from the next one on; a session already running keeps Sesori's server until it is loaded again, and that load sends no Sesori server. Since 0.22.1 each ACP session's MCP servers are scoped to it, and since 0.22.3 a load with a changed entry rebinds it; on 0.23.4 two concurrent sessions each reached Sesori with their own token, a reload after a bridge restart used the new token, and neither token nor URL was stored under the Hermes home. Verified live on 1.0.0 through a real bridge, 2026-12-10: with no servers of its own, Sesori set up on Hermes called `get_brief`, `list_harnesses` and `create_agent`, and the Hermes agent it created called `get_brief`, `add_work_item` and `message_sesori`; after a `config.yaml` server was added, Hermes left the eligible list, setup answered "this harness cannot run Sesori", `create_agent` refused it, and a new Hermes session got no Sesori server, while the running orchestrator kept its own. When a release contains the fix, set `HermesPluginDescriptor.sessionMcpKeepsProfileServersVersion` so that version and newer skip the check. |
 | Cursor | ✅ Verified live on 2026-12-10 on `2026.12.04-3564be9` and on the `2026.09.23-86fc751` floor, signed in through an isolated HOME (Cursor needs its own account; it has no custom OpenAI-compatible endpoint). Sesori set up on Cursor, created a Cursor agent and the two exchanged messages; a normal session called `list_tasks`. Cursor asks its own permission before every MCP tool and names the tool only in the title `<server>-<tool>: <tool>`. The plugin names Sesori's server per launch (`sesori_bridge_<12 random hex>`) and answers allow-once only for a title with the session's own name, once Sesori's endpoint answered `initialize` for that launch, so only the bridge asks (a proposing `create_task` showed just Sesori's approval). A user or project `mcp.json` server can't carry that name, so its calls always ask. The transcript mark accepts `sesori_bridge` and any launch name, so a configured server of that shape would be marked too; that is cosmetic and grants nothing. The token is not in the agent shell's environment. |
 | DeepSeek | ✅ From adapter 0.3.0 (older adapters get neither the tools nor a scheduled run's tool note), as a streamable-HTTP `mcpServers` entry on `session/new` and every load. The adapter mounts it per session, and each sub-agent gets its own connection that closes when the sub-agent ends. The token travels only in that request's `Authorization` header; the adapter keeps it in memory, and DeepSeek's stored transcript and the bridge's cache hold neither token nor URL. Calls appear as `mcp__sesori_bridge__<tool>` and are marked as Sesori tools. Verified live on adapter 0.3.0 with a test model, 2026-12-10: `list_wakeups` ran and the agent answered from its result. |
+| Muse Code | ✅ As a streamable-HTTP `mcpServers` entry on `session/new` and every load, the only MCP transport Muse 1.4.28 advertises over ACP (no `sse`). Not verified live: no Muse account was available, so whether Muse asks its own permission before Sesori's tools, how it names their calls and where it stores the entry are unchecked until a signed-in run. |
 | Other harnesses | ⬜ Not injected yet. |
 
 Once the user answers a request, the bridge sends the session a notice with the
 outcome, using each plugin's `busyPromptHandling`. Harnesses that steer (Claude
 Code, Codex, Pi, Oh My Pi, OpenCode) take it into a running turn. On Grok,
-GitHub Copilot, Cursor, Hermes, Antigravity and DeepSeek, a prompt would stop
-the turn, so the notice waits until the session is quiet. A scheduled run's
+GitHub Copilot, Cursor, Hermes, Antigravity, DeepSeek and Muse Code, a prompt
+would stop the turn, so the notice waits until the session is quiet. A scheduled run's
 session waits for the turn on every harness, so the run's final reply stays its
 own. Verified live on
 2026-11-18 with Claude Code (mid-turn, at the next tool boundary) and Grok
@@ -305,7 +306,7 @@ too.
 |---|---|
 | Claude Code, Codex, OpenCode, Pi, Oh My Pi | ✅ Steered into the running turn. |
 | Grok, GitHub Copilot, Antigravity, Cursor, DeepSeek | ⬜ After the turn ends, because a prompt there would stop the turn. |
-| Hermes | ⬜ After the turn ends, as for Grok. Not verified live. |
+| Hermes, Muse Code | ⬜ After the turn ends, as for Grok. Not verified live. |
 
 Tool-group guides: a group with a long how-to (today the PR monitor) gives
 agents two ways to read it. Every harness that gets the server can call
@@ -326,6 +327,7 @@ directory while the group is on.
 | Antigravity | ⬜ No skill seam is wired, so `get_guide` is its only guide path. Not checked live. |
 | Cursor | ⬜ No skill seam is wired; `get_guide` is its only guide path. |
 | DeepSeek | 🚫 No skill seam: the adapter takes no plugin or skill directory, so `get_guide` is the only guide path. |
+| Muse Code | ⬜ No skill seam is wired (Muse 1.4.28 shows no skills flag), so `get_guide` is its only guide path. Not checked live. |
 
 Sesori tool calls in transcripts: the bridge marks a tool part that calls one
 of Sesori's own tools with the tool's bare name (`sesoriTool`, such as
@@ -762,10 +764,10 @@ only the process itself is signalled. After `kill -9` of the bridge nothing is c
 
 ## Managed runtime
 
-| Capability | Claude | OpenCode | Antigravity | Codex | Copilot | Cursor | Hermes | Pi | OMP | DeepSeek | Grok |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Sesori-managed runtime installed on request | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 |
-| Superseded managed runtime upgraded automatically on bridge start | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 |
+| Capability | Claude | OpenCode | Antigravity | Codex | Copilot | Cursor | Hermes | Pi | OMP | DeepSeek | Grok | Muse |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Sesori-managed runtime installed on request | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
+| Superseded managed runtime upgraded automatically on bridge start | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
 
 Antigravity can explicitly download Google's proprietary official runtime pair directly from `dl.google.com`. Before
 choosing Install, review [Google's terms](https://antigravity.google/terms) and
@@ -781,6 +783,10 @@ other native targets and authenticated behavior have not been run on `1.5.2`.
 Linux requires Info-ZIP `unzip` with ZipInfo support, checked before download.
 The [Antigravity operator guide](ANTIGRAVITY.md) covers the exact pair, manual setup, remote personal login and
 retained-history behavior. Implemented marks here do not claim completed authenticated end-to-end verification.
+
+Muse Code is installed as one of six pinned raw executables from Meta's `muse-stable` channel at
+`lookaside.facebook.com`, each verified against its pinned sha256; `1.4.28` is the minimum.
+Verified live on 2026-12-11 on macOS arm64 in an isolated HOME; other native targets have not been run.
 
 Claude, Hermes, and Grok have no Sesori-managed runtime at all: they resolve a
 user-installed CLI from PATH or an explicit binary option, so the managed
@@ -1215,9 +1221,9 @@ question card is shown; secret prompts are never downgraded to plain text.
 
 ## Setup detection
 
-| Capability | Claude | OpenCode | Antigravity | Codex | Copilot | Cursor | Hermes | Pi | OMP | DeepSeek | Grok |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Logged-out backend reported as `authenticationRequired` | ✅ | 🚫¹² | ✅ | ✅ | ⬜¹³ | ✅ | ✅ | ✅¹¹ | ✅¹⁴ | ⬜¹⁵ | ✅¹⁶ |
+| Capability | Claude | OpenCode | Antigravity | Codex | Copilot | Cursor | Hermes | Pi | OMP | DeepSeek | Grok | Muse |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Logged-out backend reported as `authenticationRequired` | ✅ | 🚫¹² | ✅ | ✅ | ⬜¹³ | ✅ | ✅ | ✅¹¹ | ✅¹⁴ | ⬜¹⁵ | ✅¹⁶ | ✅²⁰ |
 
 `inspectSetup` owns this state. Where a plugin does not probe credentials it
 returns `PluginSetupReady` as soon as it resolves a runtime, so a harness that
@@ -1290,6 +1296,7 @@ it does not claim an unprobed upstream ACP/RPC login API is supported or unsuppo
 | OMP | Not implemented | Run `omp` locally and log into/configure a provider. |
 | DeepSeek | Not implemented | Local provider setup; adapter `check` verifies readiness. |
 | Grok | Not implemented | `grok login` on the bridge machine. |
+| Muse | Not implemented | `muse login` on the bridge machine. |
 | Antigravity | Implemented: automatic personal Google browser OAuth on mobile and desktop | No copy/paste fallback; current client required. |
 
 Claude, Codex, and Antigravity implement `InteractivePluginAuthenticationDescriptor.authenticate`.
@@ -1366,7 +1373,7 @@ and [reproduction tools](../tool/mcp-contracts/README.md).
 | OpenCode v2 | ✅ Project and exact session location; harness scope unavailable | ✅ Location effect | ✅ Servers with an `integrationID`; 🚫 others | 🚫 No catalog in the v2 MCP API |
 | OpenCode v1 | ✅ Project and exact session directory; harness scope unavailable | ✅ Project effect | ✅ Remote servers with OAuth enabled; 🚫 local, OAuth-disabled and unknown types | 🚫 Not in this seam |
 | Pi | 🚫 No MCP method in the resident RPC | 🚫 | 🚫 | 🚫 |
-| Antigravity, Copilot, Cursor, DeepSeek, Grok, Hermes, OMP | 🚫 Standard ACP has no management API | 🚫 | 🚫 | 🚫 |
+| Antigravity, Copilot, Cursor, DeepSeek, Grok, Hermes, Muse, OMP | 🚫 Standard ACP has no management API | 🚫 | 🚫 | 🚫 |
 
 Plugin descriptors declare the inventory scopes above (`mcpScopes`). With a
 bridge that reports them, harness settings show the MCP entry only for a harness
@@ -2052,3 +2059,9 @@ minimum predates it.
 
 ¹⁸ DeepSeek model ids are deliberately opaque tokens with no vendor signal, so
 its models keep DeepSeek's catalog order; its efforts are ordered.
+
+²⁰ Muse Code (1.4.28, probed 2026-12-11) reports it from `muse usage --json`,
+which needs no session or workspace trust and, logged out, exits 1 at once with
+"not logged in: run `muse login` first". Only that wording downgrades setup;
+any other output or failure leaves setup ready. The logged-in output is not yet
+verified, since no Muse account was available; a signed-in check is still to come.
