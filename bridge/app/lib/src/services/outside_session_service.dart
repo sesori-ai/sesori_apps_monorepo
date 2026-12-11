@@ -2,6 +2,7 @@ import "package:path/path.dart" as p;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../repositories/filesystem_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_page_cursor.dart";
 import "../repositories/models/stored_session.dart";
@@ -66,6 +67,7 @@ class OutsideSessionService({
   required final ProjectRepository _projects,
   required final SesoriAgentRepository _agents,
   required final CatalogImportService _catalogImport,
+  required final FilesystemRepository _filesystem,
 }) {
   static const int defaultLimit = 20;
   static const int maxLimit = 50;
@@ -76,9 +78,10 @@ class OutsideSessionService({
   static const int _pageSize = 500;
 
   /// The newest outside sessions, at most [limit], of the harness [pluginId]
-  /// and, when [folder] is given, in its catalog project or in that very
-  /// folder, such as a worktree [list] showed. With [rescan], every harness
-  /// imports first, for at most [rescanWait].
+  /// and, when [folder] is given, in its catalog project or in that folder or
+  /// under it, such as a worktree [list] showed. [folder] may start with `~`
+  /// and pass through symlinks. With [rescan], every harness imports first,
+  /// for at most [rescanWait].
   Future<OutsideSessionList> list({
     required SesoriToolCaller caller,
     required String? pluginId,
@@ -90,12 +93,18 @@ class OutsideSessionService({
     if (pluginId != null && !_catalogImport.knowsPlugin(pluginId: pluginId)) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.unknownHarness);
     }
-    if (folder != null && !p.isAbsolute(folder)) {
+    final expanded = folder == null ? null : _filesystem.expandFolder(path: folder);
+    if (expanded != null && !p.isAbsolute(expanded)) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.folderNotAbsolute);
     }
     final importStillRunning = rescan && !await _rescannedWithinWait();
-    // An unknown folder resolves to an id no stored project has.
-    final projectId = folder == null ? null : (await _projects.resolveProjectOpenTarget(path: folder)).id;
+    // The project keeps the spelling given, as a project stored under a link
+    // is found by that link. An unknown folder resolves to an id no stored
+    // project has.
+    final projectId = expanded == null ? null : (await _projects.resolveProjectOpenTarget(path: expanded)).id;
+    final wanted = expanded == null ? null : await _filesystem.canonicalFolder(path: expanded);
+    // Whether each session folder lies in [wanted], resolved once per call.
+    final inWanted = <String, bool>{};
     final sessions = <OutsideSession>[];
     SessionPageCursor? cursor;
     // The filters run on each page, so paging goes on until [limit] match or
@@ -112,11 +121,23 @@ class OutsideSessionService({
         // Only the counts fold task runs, and they are not read here.
         recurringTaskIds: const {},
       );
+      if (wanted != null) {
+        final unseen = {
+          for (final session in page.items)
+            if (!inWanted.containsKey(session.directory)) session.directory,
+        }.toList();
+        final canonical = await Future.wait([
+          for (final directory in unseen) _filesystem.canonicalFolder(path: directory),
+        ]);
+        for (final (index, directory) in unseen.indexed) {
+          inWanted[directory] = _folderHolds(folder: wanted, directory: canonical[index]);
+        }
+      }
       for (final session in page.items) {
         if (sessions.length == limit) break;
         if (_agents.isPivotSession(sessionId: session.id)) continue;
         if (pluginId != null && session.pluginId != pluginId) continue;
-        if (folder != null && session.projectID != projectId && !p.equals(session.directory, folder)) continue;
+        if (wanted != null && session.projectID != projectId && inWanted[session.directory] != true) continue;
         sessions.add(OutsideSession(session: session, running: page.runningIds.contains(session.id)));
       }
       cursor = page.nextCursor;
@@ -155,4 +176,9 @@ class OutsideSessionService({
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.orchestratorOnly);
     }
   }
+
+  /// Whether [directory] is [folder] or lies under it, by path segments, so
+  /// `/a/proj2` is not under `/a/proj`.
+  bool _folderHolds({required String folder, required String directory}) =>
+      p.equals(folder, directory) || p.isWithin(folder, directory);
 }

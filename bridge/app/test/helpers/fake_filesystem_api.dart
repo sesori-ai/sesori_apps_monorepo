@@ -10,9 +10,13 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 /// exercise the "folder moved/deleted" flag) and [throwingPaths] for
 /// directories whose existence probe raises a [FileSystemException] (a
 /// permission or other IO error), which the repository treats as present.
+/// [links] maps a symlinked directory to its target, and [environment] is the
+/// process environment the fake reports.
 class FakeFilesystemApi({
   final Set<String> _missingPaths = const {},
   final Set<String> _throwingPaths = const {},
+  final Map<String, String> _links = const {},
+  @override final Map<String, String> environment = const {},
 }) implements FilesystemApi {
   @override
   bool directoryExists({required String path}) {
@@ -25,12 +29,12 @@ class FakeFilesystemApi({
   @override
   Future<bool> directoryExistsAsync({required String path}) async => directoryExists(path: path);
 
-  /// No path passes through a link here.
+  /// Only the [links] given resolve to another path.
   @override
-  String resolveDirectoryPath({required String path}) => path;
+  String resolveDirectoryPath({required String path}) => _links[path] ?? path;
 
   @override
-  Future<String> resolveDirectoryPathAsync({required String path}) async => path;
+  Future<String> resolveDirectoryPathAsync({required String path}) async => resolveDirectoryPath(path: path);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

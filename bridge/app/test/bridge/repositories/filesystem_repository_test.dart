@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:fake_async/fake_async.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/drive_roots_api.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
@@ -11,6 +12,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Pla
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_process_runner.dart";
 import "../../helpers/test_drive_roots_api.dart";
 
@@ -512,6 +514,74 @@ void main() {
       );
     });
   });
+
+  group("FilesystemRepository folders", () {
+    FilesystemRepository repositoryOver(FilesystemApi api) => FilesystemRepository(
+      filesystemApi: api,
+      permissionValidator: const FilesystemPermissionValidator(),
+      driveRootsApi: windowsDriveRootsApi,
+    );
+
+    test("expandFolder drops a trailing slash and expands ~", () {
+      final repository = repositoryOver(FakeFilesystemApi(environment: {"HOME": "/home/me"}));
+      expect(repository.expandFolder(path: "/a/proj/"), "/a/proj");
+      expect(repository.expandFolder(path: "~"), "/home/me");
+      expect(repository.expandFolder(path: "~/proj/"), "/home/me/proj");
+      expect(repository.expandFolder(path: "proj"), "proj");
+    });
+
+    test("canonicalFolder resolves a real symlink, and a deleted folder under one", () async {
+      final temp = Directory.systemTemp.createTempSync("folder_canonical_");
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final real = Directory(p.join(temp.path, "real", "proj"))..createSync(recursive: true);
+      final link = Link(p.join(temp.path, "link"))..createSync(p.join(temp.path, "real"));
+      final repository = repositoryOver(const FilesystemApi());
+      final realPath = await repository.canonicalFolder(path: real.path);
+
+      expect(await repository.canonicalFolder(path: p.join(link.path, "proj")), realPath);
+      expect(
+        await repository.canonicalFolder(path: p.join(link.path, "proj", "gone", "deeper")),
+        p.join(realPath, "gone", "deeper"),
+      );
+    });
+
+    test("canonicalFolder keeps a folder whose links fail or stall to resolve as given", () {
+      final denied = repositoryOver(
+        _ResolveFilesystemApi(
+          resolve: (_) => Future.error(const FileSystemException("denied", "/x", OSError("denied", 13))),
+        ),
+      );
+      expect(denied.canonicalFolder(path: "/x"), completion("/x"));
+
+      fakeAsync((async) {
+        final stalled = repositoryOver(_ResolveFilesystemApi(resolve: (_) => Completer<String>().future));
+        String? result;
+        unawaited(stalled.canonicalFolder(path: "/stalled").then((value) => result = value));
+        async.elapse(const Duration(seconds: 2));
+        expect(result, "/stalled");
+      });
+    });
+
+    test("canonicalFolder treats Windows' path-not-found as a missing folder", () {
+      final repository = repositoryOver(
+        _ResolveFilesystemApi(
+          resolve: (path) => path == "/base"
+              ? Future.value("/real")
+              : Future.error(FileSystemException("missing", path, const OSError("path not found", 3))),
+        ),
+      );
+      expect(repository.canonicalFolder(path: "/base/gone"), completion("/real/gone"));
+    });
+  });
+}
+
+/// Fake whose link resolution answers with [resolve].
+class _ResolveFilesystemApi({required final Future<String> Function(String path) resolve}) implements FilesystemApi {
+  @override
+  Future<String> resolveDirectoryPathAsync({required String path}) => resolve(path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Fake that reports a plain file and returns [bytes] or throws [error] when read.
