@@ -131,6 +131,13 @@ and the label, for any member's list: `mark_pr_ready` refuses and names the item
 under "Automatic readiness blocked by:". An item with no open subtasks only waits for the PR and holds nothing.
 Finish or complete the item, or unblock it to unlink the PR, then call `mark_pr_ready` again.
 
+On a PR Codex reviews (it posted its review summary), the merge also waits for Codex: until its summary says it
+finished reviewing the head commit, and then 3 more minutes after its last comment, because its inline comments can
+land after the summary. Reports show this under "Automatic readiness blocked by:" with the time it lifts, and
+`mark_pr_ready` refuses with the same text; call it again then, or let the monitor mark the PR ready by itself. If
+Codex has not finished the head 30 minutes after its commit, it counts as hung and no longer holds anything. Its
+inline comments need replies like any other thread.
+
 ## 6. Don't acknowledge an acknowledgement
 
 A bot may post a non-actionable comment after a fix, such as an acknowledgement, a clean review ("0 issues found")
