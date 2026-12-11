@@ -113,7 +113,8 @@ Later phases (rough what and why only):
 
   `WorkLink` is sealed, by `kind`. Each variant keeps the title it had when the block was set, for display, and a
   nullable `resolution` (`WorkLinkOutcome`, `resolvedAt`, optional `detail` text):
-  - `pullRequest(repo, number)`: resolves on `merged` / `closed`;
+  - `pullRequest(repo, number)`: resolves on `approved` / `merged` / `closed` (user, 2026-12-11: an approval counts
+    as an unblock, so "when #607 is approved" is a valid wait);
   - `workItem(agentId, itemId, itemName)`: any member's item, resolves on `completed` / `deleted`;
   - `todo(todoId, title)`: resolves on `done` / `cantDo`; a withdrawal resolves nothing (rule 3 below);
   - `questionPage(pageId, title)`: resolves on `answered` / `rejected`; a withdrawal resolves nothing;
@@ -187,14 +188,15 @@ Later phases (rough what and why only):
 - **Model limits are derived, not stored.** The loop skips an agent while its session's continuation outcome is
   `resetKnown` (until `resetAt`), `paused` (until `recheckAt`) or `resetUnknown`. That is the time-condition block,
   read from the record that already exists. An agent can still block an item explicitly on `time` ("after date X").
-- **The loop reuses the proactive gate.** Each auto-wake goes through `CheckInService.allowProactive`. The per-agent
-  cadence is the backoff (default 120 min), and quiet hours and the daily cap apply. See Questions.
+- **The loop shares only quiet hours and the daily cap** (user, 2026-12-11). Each auto-wake goes through a new
+  `CheckInService.allowAutoWake()`, which checks quiet hours and the computer-wide daily cap and counts the wake
+  against the cap. There is no per-agent wait: the 10-minute idle grace and the no-progress stop are the only brakes.
 - **No acknowledgement ritual, no pending/in-progress split, no cycle detection.** A stuck cycle shows up as a stale
   blocked item in the check-in.
 
 ## Steps
 
-PR titles follow `<emoji> [orchestrator-reliability] <description> [step <x>/10]`. Each step is one PR. Bridge steps
+PR titles follow `<emoji> [orchestrator-reliability] <description> [step <x>/11]`. Each step is one PR. Bridge steps
 update their `docs/regression/` documents in the same PR (`sesori-mcp.md`, `sesori-agents-and-calendar.md`,
 `sesori-questions-and-todos.md`).
 
@@ -290,7 +292,8 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   `CheckInTimerListener` and `SesoriMessageService`. `CheckInTimerListener` gains `WorkListService` for
   `resolveDueTimes`. Each call in the pass is guarded on its own, as in `ScheduledTaskTimerListener`, so one failure
   doesn't skip the rest.
-- **Models in this step:** the `pullRequest` link variant, its target and the `merged` / `closed` outcomes ship here.
+- **Models in this step:** the `pullRequest` link variant, its target and the `approved` / `merged` / `closed`
+  outcomes ship here.
   `block_work_item` refuses `pull_request` until step 4.
 - **Wake guidance for page and To-do outcomes** (rules 4–6): act only on your own questions; with "rejected", act on
   none and stay blocked on Sesori unless the note clearly says otherwise; act only on what was answered; re-check the
@@ -321,19 +324,21 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
 
 ### 4. 🌿 PR links
 
-- **The event.** `PullRequestWatchService` gets `Stream<PullRequestEnded> ended`, a broadcast of
-  `PullRequestEnded(sessionId, target, state)`. It is emitted in `_recordReport`, which runs per watching session, when
-  the PR is reported merged or closed, and exported from `sesori_tool_pr_monitor.dart`.
+- **The event.** `PullRequestWatchService` gets `Stream<PullRequestSettled> settled`, a broadcast of
+  `PullRequestSettled(sessionId, target, outcome)` with outcome `approved`, `merged` or `closed`. It is emitted in
+  `_recordReport`, which runs per watching session: when the PR is reported merged or closed, and the first time a
+  report shows the head approved (the review decision the monitor already reads). It is exported from
+  `sesori_tool_pr_monitor.dart`.
 - **The listener.** A new `WorkLinkPullRequestListener` in `bridge/app/lib/src/listeners/` finds the profile through
   `SesoriAgentRepository.agentForSession(sessionId)` and calls `WorkListService.resolveLinks`. Repeats from several
   watching sessions are harmless. It is wired in `orchestrator.dart`.
 - **The watch query.** A new query, `PullRequestWatchService.watchStateIn({required Set<String> sessionIds, required
-  PullRequestTarget target})`, returns none, open, merged or closed from the stored watches. `WorkListService` depends on
+  PullRequestTarget target})`, returns none, open, approved, merged or closed from the stored watches. `WorkListService` depends on
   `PullRequestWatchService` for it.
 - `block_work_item` accepts `{kind: pull_request, repo, number}`. It refuses the link when the profile has no watch on
   the PR, and returns the outcome when the watch has already ended.
 - **Tests:**
-  - the stream emits on merged and on closed;
+  - the stream emits on approved (once per head), merged and closed;
   - a listener event resolves the link;
   - refusal without a watch, and the outcome returned for an ended watch.
 
@@ -407,12 +412,12 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
      - tell Sesori once with a notice, `SesoriNotice.agentStalled(agentId, agentName, items)`, naming the agent and
        items;
      - any list change resets this.
-  5. Ask `CheckInService.allowProactive(sessionId:)`. That covers the per-agent cadence (the backoff), quiet hours and
-     the daily cap.
+  5. Ask `CheckInService.allowAutoWake()`: quiet hours and the shared daily cap only, no per-agent wait.
   6. Deliver an `afterTurn` notice with a new `SesoriNotice.continueWork(agentId, agentName, items)`. Its guidance:
      "These items on your work list are open and not blocked: … Continue with them. Block one that can't move
      (`block_work_item`, saying what it waits on), and complete one that is done."
-- **Restarts.** This also re-engages an agent whose turn a bridge restart cut off: it is idle with open work.
+- **Restarts.** A bridge restart already sends Sesori and active agents a restart notice (#3181). The loop also
+  re-engages an agent that stays idle with open work afterwards.
 - **Shared and client.** This step touches both. `continueWork` and `agentStalled` are added to `SesoriNotice` in
   `shared/sesori_shared` as pivot-only variants. The client renders each as a chat notice line (new l10n keys), the
   same way as the existing `workChanged` line.
@@ -421,7 +426,7 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
 - **Tests** with a fake clock:
   - skips paused, running and model-limited agents;
   - the idle grace;
-  - the backoff through `allowProactive`;
+  - quiet hours and the daily cap through `allowAutoWake`, with no per-agent wait;
   - the no-progress stop and reset;
   - Sesori is told once;
   - blocked items never wake;
@@ -442,11 +447,20 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   waits. It drops the summary, which `get_work_item` still shows. That fixes the 13 KB lists.
 - **Tests:** digest groups and cap, an empty digest, and the `list_work` line format.
 
-### 9. 🌱 Regression docs
+### 9. 🌿 Preferences skill
 
-Reconcile the regression documents touched by steps 2–8 with what shipped.
+- **Seed (no PR).** Distil `~/.agents/skills/review-page/decision-profile.md` into one shared Sesori skill,
+  `sesori-preferences`, within the 8 KB cap: lasting rules only (what the user cares about, what to decide without
+  asking, per project), no dated history. Save it with `save_skill` and share it to every profile's Sesori with
+  `share_skill`.
+- **Playbook (PR).** `sesori_playbook.dart`: read `sesori-preferences` before filing a question page; after each
+  answer, update it with any lasting rule the answer shows, keeping it under the cap. The playbook text test covers it.
 
-### 10. 🌱 Verify and retire
+### 10. 🌱 Regression docs
+
+Reconcile the regression documents touched by steps 2–9 with what shipped.
+
+### 11. 🌱 Verify and retire
 
 Run the matrix below, record the result, and move the plan to `.plan/completed/orchestrator-reliability/`.
 
@@ -462,7 +476,7 @@ Run the matrix below, record the result, and move the plan to `.plan/completed/o
   3. block an item on a time a few minutes ahead;
   4. block an item on a watched scratch PR and merge it (use the scratch repo for GitHub writes);
   5. delegate with `message_agent` `work_item`;
-  6. with a short cadence, an idle agent with open work is woken, and after two wakes with no change Sesori is told
+  6. an idle agent with open work is woken after the idle grace, and after two wakes with no change Sesori is told
      "no progress";
   7. a check-in shows the digest.
 - **Screens:** a headless iOS simulator only (`xcrun simctl boot`, without Simulator.app), with fixture data: the Work
@@ -531,4 +545,4 @@ instead of riding on the unblock notice, so Sesori's "Already sent" line needs n
 
 ## Questions for the user
 
-See `TRACKER.md` → Open questions.
+All answered; see `TRACKER.md` → Answered questions.

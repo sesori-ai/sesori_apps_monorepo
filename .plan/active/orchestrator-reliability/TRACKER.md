@@ -10,17 +10,17 @@
 | 6 | ⚙️ Delegation lands on the list, and Sesori's waits | 3 | pending |
 | 7 | 🚧 Auto-wake loop | 3 | pending |
 | 8 | ⚙️ Small check-in digest and a compact `list_work` | 3, 7 | pending |
-| 9 | 🌱 Regression docs | 2–8 | pending |
-| 10 | 🌱 Verify and retire | 9 | pending |
+| 9 | 🌿 Preferences skill | 6 | pending |
+| 10 | 🌱 Regression docs | 2–9 | pending |
+| 11 | 🌱 Verify and retire | 10 | pending |
 
 Steps 2 and 3 can run in parallel. After step 3, steps 4, 5, 6 and 7 touch mostly different files and can run in
 parallel. Steps 6 and 7 both edit `orchestrator.dart` wiring, so whichever merges second resolves an ordinary conflict.
 
-## Open questions
+## Answered questions (user, 2026-12-11)
 
-1. Should auto-wakes share the check-in budget (quiet hours, the 120-minute per-agent cadence as backoff, and the
-   computer-wide cap of 24 proactive turns a day), or get their own? The plan shares it. A busy day could then use up
-   Sesori's own check-ins.
-2. A PR link resolves only on merged or closed, so "when #607 is approved" can't be a wait in phase 1. It waits on the
-   agent's work item instead. Should step 4 also resolve on approval? The PR monitor already tracks reviews, so this
-   is a small addition.
+1. **Auto-wake budget:** auto-wakes share quiet hours and the daily cap only. The 120-minute per-agent wait is dropped.
+2. **PR approval:** a PR link also resolves on approval, in addition to merged or closed.
+3. **Preferences store:** a shared Sesori skill seeded from the decision profile within 8 KB (lasting rules, no dated
+   history), updated by Sesori after each answer. It is step 9.
+4. **Phase 1:** approved; one PR per step under the usual gate.
