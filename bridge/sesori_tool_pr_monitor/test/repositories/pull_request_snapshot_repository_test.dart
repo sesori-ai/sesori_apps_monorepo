@@ -26,6 +26,7 @@ void main() {
       ..enqueueFixture(name: "pull_request_first_page.json")
       ..enqueueFixture(name: "checks_page_2.json")
       ..enqueueFixture(name: "latest_reviews_page_2.json")
+      ..enqueueFixture(name: "latest_opinionated_reviews_page_2.json")
       ..enqueueFixture(name: "review_threads_page_2.json")
       ..enqueueFixture(name: "labels_page_2.json");
   }
@@ -53,6 +54,7 @@ void main() {
         [
           "checks-1",
           "reviews-1",
+          "opinionated-1",
           "threads-1",
           "labels-1",
         ],
@@ -102,6 +104,16 @@ void main() {
         snapshot.checks.firstWhere((check) => check.name == "ci/legacy").id,
         "status:ci/legacy:2026-11-20T10:00:00.000Z",
       );
+    });
+
+    test("counts head approvals from every page of the opinionated reviews", () async {
+      enqueueFullPoll();
+
+      final snapshot = await fetch(requiredReviewers: const ["reviewer-b", "reviewer-c", "review-bot[bot]"]);
+
+      // review-bot's latest review is COMMENTED, but its approval on page 2 of
+      // the opinionated reviews still counts; reviewer-c requested changes.
+      expect(snapshot.awaitingApprovalFrom, ["reviewer-c"]);
     });
 
     test("leaves out ignored CheckRuns and StatusContexts, matching names case-insensitively", () async {
@@ -335,7 +347,8 @@ void main() {
     test("readiness waits for each required reviewer's approval of the head commit", () async {
       Future<List<String>> blockers({
         required List<String> requiredReviewers,
-        required List<Map<String, Object?>> reviews,
+        required List<Map<String, Object?>> opinionatedReviews,
+        List<Map<String, Object?>> reviews = const [],
       }) async {
         executor.enqueueStdout(
           stdout: _pullRequestJson(
@@ -344,6 +357,7 @@ void main() {
             mergeable: "MERGEABLE",
             comments: const [],
             reviews: reviews,
+            opinionatedReviews: opinionatedReviews,
           ),
         );
         return readiness.assess(snapshot: await fetch(requiredReviewers: requiredReviewers)).blockers;
@@ -362,35 +376,46 @@ void main() {
       const waiting = ["waiting for sesori-bot[bot] approval"];
 
       expect(
-        await blockers(requiredReviewers: bot, reviews: []),
+        await blockers(requiredReviewers: bot, opinionatedReviews: []),
         waiting,
         reason: "no review yet",
       );
       expect(
         await blockers(
           requiredReviewers: bot,
-          reviews: [botReview(state: "APPROVED", commit: "older")],
+          opinionatedReviews: [botReview(state: "APPROVED", commit: "older")],
         ),
         waiting,
         reason: "an approval of an older head does not count",
+      );
+      for (final state in ["CHANGES_REQUESTED", "DISMISSED"]) {
+        expect(
+          await blockers(
+            requiredReviewers: bot,
+            opinionatedReviews: [botReview(state: state, commit: "abc")],
+          ),
+          waiting,
+          reason: "only an approval counts, not $state",
+        );
+      }
+      expect(
+        await blockers(
+          requiredReviewers: bot,
+          opinionatedReviews: [botReview(state: "APPROVED", commit: "abc")],
+        ),
+        isEmpty,
       );
       expect(
         await blockers(
           requiredReviewers: bot,
           reviews: [botReview(state: "COMMENTED", commit: "abc")],
-        ),
-        waiting,
-        reason: "only an approval counts",
-      );
-      expect(
-        await blockers(
-          requiredReviewers: bot,
-          reviews: [botReview(state: "APPROVED", commit: "abc")],
+          opinionatedReviews: [botReview(state: "APPROVED", commit: "abc")],
         ),
         isEmpty,
+        reason: "a comment after the approval does not hide it",
       );
       expect(
-        await blockers(requiredReviewers: const [], reviews: []),
+        await blockers(requiredReviewers: const [], opinionatedReviews: []),
         isEmpty,
         reason: "an empty list waits for none",
       );
@@ -590,6 +615,7 @@ String _pullRequestJson({
   required String mergeable,
   List<Map<String, Object?>> threads = const [],
   List<Map<String, Object?>> reviews = const [],
+  List<Map<String, Object?>> opinionatedReviews = const [],
 }) {
   final emptyPage = {
     "pageInfo": {"hasNextPage": false, "endCursor": null},
@@ -614,6 +640,7 @@ String _pullRequestJson({
           },
           "reviewRequests": {"nodes": <Object?>[]},
           "latestReviews": {...emptyPage, "nodes": reviews},
+          "latestOpinionatedReviews": {...emptyPage, "nodes": opinionatedReviews},
           "reviewThreads": {...emptyPage, "nodes": threads},
           "comments": {"totalCount": commentsTotal, "nodes": comments},
           "labels": emptyPage,

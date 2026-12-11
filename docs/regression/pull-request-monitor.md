@@ -86,8 +86,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   bridge restarted; this covers changes since the last report." An unchanged PR stays quiet.
 - Readiness: a PR is eligible when it is open, its CI has no checks or all of them passed, it is mergeable, and every
   review thread and the PR's comments and review summaries since the last reply are answered with `[Sesori reply]`
-  from the local `gh` account or a reply login, and every required reviewer's latest review is an APPROVE whose commit
-  is the PR's current head. A push therefore needs a new approval. Each missing one shows in the report's blockers as
+  from the local `gh` account or a reply login, and every required reviewer's latest approving or change-requesting
+  review is an APPROVE whose commit is the PR's current head. A later comment-only review does not hide the approval,
+  as on GitHub. A push therefore needs a new approval. Each missing one shows in the report's blockers as
   "waiting for <login> approval". The required reviewers are the union of each watch's own `required_reviewers`, or
   the default from `configure_pr_monitor` for a watch without them; an empty default, the built-in one, waits for
   none. A required approval newly missing on an unchanged head, as when the list grows, withdraws a present label.

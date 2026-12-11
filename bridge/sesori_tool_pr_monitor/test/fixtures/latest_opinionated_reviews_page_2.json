@@ -1,0 +1,14 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "latestOpinionatedReviews": {
+          "pageInfo": { "hasNextPage": false, "endCursor": "opinionated-2" },
+          "nodes": [
+            { "id": "R_late_approval", "author": { "login": "review-bot", "__typename": "Bot" }, "state": "APPROVED", "submittedAt": "2026-11-20T11:08:00Z", "body": "", "comments": { "totalCount": 0 }, "commit": { "oid": "0123456789abcdef0123456789abcdef01234567" } }
+          ]
+        }
+      }
+    }
+  }
+}

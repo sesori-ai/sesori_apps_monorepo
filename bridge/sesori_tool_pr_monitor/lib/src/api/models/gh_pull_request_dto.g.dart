@@ -26,6 +26,9 @@ _GhPullRequestDto _$GhPullRequestDtoFromJson(Map json) => _GhPullRequestDto(
   latestReviews: GhReviewConnectionDto.fromJson(
     Map<String, dynamic>.from(json['latestReviews'] as Map),
   ),
+  latestOpinionatedReviews: GhReviewConnectionDto.fromJson(
+    Map<String, dynamic>.from(json['latestOpinionatedReviews'] as Map),
+  ),
   reviewThreads: GhReviewThreadConnectionDto.fromJson(
     Map<String, dynamic>.from(json['reviewThreads'] as Map),
   ),
