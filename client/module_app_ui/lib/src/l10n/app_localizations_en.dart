@@ -4332,7 +4332,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentMissing => 'This agent is gone.';
 
   @override
-  String get sesoriAgentMissingBody => 'Sesori may have retired it.';
+  String get sesoriAgentMissingBody => 'It moved to another profile, or its profile closed.';
 
   @override
   String sesoriAgentMessagesSubtitle(String name) {
