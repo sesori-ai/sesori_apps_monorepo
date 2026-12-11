@@ -410,7 +410,7 @@ void main() {
       activity: const SesoriAgentActivity.working(backgroundTasks: 0),
     );
     when(() => cubit.state).thenReturn(running);
-    when(() => cubit.stop()).thenAnswer((_) async => false);
+    when(cubit.stop).thenAnswer((_) async => false);
     when(() => cubit.setPaused(paused: true)).thenAnswer((_) async => AgentPauseOutcome.olderBridge);
     when(() => cubit.setPaused(paused: false)).thenAnswer((_) async => AgentPauseOutcome.failed);
     await tester.pumpWidget(
@@ -423,7 +423,7 @@ void main() {
     expect(find.bySemanticsLabel("Resume"), findsNothing);
     await tester.tap(find.bySemanticsLabel("Stop"));
     await tester.pumpAndSettle();
-    verify(() => cubit.stop()).called(1);
+    verify(cubit.stop).called(1);
     expect(find.text("Could not stop the agent. Reconnect and try again."), findsOneWidget);
     await tester.tap(find.bySemanticsLabel("Pause"));
     await tester.pumpAndSettle();

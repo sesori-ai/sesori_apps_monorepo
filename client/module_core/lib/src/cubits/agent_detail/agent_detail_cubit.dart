@@ -53,6 +53,10 @@ class AgentDetailCubit({
   /// read the wake-ups before a cancel never brings the cancelled one back.
   int _wakeUpLoads = 0;
 
+  /// Bumped by every full load and every pause or resume, so a load that read
+  /// the agent before the tap never undoes it.
+  int _agentLoads = 0;
+
   /// The session activity last seen, to tell when a turn ends.
   late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
 
@@ -115,6 +119,7 @@ class AgentDetailCubit({
     try {
       switch (await _agentsService.setPaused(agentId: _agentId, paused: paused)) {
         case SuccessResponse(data: final agent):
+          _agentLoads++;
           final latest = state;
           if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(agent: agent));
           return AgentPauseOutcome.done;
@@ -176,6 +181,7 @@ class AgentDetailCubit({
     final load = ++_loads;
     final pullRequestLoad = ++_pullRequestLoads;
     final wakeUpLoad = ++_wakeUpLoads;
+    final agentLoad = ++_agentLoads;
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
     final current = state;
@@ -199,7 +205,12 @@ class AgentDetailCubit({
         }
         emit(
           AgentDetailState.loaded(
-            agent: agent,
+            // An agent a newer pause or resume already changed keeps showing
+            // as it is.
+            agent: switch (current) {
+              AgentDetailLoaded(agent: final shown) when agentLoad != _agentLoads => shown,
+              _ => agent,
+            },
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
             messages: messages,
             openItems: [

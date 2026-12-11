@@ -273,6 +273,31 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
   });
 
+  test("a refresh that read the agent before a pause does not undo it", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    // The refresh reads the running agent, then waits on its skills.
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final refreshed = cubit.refresh();
+    await pumpEventQueue();
+
+    const pause = SesoriAgentPauseSummary(
+      pausedAt: 4,
+      reason: "Paused from the app",
+      pausedBy: SesoriAgentPausedBy.user,
+    );
+    final paused = agentSummary(id: "seo", pause: pause);
+    when(
+      () => agentsRepository.setPaused(agentId: "seo", paused: true),
+    ).thenAnswer((_) async => ApiResponse.success(paused));
+    expect(await cubit.setPaused(paused: true), AgentPauseOutcome.done);
+    skills.complete(ApiResponse.success(_skills));
+    await refreshed;
+
+    expect((cubit.state as AgentDetailLoaded).agent, paused);
+  });
+
   test("a page whose session cannot load fails like its other parts", () async {
     when(
       () => sessionRepository.getSession(sessionId: "seo-session"),
