@@ -273,7 +273,7 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
 
     It runs in its own `_work.transaction` with `addChange` and `_deliver`, not through `_edit`, which tells only
     agents that Sesori edited; `completeItem` and `deleteItem` run it inside their own transaction. It is idempotent, so a repeated event changes nothing.
-  - `waitersOf({required WorkLinkTarget target})` returns the items with an unresolved link
+  - `waitersOf({required String profileId, required WorkLinkTarget target})` returns the profile members' items with an unresolved link
     to the target. The withdraw results (rule 3) use it.
   - Callers of `resolveLinks`:
     - `completeItem` and `deleteItem`, in their own transaction, for `workItem` links;

@@ -12,18 +12,21 @@ import "page_answer_text_builder.dart";
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
       "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
-      "for that agent, and the bridge already sent it the user's answer: never relay that again. For those, only "
-      "add context the agent lacks, and handle effects on other agents and any To-dos the answer creates, with "
-      "message_agent, because text you only write in your reply reaches no agent.";
+      "for that agent. When the tag says “already sent to it”, the bridge sent it the user's answer: never relay "
+      "that again, only add context the agent lacks. When it says “not sent to it”, forward the answer yourself. "
+      "Handle effects on other agents and any To-dos the answer creates too. Use message_agent for all of it, "
+      "because text you only write in your reply reaches no agent.";
 
   /// [pages] the user answered or rejected and [todos] the user settled, each oldest
-  /// first. [relayedTo] maps the id of each item whose answer the bridge sent
-  /// to its agent to that agent's name, for the `for` tags; an item without
-  /// one, such as one whose agent had left, is Sesori's to handle alone.
+  /// first. [agentNames] maps the ids of the profile's members to their
+  /// names, for the `for` tags; an item whose agent left has none and is
+  /// Sesori's alone. [relayed] holds the ids of the items whose answer the
+  /// bridge stored for their agent; Sesori forwards the others.
   SessionNotice answered({
     required List<QuestionPage> pages,
     required List<Todo> todos,
-    required Map<String, String> relayedTo,
+    required Map<String, String> agentNames,
+    required Set<String> relayed,
   }) {
     final answeredPages = [
       for (final page in pages)
@@ -44,8 +47,10 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
 
     /// `Kind “Title” (id: …), for “Agent” (agent id: …), already sent to it`.
     String item({required String kind, required String title, required String id, required String? agentId}) {
-      final tag = switch (relayedTo[id]) {
-        final name? => ", for ${_text.plainText(text: name)} (agent id: $agentId), already sent to it",
+      final tag = switch (agentNames[agentId]) {
+        final name? =>
+          ", for ${_text.plainText(text: name)} (agent id: $agentId), "
+              "${relayed.contains(id) ? "already sent to it" : "not sent to it"}",
         null => "",
       };
       return "$kind ${_text.plainText(text: title)} (id: $id)$tag";

@@ -92,8 +92,11 @@ class SesoriMessageService({
       profileId: profileId,
     )).where((member) => member.id == agentId && member.role == SesoriAgentRole.agent).firstOrNull;
     if (agent == null) return false;
-    // Bridge text, so the limits on what Sesori writes do not apply.
-    await _messages.add(agentSessionId: agent.sessionId, direction: SesoriMessageDirection.toAgent, text: text);
+    // Bridge text, so the limits on what Sesori writes do not apply, but it
+    // quotes the user and Sesori, so a notice marker in it loses its brackets
+    // and cannot break the frame.
+    final unframed = containsSessionNoticeMarker(text: text) ? text.replaceAll("[", "(").replaceAll("]", ")") : text;
+    await _messages.add(agentSessionId: agent.sessionId, direction: SesoriMessageDirection.toAgent, text: unframed);
     unawaited(_deliver(agent: agent, direction: SesoriMessageDirection.toAgent));
     return true;
   }

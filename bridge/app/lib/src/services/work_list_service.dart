@@ -492,14 +492,15 @@ class WorkListService({
     );
   }
 
-  /// The items, on any member's list, still waiting on [target], with their
-  /// owners.
-  Future<List<WorkWaiter>> waitersOf({required WorkLinkTarget target}) async {
+  /// The items on the lists of [profileId]'s members still waiting on
+  /// [target], with their owners. A waiter that moved to another profile is
+  /// that profile's to see.
+  Future<List<WorkWaiter>> waitersOf({required String profileId, required WorkLinkTarget target}) async {
     final waiters = <WorkWaiter>[];
     for (final blocked in await _work.blockedItems()) {
       if (!_links(item: blocked.item).any((link) => link.resolution == null && link.target == target)) continue;
       final owner = await _agents.agentForSession(sessionId: blocked.sessionId);
-      if (owner != null) waiters.add((owner: owner, item: blocked.item));
+      if (owner != null && owner.profileId == profileId) waiters.add((owner: owner, item: blocked.item));
     }
     return waiters;
   }

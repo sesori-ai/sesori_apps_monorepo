@@ -409,7 +409,10 @@ class InboxService({
     await _emitCounts(profileId: withdrawn.profileId);
     return (
       page: withdrawn,
-      waiters: await _work.waitersOf(target: WorkLinkTarget.questionPage(pageId: pageId)),
+      waiters: await _work.waitersOf(
+        profileId: withdrawn.profileId,
+        target: WorkLinkTarget.questionPage(pageId: pageId),
+      ),
     );
   }
 
@@ -508,7 +511,10 @@ class InboxService({
     await _emitCounts(profileId: withdrawn.profileId);
     return (
       todo: withdrawn,
-      waiters: await _work.waitersOf(target: WorkLinkTarget.todo(todoId: todoId)),
+      waiters: await _work.waitersOf(
+        profileId: withdrawn.profileId,
+        target: WorkLinkTarget.todo(todoId: todoId),
+      ),
     );
   }
 
@@ -770,22 +776,15 @@ class InboxService({
               if (page.action == null) page,
           ];
           if (pages.isEmpty && todos.isEmpty) return null;
-          final names = {
-            for (final member in await _agents.membersOfProfile(profileId: profileId)) member.id: member.name,
-          };
-          final relayed = await _relays.relayed(
-            ids: [for (final page in pages) page.page.id, for (final todo in todos) todo.id],
-          );
-          final agents = {
-            for (final page in pages) page.page.id: page.forAgentId,
-            for (final todo in todos) todo.id: todo.forAgentId,
-          };
           return _answerNotices.answered(
             pages: pages,
             todos: todos,
-            relayedTo: {
-              for (final id in relayed) id: ?names[agents[id]],
+            agentNames: {
+              for (final member in await _agents.membersOfProfile(profileId: profileId)) member.id: member.name,
             },
+            relayed: await _relays.relayed(
+              ids: [for (final page in pages) page.page.id, for (final todo in todos) todo.id],
+            ),
           );
         },
         onSent: () async {
