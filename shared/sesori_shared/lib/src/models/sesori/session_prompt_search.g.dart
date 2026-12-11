@@ -6,10 +6,11 @@ part of 'session_prompt_search.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionPromptSearchRequest _$SessionPromptSearchRequestFromJson(Map json) => _SessionPromptSearchRequest(
-  sessionId: json['sessionId'] as String,
-  query: json['query'] as String,
-);
+_SessionPromptSearchRequest _$SessionPromptSearchRequestFromJson(Map json) =>
+    _SessionPromptSearchRequest(
+      sessionId: json['sessionId'] as String,
+      query: json['query'] as String,
+    );
 
 Map<String, dynamic> _$SessionPromptSearchRequestToJson(
   _SessionPromptSearchRequest instance,
@@ -18,15 +19,16 @@ Map<String, dynamic> _$SessionPromptSearchRequestToJson(
   'query': instance.query,
 };
 
-_SessionPromptSearchResponse _$SessionPromptSearchResponseFromJson(Map json) => _SessionPromptSearchResponse(
-  matches: (json['matches'] as List<dynamic>)
-      .map(
-        (e) => SessionPromptSearchMatch.fromJson(
-          Map<String, dynamic>.from(e as Map),
-        ),
-      )
-      .toList(),
-);
+_SessionPromptSearchResponse _$SessionPromptSearchResponseFromJson(Map json) =>
+    _SessionPromptSearchResponse(
+      matches: (json['matches'] as List<dynamic>)
+          .map(
+            (e) => SessionPromptSearchMatch.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+    );
 
 Map<String, dynamic> _$SessionPromptSearchResponseToJson(
   _SessionPromptSearchResponse instance,
@@ -34,12 +36,13 @@ Map<String, dynamic> _$SessionPromptSearchResponseToJson(
   'matches': instance.matches.map((e) => e.toJson()).toList(),
 };
 
-_SessionPromptSearchMatch _$SessionPromptSearchMatchFromJson(Map json) => _SessionPromptSearchMatch(
-  messageId: json['messageId'] as String,
-  excerpt: SessionPromptExcerpt.fromJson(
-    Map<String, dynamic>.from(json['excerpt'] as Map),
-  ),
-);
+_SessionPromptSearchMatch _$SessionPromptSearchMatchFromJson(Map json) =>
+    _SessionPromptSearchMatch(
+      messageId: json['messageId'] as String,
+      excerpt: SessionPromptExcerpt.fromJson(
+        Map<String, dynamic>.from(json['excerpt'] as Map),
+      ),
+    );
 
 Map<String, dynamic> _$SessionPromptSearchMatchToJson(
   _SessionPromptSearchMatch instance,
@@ -48,11 +51,12 @@ Map<String, dynamic> _$SessionPromptSearchMatchToJson(
   'excerpt': instance.excerpt.toJson(),
 };
 
-_SessionPromptExcerpt _$SessionPromptExcerptFromJson(Map json) => _SessionPromptExcerpt(
-  before: json['before'] as String,
-  match: json['match'] as String,
-  after: json['after'] as String,
-);
+_SessionPromptExcerpt _$SessionPromptExcerptFromJson(Map json) =>
+    _SessionPromptExcerpt(
+      before: json['before'] as String,
+      match: json['match'] as String,
+      after: json['after'] as String,
+    );
 
 Map<String, dynamic> _$SessionPromptExcerptToJson(
   _SessionPromptExcerpt instance,

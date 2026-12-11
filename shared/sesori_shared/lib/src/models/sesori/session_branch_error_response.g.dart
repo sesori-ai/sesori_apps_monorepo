@@ -6,14 +6,15 @@ part of 'session_branch_error_response.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionBranchErrorResponse _$SessionBranchErrorResponseFromJson(Map json) => _SessionBranchErrorResponse(
-  code: $enumDecode(
-    _$SessionBranchErrorCodeEnumMap,
-    json['code'],
-    unknownValue: SessionBranchErrorCode.unknown,
-  ),
-  message: json['message'] as String?,
-);
+_SessionBranchErrorResponse _$SessionBranchErrorResponseFromJson(Map json) =>
+    _SessionBranchErrorResponse(
+      code: $enumDecode(
+        _$SessionBranchErrorCodeEnumMap,
+        json['code'],
+        unknownValue: SessionBranchErrorCode.unknown,
+      ),
+      message: json['message'] as String?,
+    );
 
 Map<String, dynamic> _$SessionBranchErrorResponseToJson(
   _SessionBranchErrorResponse instance,

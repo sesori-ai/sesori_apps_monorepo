@@ -6,10 +6,11 @@ part of 'bridges_list_response.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_BridgesListResponse _$BridgesListResponseFromJson(Map json) => _BridgesListResponse(
-  bridges: (json['bridges'] as List<dynamic>)
-      .map(
-        (e) => BridgeSummary.fromJson(Map<String, dynamic>.from(e as Map)),
-      )
-      .toList(),
-);
+_BridgesListResponse _$BridgesListResponseFromJson(Map json) =>
+    _BridgesListResponse(
+      bridges: (json['bridges'] as List<dynamic>)
+          .map(
+            (e) => BridgeSummary.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+    );

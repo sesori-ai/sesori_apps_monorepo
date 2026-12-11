@@ -25,53 +25,55 @@ _ScheduledTask _$ScheduledTaskFromJson(Map json) => _ScheduledTask(
   command: json['command'] as String?,
 );
 
-Map<String, dynamic> _$ScheduledTaskToJson(_ScheduledTask instance) => <String, dynamic>{
-  'id': instance.id,
-  'definition': instance.definition.toJson(),
-  'enabled': instance.enabled,
-  'nextRunAt': ?instance.nextRunAt?.toJson(),
-  'lastRun': ?instance.lastRun?.toJson(),
-  'command': ?instance.command,
-};
+Map<String, dynamic> _$ScheduledTaskToJson(_ScheduledTask instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'definition': instance.definition.toJson(),
+      'enabled': instance.enabled,
+      'nextRunAt': ?instance.nextRunAt?.toJson(),
+      'lastRun': ?instance.lastRun?.toJson(),
+      'command': ?instance.command,
+    };
 
-_ScheduledTaskDefinition _$ScheduledTaskDefinitionFromJson(Map json) => _ScheduledTaskDefinition(
-  name: json['name'] as String,
-  prompt: ScheduledTaskPrompt.fromJson(
-    Map<String, dynamic>.from(json['prompt'] as Map),
-  ),
-  projectId: json['projectId'] as String,
-  pluginId: json['pluginId'] as String,
-  agent: json['agent'] as String?,
-  model: json['model'] == null
-      ? null
-      : PromptModel.fromJson(
-          Map<String, dynamic>.from(json['model'] as Map),
-        ),
-  variant: json['variant'] == null
-      ? null
-      : SessionVariant.fromJson(
-          Map<String, dynamic>.from(json['variant'] as Map),
-        ),
-  fastMode: json['fastMode'] as bool,
-  dedicatedWorktree: json['dedicatedWorktree'] as bool,
-  schedule: TaskSchedule.fromJson(
-    Map<String, dynamic>.from(json['schedule'] as Map),
-  ),
-  timeZone: json['timeZone'] as String,
-  missedRunPolicy: $enumDecode(
-    _$TaskMissedRunPolicyEnumMap,
-    json['missedRunPolicy'],
-    unknownValue: TaskMissedRunPolicy.unknown,
-  ),
-  runMode: TaskRunMode.fromJson(
-    Map<String, dynamic>.from(json['runMode'] as Map),
-  ),
-  approvalMode: $enumDecode(
-    _$TaskApprovalModeEnumMap,
-    json['approvalMode'],
-    unknownValue: TaskApprovalMode.unknown,
-  ),
-);
+_ScheduledTaskDefinition _$ScheduledTaskDefinitionFromJson(Map json) =>
+    _ScheduledTaskDefinition(
+      name: json['name'] as String,
+      prompt: ScheduledTaskPrompt.fromJson(
+        Map<String, dynamic>.from(json['prompt'] as Map),
+      ),
+      projectId: json['projectId'] as String,
+      pluginId: json['pluginId'] as String,
+      agent: json['agent'] as String?,
+      model: json['model'] == null
+          ? null
+          : PromptModel.fromJson(
+              Map<String, dynamic>.from(json['model'] as Map),
+            ),
+      variant: json['variant'] == null
+          ? null
+          : SessionVariant.fromJson(
+              Map<String, dynamic>.from(json['variant'] as Map),
+            ),
+      fastMode: json['fastMode'] as bool,
+      dedicatedWorktree: json['dedicatedWorktree'] as bool,
+      schedule: TaskSchedule.fromJson(
+        Map<String, dynamic>.from(json['schedule'] as Map),
+      ),
+      timeZone: json['timeZone'] as String,
+      missedRunPolicy: $enumDecode(
+        _$TaskMissedRunPolicyEnumMap,
+        json['missedRunPolicy'],
+        unknownValue: TaskMissedRunPolicy.unknown,
+      ),
+      runMode: TaskRunMode.fromJson(
+        Map<String, dynamic>.from(json['runMode'] as Map),
+      ),
+      approvalMode: $enumDecode(
+        _$TaskApprovalModeEnumMap,
+        json['approvalMode'],
+        unknownValue: TaskApprovalMode.unknown,
+      ),
+    );
 
 Map<String, dynamic> _$ScheduledTaskDefinitionToJson(
   _ScheduledTaskDefinition instance,
@@ -104,25 +106,27 @@ const _$TaskApprovalModeEnumMap = {
   TaskApprovalMode.unknown: 'unknown',
 };
 
-ScheduledTaskPromptText _$ScheduledTaskPromptTextFromJson(Map json) => ScheduledTaskPromptText(
-  text: json['text'] as String,
-  $type: json['kind'] as String?,
-);
+ScheduledTaskPromptText _$ScheduledTaskPromptTextFromJson(Map json) =>
+    ScheduledTaskPromptText(
+      text: json['text'] as String,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$ScheduledTaskPromptTextToJson(
   ScheduledTaskPromptText instance,
 ) => <String, dynamic>{'text': instance.text, 'kind': instance.$type};
 
-ScheduledTaskPromptCommand _$ScheduledTaskPromptCommandFromJson(Map json) => ScheduledTaskPromptCommand(
-  name: json['name'] as String,
-  source: $enumDecode(
-    _$CommandSourceEnumMap,
-    json['source'],
-    unknownValue: CommandSource.unknown,
-  ),
-  arguments: json['arguments'] as String?,
-  $type: json['kind'] as String?,
-);
+ScheduledTaskPromptCommand _$ScheduledTaskPromptCommandFromJson(Map json) =>
+    ScheduledTaskPromptCommand(
+      name: json['name'] as String,
+      source: $enumDecode(
+        _$CommandSourceEnumMap,
+        json['source'],
+        unknownValue: CommandSource.unknown,
+      ),
+      arguments: json['arguments'] as String?,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$ScheduledTaskPromptCommandToJson(
   ScheduledTaskPromptCommand instance,
@@ -152,43 +156,43 @@ TaskScheduleOnce _$TaskScheduleOnceFromJson(Map json) => TaskScheduleOnce(
   $type: json['kind'] as String?,
 );
 
-Map<String, dynamic> _$TaskScheduleOnceToJson(TaskScheduleOnce instance) => <String, dynamic>{
-  'at': instance.at.toJson(),
-  'kind': instance.$type,
-};
+Map<String, dynamic> _$TaskScheduleOnceToJson(TaskScheduleOnce instance) =>
+    <String, dynamic>{'at': instance.at.toJson(), 'kind': instance.$type};
 
 TaskScheduleDaily _$TaskScheduleDailyFromJson(Map json) => TaskScheduleDaily(
   time: TaskTimeOfDay.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
   $type: json['kind'] as String?,
 );
 
-Map<String, dynamic> _$TaskScheduleDailyToJson(TaskScheduleDaily instance) => <String, dynamic>{
-  'time': instance.time.toJson(),
-  'kind': instance.$type,
-};
+Map<String, dynamic> _$TaskScheduleDailyToJson(TaskScheduleDaily instance) =>
+    <String, dynamic>{'time': instance.time.toJson(), 'kind': instance.$type};
 
-TaskScheduleWeekdays _$TaskScheduleWeekdaysFromJson(Map json) => TaskScheduleWeekdays(
-  time: TaskTimeOfDay.fromJson(
-    Map<String, dynamic>.from(json['time'] as Map),
-  ),
-  $type: json['kind'] as String?,
-);
+TaskScheduleWeekdays _$TaskScheduleWeekdaysFromJson(Map json) =>
+    TaskScheduleWeekdays(
+      time: TaskTimeOfDay.fromJson(
+        Map<String, dynamic>.from(json['time'] as Map),
+      ),
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$TaskScheduleWeekdaysToJson(
   TaskScheduleWeekdays instance,
 ) => <String, dynamic>{'time': instance.time.toJson(), 'kind': instance.$type};
 
 TaskScheduleWeekly _$TaskScheduleWeeklyFromJson(Map json) => TaskScheduleWeekly(
-  days: (json['days'] as List<dynamic>).map((e) => $enumDecode(_$TaskWeekdayEnumMap, e)).toSet(),
+  days: (json['days'] as List<dynamic>)
+      .map((e) => $enumDecode(_$TaskWeekdayEnumMap, e))
+      .toSet(),
   time: TaskTimeOfDay.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
   $type: json['kind'] as String?,
 );
 
-Map<String, dynamic> _$TaskScheduleWeeklyToJson(TaskScheduleWeekly instance) => <String, dynamic>{
-  'days': instance.days.map((e) => _$TaskWeekdayEnumMap[e]!).toList(),
-  'time': instance.time.toJson(),
-  'kind': instance.$type,
-};
+Map<String, dynamic> _$TaskScheduleWeeklyToJson(TaskScheduleWeekly instance) =>
+    <String, dynamic>{
+      'days': instance.days.map((e) => _$TaskWeekdayEnumMap[e]!).toList(),
+      'time': instance.time.toJson(),
+      'kind': instance.$type,
+    };
 
 const _$TaskWeekdayEnumMap = {
   TaskWeekday.monday: 'monday',
@@ -200,13 +204,14 @@ const _$TaskWeekdayEnumMap = {
   TaskWeekday.sunday: 'sunday',
 };
 
-TaskScheduleEveryHours _$TaskScheduleEveryHoursFromJson(Map json) => TaskScheduleEveryHours(
-  hours: (json['hours'] as num).toInt(),
-  start: TaskLocalDateTime.fromJson(
-    Map<String, dynamic>.from(json['start'] as Map),
-  ),
-  $type: json['kind'] as String?,
-);
+TaskScheduleEveryHours _$TaskScheduleEveryHoursFromJson(Map json) =>
+    TaskScheduleEveryHours(
+      hours: (json['hours'] as num).toInt(),
+      start: TaskLocalDateTime.fromJson(
+        Map<String, dynamic>.from(json['start'] as Map),
+      ),
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$TaskScheduleEveryHoursToJson(
   TaskScheduleEveryHours instance,
@@ -216,7 +221,8 @@ Map<String, dynamic> _$TaskScheduleEveryHoursToJson(
   'kind': instance.$type,
 };
 
-TaskScheduleUnknown _$TaskScheduleUnknownFromJson(Map json) => TaskScheduleUnknown($type: json['kind'] as String?);
+TaskScheduleUnknown _$TaskScheduleUnknownFromJson(Map json) =>
+    TaskScheduleUnknown($type: json['kind'] as String?);
 
 Map<String, dynamic> _$TaskScheduleUnknownToJson(
   TaskScheduleUnknown instance,
@@ -227,10 +233,8 @@ _TaskTimeOfDay _$TaskTimeOfDayFromJson(Map json) => _TaskTimeOfDay(
   minute: (json['minute'] as num).toInt(),
 );
 
-Map<String, dynamic> _$TaskTimeOfDayToJson(_TaskTimeOfDay instance) => <String, dynamic>{
-  'hour': instance.hour,
-  'minute': instance.minute,
-};
+Map<String, dynamic> _$TaskTimeOfDayToJson(_TaskTimeOfDay instance) =>
+    <String, dynamic>{'hour': instance.hour, 'minute': instance.minute};
 
 _TaskLocalDateTime _$TaskLocalDateTimeFromJson(Map json) => _TaskLocalDateTime(
   year: (json['year'] as num).toInt(),
@@ -240,13 +244,14 @@ _TaskLocalDateTime _$TaskLocalDateTimeFromJson(Map json) => _TaskLocalDateTime(
   minute: (json['minute'] as num).toInt(),
 );
 
-Map<String, dynamic> _$TaskLocalDateTimeToJson(_TaskLocalDateTime instance) => <String, dynamic>{
-  'year': instance.year,
-  'month': instance.month,
-  'day': instance.day,
-  'hour': instance.hour,
-  'minute': instance.minute,
-};
+Map<String, dynamic> _$TaskLocalDateTimeToJson(_TaskLocalDateTime instance) =>
+    <String, dynamic>{
+      'year': instance.year,
+      'month': instance.month,
+      'day': instance.day,
+      'hour': instance.hour,
+      'minute': instance.minute,
+    };
 
 TaskRunModeNewSession _$TaskRunModeNewSessionFromJson(Map json) =>
     TaskRunModeNewSession($type: json['kind'] as String?);
@@ -255,10 +260,11 @@ Map<String, dynamic> _$TaskRunModeNewSessionToJson(
   TaskRunModeNewSession instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-TaskRunModeSameSession _$TaskRunModeSameSessionFromJson(Map json) => TaskRunModeSameSession(
-  autoCompact: json['autoCompact'] as bool,
-  $type: json['kind'] as String?,
-);
+TaskRunModeSameSession _$TaskRunModeSameSessionFromJson(Map json) =>
+    TaskRunModeSameSession(
+      autoCompact: json['autoCompact'] as bool,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$TaskRunModeSameSessionToJson(
   TaskRunModeSameSession instance,
@@ -267,16 +273,17 @@ Map<String, dynamic> _$TaskRunModeSameSessionToJson(
   'kind': instance.$type,
 };
 
-TaskRunModeUnknown _$TaskRunModeUnknownFromJson(Map json) => TaskRunModeUnknown($type: json['kind'] as String?);
+TaskRunModeUnknown _$TaskRunModeUnknownFromJson(Map json) =>
+    TaskRunModeUnknown($type: json['kind'] as String?);
 
-Map<String, dynamic> _$TaskRunModeUnknownToJson(TaskRunModeUnknown instance) => <String, dynamic>{
-  'kind': instance.$type,
-};
+Map<String, dynamic> _$TaskRunModeUnknownToJson(TaskRunModeUnknown instance) =>
+    <String, dynamic>{'kind': instance.$type};
 
-_ScheduledTaskInstant _$ScheduledTaskInstantFromJson(Map json) => _ScheduledTaskInstant(
-  at: (json['at'] as num).toInt(),
-  offsetMinutes: (json['offsetMinutes'] as num).toInt(),
-);
+_ScheduledTaskInstant _$ScheduledTaskInstantFromJson(Map json) =>
+    _ScheduledTaskInstant(
+      at: (json['at'] as num).toInt(),
+      offsetMinutes: (json['offsetMinutes'] as num).toInt(),
+    );
 
 Map<String, dynamic> _$ScheduledTaskInstantToJson(
   _ScheduledTaskInstant instance,
@@ -295,21 +302,23 @@ _ScheduledTaskRun _$ScheduledTaskRunFromJson(Map json) => _ScheduledTaskRun(
   ),
 );
 
-Map<String, dynamic> _$ScheduledTaskRunToJson(_ScheduledTaskRun instance) => <String, dynamic>{
-  'id': instance.id,
-  'scheduledFor': instance.scheduledFor.toJson(),
-  'outcome': instance.outcome.toJson(),
-};
+Map<String, dynamic> _$ScheduledTaskRunToJson(_ScheduledTaskRun instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'scheduledFor': instance.scheduledFor.toJson(),
+      'outcome': instance.outcome.toJson(),
+    };
 
-ScheduledTaskRunStarted _$ScheduledTaskRunStartedFromJson(Map json) => ScheduledTaskRunStarted(
-  session: json['session'] == null
-      ? null
-      : ScheduledTaskRunSession.fromJson(
-          Map<String, dynamic>.from(json['session'] as Map),
-        ),
-  late: json['late'] as bool,
-  $type: json['kind'] as String?,
-);
+ScheduledTaskRunStarted _$ScheduledTaskRunStartedFromJson(Map json) =>
+    ScheduledTaskRunStarted(
+      session: json['session'] == null
+          ? null
+          : ScheduledTaskRunSession.fromJson(
+              Map<String, dynamic>.from(json['session'] as Map),
+            ),
+      late: json['late'] as bool,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$ScheduledTaskRunStartedToJson(
   ScheduledTaskRunStarted instance,
@@ -333,19 +342,20 @@ Map<String, dynamic> _$ScheduledTaskRunMissedToJson(
   ScheduledTaskRunMissed instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-ScheduledTaskRunFailed _$ScheduledTaskRunFailedFromJson(Map json) => ScheduledTaskRunFailed(
-  reason: $enumDecode(
-    _$TaskRunFailureReasonEnumMap,
-    json['reason'],
-    unknownValue: TaskRunFailureReason.unknown,
-  ),
-  attempt: json['attempt'] == null
-      ? null
-      : ScheduledTaskRunAttempt.fromJson(
-          Map<String, dynamic>.from(json['attempt'] as Map),
-        ),
-  $type: json['kind'] as String?,
-);
+ScheduledTaskRunFailed _$ScheduledTaskRunFailedFromJson(Map json) =>
+    ScheduledTaskRunFailed(
+      reason: $enumDecode(
+        _$TaskRunFailureReasonEnumMap,
+        json['reason'],
+        unknownValue: TaskRunFailureReason.unknown,
+      ),
+      attempt: json['attempt'] == null
+          ? null
+          : ScheduledTaskRunAttempt.fromJson(
+              Map<String, dynamic>.from(json['attempt'] as Map),
+            ),
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$ScheduledTaskRunFailedToJson(
   ScheduledTaskRunFailed instance,
@@ -371,24 +381,26 @@ Map<String, dynamic> _$ScheduledTaskRunOutcomeUnknownToJson(
   ScheduledTaskRunOutcomeUnknown instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-_ScheduledTaskRunSession _$ScheduledTaskRunSessionFromJson(Map json) => _ScheduledTaskRunSession(
-  id: json['id'] as String,
-  projectId: json['projectId'] as String,
-);
+_ScheduledTaskRunSession _$ScheduledTaskRunSessionFromJson(Map json) =>
+    _ScheduledTaskRunSession(
+      id: json['id'] as String,
+      projectId: json['projectId'] as String,
+    );
 
 Map<String, dynamic> _$ScheduledTaskRunSessionToJson(
   _ScheduledTaskRunSession instance,
 ) => <String, dynamic>{'id': instance.id, 'projectId': instance.projectId};
 
-_ScheduledTaskRunAttempt _$ScheduledTaskRunAttemptFromJson(Map json) => _ScheduledTaskRunAttempt(
-  pluginId: json['pluginId'] as String,
-  model: json['model'] == null
-      ? null
-      : PromptModel.fromJson(
-          Map<String, dynamic>.from(json['model'] as Map),
-        ),
-  projectPath: json['projectPath'] as String?,
-);
+_ScheduledTaskRunAttempt _$ScheduledTaskRunAttemptFromJson(Map json) =>
+    _ScheduledTaskRunAttempt(
+      pluginId: json['pluginId'] as String,
+      model: json['model'] == null
+          ? null
+          : PromptModel.fromJson(
+              Map<String, dynamic>.from(json['model'] as Map),
+            ),
+      projectPath: json['projectPath'] as String?,
+    );
 
 Map<String, dynamic> _$ScheduledTaskRunAttemptToJson(
   _ScheduledTaskRunAttempt instance,
@@ -398,15 +410,16 @@ Map<String, dynamic> _$ScheduledTaskRunAttemptToJson(
   'projectPath': ?instance.projectPath,
 };
 
-_SessionScheduledTaskMark _$SessionScheduledTaskMarkFromJson(Map json) => _SessionScheduledTaskMark(
-  taskId: json['taskId'] as String,
-  name: json['name'] as String,
-  kind: $enumDecode(
-    _$ScheduledTaskKindEnumMap,
-    json['kind'],
-    unknownValue: ScheduledTaskKind.unknown,
-  ),
-);
+_SessionScheduledTaskMark _$SessionScheduledTaskMarkFromJson(Map json) =>
+    _SessionScheduledTaskMark(
+      taskId: json['taskId'] as String,
+      name: json['name'] as String,
+      kind: $enumDecode(
+        _$ScheduledTaskKindEnumMap,
+        json['kind'],
+        unknownValue: ScheduledTaskKind.unknown,
+      ),
+    );
 
 Map<String, dynamic> _$SessionScheduledTaskMarkToJson(
   _SessionScheduledTaskMark instance,

@@ -6,16 +6,17 @@ part of 'abort_session_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_AbortSessionRequest _$AbortSessionRequestFromJson(Map json) => _AbortSessionRequest(
-  sessionId: json['sessionId'] as String,
-  subAgents:
-      $enumDecodeNullable(
-        _$SessionAbortSubAgentPolicyEnumMap,
-        json['subAgents'],
-      ) ??
-      SessionAbortSubAgentPolicy.stop,
-  useAtomicStop: json['useAtomicStop'] as bool? ?? false,
-);
+_AbortSessionRequest _$AbortSessionRequestFromJson(Map json) =>
+    _AbortSessionRequest(
+      sessionId: json['sessionId'] as String,
+      subAgents:
+          $enumDecodeNullable(
+            _$SessionAbortSubAgentPolicyEnumMap,
+            json['subAgents'],
+          ) ??
+          SessionAbortSubAgentPolicy.stop,
+      useAtomicStop: json['useAtomicStop'] as bool? ?? false,
+    );
 
 Map<String, dynamic> _$AbortSessionRequestToJson(
   _AbortSessionRequest instance,
@@ -31,9 +32,10 @@ const _$SessionAbortSubAgentPolicyEnumMap = {
   SessionAbortSubAgentPolicy.stop: 'stop',
 };
 
-_SessionAbortResponse _$SessionAbortResponseFromJson(Map json) => _SessionAbortResponse(
-  subAgentsHandled: json['subAgentsHandled'] as bool? ?? false,
-);
+_SessionAbortResponse _$SessionAbortResponseFromJson(Map json) =>
+    _SessionAbortResponse(
+      subAgentsHandled: json['subAgentsHandled'] as bool? ?? false,
+    );
 
 Map<String, dynamic> _$SessionAbortResponseToJson(
   _SessionAbortResponse instance,
@@ -60,11 +62,12 @@ Map<String, dynamic> _$SessionAbortUnknownRefusalToJson(
   SessionAbortUnknownRefusal instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-_SessionAbortRejection _$SessionAbortRejectionFromJson(Map json) => _SessionAbortRejection(
-  runningSubAgentCount: (json['runningSubAgentCount'] as num).toInt(),
-  mainAgentRunning: json['mainAgentRunning'] as bool,
-  mainAgentOnlySupported: json['mainAgentOnlySupported'] as bool? ?? false,
-);
+_SessionAbortRejection _$SessionAbortRejectionFromJson(Map json) =>
+    _SessionAbortRejection(
+      runningSubAgentCount: (json['runningSubAgentCount'] as num).toInt(),
+      mainAgentRunning: json['mainAgentRunning'] as bool,
+      mainAgentOnlySupported: json['mainAgentOnlySupported'] as bool? ?? false,
+    );
 
 Map<String, dynamic> _$SessionAbortRejectionToJson(
   _SessionAbortRejection instance,

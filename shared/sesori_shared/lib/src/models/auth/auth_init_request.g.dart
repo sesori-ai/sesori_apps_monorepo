@@ -11,10 +11,11 @@ _AuthInitRequest _$AuthInitRequestFromJson(Map json) => _AuthInitRequest(
   device: DeviceInfo.fromJson(Map<String, dynamic>.from(json['device'] as Map)),
 );
 
-Map<String, dynamic> _$AuthInitRequestToJson(_AuthInitRequest instance) => <String, dynamic>{
-  'clientType': _$AuthClientTypeEnumMap[instance.clientType]!,
-  'device': instance.device.toJson(),
-};
+Map<String, dynamic> _$AuthInitRequestToJson(_AuthInitRequest instance) =>
+    <String, dynamic>{
+      'clientType': _$AuthClientTypeEnumMap[instance.clientType]!,
+      'device': instance.device.toJson(),
+    };
 
 const _$AuthClientTypeEnumMap = {
   AuthClientType.bridge: 'bridge',

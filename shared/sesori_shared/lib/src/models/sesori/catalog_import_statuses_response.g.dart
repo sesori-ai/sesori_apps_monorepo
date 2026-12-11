@@ -11,7 +11,8 @@ _CatalogImportStatusesResponse _$CatalogImportStatusesResponseFromJson(
 ) => _CatalogImportStatusesResponse(
   statuses: (json['statuses'] as List<dynamic>)
       .map(
-        (e) => CatalogImportProgress.fromJson(Map<String, dynamic>.from(e as Map)),
+        (e) =>
+            CatalogImportProgress.fromJson(Map<String, dynamic>.from(e as Map)),
       )
       .toList(),
 );

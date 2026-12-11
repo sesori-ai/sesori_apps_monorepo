@@ -6,16 +6,17 @@ part of 'pull_request_watch.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionPullRequestWatch _$SessionPullRequestWatchFromJson(Map json) => _SessionPullRequestWatch(
-  repository: json['repository'] as String,
-  number: (json['number'] as num).toInt(),
-  title: json['title'] as String,
-  url: json['url'] as String,
-  autoMerge: json['autoMerge'] as bool,
-  status: PullRequestWatchStatus.fromJson(
-    Map<String, dynamic>.from(json['status'] as Map),
-  ),
-);
+_SessionPullRequestWatch _$SessionPullRequestWatchFromJson(Map json) =>
+    _SessionPullRequestWatch(
+      repository: json['repository'] as String,
+      number: (json['number'] as num).toInt(),
+      title: json['title'] as String,
+      url: json['url'] as String,
+      autoMerge: json['autoMerge'] as bool,
+      status: PullRequestWatchStatus.fromJson(
+        Map<String, dynamic>.from(json['status'] as Map),
+      ),
+    );
 
 Map<String, dynamic> _$SessionPullRequestWatchToJson(
   _SessionPullRequestWatch instance,
@@ -54,7 +55,9 @@ PullRequestWatchStatusNeedsYou _$PullRequestWatchStatusNeedsYouFromJson(
 Map<String, dynamic> _$PullRequestWatchStatusNeedsYouToJson(
   PullRequestWatchStatusNeedsYou instance,
 ) => <String, dynamic>{
-  'reasons': instance.reasons.map((e) => _$PullRequestWatchNeedEnumMap[e]!).toList(),
+  'reasons': instance.reasons
+      .map((e) => _$PullRequestWatchNeedEnumMap[e]!)
+      .toList(),
   'kind': instance.$type,
 };
 
@@ -81,11 +84,12 @@ Map<String, dynamic> _$PullRequestWatchStatusReadyToJson(
   PullRequestWatchStatusReady instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-PullRequestWatchStatusMerged _$PullRequestWatchStatusMergedFromJson(Map json) => PullRequestWatchStatusMerged(
-  mergedAt: (json['mergedAt'] as num).toInt(),
-  autoMerged: json['autoMerged'] as bool? ?? false,
-  $type: json['kind'] as String?,
-);
+PullRequestWatchStatusMerged _$PullRequestWatchStatusMergedFromJson(Map json) =>
+    PullRequestWatchStatusMerged(
+      mergedAt: (json['mergedAt'] as num).toInt(),
+      autoMerged: json['autoMerged'] as bool? ?? false,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$PullRequestWatchStatusMergedToJson(
   PullRequestWatchStatusMerged instance,
@@ -113,14 +117,15 @@ Map<String, dynamic> _$PullRequestWatchListResponseToJson(
   'watches': instance.watches.map((e) => e.toJson()).toList(),
 };
 
-_PullRequestWatchListItem _$PullRequestWatchListItemFromJson(Map json) => _PullRequestWatchListItem(
-  sessionId: json['sessionId'] as String,
-  sessionTitle: json['sessionTitle'] as String?,
-  projectId: json['projectId'] as String,
-  watch: SessionPullRequestWatch.fromJson(
-    Map<String, dynamic>.from(json['watch'] as Map),
-  ),
-);
+_PullRequestWatchListItem _$PullRequestWatchListItemFromJson(Map json) =>
+    _PullRequestWatchListItem(
+      sessionId: json['sessionId'] as String,
+      sessionTitle: json['sessionTitle'] as String?,
+      projectId: json['projectId'] as String,
+      watch: SessionPullRequestWatch.fromJson(
+        Map<String, dynamic>.from(json['watch'] as Map),
+      ),
+    );
 
 Map<String, dynamic> _$PullRequestWatchListItemToJson(
   _PullRequestWatchListItem instance,
@@ -131,11 +136,12 @@ Map<String, dynamic> _$PullRequestWatchListItemToJson(
   'watch': instance.watch.toJson(),
 };
 
-_StopPullRequestWatchRequest _$StopPullRequestWatchRequestFromJson(Map json) => _StopPullRequestWatchRequest(
-  sessionId: json['sessionId'] as String,
-  repository: json['repository'] as String,
-  number: (json['number'] as num).toInt(),
-);
+_StopPullRequestWatchRequest _$StopPullRequestWatchRequestFromJson(Map json) =>
+    _StopPullRequestWatchRequest(
+      sessionId: json['sessionId'] as String,
+      repository: json['repository'] as String,
+      number: (json['number'] as num).toInt(),
+    );
 
 Map<String, dynamic> _$StopPullRequestWatchRequestToJson(
   _StopPullRequestWatchRequest instance,
@@ -145,7 +151,8 @@ Map<String, dynamic> _$StopPullRequestWatchRequestToJson(
   'number': instance.number,
 };
 
-_SetPullRequestWatchAutoMergeRequest _$SetPullRequestWatchAutoMergeRequestFromJson(Map json) =>
+_SetPullRequestWatchAutoMergeRequest
+_$SetPullRequestWatchAutoMergeRequestFromJson(Map json) =>
     _SetPullRequestWatchAutoMergeRequest(
       sessionId: json['sessionId'] as String,
       repository: json['repository'] as String,
@@ -162,7 +169,8 @@ Map<String, dynamic> _$SetPullRequestWatchAutoMergeRequestToJson(
   'enabled': instance.enabled,
 };
 
-_PullRequestWatchMergeErrorResponse _$PullRequestWatchMergeErrorResponseFromJson(Map json) =>
+_PullRequestWatchMergeErrorResponse
+_$PullRequestWatchMergeErrorResponseFromJson(Map json) =>
     _PullRequestWatchMergeErrorResponse(
       reason: $enumDecode(
         _$PullRequestMergeFailureReasonEnumMap,

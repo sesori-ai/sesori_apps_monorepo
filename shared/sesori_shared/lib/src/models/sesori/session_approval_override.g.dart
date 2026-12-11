@@ -28,7 +28,8 @@ const _$SessionApprovalModeEnumMap = {
   SessionApprovalMode.yolo: 'yolo',
 };
 
-_SessionApprovalOverrideErrorResponse _$SessionApprovalOverrideErrorResponseFromJson(Map json) =>
+_SessionApprovalOverrideErrorResponse
+_$SessionApprovalOverrideErrorResponseFromJson(Map json) =>
     _SessionApprovalOverrideErrorResponse(
       code: $enumDecode(
         _$SessionApprovalOverrideErrorCodeEnumMap,

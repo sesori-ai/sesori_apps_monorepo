@@ -6,13 +6,14 @@ part of 'reply_to_question_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_ReplyToQuestionRequest _$ReplyToQuestionRequestFromJson(Map json) => _ReplyToQuestionRequest(
-  requestId: json['requestId'] as String,
-  sessionId: json['sessionId'] as String,
-  answers: (json['answers'] as List<dynamic>)
-      .map((e) => ReplyAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
-      .toList(),
-);
+_ReplyToQuestionRequest _$ReplyToQuestionRequestFromJson(Map json) =>
+    _ReplyToQuestionRequest(
+      requestId: json['requestId'] as String,
+      sessionId: json['sessionId'] as String,
+      answers: (json['answers'] as List<dynamic>)
+          .map((e) => ReplyAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
 
 Map<String, dynamic> _$ReplyToQuestionRequestToJson(
   _ReplyToQuestionRequest instance,
@@ -22,10 +23,11 @@ Map<String, dynamic> _$ReplyToQuestionRequestToJson(
   'answers': instance.answers.map((e) => e.toJson()).toList(),
 };
 
-_RejectQuestionRequest _$RejectQuestionRequestFromJson(Map json) => _RejectQuestionRequest(
-  requestId: json['requestId'] as String,
-  sessionId: json['sessionId'] as String,
-);
+_RejectQuestionRequest _$RejectQuestionRequestFromJson(Map json) =>
+    _RejectQuestionRequest(
+      requestId: json['requestId'] as String,
+      sessionId: json['sessionId'] as String,
+    );
 
 Map<String, dynamic> _$RejectQuestionRequestToJson(
   _RejectQuestionRequest instance,
@@ -38,4 +40,5 @@ _ReplyAnswer _$ReplyAnswerFromJson(Map json) => _ReplyAnswer(
   values: (json['values'] as List<dynamic>).map((e) => e as String).toList(),
 );
 
-Map<String, dynamic> _$ReplyAnswerToJson(_ReplyAnswer instance) => <String, dynamic>{'values': instance.values};
+Map<String, dynamic> _$ReplyAnswerToJson(_ReplyAnswer instance) =>
+    <String, dynamic>{'values': instance.values};

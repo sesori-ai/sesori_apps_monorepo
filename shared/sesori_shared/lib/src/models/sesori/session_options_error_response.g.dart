@@ -6,14 +6,15 @@ part of 'session_options_error_response.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionOptionsErrorResponse _$SessionOptionsErrorResponseFromJson(Map json) => _SessionOptionsErrorResponse(
-  code: $enumDecode(
-    _$SessionOptionsErrorCodeEnumMap,
-    json['code'],
-    unknownValue: SessionOptionsErrorCode.unknown,
-  ),
-  actionHint: json['actionHint'] as String?,
-);
+_SessionOptionsErrorResponse _$SessionOptionsErrorResponseFromJson(Map json) =>
+    _SessionOptionsErrorResponse(
+      code: $enumDecode(
+        _$SessionOptionsErrorCodeEnumMap,
+        json['code'],
+        unknownValue: SessionOptionsErrorCode.unknown,
+      ),
+      actionHint: json['actionHint'] as String?,
+    );
 
 Map<String, dynamic> _$SessionOptionsErrorResponseToJson(
   _SessionOptionsErrorResponse instance,

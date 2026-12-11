@@ -6,14 +6,15 @@ part of 'send_to_session_error_response.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SendToSessionErrorResponse _$SendToSessionErrorResponseFromJson(Map json) => _SendToSessionErrorResponse(
-  code: $enumDecode(
-    _$SendToSessionErrorCodeEnumMap,
-    json['code'],
-    unknownValue: SendToSessionErrorCode.unknown,
-  ),
-  message: json['message'] as String?,
-);
+_SendToSessionErrorResponse _$SendToSessionErrorResponseFromJson(Map json) =>
+    _SendToSessionErrorResponse(
+      code: $enumDecode(
+        _$SendToSessionErrorCodeEnumMap,
+        json['code'],
+        unknownValue: SendToSessionErrorCode.unknown,
+      ),
+      message: json['message'] as String?,
+    );
 
 Map<String, dynamic> _$SendToSessionErrorResponseToJson(
   _SendToSessionErrorResponse instance,

@@ -6,10 +6,11 @@ part of 'move_session_pin_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_MoveSessionPinRequest _$MoveSessionPinRequestFromJson(Map json) => _MoveSessionPinRequest(
-  sessionId: json['sessionId'] as String,
-  afterSessionId: json['afterSessionId'] as String?,
-);
+_MoveSessionPinRequest _$MoveSessionPinRequestFromJson(Map json) =>
+    _MoveSessionPinRequest(
+      sessionId: json['sessionId'] as String,
+      afterSessionId: json['afterSessionId'] as String?,
+    );
 
 Map<String, dynamic> _$MoveSessionPinRequestToJson(
   _MoveSessionPinRequest instance,
@@ -18,11 +19,12 @@ Map<String, dynamic> _$MoveSessionPinRequestToJson(
   'afterSessionId': ?instance.afterSessionId,
 };
 
-_MoveSessionPinResponse _$MoveSessionPinResponseFromJson(Map json) => _MoveSessionPinResponse(
-  sessions: (json['sessions'] as List<dynamic>)
-      .map((e) => Session.fromJson(Map<String, dynamic>.from(e as Map)))
-      .toList(),
-);
+_MoveSessionPinResponse _$MoveSessionPinResponseFromJson(Map json) =>
+    _MoveSessionPinResponse(
+      sessions: (json['sessions'] as List<dynamic>)
+          .map((e) => Session.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
 
 Map<String, dynamic> _$MoveSessionPinResponseToJson(
   _MoveSessionPinResponse instance,

@@ -6,12 +6,11 @@ part of 'form_field.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_FormChoice _$FormChoiceFromJson(Map json) => _FormChoice(id: json['id'] as String, label: json['label'] as String);
+_FormChoice _$FormChoiceFromJson(Map json) =>
+    _FormChoice(id: json['id'] as String, label: json['label'] as String);
 
-Map<String, dynamic> _$FormChoiceToJson(_FormChoice instance) => <String, dynamic>{
-  'id': instance.id,
-  'label': instance.label,
-};
+Map<String, dynamic> _$FormChoiceToJson(_FormChoice instance) =>
+    <String, dynamic>{'id': instance.id, 'label': instance.label};
 
 _PendingFormField _$PendingFormFieldFromJson(Map json) => _PendingFormField(
   id: json['id'] as String,
@@ -23,17 +22,20 @@ _PendingFormField _$PendingFormFieldFromJson(Map json) => _PendingFormField(
   ),
 );
 
-Map<String, dynamic> _$PendingFormFieldToJson(_PendingFormField instance) => <String, dynamic>{
-  'id': instance.id,
-  'label': instance.label,
-  'description': ?instance.description,
-  'isRequired': instance.isRequired,
-  'schema': instance.schema.toJson(),
-};
+Map<String, dynamic> _$PendingFormFieldToJson(_PendingFormField instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'label': instance.label,
+      'description': ?instance.description,
+      'isRequired': instance.isRequired,
+      'schema': instance.schema.toJson(),
+    };
 
-FormSchemaUnknown _$FormSchemaUnknownFromJson(Map json) => FormSchemaUnknown($type: json['type'] as String?);
+FormSchemaUnknown _$FormSchemaUnknownFromJson(Map json) =>
+    FormSchemaUnknown($type: json['type'] as String?);
 
-Map<String, dynamic> _$FormSchemaUnknownToJson(FormSchemaUnknown instance) => <String, dynamic>{'type': instance.$type};
+Map<String, dynamic> _$FormSchemaUnknownToJson(FormSchemaUnknown instance) =>
+    <String, dynamic>{'type': instance.$type};
 
 FormTextSchema _$FormTextSchemaFromJson(Map json) => FormTextSchema(
   defaultValue: json['defaultValue'] as String?,
@@ -53,19 +55,20 @@ FormTextSchema _$FormTextSchemaFromJson(Map json) => FormTextSchema(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FormTextSchemaToJson(FormTextSchema instance) => <String, dynamic>{
-  'defaultValue': ?instance.defaultValue,
-  'minLength': ?_$JsonConverterToJson<num, int>(
-    instance.minLength,
-    const FormIntegerConverter().toJson,
-  ),
-  'maxLength': ?_$JsonConverterToJson<num, int>(
-    instance.maxLength,
-    const FormIntegerConverter().toJson,
-  ),
-  'format': _$FormTextFormatEnumMap[instance.format]!,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$FormTextSchemaToJson(FormTextSchema instance) =>
+    <String, dynamic>{
+      'defaultValue': ?instance.defaultValue,
+      'minLength': ?_$JsonConverterToJson<num, int>(
+        instance.minLength,
+        const FormIntegerConverter().toJson,
+      ),
+      'maxLength': ?_$JsonConverterToJson<num, int>(
+        instance.maxLength,
+        const FormIntegerConverter().toJson,
+      ),
+      'format': _$FormTextFormatEnumMap[instance.format]!,
+      'type': instance.$type,
+    };
 
 Value? _$JsonConverterFromJson<Json, Value>(
   Object? json,
@@ -102,21 +105,22 @@ FormIntegerSchema _$FormIntegerSchemaFromJson(Map json) => FormIntegerSchema(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FormIntegerSchemaToJson(FormIntegerSchema instance) => <String, dynamic>{
-  'defaultValue': ?_$JsonConverterToJson<num, int>(
-    instance.defaultValue,
-    const FormIntegerConverter().toJson,
-  ),
-  'minimum': ?_$JsonConverterToJson<num, int>(
-    instance.minimum,
-    const FormIntegerConverter().toJson,
-  ),
-  'maximum': ?_$JsonConverterToJson<num, int>(
-    instance.maximum,
-    const FormIntegerConverter().toJson,
-  ),
-  'type': instance.$type,
-};
+Map<String, dynamic> _$FormIntegerSchemaToJson(FormIntegerSchema instance) =>
+    <String, dynamic>{
+      'defaultValue': ?_$JsonConverterToJson<num, int>(
+        instance.defaultValue,
+        const FormIntegerConverter().toJson,
+      ),
+      'minimum': ?_$JsonConverterToJson<num, int>(
+        instance.minimum,
+        const FormIntegerConverter().toJson,
+      ),
+      'maximum': ?_$JsonConverterToJson<num, int>(
+        instance.maximum,
+        const FormIntegerConverter().toJson,
+      ),
+      'type': instance.$type,
+    };
 
 FormNumberSchema _$FormNumberSchemaFromJson(Map json) => FormNumberSchema(
   defaultValue: _$JsonConverterFromJson<num, double>(
@@ -134,31 +138,33 @@ FormNumberSchema _$FormNumberSchemaFromJson(Map json) => FormNumberSchema(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FormNumberSchemaToJson(FormNumberSchema instance) => <String, dynamic>{
-  'defaultValue': ?_$JsonConverterToJson<num, double>(
-    instance.defaultValue,
-    const FiniteFormNumberConverter().toJson,
-  ),
-  'minimum': ?_$JsonConverterToJson<num, double>(
-    instance.minimum,
-    const FiniteFormNumberConverter().toJson,
-  ),
-  'maximum': ?_$JsonConverterToJson<num, double>(
-    instance.maximum,
-    const FiniteFormNumberConverter().toJson,
-  ),
-  'type': instance.$type,
-};
+Map<String, dynamic> _$FormNumberSchemaToJson(FormNumberSchema instance) =>
+    <String, dynamic>{
+      'defaultValue': ?_$JsonConverterToJson<num, double>(
+        instance.defaultValue,
+        const FiniteFormNumberConverter().toJson,
+      ),
+      'minimum': ?_$JsonConverterToJson<num, double>(
+        instance.minimum,
+        const FiniteFormNumberConverter().toJson,
+      ),
+      'maximum': ?_$JsonConverterToJson<num, double>(
+        instance.maximum,
+        const FiniteFormNumberConverter().toJson,
+      ),
+      'type': instance.$type,
+    };
 
 FormBooleanSchema _$FormBooleanSchemaFromJson(Map json) => FormBooleanSchema(
   defaultValue: json['defaultValue'] as bool?,
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FormBooleanSchemaToJson(FormBooleanSchema instance) => <String, dynamic>{
-  'defaultValue': ?instance.defaultValue,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$FormBooleanSchemaToJson(FormBooleanSchema instance) =>
+    <String, dynamic>{
+      'defaultValue': ?instance.defaultValue,
+      'type': instance.$type,
+    };
 
 FormChoiceSchema _$FormChoiceSchemaFromJson(Map json) => FormChoiceSchema(
   options: (json['options'] as List<dynamic>)
@@ -168,17 +174,20 @@ FormChoiceSchema _$FormChoiceSchemaFromJson(Map json) => FormChoiceSchema(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FormChoiceSchemaToJson(FormChoiceSchema instance) => <String, dynamic>{
-  'options': instance.options.map((e) => e.toJson()).toList(),
-  'defaultOptionId': ?instance.defaultOptionId,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$FormChoiceSchemaToJson(FormChoiceSchema instance) =>
+    <String, dynamic>{
+      'options': instance.options.map((e) => e.toJson()).toList(),
+      'defaultOptionId': ?instance.defaultOptionId,
+      'type': instance.$type,
+    };
 
 FormChoicesSchema _$FormChoicesSchemaFromJson(Map json) => FormChoicesSchema(
   options: (json['options'] as List<dynamic>)
       .map((e) => FormChoice.fromJson(Map<String, dynamic>.from(e as Map)))
       .toList(),
-  defaultOptionIds: (json['defaultOptionIds'] as List<dynamic>?)?.map((e) => e as String).toList(),
+  defaultOptionIds: (json['defaultOptionIds'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
   minItems: _$JsonConverterFromJson<num, int>(
     json['minItems'],
     const FormIntegerConverter().fromJson,
@@ -190,16 +199,17 @@ FormChoicesSchema _$FormChoicesSchemaFromJson(Map json) => FormChoicesSchema(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$FormChoicesSchemaToJson(FormChoicesSchema instance) => <String, dynamic>{
-  'options': instance.options.map((e) => e.toJson()).toList(),
-  'defaultOptionIds': ?instance.defaultOptionIds,
-  'minItems': ?_$JsonConverterToJson<num, int>(
-    instance.minItems,
-    const FormIntegerConverter().toJson,
-  ),
-  'maxItems': ?_$JsonConverterToJson<num, int>(
-    instance.maxItems,
-    const FormIntegerConverter().toJson,
-  ),
-  'type': instance.$type,
-};
+Map<String, dynamic> _$FormChoicesSchemaToJson(FormChoicesSchema instance) =>
+    <String, dynamic>{
+      'options': instance.options.map((e) => e.toJson()).toList(),
+      'defaultOptionIds': ?instance.defaultOptionIds,
+      'minItems': ?_$JsonConverterToJson<num, int>(
+        instance.minItems,
+        const FormIntegerConverter().toJson,
+      ),
+      'maxItems': ?_$JsonConverterToJson<num, int>(
+        instance.maxItems,
+        const FormIntegerConverter().toJson,
+      ),
+      'type': instance.$type,
+    };

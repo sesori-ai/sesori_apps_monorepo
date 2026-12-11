@@ -12,8 +12,9 @@ _DeviceInfo _$DeviceInfoFromJson(Map json) => _DeviceInfo(
   appVersion: json['appVersion'] as String?,
 );
 
-Map<String, dynamic> _$DeviceInfoToJson(_DeviceInfo instance) => <String, dynamic>{
-  'name': instance.name,
-  'osVersion': ?instance.osVersion,
-  'appVersion': ?instance.appVersion,
-};
+Map<String, dynamic> _$DeviceInfoToJson(_DeviceInfo instance) =>
+    <String, dynamic>{
+      'name': instance.name,
+      'osVersion': ?instance.osVersion,
+      'appVersion': ?instance.appVersion,
+    };

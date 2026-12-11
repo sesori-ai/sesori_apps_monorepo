@@ -6,10 +6,11 @@ part of 'mark_session_seen_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_MarkSessionSeenRequest _$MarkSessionSeenRequestFromJson(Map json) => _MarkSessionSeenRequest(
-  sessionId: json['sessionId'] as String,
-  read: json['read'] as bool,
-);
+_MarkSessionSeenRequest _$MarkSessionSeenRequestFromJson(Map json) =>
+    _MarkSessionSeenRequest(
+      sessionId: json['sessionId'] as String,
+      read: json['read'] as bool,
+    );
 
 Map<String, dynamic> _$MarkSessionSeenRequestToJson(
   _MarkSessionSeenRequest instance,

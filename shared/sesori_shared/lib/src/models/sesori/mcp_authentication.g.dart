@@ -6,18 +6,19 @@ part of 'mcp_authentication.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_McpAuthenticationAttempt _$McpAuthenticationAttemptFromJson(Map json) => _McpAuthenticationAttempt(
-  attemptId: json['attemptId'] as String,
-  pluginId: json['pluginId'] as String,
-  target: McpEntryTarget.serverFromJson(
-    json['target'] as Map<String, dynamic>,
-  ),
-  cancellation: $enumDecode(
-    _$McpAuthenticationCancellationEnumMap,
-    json['cancellation'],
-    unknownValue: McpAuthenticationCancellation.unknown,
-  ),
-);
+_McpAuthenticationAttempt _$McpAuthenticationAttemptFromJson(Map json) =>
+    _McpAuthenticationAttempt(
+      attemptId: json['attemptId'] as String,
+      pluginId: json['pluginId'] as String,
+      target: McpEntryTarget.serverFromJson(
+        json['target'] as Map<String, dynamic>,
+      ),
+      cancellation: $enumDecode(
+        _$McpAuthenticationCancellationEnumMap,
+        json['cancellation'],
+        unknownValue: McpAuthenticationCancellation.unknown,
+      ),
+    );
 
 Map<String, dynamic> _$McpAuthenticationAttemptToJson(
   _McpAuthenticationAttempt instance,
@@ -25,7 +26,8 @@ Map<String, dynamic> _$McpAuthenticationAttemptToJson(
   'attemptId': instance.attemptId,
   'pluginId': instance.pluginId,
   'target': instance.target.toJson(),
-  'cancellation': _$McpAuthenticationCancellationEnumMap[instance.cancellation]!,
+  'cancellation':
+      _$McpAuthenticationCancellationEnumMap[instance.cancellation]!,
 };
 
 const _$McpAuthenticationCancellationEnumMap = {
@@ -48,12 +50,13 @@ Map<String, dynamic> _$McpAuthenticationIdleToJson(
   McpAuthenticationIdle instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-McpAuthenticationStarting _$McpAuthenticationStartingFromJson(Map json) => McpAuthenticationStarting(
-  attempt: McpAuthenticationAttempt.fromJson(
-    Map<String, dynamic>.from(json['attempt'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+McpAuthenticationStarting _$McpAuthenticationStartingFromJson(Map json) =>
+    McpAuthenticationStarting(
+      attempt: McpAuthenticationAttempt.fromJson(
+        Map<String, dynamic>.from(json['attempt'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$McpAuthenticationStartingToJson(
   McpAuthenticationStarting instance,
@@ -82,12 +85,13 @@ Map<String, dynamic> _$McpAuthenticationCallbackChallengeToJson(
   'type': instance.$type,
 };
 
-McpAuthenticationSettling _$McpAuthenticationSettlingFromJson(Map json) => McpAuthenticationSettling(
-  attempt: McpAuthenticationAttempt.fromJson(
-    Map<String, dynamic>.from(json['attempt'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+McpAuthenticationSettling _$McpAuthenticationSettlingFromJson(Map json) =>
+    McpAuthenticationSettling(
+      attempt: McpAuthenticationAttempt.fromJson(
+        Map<String, dynamic>.from(json['attempt'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$McpAuthenticationSettlingToJson(
   McpAuthenticationSettling instance,
@@ -96,12 +100,13 @@ Map<String, dynamic> _$McpAuthenticationSettlingToJson(
   'type': instance.$type,
 };
 
-McpAuthenticationCompleted _$McpAuthenticationCompletedFromJson(Map json) => McpAuthenticationCompleted(
-  attempt: McpAuthenticationAttempt.fromJson(
-    Map<String, dynamic>.from(json['attempt'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+McpAuthenticationCompleted _$McpAuthenticationCompletedFromJson(Map json) =>
+    McpAuthenticationCompleted(
+      attempt: McpAuthenticationAttempt.fromJson(
+        Map<String, dynamic>.from(json['attempt'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$McpAuthenticationCompletedToJson(
   McpAuthenticationCompleted instance,
@@ -110,17 +115,18 @@ Map<String, dynamic> _$McpAuthenticationCompletedToJson(
   'type': instance.$type,
 };
 
-McpAuthenticationFailed _$McpAuthenticationFailedFromJson(Map json) => McpAuthenticationFailed(
-  attempt: McpAuthenticationAttempt.fromJson(
-    Map<String, dynamic>.from(json['attempt'] as Map),
-  ),
-  reason: $enumDecode(
-    _$McpAuthenticationFailureReasonEnumMap,
-    json['reason'],
-    unknownValue: McpAuthenticationFailureReason.unknown,
-  ),
-  $type: json['type'] as String?,
-);
+McpAuthenticationFailed _$McpAuthenticationFailedFromJson(Map json) =>
+    McpAuthenticationFailed(
+      attempt: McpAuthenticationAttempt.fromJson(
+        Map<String, dynamic>.from(json['attempt'] as Map),
+      ),
+      reason: $enumDecode(
+        _$McpAuthenticationFailureReasonEnumMap,
+        json['reason'],
+        unknownValue: McpAuthenticationFailureReason.unknown,
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$McpAuthenticationFailedToJson(
   McpAuthenticationFailed instance,
@@ -139,12 +145,13 @@ const _$McpAuthenticationFailureReasonEnumMap = {
   McpAuthenticationFailureReason.interrupted: 'interrupted',
 };
 
-McpAuthenticationCancelled _$McpAuthenticationCancelledFromJson(Map json) => McpAuthenticationCancelled(
-  attempt: McpAuthenticationAttempt.fromJson(
-    Map<String, dynamic>.from(json['attempt'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+McpAuthenticationCancelled _$McpAuthenticationCancelledFromJson(Map json) =>
+    McpAuthenticationCancelled(
+      attempt: McpAuthenticationAttempt.fromJson(
+        Map<String, dynamic>.from(json['attempt'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$McpAuthenticationCancelledToJson(
   McpAuthenticationCancelled instance,
@@ -197,12 +204,13 @@ Map<String, dynamic> _$McpAuthenticationResultUnknownToJson(
   McpAuthenticationResultUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-McpAuthenticationStateResult _$McpAuthenticationStateResultFromJson(Map json) => McpAuthenticationStateResult(
-  state: McpAuthenticationState.fromJson(
-    Map<String, dynamic>.from(json['state'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+McpAuthenticationStateResult _$McpAuthenticationStateResultFromJson(Map json) =>
+    McpAuthenticationStateResult(
+      state: McpAuthenticationState.fromJson(
+        Map<String, dynamic>.from(json['state'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$McpAuthenticationStateResultToJson(
   McpAuthenticationStateResult instance,
@@ -218,14 +226,15 @@ Map<String, dynamic> _$McpAuthenticationBusyToJson(
   McpAuthenticationBusy instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-McpAuthenticationUnavailable _$McpAuthenticationUnavailableFromJson(Map json) => McpAuthenticationUnavailable(
-  reason: $enumDecode(
-    _$McpAuthenticationUnavailableReasonEnumMap,
-    json['reason'],
-    unknownValue: McpAuthenticationUnavailableReason.unknown,
-  ),
-  $type: json['type'] as String?,
-);
+McpAuthenticationUnavailable _$McpAuthenticationUnavailableFromJson(Map json) =>
+    McpAuthenticationUnavailable(
+      reason: $enumDecode(
+        _$McpAuthenticationUnavailableReasonEnumMap,
+        json['reason'],
+        unknownValue: McpAuthenticationUnavailableReason.unknown,
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$McpAuthenticationUnavailableToJson(
   McpAuthenticationUnavailable instance,
@@ -241,10 +250,12 @@ const _$McpAuthenticationUnavailableReasonEnumMap = {
   McpAuthenticationUnavailableReason.liveSessionRequired: 'liveSessionRequired',
   McpAuthenticationUnavailableReason.pluginInactive: 'pluginInactive',
   McpAuthenticationUnavailableReason.targetNotFound: 'targetNotFound',
-  McpAuthenticationUnavailableReason.nativeConfigurationRequired: 'nativeConfigurationRequired',
+  McpAuthenticationUnavailableReason.nativeConfigurationRequired:
+      'nativeConfigurationRequired',
   McpAuthenticationUnavailableReason.notSupported: 'notSupported',
   McpAuthenticationUnavailableReason.notImplemented: 'notImplemented',
   McpAuthenticationUnavailableReason.attemptNotFound: 'attemptNotFound',
   McpAuthenticationUnavailableReason.callbackRejected: 'callbackRejected',
-  McpAuthenticationUnavailableReason.nativeCancellationUnavailable: 'nativeCancellationUnavailable',
+  McpAuthenticationUnavailableReason.nativeCancellationUnavailable:
+      'nativeCancellationUnavailable',
 };

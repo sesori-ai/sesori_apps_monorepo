@@ -12,8 +12,9 @@ _AuthInitResponse _$AuthInitResponseFromJson(Map json) => _AuthInitResponse(
   expiresIn: (json['expiresIn'] as num).toInt(),
 );
 
-Map<String, dynamic> _$AuthInitResponseToJson(_AuthInitResponse instance) => <String, dynamic>{
-  'authUrl': instance.authUrl,
-  'state': instance.state,
-  'expiresIn': instance.expiresIn,
-};
+Map<String, dynamic> _$AuthInitResponseToJson(_AuthInitResponse instance) =>
+    <String, dynamic>{
+      'authUrl': instance.authUrl,
+      'state': instance.state,
+      'expiresIn': instance.expiresIn,
+    };

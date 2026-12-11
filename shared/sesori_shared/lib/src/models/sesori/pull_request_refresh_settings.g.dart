@@ -6,7 +6,8 @@ part of 'pull_request_refresh_settings.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_PullRequestRefreshSettingsResponse _$PullRequestRefreshSettingsResponseFromJson(Map json) =>
+_PullRequestRefreshSettingsResponse
+_$PullRequestRefreshSettingsResponseFromJson(Map json) =>
     _PullRequestRefreshSettingsResponse(
       intervalSeconds: strictIntJsonConverter.fromJson(json['intervalSeconds']),
     );

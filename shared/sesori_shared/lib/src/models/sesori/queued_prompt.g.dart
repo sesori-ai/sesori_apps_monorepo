@@ -6,30 +6,31 @@ part of 'queued_prompt.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_QueuedSessionPrompt _$QueuedSessionPromptFromJson(Map json) => _QueuedSessionPrompt(
-  id: json['id'] as String,
-  dispatchState:
-      $enumDecodeNullable(
-        _$QueuedPromptDispatchStateEnumMap,
-        json['dispatchState'],
-        unknownValue: QueuedPromptDispatchState.unknown,
-      ) ??
-      QueuedPromptDispatchState.unknown,
-  text: json['text'] as String?,
-  command: json['command'] as String?,
-  commandSource: $enumDecodeNullable(
-    _$CommandSourceEnumMap,
-    json['commandSource'],
-    unknownValue: CommandSource.unknown,
-  ),
-  handoff: json['handoff'] == null
-      ? null
-      : MessageHandoff.fromJson(
-          Map<String, dynamic>.from(json['handoff'] as Map),
-        ),
-  attachmentCount: (json['attachmentCount'] as num?)?.toInt() ?? 0,
-  createdAt: (json['createdAt'] as num).toInt(),
-);
+_QueuedSessionPrompt _$QueuedSessionPromptFromJson(Map json) =>
+    _QueuedSessionPrompt(
+      id: json['id'] as String,
+      dispatchState:
+          $enumDecodeNullable(
+            _$QueuedPromptDispatchStateEnumMap,
+            json['dispatchState'],
+            unknownValue: QueuedPromptDispatchState.unknown,
+          ) ??
+          QueuedPromptDispatchState.unknown,
+      text: json['text'] as String?,
+      command: json['command'] as String?,
+      commandSource: $enumDecodeNullable(
+        _$CommandSourceEnumMap,
+        json['commandSource'],
+        unknownValue: CommandSource.unknown,
+      ),
+      handoff: json['handoff'] == null
+          ? null
+          : MessageHandoff.fromJson(
+              Map<String, dynamic>.from(json['handoff'] as Map),
+            ),
+      attachmentCount: (json['attachmentCount'] as num?)?.toInt() ?? 0,
+      createdAt: (json['createdAt'] as num).toInt(),
+    );
 
 Map<String, dynamic> _$QueuedSessionPromptToJson(
   _QueuedSessionPrompt instance,
@@ -57,24 +58,26 @@ const _$CommandSourceEnumMap = {
   CommandSource.unknown: 'unknown',
 };
 
-_QueuedPromptResponse _$QueuedPromptResponseFromJson(Map json) => _QueuedPromptResponse(
-  data: (json['data'] as List<dynamic>)
-      .map(
-        (e) => QueuedSessionPrompt.fromJson(
-          Map<String, dynamic>.from(e as Map),
-        ),
-      )
-      .toList(),
-);
+_QueuedPromptResponse _$QueuedPromptResponseFromJson(Map json) =>
+    _QueuedPromptResponse(
+      data: (json['data'] as List<dynamic>)
+          .map(
+            (e) => QueuedSessionPrompt.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+    );
 
 Map<String, dynamic> _$QueuedPromptResponseToJson(
   _QueuedPromptResponse instance,
 ) => <String, dynamic>{'data': instance.data.map((e) => e.toJson()).toList()};
 
-_CancelQueuedPromptRequest _$CancelQueuedPromptRequestFromJson(Map json) => _CancelQueuedPromptRequest(
-  sessionId: json['sessionId'] as String,
-  promptId: json['promptId'] as String,
-);
+_CancelQueuedPromptRequest _$CancelQueuedPromptRequestFromJson(Map json) =>
+    _CancelQueuedPromptRequest(
+      sessionId: json['sessionId'] as String,
+      promptId: json['promptId'] as String,
+    );
 
 Map<String, dynamic> _$CancelQueuedPromptRequestToJson(
   _CancelQueuedPromptRequest instance,

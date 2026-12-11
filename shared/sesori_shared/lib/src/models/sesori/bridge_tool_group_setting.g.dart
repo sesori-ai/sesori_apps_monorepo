@@ -6,12 +6,13 @@ part of 'bridge_tool_group_setting.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_BridgeToolGroupSetting _$BridgeToolGroupSettingFromJson(Map json) => _BridgeToolGroupSetting(
-  id: json['id'] as String,
-  title: json['title'] as String,
-  summary: json['summary'] as String,
-  enabled: json['enabled'] as bool,
-);
+_BridgeToolGroupSetting _$BridgeToolGroupSettingFromJson(Map json) =>
+    _BridgeToolGroupSetting(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      summary: json['summary'] as String,
+      enabled: json['enabled'] as bool,
+    );
 
 Map<String, dynamic> _$BridgeToolGroupSettingToJson(
   _BridgeToolGroupSetting instance,

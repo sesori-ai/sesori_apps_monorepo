@@ -6,10 +6,11 @@ part of 'session_archived_rejection.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionArchivedRejection _$SessionArchivedRejectionFromJson(Map json) => _SessionArchivedRejection(
-  sessionId: json['sessionId'] as String,
-  reason: $enumDecode(_$SessionArchivedReasonEnumMap, json['reason']),
-);
+_SessionArchivedRejection _$SessionArchivedRejectionFromJson(Map json) =>
+    _SessionArchivedRejection(
+      sessionId: json['sessionId'] as String,
+      reason: $enumDecode(_$SessionArchivedReasonEnumMap, json['reason']),
+    );
 
 Map<String, dynamic> _$SessionArchivedRejectionToJson(
   _SessionArchivedRejection instance,

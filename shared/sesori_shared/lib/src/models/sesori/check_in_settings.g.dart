@@ -29,7 +29,8 @@ _CheckInQuietHours _$CheckInQuietHoursFromJson(Map json) => _CheckInQuietHours(
   endMinute: strictIntJsonConverter.fromJson(json['endMinute']),
 );
 
-Map<String, dynamic> _$CheckInQuietHoursToJson(_CheckInQuietHours instance) => <String, dynamic>{
-  'startMinute': ?strictIntJsonConverter.toJson(instance.startMinute),
-  'endMinute': ?strictIntJsonConverter.toJson(instance.endMinute),
-};
+Map<String, dynamic> _$CheckInQuietHoursToJson(_CheckInQuietHours instance) =>
+    <String, dynamic>{
+      'startMinute': ?strictIntJsonConverter.toJson(instance.startMinute),
+      'endMinute': ?strictIntJsonConverter.toJson(instance.endMinute),
+    };

@@ -6,10 +6,11 @@ part of 'catalog_import_progress.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_CatalogImportNewItems _$CatalogImportNewItemsFromJson(Map json) => _CatalogImportNewItems(
-  projects: (json['projects'] as num).toInt(),
-  sessions: (json['sessions'] as num).toInt(),
-);
+_CatalogImportNewItems _$CatalogImportNewItemsFromJson(Map json) =>
+    _CatalogImportNewItems(
+      projects: (json['projects'] as num).toInt(),
+      sessions: (json['sessions'] as num).toInt(),
+    );
 
 Map<String, dynamic> _$CatalogImportNewItemsToJson(
   _CatalogImportNewItems instance,
@@ -18,12 +19,13 @@ Map<String, dynamic> _$CatalogImportNewItemsToJson(
   'sessions': instance.sessions,
 };
 
-CatalogImportEnumerating _$CatalogImportEnumeratingFromJson(Map json) => CatalogImportEnumerating(
-  pluginId: json['pluginId'] as String,
-  projectsSeen: (json['projectsSeen'] as num).toInt(),
-  sessionsSeen: (json['sessionsSeen'] as num).toInt(),
-  $type: json['type'] as String?,
-);
+CatalogImportEnumerating _$CatalogImportEnumeratingFromJson(Map json) =>
+    CatalogImportEnumerating(
+      pluginId: json['pluginId'] as String,
+      projectsSeen: (json['projectsSeen'] as num).toInt(),
+      sessionsSeen: (json['sessionsSeen'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$CatalogImportEnumeratingToJson(
   CatalogImportEnumerating instance,
@@ -34,12 +36,13 @@ Map<String, dynamic> _$CatalogImportEnumeratingToJson(
   'type': instance.$type,
 };
 
-CatalogImportCommitting _$CatalogImportCommittingFromJson(Map json) => CatalogImportCommitting(
-  pluginId: json['pluginId'] as String,
-  projectsSeen: (json['projectsSeen'] as num).toInt(),
-  sessionsSeen: (json['sessionsSeen'] as num).toInt(),
-  $type: json['type'] as String?,
-);
+CatalogImportCommitting _$CatalogImportCommittingFromJson(Map json) =>
+    CatalogImportCommitting(
+      pluginId: json['pluginId'] as String,
+      projectsSeen: (json['projectsSeen'] as num).toInt(),
+      sessionsSeen: (json['sessionsSeen'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$CatalogImportCommittingToJson(
   CatalogImportCommitting instance,
@@ -50,18 +53,19 @@ Map<String, dynamic> _$CatalogImportCommittingToJson(
   'type': instance.$type,
 };
 
-CatalogImportCompleted _$CatalogImportCompletedFromJson(Map json) => CatalogImportCompleted(
-  pluginId: json['pluginId'] as String,
-  projectsImported: (json['projectsImported'] as num).toInt(),
-  sessionsImported: (json['sessionsImported'] as num).toInt(),
-  completedAt: (json['completedAt'] as num).toInt(),
-  newItems: json['newItems'] == null
-      ? null
-      : CatalogImportNewItems.fromJson(
-          Map<String, dynamic>.from(json['newItems'] as Map),
-        ),
-  $type: json['type'] as String?,
-);
+CatalogImportCompleted _$CatalogImportCompletedFromJson(Map json) =>
+    CatalogImportCompleted(
+      pluginId: json['pluginId'] as String,
+      projectsImported: (json['projectsImported'] as num).toInt(),
+      sessionsImported: (json['sessionsImported'] as num).toInt(),
+      completedAt: (json['completedAt'] as num).toInt(),
+      newItems: json['newItems'] == null
+          ? null
+          : CatalogImportNewItems.fromJson(
+              Map<String, dynamic>.from(json['newItems'] as Map),
+            ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$CatalogImportCompletedToJson(
   CatalogImportCompleted instance,
@@ -74,20 +78,22 @@ Map<String, dynamic> _$CatalogImportCompletedToJson(
   'type': instance.$type,
 };
 
-CatalogImportCancelled _$CatalogImportCancelledFromJson(Map json) => CatalogImportCancelled(
-  pluginId: json['pluginId'] as String,
-  $type: json['type'] as String?,
-);
+CatalogImportCancelled _$CatalogImportCancelledFromJson(Map json) =>
+    CatalogImportCancelled(
+      pluginId: json['pluginId'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$CatalogImportCancelledToJson(
   CatalogImportCancelled instance,
 ) => <String, dynamic>{'pluginId': instance.pluginId, 'type': instance.$type};
 
-CatalogImportFailed _$CatalogImportFailedFromJson(Map json) => CatalogImportFailed(
-  pluginId: json['pluginId'] as String,
-  message: json['message'] as String,
-  $type: json['type'] as String?,
-);
+CatalogImportFailed _$CatalogImportFailedFromJson(Map json) =>
+    CatalogImportFailed(
+      pluginId: json['pluginId'] as String,
+      message: json['message'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$CatalogImportFailedToJson(
   CatalogImportFailed instance,

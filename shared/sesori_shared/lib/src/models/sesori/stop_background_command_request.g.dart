@@ -27,10 +27,11 @@ Map<String, dynamic> _$StopBackgroundCommandStoppedToJson(
   StopBackgroundCommandStopped instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-StopBackgroundCommandRefused _$StopBackgroundCommandRefusedFromJson(Map json) => StopBackgroundCommandRefused(
-  reason: json['reason'] as String,
-  $type: json['kind'] as String?,
-);
+StopBackgroundCommandRefused _$StopBackgroundCommandRefusedFromJson(Map json) =>
+    StopBackgroundCommandRefused(
+      reason: json['reason'] as String,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$StopBackgroundCommandRefusedToJson(
   StopBackgroundCommandRefused instance,

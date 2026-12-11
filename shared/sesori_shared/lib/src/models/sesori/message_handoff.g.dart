@@ -12,17 +12,19 @@ MessageHandoffSent _$MessageHandoffSentFromJson(Map json) => MessageHandoffSent(
   $type: json['kind'] as String?,
 );
 
-Map<String, dynamic> _$MessageHandoffSentToJson(MessageHandoffSent instance) => <String, dynamic>{
-  'targetSessionId': instance.targetSessionId,
-  'targetTitle': ?instance.targetTitle,
-  'kind': instance.$type,
-};
+Map<String, dynamic> _$MessageHandoffSentToJson(MessageHandoffSent instance) =>
+    <String, dynamic>{
+      'targetSessionId': instance.targetSessionId,
+      'targetTitle': ?instance.targetTitle,
+      'kind': instance.$type,
+    };
 
-MessageHandoffNotSent _$MessageHandoffNotSentFromJson(Map json) => MessageHandoffNotSent(
-  targetSessionId: json['targetSessionId'] as String,
-  targetTitle: json['targetTitle'] as String?,
-  $type: json['kind'] as String?,
-);
+MessageHandoffNotSent _$MessageHandoffNotSentFromJson(Map json) =>
+    MessageHandoffNotSent(
+      targetSessionId: json['targetSessionId'] as String,
+      targetTitle: json['targetTitle'] as String?,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$MessageHandoffNotSentToJson(
   MessageHandoffNotSent instance,
@@ -32,13 +34,14 @@ Map<String, dynamic> _$MessageHandoffNotSentToJson(
   'kind': instance.$type,
 };
 
-MessageHandoffReceived _$MessageHandoffReceivedFromJson(Map json) => MessageHandoffReceived(
-  sourceSessionId: json['sourceSessionId'] as String,
-  sourceTitle: json['sourceTitle'] as String?,
-  summary: json['summary'] as String,
-  transcriptPath: json['transcriptPath'] as String,
-  $type: json['kind'] as String?,
-);
+MessageHandoffReceived _$MessageHandoffReceivedFromJson(Map json) =>
+    MessageHandoffReceived(
+      sourceSessionId: json['sourceSessionId'] as String,
+      sourceTitle: json['sourceTitle'] as String?,
+      summary: json['summary'] as String,
+      transcriptPath: json['transcriptPath'] as String,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$MessageHandoffReceivedToJson(
   MessageHandoffReceived instance,

@@ -6,7 +6,8 @@ part of 'bridge_setting_update.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-PullRequestRefreshIntervalSettingUpdate _$PullRequestRefreshIntervalSettingUpdateFromJson(Map json) =>
+PullRequestRefreshIntervalSettingUpdate
+_$PullRequestRefreshIntervalSettingUpdateFromJson(Map json) =>
     PullRequestRefreshIntervalSettingUpdate(
       intervalSeconds: strictIntJsonConverter.fromJson(json['intervalSeconds']),
       $type: json['type'] as String?,
@@ -24,12 +25,11 @@ YoloSettingUpdate _$YoloSettingUpdateFromJson(Map json) => YoloSettingUpdate(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$YoloSettingUpdateToJson(YoloSettingUpdate instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$YoloSettingUpdateToJson(YoloSettingUpdate instance) =>
+    <String, dynamic>{'enabled': instance.enabled, 'type': instance.$type};
 
-WarmUpPluginsOnSessionOpenSettingUpdate _$WarmUpPluginsOnSessionOpenSettingUpdateFromJson(Map json) =>
+WarmUpPluginsOnSessionOpenSettingUpdate
+_$WarmUpPluginsOnSessionOpenSettingUpdateFromJson(Map json) =>
     WarmUpPluginsOnSessionOpenSettingUpdate(
       enabled: json['enabled'] as bool,
       $type: json['type'] as String?,
@@ -39,20 +39,22 @@ Map<String, dynamic> _$WarmUpPluginsOnSessionOpenSettingUpdateToJson(
   WarmUpPluginsOnSessionOpenSettingUpdate instance,
 ) => <String, dynamic>{'enabled': instance.enabled, 'type': instance.$type};
 
-AgentToolsSettingUpdate _$AgentToolsSettingUpdateFromJson(Map json) => AgentToolsSettingUpdate(
-  enabled: json['enabled'] as bool,
-  $type: json['type'] as String?,
-);
+AgentToolsSettingUpdate _$AgentToolsSettingUpdateFromJson(Map json) =>
+    AgentToolsSettingUpdate(
+      enabled: json['enabled'] as bool,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$AgentToolsSettingUpdateToJson(
   AgentToolsSettingUpdate instance,
 ) => <String, dynamic>{'enabled': instance.enabled, 'type': instance.$type};
 
-ToolGroupSettingUpdate _$ToolGroupSettingUpdateFromJson(Map json) => ToolGroupSettingUpdate(
-  id: json['id'] as String,
-  enabled: json['enabled'] as bool,
-  $type: json['type'] as String?,
-);
+ToolGroupSettingUpdate _$ToolGroupSettingUpdateFromJson(Map json) =>
+    ToolGroupSettingUpdate(
+      id: json['id'] as String,
+      enabled: json['enabled'] as bool,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$ToolGroupSettingUpdateToJson(
   ToolGroupSettingUpdate instance,
@@ -62,14 +64,15 @@ Map<String, dynamic> _$ToolGroupSettingUpdateToJson(
   'type': instance.$type,
 };
 
-ReleaseTrackSettingUpdate _$ReleaseTrackSettingUpdateFromJson(Map json) => ReleaseTrackSettingUpdate(
-  track: $enumDecode(
-    _$BridgeReleaseTrackEnumMap,
-    json['track'],
-    unknownValue: BridgeReleaseTrack.unknown,
-  ),
-  $type: json['type'] as String?,
-);
+ReleaseTrackSettingUpdate _$ReleaseTrackSettingUpdateFromJson(Map json) =>
+    ReleaseTrackSettingUpdate(
+      track: $enumDecode(
+        _$BridgeReleaseTrackEnumMap,
+        json['track'],
+        unknownValue: BridgeReleaseTrack.unknown,
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$ReleaseTrackSettingUpdateToJson(
   ReleaseTrackSettingUpdate instance,
@@ -84,21 +87,23 @@ const _$BridgeReleaseTrackEnumMap = {
   BridgeReleaseTrack.unknown: 'unknown',
 };
 
-PreventSleepSettingUpdate _$PreventSleepSettingUpdateFromJson(Map json) => PreventSleepSettingUpdate(
-  enabled: json['enabled'] as bool,
-  $type: json['type'] as String?,
-);
+PreventSleepSettingUpdate _$PreventSleepSettingUpdateFromJson(Map json) =>
+    PreventSleepSettingUpdate(
+      enabled: json['enabled'] as bool,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$PreventSleepSettingUpdateToJson(
   PreventSleepSettingUpdate instance,
 ) => <String, dynamic>{'enabled': instance.enabled, 'type': instance.$type};
 
-CheckInsSettingUpdate _$CheckInsSettingUpdateFromJson(Map json) => CheckInsSettingUpdate(
-  settings: CheckInSettings.fromJson(
-    Map<String, dynamic>.from(json['settings'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+CheckInsSettingUpdate _$CheckInsSettingUpdateFromJson(Map json) =>
+    CheckInsSettingUpdate(
+      settings: CheckInSettings.fromJson(
+        Map<String, dynamic>.from(json['settings'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$CheckInsSettingUpdateToJson(
   CheckInsSettingUpdate instance,
@@ -127,7 +132,8 @@ _$PullRequestRefreshIntervalOutOfRangeSettingUpdateRejectionFromJson(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$PullRequestRefreshIntervalOutOfRangeSettingUpdateRejectionToJson(
+Map<String, dynamic>
+_$PullRequestRefreshIntervalOutOfRangeSettingUpdateRejectionToJson(
   PullRequestRefreshIntervalOutOfRangeSettingUpdateRejection instance,
 ) => <String, dynamic>{
   'minimumIntervalSeconds': ?strictIntJsonConverter.toJson(
@@ -139,7 +145,8 @@ Map<String, dynamic> _$PullRequestRefreshIntervalOutOfRangeSettingUpdateRejectio
   'type': instance.$type,
 };
 
-UnknownBridgeSettingUpdateRejection _$UnknownBridgeSettingUpdateRejectionFromJson(Map json) =>
+UnknownBridgeSettingUpdateRejection
+_$UnknownBridgeSettingUpdateRejectionFromJson(Map json) =>
     UnknownBridgeSettingUpdateRejection($type: json['type'] as String?);
 
 Map<String, dynamic> _$UnknownBridgeSettingUpdateRejectionToJson(

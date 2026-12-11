@@ -19,12 +19,13 @@ _HealthResponse _$HealthResponseFromJson(Map json) => _HealthResponse(
       BridgeKind.cli,
 );
 
-Map<String, dynamic> _$HealthResponseToJson(_HealthResponse instance) => <String, dynamic>{
-  'healthy': instance.healthy,
-  'version': instance.version,
-  'filesystemAccessDegraded': instance.filesystemAccessDegraded,
-  'bridgeKind': _$BridgeKindEnumMap[instance.bridgeKind]!,
-};
+Map<String, dynamic> _$HealthResponseToJson(_HealthResponse instance) =>
+    <String, dynamic>{
+      'healthy': instance.healthy,
+      'version': instance.version,
+      'filesystemAccessDegraded': instance.filesystemAccessDegraded,
+      'bridgeKind': _$BridgeKindEnumMap[instance.bridgeKind]!,
+    };
 
 const _$BridgeKindEnumMap = {
   BridgeKind.cli: 'cli',

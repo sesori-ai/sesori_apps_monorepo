@@ -6,11 +6,12 @@ part of 'control_message.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-ControlTokenRequest _$ControlTokenRequestFromJson(Map json) => ControlTokenRequest(
-  id: json['id'] as String,
-  forceRefresh: json['forceRefresh'] as bool? ?? false,
-  $type: json['type'] as String?,
-);
+ControlTokenRequest _$ControlTokenRequestFromJson(Map json) =>
+    ControlTokenRequest(
+      id: json['id'] as String,
+      forceRefresh: json['forceRefresh'] as bool? ?? false,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$ControlTokenRequestToJson(
   ControlTokenRequest instance,
@@ -20,11 +21,12 @@ Map<String, dynamic> _$ControlTokenRequestToJson(
   'type': instance.$type,
 };
 
-ControlTokenResponse _$ControlTokenResponseFromJson(Map json) => ControlTokenResponse(
-  id: json['id'] as String,
-  accessToken: json['accessToken'] as String?,
-  $type: json['type'] as String?,
-);
+ControlTokenResponse _$ControlTokenResponseFromJson(Map json) =>
+    ControlTokenResponse(
+      id: json['id'] as String,
+      accessToken: json['accessToken'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$ControlTokenResponseToJson(
   ControlTokenResponse instance,
@@ -34,10 +36,11 @@ Map<String, dynamic> _$ControlTokenResponseToJson(
   'type': instance.$type,
 };
 
-ControlTokenRetryLater _$ControlTokenRetryLaterFromJson(Map json) => ControlTokenRetryLater(
-  id: json['id'] as String,
-  $type: json['type'] as String?,
-);
+ControlTokenRetryLater _$ControlTokenRetryLaterFromJson(Map json) =>
+    ControlTokenRetryLater(
+      id: json['id'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$ControlTokenRetryLaterToJson(
   ControlTokenRetryLater instance,
@@ -82,11 +85,12 @@ const _$ControlRelayConnectionStateEnumMap = {
   ControlRelayConnectionState.takenOver: 'taken_over',
 };
 
-ControlPromptRequest _$ControlPromptRequestFromJson(Map json) => ControlPromptRequest(
-  id: json['id'] as String,
-  message: json['message'] as String?,
-  $type: json['type'] as String?,
-);
+ControlPromptRequest _$ControlPromptRequestFromJson(Map json) =>
+    ControlPromptRequest(
+      id: json['id'] as String,
+      message: json['message'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$ControlPromptRequestToJson(
   ControlPromptRequest instance,
@@ -96,11 +100,12 @@ Map<String, dynamic> _$ControlPromptRequestToJson(
   'type': instance.$type,
 };
 
-ControlPromptResponse _$ControlPromptResponseFromJson(Map json) => ControlPromptResponse(
-  id: json['id'] as String,
-  accepted: json['accepted'] as bool,
-  $type: json['type'] as String?,
-);
+ControlPromptResponse _$ControlPromptResponseFromJson(Map json) =>
+    ControlPromptResponse(
+      id: json['id'] as String,
+      accepted: json['accepted'] as bool,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$ControlPromptResponseToJson(
   ControlPromptResponse instance,
@@ -110,9 +115,11 @@ Map<String, dynamic> _$ControlPromptResponseToJson(
   'type': instance.$type,
 };
 
-ControlShutdown _$ControlShutdownFromJson(Map json) => ControlShutdown($type: json['type'] as String?);
+ControlShutdown _$ControlShutdownFromJson(Map json) =>
+    ControlShutdown($type: json['type'] as String?);
 
-Map<String, dynamic> _$ControlShutdownToJson(ControlShutdown instance) => <String, dynamic>{'type': instance.$type};
+Map<String, dynamic> _$ControlShutdownToJson(ControlShutdown instance) =>
+    <String, dynamic>{'type': instance.$type};
 
 ControlUnregisterAndExit _$ControlUnregisterAndExitFromJson(Map json) =>
     ControlUnregisterAndExit($type: json['type'] as String?);
@@ -126,19 +133,18 @@ ControlRegistered _$ControlRegisteredFromJson(Map json) => ControlRegistered(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$ControlRegisteredToJson(ControlRegistered instance) => <String, dynamic>{
-  'bridgeId': instance.bridgeId,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$ControlRegisteredToJson(ControlRegistered instance) =>
+    <String, dynamic>{'bridgeId': instance.bridgeId, 'type': instance.$type};
 
-ControlUpdateAvailability _$ControlUpdateAvailabilityFromJson(Map json) => ControlUpdateAvailability(
-  ready: json['ready'] == null
-      ? null
-      : DesktopUpdateVersion.fromJson(
-          Map<String, dynamic>.from(json['ready'] as Map),
-        ),
-  $type: json['type'] as String?,
-);
+ControlUpdateAvailability _$ControlUpdateAvailabilityFromJson(Map json) =>
+    ControlUpdateAvailability(
+      ready: json['ready'] == null
+          ? null
+          : DesktopUpdateVersion.fromJson(
+              Map<String, dynamic>.from(json['ready'] as Map),
+            ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$ControlUpdateAvailabilityToJson(
   ControlUpdateAvailability instance,
@@ -154,11 +160,12 @@ Map<String, dynamic> _$ControlRestartToUpdateToJson(
   ControlRestartToUpdate instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-_ControlUnhealthyPlugin _$ControlUnhealthyPluginFromJson(Map json) => _ControlUnhealthyPlugin(
-  displayName: json['displayName'] as String,
-  state: $enumDecode(_$ControlUnhealthyPluginStateEnumMap, json['state']),
-  actionHint: json['actionHint'] as String?,
-);
+_ControlUnhealthyPlugin _$ControlUnhealthyPluginFromJson(Map json) =>
+    _ControlUnhealthyPlugin(
+      displayName: json['displayName'] as String,
+      state: $enumDecode(_$ControlUnhealthyPluginStateEnumMap, json['state']),
+      actionHint: json['actionHint'] as String?,
+    );
 
 Map<String, dynamic> _$ControlUnhealthyPluginToJson(
   _ControlUnhealthyPlugin instance,

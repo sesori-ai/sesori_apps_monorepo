@@ -20,17 +20,22 @@ Map<String, dynamic> _$FilesystemSuggestionsRequestToJson(
   'prefix': ?instance.prefix,
 };
 
-_FilesystemSuggestions _$FilesystemSuggestionsFromJson(Map json) => _FilesystemSuggestions(
-  data: (json['data'] as List<dynamic>)
-      .map(
-        (e) => FilesystemSuggestion.fromJson(
-          Map<String, dynamic>.from(e as Map),
-        ),
-      )
-      .toList(),
-  path: json['path'] as String?,
-  driveRoots: (json['driveRoots'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const <String>[],
-);
+_FilesystemSuggestions _$FilesystemSuggestionsFromJson(Map json) =>
+    _FilesystemSuggestions(
+      data: (json['data'] as List<dynamic>)
+          .map(
+            (e) => FilesystemSuggestion.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+      path: json['path'] as String?,
+      driveRoots:
+          (json['driveRoots'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+    );
 
 Map<String, dynamic> _$FilesystemSuggestionsToJson(
   _FilesystemSuggestions instance,
@@ -40,11 +45,12 @@ Map<String, dynamic> _$FilesystemSuggestionsToJson(
   'driveRoots': instance.driveRoots,
 };
 
-_FilesystemSuggestion _$FilesystemSuggestionFromJson(Map json) => _FilesystemSuggestion(
-  path: json['path'] as String,
-  name: json['name'] as String,
-  isGitRepo: json['isGitRepo'] as bool,
-);
+_FilesystemSuggestion _$FilesystemSuggestionFromJson(Map json) =>
+    _FilesystemSuggestion(
+      path: json['path'] as String,
+      name: json['name'] as String,
+      isGitRepo: json['isGitRepo'] as bool,
+    );
 
 Map<String, dynamic> _$FilesystemSuggestionToJson(
   _FilesystemSuggestion instance,

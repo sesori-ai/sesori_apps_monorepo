@@ -6,12 +6,13 @@ part of 'sesori_tool_detail.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-SesoriToolDetailMessageAgent _$SesoriToolDetailMessageAgentFromJson(Map json) => SesoriToolDetailMessageAgent(
-  agentId: json['agentId'] as String,
-  agentName: json['agentName'] as String,
-  preview: json['preview'] as String,
-  $type: json['kind'] as String?,
-);
+SesoriToolDetailMessageAgent _$SesoriToolDetailMessageAgentFromJson(Map json) =>
+    SesoriToolDetailMessageAgent(
+      agentId: json['agentId'] as String,
+      agentName: json['agentName'] as String,
+      preview: json['preview'] as String,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriToolDetailMessageAgentToJson(
   SesoriToolDetailMessageAgent instance,
@@ -22,11 +23,12 @@ Map<String, dynamic> _$SesoriToolDetailMessageAgentToJson(
   'kind': instance.$type,
 };
 
-SesoriToolDetailShareSkill _$SesoriToolDetailShareSkillFromJson(Map json) => SesoriToolDetailShareSkill(
-  skillId: json['skillId'] as String,
-  name: json['name'] as String,
-  $type: json['kind'] as String?,
-);
+SesoriToolDetailShareSkill _$SesoriToolDetailShareSkillFromJson(Map json) =>
+    SesoriToolDetailShareSkill(
+      skillId: json['skillId'] as String,
+      name: json['name'] as String,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriToolDetailShareSkillToJson(
   SesoriToolDetailShareSkill instance,
@@ -36,10 +38,11 @@ Map<String, dynamic> _$SesoriToolDetailShareSkillToJson(
   'kind': instance.$type,
 };
 
-SesoriToolDetailWatchPr _$SesoriToolDetailWatchPrFromJson(Map json) => SesoriToolDetailWatchPr(
-  pr: (json['pr'] as num).toInt(),
-  $type: json['kind'] as String?,
-);
+SesoriToolDetailWatchPr _$SesoriToolDetailWatchPrFromJson(Map json) =>
+    SesoriToolDetailWatchPr(
+      pr: (json['pr'] as num).toInt(),
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriToolDetailWatchPrToJson(
   SesoriToolDetailWatchPr instance,
@@ -56,10 +59,11 @@ Map<String, dynamic> _$SesoriToolDetailFiledQuestionPageToJson(
   SesoriToolDetailFiledQuestionPage instance,
 ) => <String, dynamic>{'title': instance.title, 'kind': instance.$type};
 
-SesoriToolDetailCreatedDuty _$SesoriToolDetailCreatedDutyFromJson(Map json) => SesoriToolDetailCreatedDuty(
-  name: json['name'] as String,
-  $type: json['kind'] as String?,
-);
+SesoriToolDetailCreatedDuty _$SesoriToolDetailCreatedDutyFromJson(Map json) =>
+    SesoriToolDetailCreatedDuty(
+      name: json['name'] as String,
+      $type: json['kind'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriToolDetailCreatedDutyToJson(
   SesoriToolDetailCreatedDuty instance,

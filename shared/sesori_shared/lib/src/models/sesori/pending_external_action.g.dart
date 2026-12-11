@@ -6,28 +6,29 @@ part of 'pending_external_action.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_PendingExternalAction _$PendingExternalActionFromJson(Map json) => _PendingExternalAction(
-  id: json['id'] as String,
-  sessionID: json['sessionID'] as String,
-  displaySessionId: json['displaySessionId'] as String?,
-  title: json['title'] as String,
-  message: json['message'] as String,
-  authorizationUrl: json['authorizationUrl'] as String,
-  purpose: $enumDecode(
-    _$ExternalActionPurposeEnumMap,
-    json['purpose'],
-    unknownValue: ExternalActionPurpose.unknown,
-  ),
-  choices: (json['choices'] as List<dynamic>)
-      .map(
-        (e) => $enumDecode(
-          _$ExternalActionChoiceEnumMap,
-          e,
-          unknownValue: ExternalActionChoice.unknown,
-        ),
-      )
-      .toList(),
-);
+_PendingExternalAction _$PendingExternalActionFromJson(Map json) =>
+    _PendingExternalAction(
+      id: json['id'] as String,
+      sessionID: json['sessionID'] as String,
+      displaySessionId: json['displaySessionId'] as String?,
+      title: json['title'] as String,
+      message: json['message'] as String,
+      authorizationUrl: json['authorizationUrl'] as String,
+      purpose: $enumDecode(
+        _$ExternalActionPurposeEnumMap,
+        json['purpose'],
+        unknownValue: ExternalActionPurpose.unknown,
+      ),
+      choices: (json['choices'] as List<dynamic>)
+          .map(
+            (e) => $enumDecode(
+              _$ExternalActionChoiceEnumMap,
+              e,
+              unknownValue: ExternalActionChoice.unknown,
+            ),
+          )
+          .toList(),
+    );
 
 Map<String, dynamic> _$PendingExternalActionToJson(
   _PendingExternalAction instance,
@@ -39,7 +40,9 @@ Map<String, dynamic> _$PendingExternalActionToJson(
   'message': instance.message,
   'authorizationUrl': instance.authorizationUrl,
   'purpose': _$ExternalActionPurposeEnumMap[instance.purpose]!,
-  'choices': instance.choices.map((e) => _$ExternalActionChoiceEnumMap[e]!).toList(),
+  'choices': instance.choices
+      .map((e) => _$ExternalActionChoiceEnumMap[e]!)
+      .toList(),
 };
 
 const _$ExternalActionPurposeEnumMap = {
@@ -60,7 +63,8 @@ _PendingExternalActionsResponse _$PendingExternalActionsResponseFromJson(
 ) => _PendingExternalActionsResponse(
   data: (json['data'] as List<dynamic>)
       .map(
-        (e) => PendingExternalAction.fromJson(Map<String, dynamic>.from(e as Map)),
+        (e) =>
+            PendingExternalAction.fromJson(Map<String, dynamic>.from(e as Map)),
       )
       .toList(),
 );

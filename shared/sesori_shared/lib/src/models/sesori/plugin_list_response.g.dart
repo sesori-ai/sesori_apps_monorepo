@@ -21,7 +21,8 @@ _PluginMetadata _$PluginMetadataFromJson(Map json) => _PluginMetadata(
     json['failureBlock'],
     unknownValue: PluginFailureBlock.unknown,
   ),
-  supportsPromptAttachments: json['supportsPromptAttachments'] as bool? ?? false,
+  supportsPromptAttachments:
+      json['supportsPromptAttachments'] as bool? ?? false,
   mcpScopes: (json['mcpScopes'] as List<dynamic>?)
       ?.map(
         (e) => $enumDecode(
@@ -34,7 +35,8 @@ _PluginMetadata _$PluginMetadataFromJson(Map json) => _PluginMetadata(
   failureReason: json['failureReason'] as String?,
   namesCommandInvocations: json['namesCommandInvocations'] as bool? ?? false,
   supportsSideQuestions: json['supportsSideQuestions'] as bool? ?? false,
-  supportsCompactionOnRequest: json['supportsCompactionOnRequest'] as bool? ?? false,
+  supportsCompactionOnRequest:
+      json['supportsCompactionOnRequest'] as bool? ?? false,
   busyPromptHandling:
       $enumDecodeNullable(
         _$BusyPromptHandlingEnumMap,
@@ -55,22 +57,28 @@ _PluginMetadata _$PluginMetadataFromJson(Map json) => _PluginMetadata(
       const <SessionBranchingOperation>{},
 );
 
-Map<String, dynamic> _$PluginMetadataToJson(_PluginMetadata instance) => <String, dynamic>{
-  'id': instance.id,
-  'displayName': instance.displayName,
-  'isDefault': instance.isDefault,
-  'state': _$PluginLifecycleStateEnumMap[instance.state]!,
-  'actionHint': ?instance.actionHint,
-  'failureBlock': ?_$PluginFailureBlockEnumMap[instance.failureBlock],
-  'supportsPromptAttachments': instance.supportsPromptAttachments,
-  'mcpScopes': ?instance.mcpScopes?.map((e) => _$McpScopeKindEnumMap[e]!).toList(),
-  'failureReason': ?instance.failureReason,
-  'namesCommandInvocations': instance.namesCommandInvocations,
-  'supportsSideQuestions': instance.supportsSideQuestions,
-  'supportsCompactionOnRequest': instance.supportsCompactionOnRequest,
-  'busyPromptHandling': _$BusyPromptHandlingEnumMap[instance.busyPromptHandling]!,
-  'sessionBranching': instance.sessionBranching.map((e) => _$SessionBranchingOperationEnumMap[e]!).toList(),
-};
+Map<String, dynamic> _$PluginMetadataToJson(_PluginMetadata instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'displayName': instance.displayName,
+      'isDefault': instance.isDefault,
+      'state': _$PluginLifecycleStateEnumMap[instance.state]!,
+      'actionHint': ?instance.actionHint,
+      'failureBlock': ?_$PluginFailureBlockEnumMap[instance.failureBlock],
+      'supportsPromptAttachments': instance.supportsPromptAttachments,
+      'mcpScopes': ?instance.mcpScopes
+          ?.map((e) => _$McpScopeKindEnumMap[e]!)
+          .toList(),
+      'failureReason': ?instance.failureReason,
+      'namesCommandInvocations': instance.namesCommandInvocations,
+      'supportsSideQuestions': instance.supportsSideQuestions,
+      'supportsCompactionOnRequest': instance.supportsCompactionOnRequest,
+      'busyPromptHandling':
+          _$BusyPromptHandlingEnumMap[instance.busyPromptHandling]!,
+      'sessionBranching': instance.sessionBranching
+          .map((e) => _$SessionBranchingOperationEnumMap[e]!)
+          .toList(),
+    };
 
 const _$PluginLifecycleStateEnumMap = {
   PluginLifecycleState.unavailable: 'unavailable',
@@ -104,22 +112,24 @@ const _$SessionBranchingOperationEnumMap = {
   SessionBranchingOperation.unknown: 'unknown',
 };
 
-_PluginListResponse _$PluginListResponseFromJson(Map json) => _PluginListResponse(
-  plugins: (json['plugins'] as List<dynamic>)
-      .map(
-        (e) => PluginMetadata.fromJson(Map<String, dynamic>.from(e as Map)),
-      )
-      .toList(),
-  bridgeId: json['bridgeId'] as String?,
-  supportsSessionOptions: json['supportsSessionOptions'] as bool? ?? false,
-  supportsFileUploads: json['supportsFileUploads'] as bool? ?? false,
-  supportsSideQuestions: json['supportsSideQuestions'] as bool? ?? false,
-);
+_PluginListResponse _$PluginListResponseFromJson(Map json) =>
+    _PluginListResponse(
+      plugins: (json['plugins'] as List<dynamic>)
+          .map(
+            (e) => PluginMetadata.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      bridgeId: json['bridgeId'] as String?,
+      supportsSessionOptions: json['supportsSessionOptions'] as bool? ?? false,
+      supportsFileUploads: json['supportsFileUploads'] as bool? ?? false,
+      supportsSideQuestions: json['supportsSideQuestions'] as bool? ?? false,
+    );
 
-Map<String, dynamic> _$PluginListResponseToJson(_PluginListResponse instance) => <String, dynamic>{
-  'plugins': instance.plugins.map((e) => e.toJson()).toList(),
-  'bridgeId': ?instance.bridgeId,
-  'supportsSessionOptions': instance.supportsSessionOptions,
-  'supportsFileUploads': instance.supportsFileUploads,
-  'supportsSideQuestions': instance.supportsSideQuestions,
-};
+Map<String, dynamic> _$PluginListResponseToJson(_PluginListResponse instance) =>
+    <String, dynamic>{
+      'plugins': instance.plugins.map((e) => e.toJson()).toList(),
+      'bridgeId': ?instance.bridgeId,
+      'supportsSessionOptions': instance.supportsSessionOptions,
+      'supportsFileUploads': instance.supportsFileUploads,
+      'supportsSideQuestions': instance.supportsSideQuestions,
+    };

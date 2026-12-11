@@ -6,30 +6,33 @@ part of 'create_session_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_CreateSessionRequest _$CreateSessionRequestFromJson(Map json) => _CreateSessionRequest(
-  projectId: json['projectId'] as String,
-  pluginId: json['pluginId'] as String? ?? legacyMissingPluginId,
-  parts: (json['parts'] as List<dynamic>).map((e) => PromptPart.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
-  agent: json['agent'] as String?,
-  model: json['model'] == null
-      ? null
-      : PromptModel.fromJson(
-          Map<String, dynamic>.from(json['model'] as Map),
-        ),
-  command: json['command'] as String?,
-  commandSource: $enumDecodeNullable(
-    _$CommandSourceEnumMap,
-    json['commandSource'],
-    unknownValue: CommandSource.unknown,
-  ),
-  variant: json['variant'] == null
-      ? null
-      : SessionVariant.fromJson(
-          Map<String, dynamic>.from(json['variant'] as Map),
-        ),
-  fastMode: json['fastMode'] as bool? ?? false,
-  dedicatedWorktree: json['dedicatedWorktree'] as bool,
-);
+_CreateSessionRequest _$CreateSessionRequestFromJson(Map json) =>
+    _CreateSessionRequest(
+      projectId: json['projectId'] as String,
+      pluginId: json['pluginId'] as String? ?? legacyMissingPluginId,
+      parts: (json['parts'] as List<dynamic>)
+          .map((e) => PromptPart.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      agent: json['agent'] as String?,
+      model: json['model'] == null
+          ? null
+          : PromptModel.fromJson(
+              Map<String, dynamic>.from(json['model'] as Map),
+            ),
+      command: json['command'] as String?,
+      commandSource: $enumDecodeNullable(
+        _$CommandSourceEnumMap,
+        json['commandSource'],
+        unknownValue: CommandSource.unknown,
+      ),
+      variant: json['variant'] == null
+          ? null
+          : SessionVariant.fromJson(
+              Map<String, dynamic>.from(json['variant'] as Map),
+            ),
+      fastMode: json['fastMode'] as bool? ?? false,
+      dedicatedWorktree: json['dedicatedWorktree'] as bool,
+    );
 
 Map<String, dynamic> _$CreateSessionRequestToJson(
   _CreateSessionRequest instance,

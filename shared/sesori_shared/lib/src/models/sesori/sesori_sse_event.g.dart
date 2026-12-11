@@ -20,10 +20,11 @@ Map<String, dynamic> _$SesoriServerHeartbeatToJson(
   SesoriServerHeartbeat instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-SesoriServerInstanceDisposed _$SesoriServerInstanceDisposedFromJson(Map json) => SesoriServerInstanceDisposed(
-  directory: json['directory'] as String?,
-  $type: json['type'] as String?,
-);
+SesoriServerInstanceDisposed _$SesoriServerInstanceDisposedFromJson(Map json) =>
+    SesoriServerInstanceDisposed(
+      directory: json['directory'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriServerInstanceDisposedToJson(
   SesoriServerInstanceDisposed instance,
@@ -32,18 +33,20 @@ Map<String, dynamic> _$SesoriServerInstanceDisposedToJson(
   'type': instance.$type,
 };
 
-SesoriGlobalDisposed _$SesoriGlobalDisposedFromJson(Map json) => SesoriGlobalDisposed($type: json['type'] as String?);
+SesoriGlobalDisposed _$SesoriGlobalDisposedFromJson(Map json) =>
+    SesoriGlobalDisposed($type: json['type'] as String?);
 
 Map<String, dynamic> _$SesoriGlobalDisposedToJson(
   SesoriGlobalDisposed instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-SesoriCatalogImportProgress _$SesoriCatalogImportProgressFromJson(Map json) => SesoriCatalogImportProgress(
-  progress: CatalogImportProgress.fromJson(
-    Map<String, dynamic>.from(json['progress'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+SesoriCatalogImportProgress _$SesoriCatalogImportProgressFromJson(Map json) =>
+    SesoriCatalogImportProgress(
+      progress: CatalogImportProgress.fromJson(
+        Map<String, dynamic>.from(json['progress'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriCatalogImportProgressToJson(
   SesoriCatalogImportProgress instance,
@@ -66,11 +69,12 @@ Map<String, dynamic> _$SesoriPluginManagementChangedToJson(
   'type': instance.$type,
 };
 
-SesoriMcpInventoryChanged _$SesoriMcpInventoryChangedFromJson(Map json) => SesoriMcpInventoryChanged(
-  pluginId: json['pluginId'] as String,
-  scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
-  $type: json['type'] as String?,
-);
+SesoriMcpInventoryChanged _$SesoriMcpInventoryChangedFromJson(Map json) =>
+    SesoriMcpInventoryChanged(
+      pluginId: json['pluginId'] as String,
+      scope: McpScope.fromJson(Map<String, dynamic>.from(json['scope'] as Map)),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriMcpInventoryChangedToJson(
   SesoriMcpInventoryChanged instance,
@@ -110,19 +114,21 @@ SesoriInboxCounts _$SesoriInboxCountsFromJson(Map json) => SesoriInboxCounts(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$SesoriInboxCountsToJson(SesoriInboxCounts instance) => <String, dynamic>{
-  'profileId': instance.profileId,
-  'questions': instance.questions,
-  'todos': instance.todos,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$SesoriInboxCountsToJson(SesoriInboxCounts instance) =>
+    <String, dynamic>{
+      'profileId': instance.profileId,
+      'questions': instance.questions,
+      'todos': instance.todos,
+      'type': instance.$type,
+    };
 
-SesoriDesktopUpdateChanged _$SesoriDesktopUpdateChangedFromJson(Map json) => SesoriDesktopUpdateChanged(
-  offer: DesktopUpdateOffer.fromJson(
-    Map<String, dynamic>.from(json['offer'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+SesoriDesktopUpdateChanged _$SesoriDesktopUpdateChangedFromJson(Map json) =>
+    SesoriDesktopUpdateChanged(
+      offer: DesktopUpdateOffer.fromJson(
+        Map<String, dynamic>.from(json['offer'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriDesktopUpdateChangedToJson(
   SesoriDesktopUpdateChanged instance,
@@ -131,17 +137,18 @@ Map<String, dynamic> _$SesoriDesktopUpdateChangedToJson(
   'type': instance.$type,
 };
 
-SesoriPluginInstallProgress _$SesoriPluginInstallProgressFromJson(Map json) => SesoriPluginInstallProgress(
-  pluginId: json['pluginId'] as String,
-  phase: $enumDecode(
-    _$PluginInstallPhaseEnumMap,
-    json['phase'],
-    unknownValue: PluginInstallPhase.unknown,
-  ),
-  percent: (json['percent'] as num?)?.toInt(),
-  message: json['message'] as String?,
-  $type: json['type'] as String?,
-);
+SesoriPluginInstallProgress _$SesoriPluginInstallProgressFromJson(Map json) =>
+    SesoriPluginInstallProgress(
+      pluginId: json['pluginId'] as String,
+      phase: $enumDecode(
+        _$PluginInstallPhaseEnumMap,
+        json['phase'],
+        unknownValue: PluginInstallPhase.unknown,
+      ),
+      percent: (json['percent'] as num?)?.toInt(),
+      message: json['message'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriPluginInstallProgressToJson(
   SesoriPluginInstallProgress instance,
@@ -181,11 +188,12 @@ Map<String, dynamic> _$SesoriPluginAuthenticationProgressToJson(
   'type': instance.$type,
 };
 
-SesoriSessionOptionsUpdated _$SesoriSessionOptionsUpdatedFromJson(Map json) => SesoriSessionOptionsUpdated(
-  pluginId: json['pluginId'] as String,
-  projectId: json['projectId'] as String?,
-  $type: json['type'] as String?,
-);
+SesoriSessionOptionsUpdated _$SesoriSessionOptionsUpdatedFromJson(Map json) =>
+    SesoriSessionOptionsUpdated(
+      pluginId: json['pluginId'] as String,
+      projectId: json['projectId'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionOptionsUpdatedToJson(
   SesoriSessionOptionsUpdated instance,
@@ -195,28 +203,31 @@ Map<String, dynamic> _$SesoriSessionOptionsUpdatedToJson(
   'type': instance.$type,
 };
 
-SesoriSessionCreated _$SesoriSessionCreatedFromJson(Map json) => SesoriSessionCreated(
-  info: Session.fromJson(Map<String, dynamic>.from(json['info'] as Map)),
-  $type: json['type'] as String?,
-);
+SesoriSessionCreated _$SesoriSessionCreatedFromJson(Map json) =>
+    SesoriSessionCreated(
+      info: Session.fromJson(Map<String, dynamic>.from(json['info'] as Map)),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionCreatedToJson(
   SesoriSessionCreated instance,
 ) => <String, dynamic>{'info': instance.info.toJson(), 'type': instance.$type};
 
-SesoriSessionUpdated _$SesoriSessionUpdatedFromJson(Map json) => SesoriSessionUpdated(
-  info: Session.fromJson(Map<String, dynamic>.from(json['info'] as Map)),
-  $type: json['type'] as String?,
-);
+SesoriSessionUpdated _$SesoriSessionUpdatedFromJson(Map json) =>
+    SesoriSessionUpdated(
+      info: Session.fromJson(Map<String, dynamic>.from(json['info'] as Map)),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionUpdatedToJson(
   SesoriSessionUpdated instance,
 ) => <String, dynamic>{'info': instance.info.toJson(), 'type': instance.$type};
 
-SesoriSessionDeleted _$SesoriSessionDeletedFromJson(Map json) => SesoriSessionDeleted(
-  info: Session.fromJson(Map<String, dynamic>.from(json['info'] as Map)),
-  $type: json['type'] as String?,
-);
+SesoriSessionDeleted _$SesoriSessionDeletedFromJson(Map json) =>
+    SesoriSessionDeleted(
+      info: Session.fromJson(Map<String, dynamic>.from(json['info'] as Map)),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionDeletedToJson(
   SesoriSessionDeleted instance,
@@ -227,25 +238,25 @@ SesoriSessionError _$SesoriSessionErrorFromJson(Map json) => SesoriSessionError(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$SesoriSessionErrorToJson(SesoriSessionError instance) => <String, dynamic>{
-  'sessionID': ?instance.sessionID,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$SesoriSessionErrorToJson(SesoriSessionError instance) =>
+    <String, dynamic>{'sessionID': ?instance.sessionID, 'type': instance.$type};
 
-SesoriSessionCompacted _$SesoriSessionCompactedFromJson(Map json) => SesoriSessionCompacted(
-  sessionID: json['sessionID'] as String,
-  $type: json['type'] as String?,
-);
+SesoriSessionCompacted _$SesoriSessionCompactedFromJson(Map json) =>
+    SesoriSessionCompacted(
+      sessionID: json['sessionID'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionCompactedToJson(
   SesoriSessionCompacted instance,
 ) => <String, dynamic>{'sessionID': instance.sessionID, 'type': instance.$type};
 
-SesoriSessionPromptSettled _$SesoriSessionPromptSettledFromJson(Map json) => SesoriSessionPromptSettled(
-  sessionID: json['sessionID'] as String,
-  promptID: json['promptID'] as String,
-  $type: json['type'] as String?,
-);
+SesoriSessionPromptSettled _$SesoriSessionPromptSettledFromJson(Map json) =>
+    SesoriSessionPromptSettled(
+      sessionID: json['sessionID'] as String,
+      promptID: json['promptID'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionPromptSettledToJson(
   SesoriSessionPromptSettled instance,
@@ -284,13 +295,14 @@ Map<String, dynamic> _$SesoriSessionHistoryRefreshedToJson(
   SesoriSessionHistoryRefreshed instance,
 ) => <String, dynamic>{'sessionID': instance.sessionID, 'type': instance.$type};
 
-SesoriSessionStatus _$SesoriSessionStatusFromJson(Map json) => SesoriSessionStatus(
-  sessionID: json['sessionID'] as String,
-  status: SessionStatus.fromJson(
-    Map<String, dynamic>.from(json['status'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+SesoriSessionStatus _$SesoriSessionStatusFromJson(Map json) =>
+    SesoriSessionStatus(
+      sessionID: json['sessionID'] as String,
+      status: SessionStatus.fromJson(
+        Map<String, dynamic>.from(json['status'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionStatusToJson(
   SesoriSessionStatus instance,
@@ -300,13 +312,14 @@ Map<String, dynamic> _$SesoriSessionStatusToJson(
   'type': instance.$type,
 };
 
-SesoriCommandExecuted _$SesoriCommandExecutedFromJson(Map json) => SesoriCommandExecuted(
-  name: json['name'] as String,
-  sessionID: json['sessionID'] as String,
-  arguments: json['arguments'] as String,
-  messageID: json['messageID'] as String,
-  $type: json['type'] as String?,
-);
+SesoriCommandExecuted _$SesoriCommandExecutedFromJson(Map json) =>
+    SesoriCommandExecuted(
+      name: json['name'] as String,
+      sessionID: json['sessionID'] as String,
+      arguments: json['arguments'] as String,
+      messageID: json['messageID'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriCommandExecutedToJson(
   SesoriCommandExecuted instance,
@@ -318,17 +331,18 @@ Map<String, dynamic> _$SesoriCommandExecutedToJson(
   'type': instance.$type,
 };
 
-SesoriSessionQueuedPrompts _$SesoriSessionQueuedPromptsFromJson(Map json) => SesoriSessionQueuedPrompts(
-  sessionID: json['sessionID'] as String,
-  prompts: (json['prompts'] as List<dynamic>)
-      .map(
-        (e) => QueuedSessionPrompt.fromJson(
-          Map<String, dynamic>.from(e as Map),
-        ),
-      )
-      .toList(),
-  $type: json['type'] as String?,
-);
+SesoriSessionQueuedPrompts _$SesoriSessionQueuedPromptsFromJson(Map json) =>
+    SesoriSessionQueuedPrompts(
+      sessionID: json['sessionID'] as String,
+      prompts: (json['prompts'] as List<dynamic>)
+          .map(
+            (e) => QueuedSessionPrompt.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionQueuedPromptsToJson(
   SesoriSessionQueuedPrompts instance,
@@ -354,20 +368,22 @@ Map<String, dynamic> _$SesoriSessionEditsAutoAcceptedToJson(
   'type': instance.$type,
 };
 
-SesoriMessageUpdated _$SesoriMessageUpdatedFromJson(Map json) => SesoriMessageUpdated(
-  info: Message.fromJson(Map<String, dynamic>.from(json['info'] as Map)),
-  $type: json['type'] as String?,
-);
+SesoriMessageUpdated _$SesoriMessageUpdatedFromJson(Map json) =>
+    SesoriMessageUpdated(
+      info: Message.fromJson(Map<String, dynamic>.from(json['info'] as Map)),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriMessageUpdatedToJson(
   SesoriMessageUpdated instance,
 ) => <String, dynamic>{'info': instance.info.toJson(), 'type': instance.$type};
 
-SesoriMessageRemoved _$SesoriMessageRemovedFromJson(Map json) => SesoriMessageRemoved(
-  sessionID: json['sessionID'] as String,
-  messageID: json['messageID'] as String,
-  $type: json['type'] as String?,
-);
+SesoriMessageRemoved _$SesoriMessageRemovedFromJson(Map json) =>
+    SesoriMessageRemoved(
+      sessionID: json['sessionID'] as String,
+      messageID: json['messageID'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriMessageRemovedToJson(
   SesoriMessageRemoved instance,
@@ -377,25 +393,27 @@ Map<String, dynamic> _$SesoriMessageRemovedToJson(
   'type': instance.$type,
 };
 
-SesoriMessagePartUpdated _$SesoriMessagePartUpdatedFromJson(Map json) => SesoriMessagePartUpdated(
-  part: MessagePart.fromJson(
-    Map<String, dynamic>.from(json['part'] as Map),
-  ),
-  $type: json['type'] as String?,
-);
+SesoriMessagePartUpdated _$SesoriMessagePartUpdatedFromJson(Map json) =>
+    SesoriMessagePartUpdated(
+      part: MessagePart.fromJson(
+        Map<String, dynamic>.from(json['part'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriMessagePartUpdatedToJson(
   SesoriMessagePartUpdated instance,
 ) => <String, dynamic>{'part': instance.part.toJson(), 'type': instance.$type};
 
-SesoriMessagePartDelta _$SesoriMessagePartDeltaFromJson(Map json) => SesoriMessagePartDelta(
-  sessionID: json['sessionID'] as String,
-  messageID: json['messageID'] as String,
-  partID: json['partID'] as String,
-  field: json['field'] as String,
-  delta: json['delta'] as String,
-  $type: json['type'] as String?,
-);
+SesoriMessagePartDelta _$SesoriMessagePartDeltaFromJson(Map json) =>
+    SesoriMessagePartDelta(
+      sessionID: json['sessionID'] as String,
+      messageID: json['messageID'] as String,
+      partID: json['partID'] as String,
+      field: json['field'] as String,
+      delta: json['delta'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriMessagePartDeltaToJson(
   SesoriMessagePartDelta instance,
@@ -408,12 +426,13 @@ Map<String, dynamic> _$SesoriMessagePartDeltaToJson(
   'type': instance.$type,
 };
 
-SesoriMessagePartRemoved _$SesoriMessagePartRemovedFromJson(Map json) => SesoriMessagePartRemoved(
-  sessionID: json['sessionID'] as String,
-  messageID: json['messageID'] as String,
-  partID: json['partID'] as String,
-  $type: json['type'] as String?,
-);
+SesoriMessagePartRemoved _$SesoriMessagePartRemovedFromJson(Map json) =>
+    SesoriMessagePartRemoved(
+      sessionID: json['sessionID'] as String,
+      messageID: json['messageID'] as String,
+      partID: json['partID'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriMessagePartRemovedToJson(
   SesoriMessagePartRemoved instance,
@@ -424,15 +443,16 @@ Map<String, dynamic> _$SesoriMessagePartRemovedToJson(
   'type': instance.$type,
 };
 
-SesoriPermissionAsked _$SesoriPermissionAskedFromJson(Map json) => SesoriPermissionAsked(
-  requestID: json['requestID'] as String,
-  sessionID: json['sessionID'] as String,
-  displaySessionId: json['displaySessionId'] as String?,
-  tool: json['tool'] as String,
-  description: json['description'] as String,
-  allowAlways: json['allowAlways'] as bool? ?? true,
-  $type: json['type'] as String?,
-);
+SesoriPermissionAsked _$SesoriPermissionAskedFromJson(Map json) =>
+    SesoriPermissionAsked(
+      requestID: json['requestID'] as String,
+      sessionID: json['sessionID'] as String,
+      displaySessionId: json['displaySessionId'] as String?,
+      tool: json['tool'] as String,
+      description: json['description'] as String,
+      allowAlways: json['allowAlways'] as bool? ?? true,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriPermissionAskedToJson(
   SesoriPermissionAsked instance,
@@ -446,13 +466,14 @@ Map<String, dynamic> _$SesoriPermissionAskedToJson(
   'type': instance.$type,
 };
 
-SesoriPermissionReplied _$SesoriPermissionRepliedFromJson(Map json) => SesoriPermissionReplied(
-  requestID: json['requestID'] as String,
-  sessionID: json['sessionID'] as String,
-  displaySessionId: json['displaySessionId'] as String?,
-  reply: json['reply'] as String,
-  $type: json['type'] as String?,
-);
+SesoriPermissionReplied _$SesoriPermissionRepliedFromJson(Map json) =>
+    SesoriPermissionReplied(
+      requestID: json['requestID'] as String,
+      sessionID: json['sessionID'] as String,
+      displaySessionId: json['displaySessionId'] as String?,
+      reply: json['reply'] as String,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriPermissionRepliedToJson(
   SesoriPermissionReplied instance,
@@ -471,24 +492,25 @@ Map<String, dynamic> _$SesoriPermissionUpdatedToJson(
   SesoriPermissionUpdated instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-SesoriQuestionAsked _$SesoriQuestionAskedFromJson(Map json) => SesoriQuestionAsked(
-  id: json['id'] as String,
-  sessionID: json['sessionID'] as String,
-  displaySessionId: json['displaySessionId'] as String?,
-  questions: (json['questions'] as List<dynamic>)
-      .map(
-        (e) => QuestionInfo.fromJson(Map<String, dynamic>.from(e as Map)),
-      )
-      .toList(),
-  interactionKind:
-      $enumDecodeNullable(
-        _$QuestionInteractionKindEnumMap,
-        json['interactionKind'],
-        unknownValue: QuestionInteractionKind.unknown,
-      ) ??
-      QuestionInteractionKind.question,
-  $type: json['type'] as String?,
-);
+SesoriQuestionAsked _$SesoriQuestionAskedFromJson(Map json) =>
+    SesoriQuestionAsked(
+      id: json['id'] as String,
+      sessionID: json['sessionID'] as String,
+      displaySessionId: json['displaySessionId'] as String?,
+      questions: (json['questions'] as List<dynamic>)
+          .map(
+            (e) => QuestionInfo.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      interactionKind:
+          $enumDecodeNullable(
+            _$QuestionInteractionKindEnumMap,
+            json['interactionKind'],
+            unknownValue: QuestionInteractionKind.unknown,
+          ) ??
+          QuestionInteractionKind.question,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriQuestionAskedToJson(
   SesoriQuestionAsked instance,
@@ -497,7 +519,8 @@ Map<String, dynamic> _$SesoriQuestionAskedToJson(
   'sessionID': instance.sessionID,
   'displaySessionId': ?instance.displaySessionId,
   'questions': instance.questions.map((e) => e.toJson()).toList(),
-  'interactionKind': _$QuestionInteractionKindEnumMap[instance.interactionKind]!,
+  'interactionKind':
+      _$QuestionInteractionKindEnumMap[instance.interactionKind]!,
   'type': instance.$type,
 };
 
@@ -509,12 +532,13 @@ const _$QuestionInteractionKindEnumMap = {
   QuestionInteractionKind.unknown: 'unknown',
 };
 
-SesoriQuestionReplied _$SesoriQuestionRepliedFromJson(Map json) => SesoriQuestionReplied(
-  requestID: json['requestID'] as String,
-  sessionID: json['sessionID'] as String,
-  displaySessionId: json['displaySessionId'] as String?,
-  $type: json['type'] as String?,
-);
+SesoriQuestionReplied _$SesoriQuestionRepliedFromJson(Map json) =>
+    SesoriQuestionReplied(
+      requestID: json['requestID'] as String,
+      sessionID: json['sessionID'] as String,
+      displaySessionId: json['displaySessionId'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriQuestionRepliedToJson(
   SesoriQuestionReplied instance,
@@ -525,12 +549,13 @@ Map<String, dynamic> _$SesoriQuestionRepliedToJson(
   'type': instance.$type,
 };
 
-SesoriQuestionRejected _$SesoriQuestionRejectedFromJson(Map json) => SesoriQuestionRejected(
-  requestID: json['requestID'] as String,
-  sessionID: json['sessionID'] as String,
-  displaySessionId: json['displaySessionId'] as String?,
-  $type: json['type'] as String?,
-);
+SesoriQuestionRejected _$SesoriQuestionRejectedFromJson(Map json) =>
+    SesoriQuestionRejected(
+      requestID: json['requestID'] as String,
+      sessionID: json['sessionID'] as String,
+      displaySessionId: json['displaySessionId'] as String?,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriQuestionRejectedToJson(
   SesoriQuestionRejected instance,
@@ -546,21 +571,20 @@ SesoriTodoUpdated _$SesoriTodoUpdatedFromJson(Map json) => SesoriTodoUpdated(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$SesoriTodoUpdatedToJson(SesoriTodoUpdated instance) => <String, dynamic>{
-  'sessionID': instance.sessionID,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$SesoriTodoUpdatedToJson(SesoriTodoUpdated instance) =>
+    <String, dynamic>{'sessionID': instance.sessionID, 'type': instance.$type};
 
-SesoriProjectsSummary _$SesoriProjectsSummaryFromJson(Map json) => SesoriProjectsSummary(
-  projects: (json['projects'] as List<dynamic>)
-      .map(
-        (e) => ProjectActivitySummary.fromJson(
-          Map<String, dynamic>.from(e as Map),
-        ),
-      )
-      .toList(),
-  $type: json['type'] as String?,
-);
+SesoriProjectsSummary _$SesoriProjectsSummaryFromJson(Map json) =>
+    SesoriProjectsSummary(
+      projects: (json['projects'] as List<dynamic>)
+          .map(
+            (e) => ProjectActivitySummary.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriProjectsSummaryToJson(
   SesoriProjectsSummary instance,
@@ -569,11 +593,12 @@ Map<String, dynamic> _$SesoriProjectsSummaryToJson(
   'type': instance.$type,
 };
 
-SesoriProjectUpdated _$SesoriProjectUpdatedFromJson(Map json) => SesoriProjectUpdated(
-  projectID: json['projectID'] as String?,
-  updatedAt: (json['updatedAt'] as num?)?.toInt(),
-  $type: json['type'] as String?,
-);
+SesoriProjectUpdated _$SesoriProjectUpdatedFromJson(Map json) =>
+    SesoriProjectUpdated(
+      projectID: json['projectID'] as String?,
+      updatedAt: (json['updatedAt'] as num?)?.toInt(),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriProjectUpdatedToJson(
   SesoriProjectUpdated instance,
@@ -590,14 +615,15 @@ Map<String, dynamic> _$SesoriVcsBranchUpdatedToJson(
   SesoriVcsBranchUpdated instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-SesoriSessionUnseenChanged _$SesoriSessionUnseenChangedFromJson(Map json) => SesoriSessionUnseenChanged(
-  projectID: json['projectID'] as String,
-  sessionId: json['sessionId'] as String,
-  unseen: json['unseen'] as bool,
-  projectHasUnseenChanges: json['projectHasUnseenChanges'] as bool,
-  lastUserActivityAt: (json['lastUserActivityAt'] as num?)?.toInt(),
-  $type: json['type'] as String?,
-);
+SesoriSessionUnseenChanged _$SesoriSessionUnseenChangedFromJson(Map json) =>
+    SesoriSessionUnseenChanged(
+      projectID: json['projectID'] as String,
+      sessionId: json['sessionId'] as String,
+      unseen: json['unseen'] as bool,
+      projectHasUnseenChanges: json['projectHasUnseenChanges'] as bool,
+      lastUserActivityAt: (json['lastUserActivityAt'] as num?)?.toInt(),
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$SesoriSessionUnseenChangedToJson(
   SesoriSessionUnseenChanged instance,
@@ -615,10 +641,8 @@ SesoriFileEdited _$SesoriFileEditedFromJson(Map json) => SesoriFileEdited(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$SesoriFileEditedToJson(SesoriFileEdited instance) => <String, dynamic>{
-  'file': ?instance.file,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$SesoriFileEditedToJson(SesoriFileEdited instance) =>
+    <String, dynamic>{'file': ?instance.file, 'type': instance.$type};
 
 SesoriInstallationUpdateAvailable _$SesoriInstallationUpdateAvailableFromJson(
   Map json,
@@ -639,10 +663,11 @@ SesoriTuiToastShow _$SesoriTuiToastShowFromJson(Map json) => SesoriTuiToastShow(
   $type: json['type'] as String?,
 );
 
-Map<String, dynamic> _$SesoriTuiToastShowToJson(SesoriTuiToastShow instance) => <String, dynamic>{
-  'sessionID': ?instance.sessionID,
-  'title': ?instance.title,
-  'message': ?instance.message,
-  'variant': ?instance.variant,
-  'type': instance.$type,
-};
+Map<String, dynamic> _$SesoriTuiToastShowToJson(SesoriTuiToastShow instance) =>
+    <String, dynamic>{
+      'sessionID': ?instance.sessionID,
+      'title': ?instance.title,
+      'message': ?instance.message,
+      'variant': ?instance.variant,
+      'type': instance.$type,
+    };

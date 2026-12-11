@@ -10,7 +10,9 @@ MessageUser _$MessageUserFromJson(Map json) => MessageUser(
   id: json['id'] as String,
   sessionID: json['sessionID'] as String,
   agent: json['agent'] as String?,
-  time: json['time'] == null ? null : MessageTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
+  time: json['time'] == null
+      ? null
+      : MessageTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
   promptId: json['promptId'] as String?,
   invocation: json['invocation'] == null
       ? null
@@ -25,16 +27,17 @@ MessageUser _$MessageUserFromJson(Map json) => MessageUser(
   $type: json['role'] as String?,
 );
 
-Map<String, dynamic> _$MessageUserToJson(MessageUser instance) => <String, dynamic>{
-  'id': instance.id,
-  'sessionID': instance.sessionID,
-  'agent': ?instance.agent,
-  'time': ?instance.time?.toJson(),
-  'promptId': ?instance.promptId,
-  'invocation': ?instance.invocation?.toJson(),
-  'handoff': ?instance.handoff?.toJson(),
-  'role': instance.$type,
-};
+Map<String, dynamic> _$MessageUserToJson(MessageUser instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'sessionID': instance.sessionID,
+      'agent': ?instance.agent,
+      'time': ?instance.time?.toJson(),
+      'promptId': ?instance.promptId,
+      'invocation': ?instance.invocation?.toJson(),
+      'handoff': ?instance.handoff?.toJson(),
+      'role': instance.$type,
+    };
 
 MessageAssistant _$MessageAssistantFromJson(Map json) => MessageAssistant(
   id: json['id'] as String,
@@ -49,22 +52,27 @@ MessageAssistant _$MessageAssistantFromJson(Map json) => MessageAssistant(
         unknownValue: MessageSender.unknown,
       ) ??
       MessageSender.agent,
-  time: json['time'] == null ? null : MessageTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
-  notice: json['notice'] == null ? null : SesoriNotice.fromJson(Map<String, dynamic>.from(json['notice'] as Map)),
+  time: json['time'] == null
+      ? null
+      : MessageTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
+  notice: json['notice'] == null
+      ? null
+      : SesoriNotice.fromJson(Map<String, dynamic>.from(json['notice'] as Map)),
   $type: json['role'] as String?,
 );
 
-Map<String, dynamic> _$MessageAssistantToJson(MessageAssistant instance) => <String, dynamic>{
-  'id': instance.id,
-  'sessionID': instance.sessionID,
-  'agent': ?instance.agent,
-  'modelID': ?instance.modelID,
-  'providerID': ?instance.providerID,
-  'sender': _$MessageSenderEnumMap[instance.sender]!,
-  'time': ?instance.time?.toJson(),
-  'notice': ?instance.notice?.toJson(),
-  'role': instance.$type,
-};
+Map<String, dynamic> _$MessageAssistantToJson(MessageAssistant instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'sessionID': instance.sessionID,
+      'agent': ?instance.agent,
+      'modelID': ?instance.modelID,
+      'providerID': ?instance.providerID,
+      'sender': _$MessageSenderEnumMap[instance.sender]!,
+      'time': ?instance.time?.toJson(),
+      'notice': ?instance.notice?.toJson(),
+      'role': instance.$type,
+    };
 
 const _$MessageSenderEnumMap = {
   MessageSender.agent: 'agent',
@@ -88,22 +96,25 @@ MessageError _$MessageErrorFromJson(Map json) => MessageError(
         unknownValue: MessageErrorKind.failure,
       ) ??
       MessageErrorKind.failure,
-  time: json['time'] == null ? null : MessageTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
+  time: json['time'] == null
+      ? null
+      : MessageTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
   $type: json['role'] as String?,
 );
 
-Map<String, dynamic> _$MessageErrorToJson(MessageError instance) => <String, dynamic>{
-  'id': instance.id,
-  'sessionID': instance.sessionID,
-  'agent': ?instance.agent,
-  'modelID': ?instance.modelID,
-  'providerID': ?instance.providerID,
-  'errorName': instance.errorName,
-  'errorMessage': instance.errorMessage,
-  'kind': _$MessageErrorKindEnumMap[instance.kind]!,
-  'time': ?instance.time?.toJson(),
-  'role': instance.$type,
-};
+Map<String, dynamic> _$MessageErrorToJson(MessageError instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'sessionID': instance.sessionID,
+      'agent': ?instance.agent,
+      'modelID': ?instance.modelID,
+      'providerID': ?instance.providerID,
+      'errorName': instance.errorName,
+      'errorMessage': instance.errorMessage,
+      'kind': _$MessageErrorKindEnumMap[instance.kind]!,
+      'time': ?instance.time?.toJson(),
+      'role': instance.$type,
+    };
 
 const _$MessageErrorKindEnumMap = {
   MessageErrorKind.failure: 'failure',
@@ -115,7 +126,8 @@ _MessageTime _$MessageTimeFromJson(Map json) => _MessageTime(
   completed: (json['completed'] as num?)?.toInt(),
 );
 
-Map<String, dynamic> _$MessageTimeToJson(_MessageTime instance) => <String, dynamic>{
-  'created': instance.created,
-  'completed': ?instance.completed,
-};
+Map<String, dynamic> _$MessageTimeToJson(_MessageTime instance) =>
+    <String, dynamic>{
+      'created': instance.created,
+      'completed': ?instance.completed,
+    };

@@ -6,17 +6,18 @@ part of 'session_auto_continuation.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionAutoContinuationView _$SessionAutoContinuationViewFromJson(Map json) => _SessionAutoContinuationView(
-  enabled: json['enabled'] as bool,
-  availability: $enumDecode(
-    _$AutoContinuationAvailabilityEnumMap,
-    json['availability'],
-    unknownValue: AutoContinuationAvailability.unknown,
-  ),
-  status: SessionAutoContinuationStatus.fromJson(
-    Map<String, dynamic>.from(json['status'] as Map),
-  ),
-);
+_SessionAutoContinuationView _$SessionAutoContinuationViewFromJson(Map json) =>
+    _SessionAutoContinuationView(
+      enabled: json['enabled'] as bool,
+      availability: $enumDecode(
+        _$AutoContinuationAvailabilityEnumMap,
+        json['availability'],
+        unknownValue: AutoContinuationAvailability.unknown,
+      ),
+      status: SessionAutoContinuationStatus.fromJson(
+        Map<String, dynamic>.from(json['status'] as Map),
+      ),
+    );
 
 Map<String, dynamic> _$SessionAutoContinuationViewToJson(
   _SessionAutoContinuationView instance,
@@ -55,7 +56,8 @@ Map<String, dynamic> _$SessionAutoContinuationResetKnownToJson(
   'kind': instance.$type,
 };
 
-SessionAutoContinuationResetUnknown _$SessionAutoContinuationResetUnknownFromJson(Map json) =>
+SessionAutoContinuationResetUnknown
+_$SessionAutoContinuationResetUnknownFromJson(Map json) =>
     SessionAutoContinuationResetUnknown($type: json['kind'] as String?);
 
 Map<String, dynamic> _$SessionAutoContinuationResetUnknownToJson(
@@ -94,7 +96,8 @@ const _$AutoContinuationPauseReasonEnumMap = {
   AutoContinuationPauseReason.unknown: 'unknown',
 };
 
-SessionAutoContinuationAttemptUnconfirmed _$SessionAutoContinuationAttemptUnconfirmedFromJson(Map json) =>
+SessionAutoContinuationAttemptUnconfirmed
+_$SessionAutoContinuationAttemptUnconfirmedFromJson(Map json) =>
     SessionAutoContinuationAttemptUnconfirmed($type: json['kind'] as String?);
 
 Map<String, dynamic> _$SessionAutoContinuationAttemptUnconfirmedToJson(
@@ -115,7 +118,8 @@ Map<String, dynamic> _$SessionAutoContinuationSubmittedToJson(
   'kind': instance.$type,
 };
 
-SessionAutoContinuationSubmissionFailed _$SessionAutoContinuationSubmissionFailedFromJson(Map json) =>
+SessionAutoContinuationSubmissionFailed
+_$SessionAutoContinuationSubmissionFailedFromJson(Map json) =>
     SessionAutoContinuationSubmissionFailed(
       reason: $enumDecode(
         _$AutoContinuationFailureReasonEnumMap,

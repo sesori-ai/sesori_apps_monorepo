@@ -6,14 +6,16 @@ part of 'pending_permission.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_PendingPermissionResponse _$PendingPermissionResponseFromJson(Map json) => _PendingPermissionResponse(
-  data: (json['data'] as List<dynamic>)
-      .map(
-        (e) => PendingPermission.fromJson(Map<String, dynamic>.from(e as Map)),
-      )
-      .toList(),
-  editsAutoAccepted: json['editsAutoAccepted'] as bool? ?? false,
-);
+_PendingPermissionResponse _$PendingPermissionResponseFromJson(Map json) =>
+    _PendingPermissionResponse(
+      data: (json['data'] as List<dynamic>)
+          .map(
+            (e) =>
+                PendingPermission.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      editsAutoAccepted: json['editsAutoAccepted'] as bool? ?? false,
+    );
 
 Map<String, dynamic> _$PendingPermissionResponseToJson(
   _PendingPermissionResponse instance,
@@ -31,11 +33,12 @@ _PendingPermission _$PendingPermissionFromJson(Map json) => _PendingPermission(
   allowAlways: json['allowAlways'] as bool? ?? true,
 );
 
-Map<String, dynamic> _$PendingPermissionToJson(_PendingPermission instance) => <String, dynamic>{
-  'id': instance.id,
-  'sessionID': instance.sessionID,
-  'displaySessionId': ?instance.displaySessionId,
-  'tool': instance.tool,
-  'description': instance.description,
-  'allowAlways': instance.allowAlways,
-};
+Map<String, dynamic> _$PendingPermissionToJson(_PendingPermission instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'sessionID': instance.sessionID,
+      'displaySessionId': ?instance.displaySessionId,
+      'tool': instance.tool,
+      'description': instance.description,
+      'allowAlways': instance.allowAlways,
+    };
