@@ -793,7 +793,7 @@ task to its start and compare it with the app's view of the session. Use fixture
 
 - Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor, OpenCode, eligible Hermes and DeepSeek (adapter 0.3.0 and newer) inject the server, as
   recorded in [harness capabilities](../HARNESS_CAPABILITIES.md).
-- Hermes 1.0.0 and older lose the profile's own MCP servers in a session given Sesori's
+- Hermes 1.0.2 and older lose the profile's own MCP servers in a session given Sesori's
   ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), so Hermes is eligible only
   while its active profile (`HERMES_HOME`, `active_profile`) has no enabled `config.yaml` `mcp_servers` (with the
   managed `HERMES_MANAGED_DIR` or `/etc/hermes` overlay merged on top) and no enabled Agent Plugin with `mcp.json`
