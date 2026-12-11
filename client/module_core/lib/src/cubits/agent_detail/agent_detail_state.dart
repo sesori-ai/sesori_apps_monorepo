@@ -36,6 +36,9 @@ sealed class AgentDetailState with _$AgentDetailState {
     /// Its recently completed items, newest first.
     required List<SesoriWorkItem> doneItems,
 
+    /// The wake-ups it set for its session, soonest first.
+    required List<SessionWakeUp> wakeUps,
+
     /// The pull requests it watches, merged ones included.
     required List<SesoriPullRequest> pullRequests,
 

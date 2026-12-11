@@ -143,7 +143,7 @@ String toString() {
 
 
 class AgentDetailLoaded implements AgentDetailState {
-  const AgentDetailLoaded({required this.agent, required this.activity, required  List<SesoriAgentMessage> messages, required  List<SesoriWorkItem> openItems, required  List<SesoriWorkItem> blockedItems, required  List<SesoriWorkItem> doneItems, required  List<SesoriPullRequest> pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills}): _messages = messages,_openItems = openItems,_blockedItems = blockedItems,_doneItems = doneItems,_pullRequests = pullRequests,_recurring = recurring;
+  const AgentDetailLoaded({required this.agent, required this.activity, required  List<SesoriAgentMessage> messages, required  List<SesoriWorkItem> openItems, required  List<SesoriWorkItem> blockedItems, required  List<SesoriWorkItem> doneItems, required  List<SessionWakeUp> wakeUps, required  List<SesoriPullRequest> pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills}): _messages = messages,_openItems = openItems,_blockedItems = blockedItems,_doneItems = doneItems,_wakeUps = wakeUps,_pullRequests = pullRequests,_recurring = recurring;
   
 
  final  SesoriAgentSummary agent;
@@ -184,6 +184,15 @@ class AgentDetailLoaded implements AgentDetailState {
   return EqualUnmodifiableListView(_doneItems);
 }
 
+/// The wake-ups it set for its session, soonest first.
+ final  List<SessionWakeUp> _wakeUps;
+/// The wake-ups it set for its session, soonest first.
+ List<SessionWakeUp> get wakeUps {
+  if (_wakeUps is EqualUnmodifiableListView) return _wakeUps;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_wakeUps);
+}
+
 /// The pull requests it watches, merged ones included.
  final  List<SesoriPullRequest> _pullRequests;
 /// The pull requests it watches, merged ones included.
@@ -214,18 +223,18 @@ $AgentDetailLoadedCopyWith<AgentDetailLoaded> get copyWith => _$AgentDetailLoade
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentDetailLoaded&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.activity, activity) || other.activity == activity)&&const DeepCollectionEquality().equals(other.messages, _messages)&&const DeepCollectionEquality().equals(other.openItems, _openItems)&&const DeepCollectionEquality().equals(other.blockedItems, _blockedItems)&&const DeepCollectionEquality().equals(other.doneItems, _doneItems)&&const DeepCollectionEquality().equals(other.pullRequests, _pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentDetailLoaded&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.activity, activity) || other.activity == activity)&&const DeepCollectionEquality().equals(other.messages, _messages)&&const DeepCollectionEquality().equals(other.openItems, _openItems)&&const DeepCollectionEquality().equals(other.blockedItems, _blockedItems)&&const DeepCollectionEquality().equals(other.doneItems, _doneItems)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&const DeepCollectionEquality().equals(other.pullRequests, _pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agent,activity,const DeepCollectionEquality().hash(_messages),const DeepCollectionEquality().hash(_openItems),const DeepCollectionEquality().hash(_blockedItems),const DeepCollectionEquality().hash(_doneItems),const DeepCollectionEquality().hash(_pullRequests),const DeepCollectionEquality().hash(_recurring),skills);
+    return Object.hash(runtimeType,agent,activity,const DeepCollectionEquality().hash(_messages),const DeepCollectionEquality().hash(_openItems),const DeepCollectionEquality().hash(_blockedItems),const DeepCollectionEquality().hash(_doneItems),const DeepCollectionEquality().hash(_wakeUps),const DeepCollectionEquality().hash(_pullRequests),const DeepCollectionEquality().hash(_recurring),skills);
 }
 
 @override
 String toString() {
-    return 'AgentDetailState.loaded(agent: $agent, activity: $activity, messages: $messages, openItems: $openItems, blockedItems: $blockedItems, doneItems: $doneItems, pullRequests: $pullRequests, recurring: $recurring, skills: $skills)';
+    return 'AgentDetailState.loaded(agent: $agent, activity: $activity, messages: $messages, openItems: $openItems, blockedItems: $blockedItems, doneItems: $doneItems, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills)';
 }
 
 
@@ -236,7 +245,7 @@ abstract mixin class $AgentDetailLoadedCopyWith<$Res> implements $AgentDetailSta
   factory $AgentDetailLoadedCopyWith(AgentDetailLoaded value, $Res Function(AgentDetailLoaded) _then) = _$AgentDetailLoadedCopyWithImpl;
 @useResult
 $Res call({
- SesoriAgentSummary agent, SesoriAgentActivity activity, List<SesoriAgentMessage> messages, List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems, List<SesoriWorkItem> doneItems, List<SesoriPullRequest> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills
+ SesoriAgentSummary agent, SesoriAgentActivity activity, List<SesoriAgentMessage> messages, List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems, List<SesoriWorkItem> doneItems, List<SessionWakeUp> wakeUps, List<SesoriPullRequest> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills
 });
 
 
@@ -253,7 +262,7 @@ class _$AgentDetailLoadedCopyWithImpl<$Res>
 
 /// Create a copy of AgentDetailState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? activity = null,Object? messages = null,Object? openItems = null,Object? blockedItems = null,Object? doneItems = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? activity = null,Object? messages = null,Object? openItems = null,Object? blockedItems = null,Object? doneItems = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,}) {
   return _then(AgentDetailLoaded(
 agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
 as SesoriAgentSummary,activity: null == activity ? _self.activity : activity // ignore: cast_nullable_to_non_nullable
@@ -261,7 +270,8 @@ as SesoriAgentActivity,messages: null == messages ? _self._messages : messages /
 as List<SesoriAgentMessage>,openItems: null == openItems ? _self._openItems : openItems // ignore: cast_nullable_to_non_nullable
 as List<SesoriWorkItem>,blockedItems: null == blockedItems ? _self._blockedItems : blockedItems // ignore: cast_nullable_to_non_nullable
 as List<SesoriWorkItem>,doneItems: null == doneItems ? _self._doneItems : doneItems // ignore: cast_nullable_to_non_nullable
-as List<SesoriWorkItem>,pullRequests: null == pullRequests ? _self._pullRequests : pullRequests // ignore: cast_nullable_to_non_nullable
+as List<SesoriWorkItem>,wakeUps: null == wakeUps ? _self._wakeUps : wakeUps // ignore: cast_nullable_to_non_nullable
+as List<SessionWakeUp>,pullRequests: null == pullRequests ? _self._pullRequests : pullRequests // ignore: cast_nullable_to_non_nullable
 as List<SesoriPullRequest>,recurring: null == recurring ? _self._recurring : recurring // ignore: cast_nullable_to_non_nullable
 as List<SesoriCalendarDuty>,skills: null == skills ? _self.skills : skills // ignore: cast_nullable_to_non_nullable
 as SesoriAgentSkills,

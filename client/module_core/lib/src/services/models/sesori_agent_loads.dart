@@ -19,12 +19,15 @@ abstract class SesoriAgentRoster with _$SesoriAgentRoster {
 /// One agent's page, or that the profile has no such agent.
 @Freezed()
 sealed class SesoriAgentPage with _$SesoriAgentPage {
-  /// The agent with what it said, its work, the pull requests it watches (or
-  /// why they could not load), the duties it owns and its skills.
+  /// The agent with what it said, its work, its wake-ups, the pull requests it
+  /// watches (or why they could not load), the duties it owns and its skills.
   const factory found({
     required SesoriAgentSummary agent,
     required List<SesoriAgentMessage> messages,
     required List<SesoriWorkItem> work,
+
+    /// The wake-ups it set for its session, soonest first.
+    required List<SessionWakeUp> wakeUps,
     required ApiResponse<List<SesoriPullRequest>> pullRequests,
     required List<SesoriCalendarDuty> recurring,
     required SesoriAgentSkills skills,

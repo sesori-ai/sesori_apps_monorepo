@@ -72,6 +72,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
   openItems: const [],
   blockedItems: const [],
   doneItems: const [],
+  wakeUps: const [],
   pullRequests: pullRequests,
   recurring: const [],
   skills: const SesoriAgentSkills(instructions: null, own: [], shared: []),

@@ -69,6 +69,23 @@ class AgentDetailCubit({
     return _load();
   }
 
+  /// Cancels the agent's wake-up [wakeUpId], and says whether that took. The
+  /// page then shows the wake-ups the bridge has left.
+  Future<bool> cancelWakeUp({required String wakeUpId}) async {
+    final current = state;
+    if (current is! AgentDetailLoaded) return false;
+    final response = await _agentsService.cancelWakeUp(sessionId: current.agent.sessionId, wakeUpId: wakeUpId);
+    switch (response) {
+      case SuccessResponse(data: final wakeUps):
+        final latest = state;
+        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(wakeUps: wakeUps));
+        return true;
+      case ErrorResponse(:final error):
+        logw("Could not cancel wake-up $wakeUpId of Sesori's agent $_agentId", error);
+        return false;
+    }
+  }
+
   /// Adds [text] to what Sesori's composer holds, for the user to finish and
   /// send. While Sesori restarts it has no chat to add it to, which that chat
   /// then says.
@@ -129,6 +146,7 @@ class AgentDetailCubit({
           :final agent,
           :final messages,
           :final work,
+          :final wakeUps,
           :final pullRequests,
           :final recurring,
           :final skills,
@@ -154,6 +172,7 @@ class AgentDetailCubit({
               for (final item in work)
                 if (item.state is SesoriWorkItemCompleted) item,
             ],
+            wakeUps: wakeUps,
             // Pull requests that cannot load, or that a newer watch change
             // already loaded, keep showing as they are.
             pullRequests: switch ((pullRequests, current)) {

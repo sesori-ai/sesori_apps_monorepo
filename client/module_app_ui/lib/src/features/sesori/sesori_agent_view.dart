@@ -18,8 +18,9 @@ import "sesori_pull_requests_view.dart";
 import "sesori_status_view.dart";
 import "sesori_work_sections.dart";
 
-/// An agent's page, read-only: what it and Sesori said to each other, its
-/// work and the pull requests it watches, and its skills. The user talks to
+/// An agent's page, read-only but for cancelling its wake-ups: what it and
+/// Sesori said to each other, its work, wake-ups and the pull requests it
+/// watches, and its skills. The user talks to
 /// Sesori about it, never to it. A pull request opens the same detail card as
 /// on Sesori's PRs tab, through the [SesoriPullRequestsCubit] above.
 class const SesoriAgentView({
@@ -267,7 +268,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final AgentDetailLoaded(:openItems, :blockedItems, :doneItems, :recurring, :pullRequests) = widget.loaded;
+    final AgentDetailLoaded(:openItems, :blockedItems, :doneItems, :wakeUps, :recurring, :pullRequests) = widget.loaded;
     // Arranged even when nothing shows, so pull requests that come back
     // join their groups afresh rather than where they last were.
     final sections = sesoriPullRequestSections(pullRequests: pullRequests, shown: _shownPullRequests);
@@ -282,7 +283,12 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
       misgrouped:
           sesoriPullRequestsMisgrouped(sections: sections) || sesoriWorkMisgrouped(open: open, blocked: blocked),
     );
-    if (open.isEmpty && blocked.isEmpty && doneItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty) {
+    if (open.isEmpty &&
+        blocked.isEmpty &&
+        doneItems.isEmpty &&
+        wakeUps.isEmpty &&
+        recurring.isEmpty &&
+        pullRequests.isEmpty) {
       return _EmptyNote(text: loc.sesoriWorkEmpty);
     }
     final openPullRequests = [
@@ -297,10 +303,19 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SesoriActiveWorkSections(open: open, blocked: blocked),
+        if (wakeUps.isNotEmpty) ...[
+          SessionListHeading(
+            heading: loc.sessionWakeUpsTitle,
+            isFirst: open.isEmpty && blocked.isEmpty,
+            action: null,
+            accent: null,
+          ),
+          _WakeUpRows(wakeUps: wakeUps),
+        ],
         if (recurring.isNotEmpty) ...[
           SessionListHeading(
             heading: loc.sesoriWorkRecurring,
-            isFirst: open.isEmpty && blocked.isEmpty,
+            isFirst: open.isEmpty && blocked.isEmpty && wakeUps.isEmpty,
             action: null,
             accent: null,
           ),
@@ -331,7 +346,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
         if (openPullRequests.isNotEmpty) ...[
           SessionListHeading(
             heading: loc.sesoriPullRequests,
-            isFirst: open.isEmpty && blocked.isEmpty && recurring.isEmpty,
+            isFirst: open.isEmpty && blocked.isEmpty && wakeUps.isEmpty && recurring.isEmpty,
             action: null,
             accent: null,
           ),
@@ -344,14 +359,55 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
         if (mergedPullRequests.isNotEmpty)
           SesoriMergedPullRequests(
             merged: mergedPullRequests,
-            isFirst: open.isEmpty && blocked.isEmpty && recurring.isEmpty && openPullRequests.isEmpty,
+            isFirst:
+                open.isEmpty && blocked.isEmpty && wakeUps.isEmpty && recurring.isEmpty && openPullRequests.isEmpty,
             showsOwner: false,
             openExternalLink: widget.openExternalLink,
           ),
         if (doneItems.isNotEmpty)
           SesoriDoneWorkSection(
             doneItems: doneItems,
-            isFirst: open.isEmpty && blocked.isEmpty && recurring.isEmpty && pullRequests.isEmpty,
+            isFirst: open.isEmpty && blocked.isEmpty && wakeUps.isEmpty && recurring.isEmpty && pullRequests.isEmpty,
+          ),
+      ],
+    );
+  }
+}
+
+/// The agent's wake-ups, soonest first: when each fires next, whether it
+/// repeats or runs a command, and its Cancel. A cancel that fails says so.
+class const _WakeUpRows({required final List<SessionWakeUp> wakeUps}) extends StatelessWidget {
+  Future<void> _cancel({required BuildContext context, required String wakeUpId}) async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final failed = context.loc.sessionWakeUpCancelFailed;
+    if (await context.read<AgentDetailCubit>().cancelWakeUp(wakeUpId: wakeUpId)) return;
+    presenter.show(title: failed, variant: PregoPopupAlertsNotificationsVariant.error);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return PregoGroupedRows(
+      children: [
+        for (final wakeUp in wakeUps)
+          PregoGroupedRow(
+            key: Key("sesori-agent-wake-up-${wakeUp.id}"),
+            icon: wakeUp.repeats ? TablerRegular.repeat : TablerRegular.alarm,
+            title: Text(wakeUp.label),
+            subtitle: Text(
+              [
+                sesoriWhenText(context: context, ms: wakeUp.nextDueAt),
+                if (wakeUp.repeats) loc.sessionWakeUpRepeats,
+                if (wakeUp.runsCommand) loc.sessionWakeUpRunsCommand,
+              ].join(" · "),
+            ),
+            trailing: PregoButtonsSolid(
+              key: Key("sesori-agent-wake-up-cancel-${wakeUp.id}"),
+              label: loc.sessionWakeUpCancel,
+              hierarchy: PregoButtonsSolidHierarchy.secondary,
+              size: PregoButtonsSolidSize.xs,
+              onPressed: () => unawaited(_cancel(context: context, wakeUpId: wakeUp.id)),
+            ),
           ),
       ],
     );

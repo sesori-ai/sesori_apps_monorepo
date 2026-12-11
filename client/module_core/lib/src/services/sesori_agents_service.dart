@@ -6,17 +6,20 @@ import "../logging/logging.dart";
 import "../repositories/agents_repository.dart";
 import "../repositories/calendar_repository.dart";
 import "../repositories/pull_request_watch_repository.dart";
+import "../repositories/session_repository.dart";
 import "models/sesori_agent_loads.dart";
 import "models/sesori_pull_request.dart";
 
 /// Joins a profile's agents with its calendar for the agents list, an
 /// agent's page and the calendar, with its watched pull requests for its PRs
-/// and an agent's page, and with its skills for Settings.
+/// and an agent's page, with an agent's session for its wake-ups, and with its
+/// skills for Settings.
 @lazySingleton
 class SesoriAgentsService({
   required final AgentsRepository _agentsRepository,
   required final CalendarRepository _calendarRepository,
   required final PullRequestWatchRepository _pullRequestWatchRepository,
+  required final SessionRepository _sessionRepository,
 }) {
   /// [profileId]'s agents with their next scheduled fires. Without the
   /// calendar the agents still load, only without next fires.
@@ -57,8 +60,19 @@ class SesoriAgentsService({
   /// missing even when its other loads fail, since those answer 404 for it.
   /// Without its pull requests the page still loads, carrying why they failed.
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
-    final (agents, messages, work, skills, calendar, watches) = await (
-      _agentsRepository.listAgents(profileId: profileId),
+    final agentsLoad = _agentsRepository.listAgents(profileId: profileId);
+    final (agents, session, messages, work, skills, calendar, watches) = await (
+      agentsLoad,
+      // The agent's wake-ups are on its session, which the roster names.
+      agentsLoad.then(
+        (agents) async => switch (agents) {
+          SuccessResponse(data: final agents) => switch (agents.where((agent) => agent.id == agentId).firstOrNull) {
+            final agent? => await _sessionRepository.getSession(sessionId: agent.sessionId),
+            null => null,
+          },
+          ErrorResponse(:final error) => ApiResponse<Session>.error(error),
+        },
+      ),
       _agentsRepository.loadMessages(agentId: agentId),
       _agentsRepository.loadWork(agentId: agentId),
       _agentsRepository.loadSkills(agentId: agentId),
@@ -68,9 +82,10 @@ class SesoriAgentsService({
     if (agents case SuccessResponse(data: final agents) when !agents.any((agent) => agent.id == agentId)) {
       return ApiResponse.success(const SesoriAgentPage.missing());
     }
-    return switch ((agents, messages, work, skills, calendar)) {
+    return switch ((agents, session, messages, work, skills, calendar)) {
       (
         SuccessResponse(data: final agents),
+        SuccessResponse(data: final session),
         SuccessResponse(data: final messages),
         SuccessResponse(data: final work),
         SuccessResponse(data: final skills),
@@ -89,6 +104,7 @@ class SesoriAgentsService({
             },
             messages: messages,
             work: work,
+            wakeUps: session.wakeUps,
             recurring: [
               for (final duty in calendar.duties)
                 if (duty.ownerAgentId == agentId) duty,
@@ -96,13 +112,24 @@ class SesoriAgentsService({
             skills: skills,
           ),
         ),
-      (ErrorResponse(:final error), _, _, _, _) ||
-      (_, ErrorResponse(:final error), _, _, _) ||
-      (_, _, ErrorResponse(:final error), _, _) ||
-      (_, _, _, ErrorResponse(:final error), _) ||
-      (_, _, _, _, ErrorResponse(:final error)) => ApiResponse.error(error),
+      (ErrorResponse(:final error), _, _, _, _, _) ||
+      (_, ErrorResponse(:final error), _, _, _, _) ||
+      (_, _, ErrorResponse(:final error), _, _, _) ||
+      (_, _, _, ErrorResponse(:final error), _, _) ||
+      (_, _, _, _, ErrorResponse(:final error), _) ||
+      (_, _, _, _, _, ErrorResponse(:final error)) => ApiResponse.error(error),
+      // Only a roster without the agent reads no session.
+      (_, null, _, _, _, _) => ApiResponse.success(const SesoriAgentPage.missing()),
     };
   }
+
+  /// Cancels the wake-up [wakeUpId] of the agent session [sessionId], and
+  /// returns the session's wake-ups left, soonest first.
+  Future<ApiResponse<List<SessionWakeUp>>> cancelWakeUp({required String sessionId, required String wakeUpId}) async =>
+      switch (await _sessionRepository.cancelWakeUp(sessionId: sessionId, wakeUpId: wakeUpId)) {
+        SuccessResponse(data: final session) => ApiResponse.success(session.wakeUps),
+        ErrorResponse(:final error) => ApiResponse.error(error),
+      };
 
   /// The pull requests [profileId]'s orchestrator and agents watch, each
   /// with who watches it.
