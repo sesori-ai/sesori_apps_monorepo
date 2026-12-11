@@ -614,6 +614,16 @@ class SesoriAgentService({
         }
       }
       notice = _mergedNotice(retirement: retirement, target: target, refused: refused);
+    } on _MergeOutdatedException catch (error) {
+      Log.w("Did not finish merging agent ${source.id} into ${target.id}: ${error.reason}");
+      notice = SessionNotice(
+        summary: "Could not finish merging ${source.name} into ${target.name}: ${error.reason}.",
+        guidance:
+            "${target.name} already has ${source.name}'s handoff summary and transcript, but nothing else moved: "
+            "${source.name}'s work and duties stay where they are.",
+        reference: null,
+        detail: null,
+      );
     } on SessionSendRejectedException catch (error) {
       final description = "Could not merge agent ${source.id} into ${target.id}: ${error.code.name}";
       if (error.cause case final cause?) {
@@ -681,14 +691,26 @@ class SesoriAgentService({
   }
 
   /// Retires [agent]: its duties go to the agent [dutiesToAgentId], or back
-  /// to the orchestrator with null or once that agent is retired.
+  /// to the orchestrator with null or once that agent is retired. With a
+  /// recipient (a merge), it throws [_MergeOutdatedException] when [agent] was
+  /// retired or either agent left [agent]'s profile meanwhile.
   Future<SesoriAgentRetirement> _retire({required SesoriAgent agent, required String? dutiesToAgentId}) async {
     // One transaction, so a restart never leaves duties on a retired agent,
-    // and the recipient is read inside it, so none retired meanwhile gets them.
+    // and both agents are read inside it, so a retirement or move meanwhile
+    // is seen.
     final (duties, dutiesTo) = await _duties.transaction(
       action: () async {
-        await _agents.retire(agentId: agent.id);
         final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
+        if (dutiesToAgentId != null) {
+          final current = await _agents.agentById(agentId: agent.id);
+          if (current == null || current.profileId != agent.profileId) {
+            throw _MergeOutdatedException(reason: "${agent.name} was retired or moved to another profile meanwhile");
+          }
+          if (dutiesTo != null && dutiesTo.profileId != agent.profileId) {
+            throw _MergeOutdatedException(reason: "${dutiesTo.name} was moved to another profile meanwhile");
+          }
+        }
+        await _agents.retire(agentId: agent.id);
         return (
           await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now()),
           dutiesTo,
@@ -1156,3 +1178,6 @@ class SesoriAgentService({
 class _OpeningNoticeReleaseWait({required final DateTime since}) {
   int keptIdles = 0;
 }
+
+/// A merge whose agents changed while the source wrote its handoff summary.
+final class const _MergeOutdatedException({required final String reason}) implements Exception;
