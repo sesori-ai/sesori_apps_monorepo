@@ -148,6 +148,33 @@ class FilesystemRepository({
     return resolveUserHomeDirectory(environment: _filesystemApi.environment) ?? _filesystemApi.currentDirectoryPath();
   }
 
+  /// [path] with a leading `~` expanded against the user's home and
+  /// normalised, so without a trailing slash. Links are kept as spelled.
+  String expandFolder({required String path}) {
+    final home = resolveUserHomeDirectory(environment: _filesystemApi.environment);
+    final expanded = switch (home) {
+      final home? when path == "~" => home,
+      final home? when path.startsWith("~/") || path.startsWith("~${p.separator}") => p.join(home, path.substring(2)),
+      _ => path,
+    };
+    return p.normalize(expanded);
+  }
+
+  /// The absolute [path] with its symlinks resolved, such as macOS's `/tmp` to
+  /// `/private/tmp`. When [path] does not exist, its nearest existing ancestor
+  /// is resolved and the rest appended, so a deleted folder under a linked
+  /// parent still compares equal. A relative [path] is returned as is.
+  String canonicalFolder({required String path}) {
+    if (!p.isAbsolute(path)) return path;
+    try {
+      return _filesystemApi.resolveDirectoryPath(path: path);
+    } on FileSystemException {
+      final parent = p.dirname(path);
+      if (parent == path) return path;
+      return p.join(canonicalFolder(path: parent), p.basename(path));
+    }
+  }
+
   /// The drives the folder browser lists beside Home: a Windows host's mounted
   /// drive roots, such as `C:\`, in letter order, or the writable disks and
   /// partitions mounted in a macOS or Linux host's usual mount folders, in

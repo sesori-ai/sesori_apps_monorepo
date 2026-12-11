@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:fake_async/fake_async.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/drive_roots_api.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
@@ -11,6 +12,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Pla
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_process_runner.dart";
 import "../../helpers/test_drive_roots_api.dart";
 
@@ -509,6 +511,37 @@ void main() {
       expect(
         () => failingRepository.readPreviewFile(absolutePath: "/broken.txt", acceptsPdf: false),
         throwsA(isA<FileSystemException>()),
+      );
+    });
+  });
+
+  group("FilesystemRepository folders", () {
+    FilesystemRepository repositoryOver(FilesystemApi api) => FilesystemRepository(
+      filesystemApi: api,
+      permissionValidator: const FilesystemPermissionValidator(),
+      driveRootsApi: windowsDriveRootsApi,
+    );
+
+    test("expandFolder drops a trailing slash and expands ~", () {
+      final repository = repositoryOver(FakeFilesystemApi(environment: {"HOME": "/home/me"}));
+      expect(repository.expandFolder(path: "/a/proj/"), "/a/proj");
+      expect(repository.expandFolder(path: "~"), "/home/me");
+      expect(repository.expandFolder(path: "~/proj/"), "/home/me/proj");
+      expect(repository.expandFolder(path: "proj"), "proj");
+    });
+
+    test("canonicalFolder resolves a real symlink, and a deleted folder under one", () {
+      final temp = Directory.systemTemp.createTempSync("folder_canonical_");
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final real = Directory(p.join(temp.path, "real", "proj"))..createSync(recursive: true);
+      final link = Link(p.join(temp.path, "link"))..createSync(p.join(temp.path, "real"));
+      final repository = repositoryOver(const FilesystemApi());
+      final realPath = repository.canonicalFolder(path: real.path);
+
+      expect(repository.canonicalFolder(path: p.join(link.path, "proj")), realPath);
+      expect(
+        repository.canonicalFolder(path: p.join(link.path, "proj", "gone", "deeper")),
+        p.join(realPath, "gone", "deeper"),
       );
     });
   });

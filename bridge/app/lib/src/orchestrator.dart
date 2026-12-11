@@ -1217,6 +1217,7 @@ class Orchestrator({
       projects: projectRepository,
       agents: _sesoriAgents,
       catalogImport: catalogImportService,
+      filesystem: filesystemRepository,
     );
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,

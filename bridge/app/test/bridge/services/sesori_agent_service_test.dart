@@ -11,8 +11,10 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
+import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
@@ -72,6 +74,7 @@ import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
+import "../../helpers/test_drive_roots_api.dart";
 import "../routing/routing_test_helpers.dart";
 
 void main() {
@@ -172,17 +175,24 @@ void main() {
       sessionOperationDispatcher: SessionOperationDispatcher(sessionRepository: sessions),
       interruptions: const NoSessionInterruptions(),
     );
+    // A project folder reached through a link whose name differs from its target's.
+    final filesystemApi = FakeFilesystemApi(links: {"/dev/alias": "/dev/real"});
     final outsideSessions = OutsideSessionService(
       sessions: sessions,
       projects: singlePluginProjectRepository(
         projectsDao: db.projectsDao,
         sessionDao: db.sessionDao,
         unseenCalculator: const SessionUnseenCalculator(),
-        filesystemApi: FakeFilesystemApi(),
+        filesystemApi: filesystemApi,
         gitCliApi: FakeGitCliApi(),
       ),
       agents: agents,
       catalogImport: imports,
+      filesystem: FilesystemRepository(
+        filesystemApi: filesystemApi,
+        permissionValidator: const FilesystemPermissionValidator(),
+        driveRootsApi: windowsDriveRootsApi,
+      ),
     );
     pages = QuestionPageRepository(
       dao: SesoriQuestionPageDao(database: db),
@@ -1288,6 +1298,23 @@ void main() {
       await refused(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "repo"}),
       "folder must be an absolute path.",
     );
+  });
+
+  test("list_outside_sessions finds a project stored under a link by that link", () async {
+    await insertTestSessionInDirectory(
+      db: db,
+      sessionId: "aliased",
+      pluginId: "fake",
+      projectId: "/dev/alias",
+      directory: "/worktrees/alias-feature",
+    );
+    final listed = await succeeded(
+      tool: "list_outside_sessions",
+      sessionId: "orchestrator-a",
+      arguments: {"folder": "/dev/alias/"},
+    );
+    expect(listed, contains("session_id: aliased"));
+    expect(listed, isNot(contains("session_id: plain")));
   });
 
   test("list_outside_sessions pages past newer sessions that do not match", () async {

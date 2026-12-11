@@ -1,11 +1,9 @@
-import "dart:io";
-
 import "package:path/path.dart" as p;
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
 import "../foundation/folder_match.dart";
+import "../repositories/filesystem_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_page_cursor.dart";
 import "../repositories/models/stored_session.dart";
@@ -70,6 +68,7 @@ class OutsideSessionService({
   required final ProjectRepository _projects,
   required final SesoriAgentRepository _agents,
   required final CatalogImportService _catalogImport,
+  required final FilesystemRepository _filesystem,
 }) {
   static const int defaultLimit = 20;
   static const int maxLimit = 50;
@@ -95,14 +94,16 @@ class OutsideSessionService({
     if (pluginId != null && !_catalogImport.knowsPlugin(pluginId: pluginId)) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.unknownHarness);
     }
-    final home = resolveUserHomeDirectory(environment: Platform.environment);
-    final wanted = folder == null ? null : canonicalFolder(path: folder, homeDirectory: home);
-    if (wanted != null && !p.isAbsolute(wanted)) {
+    final expanded = folder == null ? null : _filesystem.expandFolder(path: folder);
+    if (expanded != null && !p.isAbsolute(expanded)) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.folderNotAbsolute);
     }
     final importStillRunning = rescan && !await _rescannedWithinWait();
-    // An unknown folder resolves to an id no stored project has.
-    final projectId = wanted == null ? null : (await _projects.resolveProjectOpenTarget(path: wanted)).id;
+    // The project keeps the spelling given, as a project stored under a link
+    // is found by that link. An unknown folder resolves to an id no stored
+    // project has.
+    final projectId = expanded == null ? null : (await _projects.resolveProjectOpenTarget(path: expanded)).id;
+    final wanted = expanded == null ? null : _filesystem.canonicalFolder(path: expanded);
     // Sessions share few folders, so each is resolved once per call.
     final sessionFolders = <String, String>{};
     final sessions = <OutsideSession>[];
@@ -131,7 +132,7 @@ class OutsideSessionService({
               folder: wanted,
               directory: sessionFolders.putIfAbsent(
                 session.directory,
-                () => canonicalFolder(path: session.directory, homeDirectory: home),
+                () => _filesystem.canonicalFolder(path: session.directory),
               ),
             )) {
           continue;
