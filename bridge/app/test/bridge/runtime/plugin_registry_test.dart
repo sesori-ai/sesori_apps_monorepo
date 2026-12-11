@@ -24,6 +24,7 @@ void main() {
         "omp",
         "deepseek",
         "grok",
+        "muse",
       ]),
     );
   });
@@ -59,6 +60,7 @@ void main() {
       "omp",
       "grok",
       "cursor",
+      "muse",
     ];
     late io.Directory home;
 

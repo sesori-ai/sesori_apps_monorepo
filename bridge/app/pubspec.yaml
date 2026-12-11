@@ -52,6 +52,8 @@ dependencies:
     path: ../sesori_plugin_pi
   omp_plugin:
     path: ../sesori_plugin_omp
+  muse_plugin:
+    path: ../sesori_plugin_muse
   meta: ^1.19.0
   # Keep runtime and codegen on a matching release pair (drift 2.35.4 ships with
   # drift_dev 2.35.3); skew breaks generated code and the Drift schema verifier.

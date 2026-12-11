@@ -81,6 +81,11 @@ void main() {
       lightAsset: "assets/svgs/brands/grok_light.svg",
       darkAsset: "assets/svgs/brands/grok_dark.svg",
     ),
+    (
+      pluginId: Harness.muse.name,
+      lightAsset: "assets/svgs/brands/muse_light.svg",
+      darkAsset: "assets/svgs/brands/muse_dark.svg",
+    ),
   ]) {
     testWidgets("maps ${mapping.pluginId} to its bundled artwork", (tester) async {
       await tester.pumpWidget(_harness(logo: PregoBrandLogo(pluginId: mapping.pluginId, color: null)));
@@ -152,6 +157,7 @@ void main() {
     expect(PregoBrandLogo.displayNameFor(Harness.omp.name), "Oh My Pi");
     expect(PregoBrandLogo.displayNameFor(Harness.deepseek.name), "DeepSeek");
     expect(PregoBrandLogo.displayNameFor(Harness.grok.name), "Grok Build");
+    expect(PregoBrandLogo.displayNameFor(Harness.muse.name), "Muse Code");
     expect(PregoBrandLogo.displayNameFor("future-plugin"), "future-plugin");
   });
 

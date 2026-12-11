@@ -68,6 +68,8 @@ class const PregoBrandLogo({
       final id when id == Harness.deepseek.name => "assets/svgs/brands/deepseek.svg",
       final id when id == Harness.grok.name =>
         isDark ? "assets/svgs/brands/grok_dark.svg" : "assets/svgs/brands/grok_light.svg",
+      final id when id == Harness.muse.name =>
+        isDark ? "assets/svgs/brands/muse_dark.svg" : "assets/svgs/brands/muse_light.svg",
       _ => null,
     };
   }
@@ -90,6 +92,7 @@ class const PregoBrandLogo({
     final id when id == Harness.omp.name => "Oh My Pi",
     final id when id == Harness.deepseek.name => "DeepSeek",
     final id when id == Harness.grok.name => "Grok Build",
+    final id when id == Harness.muse.name => "Muse Code",
     _ => pluginId,
   };
 }
