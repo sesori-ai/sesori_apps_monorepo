@@ -34,7 +34,7 @@ class FakeFilesystemApi({
   String resolveDirectoryPath({required String path}) => _links[path] ?? path;
 
   @override
-  Future<String> resolveDirectoryPathAsync({required String path}) async => path;
+  Future<String> resolveDirectoryPathAsync({required String path}) async => resolveDirectoryPath(path: path);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

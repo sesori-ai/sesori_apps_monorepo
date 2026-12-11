@@ -103,9 +103,9 @@ class OutsideSessionService({
     // is found by that link. An unknown folder resolves to an id no stored
     // project has.
     final projectId = expanded == null ? null : (await _projects.resolveProjectOpenTarget(path: expanded)).id;
-    final wanted = expanded == null ? null : _filesystem.canonicalFolder(path: expanded);
-    // Sessions share few folders, so each is resolved once per call.
-    final sessionFolders = <String, String>{};
+    final wanted = expanded == null ? null : await _filesystem.canonicalFolder(path: expanded);
+    // Whether each session folder lies in [wanted], resolved once per call.
+    final inWanted = <String, bool>{};
     final sessions = <OutsideSession>[];
     SessionPageCursor? cursor;
     // The filters run on each page, so paging goes on until [limit] match or
@@ -122,21 +122,23 @@ class OutsideSessionService({
         // Only the counts fold task runs, and they are not read here.
         recurringTaskIds: const {},
       );
+      if (wanted != null) {
+        final unseen = {
+          for (final session in page.items)
+            if (!inWanted.containsKey(session.directory)) session.directory,
+        }.toList();
+        final canonical = await Future.wait([
+          for (final directory in unseen) _filesystem.canonicalFolder(path: directory),
+        ]);
+        for (final (index, directory) in unseen.indexed) {
+          inWanted[directory] = folderHolds(folder: wanted, directory: canonical[index]);
+        }
+      }
       for (final session in page.items) {
         if (sessions.length == limit) break;
         if (_agents.isPivotSession(sessionId: session.id)) continue;
         if (pluginId != null && session.pluginId != pluginId) continue;
-        if (wanted != null &&
-            session.projectID != projectId &&
-            !folderHolds(
-              folder: wanted,
-              directory: sessionFolders.putIfAbsent(
-                session.directory,
-                () => _filesystem.canonicalFolder(path: session.directory),
-              ),
-            )) {
-          continue;
-        }
+        if (wanted != null && session.projectID != projectId && inWanted[session.directory] != true) continue;
         sessions.add(OutsideSession(session: session, running: page.runningIds.contains(session.id)));
       }
       cursor = page.nextCursor;

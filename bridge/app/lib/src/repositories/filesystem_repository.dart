@@ -1,3 +1,4 @@
+import "dart:async" show TimeoutException;
 import "dart:convert";
 import "dart:io";
 import "dart:typed_data";
@@ -82,6 +83,13 @@ class FilesystemRepository({
 }) {
   static const _driveProbeTimeout = Duration(seconds: 2);
 
+  /// How long a folder's links may take to resolve, so a stalled network
+  /// mount cannot hold up a folder comparison.
+  static const _folderResolveTimeout = Duration(seconds: 2);
+
+  /// `ENOENT` on macOS and Linux.
+  static const _noSuchFileOrDirectory = 2;
+
   static const _binaryExtensions = <String>{
     "png",
     "jpg",
@@ -163,15 +171,23 @@ class FilesystemRepository({
   /// The absolute [path] with its symlinks resolved, such as macOS's `/tmp` to
   /// `/private/tmp`. When [path] does not exist, its nearest existing ancestor
   /// is resolved and the rest appended, so a deleted folder under a linked
-  /// parent still compares equal. A relative [path] is returned as is.
-  String canonicalFolder({required String path}) {
+  /// parent still compares equal. A relative [path], or one that cannot be
+  /// resolved within [_folderResolveTimeout], is returned as is.
+  Future<String> canonicalFolder({required String path}) async {
     if (!p.isAbsolute(path)) return path;
     try {
-      return _filesystemApi.resolveDirectoryPath(path: path);
-    } on FileSystemException {
+      return await _filesystemApi.resolveDirectoryPathAsync(path: path).timeout(_folderResolveTimeout);
+    } on FileSystemException catch (error, stackTrace) {
+      if (error.osError?.errorCode != _noSuchFileOrDirectory) {
+        Log.w("FilesystemRepository: could not resolve links in $path; comparing it as given", error, stackTrace);
+        return path;
+      }
       final parent = p.dirname(path);
       if (parent == path) return path;
-      return p.join(canonicalFolder(path: parent), p.basename(path));
+      return p.join(await canonicalFolder(path: parent), p.basename(path));
+    } on TimeoutException catch (error, stackTrace) {
+      Log.w("FilesystemRepository: resolving links in $path timed out; comparing it as given", error, stackTrace);
+      return path;
     }
   }
 
