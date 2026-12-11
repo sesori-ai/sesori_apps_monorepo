@@ -161,7 +161,6 @@ import "routing/delete_session_handler.dart";
 import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
 import "routing/fork_session_handler.dart";
-import "routing/get_agent_messages_handler.dart";
 import "routing/get_agent_skills_handler.dart";
 import "routing/get_agent_work_handler.dart";
 import "routing/get_agents_handler.dart";
@@ -1422,7 +1421,6 @@ class Orchestrator({
         GetAgentsHandler(agents: sesoriAgentService),
         PostAgentPauseHandler(agents: sesoriAgentService),
         PostAgentResumeHandler(agents: sesoriAgentService),
-        GetAgentMessagesHandler(messages: sesoriMessageService),
         GetAgentWorkHandler(work: workListService),
         GetCalendarHandler(duties: dutyService),
         GetAgentSkillsHandler(learning: learningService),

@@ -1,6 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
-import "sesori_agent_messages.dart";
+import "sesori_message_direction.dart";
 import "sesori_work_list.dart";
 
 part "sesori_notice.freezed.dart";

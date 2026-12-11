@@ -5,7 +5,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
-import "../repositories/mappers/sesori_message_mapper.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_message.dart";
 import "../repositories/models/session_notice.dart";
@@ -48,8 +47,8 @@ class const SesoriAgentPausedException({required final SesoriAgent agent, requir
   String toString() => "SesoriAgentPausedException: ${agent.id} paused by ${pause.pausedBy.name}";
 }
 
-/// The outbox between each profile's orchestrator and its agents: the
-/// `messages` tool group and `GET /agents/:id/messages`.
+/// The outbox between each profile's orchestrator and its agents, behind the
+/// `messages` tool group.
 ///
 /// A message is stored first, then its notice steers into the recipient's
 /// running turn where the harness can, or arrives after the turn. Each
@@ -174,18 +173,6 @@ class SesoriMessageService({
         stackTrace,
       );
     }
-  }
-
-  /// The conversation of the agent [agentId], retired or not, or null when
-  /// there is no such agent.
-  Future<SesoriAgentMessageList?> messagesOfAgent({required String agentId}) async {
-    final agent = await _agents.agentIncludingRetired(agentId: agentId);
-    if (agent == null || agent.role != SesoriAgentRole.agent) return null;
-    return SesoriAgentMessageList(
-      messages: [
-        for (final message in await _messages.messagesOf(agentSessionId: agent.sessionId)) message.toAgentMessage(),
-      ],
-    );
   }
 
   /// [text] trimmed, once it fits the limits on what a member writes.

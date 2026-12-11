@@ -7,6 +7,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -151,8 +152,10 @@ void main() {
     await pumpEventQueue();
   }
 
-  Future<List<SesoriAgentMessage>> conversation() async =>
-      (await messages.messagesOfAgent(agentId: coder.id))?.messages ?? const [];
+  Future<List<SesoriMessage>> conversation() => SesoriMessageRepository(
+    dao: SesoriToolRecordDao(database: db),
+    clock: clock,
+  ).messagesOf(agentSessionId: coder.sessionId);
 
   setUp(() async {
     db = createTestDatabase();
