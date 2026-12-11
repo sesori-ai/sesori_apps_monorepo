@@ -143,7 +143,9 @@ class CopilotSessionOptionsService({
   }) {
     final snapshot = CopilotCatalogRepository.mapSessionResult(result: result);
     _snapshot = snapshot;
-    _captureReasoning(snapshot);
+    // A probe or a fresh session reports the model's default level; a loaded
+    // session reports its own choice.
+    _captureReasoning(snapshot, reportsDefault: sessionId == null || fromNewSession);
     final modelValue = snapshot.currentModelValue;
     if (fromNewSession) {
       _defaultModelValue = modelValue;
@@ -290,7 +292,7 @@ class CopilotSessionOptionsService({
       };
       if (applied != value) throw StateError("GitHub Copilot returned a different session option value");
       _snapshot = updated;
-      _captureReasoning(updated);
+      _captureReasoning(updated, reportsDefault: false);
       final modelValue = updated.currentModelValue;
       if (modelValue != null) {
         _configurationTracker.setSessionOverride(
@@ -390,13 +392,16 @@ class CopilotSessionOptionsService({
       thoughtLevel.value,
   ];
 
-  void _captureReasoning(CopilotSessionConfigSnapshot snapshot) {
+  /// Records [snapshot]'s reasoning levels for its model. Only a snapshot that
+  /// [reportsDefault] sets the advertised default; a live turn's override keeps
+  /// the default discovery saw.
+  void _captureReasoning(CopilotSessionConfigSnapshot snapshot, {required bool reportsDefault}) {
     final model = snapshot.currentModelValue;
     if (model == null) return;
     _reasoningByModel[model] = (
       configId: snapshot.thoughtLevelConfigId,
       options: snapshot.thoughtLevels,
-      selected: snapshot.currentThoughtLevelValue,
+      selected: reportsDefault ? snapshot.currentThoughtLevelValue : _reasoningByModel[model]?.selected,
     );
   }
 

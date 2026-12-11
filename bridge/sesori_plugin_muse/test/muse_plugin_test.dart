@@ -219,6 +219,60 @@ void main() {
       await refreshing;
     });
 
+    test("a live turn's reasoning override does not move the advertised default", () async {
+      final connecting = plugin.ensureConnected();
+      await answerInitialize(process: live);
+      await connecting;
+      final discovering = plugin.getSessionOptions(
+        projectId: "/repo",
+        discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
+      );
+      await completeLoggedInDiscovery(process: catalogFakes.first);
+      await discovering;
+
+      Map<String, dynamic> sessionState({required String selected}) => museLoggedInSessionNewResult(
+        sessionId: "session-a",
+        model: "muse-spark-1.2",
+        thoughtLevels: const ["low", "medium", "high"],
+        selectedThoughtLevel: selected,
+      );
+      final creating = plugin.createSession(
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        directory: "/repo",
+        parentSessionId: null,
+        parts: const [],
+        userVisibleText: null,
+        variant: null,
+        agent: null,
+        model: null,
+      );
+      final newSession = await waitForFrame(process: live, method: "session/new");
+      live.emit({"jsonrpc": "2.0", "id": newSession["id"], "result": sessionState(selected: "medium")});
+      await creating;
+
+      await plugin.sendPrompt(
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        sessionId: "session-a",
+        promptId: "prompt-1",
+        parts: const [PluginPromptPart.text(text: "hello")],
+        variant: const PluginSessionVariant(id: "high"),
+        agent: null,
+        model: (providerID: "muse", modelID: "muse-spark-1.2"),
+      );
+      final selectModel = await waitForFrame(process: live, method: "session/set_config_option");
+      live.emit({"jsonrpc": "2.0", "id": selectModel["id"], "result": sessionState(selected: "medium")});
+      final selectEffort = await waitForFrame(process: live, method: "session/set_config_option");
+      expect((selectEffort["params"] as Map)["value"], "high");
+      live.emit({"jsonrpc": "2.0", "id": selectEffort["id"], "result": sessionState(selected: "high")});
+      await waitForFrame(process: live, method: "session/prompt");
+
+      final providers = await plugin.getProviders(projectId: "/repo");
+      final spark = providers.providers.single.models.singleWhere((model) => model.id == "muse-spark-1.2");
+      expect(spark.defaultVariant, "medium");
+    });
+
     test("an approval mode is not an agent: selecting one is stale", () async {
       final connecting = plugin.ensureConnected();
       await answerInitialize(process: live);
