@@ -648,7 +648,7 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
