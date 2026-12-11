@@ -144,7 +144,11 @@ class const _AgentRows({
             // To-dos.
             PregoGroupedRow(
               key: const Key("sesori-agents-sesori-work"),
-              icon: TablerRegular.list_check,
+              // An avatar-sized box, so the text lines up with the other rows.
+              leading: SizedBox.square(
+                dimension: 32,
+                child: Icon(TablerRegular.list_check, size: 20, color: prego.colors.textTertiary),
+              ),
               title: Text(loc.sesoriWorkListTitle),
               subtitle: Text(loc.sesoriWorkListRowSubtitle),
               trailing: const Icon(TablerRegular.chevron_right),
