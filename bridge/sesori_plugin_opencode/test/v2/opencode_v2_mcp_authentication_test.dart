@@ -109,6 +109,7 @@ class _Fixture({required final Future<http.Response>? Function(http.Request)? ov
     final repository = OpenCodeV2Repository(
       api: OpenCodeV2Api(
         client: OpenCodeRawHttpClient(serverURL: "http://localhost:4096", password: "fixture", client: client),
+        defaultDirectory: "/scratch",
       ),
       modelMapper: const V2ModelMapper(pluginId: "fixture"),
       messageMapper: const V2MessageMapper(),

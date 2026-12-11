@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 44;
+  int get schemaVersion => 45;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -522,6 +522,29 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from43To44: (m, schema) async {
         // The bridge filed no page of its own before this version.
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.actionJson);
+      },
+      from44To45: (m, schema) async {
+        // Folder-less OpenCode calls used to open the server's working
+        // directory, which OpenCode then listed as a project: the user's home,
+        // or "/" when the desktop app started it. Drop those rows only when
+        // nothing uses them: no session, scheduled task or duty (duties keep
+        // project folders), so someone who works in their home keeps it.
+        final unused = await customSelect(
+          "SELECT project_id, path FROM projects_table p "
+          "WHERE NOT EXISTS (SELECT 1 FROM sessions_table s WHERE s.project_id = p.project_id) "
+          "AND NOT EXISTS (SELECT 1 FROM scheduled_tasks t WHERE t.project_id = p.project_id) "
+          "AND NOT EXISTS (SELECT 1 FROM sesori_duties d, json_each(d.projects_json) j "
+          "WHERE j.value IN (p.project_id, p.path))",
+        ).get();
+        final userHomeDirectory = resolveUserHomeDirectory(environment: Platform.environment);
+        final strayDirectories = {
+          normalizeProjectDirectory(directory: "/"),
+          if (userHomeDirectory != null) normalizeProjectDirectory(directory: userHomeDirectory),
+        };
+        for (final row in unused) {
+          if (!strayDirectories.contains(normalizeProjectDirectory(directory: row.read<String>("path")))) continue;
+          await customStatement("DELETE FROM projects_table WHERE project_id = ?", [row.read<String>("project_id")]);
+        }
       },
     ),
     beforeOpen: (details) async {

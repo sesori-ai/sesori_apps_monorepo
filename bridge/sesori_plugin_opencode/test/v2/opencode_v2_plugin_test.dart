@@ -33,7 +33,11 @@ Future<T> _next<T extends BridgeSseEvent>({required OpenCodeV2Plugin plugin}) =>
 void main() {
   late _ServerFixture server;
   late OpenCodeV2Plugin plugin;
+  late String scratchRoot;
   setUp(() async {
+    final temporary = Directory.systemTemp.createTempSync("opencode-v2-plugin-");
+    addTearDown(() => temporary.delete(recursive: true));
+    scratchRoot = "${temporary.path}/scratch";
     server = _ServerFixture(
       server: await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
       native: jsonDecodeMap(File("test/v2/fixtures/native_2_0_16.json").readAsStringSync()),
@@ -41,6 +45,7 @@ void main() {
     plugin = OpenCodeV2Plugin(
       serverUrl: server.url,
       password: "fixture",
+      scratchRoot: scratchRoot,
       sesoriMcp: null,
       onConnected: () {},
       onDisconnected: () {},
@@ -59,6 +64,8 @@ void main() {
     await server.snapshotEntered.future;
     expect(plugin.currentWorkState, PluginWorkState.unknown);
     expect(server.streams, isEmpty);
+    // Folder-less requests name the scratch root, so it exists before them.
+    expect(Directory(scratchRoot).existsSync(), isTrue);
     snapshotGate.complete();
     await first;
     await _next<BridgeSseProjectUpdated>(plugin: plugin);

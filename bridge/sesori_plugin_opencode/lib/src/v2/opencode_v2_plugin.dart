@@ -29,6 +29,7 @@ import "sse/v2_event_parser.dart";
 class OpenCodeV2Plugin._({
   required final OpenCodeV2Service _service,
   required final io.HttpClient _httpClient,
+  required final String? _scratchRoot,
   required String serverUrl,
   required String? password,
   required void Function() onConnected,
@@ -46,6 +47,11 @@ class OpenCodeV2Plugin._({
     required String serverUrl,
     required String? password,
 
+    /// The bridge's scratch root: the folder sent with requests that name none.
+    /// Null for an attached server, whose machine may not have this folder;
+    /// such requests then name no folder.
+    required String? scratchRoot,
+
     /// Null when the server cannot carry Sesori's tools.
     required SesoriMcpAccess? sesoriMcp,
     required void Function() onConnected,
@@ -57,6 +63,7 @@ class OpenCodeV2Plugin._({
     final client = IOClient(httpClient);
     final api = OpenCodeV2Api(
       client: OpenCodeRawHttpClient(serverURL: serverUrl, password: password, client: client),
+      defaultDirectory: scratchRoot,
     );
     final repository = OpenCodeV2Repository(api: api, modelMapper: modelMapper, messageMapper: messageMapper);
     return OpenCodeV2Plugin._(
@@ -84,6 +91,7 @@ class OpenCodeV2Plugin._({
               ),
       ),
       httpClient: httpClient,
+      scratchRoot: scratchRoot,
       serverUrl: serverUrl,
       password: password,
       onConnected: onConnected,
@@ -141,6 +149,10 @@ class OpenCodeV2Plugin._({
   Future<void> _initialize() async {
     ({Object error, StackTrace stackTrace})? failure;
     try {
+      // Folder-less requests name the scratch root, so it must exist first.
+      if (_scratchRoot case final scratchRoot?) {
+        await io.Directory(scratchRoot).create(recursive: true);
+      }
       await _refresh();
     } on Object catch (error, stackTrace) {
       failure = (error: error, stackTrace: stackTrace);

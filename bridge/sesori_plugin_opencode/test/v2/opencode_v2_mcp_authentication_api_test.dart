@@ -29,6 +29,7 @@ OpenCodeV2Api _api({required Future<http.Response> Function(http.Request) handle
   addTearDown(client.close);
   return OpenCodeV2Api(
     client: OpenCodeRawHttpClient(serverURL: "http://localhost:4096", password: null, client: client),
+    defaultDirectory: "/scratch",
   );
 }
 
