@@ -278,6 +278,56 @@ void main() {
     // Copying, which clears the selection on a phone, is as it was.
     expect(await _copySelection(tester: tester), "message.\n• An item\nLast");
   });
+
+  testWidgets(
+    "up and down move a text field's caret on a selectable page",
+    (tester) async {
+      final multiLine = TextEditingController(text: "one\ntwo\nthree");
+      final singleLine = TextEditingController(text: "search");
+      addTearDown(multiLine.dispose);
+      addTearDown(singleLine.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PregoReadableSelectionArea(
+              page: true,
+              child: Column(
+                children: [
+                  const Text("Selectable text"),
+                  TextField(key: const Key("multi"), controller: multiLine, maxLines: null),
+                  TextField(key: const Key("single"), controller: singleLine),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key("multi")));
+      await tester.pump();
+      multiLine.selection = const TextSelection.collapsed(offset: 13);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(multiLine.selection.extentOffset, 7);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(multiLine.selection.extentOffset, 13);
+
+      // A single-line field jumps to its start or end, as on macOS.
+      await tester.tap(find.byKey(const Key("single")));
+      await tester.pump();
+      singleLine.selection = const TextSelection.collapsed(offset: 3);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(singleLine.selection.extentOffset, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(singleLine.selection.extentOffset, 6);
+    },
+    variant: TargetPlatformVariant.desktop(),
+  );
 }
 
 /// The middle of [paragraph]'s first line, in global coordinates.
