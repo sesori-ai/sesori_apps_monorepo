@@ -177,7 +177,6 @@ class const _SesoriPullRequestDetail({
       PullRequestWatchStage.waiting when watch.autoMerge => loc.pullRequestWatchStageWaitingThenMerges,
       _ => look.words,
     };
-    final duration = context.isReducedMotion ? Duration.zero : pregoAnimatedListItemDuration;
     final tertiary = colors.textTertiary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -189,7 +188,7 @@ class const _SesoriPullRequestDetail({
           // Its words can be selected and copied.
           child: PregoReadableSelectionArea(
             child: PregoAnimatedSize(
-              duration: duration,
+              duration: pregoAnimatedListItemDuration,
               curve: Curves.easeOut,
               alignment: AlignmentDirectional.topStart,
               child: Column(
