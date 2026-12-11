@@ -9,14 +9,14 @@ import "package:test/test.dart";
 
 import "generated/schema.dart";
 
-/// Seeds [projects] at v43, lets [seed] add what uses them, migrates to v44,
+/// Seeds [projects] at v44, lets [seed] add what uses them, migrates to v45,
 /// and returns the project ids left.
 Future<List<String>> _projectsAfterMigration({
   required Map<String, String> projects,
   required void Function(sqlite.Database database) seed,
 }) async {
   final verifier = SchemaVerifier(GeneratedHelper());
-  final schema = await verifier.schemaAt(43);
+  final schema = await verifier.schemaAt(44);
   for (final MapEntry(key: id, value: path) in projects.entries) {
     schema.rawDatabase.execute(
       "INSERT INTO projects_table (project_id, path, hidden, created_at, updated_at, projection_updated_at) "
@@ -28,7 +28,7 @@ Future<List<String>> _projectsAfterMigration({
 
   final database = AppDatabase(schema.newConnection());
   addTearDown(database.close);
-  await verifier.migrateAndValidate(database, 44, options: const ValidationOptions(validateDropped: true));
+  await verifier.migrateAndValidate(database, 45, options: const ValidationOptions(validateDropped: true));
 
   // Raw reads, so later versions adding columns do not break this test.
   final rows = await database.customSelect("SELECT project_id FROM projects_table ORDER BY project_id").get();
@@ -39,7 +39,7 @@ void main() {
   final home = resolveUserHomeDirectory(environment: Platform.environment);
   if (home == null) throw StateError("test host has no user home directory");
 
-  test("v43 to v44 drops home and root projects nothing uses, and keeps the rest", () async {
+  test("v44 to v45 drops home and root projects nothing uses, and keeps the rest", () async {
     final remaining = await _projectsAfterMigration(
       projects: {
         "home-unused": home,
@@ -66,7 +66,7 @@ void main() {
     expect(remaining, ["home-session", "home-task", "ordinary-unused"]);
   });
 
-  test("v43 to v44 keeps a root project a duty targets", () async {
+  test("v44 to v45 keeps a root project a duty targets", () async {
     final remaining = await _projectsAfterMigration(
       projects: {"root-duty": "/"},
       seed: (database) {
