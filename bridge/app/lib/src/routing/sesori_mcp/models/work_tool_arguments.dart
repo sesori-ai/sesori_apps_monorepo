@@ -146,6 +146,10 @@ sealed class WorkLinkArgument with _$WorkLinkArgument {
   /// An ISO 8601 date-time.
   const factory time({required String at}) = TimeLinkArgument;
 
+  /// `owner/repo#123` or the PR's URL.
+  @FreezedUnionValue("pull_request")
+  const factory pullRequest({required String pr}) = PullRequestLinkArgument;
+
   factory fromJson(Map<String, dynamic> json) => _$WorkLinkArgumentFromJson(json);
 }
 

@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 
 import "package:clock/clock.dart";
@@ -5,6 +6,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/listeners/work_link_pull_request_listener.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -17,8 +19,10 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
+import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
@@ -32,6 +36,7 @@ void main() {
   late ScriptedSessionNotices notices;
   late QuestionPageRepository pages;
   late TodoRepository todos;
+  late FakePullRequestWatchService pullRequests;
   late WorkListService service;
   late WorkToolGroup tools;
   late SesoriAgent orchestrator;
@@ -137,11 +142,13 @@ void main() {
       dao: SesoriTodoDao(database: db),
       clock: ticking,
     );
+    pullRequests = FakePullRequestWatchService();
     service = WorkListService(
       agents: agents,
       work: repository,
       pages: pages,
       todos: todos,
+      pullRequests: pullRequests,
       notices: notices,
       clock: ticking,
     );
@@ -619,20 +626,6 @@ void main() {
         await refused(
           tool: "block_work_item",
           sessionId: "seo",
-          arguments: {
-            "item_id": itemId,
-            "reason": "Waiting on the PR",
-            "waiting_on": [
-              {"kind": "pull_request", "repo": "sesori-ai/x", "number": 2},
-            ],
-          },
-        ),
-        "waiting_on.kind must be one of work_item, todo, question_page, time.",
-      );
-      expect(
-        await refused(
-          tool: "block_work_item",
-          sessionId: "seo",
           arguments: {"item_id": itemId, "reason": "x" * (WorkListService.maxReasonLength + 1)},
         ),
         "reason is longer than 500 characters.",
@@ -774,6 +767,112 @@ void main() {
       expect(
         notices.sent.single.notice.summary,
         "Sesori changed SEO's work list:\n- unblocked “Check the rankings”: the time 2026-12-09T09:00:00.000Z: reached",
+      );
+    });
+
+    test("a PR wait needs a watch in the profile and a PR that has not settled yet", () async {
+      final itemId = await adds(sessionId: "seo", name: "Release the fix");
+      Future<SesoriToolResult> blockOn({required String pr}) => call(
+        tool: "block_work_item",
+        sessionId: "seo",
+        arguments: {
+          "item_id": itemId,
+          "reason": "Waiting on the PR",
+          "waiting_on": [
+            {"kind": "pull_request", "pr": pr},
+          ],
+        },
+      );
+      const notWatched =
+          "waiting_on names a PR no session of your profile watches, so nothing would see it settle; watch it with "
+          "watch_pr first.";
+
+      expect((await blockOn(pr: "Sesori-AI/X#2")).text, notWatched);
+      pullRequests.watchedBy = {"billing"};
+      expect((await blockOn(pr: "Sesori-AI/X#2")).text, notWatched, reason: "another profile's watch does not count");
+      expect((await blockOn(pr: "pull 2")).text, startsWith("waiting_on.pr: Invalid PR identifier"));
+
+      // Sesori's watch counts for its agents' items too.
+      pullRequests.watchedBy = {"orchestrator-a"};
+      for (final (state, text) in [
+        (
+          PullRequestWatchState.approved,
+          "waiting_on names a PR whose current head is already approved, so there is nothing to wait for; go ahead.",
+        ),
+        (
+          PullRequestWatchState.merged,
+          "waiting_on names a PR that is already merged, so there is nothing to wait for; go ahead.",
+        ),
+        (
+          PullRequestWatchState.closed,
+          "waiting_on names a PR that was closed without merging; decide what happens instead.",
+        ),
+      ]) {
+        pullRequests.state = state;
+        final result = await blockOn(pr: "Sesori-AI/X#2");
+        expect(result, isA<SesoriToolFailure>());
+        expect(result.text, text);
+      }
+      expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
+
+      pullRequests.state = PullRequestWatchState.open;
+      expect(
+        (await blockOn(pr: "https://github.com/Sesori-AI/X/pull/2")).text,
+        "Blocked “Release the fix”: Waiting on the PR (waiting on PR sesori-ai/x#2: waiting).",
+      );
+      expect(
+        (await stored(sessionId: "seo", itemId: itemId)).state,
+        isA<WorkItemBlocked>().having(
+          (state) => state.block.until,
+          "until",
+          const WorkUnblock.links(links: [WorkLink.pullRequest(repo: "sesori-ai/x", number: 2, resolution: null)]),
+        ),
+      );
+    });
+
+    test("a settled PR from the monitor ends the wait on it and tells the owner", () async {
+      final itemId = await adds(sessionId: "seo", name: "Release the fix");
+      pullRequests.watchedBy = {"seo"};
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "seo",
+        arguments: {
+          "item_id": itemId,
+          "reason": "Waiting on the review",
+          "waiting_on": [
+            {"kind": "pull_request", "pr": "Sesori-AI/X#2"},
+          ],
+        },
+      );
+      final settled = StreamController<PullRequestSettled>.broadcast();
+      addTearDown(settled.close);
+      final listener = WorkLinkPullRequestListener(settled: settled.stream, work: service)..start();
+      addTearDown(listener.dispose);
+
+      settled.add(
+        const PullRequestSettled(
+          target: PullRequestTarget(owner: "sesori-ai", repo: "other", number: 2),
+          outcome: PullRequestSettlement.merged,
+        ),
+      );
+      await pumpEventQueue();
+      expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isFalse);
+
+      // Matched case-insensitively, as GitHub names it; a repeat changes nothing.
+      for (var repeat = 0; repeat < 2; repeat++) {
+        settled.add(
+          const PullRequestSettled(
+            target: PullRequestTarget(owner: "sesori-ai", repo: "x", number: 2),
+            outcome: PullRequestSettlement.approved,
+          ),
+        );
+        await pumpEventQueue();
+      }
+
+      expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
+      expect(
+        notices.sent.single.notice.summary,
+        "Sesori changed SEO's work list:\n- unblocked “Release the fix”: PR sesori-ai/x#2: approved",
       );
     });
 

@@ -176,6 +176,10 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
             when oid == pullRequest.headRefOid)
           _restLogin(author: author),
     };
+    final awaitingApprovalFrom = [
+      for (final login in requiredReviewers)
+        if (!approvedHead.contains(login.toLowerCase())) login,
+    ];
 
     return PullRequestSnapshot(
       title: pullRequest.title,
@@ -228,10 +232,8 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
               case final String name)
             name,
       ],
-      awaitingApprovalFrom: [
-        for (final login in requiredReviewers)
-          if (!approvedHead.contains(login.toLowerCase())) login,
-      ],
+      awaitingApprovalFrom: awaitingApprovalFrom,
+      headApproved: approvedHead.isNotEmpty && awaitingApprovalFrom.isEmpty,
       reviewThreads: [
         for (final thread in threads)
           PullRequestReviewThread(

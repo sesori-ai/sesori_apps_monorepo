@@ -44,6 +44,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 
+import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -143,6 +144,7 @@ void main() {
           dao: SesoriTodoDao(database: db),
           clock: testClock,
         ),
+        pullRequests: FakePullRequestWatchService(),
         notices: notices,
         clock: testClock,
       ),

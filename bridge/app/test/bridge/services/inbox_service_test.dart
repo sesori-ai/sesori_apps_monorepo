@@ -44,6 +44,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
+import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
@@ -186,6 +187,7 @@ void main() {
       work: WorkListRepository(dao: records),
       pages: pages,
       todos: todos,
+      pullRequests: FakePullRequestWatchService(),
       notices: notices,
       clock: ticking,
     );

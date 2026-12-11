@@ -198,6 +198,11 @@ QuestionPageLinkArgument _$QuestionPageLinkArgumentFromJson(Map json) => Questio
 TimeLinkArgument _$TimeLinkArgumentFromJson(Map json) =>
     TimeLinkArgument(at: json['at'] as String, $type: json['kind'] as String?);
 
+PullRequestLinkArgument _$PullRequestLinkArgumentFromJson(Map json) => PullRequestLinkArgument(
+  pr: json['pr'] as String,
+  $type: json['kind'] as String?,
+);
+
 _UnblockWorkItemArguments _$UnblockWorkItemArgumentsFromJson(Map json) =>
     $checkedCreate('_UnblockWorkItemArguments', json, ($checkedConvert) {
       $checkKeys(json, allowedKeys: const ['agent_id', 'item_id', 'note']);

@@ -21,6 +21,7 @@ import "models/pull_request_approval_answer.dart";
 import "models/pull_request_config_change.dart";
 import "models/pull_request_effective_auto_merge.dart";
 import "models/pull_request_merge_state.dart";
+import "models/pull_request_settled.dart";
 import "models/pull_request_watch_results.dart";
 import "pull_request_activity_calculator.dart";
 import "pull_request_config_description_builder.dart";
@@ -70,6 +71,12 @@ class PullRequestWatchService({
   /// The sessions whose watches started, ended, or changed their status or
   /// auto-merge, so the app's views of them follow.
   Stream<Set<String>> get watchesChanged => _watchesChanged.stream;
+
+  final StreamController<PullRequestSettled> _settled = StreamController<PullRequestSettled>.broadcast();
+
+  /// Watched PRs approved at their head, merged or closed, for the work
+  /// items that wait on them.
+  Stream<PullRequestSettled> get settled => _settled.stream;
 
   /// The session a caller's watches belong to: its family's root, as for
   /// wake-ups. Null when Sesori no longer knows the caller.
@@ -229,6 +236,36 @@ class PullRequestWatchService({
     watchedPullRequests: _runtimes.values.where((runtime) => runtime.watches.isNotEmpty).length,
     config: _config,
   );
+
+  /// What the watches of [sessionIds] know of [target], as of its last poll.
+  /// A merged watch stays stored after its last report; a closed one ends
+  /// with it, so it reads as closed only until then.
+  Future<PullRequestWatchState> watchStateIn({
+    required Set<String> sessionIds,
+    required PullRequestTarget target,
+  }) async {
+    final runtime = _runtimes[target.registryKey];
+    if (runtime != null && runtime.watches.keys.any(sessionIds.contains)) {
+      return switch (runtime.snapshot) {
+        null => PullRequestWatchState.open,
+        final snapshot => switch (_settlementOf(snapshot: snapshot)) {
+          null => PullRequestWatchState.open,
+          PullRequestSettlement.approved => PullRequestWatchState.approved,
+          PullRequestSettlement.merged => PullRequestWatchState.merged,
+          PullRequestSettlement.closed => PullRequestWatchState.closed,
+        },
+      };
+    }
+    for (final (:sessionId, :watch) in await _watches.loadAll()) {
+      if (sessionIds.contains(sessionId) &&
+          watch.baseline.state == PullRequestState.merged &&
+          PullRequestTarget(owner: watch.owner, repo: watch.repo, number: watch.number).registryKey ==
+              target.registryKey) {
+        return PullRequestWatchState.merged;
+      }
+    }
+    return PullRequestWatchState.none;
+  }
 
   /// `configure_pr_monitor`: applies [change] at once, except an auto-merge
   /// change that turns it on by default anywhere. That one first asks the
@@ -924,8 +961,26 @@ class PullRequestWatchService({
             ),
     );
     if (snapshot.mergeable != PullRequestMergeable.unknown) runtime.lastDefiniteMergeable = snapshot.mergeable;
+    _emitSettled(runtime: runtime, snapshot: current);
     return current;
   }
+
+  /// Tells [settled] the first time [runtime] sees [snapshot]'s settlement:
+  /// an approval once per head.
+  void _emitSettled({required _PullRequestRuntime runtime, required PullRequestSnapshot snapshot}) {
+    final outcome = _settlementOf(snapshot: snapshot);
+    if (outcome == null) return;
+    final settledAs = (outcome: outcome, headSha: snapshot.headSha);
+    if (runtime.settledAs == settledAs) return;
+    runtime.settledAs = settledAs;
+    _settled.add(PullRequestSettled(target: runtime.target, outcome: outcome));
+  }
+
+  static PullRequestSettlement? _settlementOf({required PullRequestSnapshot snapshot}) => switch (snapshot.state) {
+    PullRequestState.merged => PullRequestSettlement.merged,
+    PullRequestState.closed => PullRequestSettlement.closed,
+    PullRequestState.open => snapshot.headApproved ? PullRequestSettlement.approved : null,
+  };
 
   /// Takes on a readiness step's state and snapshot and the report it calls
   /// for, and returns the snapshot.
@@ -1437,6 +1492,9 @@ class _PullRequestRuntime({required final PullRequestTarget target, required var
   DateTime? holdStartedAt;
   String? ciFailureReportedSha;
   PullRequestMergeState merge = PullRequestMergeState.initial;
+
+  /// The settlement last emitted for the PR, and at which head.
+  ({PullRequestSettlement outcome, String headSha})? settledAs;
 
   /// The bridge's own squash merge succeeded. Memory only: a restart before
   /// the next poll stores the merge shows it without the mark.

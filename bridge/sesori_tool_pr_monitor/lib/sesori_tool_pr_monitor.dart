@@ -9,6 +9,8 @@ export "src/models/pull_request_target.dart" show PullRequestTarget;
 export "src/repositories/pull_request_action_repository.dart" show PullRequestActionRepository;
 export "src/repositories/pull_request_snapshot_repository.dart" show PullRequestSnapshotRepository;
 export "src/repositories/pull_request_watch_repository.dart" show PullRequestWatchRepository;
+export "src/services/models/pull_request_settled.dart"
+    show PullRequestSettled, PullRequestSettlement, PullRequestWatchState;
 export "src/services/models/pull_request_watch_results.dart"
     show PullRequestUserAutoMergeApplied, PullRequestUserAutoMergeNotMerged, PullRequestUserAutoMergeResult;
 export "src/services/pull_request_activity_calculator.dart" show PullRequestActivityCalculator;

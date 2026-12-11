@@ -80,6 +80,9 @@ sealed class PullRequestSnapshot with _$PullRequestSnapshot {
     /// Required reviewers, as configured, whose latest review is not an
     /// approval of [headSha]; readiness waits for them.
     required List<String> awaitingApprovalFrom,
+
+    /// [headSha] has an approval, and none of [awaitingApprovalFrom].
+    required bool headApproved,
     required List<PullRequestReviewThread> reviewThreads,
 
     /// GitHub's issue-comment count minus the agent replies in the fetched

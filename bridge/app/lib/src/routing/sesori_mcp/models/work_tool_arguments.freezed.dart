@@ -505,6 +505,10 @@ WorkLinkArgument _$WorkLinkArgumentFromJson(
           return TimeLinkArgument.fromJson(
             json
           );
+                case 'pull_request':
+          return PullRequestLinkArgument.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -647,6 +651,35 @@ final String $type;
 @override
 String toString() {
     return 'WorkLinkArgument.time(at: $at)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class PullRequestLinkArgument implements WorkLinkArgument {
+  const PullRequestLinkArgument({required this.pr,  String? $type}): $type = $type ?? 'pull_request';
+  factory PullRequestLinkArgument.fromJson(Map<String, dynamic> json) => _$PullRequestLinkArgumentFromJson(json);
+
+ final  String pr;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'WorkLinkArgument.pullRequest(pr: $pr)';
 }
 
 

@@ -65,6 +65,7 @@ import "package:test/test.dart";
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
+import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
@@ -196,6 +197,7 @@ void main() {
       work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
       pages: pages,
       todos: todos,
+      pullRequests: FakePullRequestWatchService(),
       notices: notices,
       clock: clock,
     );

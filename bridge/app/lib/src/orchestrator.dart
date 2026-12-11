@@ -71,6 +71,7 @@ import "listeners/session_options_changed_refresh_listener.dart";
 import "listeners/session_options_creation_refresh_listener.dart";
 import "listeners/session_wake_up_timer_listener.dart";
 import "listeners/viewed_session_plugin_warmup_listener.dart";
+import "listeners/work_link_pull_request_listener.dart";
 import "models/bridge_config.dart";
 import "push/completion_notifier.dart";
 import "push/completion_push_listener.dart";
@@ -1006,58 +1007,11 @@ class Orchestrator({
       dao: SesoriTodoDao(database: _database),
       clock: clock,
     );
-    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
-    final workListService = WorkListService(
-      agents: _sesoriAgents,
-      work: workListRepository,
-      pages: questionPageRepository,
-      todos: todoRepository,
-      notices: sessionNoticeService,
-      clock: clock,
-    );
-    final checkInService = CheckInService(
-      profiles: _sesoriProfiles,
-      agents: _sesoriAgents,
-      settings: _bridgeSettingsRepository,
-      notices: sessionNoticeService,
-      clock: clock,
-    );
-    final sessionWakeUpService = SessionWakeUpService(
-      wakeUps: sessionWakeUps,
-      sessions: sessionRepository,
-      agents: _sesoriAgents,
-      calculator: scheduledTaskOccurrenceCalculator,
-      notices: sessionNoticeService,
-      descriptions: const SessionWakeUpDescriptionBuilder(),
-      autoApproval: permissionAutoApprovalService,
-      approvals: agentApprovalRepository,
-      commandDescriptions: const WakeUpCommandDescriptionBuilder(),
-      commands: scheduledCommandService,
-      mutations: sessionMutationDispatcher,
-      checkIns: checkInService,
-      localTimeZone: () => readLocalTimeZone(environment: Platform.environment),
-      clock: clock,
-    );
     final toolGroupApprovalService = ToolGroupApprovalService(
       approvals: agentApprovalRepository,
       sessions: sessionRepository,
       autoApproval: permissionAutoApprovalService,
     );
-    final scheduledTaskAgentService = ScheduledTaskAgentService(
-      tasks: scheduledTaskService,
-      runner: scheduledTaskRunService,
-      taskRepository: scheduledTaskRepository,
-      sessions: sessionRepository,
-      projects: projectRepository,
-      history: chatHistoryService,
-      approvals: agentApprovalRepository,
-      descriptions: const ScheduledTaskChangeDescriptionBuilder(),
-      notices: sessionNoticeService,
-      wakeUps: sessionWakeUpService,
-      toolGroupApprovals: toolGroupApprovalService,
-    );
-    final sessionWakeUpTimer = SessionWakeUpTimerListener(service: sessionWakeUpService);
-    final checkInTimer = CheckInTimerListener(service: checkInService, work: workListService);
     final pullRequestMonitorHost = BridgeSesoriToolHostImpl(
       groupId: SesoriToolGroupIds.prMonitor,
       store: pullRequestMonitorStore,
@@ -1085,6 +1039,54 @@ class Orchestrator({
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
       clock: clock,
     );
+    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
+    final workListService = WorkListService(
+      agents: _sesoriAgents,
+      work: workListRepository,
+      pages: questionPageRepository,
+      todos: todoRepository,
+      pullRequests: pullRequestWatchService,
+      notices: sessionNoticeService,
+      clock: clock,
+    );
+    final checkInService = CheckInService(
+      profiles: _sesoriProfiles,
+      agents: _sesoriAgents,
+      settings: _bridgeSettingsRepository,
+      notices: sessionNoticeService,
+      clock: clock,
+    );
+    final sessionWakeUpService = SessionWakeUpService(
+      wakeUps: sessionWakeUps,
+      sessions: sessionRepository,
+      agents: _sesoriAgents,
+      calculator: scheduledTaskOccurrenceCalculator,
+      notices: sessionNoticeService,
+      descriptions: const SessionWakeUpDescriptionBuilder(),
+      autoApproval: permissionAutoApprovalService,
+      approvals: agentApprovalRepository,
+      commandDescriptions: const WakeUpCommandDescriptionBuilder(),
+      commands: scheduledCommandService,
+      mutations: sessionMutationDispatcher,
+      checkIns: checkInService,
+      localTimeZone: () => readLocalTimeZone(environment: Platform.environment),
+      clock: clock,
+    );
+    final scheduledTaskAgentService = ScheduledTaskAgentService(
+      tasks: scheduledTaskService,
+      runner: scheduledTaskRunService,
+      taskRepository: scheduledTaskRepository,
+      sessions: sessionRepository,
+      projects: projectRepository,
+      history: chatHistoryService,
+      approvals: agentApprovalRepository,
+      descriptions: const ScheduledTaskChangeDescriptionBuilder(),
+      notices: sessionNoticeService,
+      wakeUps: sessionWakeUpService,
+      toolGroupApprovals: toolGroupApprovalService,
+    );
+    final sessionWakeUpTimer = SessionWakeUpTimerListener(service: sessionWakeUpService);
+    final checkInTimer = CheckInTimerListener(service: checkInService, work: workListService);
     final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
     final legacyTaskAdoptionService = LegacyTaskAdoptionService(
       duties: dutyRepository,
@@ -1455,6 +1457,10 @@ class Orchestrator({
         decisions: inboxService.actionDecisions,
         agents: sesoriAgentService,
       ),
+      workLinkPullRequestListener: WorkLinkPullRequestListener(
+        settled: pullRequestWatchService.settled,
+        work: workListService,
+      ),
       skillBundleListener: SesoriSkillBundleListener(
         settings: _bridgeSettingsRepository,
         groups: toolGroups,
@@ -1632,6 +1638,7 @@ class OrchestratorSession._({
   required final List<SesoriToolGroup> _toolGroups,
   required final SesoriSkillBundleListener _skillBundleListener,
   required final InboxActionDecisionListener _inboxActionDecisionListener,
+  required final WorkLinkPullRequestListener _workLinkPullRequestListener,
   required final ToolGroupApprovalService _toolGroupApprovalService,
   required final AgentApprovalRepository _agentApprovalRepository,
   required final AgentPageRepository _agentPageRepository,
@@ -1910,6 +1917,8 @@ class OrchestratorSession._({
     _scheduledTaskTimer.start();
     _sessionWakeUpTimer.start();
     _checkInTimer.start();
+    // Before the PR monitor starts polling, so no settled PR is missed.
+    _workLinkPullRequestListener.start();
     _toolGroupsStarted = _startToolGroups();
     _skillBundleListener.start();
     // After the mutation listener, so a resolution's announcement reaches
@@ -2278,6 +2287,7 @@ class OrchestratorSession._({
     await attempt(_scheduledTaskFailurePushListener.dispose);
     await attempt(_inboxPushListener.dispose);
     await attempt(_inboxActionDecisionListener.dispose);
+    await attempt(_workLinkPullRequestListener.dispose);
     // After its push and decision listeners; the SSE subscription goes with
     // the session's.
     await attempt(_inboxService.dispose);

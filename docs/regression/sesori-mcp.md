@@ -51,7 +51,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_work` | Orchestrator or agent: the open items on its own work list, or (orchestrator) on an agent's by `agent_id`, with ids, summaries and subtask progress; `include_completed` adds the completed ones. |
 | `get_work_item` | One work item in full: its block (reason, since when, and each wait with its outcome so far) or completion and note, summary, details and subtasks with ids. |
 | `add_work_item`, `update_work_item`, `complete_work_item`, `delete_work_item` | Add an item (`name`, optional `summary`, `details` and `subtasks`), change its name, summary or details, complete it with an optional `note`, or remove it. |
-| `block_work_item`, `unblock_work_item` | Block an open or blocked item with a `reason` (up to 500 characters) and optional `waiting_on` links (`work_item` with `item_id` and optional `agent_id`, `todo` with `todo_id`, `question_page` with `page_id`, or `time` with an ISO 8601 `at`); with none, Sesori decides. Re-blocking replaces the block. `unblock_work_item` lifts a block by hand with an optional `note`. |
+| `block_work_item`, `unblock_work_item` | Block an open or blocked item with a `reason` (up to 500 characters) and optional `waiting_on` links (`work_item` with `item_id` and optional `agent_id`, `todo` with `todo_id`, `question_page` with `page_id`, `pull_request` with `pr` as `owner/repo#123` or its URL, or `time` with an ISO 8601 `at`); with none, Sesori decides. Re-blocking replaces the block. `unblock_work_item` lifts a block by hand with an optional `note`. |
 | `add_subtask`, `update_subtask`, `complete_subtask`, `delete_subtask` | Add a subtask at the end of an item, reword one, complete one, or remove one. |
 | `file_question_page` | Orchestrator: files a page in its profile's Questions inbox: the `send_page` page plus `priority` (`urgent`, `high`, `normal` by default, `whenever`) and an optional `for_agent` tag. Never blocks the orchestrator. |
 | `list_question_pages` | Orchestrator: its profile's waiting pages, oldest first, with priority, question count and whether the user opened each. `status` `settled` lists only the answered, rejected and withdrawn pages, most recently settled first, up to 20 (the result says when it cut more), each with how it ended and its answers: chosen options, text answers and notes; `all` lists the waiting pages followed by those. `query` keeps only pages whose title, question titles, chosen option labels, text answers, notes or withdraw reason contain it, ignoring case (not the status words, dates or ids the result adds). Empty `status` and `query` read as absent. |
@@ -319,8 +319,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   blocked; a link to an unknown or already completed item, an unparsable time or one in the past is refused, and so
   is an already settled To-do or page, with how it settled. An agent's item may link only a To-do or page filed for
   that agent; Sesori's items may link any in the profile. A withdrawal or a refine request resolves nothing, and the
-  `dismiss_question_page` / `withdraw_todo` result names the items still waiting. `pull_request` links are not taken
-  yet. Completing a blocked item drops its block; a merge carries a blocked item over with its block. When every link resolved the
+  `dismiss_question_page` / `withdraw_todo` result names the items still waiting. A `pull_request` link needs a
+  `watch_pr` watch from a session of the item owner's profile (Sesori's included) and resolves when the PR monitor
+  sees its current head approved (by every required reviewer the settings name, else by anyone), merged or closed,
+  once per head, matched case-insensitively; a PR nobody in the profile watches, or one already approved, merged or
+  closed, is refused with how it settled. Completing a blocked item drops its block; a merge carries a blocked item over with its block. When every link resolved the
   item opens and its owner, the orchestrator included, is told with each link's outcome ("Your work list changed:"
   for the orchestrator); a link resolved as `rejected` or `cantDo` keeps the block on Sesori and still tells the
   owner. A repeated event changes nothing. `list_work` shows a `blocked:` line, and the app sees a blocked item as

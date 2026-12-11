@@ -16,6 +16,7 @@ import "package:sesori_tool_pr_monitor/src/repositories/pull_request_watch_repos
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_config_change.dart";
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_effective_auto_merge.dart";
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_merge_state.dart";
+import "package:sesori_tool_pr_monitor/src/services/models/pull_request_settled.dart";
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_watch_results.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_config_description_builder.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_merge_service.dart";
@@ -1612,6 +1613,81 @@ void main() {
         h.service.statusOf(sessionId: "s1").watches.single.autoMerge,
         isA<PullRequestOwnAutoMerge>().having((a) => a.source, "source", PullRequestAutoMergeSource.unrecorded),
       );
+    });
+  });
+
+  group("settling", () {
+    final approved = emptySnapshot.copyWith(headApproved: true);
+
+    Future<PullRequestWatchState> stateIn({required Set<String> sessionIds}) =>
+        h.service.watchStateIn(sessionIds: sessionIds, target: target);
+
+    test("emits an approval once per head, then the merge", () async {
+      final settled = <PullRequestSettled>[];
+      h.service.settled.listen(settled.add);
+      await h.watch(sessionId: "s1");
+      await h.watch(sessionId: "s2");
+
+      h.snapshots.enqueue(approved);
+      await h.poll();
+      await h.poll();
+      expect([for (final event in settled) event.outcome], [PullRequestSettlement.approved]);
+      expect(settled.single.target, target);
+
+      h.snapshots.enqueue(approved.copyWith(headSha: "head-2"));
+      await h.poll();
+      h.snapshots.enqueue(approved.copyWith(headSha: "head-2", state: PullRequestState.merged));
+      await h.poll();
+      await h.poll();
+
+      expect(
+        [for (final event in settled) event.outcome],
+        [
+          PullRequestSettlement.approved,
+          PullRequestSettlement.approved,
+          PullRequestSettlement.merged,
+        ],
+      );
+    });
+
+    test("emits a close, and an open PR without an approval emits nothing", () async {
+      final settled = <PullRequestSettled>[];
+      h.service.settled.listen(settled.add);
+      await h.watch(sessionId: "s1");
+      h.snapshots.enqueue(_withComment);
+      await h.poll();
+      expect(settled, isEmpty);
+
+      h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.closed));
+      await h.poll();
+
+      expect([for (final event in settled) event.outcome], [PullRequestSettlement.closed]);
+    });
+
+    test("the watch state follows the sessions' watches: none, open, approved, then merged", () async {
+      expect(await stateIn(sessionIds: {"s1"}), PullRequestWatchState.none);
+      await h.watch(sessionId: "s1");
+      expect(await stateIn(sessionIds: {"s1", "s2"}), PullRequestWatchState.open);
+      expect(await stateIn(sessionIds: {"s2"}), PullRequestWatchState.none, reason: "s2 does not watch it");
+
+      h.snapshots.enqueue(approved);
+      await h.poll();
+      expect(await stateIn(sessionIds: {"s1"}), PullRequestWatchState.approved);
+
+      h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+      await h.poll();
+      expect(h.service.statusOf(sessionId: "s1").watches, isEmpty, reason: "the merge report was sent");
+      expect(await stateIn(sessionIds: {"s1"}), PullRequestWatchState.merged, reason: "the merged watch stays stored");
+      expect(await stateIn(sessionIds: {"s2"}), PullRequestWatchState.none);
+    });
+
+    test("a closed PR reads as closed until its last report ends the watch", () async {
+      await h.watch(sessionId: "s1");
+      h.host.hold = true;
+      h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.closed));
+      await h.poll();
+
+      expect(await stateIn(sessionIds: {"s1"}), PullRequestWatchState.closed);
     });
   });
 }
