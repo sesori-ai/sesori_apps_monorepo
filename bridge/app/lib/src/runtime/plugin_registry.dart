@@ -7,6 +7,7 @@ import "package:deepseek_plugin/deepseek_plugin.dart" show DeepSeekPluginDescrip
 import "package:grok_plugin/grok_plugin.dart" show GrokPluginDescriptor;
 import "package:hermes_plugin/hermes_plugin.dart"
     show HermesPluginDescriptor, HermesProbedVersion, hermesProcessEnvironment;
+import "package:muse_plugin/muse_plugin.dart" show MusePluginDescriptor;
 import "package:omp_plugin/omp_plugin.dart" show OmpPluginDescriptor;
 import "package:opencode_plugin/opencode_plugin.dart" show OpenCodePluginDescriptor;
 import "package:pi_plugin/pi_plugin.dart" show PiPluginDescriptor;
@@ -35,6 +36,7 @@ List<BridgePluginDescriptor> bridgePlugins({required Map<String, String> Functio
       OmpPluginDescriptor.production(),
       DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()),
       const GrokPluginDescriptor(),
+      MusePluginDescriptor.production(),
     ]);
 
 /// Product-preferred default when OpenCode is selectable. Lifecycle policy

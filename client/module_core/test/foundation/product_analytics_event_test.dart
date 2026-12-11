@@ -14,6 +14,7 @@ const _harnessWireValues = [
   (AnalyticsHarness.deepseek, "deepseek"),
   (AnalyticsHarness.grokBuild, "grok_build"),
   (AnalyticsHarness.antigravity, "antigravity"),
+  (AnalyticsHarness.museCode, "muse_code"),
   (AnalyticsHarness.other, "other"),
 ];
 

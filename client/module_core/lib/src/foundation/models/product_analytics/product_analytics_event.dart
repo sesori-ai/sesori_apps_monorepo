@@ -93,6 +93,7 @@ enum AnalyticsHarness({required final String wireValue}) {
   deepseek(wireValue: "deepseek"),
   grokBuild(wireValue: "grok_build"),
   antigravity(wireValue: "antigravity"),
+  museCode(wireValue: "muse_code"),
   other(wireValue: "other");
 
   static AnalyticsHarness fromPluginId({required String pluginId}) => switch (Harness.values.asNameMap()[pluginId]) {
@@ -108,6 +109,7 @@ enum AnalyticsHarness({required final String wireValue}) {
     Harness.deepseek => AnalyticsHarness.deepseek,
     Harness.grok => AnalyticsHarness.grokBuild,
     Harness.antigravity => AnalyticsHarness.antigravity,
+    Harness.muse => AnalyticsHarness.museCode,
   };
 }
 

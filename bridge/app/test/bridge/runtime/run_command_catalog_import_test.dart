@@ -17,6 +17,7 @@ void main() {
         "cursor-bin",
         "deepseek-bin",
         "grok-bin",
+        "muse-bin",
       ]),
     );
     expect(options, isNot(contains("plugin")));

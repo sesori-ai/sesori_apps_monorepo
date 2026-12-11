@@ -16,6 +16,7 @@ enum Harness() {
   deepseek,
   grok,
   antigravity,
+  muse,
 }
 
 // COMPATIBILITY 2026-07-13 (v1.5.0): Old peers omit pluginId and mean OpenCode. Remove this constant and its export
