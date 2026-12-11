@@ -25,6 +25,7 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
     alertNavigatorKey: null,
     child: MultiBlocProvider(
       providers: [
+        RepositoryProvider(create: (_) => DesktopPageCommands()),
         // Not lazy: Sesori's home is the first page, and its panel should not
         // move once the saved layout has been read.
         BlocProvider(lazy: false, create: (_) => DesktopSidePanelCubit(repository: getIt())),
@@ -82,6 +83,9 @@ class const DesktopCockpitShell({
   /// Closes what the page has open, such as its Prompts screen, else leaves a
   /// pushed page; Sesori's home has nowhere to go.
   required final VoidCallback onGoBack,
+
+  /// Goes to Sesori's home, under whose page the palette's page commands act.
+  required final VoidCallback onOpenSesori,
   required final Widget child,
 }) extends StatelessWidget {
   @override
@@ -98,12 +102,14 @@ class const DesktopCockpitShell({
     // Page-only commands stay with their page.
     final commands = [
       DesktopCommand(
+        section: DesktopCommandSection.commands,
         label: loc.settingsTitle,
         icon: TablerRegular.settings,
         shortcut: desktopShortcut(key: LogicalKeyboardKey.comma),
         run: onOpenSettings,
       ),
       DesktopCommand(
+        section: DesktopCommandSection.commands,
         label: loc.desktopGoBack,
         icon: TablerRegular.arrow_left,
         shortcut: desktopShortcut(key: LogicalKeyboardKey.bracketLeft),
@@ -113,6 +119,7 @@ class const DesktopCockpitShell({
       for (final computer in computers.computers)
         if (computer.id != computers.currentId)
           DesktopCommand(
+            section: DesktopCommandSection.commands,
             label: computers.isThisComputer(bridgeId: computer.id)
                 ? loc.desktopSwitchToThisComputer
                 : loc.desktopSwitchToComputer(computer.name),
@@ -122,7 +129,38 @@ class const DesktopCockpitShell({
             run: () => switchComputer(bridgeId: computer.id, source: ComputerSwitchSource.commandPalette),
           ),
     ];
-    void openPalette() => unawaited(showDesktopCommandPalette(context: context, commands: commands));
+    void openPalette() {
+      final pageCommandSource = context.read<DesktopPageCommands>();
+      final provider = pageCommandSource.providedBy;
+      // A page that left while the palette was open (a bridge disconnect
+      // swaps the chat out) must not run its commands on a disposed view.
+      bool isCurrent() => identical(pageCommandSource.providedBy, provider);
+      void runIfCurrent(VoidCallback run) {
+        if (isCurrent()) run();
+      }
+
+      final pageCommands = [
+        for (final command in pageCommandSource.current)
+          // Sesori's home provides them, and acts on them in view.
+          DesktopCommand(
+            section: command.section,
+            label: command.label,
+            detail: command.detail,
+            icon: command.icon,
+            shortcut: command.shortcut,
+            run: () {
+              if (!isCurrent()) return;
+              if (onSesoriHome) return command.run();
+              onOpenSesori();
+              // Once the pages over the home have left, so what it opens over
+              // the chat does not leave with them.
+              WidgetsBinding.instance.addPostFrameCallback((_) => runIfCurrent(command.run));
+            },
+          ),
+      ];
+      unawaited(showDesktopCommandPalette(context: context, commands: [...commands, ...pageCommands]));
+    }
+
     // macOS only: the window has no title bar of its own (see `FlutterWindowHost`).
     final windowHost = defaultTargetPlatform == TargetPlatform.macOS ? getIt<WindowHost>() : null;
     final scaffold = Scaffold(

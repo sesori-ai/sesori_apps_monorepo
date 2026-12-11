@@ -58,10 +58,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopCommandPaletteHint => 'Search commands';
+  String get desktopCommandPaletteHint => 'Search commands, agents and profiles';
 
   @override
   String get desktopCommandPaletteCommands => 'Commands';
+
+  @override
+  String get desktopCommandPalettePanel => 'Panel';
 
   @override
   String get desktopSesoriPanelHide => 'Hide side panel';

@@ -129,12 +129,20 @@ home's states and first run in
 
 ### Command palette and shortcuts
 
-- Cmd/Ctrl+K opens the palette: a search field hinted "Search commands" over Commands only: Settings (⌘, / Ctrl+,),
-  Go back (⌘[ / Ctrl+[), and "Switch to <computer>" for each other computer with its online or last-seen state (source
-  `command_palette`). It lists no sessions, projects or panel tabs. Typing narrows by title words with the matched
-  letters highlighted; nothing matching reads "No matches". Up/Down move the highlight past the heading, Enter or a
-  click closes the palette and runs the pick, Esc closes it, and signing out closes it. The commands are those that
-  stood when it opened; the same list drives the shortcuts.
+- Cmd/Ctrl+K opens the palette: a search field hinted "Search commands, agents and profiles" over, each under its
+  heading in this order: Commands (Settings (⌘, / Ctrl+,), Go back (⌘[ / Ctrl+[), and "Switch to <computer>" for each
+  other computer with its online or last-seen state, source `command_palette`); then, while Sesori's chat is up,
+  Panel (the side panel's tabs: Questions, To-dos, Calendar, Agents, and PRs only while that tab shows), Agents (the
+  roster's agents, with their label) and Profiles (the computer's other profiles). It lists no sessions or projects,
+  and no retired agents. Typing narrows by title words with the matched letters highlighted; a label starting with the
+  query ranks first, then one with a word starting with it, then the rest, and each heading moves with its best match.
+  Nothing matching reads "No matches". Up/Down move the highlight past the headings, Enter or a click closes the
+  palette and runs the pick, Esc closes it, and signing out closes it. The entries are those that stood when it opened;
+  the shell's commands also drive the shortcuts.
+- A tab pick shows that tab, revealing a hidden panel; an agent pick opens its page on Messages in the Agents tab, as
+  a talk in the chat does; a profile pick opens that profile. On a page too narrow for the panel only Questions and
+  To-dos are listed, and they, like an agent's page, open over the chat. From a page pushed over Sesori's home, a pick
+  goes back to the home first and acts once the pushed pages have left, so what it opens over the chat stays. Sesori's home and the Agents tab share one roster load.
 - Go back acts as a system back: the page closes what it has open, such as its Prompts screen, before leaving; a
   pushed page returns to its opener; a page reached directly does nothing. It does not pop the panel's inner pages.
 - Held-key repeats do not repeat commands; text fields stay usable and root popups own their focus. Escape first
@@ -202,7 +210,9 @@ L2 automated coverage:
   repair guidance, the overscroll stretch; the pill's grace, unchanged content bounds, intentional Off, this
   computer's launch, and a departing pill letting content take the click.
 - Command palette (`desktop_cockpit_shell_test`): filtering, keyboard picks, Esc and running commands; the other
-  computers listed; `prego_picker_search_list_test` for the highlight.
+  computers listed; the page's entries under their headings in order, best match first with its heading, going to
+  Sesori's home first only from another page, and gone once released; `prego_picker_search_list_test` for the
+  highlight.
 - Sesori's page (`desktop_sesori_screen_test`): Try again reloading Sesori and a failed project list; a lost computer
   taking the page; the panel's restore, drag resize saved once on release, a drag past the minimum hiding it and the
   toggle reopening at the width it began from, the toggle sliding it while the chat widens, a picked tab saved, and the
@@ -210,7 +220,9 @@ L2 automated coverage:
   profile switch not counting the leaving chat as seen; an agent's page in the panel with Ask Sesori focusing the
   composer; a talk opening the agent's page in a hidden panel; To-dos opening in the tab (also before the tab was ever
   shown) and going back to the list on a profile switch; the PRs tab coming, opening and giving way to Questions; and
-  a narrow page opening the agent's page and a To-do over the chat.
+  a narrow page opening the agent's page and a To-do over the chat; the palette's page entries (the tabs, PRs only
+  with pull requests, the roster's agents and the other profiles), each pick's effect, a hidden panel revealed, only
+  Questions and To-dos on a narrow page, and none once the chat leaves.
 - `desktop_side_panel_cubit_test`: restore with clamping, memory-only drags committed once, a drag's hide reopening at
   its start width, tab select and replace, a pending restore never overwriting a pick or drag, failed reads and writes;
   `desktop_instance_storage_test` for the stored layout; `sesori_pull_requests_cubit_test` for the PRs tab's
@@ -241,7 +253,8 @@ L3 live macOS checks, against a live bridge:
   switch.
 - Stop this computer's bridge from the computer menu: Sesori's page explains it with no card under it; open a 1.x
   session page from a notification and see the card docked under it with the composer uncovered; Start recovers.
-- Cmd+K: run Settings, Go back and a computer switch from the palette.
+- Cmd+K: run Settings, Go back and a computer switch from the palette; type an agent's, a profile's and a tab's name
+  and open each, also from a 1.x session page.
 - Text size from General, the shortcuts and the View menu: the chat, the panel, menus and Settings, nothing clipped at
   Larger, kept across a relaunch with no jump on the first frame.
 - Hover a panel tab, a Calendar chip and a toolbar button for the hand; select and copy a page's text, then click
@@ -266,13 +279,16 @@ chat streams. Preserve any already-running bridge during UI-only checks.
   or pushes Settings or the page's toolbar under the controls.
 - The recovery card covers the composer, or shows on Sesori's page while the pane already explains the lost bridge.
 - The palette lists sessions or stale commands, or a pick runs before the palette closes.
+- The palette lacks the roster's agents on its first open, lists the open profile or a tab the page cannot show, or a
+  pick from another page acts on a Sesori home out of view.
 - Ask Sesori leaves the composer without the keyboard, or the caret is not at the end of the drafted text.
 - The connection pill sits under the panel or loses its click.
 - A popup alert in the window's corner, unnamed icon controls, or a hidden panel still reachable by Tab.
 
 ## Known Limitations
 
-- The panel toggle has no command-palette entry; the palette lists only Settings, Go back and the other computers.
+- The panel toggle has no command-palette entry, and the palette lists no retired agents and no New profile.
+- The palette's page entries come from Sesori's chat, so a page reached directly (not pushed over the home) has none.
 - Cmd/Ctrl+[ does not pop an agent page or To-do opened inside the panel.
 - A 1.x session page is reachable only from its notification or a transcript link (handoffs, sub-agent rows); there is
   no list of sessions on desktop.

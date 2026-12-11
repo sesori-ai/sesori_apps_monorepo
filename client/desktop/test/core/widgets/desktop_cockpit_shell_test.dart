@@ -15,6 +15,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_desktop/core/di/injection.dart";
 import "package:sesori_desktop/core/widgets/desktop_cockpit_shell.dart";
+import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
 import "package:sesori_desktop/core/widgets/desktop_connection_pill.dart";
 import "package:sesori_desktop/core/widgets/desktop_page_toolbar.dart";
 import "package:sesori_desktop/core/widgets/desktop_title_line.dart";
@@ -35,6 +36,7 @@ void main() {
   late _MockLocalBridgeStartupCubit startup;
   late SessionLaunchRepository launches;
   late _MockWindowHost windowHost;
+  late DesktopPageCommands pageCommands;
 
   setUpAll(() {
     registerFallbackValue(ComputerSwitchSource.menu);
@@ -45,6 +47,7 @@ void main() {
     view.physicalSize = const Size(1200, 600) * view.devicePixelRatio;
     addTearDown(view.resetPhysicalSize);
     launches = inMemorySessionLaunchRepository();
+    pageCommands = DesktopPageCommands();
     // macOS only: the shell's title-line corner moves and zooms the window.
     windowHost = _MockWindowHost();
     when(windowHost.startDragging).thenAnswer((_) async {});
@@ -96,6 +99,7 @@ void main() {
     VoidCallback onOpenBridgeSettings = _noOp,
     VoidCallback onOpenSettings = _noOp,
     VoidCallback onGoBack = _noOp,
+    VoidCallback onOpenSesori = _noOp,
     Widget? child,
   }) => DesktopCockpitShell(
     onSesoriHome: onSesoriHome,
@@ -103,6 +107,7 @@ void main() {
     onOpenBridgeSettings: onOpenBridgeSettings,
     onOpenSettings: onOpenSettings,
     onGoBack: onGoBack,
+    onOpenSesori: onOpenSesori,
     child:
         child ??
         GestureDetector(
@@ -134,6 +139,7 @@ void main() {
             BlocProvider<ProjectListCubit>.value(value: projects),
             BlocProvider<ComputerSwitcherCubit>.value(value: computerSwitcher),
             RepositoryProvider.value(value: launchService),
+            RepositoryProvider.value(value: pageCommands),
             BlocProvider(create: (_) => SessionLaunchCubit(launchService: launchService)),
           ],
           child: child ?? shell(onSesoriHome: onSesoriHome),
@@ -1115,7 +1121,7 @@ void main() {
     expect(inPalette("Toggle sidebar"), findsNothing);
     // Commands only: the palette searches no sessions.
     expect(find.descendant(of: palette, matching: find.text("Sessions")), findsNothing);
-    expect(find.descendant(of: palette, matching: find.text("Search commands")), findsOneWidget);
+    expect(find.descendant(of: palette, matching: find.text("Search commands, agents and profiles")), findsOneWidget);
 
     await type("SIDEBAR");
     expect(find.descendant(of: palette, matching: find.text("No matches")), findsOneWidget);
@@ -1156,6 +1162,163 @@ void main() {
     await tester.pumpAndSettle();
     expect(palette, findsNothing);
   }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets("the palette lists the page's tabs, agents and profiles, best match first, on Sesori's home", (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final events = <String>[];
+    DesktopCommand pageCommand(DesktopCommandSection section, String label) => DesktopCommand(
+      section: section,
+      label: label,
+      icon: TablerRegular.point,
+      shortcut: null,
+      run: () => events.add(label),
+    );
+    final owner = Object();
+    pageCommands.provide(
+      by: owner,
+      commands: () => [
+        pageCommand(DesktopCommandSection.panel, "Calendar"),
+        pageCommand(DesktopCommandSection.agents, "Outside help"),
+        pageCommand(DesktopCommandSection.agents, "SEO"),
+        pageCommand(DesktopCommandSection.profiles, "Side"),
+      ],
+    );
+    await tester.pumpWidget(
+      PregoInteractionScope(
+        mode: PregoInteractionMode.pointer,
+        child: app(
+          state: running,
+          child: shell(
+            onSesoriHome: false,
+            onOpenSesori: () => events.add("home"),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final palette = find.byKey(const Key("desktop-command-palette"));
+    Finder inPalette(String text) => find.descendant(of: palette, matching: find.text(text));
+    double top(String text) => tester.getTopLeft(inPalette(text)).dy;
+    Future<void> type(String query) async {
+      await tester.enterText(find.descendant(of: palette, matching: find.byType(TextField)), query);
+      await tester.pumpAndSettle();
+    }
+
+    // With no query, the shell's commands lead, then the page's, each under its heading.
+    await _pressShortcut(tester: tester, key: LogicalKeyboardKey.keyK);
+    // Headings show in capitals.
+    final headings = ["COMMANDS", "PANEL", "AGENTS", "PROFILES"];
+    for (final heading in headings) {
+      expect(inPalette(heading), findsOneWidget);
+    }
+    expect([for (final heading in headings) top(heading)], orderedEquals([...headings.map(top)]..sort()));
+
+    // A label starting with the query leads, its section with it.
+    await type("side");
+    expect(inPalette("Outside help"), findsOneWidget);
+    expect(top("PROFILES"), lessThan(top("AGENTS")));
+    expect(inPalette("Calendar"), findsNothing);
+    expect(inPalette("COMMANDS"), findsNothing);
+
+    // Off Sesori's home, a page command goes there first.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(palette, findsNothing);
+    expect(events, ["home", "Side"]);
+
+    // Once the page releases them, the palette has only the shell's commands.
+    pageCommands.release(by: owner);
+    await _pressShortcut(tester: tester, key: LogicalKeyboardKey.keyK);
+    expect(inPalette("AGENTS"), findsNothing);
+    expect(inPalette("COMMANDS"), findsOneWidget);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets("on Sesori's home, a page command runs without going there again", (tester) async {
+    final events = <String>[];
+    pageCommands.provide(
+      by: Object(),
+      commands: () => [
+        DesktopCommand(
+          section: DesktopCommandSection.agents,
+          label: "SEO",
+          icon: TablerRegular.point,
+          shortcut: null,
+          run: () => events.add("SEO"),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      PregoInteractionScope(
+        mode: PregoInteractionMode.pointer,
+        child: app(
+          state: running,
+          child: shell(onOpenSesori: () => events.add("home"), child: const SizedBox.expand()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _pressShortcut(tester: tester, key: LogicalKeyboardKey.keyK);
+    await tester.enterText(find.byType(TextField), "seo");
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(events, ["SEO"]);
+  }, variant: TargetPlatformVariant.desktop());
+
+  for (final onSesoriHome in [true, false]) {
+    testWidgets(
+      "a page command picked after its page left does nothing${onSesoriHome ? "" : ", not even leave the page"}",
+      (
+        tester,
+      ) async {
+        final events = <String>[];
+        final owner = Object();
+        pageCommands.provide(
+          by: owner,
+          commands: () => [
+            DesktopCommand(
+              section: DesktopCommandSection.panel,
+              label: "Questions",
+              icon: TablerRegular.point,
+              shortcut: null,
+              run: () => events.add("Questions"),
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          PregoInteractionScope(
+            mode: PregoInteractionMode.pointer,
+            child: app(
+              state: running,
+              child: shell(
+                onSesoriHome: onSesoriHome,
+                onOpenSesori: () => events.add("home"),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _pressShortcut(tester: tester, key: LogicalKeyboardKey.keyK);
+        await tester.enterText(find.byType(TextField), "questions");
+        await tester.pumpAndSettle();
+
+        // The chat leaves while the palette is open, as on a bridge disconnect.
+        pageCommands.release(by: owner);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(events, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.desktop(),
+    );
+  }
 }
 
 /// Presses [key] with the platform's command modifier: Cmd on macOS, else Ctrl.

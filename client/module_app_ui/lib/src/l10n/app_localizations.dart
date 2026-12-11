@@ -178,10 +178,10 @@ abstract class AppLocalizations {
   /// **'{label} ({shortcut})'**
   String desktopShortcutHint(String label, String shortcut);
 
-  /// Placeholder of the desktop command palette's search field.
+  /// Placeholder of the desktop command palette's search field, which also finds the side panel's tabs.
   ///
   /// In en, this message translates to:
-  /// **'Search commands'**
+  /// **'Search commands, agents and profiles'**
   String get desktopCommandPaletteHint;
 
   /// Desktop command palette heading over the app-wide commands.
@@ -189,6 +189,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Commands'**
   String get desktopCommandPaletteCommands;
+
+  /// Desktop command palette heading over the tabs of the side panel beside Sesori's chat (Questions, To-dos, Calendar, Agents, Pull requests).
+  ///
+  /// In en, this message translates to:
+  /// **'Panel'**
+  String get desktopCommandPalettePanel;
 
   /// Tooltip of the button that hides the panel of Questions, To-dos, Calendar and Agents beside Sesori's chat on desktop.
   ///
