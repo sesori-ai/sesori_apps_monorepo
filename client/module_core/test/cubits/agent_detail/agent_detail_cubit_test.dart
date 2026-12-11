@@ -11,14 +11,6 @@ import "../agents/sesori_agents_fixtures.dart";
 
 final _seo = agentSummary(id: "seo", pause: null);
 
-const _message = SesoriAgentMessage(
-  id: "m1",
-  direction: SesoriMessageDirection.toAgent,
-  text: "The Monday SEO check is due.",
-  createdAt: 1,
-  sentAt: 2,
-);
-
 SesoriWorkItem _item({required String id, required SesoriWorkItemState state}) => SesoriWorkItem(
   id: id,
   name: id,
@@ -94,7 +86,6 @@ void main() {
   late MockConnectionService connectionService;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
-  late ComposerDraftRepository drafts;
 
   AgentDetailCubit createCubit() {
     final cubit = AgentDetailCubit(
@@ -108,7 +99,6 @@ void main() {
       ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
-      composerDraftRepository: drafts,
       abortService: abortService,
     );
     addTearDown(cubit.close);
@@ -128,7 +118,6 @@ void main() {
     events = PublishSubject();
     sseEventTracker = MockSseEventTracker();
     connectionService = MockConnectionService();
-    drafts = inMemoryComposerDraftRepository();
     computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
     status = BehaviorSubject.seeded(connectedStatus());
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
@@ -142,9 +131,6 @@ void main() {
     );
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
     when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
-    when(
-      () => agentsRepository.loadMessages(agentId: "seo"),
-    ).thenAnswer((_) async => ApiResponse.success(const [_message]));
     when(() => agentsRepository.loadWork(agentId: "seo"))
         .thenAnswer((_) async => ApiResponse.success([_open, _blocked, _done]));
     when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
@@ -180,7 +166,6 @@ void main() {
       AgentDetailState.loaded(
         agent: _seo,
         activity: const SesoriAgentActivity.idle(),
-        messages: const [_message],
         openItems: [_open],
         blockedItems: [_blocked],
         doneItems: [_done],
@@ -324,28 +309,7 @@ void main() {
     verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
   });
 
-  test("adds the question to what Sesori's composer holds, unless Sesori is restarting", () async {
-    final cubit = createCubit();
-    drafts.saveForSession(
-      sessionId: "sesori-session",
-      draft: ComposerDraft.typed(text: "Also"),
-    );
-    final appended = <String>[];
-    final subscription = drafts.appended.listen(appended.add);
-    addTearDown(subscription.cancel);
-
-    cubit.askSesori(text: "About SEO: ");
-    await pumpEventQueue();
-    expect(drafts.readForSession(sessionId: "sesori-session").text, "Also\nAbout SEO: ");
-    expect(appended, ["sesori-session"]);
-
-    computer.add(readyComputer(profile: workProfile));
-    cubit.askSesori(text: "About SEO: ");
-    await pumpEventQueue();
-    expect(appended, ["sesori-session"]);
-  });
-
-  test("loads again when a turn of Sesori ends, which changes a paused agent's talk and work", () async {
+  test("loads again when a turn of Sesori ends, which changes a paused agent's work", () async {
     createCubit();
     await pumpEventQueue();
     clearInteractions(agentsRepository);

@@ -1967,7 +1967,7 @@ void main() {
       final opened = <(String, String)>[];
       await tester.pumpWidget(
         SesoriAgentLinks(
-          openAgentMessages: ({required agentId, required agentName}) => opened.add((agentId, agentName)),
+          openAgent: ({required agentId, required agentName}) => opened.add((agentId, agentName)),
           child: _SessionDetailMessageListHarness(
             initialMessages: [
               sesoriRow(
@@ -2005,7 +2005,7 @@ void main() {
       final opened = <String>[];
       await tester.pumpWidget(
         SesoriAgentLinks(
-          openAgentMessages: ({required agentId, required agentName}) => opened.add(agentId),
+          openAgent: ({required agentId, required agentName}) => opened.add(agentId),
           child: _SessionDetailMessageListHarness(
             initialMessages: [
               sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
@@ -2046,7 +2046,7 @@ void main() {
       final seo = sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]);
       await tester.pumpWidget(
         SesoriAgentLinks(
-          openAgentMessages: ({required agentId, required agentName}) {},
+          openAgent: ({required agentId, required agentName}) {},
           child: _SessionDetailMessageListHarness(
             initialMessages: [
               seo,
@@ -2119,7 +2119,7 @@ void main() {
       final opened = <String>[];
       await tester.pumpWidget(
         SesoriAgentLinks(
-          openAgentMessages: ({required agentId, required agentName}) => opened.add(agentId),
+          openAgent: ({required agentId, required agentName}) => opened.add(agentId),
           child: _SessionDetailMessageListHarness(
             initialMessages: [
               sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),

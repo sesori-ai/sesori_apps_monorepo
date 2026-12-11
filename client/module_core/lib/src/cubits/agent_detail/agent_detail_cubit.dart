@@ -9,7 +9,6 @@ import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
-import "../../repositories/composer_draft_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -23,7 +22,7 @@ import "agent_detail_state.dart";
 
 /// The page of agent [_agentId] in the open profile. It loads again on every
 /// connect, when another profile opens, each time a turn of the agent or of
-/// Sesori ends, since a turn is what changes its messages, work and skills,
+/// Sesori ends, since a turn is what changes its work and skills,
 /// and when a watched pull request changes.
 class AgentDetailCubit({
   required final String _agentId,
@@ -31,7 +30,6 @@ class AgentDetailCubit({
   required final SesoriAgentsService _agentsService,
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
-  required final ComposerDraftRepository _composerDraftRepository,
   required final SessionAbortService _abortService,
 }) extends Cubit<AgentDetailState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
@@ -132,15 +130,6 @@ class AgentDetailCubit({
     }
   }
 
-  /// Adds [text] to what Sesori's composer holds, for the user to finish and
-  /// send. While Sesori restarts it has no chat to add it to, which that chat
-  /// then says.
-  void askSesori({required String text}) {
-    final sessionId = _orchestratorSessionId;
-    if (sessionId == null) return;
-    _composerDraftRepository.appendToSession(sessionId: sessionId, text: text);
-  }
-
   void _onComputer(SesoriComputerState computer) {
     final profileId = switch (computer) {
       SesoriComputerReady(:final openProfile) => openProfile.id,
@@ -192,7 +181,6 @@ class AgentDetailCubit({
       case SuccessResponse(
         data: SesoriAgentPageFound(
           :final agent,
-          :final messages,
           :final work,
           :final wakeUps,
           :final pullRequests,
@@ -212,7 +200,6 @@ class AgentDetailCubit({
               _ => agent,
             },
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
-            messages: messages,
             openItems: [
               for (final item in work)
                 if (item.state is SesoriWorkItemOpen) item,

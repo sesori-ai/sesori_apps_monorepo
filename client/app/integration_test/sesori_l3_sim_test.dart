@@ -12,8 +12,7 @@ import "package:sesori_mobile/main.dart" as app;
 ///   the option `SESORI_TEST_ANSWERED_OPTION`, low enough in Questions to sit under the tab bar;
 /// - at least one urgent and one other waiting page;
 /// - the waiting page `SESORI_TEST_REJECT`, titled `SESORI_TEST_REJECT_TITLE`;
-/// - the open To-dos `SESORI_TEST_TODO_DONE` and `SESORI_TEST_TODO_REFINE`;
-/// - the agent `SESORI_TEST_AGENT`, named `SESORI_TEST_AGENT_NAME`.
+/// - the open To-dos `SESORI_TEST_TODO_DONE` and `SESORI_TEST_TODO_REFINE`.
 ///
 /// The wrapping script reacts to `SESORI_ACTION:` lines: `file-page` has
 /// Sesori file a page titled `SESORI_TEST_LIVE_PAGE`, `stop-bridge` stops
@@ -28,8 +27,6 @@ const _rejectTitle = String.fromEnvironment("SESORI_TEST_REJECT_TITLE");
 const _todoDone = String.fromEnvironment("SESORI_TEST_TODO_DONE");
 const _todoRefine = String.fromEnvironment("SESORI_TEST_TODO_REFINE");
 const _refinedTitle = String.fromEnvironment("SESORI_TEST_REFINED_TITLE", defaultValue: "Point blog DNS at Netlify");
-const _agent = String.fromEnvironment("SESORI_TEST_AGENT");
-const _agentName = String.fromEnvironment("SESORI_TEST_AGENT_NAME");
 const _livePage = String.fromEnvironment("SESORI_TEST_LIVE_PAGE", defaultValue: "Badge check");
 
 void main() {
@@ -201,35 +198,10 @@ void main() {
       await _step("todo-rejected");
       await _pumpUntil(tester, () => !_shows(find.text(loc.sesoriTodoTitle)), "the To-do sheet to close");
 
-      // Chat: a draft, then Ask Sesori from an agent page appends to it.
+      // Chat: the answered pages' cards.
       await tester.tap(chatTab.first);
       // Let the tabs finish sliding, or the next tap lands on the To-dos list.
       await tester.pump(const Duration(seconds: 1));
-      final startTyping = find.byKey(PromptInput.startTypingKey);
-      final field = find.byKey(PromptInput.textFieldKey);
-      await _pumpUntil(tester, () => _shows(startTyping) || _shows(field), "the chat composer");
-      if (_shows(startTyping)) await tester.tap(startTyping);
-      await _pumpUntil(tester, () => _shows(field), "the composer field");
-      await tester.enterText(field, "Draft first.");
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.byKey(const Key("sesori-header-agents")));
-      final agentRow = find.byKey(const Key("sesori-agent-$_agent"));
-      await _pumpUntil(tester, () => _shows(agentRow), "the agents");
-      await tester.tap(agentRow);
-      final ask = find.byKey(const Key("sesori-agent-ask"));
-      await _pumpUntil(tester, () => _shows(ask), "the agent page");
-      await tester.ensureVisible(ask);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(ask);
-      // The question goes on its own line after the draft.
-      final draft = find.textContaining(
-        RegExp("Draft first\\.\\s+${RegExp.escape(loc.sesoriAskAboutDraft(_agentName).trim())}"),
-        findRichText: true,
-      );
-      await _pumpUntil(tester, () => !_shows(ask) && _shows(draft), "the draft with the question after it");
-      await _step("ask-after-draft");
-      await tester.enterText(field, "");
-      await tester.pump(const Duration(milliseconds: 300));
 
       // The card for the page rejected above reopens it read-only.
       final card = find.ancestor(

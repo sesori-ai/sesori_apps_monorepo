@@ -6,8 +6,7 @@ import "../../services/models/sesori_pull_request.dart";
 
 part "agent_detail_state.freezed.dart";
 
-/// One of the open profile's agents: what it and Sesori said, its work and
-/// what it knows.
+/// One of the open profile's agents: its work and what it knows.
 @Freezed()
 sealed class AgentDetailState with _$AgentDetailState {
   const factory loading() = AgentDetailLoading;
@@ -23,9 +22,6 @@ sealed class AgentDetailState with _$AgentDetailState {
   const factory loaded({
     required SesoriAgentSummary agent,
     required SesoriAgentActivity activity,
-
-    /// What it and Sesori said to each other, oldest first.
-    required List<SesoriAgentMessage> messages,
 
     /// Its open work items, oldest first.
     required List<SesoriWorkItem> openItems,

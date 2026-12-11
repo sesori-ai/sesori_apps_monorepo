@@ -4394,9 +4394,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sesoriAgentTabMessages => 'Messages';
-
-  @override
   String get sesoriAgentTabWork => 'Work';
 
   @override
@@ -4410,29 +4407,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriAgentMissingBody => 'It moved to another profile, or its profile closed.';
-
-  @override
-  String sesoriAgentMessagesSubtitle(String name) {
-    return 'What Sesori and $name said to each other';
-  }
-
-  @override
-  String sesoriAgentMessagesEmpty(String name) {
-    return '$name and Sesori haven\'t talked yet.';
-  }
-
-  @override
-  String get sesoriAgentMessageWaiting => 'Not delivered yet';
-
-  @override
-  String sesoriAskAbout(String name) {
-    return 'Ask Sesori about $name';
-  }
-
-  @override
-  String sesoriAskAboutDraft(String name) {
-    return 'About $name: ';
-  }
 
   @override
   String sesoriWorkOpen(int count) {

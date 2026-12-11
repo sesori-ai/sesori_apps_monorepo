@@ -11,8 +11,8 @@ import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
 
-/// Whether a page above Sesori's chat closed to show the chat itself, such as
-/// after Ask Sesori; the chat page then switches to its Chat tab.
+/// Whether the agents page closed to show Sesori's chat itself, after the user
+/// opened Sesori from it; the chat page then switches to its Chat tab.
 typedef SesoriReturnedToChat = bool;
 
 /// The open profile's Sesori and agents, above Sesori's chat.
@@ -31,20 +31,9 @@ class const SesoriAgentsScreen({super.key}) extends StatelessWidget {
   );
 }
 
-/// Opens [agent]'s page from a page above Sesori's chat, and closes that page
-/// too when the agent's page closes onto the chat, such as after Ask Sesori.
+/// Opens [agent]'s page.
 Future<void> openSesoriAgent({required BuildContext context, required SesoriAgentSummary agent}) =>
-    pushHandingOnReturnToChat(
-      context: context,
-      route: AppRoute.sesoriAgent(agentId: agent.id, name: agent.name),
-    );
-
-/// Pushes [route] from a page above Sesori's chat, and closes that page too
-/// when [route] closes onto the chat.
-Future<void> pushHandingOnReturnToChat({required BuildContext context, required AppRoute route}) async {
-  final toChat = await context.pushRoute<SesoriReturnedToChat>(route);
-  if ((toChat ?? false) && context.mounted) context.pop<SesoriReturnedToChat>(true);
-}
+    context.pushRoute<void>(AppRoute.sesoriAgent(agentId: agent.id, name: agent.name));
 
 /// One agent's page, with the pull requests cubit its pull request cards
 /// follow, since this route is outside Sesori's home.
@@ -67,12 +56,9 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
         agentsService: getIt<SesoriAgentsService>(),
         sseEventTracker: getIt<SseEventTracker>(),
         connectionService: getIt<ConnectionService>(),
-        composerDraftRepository: getIt<ComposerDraftRepository>(),
         abortService: getIt<SessionAbortService>(),
       ),
       name: name,
-      // The page that opened it shows the chat.
-      onAskedSesori: () => context.pop<SesoriReturnedToChat>(true),
       openExternalLink: openExternalLink,
     ),
   );

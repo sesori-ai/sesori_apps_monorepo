@@ -61,7 +61,7 @@ class SesoriAgentsService({
   /// Without its pull requests the page still loads, carrying why they failed.
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
     final agentsLoad = _agentsRepository.listAgents(profileId: profileId);
-    final (agents, session, messages, work, skills, calendar, watches) = await (
+    final (agents, session, work, skills, calendar, watches) = await (
       agentsLoad,
       // The agent's wake-ups are on its session, which the roster names.
       agentsLoad.then(
@@ -73,7 +73,6 @@ class SesoriAgentsService({
           ErrorResponse(:final error) => ApiResponse<Session>.error(error),
         },
       ),
-      _agentsRepository.loadMessages(agentId: agentId),
       _agentsRepository.loadWork(agentId: agentId),
       _agentsRepository.loadSkills(agentId: agentId),
       _calendarRepository.loadCalendar(profileId: profileId),
@@ -82,11 +81,10 @@ class SesoriAgentsService({
     if (agents case SuccessResponse(data: final agents) when !agents.any((agent) => agent.id == agentId)) {
       return ApiResponse.success(const SesoriAgentPage.missing());
     }
-    return switch ((agents, session, messages, work, skills, calendar)) {
+    return switch ((agents, session, work, skills, calendar)) {
       (
         SuccessResponse(data: final agents),
         SuccessResponse(data: final session),
-        SuccessResponse(data: final messages),
         SuccessResponse(data: final work),
         SuccessResponse(data: final skills),
         SuccessResponse(data: final calendar),
@@ -102,7 +100,6 @@ class SesoriAgentsService({
               ]),
               ErrorResponse(:final error) => ApiResponse.error(error),
             },
-            messages: messages,
             work: work,
             wakeUps: session.wakeUps,
             recurring: [
@@ -112,14 +109,13 @@ class SesoriAgentsService({
             skills: skills,
           ),
         ),
-      (ErrorResponse(:final error), _, _, _, _, _) ||
-      (_, ErrorResponse(:final error), _, _, _, _) ||
-      (_, _, ErrorResponse(:final error), _, _, _) ||
-      (_, _, _, ErrorResponse(:final error), _, _) ||
-      (_, _, _, _, ErrorResponse(:final error), _) ||
-      (_, _, _, _, _, ErrorResponse(:final error)) => ApiResponse.error(error),
+      (ErrorResponse(:final error), _, _, _, _) ||
+      (_, ErrorResponse(:final error), _, _, _) ||
+      (_, _, ErrorResponse(:final error), _, _) ||
+      (_, _, _, ErrorResponse(:final error), _) ||
+      (_, _, _, _, ErrorResponse(:final error)) => ApiResponse.error(error),
       // Only a roster without the agent reads no session.
-      (_, null, _, _, _, _) => ApiResponse.success(const SesoriAgentPage.missing()),
+      (_, null, _, _, _) => ApiResponse.success(const SesoriAgentPage.missing()),
     };
   }
 

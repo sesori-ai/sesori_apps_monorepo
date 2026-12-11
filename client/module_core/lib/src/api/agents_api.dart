@@ -4,8 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "client/relay_http_client.dart";
 
-/// Sesori's agents: who they are, their work lists, what they and Sesori said
-/// to each other, and what they know.
+/// Sesori's agents: who they are, their work lists and what they know.
 @lazySingleton
 class AgentsApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<SesoriAgentList>> listAgents({required String profileId}) =>
@@ -13,9 +12,6 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
 
   Future<ApiResponse<SesoriWorkList>> getWork({required String agentId}) =>
       _client.get("${_agentPath(agentId: agentId)}/work", fromJson: SesoriWorkList.fromJson);
-
-  Future<ApiResponse<SesoriAgentMessageList>> getMessages({required String agentId}) =>
-      _client.get("${_agentPath(agentId: agentId)}/messages", fromJson: SesoriAgentMessageList.fromJson);
 
   Future<ApiResponse<SesoriAgentSkills>> getSkills({required String agentId}) =>
       _client.get("${_agentPath(agentId: agentId)}/skills", fromJson: SesoriAgentSkills.fromJson);

@@ -62,7 +62,7 @@ home's states and first run in
   name fades in while another profile waits. Picking another profile cross-fades to its chat over 220 ms; the chat
   fading out takes no clicks, says nothing to screen readers and no longer counts as seen.
 - Sesori's chat is the shared session page without a toolbar of its own. On desktop its composer takes the keyboard
-  as the chat opens and whenever text lands in it, such as an agent's Ask Sesori, with the caret at the end
+  as the chat opens and whenever text lands in it, with the caret at the end
   (`SesoriChatActions.composerTakesKeyboard`). It offers no Mark as unread: the chat is the home. The whole chat pane
   takes dropped files for its composer. A profile whose orchestrator is restarting shows a restarting status in the
   chat's place.
@@ -80,9 +80,9 @@ home's states and first run in
 - A tab is built on its first visit and kept, with its scroll and pages; switching cross-fades over 180 ms and the
   underline fades rather than jumping. Tabs not shown take no pointer, focus or screen reader.
 - An agent's page opens inside the Agents tab, and a To-do inside the To-dos tab, so the chat stays in view. A talk
-  fold in the chat, a card for a To-do and a card for answered pages reach the panel: the agent's Messages tab, the
+  fold in the chat, a card for a To-do and a card for answered pages reach the panel: the agent's page, the
   To-do, or the page itself (the Questions tab when several or none are listed), revealing a hidden panel. A profile
-  switch takes the To-dos tab back to its list. Ask Sesori and the Agents tab's Sesori row give the chat the keyboard.
+  switch takes the To-dos tab back to its list. The Agents tab's Sesori row gives the chat the keyboard.
 - The panel's edge is its resize handle: a hairline with a resize cursor that lights near the pointer and tapers away
   about 110 points either way, in both themes, with its name ("Drag to resize, click to hide") on its own screen
   reader node. Width defaults to 360 and clamps to 280–560. A drag follows the global pointer from the starting width
@@ -217,8 +217,7 @@ L2 automated coverage:
   taking the page; the panel's restore, drag resize saved once on release, a drag past the minimum hiding it and the
   toggle reopening at the width it began from, the toggle sliding it while the chat widens, a picked tab saved, and the
   narrow-page hide keeping the saved choice; Cmd/Ctrl+B and Option-Cmd/Ctrl+Alt+B; the toggle's waiting dot; a
-  profile switch not counting the leaving chat as seen; an agent's page in the panel with Ask Sesori focusing the
-  composer; a talk opening the agent's page in a hidden panel; To-dos opening in the tab (also before the tab was ever
+  profile switch not counting the leaving chat as seen; an agent's page in the panel; a talk opening the agent's page in a hidden panel; To-dos opening in the tab (also before the tab was ever
   shown) and going back to the list on a profile switch; the PRs tab coming, opening and giving way to Questions; and
   a narrow page opening the agent's page and a To-do over the chat; the palette's page entries (the tabs, PRs only
   with pull requests, the roster's agents and the other profiles), each pick's effect, a hidden panel revealed, only
@@ -244,7 +243,7 @@ L3 live macOS checks, against a live bridge:
 
 - Sesori's page: drag and click the panel's edge, hide and show it by the toggle, Cmd+B and Option-Cmd+B while
   Sesori's reply streams with nothing in the chat jumping; narrow the window below 640 points and back; switch
-  profiles from the toolbar; open an agent in the Agents tab and use Ask Sesori; open a To-do from a chat card; see the
+  profiles from the toolbar; open an agent in the Agents tab; open a To-do from a chat card; see the
   PRs tab appear after an agent watches its first pull request; relaunch and find the panel's layout kept.
 - The title line in light and dark: the lights and both buttons on one line, the computer's name beside its glyph
   (cut short with an ellipsis in the minimum window), the computer menu's bridge controls and a switch to another
@@ -281,7 +280,6 @@ chat streams. Preserve any already-running bridge during UI-only checks.
 - The palette lists sessions or stale commands, or a pick runs before the palette closes.
 - The palette lacks the roster's agents on its first open, lists the open profile or a tab the page cannot show, or a
   pick from another page acts on a Sesori home out of view.
-- Ask Sesori leaves the composer without the keyboard, or the caret is not at the end of the drafted text.
 - The connection pill sits under the panel or loses its click.
 - A popup alert in the window's corner, unnamed icon controls, or a hidden panel still reachable by Tab.
 
