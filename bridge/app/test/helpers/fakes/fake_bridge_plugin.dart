@@ -10,6 +10,12 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
 
   Duration? promptCacheLife;
 
+  /// What [reportedModelName] answers, per model id.
+  Map<String, String> reportedModelNames = {};
+
+  @override
+  Future<String?> reportedModelName({required String modelId}) async => reportedModelNames[modelId];
+
   /// What [getSessionSelection] answers.
   PluginSessionSelection? sessionSelection;
   final List<String> sessionSelectionReads = [];

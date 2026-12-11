@@ -1107,6 +1107,16 @@ class SessionRepository({
     );
   }
 
+  /// The model name [pluginId]'s history records for turns run on [modelId],
+  /// or null when it records the id itself or the plugin is not running.
+  /// Never starts a stopped backend.
+  Future<String?> reportedModelName({required String pluginId, required String modelId}) =>
+      _runtime.useIfActive<String?>(
+        pluginId: pluginId,
+        operation: SessionOperation.getSessionMessages,
+        body: (plugin, _) => plugin.reportedModelName(modelId: modelId),
+      );
+
   /// The backend's current activity time for [session] in epoch milliseconds,
   /// read without starting its plugin, or null when its harness cannot answer
   /// cheaply or cannot find it.

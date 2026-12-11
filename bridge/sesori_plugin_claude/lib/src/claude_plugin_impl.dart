@@ -284,6 +284,10 @@ final class ClaudePlugin({
     }
   }
 
+  @override
+  Future<String?> reportedModelName({required String modelId}) async =>
+      _catalogService.latest?.reportedModelsByModelId[modelId];
+
   /// The catalog of the session's [directory], which maps a transcript's API
   /// model names to picker ids and names its commands' kinds. A failed probe
   /// must not withhold history, so it degrades to raw names and unknown kinds.

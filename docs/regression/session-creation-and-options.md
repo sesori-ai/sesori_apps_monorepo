@@ -113,6 +113,8 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   the model on screen, then the agent's declared model, then the catalog default. A refresh takes no retention.
 - A history re-import naming a model the cached catalog doesn't offer, or naming one while no catalog is cached, keeps
   the session's stored model, so the picker and bridge-sent prompts (notices, wake-ups) stay on a model that runs.
+  It also keeps a stored model the catalog offers when history names another one the harness reports under the same
+  API name: Claude reports `opus` and `opus[1m]` both as `claude-opus-…`, so a session on `opus[1m]` stays on it.
 - Claude: options are project-scoped (project, user and Claude's own `.claude/commands` and `.claude/skills`, by
   Claude's listing rules; plugins enabled only in project settings, parent folders' `.claude` and project-level
   `skillOverrides` are not applied). A probe runs in a temporary mirror holding only command and skill file copies,

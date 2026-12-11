@@ -270,6 +270,13 @@ void main() {
       expect(provider.defaultModelID, "opus");
       expect(catalog.catalogModelId(apiModel: "claude-opus-5-5"), "opus");
       expect(catalog.catalogModelId(apiModel: "claude-opus-4-8"), isNull, reason: "a hidden model has no picker id");
+      expect(catalog.reportedModelsByModelId["opus"], "claude-opus-5-5");
+      expect(
+        catalog.reportedModelsByModelId["opus[1m]"],
+        "claude-opus-5-5",
+        reason: "Claude reports a 1M-context turn without the suffix",
+      );
+      expect(catalog.reportedModelsByModelId["sonnet"], "claude-sonnet-5");
     });
 
     test("filters malformed entries and falls back to the first model", () {

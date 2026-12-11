@@ -252,6 +252,14 @@ sealed class BridgePluginApi() {
   /// The default is null: the plugin cannot tell cheaply.
   Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) async => null;
 
+  /// The model name this backend's history records for turns run on
+  /// [modelId], when it can differ from [modelId]. Two models reported under
+  /// the same name look alike in history, so the bridge keeps a session's
+  /// stored model when history names the other one. Must be a cheap read.
+  ///
+  /// The default is null: history records the id itself.
+  Future<String?> reportedModelName({required String modelId}) async => null;
+
   /// Lets go of the harness process or connection that holds the idle
   /// [sessionId], so its next prompt starts it afresh and the harness lists
   /// Sesori's tools again. The bridge calls it when a session's tools

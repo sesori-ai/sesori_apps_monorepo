@@ -804,13 +804,35 @@ void main() {
     test("still takes an imported model the catalog offers", () async {
       final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
         ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: stored)
-        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: offered);
+        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: offered)
+        ..reportedModelNames = const {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5"};
       final history = createTestChatHistory(sessionRepository: repository, sessionOptions: catalogOffering());
 
       final page = await history.service.getSessionMessages(sessionId: "ses_a");
 
       expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: offered)]);
       expect(page.replayedPromptDefaults?.model, offered);
+    });
+
+    test("keeps a stored model history reports under the same name as the one it names", () async {
+      // Claude reports both `opus` and `opus[1m]` as `claude-opus-5-5`.
+      const opus1m = AgentModel(providerID: "anthropic", modelID: "opus[1m]", variant: "high");
+      final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
+        ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: opus1m)
+        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: offered)
+        ..reportedModelNames = const {
+          "opus": "claude-opus-5-5",
+          "opus[1m]": "claude-opus-5-5",
+          "sonnet": "claude-sonnet-5",
+        };
+      final options = FakeSessionOptionsService()
+        ..cacheOutcome = SessionOptionsAvailable(response: _catalogOffering(models: const [stored, offered, opus1m]));
+      final history = createTestChatHistory(sessionRepository: repository, sessionOptions: options);
+
+      final page = await history.service.getSessionMessages(sessionId: "ses_a");
+
+      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: opus1m)]);
+      expect(page.replayedPromptDefaults?.model, opus1m);
     });
 
     test("takes the imported model when the session has none stored", () async {
@@ -916,6 +938,13 @@ class _FakeSessionRepository({required var List<MessageWithParts> transcript, va
 
   /// Whether the bridge holds a binding row for the session at all.
   bool sessionKnown = true;
+
+  /// The model names the plugin reports per model id.
+  Map<String, String> reportedModelNames = const {};
+
+  @override
+  Future<String?> reportedModelName({required String pluginId, required String modelId}) async =>
+      reportedModelNames[modelId];
 
   @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {

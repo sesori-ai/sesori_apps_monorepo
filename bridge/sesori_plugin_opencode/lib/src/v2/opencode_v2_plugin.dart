@@ -371,6 +371,9 @@ class OpenCodeV2Plugin._({
   Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) =>
       _service.getSessionSelection(sessionId: sessionId);
 
+  @override
+  Future<String?> reportedModelName({required String modelId}) async => null;
+
   /// OpenCode lists Sesori's tools per folder on an unbound grant, which
   /// carries the agent tools when Sesori had a profile as it was minted, and
   /// checks each call against its root session's own grant. So this reopens
