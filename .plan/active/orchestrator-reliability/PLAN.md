@@ -286,7 +286,7 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
     if not, it queues nothing and returns false. Otherwise it stores a `toAgent` message, so the outbox handles pause,
     steering and redelivery, and returns true.
   - The text is built by `InboxAnswerNoticeBuilder`: for a page, the `PageAnswerTextBuilder` answers; for a To-do, its
-    outcome and note; for both, the filed time and the rules 4–6 guidance.
+    title, details, outcome and note, so the agent knows what was asked without asking Sesori; for both, the filed time and the rules 4–6 guidance.
 - **Delivery to every owner.**
   - `_notice` branches on `owner.role`. The orchestrator gets "Your work list changed: …"; agents keep today's wording.
   - The guidance says an unblocked item names how each wait ended, and that the owner decides the next step.
@@ -326,6 +326,7 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   Inbox tests:
   - settle points call `resolveLinks`, and withdrawals don't;
   - a page tagged for an agent relays the full answers to it, and an untagged page doesn't;
+  - a To-do tagged for an agent relays its title and details with the outcome;
   - the Sesori notice gets the "Already sent" line;
   - answering a page after its agent moved to another profile relays nothing and omits the "Already sent" line;
   - the withdraw result names the waiting items.
