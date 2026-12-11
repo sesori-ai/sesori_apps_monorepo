@@ -423,4 +423,220 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$BlockWorkItemArguments {
+
+@JsonKey(name: "agent_id") String? get agentId;@JsonKey(name: "item_id") String get itemId; String get reason;/// Null or empty when Sesori decides.
+@JsonKey(name: "waiting_on") List<WorkLinkArgument>? get waitingOn;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as BlockWorkItemArguments;
+  return 'BlockWorkItemArguments(agentId: ${_this.agentId}, itemId: ${_this.itemId}, reason: ${_this.reason}, waitingOn: ${_this.waitingOn})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _BlockWorkItemArguments implements BlockWorkItemArguments {
+  const _BlockWorkItemArguments({@JsonKey(name: "agent_id") required this.agentId, @JsonKey(name: "item_id") required this.itemId, required this.reason, @JsonKey(name: "waiting_on") required  List<WorkLinkArgument>? waitingOn}): _waitingOn = waitingOn;
+  factory _BlockWorkItemArguments.fromJson(Map<String, dynamic> json) => _$BlockWorkItemArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String? agentId;
+@override@JsonKey(name: "item_id") final  String itemId;
+@override final  String reason;
+/// Null or empty when Sesori decides.
+ final  List<WorkLinkArgument>? _waitingOn;
+/// Null or empty when Sesori decides.
+@override@JsonKey(name: "waiting_on") List<WorkLinkArgument>? get waitingOn {
+  final value = _waitingOn;
+  if (value == null) return null;
+  if (_waitingOn is EqualUnmodifiableListView) return _waitingOn;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'BlockWorkItemArguments(agentId: $agentId, itemId: $itemId, reason: $reason, waitingOn: $waitingOn)';
+}
+
+
+}
+
+
+
+
+WorkLinkArgument _$WorkLinkArgumentFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['kind']) {
+                  case 'work_item':
+          return WorkItemLinkArgument.fromJson(
+            json
+          );
+                case 'time':
+          return TimeLinkArgument.fromJson(
+            json
+          );
+        
+          default:
+            throw CheckedFromJsonException(
+  json,
+  'kind',
+  'WorkLinkArgument',
+  'Invalid union type "${json['kind']}"!'
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$WorkLinkArgument {
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'WorkLinkArgument()';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class WorkItemLinkArgument implements WorkLinkArgument {
+  const WorkItemLinkArgument({@JsonKey(name: "agent_id") required this.agentId, @JsonKey(name: "item_id") required this.itemId,  String? $type}): $type = $type ?? 'work_item';
+  factory WorkItemLinkArgument.fromJson(Map<String, dynamic> json) => _$WorkItemLinkArgumentFromJson(json);
+
+@JsonKey(name: "agent_id") final  String? agentId;
+@JsonKey(name: "item_id") final  String itemId;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'WorkLinkArgument.workItem(agentId: $agentId, itemId: $itemId)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class TimeLinkArgument implements WorkLinkArgument {
+  const TimeLinkArgument({required this.at,  String? $type}): $type = $type ?? 'time';
+  factory TimeLinkArgument.fromJson(Map<String, dynamic> json) => _$TimeLinkArgumentFromJson(json);
+
+ final  String at;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'WorkLinkArgument.time(at: $at)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$UnblockWorkItemArguments {
+
+@JsonKey(name: "agent_id") String? get agentId;@JsonKey(name: "item_id") String get itemId; String? get note;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as UnblockWorkItemArguments;
+  return 'UnblockWorkItemArguments(agentId: ${_this.agentId}, itemId: ${_this.itemId}, note: ${_this.note})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _UnblockWorkItemArguments implements UnblockWorkItemArguments {
+  const _UnblockWorkItemArguments({@JsonKey(name: "agent_id") required this.agentId, @JsonKey(name: "item_id") required this.itemId, required this.note});
+  factory _UnblockWorkItemArguments.fromJson(Map<String, dynamic> json) => _$UnblockWorkItemArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String? agentId;
+@override@JsonKey(name: "item_id") final  String itemId;
+@override final  String? note;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'UnblockWorkItemArguments(agentId: $agentId, itemId: $itemId, note: $note)';
+}
+
+
+}
+
+
+
+
 // dart format on

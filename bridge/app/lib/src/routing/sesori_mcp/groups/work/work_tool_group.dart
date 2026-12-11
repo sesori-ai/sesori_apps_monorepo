@@ -10,7 +10,15 @@ import "work_tool.dart";
 /// The work lists of Sesori's orchestrators and agents: each keeps its own,
 /// and the orchestrator also keeps its agents'.
 class WorkToolGroup({required final WorkListService _work}) implements SesoriToolGroup {
-  static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
+  static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
+    nestedPlaces: {},
+    kindFields: {
+      "waiting_on": {
+        "work_item": ["item_id"],
+        "time": ["at"],
+      },
+    },
+  );
 
   @override
   SesoriToolGroupId get id => SesoriToolGroupIds.work;
@@ -24,7 +32,8 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
   @override
   String get instructions =>
       "Sesori and each agent keep a work list: what they are doing and what is next. Keep yours current with the work "
-      "tools; Sesori can also change an agent's list, and the agent is told.";
+      "tools; Sesori can also change an agent's list, and the agent is told. An item that has to wait is blocked "
+      "with block_work_item, never marked ON HOLD or PAUSED in its name; it opens again when its waits end.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in WorkTool.values) tool.definition];
@@ -114,6 +123,26 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
         final args = _arguments.parse(json: arguments, fromJson: WorkItemArguments.fromJson);
         final deleted = await _work.deleteItem(caller: caller, agentId: args.agentId, itemId: args.itemId);
         return "Removed “${deleted.item.name}”.${_told(caller: caller, owner: deleted.owner)}";
+      case WorkTool.blockWorkItem:
+        final args = _arguments.parse(json: arguments, fromJson: BlockWorkItemArguments.fromJson);
+        final blocked = await _work.blockItem(
+          caller: caller,
+          agentId: args.agentId,
+          itemId: args.itemId,
+          reason: requiredToolText(value: args.reason, field: "reason"),
+          waitingOn: [for (final link in args.waitingOn ?? const <WorkLinkArgument>[]) _linkRequest(link: link)],
+        );
+        return "Blocked “${blocked.item.name}”: ${_blockLine(item: blocked.item)}."
+            "${_told(caller: caller, owner: blocked.owner)}";
+      case WorkTool.unblockWorkItem:
+        final args = _arguments.parse(json: arguments, fromJson: UnblockWorkItemArguments.fromJson);
+        final unblocked = await _work.unblockItem(
+          caller: caller,
+          agentId: args.agentId,
+          itemId: args.itemId,
+          note: optionalToolText(value: args.note),
+        );
+        return "Unblocked “${unblocked.item.name}”; it is open again.${_told(caller: caller, owner: unblocked.owner)}";
       case WorkTool.addSubtask:
         final args = _arguments.parse(json: arguments, fromJson: AddSubtaskArguments.fromJson);
         final added = await _work.addSubtask(
@@ -169,22 +198,66 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     return " ${owner.name} is told.";
   }
 
+  /// [link] as the service takes it; a time must parse.
+  WorkLinkRequest _linkRequest({required WorkLinkArgument link}) => switch (link) {
+    WorkItemLinkArgument(:final agentId, :final itemId) => WorkLinkRequestWorkItem(
+      agentId: optionalToolText(value: agentId),
+      itemId: requiredToolText(value: itemId, field: "waiting_on.item_id"),
+    ),
+    TimeLinkArgument(:final at) => WorkLinkRequestTime(
+      at:
+          DateTime.tryParse(at) ??
+          (throw const InvalidToolArguments(
+            reason: "waiting_on.at is not an ISO 8601 date-time, such as 2026-12-14T09:00:00+02:00.",
+          )),
+    ),
+  };
+
   String _itemLine({required WorkItem item}) {
     final done = item.subtasks.where((subtask) => subtask.completedAt != null).length;
     return [
       "- ${item.name} (id: ${item.id})",
       if (item.summary case final summary?) "  summary: $summary",
       if (item.subtasks.isNotEmpty) "  subtasks: $done of ${item.subtasks.length} done",
-      if (item.completion case final completion?) "  completed: ${completion.completedAt.toIso8601String()}",
-    ].join("\n");
+      switch (item.state) {
+        WorkItemOpen() => null,
+        WorkItemBlocked() => "  blocked: ${_blockLine(item: item)}",
+        WorkItemCompleted(:final completion) => "  completed: ${completion.completedAt.toIso8601String()}",
+      },
+    ].nonNulls.join("\n");
   }
+
+  /// The block's reason and what it waits on, in one line.
+  String _blockLine({required WorkItem item}) => switch (item.state) {
+    WorkItemBlocked(:final block) => "${block.reason} (${_waits(block: block)})",
+    WorkItemOpen() || WorkItemCompleted() => "not blocked",
+  };
+
+  String _waits({required WorkBlock block}) => switch (block.until) {
+    WorkUnblockSesoriDecides() => "Sesori decides",
+    WorkUnblockLinks(:final links) when block.waitsOnSesori =>
+      "Sesori decides after ${[for (final link in links) link.statusLine].join("; ")}",
+    WorkUnblockLinks(:final links) => "waiting on ${[for (final link in links) link.statusLine].join("; ")}",
+  };
 
   String _itemText({required WorkItem item}) {
     return [
       "${item.name} (id: ${item.id})",
-      switch (item.completion) {
-        null => "Open, added ${item.createdAt.toIso8601String()}.",
-        final completion => [
+      switch (item.state) {
+        WorkItemOpen() => "Open, added ${item.createdAt.toIso8601String()}.",
+        WorkItemBlocked(:final block) => [
+          "Blocked since ${block.blockedAt.toIso8601String()}: ${block.reason}",
+          switch (block.until) {
+            WorkUnblockSesoriDecides() => "It waits for Sesori to decide.",
+            WorkUnblockLinks(:final links) => [
+              block.waitsOnSesori
+                  ? "A wait ended in a refusal, so it waits for Sesori to decide:"
+                  : "It unblocks when all of these resolve:",
+              for (final link in links) "- ${link.statusLine}",
+            ].join("\n"),
+          },
+        ].join("\n"),
+        WorkItemCompleted(:final completion) => [
           "Completed ${completion.completedAt.toIso8601String()}.",
           if (completion.note case final note?) "Note: $note",
         ].join("\n"),
@@ -212,9 +285,17 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
       WorkListRefusal.detailsTooLong => "details is longer than ${WorkListService.maxDetailsLength} characters.",
       WorkListRefusal.noteTooLong => "note is longer than ${WorkListService.maxNoteLength} characters.",
       WorkListRefusal.subtaskTooLong => "A subtask is longer than ${WorkListService.maxSubtaskLength} characters.",
+      WorkListRefusal.reasonTooLong => "reason is longer than ${WorkListService.maxReasonLength} characters.",
       WorkListRefusal.noticeMarker =>
-        "A name or subtask cannot contain [SESORI NOTICE], [FOR THE AGENT] or [END SESORI NOTICE]; reword it "
-            "without them.",
+        "A name, subtask, reason or unblock note cannot contain [SESORI NOTICE], [FOR THE AGENT] or "
+            "[END SESORI NOTICE]; reword it without them.",
+      WorkListRefusal.itemCompleted => "That item is completed; only an open or blocked item can be blocked.",
+      WorkListRefusal.notBlocked => "That item is not blocked.",
+      WorkListRefusal.unknownLinkedItem =>
+        "waiting_on names a work item your profile does not have. Find ids with list_work.",
+      WorkListRefusal.linkedItemCompleted =>
+        "waiting_on names a work item that is already completed, so there is nothing to wait for; go ahead.",
+      WorkListRefusal.timeNotInFuture => "waiting_on names a time that already passed.",
     };
   }
 }

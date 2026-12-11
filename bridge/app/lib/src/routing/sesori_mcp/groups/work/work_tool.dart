@@ -36,7 +36,7 @@ enum WorkTool({
   getWorkItem(
     wireName: "get_work_item",
     readOnly: true,
-    description: "Read one work item in full: its summary, details, subtasks and completion.",
+    description: "Read one work item in full: its summary, details, subtasks, and its block or completion.",
     inputSchema: {
       "type": "object",
       "properties": {"agent_id": _agentId, "item_id": _itemId},
@@ -49,7 +49,8 @@ enum WorkTool({
     readOnly: false,
     description:
         "Add an item to your work list, or to one of your agents' lists (Sesori only; the agent is told). The work "
-        "list is your own record of what you are doing and what is next; it is not the user's To-dos.",
+        "list is your own record of what you are doing and what is next; it is not the user's To-dos. When an item "
+        "has to wait, block it with block_work_item instead of writing ON HOLD, PAUSED or blocked into its name.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -106,6 +107,62 @@ enum WorkTool({
     inputSchema: {
       "type": "object",
       "properties": {"agent_id": _agentId, "item_id": _itemId},
+      "required": ["item_id"],
+      "additionalProperties": false,
+    },
+  ),
+  blockWorkItem(
+    wireName: "block_work_item",
+    readOnly: false,
+    description:
+        "Block an open or blocked work item that has to wait, with the reason and what it waits on. It unblocks "
+        "once everything in waiting_on resolved, and its owner is told how each wait ended; leave waiting_on out "
+        "when only Sesori can decide, and Sesori lifts it with unblock_work_item. Blocking a blocked item "
+        "replaces its block.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": _agentId,
+        "item_id": _itemId,
+        "reason": {"type": "string", "description": "Why it waits, up to 500 characters."},
+        "waiting_on": {
+          "type": "array",
+          "description":
+              'Each of {"kind":"work_item","agent_id":ID,"item_id":ID}, another open item (agent_id: whose list, '
+              'left out for the same list), or {"kind":"time","at":DATE_TIME}, an ISO 8601 date-time with its '
+              "UTC offset in the future, such as 2026-12-14T09:00:00+02:00. The item unblocks when all resolved.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["work_item", "time"],
+              },
+              "agent_id": {"type": "string", "description": "work_item: whose list it is on."},
+              "item_id": {"type": "string", "description": "work_item: the item."},
+              "at": {"type": "string", "description": "time: when the wait ends."},
+            },
+            "required": ["kind"],
+          },
+        },
+      },
+      "required": ["item_id", "reason"],
+      "additionalProperties": false,
+    },
+  ),
+  unblockWorkItem(
+    wireName: "unblock_work_item",
+    readOnly: false,
+    description:
+        "Lift a work item's block by hand: to end a wait early, or, for Sesori, to decide an item that waits on "
+        "it. The item is open again.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": _agentId,
+        "item_id": _itemId,
+        "note": {"type": "string", "description": "Why, up to 4,000 characters."},
+      },
       "required": ["item_id"],
       "additionalProperties": false,
     },

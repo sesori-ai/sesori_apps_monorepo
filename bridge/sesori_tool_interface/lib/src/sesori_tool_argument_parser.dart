@@ -18,7 +18,8 @@ final class const SesoriToolArgumentParser({
   /// The fields each kind of a nested argument needs, keyed by the
   /// argument's field and then its `kind`. Shared models read an unknown kind
   /// as unknown and fail on a missing field without naming it, so both are
-  /// checked before decoding.
+  /// checked before decoding. A field holding a list has each of its
+  /// arguments checked.
   required final Map<String, Map<String, List<String>>> kindFields,
 }) {
   static const String _seeSchema = "see its input schema.";
@@ -52,17 +53,30 @@ final class const SesoriToolArgumentParser({
 
   void _checkKinds({required Map<String, Object?> json}) {
     for (final MapEntry(key: field, value: kinds) in kindFields.entries) {
-      if (json[field] case final Map<String, dynamic> value) {
-        final kind = value["kind"];
-        final needed = kinds[kind];
-        if (needed == null) {
-          throw InvalidToolArguments(reason: "$field.kind must be one of ${kinds.keys.join(", ")}.");
-        }
-        for (final subfield in needed) {
-          if (value[subfield] == null) {
-            throw InvalidToolArguments(reason: "$field.$subfield is required when $field.kind is $kind.");
+      switch (json[field]) {
+        case final Map<String, dynamic> value:
+          _checkKind(field: field, value: value, kinds: kinds);
+        case final List<dynamic> values:
+          for (final value in values.whereType<Map<String, dynamic>>()) {
+            _checkKind(field: field, value: value, kinds: kinds);
           }
-        }
+      }
+    }
+  }
+
+  void _checkKind({
+    required String field,
+    required Map<String, dynamic> value,
+    required Map<String, List<String>> kinds,
+  }) {
+    final kind = value["kind"];
+    final needed = kinds[kind];
+    if (needed == null) {
+      throw InvalidToolArguments(reason: "$field.kind must be one of ${kinds.keys.join(", ")}.");
+    }
+    for (final subfield in needed) {
+      if (value[subfield] == null) {
+        throw InvalidToolArguments(reason: "$field.$subfield is required when $field.kind is $kind.");
       }
     }
   }

@@ -112,3 +112,46 @@ sealed class UpdateSubtaskArguments with _$UpdateSubtaskArguments {
 
   factory fromJson(Map<String, dynamic> json) => _$UpdateSubtaskArgumentsFromJson(json);
 }
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class BlockWorkItemArguments with _$BlockWorkItemArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "agent_id") required String? agentId,
+    @JsonKey(name: "item_id") required String itemId,
+    required String reason,
+
+    /// Null or empty when Sesori decides.
+    @JsonKey(name: "waiting_on") required List<WorkLinkArgument>? waitingOn,
+  }) = _BlockWorkItemArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$BlockWorkItemArgumentsFromJson(json);
+}
+
+/// Each kind reads only its own fields, so the empty ones a strict-schema
+/// provider fills in for the others are ignored.
+@Freezed(unionKey: "kind", fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class WorkLinkArgument with _$WorkLinkArgument {
+  @FreezedUnionValue("work_item")
+  const factory workItem({
+    @JsonKey(name: "agent_id") required String? agentId,
+    @JsonKey(name: "item_id") required String itemId,
+  }) = WorkItemLinkArgument;
+
+  /// An ISO 8601 date-time.
+  const factory time({required String at}) = TimeLinkArgument;
+
+  factory fromJson(Map<String, dynamic> json) => _$WorkLinkArgumentFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class UnblockWorkItemArguments with _$UnblockWorkItemArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "agent_id") required String? agentId,
+    @JsonKey(name: "item_id") required String itemId,
+    required String? note,
+  }) = _UnblockWorkItemArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$UnblockWorkItemArgumentsFromJson(json);
+}
