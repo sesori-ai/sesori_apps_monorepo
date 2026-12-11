@@ -5,6 +5,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/src/group/pull_request_monitor_tool_group.dart";
 import "package:sesori_tool_pr_monitor/src/listeners/pull_request_poll_listener.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
+import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_linked_work.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_watch_repository.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_config_description_builder.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_merge_service.dart";
@@ -18,6 +19,7 @@ void main() {
   late FakeHost host;
   late MemoryStore store;
   late FakeActions actions;
+  late FakeLinkedWork linkedWork;
   late FakeSnapshots snapshots;
   late PullRequestMonitorToolGroup group;
 
@@ -28,10 +30,12 @@ void main() {
       ..addSession(sessionId: "child", rootSessionId: "root");
     snapshots = FakeSnapshots();
     actions = FakeActions();
+    linkedWork = FakeLinkedWork();
     final service = PullRequestWatchService(
       snapshots: snapshots,
       actions: actions,
       watches: PullRequestWatchRepository(store: store),
+      linkedWork: linkedWork,
       host: host,
       activity: activity,
       readiness: readiness,
@@ -303,6 +307,22 @@ void main() {
     final failed = await call(tool: "mark_pr_ready", session: "root", pr: "sesori/example#42");
     expect(failed, isA<SesoriToolFailure>());
     expect(failed.text, "Cannot mark sesori/example#42 as ready: GitHub CLI (gh) failed: forbidden");
+  });
+
+  test("mark_pr_ready refuses while a linked work item is open, naming the item and its owner", () async {
+    linkedWork.linkedWork = const [
+      PullRequestLinkedWork(itemId: "work-1", itemName: "Address review", ownerId: "agent-1", ownerName: "Ada"),
+    ];
+
+    final result = await call(tool: "mark_pr_ready", session: "root", pr: "sesori/example#42");
+
+    expect(
+      result.text,
+      "Not marked ready, and not merged: sesori/example#42's merge waits for open work item “Address review” "
+      "(work-1) of Ada (agent-1), which links this PR and still has open subtasks: finish or complete it, or unblock "
+      'it to unlink the PR, then call `mark_pr_ready(pr: "sesori/example#42")`.',
+    );
+    expect(actions.calls, isEmpty);
   });
 
   test("reply_on_pr posts in a thread or on the PR, and get_pr_feedback reads the PR", () async {

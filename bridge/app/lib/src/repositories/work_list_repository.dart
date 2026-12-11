@@ -88,6 +88,12 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
     return [for (final row in rows) (sessionId: row.sessionId, item: WorkItem.fromJson(jsonDecodeMap(row.valueJson)))];
   }
 
+  /// [blockedItems] whose block links [target], resolved or not.
+  Future<List<({String sessionId, WorkItem item})>> blockedItemsLinking({required WorkLinkTarget target}) async => [
+    for (final blocked in await blockedItems())
+      if (blocked.item.links.any((link) => link.target == target)) blocked,
+  ];
+
   /// True when the item existed.
   Future<bool> delete({required String sessionId, required String itemId}) =>
       _dao.deleteSessionRecord(groupId: _itemsGroupId, sessionId: sessionId, recordKey: itemId);

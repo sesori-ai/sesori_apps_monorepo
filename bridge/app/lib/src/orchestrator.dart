@@ -267,6 +267,7 @@ import "routing/unshare_skill_handler.dart";
 import "routing/update_scheduled_task_handler.dart";
 import "routing/update_session_archive_status_handler.dart";
 import "runtime/plugin_runtime.dart";
+import "server/host/bridge_pull_request_linked_work_repository_impl.dart";
 import "server/host/bridge_sesori_tool_host_impl.dart";
 import "server/host/bridge_sesori_tool_store_impl.dart";
 import "services/agent_page_answer_notice_builder.dart";
@@ -1028,10 +1029,12 @@ class Orchestrator({
     const pullRequestReadiness = PullRequestReadinessCalculator(activity: pullRequestActivity);
     final pullRequestActions = PullRequestActionRepository(api: ghCliApi);
     const pullRequestReports = PullRequestReportBuilder(activity: pullRequestActivity, readiness: pullRequestReadiness);
+    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final pullRequestWatchService = PullRequestWatchService(
       snapshots: PullRequestSnapshotRepository(api: ghCliApi),
       actions: pullRequestActions,
       watches: pullRequestWatches,
+      linkedWork: BridgePullRequestLinkedWorkRepositoryImpl(work: workListRepository, agents: _sesoriAgents),
       host: pullRequestMonitorHost,
       activity: pullRequestActivity,
       readiness: pullRequestReadiness,
@@ -1041,7 +1044,6 @@ class Orchestrator({
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
       clock: clock,
     );
-    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final workListService = WorkListService(
       agents: _sesoriAgents,
       work: workListRepository,

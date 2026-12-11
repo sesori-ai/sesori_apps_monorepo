@@ -2140,6 +2140,12 @@ class _FakeRunService() implements ScheduledTaskRunService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// No work item links any PR.
+class _NoLinkedWork() implements PullRequestLinkedWorkRepository {
+  @override
+  Future<List<PullRequestLinkedWork>> openWorkLinking({required PullRequestTarget target}) async => const [];
+}
+
 /// The PR monitor as the Orchestrator builds it, over a gh that is never run.
 PullRequestMonitorToolGroup _pullRequestMonitorGroup({required SesoriToolHost host}) {
   final api = GhCliApi(commandExecutor: FakeCommandExecutor(results: {}));
@@ -2151,6 +2157,7 @@ PullRequestMonitorToolGroup _pullRequestMonitorGroup({required SesoriToolHost ho
     snapshots: PullRequestSnapshotRepository(api: api),
     actions: actions,
     watches: PullRequestWatchRepository(store: host.store),
+    linkedWork: _NoLinkedWork(),
     host: host,
     activity: activity,
     readiness: readiness,

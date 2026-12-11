@@ -25,7 +25,9 @@ class PullRequestMergeService({
   /// What one poll means for readiness: withdraw a ready label the new state
   /// invalidates, retry a failed change, and ask for a report when the PR
   /// became ready-eligible or lost its label from outside. [activity] is
-  /// whether the poll found reportable activity.
+  /// whether the poll found reportable activity. [heldByWork], an open work
+  /// item linked to the PR, drops a pending ready-label retry, so it neither
+  /// labels nor merges; the next report or idle reminder names the item.
   Future<PullRequestMergeStep> applyPoll({
     required PullRequestTarget target,
     required PullRequestSnapshot previous,
@@ -33,6 +35,7 @@ class PullRequestMergeService({
     required PullRequestMergeable? lastDefiniteMergeable,
     required bool activity,
     required bool autoMerge,
+    required bool heldByWork,
     required PullRequestMergeState state,
   }) async {
     var current = _bindHold(
@@ -74,7 +77,8 @@ class PullRequestMergeService({
           need: PullRequestReportNeed.now,
         );
       }
-      if (!retry.ready || _readiness.assess(snapshot: next).eligible) {
+      // Linked work drops a ready retry like an ineligible PR's.
+      if (!retry.ready || (!heldByWork && _readiness.assess(snapshot: next).eligible)) {
         final changed = await _change(
           target: target,
           snapshot: next,
@@ -166,12 +170,16 @@ class PullRequestMergeService({
 
   /// Right before a report: labels an eligible PR ready, and with
   /// [autoMerge] makes the one merge attempt whose result the report shows.
+  /// [heldByWork], an open work item linked to the PR, holds both; the
+  /// report names the item.
   Future<PullRequestMergeStep> prepareReport({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
     required bool autoMerge,
+    required bool heldByWork,
     required PullRequestMergeState state,
   }) async {
+    if (heldByWork) return _step(snapshot: snapshot, state: state);
     // A report after new activity, such as an approval or finished checks,
     // is the one moment a failed merge is tried again. A pending label
     // change, such as a failed withdrawal, holds it back: that label no

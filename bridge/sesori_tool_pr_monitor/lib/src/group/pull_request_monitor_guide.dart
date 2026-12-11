@@ -126,6 +126,11 @@ current head, whose commit message is only the PR title. Never run your own merg
 `unmark_pr_ready` removes the label now and holds automatic readiness off, across bridge restarts, until a new commit
 is pushed or you call `mark_pr_ready`.
 
+An open work item that links the PR (a `pull_request` link in its block) and still has open subtasks holds the merge
+and the label, for any member's list: `mark_pr_ready` refuses and names the item and its owner, and reports show it
+under "Automatic readiness blocked by:". An item with no open subtasks only waits for the PR and holds nothing.
+Finish or complete the item, or unblock it to unlink the PR, then call `mark_pr_ready` again.
+
 ## 6. Don't acknowledge an acknowledgement
 
 A bot may post a non-actionable comment after a fix, such as an acknowledgement, a clean review ("0 issues found")
