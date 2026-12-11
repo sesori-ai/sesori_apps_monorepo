@@ -330,6 +330,58 @@ void main() {
     expect(stalls(), hasLength(2));
   });
 
+  test("a wake that fails to send gives its turn back to the daily cap", () async {
+    final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
+    await addWork(agent: seo);
+    await useSettings(dailyCheckInCap: 1);
+    notices.failing.add(seo.sessionId);
+
+    await passesFrom(0, to: 10);
+    expect(notices.started, ["seo"]);
+    expect(woken(), isEmpty);
+
+    final billing = await addMember(sessionId: "billing", role: SesoriAgentRole.agent);
+    await addWork(agent: billing);
+    await passesFrom(11, to: 21);
+    expect(woken(), ["billing"]);
+  });
+
+  test("an agent has at most one wake waiting to be sent", () async {
+    final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
+    await addWork(agent: seo);
+    final ready = Completer<void>();
+    notices.beforeBuild = (sessionId) => ready.future;
+
+    await passesFrom(0, to: 60);
+    expect(notices.started, ["seo"]);
+
+    ready.complete();
+    await passAt(61);
+    expect(woken(), ["seo"]);
+    await passesFrom(62, to: 72);
+    expect(woken(), ["seo", "seo"]);
+  });
+
+  test("a stall notice that fails to reach Sesori is tried again one grace later", () async {
+    final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
+    await addWork(agent: seo);
+    notices.failing.add(sesori.sessionId);
+
+    await passesFrom(0, to: 32);
+    expect(woken(), ["seo", "seo"]);
+    expect(notices.started.where((sessionId) => sessionId == "sesori"), hasLength(1));
+    expect(stalls(), isEmpty);
+
+    notices.failing.clear();
+    await passesFrom(33, to: 41);
+    expect(stalls(), isEmpty);
+    await passAt(42);
+    expect(stalls(), hasLength(1));
+    await passesFrom(43, to: 80);
+    expect(stalls(), hasLength(1));
+    expect(woken(), hasLength(2));
+  });
+
   test("one wake with progress after it keeps the agent going", () async {
     final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
     final item = await addWork(agent: seo);
@@ -368,6 +420,12 @@ class _Notices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> sent = [];
   Future<void> Function(String sessionId)? beforeBuild;
 
+  /// The sessions whose sends fail after their notice was built.
+  final Set<String> failing = {};
+
+  /// Every delivery started, by session id.
+  final List<String> started = [];
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -375,9 +433,11 @@ class _Notices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
   }) async {
+    started.add(sessionId);
     await beforeBuild?.call(sessionId);
     final notice = await build();
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
+    if (failing.contains(sessionId)) return SessionNoticeOutcome.dropped;
     sent.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
   }

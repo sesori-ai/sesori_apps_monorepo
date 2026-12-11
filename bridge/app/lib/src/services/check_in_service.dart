@@ -93,6 +93,12 @@ class CheckInService({
   /// no-progress stop pace each agent.
   bool allowAutoWake() => _take(now: _clock.now(), settings: _settings.currentSettings.checkIns);
 
+  /// Gives back the turn an allowed work-loop wake counted, when its notice
+  /// was not sent after all.
+  void returnAutoWake() {
+    if (_countToday > 0) _countToday--;
+  }
+
   /// Replaces the check-in settings of the whole computer; they apply from
   /// the next pass. Returns the committed settings, or null when [settings]
   /// fall outside the bounds and nothing changed.

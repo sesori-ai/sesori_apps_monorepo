@@ -45,8 +45,13 @@ class AgentWorkLoopService({
   /// Each agent's wakes in a row and the list they left, by agent id.
   final Map<String, ({_ListFingerprint fingerprint, int count})> _wakes = {};
 
-  /// The agents whose orchestrator was told they made no progress.
+  /// The agents whose orchestrator was told, or is being told, they made no
+  /// progress.
   final Set<String> _noProgressTold = {};
+
+  /// The agents with a wake still waiting to be sent: a session that is idle
+  /// but not ready for a prompt holds it, and the loop adds no second one.
+  final Set<String> _pending = {};
 
   /// Wakes, after their turn, the idle agents of every profile that is not
   /// archived whose grace has passed. Never awaits a delivery.
@@ -64,6 +69,7 @@ class AgentWorkLoopService({
   }
 
   Future<void> _check({required SesoriAgent agent, required SesoriAgent? orchestrator, required DateTime now}) async {
+    if (_pending.contains(agent.id)) return;
     if (agent.pause != null ||
         await _interruptions.hasRunningTurn(sessionId: agent.sessionId) ||
         await _waitsOnModelLimit(sessionId: agent.sessionId, now: now)) {
@@ -99,6 +105,7 @@ class AgentWorkLoopService({
     }
     // The next try comes one grace later, whether or not this one is sent.
     _idleSince.remove(agent.id);
+    _pending.add(agent.id);
     unawaited(_wake(agent: agent, fingerprint: fingerprint));
   }
 
@@ -118,20 +125,26 @@ class AgentWorkLoopService({
       };
 
   Future<void> _wake({required SesoriAgent agent, required _ListFingerprint fingerprint}) async {
+    var counted = false;
     final outcome = await _notices.deliver(
       sessionId: agent.sessionId,
       timing: SessionNoticeTiming.afterTurn,
       // Decided again on the agent's lane: it may have paused or emptied its
-      // list meanwhile, and only a wake that is sent counts toward the cap.
+      // list meanwhile.
       build: () async {
         final current = await _agents.agentById(agentId: agent.id);
         if (current == null || current.pause != null) return null;
         final open = _openRefs(items: await _work.itemsOf(sessionId: current.sessionId));
-        if (open.isEmpty || !_checkIns.allowAutoWake()) return null;
-        return _continueNotice(agent: current, items: open);
+        if (open.isEmpty) return null;
+        counted = _checkIns.allowAutoWake();
+        return counted ? _continueNotice(agent: current, items: open) : null;
       },
       onSent: null,
     );
+    _pending.remove(agent.id);
+    // Only a wake that is sent uses the cap: one the harness refused gives
+    // its turn back.
+    if (counted && outcome != SessionNoticeOutcome.sent) _checkIns.returnAutoWake();
     if (outcome == SessionNoticeOutcome.sent) {
       final count = switch (_wakes[agent.id]) {
         final wakes? when wakes.fingerprint == fingerprint => wakes.count + 1,
@@ -162,6 +175,12 @@ class AgentWorkLoopService({
       ),
       onSent: null,
     );
+    // A notice that did not reach the orchestrator is tried again one grace
+    // later while the agent stays stalled.
+    if (outcome != SessionNoticeOutcome.sent) {
+      _noProgressTold.remove(agent.id);
+      _idleSince[agent.id] = _clock.now();
+    }
     Log.i("No-progress notice for agent ${agent.id}: ${outcome.name}");
   }
 
