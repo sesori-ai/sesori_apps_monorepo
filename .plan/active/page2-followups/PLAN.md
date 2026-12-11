@@ -83,8 +83,9 @@ Split into two PRs, because the bridge part changes the database and the wire.
 ### 3a: bridge, wire and `pause_agent`
 
 - The pause record gains who paused: `paused_by` (`user`, `sesori`, `self`) on `sesori_agents`, schema v46. Rows paused
-  before it can only have paused themselves, so the migration backfills `self`, and the check constraint ties
-  `paused_by` to `paused_at` like the reason.
+  before it can only have paused themselves, so the migration backfills `self`. A one-sided check keeps `paused_by`
+  null on a running agent (SQLite tests ADD COLUMN checks against existing rows), and the code always sets it with
+  the pause.
 - Wire: `SesoriAgentPauseSummary.pausedBy` (`SesoriAgentPausedBy`, with `unknown` for newer values). Older bridges
   omit it and only knew `pause_self`, so it defaults to `self` with a COMPATIBILITY marker. Older apps ignore it.
 - `pause_agent` (Sesori only; `agent_id`, `reason`): pauses the agent with `paused_by = sesori` and stops its running

@@ -107,11 +107,14 @@ void main() {
     expect(await agents.agentForSession(sessionId: "s3"), isNull);
 
     await db.customStatement(
-      "UPDATE sesori_agents SET paused_at = ?, pause_reason = ? WHERE id = ?",
-      [now.millisecondsSinceEpoch, "Waiting on CI", added.id],
+      "UPDATE sesori_agents SET paused_at = ?, pause_reason = ?, paused_by = ? WHERE id = ?",
+      [now.millisecondsSinceEpoch, "Waiting on CI", "sesori", added.id],
     );
     final paused = await agents.agentForSession(sessionId: "s2");
-    expect((paused?.pause?.pausedAt, paused?.pause?.reason), (stored, "Waiting on CI"));
+    expect(
+      (paused?.pause?.pausedAt, paused?.pause?.reason, paused?.pause?.pausedBy),
+      (stored, "Waiting on CI", SesoriAgentPauser.sesori),
+    );
   });
 
   test("a profile has at most one orchestrator, and each session at most one member", () async {

@@ -38,7 +38,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`). |
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
-| `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`. |
+| `pause_agent` | Orchestrator: pauses one of its profile's agents by `agent_id` with a `reason` and stops its running turn; a paused agent keeps its first pause. |
+| `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`, unless the user paused it. |
 | `retire_agent` | Orchestrator: retires one of its profile's agents for good by `agent_id`; its duties come back to Sesori and the reply lists them and its open work. |
 | `merge_agent` | Orchestrator: merges `agent_id` into `into_agent_id` (both its profile's agents) in the background: a handoff, then the first's open work and duties go to the second and the first is retired. |
 | `list_profiles` | Orchestrator: every profile on this computer, archived ones included, oldest first: name, id, its own and archived marked. |
@@ -170,8 +171,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   /skills/:id/unshare?profile=<id>` is the share card's Undo: a shared skill goes back to the agents it lists, or to
   the orchestrator when it lists none; an unshared one stays unchanged and answers 409, so a second Undo says it was already undone; 404 for an unknown skill.
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
-  `resume_agent` refuses an agent that is not paused. `GET /agents?profile=<id>` lists one profile's agents with their
-  pause (time in UTC milliseconds) and `retiredAt` (UTC milliseconds, null while on the roster), and answers 400
+  `resume_agent` refuses an agent that is not paused, and one the user paused. `pause_agent` stores `sesori` as the
+  pauser and stops the running turn with its sub-agents; `POST /agents/:id/pause` and `/resume` are the app's Pause
+  and Resume (`user`, reason "Paused from the app"), idempotent, 404 for an unknown or retired agent, answering the
+  agent. `get_brief` and `list_agents` name who paused. `GET /agents?profile=<id>` lists one profile's agents with
+  their pause (time in UTC milliseconds, `pausedBy`; older bridges omit it and the app reads `self`) and `retiredAt` (UTC milliseconds, null while on the roster), and answers 400
   without a profile.
 - `retire_agent` keeps the agent's roster row and session and stamps `retired_at`; only an agent row can carry it. At
   once: the marker and the duties' hand-back to the orchestrator (owner null) commit in one transaction, a running turn
@@ -299,8 +303,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   ending "Added to your work list: “<name>” (id: …)". A refused text or item stores neither. The result adds "Added
   “<name>” (id: …) to <agent>'s work list."; the app's line previews only Sesori's text. Nested argument errors name
   their place (`work_item.<field>`).
-- A paused agent holds the orchestrator's messages: `message_agent` says the message waits, and `resume_agent` delivers
-  everything waiting. Messages to the orchestrator wait while its profile has none; the startup pass runs after orchestrator recovery
+- A paused agent takes no new messages: `message_agent` is refused and names who paused it (the user: only they can
+  resume it; Sesori or the agent itself: resume it first). Notices queued before the pause still go out on resume. Messages to the orchestrator wait while its profile has none; the startup pass runs after orchestrator recovery
   (below), so a recovered orchestrator gets them.
 - Delivery is at least once: a message is marked sent only after its notice is sent, so a dropped delivery is picked
   up by the next one and by the bridge's startup pass, which delivers every unsent message. A crash between the send

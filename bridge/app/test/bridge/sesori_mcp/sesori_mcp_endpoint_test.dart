@@ -480,6 +480,7 @@ void main() {
           "list_harnesses",
           "create_agent",
           "list_agents",
+          "pause_agent",
           "resume_agent",
           "retire_agent",
           "merge_agent",

@@ -54,6 +54,7 @@ const Set<String> sesoriToolNames = {
   "message_agent",
   "message_sesori",
   "move_agent",
+  "pause_agent",
   "pause_self",
   "pause_task",
   "pr_watch_status",
