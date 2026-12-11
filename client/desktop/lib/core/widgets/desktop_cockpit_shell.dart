@@ -134,8 +134,9 @@ class const DesktopCockpitShell({
       final provider = pageCommandSource.providedBy;
       // A page that left while the palette was open (a bridge disconnect
       // swaps the chat out) must not run its commands on a disposed view.
+      bool isCurrent() => identical(pageCommandSource.providedBy, provider);
       void runIfCurrent(VoidCallback run) {
-        if (identical(pageCommandSource.providedBy, provider)) run();
+        if (isCurrent()) run();
       }
 
       final pageCommands = [
@@ -148,7 +149,8 @@ class const DesktopCockpitShell({
             icon: command.icon,
             shortcut: command.shortcut,
             run: () {
-              if (onSesoriHome) return runIfCurrent(command.run);
+              if (!isCurrent()) return;
+              if (onSesoriHome) return command.run();
               onOpenSesori();
               // Once the pages over the home have left, so what it opens over
               // the chat does not leave with them.

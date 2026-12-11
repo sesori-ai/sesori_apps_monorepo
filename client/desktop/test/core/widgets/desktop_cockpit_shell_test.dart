@@ -1271,42 +1271,54 @@ void main() {
     expect(events, ["SEO"]);
   }, variant: TargetPlatformVariant.desktop());
 
-  testWidgets("a page command picked after its page left does nothing", (tester) async {
-    final events = <String>[];
-    final owner = Object();
-    pageCommands.provide(
-      by: owner,
-      commands: () => [
-        DesktopCommand(
-          section: DesktopCommandSection.panel,
-          label: "Questions",
-          icon: TablerRegular.point,
-          shortcut: null,
-          run: () => events.add("Questions"),
-        ),
-      ],
-    );
-    await tester.pumpWidget(
-      PregoInteractionScope(
-        mode: PregoInteractionMode.pointer,
-        child: app(
-          state: running,
-          child: shell(onOpenSesori: () => events.add("home"), child: const SizedBox.expand()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await _pressShortcut(tester: tester, key: LogicalKeyboardKey.keyK);
-    await tester.enterText(find.byType(TextField), "questions");
-    await tester.pumpAndSettle();
+  for (final onSesoriHome in [true, false]) {
+    testWidgets(
+      "a page command picked after its page left does nothing${onSesoriHome ? "" : ", not even leave the page"}",
+      (
+        tester,
+      ) async {
+        final events = <String>[];
+        final owner = Object();
+        pageCommands.provide(
+          by: owner,
+          commands: () => [
+            DesktopCommand(
+              section: DesktopCommandSection.panel,
+              label: "Questions",
+              icon: TablerRegular.point,
+              shortcut: null,
+              run: () => events.add("Questions"),
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          PregoInteractionScope(
+            mode: PregoInteractionMode.pointer,
+            child: app(
+              state: running,
+              child: shell(
+                onSesoriHome: onSesoriHome,
+                onOpenSesori: () => events.add("home"),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _pressShortcut(tester: tester, key: LogicalKeyboardKey.keyK);
+        await tester.enterText(find.byType(TextField), "questions");
+        await tester.pumpAndSettle();
 
-    // The chat leaves while the palette is open, as on a bridge disconnect.
-    pageCommands.release(by: owner);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(events, isEmpty);
-    expect(tester.takeException(), isNull);
-  }, variant: TargetPlatformVariant.desktop());
+        // The chat leaves while the palette is open, as on a bridge disconnect.
+        pageCommands.release(by: owner);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(events, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.desktop(),
+    );
+  }
 }
 
 /// Presses [key] with the platform's command modifier: Cmd on macOS, else Ctrl.
