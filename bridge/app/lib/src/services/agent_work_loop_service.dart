@@ -1,0 +1,193 @@
+import "dart:async";
+
+import "package:clock/clock.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart" show SesoriNotice, SesoriWorkItemRef;
+
+import "../repositories/models/sesori_agent.dart";
+import "../repositories/models/session_continuation_record.dart";
+import "../repositories/models/session_notice.dart";
+import "../repositories/models/work_item.dart";
+import "../repositories/sesori_agent_repository.dart";
+import "../repositories/sesori_profile_repository.dart";
+import "../repositories/session_continuation_repository.dart";
+import "../repositories/session_interruption_repository.dart";
+import "../repositories/work_list_repository.dart";
+import "check_in_service.dart";
+import "session_notice_service.dart";
+
+/// Keeps Sesori's agents working through their lists: an agent that sits
+/// idle for [idleGrace] with open, unblocked items is woken, after its turn,
+/// to continue them. It is not woken while it is paused, has a turn
+/// running, or waits out a model's usage limit, and each wake needs
+/// [CheckInService.allowAutoWake]. When [wakesWithoutProgress] wakes in a
+/// row left its list unchanged, it is not woken again until the list
+/// changes, and its orchestrator is told once.
+///
+/// All of it is kept in memory: a restart starts every agent's grace and
+/// count over, which costs at most a few extra wakes.
+class AgentWorkLoopService({
+  required final SesoriProfileRepository _profiles,
+  required final SesoriAgentRepository _agents,
+  required final WorkListRepository _work,
+  required final SessionInterruptionRepository _interruptions,
+  required final SessionContinuationRepository _continuations,
+  required final CheckInService _checkIns,
+  required final SessionNoticeService _notices,
+  required final Clock _clock,
+}) {
+  static const Duration idleGrace = Duration(minutes: 10);
+  static const int wakesWithoutProgress = 2;
+
+  /// Since when each agent has been seen idle with open items, by agent id.
+  final Map<String, DateTime> _idleSince = {};
+
+  /// Each agent's wakes in a row and the list they left, by agent id.
+  final Map<String, ({_ListFingerprint fingerprint, int count})> _wakes = {};
+
+  /// The agents whose orchestrator was told they made no progress.
+  final Set<String> _noProgressTold = {};
+
+  /// Wakes, after their turn, the idle agents of every profile that is not
+  /// archived whose grace has passed. Never awaits a delivery.
+  Future<void> runDue() async {
+    final now = _clock.now();
+    for (final profile in await _profiles.listProfiles()) {
+      if (profile.archivedAt != null) continue;
+      final members = await _agents.membersOfProfile(profileId: profile.id);
+      final orchestrator = members.where((member) => member.role == SesoriAgentRole.orchestrator).firstOrNull;
+      for (final agent in members) {
+        if (agent.role != SesoriAgentRole.agent) continue;
+        await _check(agent: agent, orchestrator: orchestrator, now: now);
+      }
+    }
+  }
+
+  Future<void> _check({required SesoriAgent agent, required SesoriAgent? orchestrator, required DateTime now}) async {
+    if (agent.pause != null ||
+        await _interruptions.hasRunningTurn(sessionId: agent.sessionId) ||
+        await _waitsOnModelLimit(sessionId: agent.sessionId, now: now)) {
+      _idleSince.remove(agent.id);
+      return;
+    }
+    final items = await _work.itemsOf(sessionId: agent.sessionId);
+    final open = _openRefs(items: items);
+    if (open.isEmpty) {
+      _idleSince.remove(agent.id);
+      _wakes.remove(agent.id);
+      _noProgressTold.remove(agent.id);
+      return;
+    }
+    final _ListFingerprint fingerprint = (
+      itemCount: items.length,
+      newestUpdate: items.map((item) => item.updatedAt).reduce((a, b) => a.isAfter(b) ? a : b),
+    );
+    // The list moved since the last wake: the agent made progress, and it
+    // is idle from now.
+    if (_wakes[agent.id] case final wakes? when wakes.fingerprint != fingerprint) {
+      _wakes.remove(agent.id);
+      _noProgressTold.remove(agent.id);
+      _idleSince.remove(agent.id);
+    }
+    final idleSince = _idleSince.putIfAbsent(agent.id, () => now);
+    if (now.difference(idleSince) < idleGrace) return;
+    if ((_wakes[agent.id]?.count ?? 0) >= wakesWithoutProgress) {
+      if (orchestrator != null && _noProgressTold.add(agent.id)) {
+        unawaited(_tellStalled(agent: agent, orchestrator: orchestrator, items: open));
+      }
+      return;
+    }
+    // The next try comes one grace later, whether or not this one is sent.
+    _idleSince.remove(agent.id);
+    unawaited(_wake(agent: agent, fingerprint: fingerprint));
+  }
+
+  /// Whether the session waits for a model's usage limit to reset: until a
+  /// known reset, until the next recheck of a paused continuation, or, with
+  /// no known reset, until something else moves the session on.
+  Future<bool> _waitsOnModelLimit({required String sessionId, required DateTime now}) async =>
+      switch ((await _continuations.read(sessionId: sessionId)).outcome) {
+        SessionContinuationResetKnown(:final resetAt) => now.isBefore(resetAt),
+        SessionContinuationPaused(:final recheckAt) => now.isBefore(recheckAt),
+        SessionContinuationResetUnknown() => true,
+        SessionContinuationNone() ||
+        SessionContinuationConsumed() ||
+        SessionContinuationSubmitted() ||
+        SessionContinuationCancelled() ||
+        SessionContinuationSubmissionFailed() => false,
+      };
+
+  Future<void> _wake({required SesoriAgent agent, required _ListFingerprint fingerprint}) async {
+    final outcome = await _notices.deliver(
+      sessionId: agent.sessionId,
+      timing: SessionNoticeTiming.afterTurn,
+      // Decided again on the agent's lane: it may have paused or emptied its
+      // list meanwhile, and only a wake that is sent counts toward the cap.
+      build: () async {
+        final current = await _agents.agentById(agentId: agent.id);
+        if (current == null || current.pause != null) return null;
+        final open = _openRefs(items: await _work.itemsOf(sessionId: current.sessionId));
+        if (open.isEmpty || !_checkIns.allowAutoWake()) return null;
+        return _continueNotice(agent: current, items: open);
+      },
+      onSent: null,
+    );
+    if (outcome == SessionNoticeOutcome.sent) {
+      final count = switch (_wakes[agent.id]) {
+        final wakes? when wakes.fingerprint == fingerprint => wakes.count + 1,
+        _ => 1,
+      };
+      _wakes[agent.id] = (fingerprint: fingerprint, count: count);
+    }
+    Log.i("Work-loop wake of agent ${agent.id}: ${outcome.name}");
+  }
+
+  Future<void> _tellStalled({
+    required SesoriAgent agent,
+    required SesoriAgent orchestrator,
+    required List<SesoriWorkItemRef> items,
+  }) async {
+    final outcome = await _notices.deliver(
+      sessionId: orchestrator.sessionId,
+      timing: SessionNoticeTiming.afterTurn,
+      build: () => SessionNotice(
+        summary: "${agent.name} made no progress on its open work",
+        guidance:
+            "Sesori woke ${agent.name} (agent_id: ${agent.id}) $wakesWithoutProgress times for these open, unblocked "
+            "items on its work list, and its list did not change: ${_itemList(items: items)}. It is not woken again "
+            "until its list changes. Find out what holds it up and act: message it, block an item on what it waits "
+            "for, or move the work.",
+        reference: null,
+        detail: SesoriNotice.agentStalled(agentId: agent.id, agentName: agent.name, items: items),
+      ),
+      onSent: null,
+    );
+    Log.i("No-progress notice for agent ${agent.id}: ${outcome.name}");
+  }
+
+  static List<SesoriWorkItemRef> _openRefs({required List<WorkItem> items}) => [
+    for (final item in items)
+      if (item.isActionable) SesoriWorkItemRef(id: item.id, name: item.name),
+  ];
+
+  static SessionNotice _continueNotice({required SesoriAgent agent, required List<SesoriWorkItemRef> items}) =>
+      SessionNotice(
+        summary: [
+          "Sesori woke ${agent.name} to continue its open work:",
+          for (final item in items) "- ${item.name}",
+        ].join("\n"),
+        guidance:
+            "These items on your work list are open and not blocked: ${_itemList(items: items)}. Continue with "
+            "them. Block one that can't move (block_work_item, saying what it waits on), and complete one that is "
+            "done.",
+        reference: null,
+        detail: SesoriNotice.continueWork(agentId: agent.id, agentName: agent.name, items: items),
+      );
+
+  static String _itemList({required List<SesoriWorkItemRef> items}) =>
+      items.map((item) => "“${item.name}” (id: ${item.id})").join(", ");
+}
+
+/// What the loop compares to see whether an agent's list moved: any added,
+/// deleted or edited item changes it.
+typedef _ListFingerprint = ({int itemCount, DateTime newestUpdate});

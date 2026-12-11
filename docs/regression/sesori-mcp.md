@@ -403,12 +403,27 @@ active Hermes profile has no MCP servers of its own, because a session given one
   agents and their lists, and the waiting pages and To-dos; compare each project with its `success-<project>` skill,
   name the biggest gap, and propose the agent or duty that closes it on a question page or hand the work to an
   existing agent, proposing a success skill where none exists; act, and report briefly, naming the next check-in time
-  moved past quiet hours. Agents get no timer check-ins.
+  moved past quiet hours. Agents get no timer check-ins; the work loop below wakes them instead.
 - An agent's own wake-up waits while the agent is paused, during quiet hours, less than a cadence after its last
   allowed wake-up, or when the cap is used; it stays due, runs no command, and fires once allowed. An allowed one
-  counts when it comes due, before its command runs or it waits on a turn. Timer check-ins and agent wake-ups
-  share one cap for the whole computer, counted per local day. Orchestrator wake-ups, duties, scripts, messages and
-  answers neither wait nor count. A check-in that waited into quiet hours or past the cap is not sent.
+  counts when it comes due, before its command runs or it waits on a turn. Timer check-ins, agent wake-ups and
+  work-loop wakes share one cap for the whole computer, counted per local day. Orchestrator wake-ups, duties,
+  scripts, messages and answers neither wait nor count. A check-in that waited into quiet hours or past the cap is
+  not sent.
+- **Work loop.** The same 30-second pass, after it resolves due time links, wakes each agent (not the orchestrator)
+  of a profile that is not archived once it has been idle for 10 minutes with open, unblocked items. Idle means not
+  paused, no running turn (a row a previous bridge run left counts as running until it is resolved), and not waiting
+  out a model limit: a known reset still ahead, a paused continuation before its recheck, or a limit with no known
+  reset. The wake is an after-turn notice (`continueWork`, summary "Sesori woke <agent> to continue its open work:"
+  plus one line per item) whose guidance lists the open items with ids and asks it to continue, block what can't
+  move with `block_work_item`, and complete what is done. Blocked and completed items never wake anyone. Each wake
+  needs quiet hours to be over and room in the shared cap, checked right before the send, and counts there; there is
+  no per-agent cadence, so the next try comes one grace later. An agent paused, or left without open items, while
+  the wake waited gets nothing and uses no cap. After 2 wakes in a row that left its list unchanged (same item count
+  and newest update), it is not woken again, and once the grace passes again its orchestrator gets one after-turn
+  `agentStalled` notice ("<agent> made no progress on its open work") naming the items with ids. Any change to its
+  list resets this and restarts its grace. The loop keeps its state in memory, so a bridge restart starts every
+  grace and count over. Apps show both notices as the plain notice line with their summary.
 - The phone's Settings shows a "Sesori · <profile>" section, under Account, while a profile is open. "Sesori's AI"
   names the harness from the profile summary's `pluginId`, read-only. Check-ins edits the global `checkIns` setting:
   "Every" steps through 15 min to 24 hours, "Only between" switches the quiet hours on (the defaults) or off, "From" and "Until"

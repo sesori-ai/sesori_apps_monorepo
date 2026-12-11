@@ -74,6 +74,39 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips the continueWork and agentStalled notices", () {
+      for (final (kind, notice) in const [
+        (
+          "continueWork",
+          SesoriNotice.continueWork(
+            agentId: "agent-1",
+            agentName: "SEO",
+            items: [SesoriWorkItemRef(id: "work-a", name: "Audit pricing")],
+          ),
+        ),
+        (
+          "agentStalled",
+          SesoriNotice.agentStalled(
+            agentId: "agent-1",
+            agentName: "SEO",
+            items: [SesoriWorkItemRef(id: "work-a", name: "Audit pricing")],
+          ),
+        ),
+      ]) {
+        final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+        expect(json, {
+          "kind": kind,
+          "agentId": "agent-1",
+          "agentName": "SEO",
+          "items": [
+            {"id": "work-a", "name": "Audit pricing"},
+          ],
+        });
+        expect(SesoriNotice.fromJson(json), notice);
+      }
+    });
+
     test("round-trips a checkIn notice", () {
       const notice = SesoriNotice.checkIn();
       final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;

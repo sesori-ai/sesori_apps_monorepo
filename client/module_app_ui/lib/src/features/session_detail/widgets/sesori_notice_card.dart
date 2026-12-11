@@ -261,6 +261,8 @@ Widget? sesoriNoticeRow({
     ),
     SesoriNoticeAgentMessage() ||
     SesoriNoticeWorkChanged() ||
+    SesoriNoticeContinueWork() ||
+    SesoriNoticeAgentStalled() ||
     SesoriNoticeQuestionGuidance() ||
     SesoriNoticeBridgeRestarted() ||
     SesoriNoticeUnknown() => null,

@@ -12,9 +12,10 @@ import "../repositories/sesori_profile_repository.dart";
 import "session_notice_service.dart";
 
 /// Sesori's proactive turns: the check-ins each orchestrator gets by itself,
-/// and the wake-ups its agents set. Both stay outside the quiet hours and
-/// share one daily cap for the whole computer, across every profile; an
-/// orchestrator checks in, and an agent wakes, at most once per cadence. A
+/// the wake-ups its agents set, and the work loop's wakes of idle agents.
+/// All stay outside the quiet hours and share one daily cap for the whole
+/// computer, across every profile; an orchestrator checks in, and an agent
+/// wakes for its own wake-up, at most once per cadence. A
 /// profile has at most one check-in waiting for its orchestrator's turn to
 /// end. Duties, scripts, messages and answers are not proactive and never
 /// count.
@@ -85,6 +86,12 @@ class CheckInService({
     _lastWakeUpAt[sessionId] = now;
     return true;
   }
+
+  /// Whether the work loop may wake an idle agent now. An allowed wake
+  /// counts toward the daily cap at once; quiet hours and a used-up cap hold
+  /// it. There is no per-agent cadence: the loop's idle grace and its
+  /// no-progress stop pace each agent.
+  bool allowAutoWake() => _take(now: _clock.now(), settings: _settings.currentSettings.checkIns);
 
   /// Replaces the check-in settings of the whole computer; they apply from
   /// the next pass. Returns the committed settings, or null when [settings]

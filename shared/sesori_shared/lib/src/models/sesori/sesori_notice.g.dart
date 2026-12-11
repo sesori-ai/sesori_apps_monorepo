@@ -207,6 +207,50 @@ Map<String, dynamic> _$SesoriNoticeBridgeRestartedToJson(
   SesoriNoticeBridgeRestarted instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
+SesoriNoticeContinueWork _$SesoriNoticeContinueWorkFromJson(Map json) =>
+    SesoriNoticeContinueWork(
+      agentId: json['agentId'] as String,
+      agentName: json['agentName'] as String,
+      items: (json['items'] as List<dynamic>)
+          .map(
+            (e) =>
+                SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeContinueWorkToJson(
+  SesoriNoticeContinueWork instance,
+) => <String, dynamic>{
+  'agentId': instance.agentId,
+  'agentName': instance.agentName,
+  'items': instance.items.map((e) => e.toJson()).toList(),
+  'kind': instance.$type,
+};
+
+SesoriNoticeAgentStalled _$SesoriNoticeAgentStalledFromJson(Map json) =>
+    SesoriNoticeAgentStalled(
+      agentId: json['agentId'] as String,
+      agentName: json['agentName'] as String,
+      items: (json['items'] as List<dynamic>)
+          .map(
+            (e) =>
+                SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeAgentStalledToJson(
+  SesoriNoticeAgentStalled instance,
+) => <String, dynamic>{
+  'agentId': instance.agentId,
+  'agentName': instance.agentName,
+  'items': instance.items.map((e) => e.toJson()).toList(),
+  'kind': instance.$type,
+};
+
 SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
     SesoriNoticeUnknown($type: json['kind'] as String?);
 
