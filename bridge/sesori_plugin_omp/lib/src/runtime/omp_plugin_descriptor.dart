@@ -353,7 +353,7 @@ final class const OmpPluginDescriptor({
       clock: host.clock,
       sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
       userMcp: OmpUserMcpApi(
-        homeDirectory: resolveUserHomeDirectory(environment: host.environment),
+        homeDirectory: OmpUserMcpApi.defaultProfileHome(environment: host.environment),
         stateDirectory: host.stateDirectory,
       ),
     );

@@ -92,6 +92,14 @@ void main() {
       expect(await api.overlayArguments(), isEmpty);
     });
 
+    test("reads no home when the environment selects another omp profile or config dir", () {
+      const home = {"HOME": "/home/u", "USERPROFILE": "/home/u"};
+      expect(OmpUserMcpApi.defaultProfileHome(environment: {...home, "OMP_PROFILE": ""}), "/home/u");
+      for (final key in ["OMP_PROFILE", "PI_PROFILE", "PI_CODING_AGENT_DIR", "PI_CONFIG_DIR"]) {
+        expect(OmpUserMcpApi.defaultProfileHome(environment: {...home, key: "work"}), isNull, reason: key);
+      }
+    });
+
     test("adds nothing without a home directory", () async {
       final api = OmpUserMcpApi(homeDirectory: null, stateDirectory: "${home.path}/state");
       expect(await api.overlayArguments(), isEmpty);
