@@ -172,7 +172,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   the orchestrator when it lists none; an unshared one stays unchanged and answers 409, so a second Undo says it was already undone; 404 for an unknown skill.
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused, and one the user paused. `pause_agent` stores `sesori` as the
-  pauser and stops the running turn with its sub-agents; `POST /agents/:id/pause` and `/resume` are the app's Pause
+  pauser and stops the running turn with its sub-agents, and drops a "Continue." waiting on a quota reset; `POST /agents/:id/pause` and `/resume` are the app's Pause
   and Resume (`user`, reason "Paused from the app"), idempotent, 404 for an unknown or retired agent, answering the
   agent. `get_brief` and `list_agents` name who paused. `GET /agents?profile=<id>` lists one profile's agents with
   their pause (time in UTC milliseconds, `pausedBy`; older bridges omit it and the app reads `self`) and `retiredAt` (UTC milliseconds, null while on the roster), and answers 400

@@ -1339,7 +1339,7 @@
     },
     {
       "name": "message_agent",
-      "description": "Send a message to one of your agents. It reaches the agent's running turn where its harness allows, otherwise once that turn ends, and waits while the agent is paused. Find ids with list_agents. Sesori only. To hand work over, pass work_item: it lands on the agent's work list in the same call, the message names it, and the result gives its id so you can block your own wait on it. Use add_work_item with agent_id only for list edits that need no message.",
+      "description": "Send a message to one of your agents. It reaches the agent's running turn where its harness allows, otherwise once that turn ends. A paused agent takes no messages until it is resumed. Find ids with list_agents. Sesori only. To hand work over, pass work_item: it lands on the agent's work list in the same call, the message names it, and the result gives its id so you can block your own wait on it. Use add_work_item with agent_id only for list edits that need no message.",
       "inputSchema": {
         "type": "object",
         "properties": {

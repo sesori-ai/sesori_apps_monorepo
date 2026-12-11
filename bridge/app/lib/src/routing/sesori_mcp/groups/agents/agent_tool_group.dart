@@ -318,7 +318,8 @@ class AgentToolGroup({
         "The user paused that agent, so only they can resume it, from the app. Ask them in your chat if it should go "
             "on.",
       SesoriAgentRefusal.sameAgent => "An agent cannot be merged into itself.",
-      SesoriAgentRefusal.targetPaused => "The agent to merge into is paused; resume it with resume_agent first.",
+      SesoriAgentRefusal.targetPaused =>
+        "The agent to merge into is paused; it must be resumed first (resume_agent, or the user if they paused it).",
     };
   }
 

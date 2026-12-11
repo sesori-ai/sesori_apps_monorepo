@@ -612,6 +612,8 @@ void main() {
       ),
       "Paused SEO. Resume it with resume_agent.",
     );
+    // An agent waiting on a quota reset gets no "Continue." while paused.
+    expect(continuations.cancelledSessions, [seo.sessionId]);
     expect(
       await succeeded(
         tool: "pause_agent",
@@ -660,7 +662,9 @@ void main() {
     );
     await service.resumeForUser(agentId: seo.id);
 
+    expect(continuations.cancelledSessions, isEmpty);
     final paused = await service.pauseForUser(agentId: seo.id);
+    expect(continuations.cancelledSessions, [seo.sessionId]);
     expect(
       paused?.pause,
       isA<SesoriAgentPauseSummary>()
@@ -720,7 +724,7 @@ void main() {
     await succeeded(tool: "pause_self", sessionId: docs.sessionId, arguments: {"reason": "Blocked"});
     expect(
       await merge(sessionId: "orchestrator-a", from: seo.id, into: docs.id),
-      "The agent to merge into is paused; resume it with resume_agent first.",
+      "The agent to merge into is paused; it must be resumed first (resume_agent, or the user if they paused it).",
     );
     await agents.retire(agentId: docs.id);
     expect(
@@ -2147,6 +2151,10 @@ class _UnusedAborts() implements SessionAbortService {
 
 class _Continuations() implements SessionContinuationService {
   final List<String> disabledSessions = [];
+  final List<String> cancelledSessions = [];
+
+  @override
+  Future<void> cancelPending({required String sessionId}) async => cancelledSessions.add(sessionId);
 
   @override
   Future<Session> setEnabled({required String sessionId, required bool enabled}) async {

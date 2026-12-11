@@ -211,7 +211,7 @@ import "routing/open_project_handler.dart";
 import "routing/patch_bridge_settings_handler.dart";
 import "routing/patch_plugin_idle_timeout_handler.dart";
 import "routing/plugin_authentication_handlers.dart";
-import "routing/post_agent_pause_handler.dart";
+import "routing/post_agent_pause_handlers.dart";
 import "routing/post_agents_handler.dart";
 import "routing/post_mcp_authentication_cancel_handler.dart";
 import "routing/post_mcp_authentication_continue_handler.dart";

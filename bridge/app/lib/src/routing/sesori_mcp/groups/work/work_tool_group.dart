@@ -202,7 +202,11 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
   String _told({required SesoriToolCaller caller, required SesoriAgent owner}) {
     if (owner.sessionId == caller.sessionId) return "";
     if (owner.pause case final pause?) {
-      return " ${owner.name} is paused (${pause.reason}) and hears about it once you resume it with resume_agent.";
+      return switch (pause.pausedBy) {
+        SesoriAgentPauser.user => " ${owner.name} is paused by the user and hears about it once they resume it.",
+        SesoriAgentPauser.sesori || SesoriAgentPauser.self =>
+          " ${owner.name} is paused (${pause.reason}) and hears about it once you resume it with resume_agent.",
+      };
     }
     return " ${owner.name} is told.";
   }

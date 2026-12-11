@@ -802,6 +802,9 @@ class SesoriAgentService({
   /// gets nothing new.
   Future<void> _stopTurn({required SesoriAgent agent}) async {
     try {
+      // An agent waiting on a quota reset has no turn to stop, but would get
+      // "Continue." once the reset comes.
+      await _continuations.cancelPending(sessionId: agent.sessionId);
       if (!await _sessions.sessionHasWork(sessionId: agent.sessionId)) return;
       final result = await _abort.abortSession(
         sessionId: agent.sessionId,
