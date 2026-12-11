@@ -158,7 +158,11 @@ void main() {
           "billing": "/projects/billing",
         },
       ),
-      projectIdentity: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
+      projectIdentity: ProjectCatalogIdentityCalculator(
+        scratchRoot: "/scratch",
+        scratchRootRealPath: "/scratch",
+        pathContext: p.context,
+      ),
       duties: duties,
       workList: workList,
       notices: notices,

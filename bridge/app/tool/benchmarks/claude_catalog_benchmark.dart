@@ -123,6 +123,7 @@ Future<Map<String, Object?>> _run({required String fixture}) async {
       scheduledTaskDao: ScheduledTaskDao(database: database),
       projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
         scratchRoot: "/scratch",
+        scratchRootRealPath: "/scratch",
         pathContext: p.context,
       ),
       filesystemApi: const FilesystemApi(),
@@ -163,6 +164,7 @@ Future<Map<String, Object?>> _run({required String fixture}) async {
       unseenCalculator: const SessionUnseenCalculator(),
       projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
         scratchRoot: "/scratch",
+        scratchRootRealPath: "/scratch",
         pathContext: p.context,
       ),
       aggregateSourceDeadline: const Duration(seconds: 5),

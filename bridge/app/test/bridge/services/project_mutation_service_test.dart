@@ -166,7 +166,11 @@ class _Fixture() {
     projectInitializationService: initialization,
     projectActivityService: activity,
     projectRepository: projects,
-    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
+    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
+      scratchRoot: "/scratch",
+      scratchRootRealPath: "/scratch",
+      pathContext: p.context,
+    ),
   );
 }
 

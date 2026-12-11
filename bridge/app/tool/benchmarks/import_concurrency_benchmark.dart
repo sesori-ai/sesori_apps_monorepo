@@ -110,6 +110,7 @@ class const _ImportConcurrencyBenchmark({required final _BenchmarkConfiguration 
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),

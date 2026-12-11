@@ -195,6 +195,7 @@ class const _LiveListBenchmark({required final _BenchmarkConfiguration _configur
       filesystemApi: filesystemApi,
       projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
         scratchRoot: "/scratch",
+        scratchRootRealPath: "/scratch",
         pathContext: p.context,
       ),
     );
@@ -437,6 +438,7 @@ class const _LiveListBenchmark({required final _BenchmarkConfiguration _configur
       unseenCalculator: const SessionUnseenCalculator(),
       projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
         scratchRoot: "/scratch",
+        scratchRootRealPath: "/scratch",
         pathContext: p.context,
       ),
       aggregateSourceDeadline: const Duration(seconds: 5),

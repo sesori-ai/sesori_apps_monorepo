@@ -108,6 +108,7 @@ class const _EventProjectionBenchmark({required final _BenchmarkConfiguration _c
         unseenCalculator: const SessionUnseenCalculator(),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         aggregateSourceDeadline: const Duration(seconds: 5),

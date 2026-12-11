@@ -4,11 +4,16 @@ import "package:sesori_bridge/src/repositories/project_catalog_identity_calculat
 import "package:test/test.dart";
 
 void main() {
-  final calculator = ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context);
+  final calculator = ProjectCatalogIdentityCalculator(
+    scratchRoot: "/scratch",
+    scratchRootRealPath: "/scratch",
+    pathContext: p.context,
+  );
 
   group("scratch rule with POSIX paths", () {
     final posix = ProjectCatalogIdentityCalculator(
       scratchRoot: "/home/alex/.sesori/scratch",
+      scratchRootRealPath: "/home/alex/.sesori/scratch",
       pathContext: p.Context(style: p.Style.posix, current: "/"),
     );
 
@@ -55,9 +60,43 @@ void main() {
     });
   });
 
+  group("scratch rule behind a symbolic link", () {
+    // macOS spells /tmp as /private/tmp once links are resolved, and harnesses
+    // often report that real path.
+    final linked = ProjectCatalogIdentityCalculator(
+      scratchRoot: "/tmp/home/.sesori/scratch",
+      scratchRootRealPath: "/private/tmp/home/.sesori/scratch",
+      pathContext: p.Context(style: p.Style.posix, current: "/"),
+    );
+
+    test("keeps the configured spelling as the root", () {
+      expect(linked.scratchRoot, "/tmp/home/.sesori/scratch");
+    });
+
+    test("recognizes the root and its folders under the real path too", () {
+      for (final root in ["/tmp/home/.sesori/scratch", "/private/tmp/home/.sesori/scratch"]) {
+        expect(linked.isScratchRoot(path: root), isTrue, reason: root);
+        expect(linked.isWithinScratch(path: root), isTrue, reason: root);
+        expect(linked.isWithinScratch(path: "$root/2026-12-11-b7vIXq/src"), isTrue, reason: root);
+      }
+    });
+
+    test("deletes session folders only under the configured spelling", () {
+      expect(linked.isScratchSessionDirectory(path: "/tmp/home/.sesori/scratch/2026-12-11-b7vIXq"), isTrue);
+      expect(linked.isScratchSessionDirectory(path: "/private/tmp/home/.sesori/scratch/2026-12-11-b7vIXq"), isFalse);
+    });
+
+    test("does not count the real path's parents or siblings as scratch", () {
+      expect(linked.isWithinScratch(path: "/private/tmp/home"), isFalse);
+      expect(linked.isWithinScratch(path: "/private/tmp/home/.sesori/worktrees/run"), isFalse);
+      expect(linked.isScratchSessionDirectory(path: "/private/tmp/home/.sesori/scratch"), isFalse);
+    });
+  });
+
   group("scratch rule with Windows paths", () {
     final windows = ProjectCatalogIdentityCalculator(
       scratchRoot: r"C:\Users\Alex\.sesori\scratch",
+      scratchRootRealPath: r"C:\Users\Alex\.sesori\scratch",
       pathContext: p.Context(style: p.Style.windows, current: r"C:\"),
     );
 

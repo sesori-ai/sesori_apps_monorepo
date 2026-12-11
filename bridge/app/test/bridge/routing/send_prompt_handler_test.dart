@@ -805,6 +805,7 @@ class _ThrowingUpdateSessionRepository({
         projectsDao: database.projectsDao,
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         aggregateSourceDeadline: const Duration(seconds: 5),

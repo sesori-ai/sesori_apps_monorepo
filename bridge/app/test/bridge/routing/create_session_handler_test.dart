@@ -112,6 +112,7 @@ void main() {
         scratchRepository: testScratchRepository(db: db, scratchRoot: "/scratch"),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
@@ -531,6 +532,7 @@ void main() {
         scratchRepository: testScratchRepository(db: db, scratchRoot: "/scratch"),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
@@ -1064,6 +1066,7 @@ void main() {
         scratchRepository: testScratchRepository(db: db, scratchRoot: "/scratch"),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
@@ -1264,6 +1267,7 @@ void main() {
         scratchRepository: testScratchRepository(db: db, scratchRoot: "/scratch"),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),

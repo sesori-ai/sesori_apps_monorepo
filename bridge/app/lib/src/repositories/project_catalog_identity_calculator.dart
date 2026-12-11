@@ -10,8 +10,13 @@ import "../api/database/tables/projects_table.dart" show ProjectDto;
 ///
 /// [_pathContext] is the host's path style in production. The scratch rule
 /// takes it explicitly so its Windows behavior is testable on every host.
+///
+/// [_scratchRootRealPath] is the scratch root with symbolic links resolved.
+/// Harnesses often report a folder by its real path (`/private/tmp/...` for
+/// `/tmp/...` on macOS), so the scratch checks accept either spelling.
 class ProjectCatalogIdentityCalculator({
   required final String _scratchRoot,
+  required final String _scratchRootRealPath,
   required final p.Context _pathContext,
 }) {
   /// Indexes projects by normalized path. When legacy rows collide, the row
@@ -46,16 +51,19 @@ class ProjectCatalogIdentityCalculator({
   /// from and checked against.
   String get scratchRoot => _normalize(path: _scratchRoot);
 
-  /// Whether [path] names the scratch root itself.
+  /// Whether [path] names the scratch root itself, in either spelling.
   bool isScratchRoot({required String path}) {
-    return _pathContext.equals(_normalize(path: path), scratchRoot);
+    final normalizedPath = _normalize(path: path);
+    return _scratchRootSpellings.any((root) => _pathContext.equals(root, normalizedPath));
   }
 
-  /// Whether [path] is the scratch root or lies anywhere inside it.
+  /// Whether [path] is the scratch root or lies anywhere inside it, in either
+  /// spelling.
   bool isWithinScratch({required String path}) {
-    final root = scratchRoot;
     final normalizedPath = _normalize(path: path);
-    return _pathContext.equals(root, normalizedPath) || _pathContext.isWithin(root, normalizedPath);
+    return _scratchRootSpellings.any(
+      (root) => _pathContext.equals(root, normalizedPath) || _pathContext.isWithin(root, normalizedPath),
+    );
   }
 
   /// Whether [path] names one session folder: a direct child of the scratch
@@ -63,10 +71,16 @@ class ProjectCatalogIdentityCalculator({
   ///
   /// A `..` segment is refused rather than resolved, because a path that has
   /// to climb back up never came from the bridge's own folder creation.
+  ///
+  /// Only the configured spelling counts: this check guards deleting a
+  /// session folder, and the remaining-session guard compares paths as text,
+  /// so a real-path spelling could miss a fork that still uses the folder.
   bool isScratchSessionDirectory({required String path}) {
     if (_pathContext.split(path).contains("..")) return false;
-    return isScratchRoot(path: _pathContext.dirname(_normalize(path: path)));
+    return _pathContext.equals(scratchRoot, _pathContext.dirname(_normalize(path: path)));
   }
+
+  List<String> get _scratchRootSpellings => [scratchRoot, _normalize(path: _scratchRootRealPath)];
 
   String _normalize({required String path}) =>
       normalizeProjectDirectoryWithContext(pathContext: _pathContext, directory: path);
