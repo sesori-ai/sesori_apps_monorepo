@@ -266,8 +266,8 @@ class _SesoriMergedPullRequestsState() extends State<SesoriMergedPullRequests> {
           ),
           accent: null,
         ),
-        AnimatedSize(
-          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+        PregoAnimatedSize(
+          duration: const Duration(milliseconds: 200),
           alignment: Alignment.topCenter,
           child: _shows
               ? SesoriPullRequestRows(

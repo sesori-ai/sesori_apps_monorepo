@@ -215,8 +215,8 @@ class const QuestionPageQuestion({
               ),
               // The reason grows in below the title, so the question it explains
               // stays where Submit scrolled it.
-              AnimatedSize(
-                duration: context.isReducedMotion ? Duration.zero : _issueDuration,
+              PregoAnimatedSize(
+                duration: _issueDuration,
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
                 child: switch (issue) {

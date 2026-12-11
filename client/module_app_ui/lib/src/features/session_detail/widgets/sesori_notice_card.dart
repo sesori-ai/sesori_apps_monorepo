@@ -133,8 +133,8 @@ class _SesoriSkillShareCardState() extends State<SesoriSkillShareCard> {
       title: loc.sesoriSkillShared,
       body: loc.sesoriSkillSharedBody(widget.name),
       // Size changes ease, so the card grows into its note.
-      action: AnimatedSize(
-        duration: context.isReducedMotion ? Duration.zero : pregoPointerEnterDuration,
+      action: PregoAnimatedSize(
+        duration: pregoPointerEnterDuration,
         alignment: AlignmentDirectional.topStart,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

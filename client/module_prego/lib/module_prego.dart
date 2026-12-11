@@ -62,6 +62,7 @@ export 'interactions/prego_context_menu.dart';
 export 'interactions/prego_horizontal_drag_gesture_detector.dart';
 export 'interactions/prego_interaction_scope.dart';
 export 'interactions/prego_swipe_actions.dart';
+export 'motion/prego_animated_size.dart';
 export 'motion/prego_breathing.dart';
 export 'motion/prego_desktop_scroll_behavior.dart';
 export 'motion/prego_pointer_motion.dart';

@@ -296,6 +296,24 @@ void main() {
     expect(find.byType(ConnectionBanner), findsNothing);
   });
 
+  testWidgets("with reduced motion, the connection banner comes and goes at once without a layout error", (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(app);
+    await tester.pump();
+    expect(find.text("the chat"), findsOneWidget);
+
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
+    await tester.pump();
+    expect(find.byType(ConnectionBanner), findsOneWidget);
+
+    overlay.show(const ConnectionOverlayState.hidden(connected: true));
+    await tester.pump();
+    expect(find.byType(ConnectionBanner), findsNothing);
+  });
+
   testWidgets("a computer lost once the chat has loaded gives the page to bringing one back", (tester) async {
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
