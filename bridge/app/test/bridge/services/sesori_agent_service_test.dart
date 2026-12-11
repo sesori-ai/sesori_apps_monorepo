@@ -622,6 +622,8 @@ void main() {
       ),
       "SEO was already paused by Sesori (Waiting on the launch); that pause stays.",
     );
+    // A second pause stops the turn again, in case the first stop did not take.
+    expect(continuations.cancelledSessions, [seo.sessionId, seo.sessionId]);
     expect(
       (await agents.agentById(agentId: seo.id))?.pause,
       isA<SesoriAgentPause>()
@@ -662,7 +664,7 @@ void main() {
     );
     await service.resumeForUser(agentId: seo.id);
 
-    expect(continuations.cancelledSessions, isEmpty);
+    continuations.cancelledSessions.clear();
     final paused = await service.pauseForUser(agentId: seo.id);
     expect(continuations.cancelledSessions, [seo.sessionId]);
     expect(
@@ -682,6 +684,14 @@ void main() {
     expect(
       await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
       "The user paused that agent, so only they can resume it, from the app. Ask them in your chat if it should go on.",
+    );
+    expect(
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "reason": "Mine"},
+      ),
+      "SEO was already paused by the user; that pause stays.",
     );
 
     expect((await service.resumeForUser(agentId: seo.id))?.pause, isNull);

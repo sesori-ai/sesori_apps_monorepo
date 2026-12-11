@@ -586,15 +586,15 @@ class SesoriAgentService({
     _ => null,
   };
 
-  /// Pauses [agent] by [pausedBy] and stops its running turn, unless it is
-  /// paused already, which keeps its first pause.
+  /// Pauses [agent] by [pausedBy] and stops its running turn. An agent
+  /// paused already keeps its first pause, and its turn is stopped again, so
+  /// a second Pause retries a stop that did not take.
   Future<SesoriAgentPause> _pauseAndStop({
     required SesoriAgent agent,
     required String reason,
     required SesoriAgentPauser pausedBy,
   }) async {
-    if (agent.pause case final pause?) return pause;
-    final pause = await _pause(agent: agent, reason: reason, pausedBy: pausedBy);
+    final pause = agent.pause ?? await _pause(agent: agent, reason: reason, pausedBy: pausedBy);
     await _stopTurn(agent: agent);
     return pause;
   }
@@ -609,8 +609,8 @@ class SesoriAgentService({
       reason: reason,
       pausedBy: pausedBy,
     );
-    await _agents.setPause(agentId: agent.id, pause: pause);
-    return pause;
+    // A pause that landed first, such as the user's racing Sesori's, holds.
+    return await _agents.setPause(agentId: agent.id, pause: pause) ?? pause;
   }
 
   /// Resumes [agent] and delivers its opening notice when one waits, the

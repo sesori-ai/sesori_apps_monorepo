@@ -380,6 +380,8 @@ void main() {
     await messageSeo("Second.");
 
     Future<String> refusedWhilePausedBy(SesoriAgentPauser pausedBy) async {
+      // A pause never replaces another.
+      await agents.setPause(agentId: seo.id, pause: null);
       await agents.setPause(
         agentId: seo.id,
         pause: SesoriAgentPause(

@@ -117,6 +117,31 @@ void main() {
     );
   });
 
+  test("a pause never replaces another, and answers the one that holds", () async {
+    final added = await agents.addAgent(
+      profileId: workId,
+      role: SesoriAgentRole.agent,
+      name: "Reviewer",
+      label: null,
+      sessionId: "s2",
+      pluginId: "codex",
+    );
+    final first = SesoriAgentPause(pausedAt: stored, reason: "Paused from the app", pausedBy: SesoriAgentPauser.user);
+
+    final held = isA<SesoriAgentPause>()
+        .having((pause) => pause.reason, "reason", "Paused from the app")
+        .having((pause) => pause.pausedBy, "pausedBy", SesoriAgentPauser.user);
+    expect(await agents.setPause(agentId: added.id, pause: first), held);
+    expect(
+      await agents.setPause(
+        agentId: added.id,
+        pause: SesoriAgentPause(pausedAt: stored, reason: "Later", pausedBy: SesoriAgentPauser.sesori),
+      ),
+      held,
+    );
+    expect(await agents.setPause(agentId: added.id, pause: null), isNull);
+  });
+
   test("a profile has at most one orchestrator, and each session at most one member", () async {
     await add(profileId: mainId, role: SesoriAgentRole.orchestrator, sessionId: "s1");
 

@@ -121,8 +121,9 @@ class SesoriAgentRepository._({
     return members.where((member) => member.role == SesoriAgentRole.orchestrator).firstOrNull;
   }
 
-  /// Pauses the agent [agentId], or with a null [pause] resumes it.
-  Future<void> setPause({required String agentId, required SesoriAgentPause? pause}) async {
+  /// Pauses the agent [agentId] unless it is paused already, or with a null
+  /// [pause] resumes it. Answers the pause that holds now.
+  Future<SesoriAgentPause?> setPause({required String agentId, required SesoriAgentPause? pause}) async {
     await _dao.updatePause(
       id: agentId,
       pausedAt: pause?.pausedAt.millisecondsSinceEpoch,
@@ -134,6 +135,7 @@ class SesoriAgentRepository._({
         null => null,
       },
     );
+    return (await agentById(agentId: agentId))?.pause;
   }
 
   /// The opening notice the agent [agentId] still waits for; null once it was

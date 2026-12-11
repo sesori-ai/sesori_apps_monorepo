@@ -59,14 +59,18 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     );
   }
 
-  /// Sets or, with both null, clears the pause of the agent [id].
+  /// Sets or, with both null, clears the pause of the agent [id]. A pause
+  /// never replaces another, so of two callers racing to pause, the first
+  /// one's pause holds.
   Future<void> updatePause({
     required String id,
     required int? pausedAt,
     required String? pauseReason,
     required SesoriAgentPauserKind? pausedBy,
   }) async {
-    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
+    final query = update(sesoriAgentsTable)..where((row) => row.id.equals(id));
+    if (pausedAt != null) query.where((row) => row.pausedAt.isNull());
+    await query.write(
       SesoriAgentsTableCompanion(
         pausedAt: Value(pausedAt),
         pauseReason: Value(pauseReason),

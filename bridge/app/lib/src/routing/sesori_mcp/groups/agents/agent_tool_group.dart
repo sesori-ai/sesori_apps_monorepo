@@ -122,9 +122,10 @@ class AgentToolGroup({
           agentId: args.agentId,
           reason: requiredToolText(value: args.reason, field: "reason"),
         );
-        // The agent as it was before the call: paused already, it keeps that pause.
-        return switch (agent.pause) {
-          null => "Paused ${agent.name}. Resume it with resume_agent.",
+        // The agent as it was before the call, and the pause that holds: one
+        // already there, or the user's that landed first, stays.
+        return switch ((agent.pause, pause.pausedBy)) {
+          (null, SesoriAgentPauser.sesori) => "Paused ${agent.name}. Resume it with resume_agent.",
           _ => "${agent.name} was already ${_pausedText(pause: pause)}; that pause stays.",
         };
       case AgentTool.resumeAgent:
