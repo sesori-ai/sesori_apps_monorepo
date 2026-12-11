@@ -518,7 +518,11 @@ class SesoriAgentService({
     SessionNotice notice;
     try {
       await _sends.send(sourceSessionId: source.sessionId, targetSessionId: target.sessionId);
-      final retirement = await _retire(agent: source, dutiesTo: target);
+      // A target retired meanwhile leaves the duties with the orchestrator.
+      final retirement = await _retire(
+        agent: source,
+        dutiesTo: await _agents.agentById(agentId: target.id),
+      );
       final refused = <WorkItem>[];
       for (final item in retirement.openWork) {
         try {
@@ -546,8 +550,16 @@ class SesoriAgentService({
       notice = SessionNotice(
         summary: "Could not merge ${source.name} into ${target.name}: ${error.userFacingReason ?? error.code.name}.",
         guidance:
-            "Nothing changed: ${source.name} keeps its conversation, work and duties. Call merge_agent again "
-            "once the reason is gone.",
+            "${source.name} keeps its conversation, work and duties. Call merge_agent again once the reason is "
+            "gone.",
+        reference: null,
+        detail: null,
+      );
+    } on Object catch (error, stackTrace) {
+      Log.e("Merging agent ${source.id} into ${target.id} failed", error, stackTrace);
+      notice = SessionNotice(
+        summary: "Merging ${source.name} into ${target.name} failed partway.",
+        guidance: "Check both with list_agents, list_work and list_duties, and finish by hand what is missing.",
         reference: null,
         detail: null,
       );
