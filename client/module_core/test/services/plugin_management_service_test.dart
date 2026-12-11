@@ -2635,7 +2635,7 @@ void main() {
             totalBytes: null,
           ),
         ),
-        reason: "the throttled snapshot never replaces a progress event",
+        reason: "the snapshot never replaces a progress event",
       );
     });
 

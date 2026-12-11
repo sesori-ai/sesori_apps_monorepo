@@ -845,11 +845,6 @@ class PluginLifecycleService({
 
   static const Duration _installPercentMinInterval = Duration(milliseconds: 250);
 
-  /// How far a download moves before the management snapshot shows it, so a
-  /// long download republishes the snapshot about once per megabyte instead of
-  /// with every progress event.
-  static const int _installSnapshotByteStep = 1000000;
-
   void _emitInstallProgress({
     required _ActiveRuntimeProvisionCommand command,
     required String pluginId,
@@ -883,23 +878,20 @@ class PluginLifecycleService({
     _installProgressController.add((pluginId: pluginId, progress: progress, message: message));
   }
 
-  /// Keeps [progress] on [command] for the management snapshot. A new phase
-  /// publishes right away; a download publishes once per
-  /// [_installSnapshotByteStep]. Terminal phases are left out, because the
+  /// Keeps [progress] on [command] for the management snapshot, republishing
+  /// it only when the phase changes. Download bytes ride along on that publish
+  /// (and any later one) without forcing a refetch per chunk: a client that
+  /// joins mid-download gets the phase from the snapshot, and the next progress
+  /// event fills in the bytes. Terminal phases are left out, because the
   /// command's removal ends the snapshot's install.
   void _recordSnapshotInstallProgress({
     required _ActiveRuntimeProvisionCommand command,
     required PluginInstallProgress progress,
   }) {
     if (progress.phase == PluginInstallPhase.completed || progress.phase == PluginInstallPhase.failed) return;
-    final previous = command.progress;
-    if (previous != null &&
-        previous.phase == progress.phase &&
-        (progress.receivedBytes ?? 0) - (previous.receivedBytes ?? 0) < _installSnapshotByteStep) {
-      return;
-    }
+    final phaseChanged = command.progress?.phase != progress.phase;
     command.progress = progress;
-    _publishManagementIfChanged();
+    if (phaseChanged) _publishManagementIfChanged();
   }
 
   Future<PluginManagementResponse> updateIdleTimeout({required PluginIdleTimeoutUpdateRequest request}) {

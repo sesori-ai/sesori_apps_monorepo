@@ -2677,14 +2677,19 @@ void main() {
     expect(progress.single.progress, downloading);
     final publishedTokens = tokens.length;
 
-    // Past the event throttle, a chunk under a megabyte still reaches the live
-    // event but not the snapshot.
+    // Past the event throttle, later chunks reach the live event but don't
+    // republish the snapshot; only a phase change does.
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    download.add(const ProvisionDownloading(receivedBytes: 20500000, totalBytes: 164000000));
+    download.add(const ProvisionDownloading(receivedBytes: 40000000, totalBytes: 164000000));
     await pumpEventQueue();
-    expect(progress.last.progress.receivedBytes, 20500000);
+    expect(progress.last.progress.receivedBytes, 40000000);
     expect(service.managementSnapshot.plugins.single.installProgress, downloading);
     expect(tokens, hasLength(publishedTokens));
+
+    download.add(const ProvisionVerifying());
+    await pumpEventQueue();
+    expect(service.managementSnapshot.plugins.single.installProgress?.phase, PluginInstallPhase.verifying);
+    expect(tokens, hasLength(publishedTokens + 1));
 
     download.add(const ProvisionReady(binaryPath: "/managed/one"));
     await installSettled(progress: progress);

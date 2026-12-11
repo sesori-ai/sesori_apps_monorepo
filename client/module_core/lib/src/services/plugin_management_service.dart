@@ -1292,8 +1292,9 @@ class PluginManagementService({
           // connection never saw, such as a startup upgrade that began before
           // it connected, and ends one whose terminal event it missed.
           switch (plugin.installActivity) {
-            // Its progress fills in only while this connection has seen no
-            // progress event: events run ahead of the throttled snapshot.
+            // Its progress only seeds a connection that has seen no progress
+            // event yet: the bridge republishes it on phase changes alone, so
+            // its bytes lag, and the next event brings the current ones.
             case PluginInstallActivity.inProgress when !_hasInstallProgressEvent(install: installs[pluginId]):
               installs[pluginId] = PluginInstallState.inProgress(
                 progress:
