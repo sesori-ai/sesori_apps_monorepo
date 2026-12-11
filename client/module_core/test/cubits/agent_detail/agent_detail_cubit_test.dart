@@ -80,7 +80,10 @@ const _recheck = SessionWakeUp(id: "w2", nextDueAt: 30, label: "Recheck the craw
 
 const _skills = SesoriAgentSkills(instructions: "Keep reports short.", own: [], shared: []);
 
+class _MockSessionAbortService() extends Mock implements SessionAbortService;
+
 void main() {
+  late _MockSessionAbortService abortService;
   late MockSesoriProfileService profileService;
   late MockAgentsRepository agentsRepository;
   late MockCalendarRepository calendarRepository;
@@ -106,12 +109,14 @@ void main() {
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
       composerDraftRepository: drafts,
+      abortService: abortService,
     );
     addTearDown(cubit.close);
     return cubit;
   }
 
   setUp(() {
+    abortService = _MockSessionAbortService();
     profileService = MockSesoriProfileService();
     agentsRepository = MockAgentsRepository();
     calendarRepository = MockCalendarRepository();
@@ -202,6 +207,51 @@ void main() {
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     expect(await cubit.cancelWakeUp(wakeUpId: "w2"), isFalse);
     expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
+  });
+
+  test("stops the agent's turn with its sub-agents, or says it could not", () async {
+    when(
+      () => abortService.abortSession(sessionId: "seo-session", subAgents: SessionAbortSubAgentPolicy.stop),
+    ).thenAnswer((_) async {});
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(await cubit.stop(), isTrue);
+    when(
+      () => abortService.abortSession(sessionId: "seo-session", subAgents: SessionAbortSubAgentPolicy.stop),
+    ).thenThrow(GenericError());
+    expect(await cubit.stop(), isFalse);
+  });
+
+  test("pauses and resumes the agent, and tells an older bridge apart", () async {
+    const pause = SesoriAgentPauseSummary(
+      pausedAt: 4,
+      reason: "Paused from the app",
+      pausedBy: SesoriAgentPausedBy.user,
+    );
+    final paused = agentSummary(id: "seo", pause: pause);
+    when(
+      () => agentsRepository.setPaused(agentId: "seo", paused: true),
+    ).thenAnswer((_) async => ApiResponse.success(paused));
+    when(() => agentsRepository.setPaused(agentId: "seo", paused: false))
+        .thenAnswer((_) async => ApiResponse.success(_seo));
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(await cubit.setPaused(paused: true), AgentPauseOutcome.done);
+    expect((cubit.state as AgentDetailLoaded).agent, paused);
+    expect(await cubit.setPaused(paused: false), AgentPauseOutcome.done);
+    expect((cubit.state as AgentDetailLoaded).agent, _seo);
+
+    when(
+      () => agentsRepository.setPaused(agentId: "seo", paused: true),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    expect(await cubit.setPaused(paused: true), AgentPauseOutcome.failed);
+    when(
+      () => agentsRepository.setPaused(agentId: "seo", paused: true),
+    ).thenThrow(SesoriAgentPauseUnavailableException(innerError: GenericError()));
+    expect(await cubit.setPaused(paused: true), AgentPauseOutcome.olderBridge);
+    expect((cubit.state as AgentDetailLoaded).agent, _seo);
   });
 
   test("a refresh that read the wake-ups before a cancel does not bring the cancelled one back", () async {

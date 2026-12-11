@@ -266,7 +266,13 @@ class const _AgentRows({
               subtitle: Text(
                 switch (agent.pause) {
                   null => loc.settingsCheckInsAgentRunning,
-                  SesoriAgentPauseSummary(:final reason) => loc.settingsCheckInsAgentPaused(reason),
+                  SesoriAgentPauseSummary(pausedBy: SesoriAgentPausedBy.user) => loc.settingsCheckInsAgentPausedByYou,
+                  SesoriAgentPauseSummary(pausedBy: SesoriAgentPausedBy.sesori, :final reason) =>
+                    loc.settingsCheckInsAgentPausedBySesori(reason),
+                  SesoriAgentPauseSummary(pausedBy: SesoriAgentPausedBy.self, :final reason) =>
+                    loc.settingsCheckInsAgentPaused(reason),
+                  SesoriAgentPauseSummary(pausedBy: SesoriAgentPausedBy.unknown, :final reason) =>
+                    loc.settingsCheckInsAgentPausedOther(reason),
                 },
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

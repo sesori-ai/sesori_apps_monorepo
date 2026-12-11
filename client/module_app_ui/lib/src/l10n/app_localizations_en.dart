@@ -4352,6 +4352,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriAgentPausedByYou => 'paused by you';
+
+  @override
+  String sesoriAgentPausedBySesori(String reason) {
+    return 'paused by Sesori · $reason';
+  }
+
+  @override
+  String sesoriAgentPausedByItself(String reason) {
+    return 'paused by itself · $reason';
+  }
+
+  @override
+  String get sesoriAgentStop => 'Stop';
+
+  @override
+  String get sesoriAgentPause => 'Pause';
+
+  @override
+  String get sesoriAgentResume => 'Resume';
+
+  @override
+  String get sesoriAgentStopFailed => 'Could not stop the agent. Reconnect and try again.';
+
+  @override
+  String get sesoriAgentPauseFailed => 'Could not pause the agent. Reconnect and try again.';
+
+  @override
+  String get sesoriAgentResumeFailed => 'Could not resume the agent. Reconnect and try again.';
+
+  @override
+  String get sesoriAgentPauseOlderBridge => 'Update your bridge to pause and resume agents.';
+
+  @override
   String get sesoriAgentRestarting => 'restarting';
 
   @override
@@ -5028,6 +5062,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsCheckInsAgentPaused(String reason) {
     return 'Paused by itself · $reason';
+  }
+
+  @override
+  String get settingsCheckInsAgentPausedByYou => 'Paused by you';
+
+  @override
+  String settingsCheckInsAgentPausedBySesori(String reason) {
+    return 'Paused by Sesori · $reason';
+  }
+
+  @override
+  String settingsCheckInsAgentPausedOther(String reason) {
+    return 'Paused · $reason';
   }
 
   @override

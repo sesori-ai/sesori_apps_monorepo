@@ -59,3 +59,12 @@ enum AgentDetailRefresh() {
   /// The page loaded again, but its pull requests did not.
   pullRequestsFailed,
 }
+
+/// How a Pause or Resume tap went.
+enum AgentPauseOutcome() {
+  done,
+  failed,
+
+  /// The connected bridge cannot pause an agent from the app.
+  olderBridge,
+}

@@ -8,6 +8,7 @@ import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
+import "../../repositories/agents_repository.dart";
 import "../../repositories/composer_draft_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
@@ -16,6 +17,7 @@ import "../../services/models/sesori_pull_request.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
+import "../../services/session_abort_service.dart";
 import "../../services/sse_event_tracker.dart";
 import "agent_detail_state.dart";
 
@@ -30,6 +32,7 @@ class AgentDetailCubit({
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
   required final ComposerDraftRepository _composerDraftRepository,
+  required final SessionAbortService _abortService,
 }) extends Cubit<AgentDetailState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
@@ -88,6 +91,39 @@ class AgentDetailCubit({
       case ErrorResponse(:final error):
         logw("Could not cancel wake-up $wakeUpId of Sesori's agent $_agentId", error);
         return false;
+    }
+  }
+
+  /// Stops the agent's running turn and its sub-agents, as Stop in a chat
+  /// does, and says whether that took. A paused agent stays paused; one that
+  /// runs may start again when Sesori messages it.
+  Future<bool> stop() async {
+    final current = state;
+    if (current is! AgentDetailLoaded) return false;
+    try {
+      await _abortService.abortSession(sessionId: current.agent.sessionId, subAgents: SessionAbortSubAgentPolicy.stop);
+      return true;
+    } on Object catch (error, stackTrace) {
+      logw("Could not stop Sesori's agent $_agentId", error, stackTrace);
+      return false;
+    }
+  }
+
+  /// Pauses the agent, which stops its running turn, or resumes it. A paused
+  /// agent takes no messages and starts no turn until it is resumed.
+  Future<AgentPauseOutcome> setPaused({required bool paused}) async {
+    try {
+      switch (await _agentsService.setPaused(agentId: _agentId, paused: paused)) {
+        case SuccessResponse(data: final agent):
+          final latest = state;
+          if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(agent: agent));
+          return AgentPauseOutcome.done;
+        case ErrorResponse(:final error):
+          logw("Could not ${paused ? "pause" : "resume"} Sesori's agent $_agentId", error);
+          return AgentPauseOutcome.failed;
+      }
+    } on SesoriAgentPauseUnavailableException {
+      return AgentPauseOutcome.olderBridge;
     }
   }
 

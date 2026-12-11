@@ -116,6 +116,7 @@ class const DesktopSesoriScreen({
           sseEventTracker: getIt<SseEventTracker>(),
           connectionService: getIt<ConnectionService>(),
           composerDraftRepository: getIt<ComposerDraftRepository>(),
+          abortService: getIt<SessionAbortService>(),
         ),
         createCalendarCubit: () => CalendarCubit(
           profileService: getIt<SesoriProfileService>(),
