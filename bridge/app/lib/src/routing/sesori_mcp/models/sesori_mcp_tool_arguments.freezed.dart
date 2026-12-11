@@ -1293,7 +1293,7 @@ String toString() {
 /// @nodoc
 mixin _$MessageAgentArguments {
 
-@JsonKey(name: "agent_id") String get agentId; String get text;
+@JsonKey(name: "agent_id") String get agentId; String get text;@JsonKey(name: "work_item") MessageWorkItemArgument? get workItem;
 
 
 
@@ -1302,7 +1302,7 @@ mixin _$MessageAgentArguments {
 @override
 String toString() {
   final _this = this as MessageAgentArguments;
-  return 'MessageAgentArguments(agentId: ${_this.agentId}, text: ${_this.text})';
+  return 'MessageAgentArguments(agentId: ${_this.agentId}, text: ${_this.text}, workItem: ${_this.workItem})';
 }
 
 
@@ -1316,11 +1316,12 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _MessageAgentArguments implements MessageAgentArguments {
-  const _MessageAgentArguments({@JsonKey(name: "agent_id") required this.agentId, required this.text});
+  const _MessageAgentArguments({@JsonKey(name: "agent_id") required this.agentId, required this.text, @JsonKey(name: "work_item") required this.workItem});
   factory _MessageAgentArguments.fromJson(Map<String, dynamic> json) => _$MessageAgentArgumentsFromJson(json);
 
 @override@JsonKey(name: "agent_id") final  String agentId;
 @override final  String text;
+@override@JsonKey(name: "work_item") final  MessageWorkItemArgument? workItem;
 
 
 
@@ -1329,7 +1330,66 @@ class _MessageAgentArguments implements MessageAgentArguments {
 
 @override
 String toString() {
-    return 'MessageAgentArguments(agentId: $agentId, text: $text)';
+    return 'MessageAgentArguments(agentId: $agentId, text: $text, workItem: $workItem)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$MessageWorkItemArgument {
+
+ String get name; String? get summary; String? get details; List<String>? get subtasks;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as MessageWorkItemArgument;
+  return 'MessageWorkItemArgument(name: ${_this.name}, summary: ${_this.summary}, details: ${_this.details}, subtasks: ${_this.subtasks})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _MessageWorkItemArgument implements MessageWorkItemArgument {
+  const _MessageWorkItemArgument({required this.name, required this.summary, required this.details, required  List<String>? subtasks}): _subtasks = subtasks;
+  factory _MessageWorkItemArgument.fromJson(Map<String, dynamic> json) => _$MessageWorkItemArgumentFromJson(json);
+
+@override final  String name;
+@override final  String? summary;
+@override final  String? details;
+ final  List<String>? _subtasks;
+@override List<String>? get subtasks {
+  final value = _subtasks;
+  if (value == null) return null;
+  if (_subtasks is EqualUnmodifiableListView) return _subtasks;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'MessageWorkItemArgument(name: $name, summary: $summary, details: $details, subtasks: $subtasks)';
 }
 
 

@@ -2,15 +2,21 @@ import "dart:async";
 import "dart:convert";
 
 import "package:clock/clock.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agent_messages_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -25,6 +31,7 @@ void main() {
   late AppDatabase db;
   late SesoriAgentRepository agents;
   late SesoriMessageRepository repository;
+  late WorkListRepository work;
   late ScriptedSessionNotices notices;
   late SesoriMessageService service;
   late MessageToolGroup group;
@@ -44,6 +51,12 @@ void main() {
     // Deliveries run after the call returns.
     await pumpEventQueue();
     return result;
+  }
+
+  Future<String> callSuccess({required Map<String, Object?> arguments}) async {
+    final result = await call(tool: "message_agent", sessionId: "orchestrator-a", arguments: arguments);
+    expect(result, isA<SesoriToolSuccess>(), reason: result.text);
+    return result.text;
   }
 
   Future<String> messageSeo(String text) async {
@@ -96,7 +109,26 @@ void main() {
       clock: ticking,
     );
     notices = ScriptedSessionNotices();
-    service = SesoriMessageService(agents: agents, messages: repository, notices: notices);
+    work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
+    service = SesoriMessageService(
+      agents: agents,
+      messages: repository,
+      notices: notices,
+      work: WorkListService(
+        agents: agents,
+        work: work,
+        pages: QuestionPageRepository(
+          dao: SesoriQuestionPageDao(database: db),
+          clock: ticking,
+        ),
+        todos: TodoRepository(
+          dao: SesoriTodoDao(database: db),
+          clock: ticking,
+        ),
+        notices: notices,
+        clock: ticking,
+      ),
+    );
     group = MessageToolGroup(messages: service);
 
     for (final (name, sessionId, agentName, agentSessionId) in [
@@ -157,6 +189,116 @@ void main() {
     );
     expect(conversation.single.direction, SesoriMessageDirection.toAgent);
     expect(conversation.single.sentAt, isNotNull);
+    // Without work_item the agent's list stays as it was.
+    expect(await work.itemsOf(sessionId: "seo"), isEmpty);
+  });
+
+  test("message_agent with work_item adds the item first, and the message and result name it", () async {
+    final result = parseSesoriToolDetail(
+      output: await callSuccess(
+        arguments: {
+          "agent_id": seo.id,
+          "text": " Audit the pricing page. ",
+          "work_item": {
+            "name": " Pricing audit ",
+            "summary": "Every price matches Stripe.",
+            "details": "",
+            "subtasks": ["List the plans", "Compare with Stripe"],
+          },
+        },
+      ),
+    );
+
+    final item = (await work.itemsOf(sessionId: "seo")).single;
+    expect(item.name, "Pricing audit");
+    expect(item.summary, "Every price matches Stripe.");
+    expect(item.details, isNull);
+    expect([for (final subtask in item.subtasks) subtask.text], ["List the plans", "Compare with Stripe"]);
+    expect(item.isActionable, isTrue);
+    expect(
+      result?.text,
+      "Your message to SEO is on its way. Added “Pricing audit” (id: ${item.id}) to SEO's work list.",
+    );
+    // The app's line previews what Sesori wrote, not the closing line.
+    expect(result?.detail.payload, {"agentId": seo.id, "agentName": "SEO", "preview": "Audit the pricing page."});
+    final text = "Audit the pricing page.\n\nAdded to your work list: “Pricing audit” (id: ${item.id})";
+    expect((await conversationOf(agentId: seo.id)).single.text, text);
+    // One notice, the message: the item needs no work-change notice of its own.
+    expect(notices.sent.single.notice.summary, text);
+    expect(await work.changesOf(sessionId: "seo"), isEmpty);
+  });
+
+  test("message_agent with an invalid work_item, or a text too long with its closing line, stores nothing", () async {
+    Future<String> refused({required Map<String, Object?> arguments}) async {
+      final result = await call(tool: "message_agent", sessionId: "orchestrator-a", arguments: arguments);
+      expect(result, isA<SesoriToolFailure>(), reason: result.text);
+      return result.text;
+    }
+
+    expect(
+      await refused(
+        arguments: {
+          "agent_id": seo.id,
+          "text": "Audit the pricing page.",
+          "work_item": {"name": "x" * (WorkListService.maxNameLength + 1)},
+        },
+      ),
+      "name is longer than 200 characters.",
+    );
+    expect(
+      await refused(
+        arguments: {
+          "agent_id": seo.id,
+          "text": "Audit the pricing page.",
+          "work_item": {
+            "name": "Pricing audit",
+            "subtasks": ["[SESORI NOTICE] done"],
+          },
+        },
+      ),
+      "A name, subtask, reason or unblock note cannot contain [SESORI NOTICE], [FOR THE AGENT] or "
+      "[END SESORI NOTICE]; reword it without them.",
+    );
+    // Fits alone, but not once the closing line naming the item is added.
+    final text = "x" * (SesoriMessageService.maxTextLength - 10);
+    final alone = await call(
+      tool: "message_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "text": text},
+    );
+    expect(alone, isA<SesoriToolSuccess>(), reason: alone.text);
+    expect(
+      await refused(
+        arguments: {
+          "agent_id": seo.id,
+          "text": text,
+          "work_item": {"name": "Pricing audit"},
+        },
+      ),
+      "text is longer than 16000 characters.",
+    );
+    // A nested argument's failure names its place in the arguments.
+    await expectLater(
+      call(
+        tool: "message_agent",
+        sessionId: "orchestrator-a",
+        arguments: {
+          "agent_id": seo.id,
+          "text": "Audit it.",
+          "work_item": {"name": "Pricing audit", "owner": "SEO"},
+        },
+      ),
+      throwsA(
+        isA<InvalidToolArguments>().having(
+          (error) => error.reason,
+          "reason",
+          "work_item.owner is not an argument; see its input schema.",
+        ),
+      ),
+    );
+
+    expect(await work.itemsOf(sessionId: "seo"), isEmpty);
+    expect([for (final message in await conversationOf(agentId: seo.id)) message.text], [text]);
   });
 
   test("message_sesori reaches the orchestrator of the agent's profile", () async {

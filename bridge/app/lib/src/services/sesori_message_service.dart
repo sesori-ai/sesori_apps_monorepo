@@ -9,9 +9,11 @@ import "../repositories/mappers/sesori_message_mapper.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_message.dart";
 import "../repositories/models/session_notice.dart";
+import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_message_repository.dart";
 import "session_notice_service.dart";
+import "work_list_service.dart";
 
 /// Why [SesoriMessageService] refused a call.
 enum SesoriMessageRefusal() {
@@ -52,15 +54,24 @@ class SesoriMessageService({
   required final SesoriAgentRepository _agents,
   required final SesoriMessageRepository _messages,
   required final SessionNoticeService _notices,
+  required final WorkListService _work,
 }) {
   static const int maxTextLength = 16000;
 
-  /// Sends [text] from the calling orchestrator to its agent [agentId].
-  /// Returns the agent, whose pause says whether the message waits.
-  Future<SesoriAgent> messageAgent({
+  /// Sends [text] from the calling orchestrator to its agent [agentId], and
+  /// hands over [workItem] when given: it lands on the agent's list first, so
+  /// the work cannot be lost, and the message closes by naming it. Returns
+  /// the agent, whose pause says whether the message waits, and the item.
+  ///
+  /// The text, closing line included, is checked before anything is stored,
+  /// and an invalid draft refuses with [WorkListRefusedException], so a
+  /// refused call stores neither. A store failing after the item landed can
+  /// leave it there for a retry to duplicate, which is accepted.
+  Future<({SesoriAgent agent, WorkItem? item})> messageAgent({
     required SesoriToolCaller caller,
     required String agentId,
     required String text,
+    required WorkItemDraft? workItem,
   }) async {
     final orchestrator = await _member(caller: caller);
     if (orchestrator.role != SesoriAgentRole.orchestrator) {
@@ -70,8 +81,26 @@ class SesoriMessageService({
     if (agent == null || agent.profileId != orchestrator.profileId || agent.role != SesoriAgentRole.agent) {
       throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.unknownAgent);
     }
-    await _store(agent: agent, direction: SesoriMessageDirection.toAgent, text: text);
-    return agent;
+    if (workItem == null) {
+      await _store(
+        agent: agent,
+        direction: SesoriMessageDirection.toAgent,
+        text: _checked(text: text),
+      );
+      return (agent: agent, item: null);
+    }
+    // The item's id is not known yet, so the check counts the closing line
+    // without it; the few characters of the id may go past the limit.
+    _checked(
+      text: _handedOver(text: text, name: workItem.name.trim(), itemId: ""),
+    );
+    final item = await _work.add(owner: agent, draft: workItem);
+    await _store(
+      agent: agent,
+      direction: SesoriMessageDirection.toAgent,
+      text: _handedOver(text: text, name: item.name, itemId: item.id),
+    );
+    return (agent: agent, item: item);
   }
 
   /// Sends [text] from the calling agent to its profile's orchestrator.
@@ -80,7 +109,11 @@ class SesoriMessageService({
     if (agent.role != SesoriAgentRole.agent) {
       throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.agentOnly);
     }
-    await _store(agent: agent, direction: SesoriMessageDirection.toSesori, text: text);
+    await _store(
+      agent: agent,
+      direction: SesoriMessageDirection.toSesori,
+      text: _checked(text: text),
+    );
   }
 
   /// Sends [text], the bridge's account of the user's answer to a page or
@@ -145,11 +178,8 @@ class SesoriMessageService({
     );
   }
 
-  Future<void> _store({
-    required SesoriAgent agent,
-    required SesoriMessageDirection direction,
-    required String text,
-  }) async {
+  /// [text] trimmed, once it fits the limits on what a member writes.
+  String _checked({required String text}) {
     final trimmed = text.trim();
     if (trimmed.length > maxTextLength) {
       throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.textTooLong);
@@ -157,7 +187,20 @@ class SesoriMessageService({
     if (containsSessionNoticeMarker(text: trimmed)) {
       throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.noticeMarker);
     }
-    await _messages.add(agentSessionId: agent.sessionId, direction: direction, text: trimmed);
+    return trimmed;
+  }
+
+  /// [text] with the closing line that names the item it handed over.
+  String _handedOver({required String text, required String name, required String itemId}) =>
+      "${text.trim()}\n\nAdded to your work list: “$name” (id: $itemId)";
+
+  /// Stores [text], already checked, and starts delivering it.
+  Future<void> _store({
+    required SesoriAgent agent,
+    required SesoriMessageDirection direction,
+    required String text,
+  }) async {
+    await _messages.add(agentSessionId: agent.sessionId, direction: direction, text: text);
     // The notice may wait for the recipient's turn to end; the caller's
     // tool call does not.
     unawaited(_deliver(agent: agent, direction: direction));

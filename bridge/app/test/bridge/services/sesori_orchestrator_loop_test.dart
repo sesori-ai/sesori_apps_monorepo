@@ -1,23 +1,29 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
+import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginBusyPromptHandling;
 import "package:sesori_shared/sesori_shared.dart";
@@ -44,20 +50,36 @@ void main() {
   SesoriMessageService buildService() {
     final operations = SessionOperationDispatcher(sessionRepository: sessions);
     addTearDown(operations.dispose);
+    final clock = Clock.fixed(DateTime.utc(2026, 12, 10, 9));
+    final notices = SessionNoticeService(
+      sessions: sessions,
+      operations: operations,
+      prompts: prompts,
+      events: events,
+      plugins: _Plugins(),
+      tasks: _Tasks(),
+      agents: agents,
+    );
     return SesoriMessageService(
       agents: agents,
       messages: SesoriMessageRepository(
         dao: SesoriToolRecordDao(database: db),
-        clock: Clock.fixed(DateTime.utc(2026, 12, 10, 9)),
+        clock: clock,
       ),
-      notices: SessionNoticeService(
-        sessions: sessions,
-        operations: operations,
-        prompts: prompts,
-        events: events,
-        plugins: _Plugins(),
-        tasks: _Tasks(),
+      notices: notices,
+      work: WorkListService(
         agents: agents,
+        work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
+        pages: QuestionPageRepository(
+          dao: SesoriQuestionPageDao(database: db),
+          clock: clock,
+        ),
+        todos: TodoRepository(
+          dao: SesoriTodoDao(database: db),
+          clock: clock,
+        ),
+        notices: notices,
+        clock: clock,
       ),
     );
   }
@@ -108,6 +130,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "sesori"),
       agentId: coder.id,
       text: text,
+      workItem: null,
     );
     await pumpEventQueue();
   }

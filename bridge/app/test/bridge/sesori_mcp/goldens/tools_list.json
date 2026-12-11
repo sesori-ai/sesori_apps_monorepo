@@ -1315,7 +1315,7 @@
     },
     {
       "name": "message_agent",
-      "description": "Send a message to one of your agents. It reaches the agent's running turn where its harness allows, otherwise once that turn ends, and waits while the agent is paused. Find ids with list_agents. Sesori only.",
+      "description": "Send a message to one of your agents. It reaches the agent's running turn where its harness allows, otherwise once that turn ends, and waits while the agent is paused. Find ids with list_agents. Sesori only. To hand work over, pass work_item: it lands on the agent's work list in the same call, the message names it, and the result gives its id so you can block your own wait on it. Use add_work_item with agent_id only for list edits that need no message.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1325,6 +1325,35 @@
           "text": {
             "type": "string",
             "description": "The message, in up to 16,000 characters."
+          },
+          "work_item": {
+            "type": "object",
+            "description": "The work this message hands over, added to the agent's work list.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "A short title, up to 200 characters."
+              },
+              "summary": {
+                "type": "string",
+                "description": "What done looks like, up to 2,000 characters."
+              },
+              "details": {
+                "type": "string",
+                "description": "Anything else worth keeping, up to 16,000 characters."
+              },
+              "subtasks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Steps, in order, each up to 500 characters."
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1403,7 +1432,7 @@
     },
     {
       "name": "add_work_item",
-      "description": "Add an item to your work list, or to one of your agents' lists (Sesori only; the agent is told). The work list is your own record of what you are doing and what is next; it is not the user's To-dos. When an item has to wait, block it with block_work_item instead of writing ON HOLD, PAUSED or blocked into its name.",
+      "description": "Add an item to your work list, or to one of your agents' lists (Sesori only; the agent is told). The work list is your own record of what you are doing and what is next; it is not the user's To-dos. When an item has to wait, block it with block_work_item instead of writing ON HOLD, PAUSED or blocked into its name. To hand an agent new work, use message_agent with work_item instead, so the item and the message go together.",
       "inputSchema": {
         "type": "object",
         "properties": {

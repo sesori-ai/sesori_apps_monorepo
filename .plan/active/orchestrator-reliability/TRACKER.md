@@ -7,7 +7,7 @@
 | 3 | 🚧 Blocked items with typed links (bridge) | 1 | split: 3.a (model, tools, `workItem` and `time` links) in-review; 3.b (To-do and page links, direct answers) in-review. Deviations: `resolveLinks` also takes the outcome's `detail` and, like `waitersOf`, matches by target across all lists instead of one profile's (ids are unique, so waits survive a profile move); "Already sent" is derived when Sesori's notice is built from the same membership check the relay uses, so it survives a restart; an action page relays nothing; a `work_item` link's `agent_id` may be left out for the same list; `time.at` is ISO 8601 with offset; `SesoriToolArgumentParser` checks `kindFields` in lists |
 | 4 | 🌿 PR links | 3 | pending |
 | 5 | ⚙️ Blocked items in the app | 3 | pending |
-| 6 | ⚙️ Delegation lands on the list, and Sesori's waits | 3 | pending |
+| 6 | ⚙️ Delegation lands on the list, and Sesori's waits | 3 | in-review. Deviations: the text check counts the closing line without the item id, which is only known once the item is added, so a stored message may pass 16,000 characters by the id's length; `add_work_item`'s description also points Sesori at `message_agent`'s `work_item`; the refusal texts moved into a `WorkListRefusalFormatter` class shared by both groups |
 | 7 | 🚧 Auto-wake loop | 3 | pending |
 | 8 | ⚙️ Small check-in digest and a compact `list_work` | 3, 7 | pending |
 | 9 | 🌿 Preferences skill | 6 | pending |

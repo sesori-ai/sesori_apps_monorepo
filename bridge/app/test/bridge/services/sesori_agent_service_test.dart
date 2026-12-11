@@ -164,14 +164,6 @@ void main() {
     creation = _SessionCreation(db: db);
     projects = _Projects();
     notices = RecordingSessionNotices();
-    messages = SesoriMessageService(
-      agents: agents,
-      messages: SesoriMessageRepository(
-        dao: SesoriToolRecordDao(database: db),
-        clock: clock,
-      ),
-      notices: notices,
-    );
     imports = _RecordingImports();
     approvals = _RecordingApprovals();
     mutations = SessionMutationDispatcher(
@@ -206,6 +198,15 @@ void main() {
       todos: todos,
       notices: notices,
       clock: clock,
+    );
+    messages = SesoriMessageService(
+      agents: agents,
+      messages: SesoriMessageRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: clock,
+      ),
+      notices: notices,
+      work: work,
     );
     final learningService = LearningService(agents: agents, learning: learning, notices: notices, clock: clock);
     duties = _Duties(dao: SesoriDutyDao(database: db));
@@ -570,6 +571,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       text: "Review is done.",
+      workItem: null,
     );
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
@@ -986,6 +988,7 @@ void main() {
         caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
         agentId: seo.id,
         text: "Hi",
+        workItem: null,
       ),
       throwsA(
         isA<SesoriMessageRefusedException>().having((e) => e.reason, "reason", SesoriMessageRefusal.unknownAgent),
@@ -1015,6 +1018,21 @@ void main() {
         endsWith("$sesoriPlaybook\n\nYour instructions:\n\nReport every morning.\n\nYou have no skills yet."),
       ),
     );
+  });
+
+  test("the playbook hands work over on the list and keeps Sesori's waits as blocked items", () {
+    expect(
+      sesoriPlaybook,
+      allOf([
+        contains("hand it over with message_agent's work_item"),
+        contains("Use add_work_item with agent_id only for list edits that need no message."),
+        contains("add an item to your own work list and block it (block_work_item) on what you wait for"),
+        contains("tag it for_agent and link it on that agent's item"),
+        contains("message the agent with what replaced it and re-block its item"),
+        contains("Never relay again an answer marked “already sent to it”."),
+      ]),
+    );
+    expect(sesoriPlaybook, isNot(contains("add it to their work lists or message them")));
   });
 
   test("get_brief lists the caller's own open work, and leaves the section out when there is none", () async {
@@ -1461,6 +1479,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: docs.id,
       text: "Start with the README.",
+      workItem: null,
     );
     await pumpEventQueue();
     expect(notices.delivered, isEmpty);
@@ -1486,6 +1505,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: docs.id,
       text: "Start with the README.",
+      workItem: null,
     );
     await pumpEventQueue();
     expect(notices.delivered.last.notice.summary, "Start with the README.");

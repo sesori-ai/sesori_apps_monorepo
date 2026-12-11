@@ -495,13 +495,39 @@ _PauseSelfArguments _$PauseSelfArgumentsFromJson(Map json) =>
 
 _MessageAgentArguments _$MessageAgentArgumentsFromJson(Map json) =>
     $checkedCreate('_MessageAgentArguments', json, ($checkedConvert) {
-      $checkKeys(json, allowedKeys: const ['agent_id', 'text']);
+      $checkKeys(json, allowedKeys: const ['agent_id', 'text', 'work_item']);
       final val = _MessageAgentArguments(
         agentId: $checkedConvert('agent_id', (v) => v as String),
         text: $checkedConvert('text', (v) => v as String),
+        workItem: $checkedConvert(
+          'work_item',
+          (v) => v == null
+              ? null
+              : MessageWorkItemArgument.fromJson(
+                  Map<String, dynamic>.from(v as Map),
+                ),
+        ),
       );
       return val;
-    }, fieldKeyMap: const {'agentId': 'agent_id'});
+    }, fieldKeyMap: const {'agentId': 'agent_id', 'workItem': 'work_item'});
+
+_MessageWorkItemArgument _$MessageWorkItemArgumentFromJson(Map json) =>
+    $checkedCreate('_MessageWorkItemArgument', json, ($checkedConvert) {
+      $checkKeys(
+        json,
+        allowedKeys: const ['name', 'summary', 'details', 'subtasks'],
+      );
+      final val = _MessageWorkItemArgument(
+        name: $checkedConvert('name', (v) => v as String),
+        summary: $checkedConvert('summary', (v) => v as String?),
+        details: $checkedConvert('details', (v) => v as String?),
+        subtasks: $checkedConvert(
+          'subtasks',
+          (v) => (v as List<dynamic>?)?.map((e) => e as String).toList(),
+        ),
+      );
+      return val;
+    });
 
 _MessageSesoriArguments _$MessageSesoriArgumentsFromJson(Map json) =>
     $checkedCreate('_MessageSesoriArguments', json, ($checkedConvert) {

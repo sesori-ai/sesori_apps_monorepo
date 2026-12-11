@@ -16,12 +16,31 @@ enum MessageTool({
     readOnly: false,
     description:
         "Send a message to one of your agents. It reaches the agent's running turn where its harness allows, "
-        "otherwise once that turn ends, and waits while the agent is paused. Find ids with list_agents. Sesori only.",
+        "otherwise once that turn ends, and waits while the agent is paused. Find ids with list_agents. Sesori only. "
+        "To hand work over, pass work_item: it lands on the agent's work list in the same call, the message names "
+        "it, and the result gives its id so you can block your own wait on it. Use add_work_item with agent_id only "
+        "for list edits that need no message.",
     inputSchema: {
       "type": "object",
       "properties": {
         "agent_id": {"type": "string"},
         "text": {"type": "string", "description": "The message, in up to 16,000 characters."},
+        "work_item": {
+          "type": "object",
+          "description": "The work this message hands over, added to the agent's work list.",
+          "properties": {
+            "name": {"type": "string", "description": "A short title, up to 200 characters."},
+            "summary": {"type": "string", "description": "What done looks like, up to 2,000 characters."},
+            "details": {"type": "string", "description": "Anything else worth keeping, up to 16,000 characters."},
+            "subtasks": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "Steps, in order, each up to 500 characters.",
+            },
+          },
+          "required": ["name"],
+          "additionalProperties": false,
+        },
       },
       "required": ["agent_id", "text"],
       "additionalProperties": false,

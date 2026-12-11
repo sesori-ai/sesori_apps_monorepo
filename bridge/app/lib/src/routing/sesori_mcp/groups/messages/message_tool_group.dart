@@ -4,13 +4,21 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../repositories/models/work_item.dart";
 import "../../../../services/sesori_message_service.dart";
+import "../../../../services/work_list_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
+import "../work/work_list_refusal_formatter.dart";
 import "message_tool.dart";
 
 /// Messages between a profile's orchestrator and its agents.
 class MessageToolGroup({required final SesoriMessageService _messages}) implements SesoriToolGroup {
-  static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
+  // Keyed by Freezed's generated class, so a renamed model fails to compile.
+  static final SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
+    nestedPlaces: {"_$MessageWorkItemArgument": "work_item."},
+    kindFields: {},
+  );
+  static const WorkListRefusalFormatter _workRefusals = WorkListRefusalFormatter();
 
   /// How much of a message to an agent its result repeats for the app's line.
   /// Short enough that the detail line, JSON escaping included, stays within
@@ -56,6 +64,8 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
       );
     } on SesoriMessageRefusedException catch (error) {
       return SesoriToolFailure(text: _refusal(reason: error.reason));
+    } on WorkListRefusedException catch (error) {
+      return SesoriToolFailure(text: _workRefusals.format(reason: error.reason));
     }
   }
 
@@ -68,18 +78,39 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
       case MessageTool.messageAgent:
         final args = _arguments.parse(json: arguments, fromJson: MessageAgentArguments.fromJson);
         final text = requiredToolText(value: args.text, field: "text");
-        final agent = await _messages.messageAgent(caller: caller, agentId: args.agentId, text: text);
+        final sent = await _messages.messageAgent(
+          caller: caller,
+          agentId: args.agentId,
+          text: text,
+          workItem: switch (args.workItem) {
+            final item? => WorkItemDraft(
+              name: requiredToolText(value: item.name, field: "work_item.name"),
+              summary: optionalToolText(value: item.summary),
+              details: optionalToolText(value: item.details),
+              subtasks: [
+                for (final text in item.subtasks ?? const <String>[])
+                  requiredToolText(value: text, field: "work_item.subtasks"),
+              ],
+            ),
+            null => null,
+          },
+        );
+        final agent = sent.agent;
         final detail = SesoriToolDetail.messageAgent(
           agentId: agent.id,
           agentName: agent.name,
           preview: String.fromCharCodes(text.trim().runes.take(_previewLength)),
         );
+        final sending = switch (agent.pause) {
+          final pause? =>
+            "${agent.name} is paused (${pause.reason}), so your message waits until you resume it with "
+                "resume_agent.",
+          null => "Your message to ${agent.name} is on its way.",
+        };
         return detail.leading(
-          text: switch (agent.pause) {
-            final pause? =>
-              "${agent.name} is paused (${pause.reason}), so your message waits until you resume it with "
-                  "resume_agent.",
-            null => "Your message to ${agent.name} is on its way.",
+          text: switch (sent.item) {
+            final item? => "$sending Added “${item.name}” (id: ${item.id}) to ${agent.name}'s work list.",
+            null => sending,
           },
         );
       case MessageTool.messageSesori:
