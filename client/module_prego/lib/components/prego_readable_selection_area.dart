@@ -57,6 +57,9 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   final _selectionArea = GlobalKey<SelectionAreaState>();
   final _content = GlobalKey();
   final _focusNode = _KeepingFocusNode(debugLabel: "PregoReadableSelectionArea");
+  final _fieldActions = <Type, Action<Intent>>{
+    ExtendSelectionVerticallyToAdjacentLineIntent: _FieldVerticalCaretMoveAction(),
+  };
 
   /// The area this one is nested in, which owns the selection; null when
   /// this one is outermost.
@@ -194,7 +197,10 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
       focusNode: _focusNode,
       child: SelectionContainer(
         delegate: _selectionDelegate,
-        child: KeyedSubtree(key: _content, child: widget.child),
+        child: Actions(
+          actions: _fieldActions,
+          child: KeyedSubtree(key: _content, child: widget.child),
+        ),
       ),
     );
     return _OuterSelectionAreaScope(
@@ -207,6 +213,32 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
       ),
     );
   }
+}
+
+/// Lets a text field inside the area move its caret up and down a line.
+///
+/// A field's vertical caret move looks for an override above it and finds the
+/// [SelectableRegion]'s, which hands the move back to the field. The field's
+/// action is typed for every [DirectionalCaretMovementIntent] while the
+/// region's handback expects one for [ExtendSelectionVerticallyToAdjacentLineIntent]
+/// alone, so the handback throws a type error and up and down do nothing
+/// (flutter 3.50). Typed like the field's action, this override sits closer
+/// and hands the move straight back. Nothing else in the area moves a caret,
+/// and focus moving in clears the region's selection, so there is nothing for
+/// the region to extend.
+///
+/// ponytail: works around https://github.com/flutter/flutter/issues/192844;
+/// drop it once the fix (https://github.com/flutter/flutter/pull/196172) is in
+/// the Flutter version we ship.
+class _FieldVerticalCaretMoveAction() extends Action<DirectionalCaretMovementIntent> {
+  @override
+  bool get isActionEnabled => callingAction?.isActionEnabled ?? false;
+
+  @override
+  bool consumesKey(DirectionalCaretMovementIntent intent) => callingAction?.consumesKey(intent) ?? false;
+
+  @override
+  Object? invoke(DirectionalCaretMovementIntent intent) => callingAction?.invoke(intent);
 }
 
 /// A routed page's [PregoReadableSelectionArea] with [PregoReadableSelectionArea.page]
