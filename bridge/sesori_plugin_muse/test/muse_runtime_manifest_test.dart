@@ -1,0 +1,73 @@
+import "dart:io" show Platform;
+
+import "package:muse_plugin/muse_plugin.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
+import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
+import "package:test/test.dart";
+
+void main() {
+  const manifest = MuseRuntimeManifest();
+
+  test("keeps the PATH floor and targets 1.4.28", () {
+    expect(manifest.runtimeId, "muse");
+    expect(manifest.pathExecutableName, "muse");
+    expect(manifest.binaryFileName, Platform.isWindows ? "muse.exe" : "muse");
+    expect(manifest.minPathVersion.raw, "1.4.28");
+    expect(manifest.bundledVersion.raw, MuseRuntimeManifest.targetVersion);
+    expect(MuseRuntimeManifest.targetVersion, "1.4.28");
+  });
+
+  test("reads the version from `muse --version` output", () {
+    final validator = RuntimeVersionValidator(
+      commandExecutor: const _UnusedExecutor(),
+      manifest: manifest,
+      probeTimeout: Duration.zero,
+      executableLocator: const IoHostExecutableLocator(platformIsWindows: null),
+    );
+
+    expect(validator.parseVersionOutput(output: "Muse Code 1.4.28 (1.4.28-R10562.1)\n")?.raw, "1.4.28");
+    expect(validator.parseVersionOutput(output: "Muse Code 1.5.0 (1.5.0-R11000.1)\n")?.raw, "1.5.0");
+  });
+
+  test("maps all six official direct binary assets", () {
+    final assets = [
+      for (final os in [PlatformOs.macos, PlatformOs.linux, PlatformOs.windows])
+        for (final arch in [PlatformArch.arm64, PlatformArch.x64])
+          manifest.assetFor(
+                target: PlatformTarget(os: os, arch: arch),
+              ) ??
+              fail("missing $os $arch"),
+    ];
+
+    expect(assets, everyElement(isA<DirectBinaryRuntimeAsset>()));
+    expect(assets.map((asset) => asset.assetName), [
+      "muse-aarch64-macos",
+      "muse-x86-macos",
+      "muse-aarch64-linux",
+      "muse-x86-linux",
+      "muse-aarch64-windows.exe",
+      "muse-x86-windows.exe",
+    ]);
+    expect(assets.map((asset) => asset.sha256).toSet(), hasLength(6));
+    expect(assets, everyElement(predicate<RuntimeAsset>((asset) => RegExp(r"^[0-9a-f]{64}$").hasMatch(asset.sha256))));
+  });
+
+  test("builds the pinned lookaside download URL", () {
+    final asset =
+        manifest.assetFor(
+          target: const PlatformTarget(os: PlatformOs.macos, arch: PlatformArch.arm64),
+        ) ??
+        fail("missing macOS arm64 asset");
+
+    expect(asset.sha256, "b1d3a4032de4adceb19e247e1a423d1c4b0edaf425b1627333413382411a956e");
+    expect(
+      manifest.downloadUrlFor(asset: asset),
+      "https://lookaside.facebook.com/lookaside/muse/download/?channel=muse&version=1.4.28-R10562.1&file=muse-aarch64-macos",
+    );
+  });
+}
+
+class const _UnusedExecutor() implements CommandExecutor {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
