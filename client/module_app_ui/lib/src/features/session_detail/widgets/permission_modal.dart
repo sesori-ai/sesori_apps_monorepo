@@ -478,10 +478,14 @@ class const _PointerPermissionActions({
     }
     // A shortcut or reduced motion changes step at once. The new step's words
     // arrive as the room for them opens below what is being reviewed.
+    // A shortcut's resize takes a millisecond rather than none: a zero-length
+    // AnimatedSize re-dirties itself mid-layout, and dropping the wrapper only
+    // while a key is held would rebuild the step under it.
     final instant = prefersReducedMotion(context) || pregoActivatedByKeyboard;
-    return AnimatedSize(
-      duration: instant ? Duration.zero : pregoPointerEnterDuration,
-      reverseDuration: instant ? Duration.zero : pregoPointerExitDuration,
+    const shortcutResize = Duration(milliseconds: 1);
+    return PregoAnimatedSize(
+      duration: pregoActivatedByKeyboard ? shortcutResize : pregoPointerEnterDuration,
+      reverseDuration: pregoActivatedByKeyboard ? shortcutResize : pregoPointerExitDuration,
       curve: pregoPointerEnterCurve,
       alignment: Alignment.topCenter,
       child: TweenAnimationBuilder<double>(

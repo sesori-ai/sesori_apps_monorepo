@@ -114,8 +114,8 @@ class const _CheckInRows({required final SesoriCheckIns checkIns}) extends State
     final cubit = context.read<SesoriSettingsCubit>();
     void edit(CheckInSettings next) => cubit.editCheckIns(settings: next);
     final quietHours = settings.quietHours;
-    return AnimatedSize(
-      duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
+    return PregoAnimatedSize(
+      duration: transcriptMotionDuration,
       curve: transcriptMotionCurve,
       alignment: Alignment.topCenter,
       child: PregoGroupedRows(

@@ -68,8 +68,8 @@ class const DesktopBridgePopover({
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
             // A hint arriving or leaving grows or shrinks the panel smoothly
             // instead of snapping the actions below it.
-            child: AnimatedSize(
-              duration: context.isReducedMotion ? Duration.zero : _statusDetailTransition,
+            child: PregoAnimatedSize(
+              duration: _statusDetailTransition,
               curve: Curves.easeOut,
               alignment: AlignmentDirectional.topStart,
               child: Column(

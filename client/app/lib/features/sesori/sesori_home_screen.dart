@@ -282,8 +282,8 @@ class const _DisconnectedHome({
 class const _AnimatedBanner() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return AnimatedSize(
-      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+    return PregoAnimatedSize(
+      duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: ConnectionBanner.maybeFor(context) ?? const SizedBox(width: double.infinity),

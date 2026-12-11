@@ -35,8 +35,8 @@ class _AgentToolsSettingsSectionState() extends State<AgentToolsSettingsSection>
       BridgeSettingsUnsupported() || BridgeSettingsFailure() => (null, null),
     };
     _lastShown = shown;
-    return AnimatedSize(
-      duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
+    return PregoAnimatedSize(
+      duration: transcriptMotionDuration,
       curve: transcriptMotionCurve,
       alignment: AlignmentDirectional.topStart,
       child: switch (shown) {

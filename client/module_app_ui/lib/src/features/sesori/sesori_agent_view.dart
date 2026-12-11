@@ -349,8 +349,8 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
             ),
             accent: null,
           ),
-          AnimatedSize(
-            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+          PregoAnimatedSize(
+            duration: const Duration(milliseconds: 200),
             alignment: Alignment.topCenter,
             child: _showsDone
                 ? PregoGroupedRows(

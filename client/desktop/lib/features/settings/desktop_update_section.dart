@@ -64,7 +64,7 @@ class const _AutomaticUpdateRows({required final DesktopUpdateReady? ready}) ext
         ),
         PregoGroupedRowPosition(
           isLast: true,
-          child: AnimatedSize(
+          child: PregoAnimatedSize(
             duration: duration,
             curve: Curves.easeOut,
             alignment: AlignmentDirectional.topCenter,
@@ -109,7 +109,7 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
     return PregoGroupedRow(
       icon: TablerRegular.cloud_download,
       title: Text(loc.desktopUpdatesCheck),
-      subtitle: AnimatedSize(
+      subtitle: PregoAnimatedSize(
         duration: duration,
         curve: Curves.easeOut,
         alignment: AlignmentDirectional.topStart,

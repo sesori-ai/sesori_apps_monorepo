@@ -1009,8 +1009,8 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   ),
                 ],
               ),
-              AnimatedSize(
-                duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+              PregoAnimatedSize(
+                duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
                 child: switch ((send, blocked)) {
@@ -1207,8 +1207,8 @@ class const _InboxCard({
               ],
               const SizedBox(height: PregoSpacing.lg),
               Wrap(spacing: PregoSpacing.md, runSpacing: PregoSpacing.md, children: actions),
-              AnimatedSize(
-                duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+              PregoAnimatedSize(
+                duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
                 child: notice != null

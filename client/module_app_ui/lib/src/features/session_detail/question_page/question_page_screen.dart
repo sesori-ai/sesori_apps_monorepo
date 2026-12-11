@@ -1124,7 +1124,7 @@ class const _LeftPill({required final int left}) extends StatelessWidget {
     final prego = context.prego;
     final loc = context.loc;
     final duration = context.isReducedMotion ? Duration.zero : _contentDuration;
-    return AnimatedSize(
+    return PregoAnimatedSize(
       duration: duration,
       curve: Curves.easeOutCubic,
       alignment: AlignmentDirectional.centerEnd,

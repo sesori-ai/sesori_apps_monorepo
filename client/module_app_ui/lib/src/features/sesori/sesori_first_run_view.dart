@@ -133,8 +133,8 @@ class const SesoriHarnessPicker({
           ),
         ),
         // The failure grows in below the list, so nothing above it moves.
-        AnimatedSize(
-          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+        PregoAnimatedSize(
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: failedHarness == null

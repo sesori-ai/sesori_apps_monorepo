@@ -108,7 +108,7 @@ class const HandoffMarkerRow({super.key, required final TranscriptHandoffMarker 
                 ),
               ),
               // Eases its width in, so the centred line slides over instead of jumping.
-              AnimatedSize(
+              PregoAnimatedSize(
                 duration: duration,
                 curve: transcriptMotionCurve,
                 child: AnimatedOpacity(

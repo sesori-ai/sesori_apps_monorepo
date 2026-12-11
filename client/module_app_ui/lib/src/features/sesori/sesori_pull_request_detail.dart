@@ -188,7 +188,7 @@ class const _SesoriPullRequestDetail({
           // A status change grows or folds the reasons rather than snapping.
           // Its words can be selected and copied.
           child: PregoReadableSelectionArea(
-            child: AnimatedSize(
+            child: PregoAnimatedSize(
               duration: duration,
               curve: Curves.easeOut,
               alignment: AlignmentDirectional.topStart,
