@@ -226,6 +226,10 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
 /// and hands the move straight back. Nothing else in the area moves a caret,
 /// and focus moving in clears the region's selection, so there is nothing for
 /// the region to extend.
+///
+/// ponytail: works around https://github.com/flutter/flutter/issues/192844;
+/// drop it once the fix (https://github.com/flutter/flutter/pull/196172) is in
+/// the Flutter version we ship.
 class _FieldVerticalCaretMoveAction() extends Action<DirectionalCaretMovementIntent> {
   @override
   bool get isActionEnabled => callingAction?.isActionEnabled ?? false;
