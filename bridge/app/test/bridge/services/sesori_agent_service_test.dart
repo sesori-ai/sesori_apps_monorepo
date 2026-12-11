@@ -36,6 +36,7 @@ import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
+import "package:sesori_bridge/src/services/session_continuation_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -75,6 +76,7 @@ void main() {
   late _RecordingApprovals approvals;
   late DutyRepository duties;
   late _WakeUps wakeUps;
+  late _Continuations continuations;
   late SessionMutationDispatcher mutations;
   late AgentToolGroup group;
   late String profileA;
@@ -180,11 +182,13 @@ void main() {
     final learningService = LearningService(agents: agents, learning: learning, notices: notices, clock: clock);
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     wakeUps = _WakeUps();
+    continuations = _Continuations();
     service = SesoriAgentService(
       agents: agents,
       duties: duties,
       wakeUps: wakeUps,
       abort: _UnusedAborts(),
+      continuations: continuations,
       learning: learningService,
       setup: SesoriSetupService(
         profiles: profiles,
@@ -546,6 +550,7 @@ void main() {
 
     expect((await duties.get(dutyId: duty.id))?.ownerAgentId, isNull);
     expect(wakeUps.cancelledSessions, [seo.sessionId]);
+    expect(continuations.disabledSessions, [seo.sessionId]);
     expect(plugin.releasedSessions, hasLength(1));
     expect(await agents.agentById(agentId: seo.id), isNull);
     expect(await agents.agentForSession(sessionId: seo.sessionId), isNull);
@@ -1225,6 +1230,19 @@ class _WakeUps() implements SessionWakeUpService {
 }
 
 class _UnusedAborts() implements SessionAbortService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Continuations() implements SessionContinuationService {
+  final List<String> disabledSessions = [];
+
+  @override
+  Future<Session> setEnabled({required String sessionId, required bool enabled}) async {
+    if (!enabled) disabledSessions.add(sessionId);
+    throw UnimplementedError("retirement ignores the session it returns");
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

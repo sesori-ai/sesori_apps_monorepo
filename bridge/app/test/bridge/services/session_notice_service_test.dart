@@ -5,6 +5,7 @@ import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
@@ -30,6 +31,7 @@ void main() {
   late _Events events;
   late _Plugins plugins;
   late _Tasks tasks;
+  late _Agents agents;
   late SessionNoticeService service;
 
   setUp(() {
@@ -38,6 +40,7 @@ void main() {
     events = _Events();
     plugins = _Plugins();
     tasks = _Tasks();
+    agents = _Agents();
     final operations = SessionOperationDispatcher(sessionRepository: sessions);
     addTearDown(operations.dispose);
     service = SessionNoticeService(
@@ -47,6 +50,7 @@ void main() {
       events: events,
       plugins: plugins,
       tasks: tasks,
+      agents: agents,
     );
   });
 
@@ -198,11 +202,13 @@ void main() {
     expect(prompts.sent, hasLength(1));
   });
 
-  test("an archived or deleted session gets nothing", () async {
+  test("an archived or deleted session, or a retired agent's, gets nothing", () async {
     sessions.archived = true;
     expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.skippedInactive);
     sessions.archived = false;
     expect(await _derived(service: service, sessionId: "missing"), SessionNoticeOutcome.skippedInactive);
+    agents.retiredSessionIds.add("s1");
+    expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.skippedInactive);
 
     expect(prompts.sent, isEmpty);
   });
@@ -423,6 +429,16 @@ final class _Plugins() implements PluginLifecycleService {
 
   @override
   PluginBusyPromptHandling? busyPromptHandling({required String pluginId}) => handling;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Agents() implements SesoriAgentRepository {
+  final Set<String> retiredSessionIds = {};
+
+  @override
+  Future<bool> isRetiredSession({required String sessionId}) async => retiredSessionIds.contains(sessionId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -973,6 +973,7 @@ class Orchestrator({
       events: sessionEventDispatcher,
       plugins: _pluginLifecycleService,
       tasks: scheduledTaskRepository,
+      agents: _sesoriAgents,
     );
     final permissionApprovalRetryService = PermissionApprovalRetryService(
       autoApproval: permissionAutoApprovalService,
@@ -1193,6 +1194,7 @@ class Orchestrator({
       sessionMutations: sessionMutationDispatcher,
       autoApproval: permissionAutoApprovalService,
       duties: dutyRepository,
+      continuations: sessionContinuationService,
       wakeUps: sessionWakeUpService,
       abort: sessionAbortService,
       clock: clock,

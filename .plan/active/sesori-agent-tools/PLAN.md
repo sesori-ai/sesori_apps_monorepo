@@ -68,9 +68,10 @@ deferred. Nothing here may block either, so no step deletes an agent's session, 
 ### Complexity budget
 
 - New persistent state: one nullable column. No new in-memory state.
-- Deliberately not added: a per-delivery "retired" check in the notice service (the roster filter already stops
-  every outbox), un-retire, moving open work automatically, a question-page approval before retiring, a dedicated
-  retirement service.
+- The notice service refuses a retired agent's session (review: a command wake-up already running would otherwise
+  start a turn), retirement turns off auto-continuation, and the marker and duty hand-back share one transaction.
+- Deliberately not added: un-retire, moving open work automatically, a question-page approval before retiring (the
+  user decided against it), a dedicated retirement service.
 - Accepted risk (rare, low damage): a message from the agent to Sesori still waiting when it is retired is dropped;
   a PR report already in flight in the moments before the next poll may still reach the stopped session.
 

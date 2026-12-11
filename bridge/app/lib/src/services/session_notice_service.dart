@@ -11,6 +11,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/session_quietness.dart";
 import "../repositories/scheduled_task_repository.dart";
+import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/trackers/prompt_stamp.dart";
 import "plugin_lifecycle_service.dart";
@@ -36,6 +37,7 @@ class const SessionNoticeService({
   required final SessionEventDispatcher _events,
   required final PluginLifecycleService _plugins,
   required final ScheduledTaskRepository _tasks,
+  required final SesoriAgentRepository _agents,
 }) {
   /// Sends the notice [build] makes into [sessionId] as soon as [timing]
   /// allows, skipping an archived or deleted session. Completes once it is
@@ -72,7 +74,7 @@ class const SessionNoticeService({
     required Future<void> Function()? onSent,
   }) async {
     if (await _promptableSession(sessionId: sessionId) == null) {
-      Log.i("Skipped a notice for session $sessionId: it is archived or deleted");
+      Log.i("Skipped a notice for session $sessionId: it is archived, deleted or a retired agent's");
       return SessionNoticeOutcome.skippedInactive;
     }
     // Listening before the first check keeps an idle that lands between a
@@ -188,9 +190,12 @@ class const SessionNoticeService({
   }
 
   /// [sessionId]'s stored session, or null when it is deleted or archived.
+  /// The session [sessionId], or null when it is deleted, archived or the
+  /// session of a retired agent, which no notice may start a turn in.
   Future<Session?> _promptableSession({required String sessionId}) async {
     final session = await _sessions.getCatalogSession(sessionId: sessionId);
-    return session == null || session.time?.archived != null ? null : session;
+    if (session == null || session.time?.archived != null) return null;
+    return await _agents.isRetiredSession(sessionId: sessionId) ? null : session;
   }
 
   static bool _isIdle({required NormalizedBridgeEvent event, required String sessionId}) {

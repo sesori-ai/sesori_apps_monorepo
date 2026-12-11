@@ -25,6 +25,7 @@ import "project_mutation_service.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
 import "session_abort_service.dart";
+import "session_continuation_service.dart";
 import "session_creation_service.dart";
 import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
@@ -123,6 +124,7 @@ class SesoriAgentService({
   required final SessionMutationDispatcher _sessionMutations,
   required final PermissionAutoApprovalService _autoApproval,
   required final DutyRepository _duties,
+  required final SessionContinuationService _continuations,
   required final SessionWakeUpService _wakeUps,
   required final SessionAbortService _abort,
   required final Clock _clock,
@@ -470,8 +472,13 @@ class SesoriAgentService({
   /// history.
   Future<SesoriAgentRetirement> retireAgent({required SesoriToolCaller caller, required String agentId}) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
-    await _agents.retire(agentId: agent.id);
-    final duties = await _duties.handBack(agentId: agent.id, now: _clock.now());
+    // One transaction, so a restart never leaves duties on a retired agent.
+    final duties = await _duties.transaction(
+      action: () async {
+        await _agents.retire(agentId: agent.id);
+        return await _duties.handBack(agentId: agent.id, now: _clock.now());
+      },
+    );
     await _wakeUps.cancelAllOfSession(sessionId: agent.sessionId);
     await _stopRetired(agent: agent);
     Log.i("Retired agent ${agent.id}; ${duties.length} duties went back to its orchestrator");
@@ -482,9 +489,10 @@ class SesoriAgentService({
     );
   }
 
-  /// Stops [agent]'s running turn the way Stop does, sub-agents included, and
-  /// lets go of its harness process. It is retired either way, so a failure
-  /// is only logged.
+  /// Stops [agent]'s running turn the way Stop does, sub-agents included,
+  /// lets go of its harness process and turns off its auto-continuation, so
+  /// no quota reset sends it "Continue.". It is retired either way,
+  /// so a failure is only logged.
   Future<void> _stopRetired({required SesoriAgent agent}) async {
     try {
       if (await _sessions.sessionHasWork(sessionId: agent.sessionId)) {
@@ -499,6 +507,7 @@ class SesoriAgentService({
       }
       final release = await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
       Log.i("Harness process of retired agent ${agent.id}: ${release.name}");
+      await _continuations.setEnabled(sessionId: agent.sessionId, enabled: false);
     } on Object catch (error, stackTrace) {
       Log.w("Could not stop retired agent ${agent.id}", error, stackTrace);
     }

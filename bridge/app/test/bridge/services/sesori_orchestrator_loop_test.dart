@@ -57,6 +57,7 @@ void main() {
         events: events,
         plugins: _Plugins(),
         tasks: _Tasks(),
+        agents: agents,
       ),
     );
   }

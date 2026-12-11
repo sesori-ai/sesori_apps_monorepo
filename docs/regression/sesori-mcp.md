@@ -161,9 +161,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
   pause (time in UTC milliseconds) and `retiredAt` (UTC milliseconds, null while on the roster), and answers 400
   without a profile.
 - `retire_agent` keeps the agent's roster row and session and stamps `retired_at`; only an agent row can carry it. At
-  once: a running turn stops the way Stop does (sub-agents included) and its harness process is let go, every wake-up
-  of its session is cancelled, its duties go to the orchestrator (owner null), and its waiting opening notice is
-  dropped. The reply names each handed-back duty with its id and each open work item, which stays on the retired
+  once: the marker and the duties' hand-back to the orchestrator (owner null) commit in one transaction, a running turn
+  stops the way Stop does (sub-agents included), its harness process is let go, its auto-continuation is turned off,
+  every wake-up of its session is cancelled, and its waiting opening notice is dropped. No bridge notice starts a turn
+  in a retired agent's session, so a command wake-up already running delivers nothing. The reply names each handed-back duty with its id and each open work item, which stays on the retired
   agent's list as history. From then on every tool reads the agent id as unknown (`message_agent`, work, duty,
   learning and `retire_agent` again), `list_agents` and `get_brief` leave it out, no outbox delivers to it, and its
   name is free for a new agent. The tool host reports its session as ended, so the PR monitor ends its watches
