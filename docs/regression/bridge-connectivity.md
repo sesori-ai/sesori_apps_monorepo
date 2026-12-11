@@ -241,7 +241,10 @@ an id.
 - Readiness claimed before registration, auth send, listener setup, or read arming.
 - Plaintext session content crossing the relay, or a client served without key exchange.
 - A new app failing to load pages from a v1.9.0 bridge, a v1.9.0 app receiving
-  a deflated response, an attachment fetch or live event arriving deflated, or
+  a deflated response, an attachment fetch arriving deflated, a live event
+  arriving deflated on a subscription that didn't send `acceptsDeflatedEvents`
+  (v1.9.0 and older apps), a current app's subscription receiving plain events
+  from a current bridge, or
   a deflated response that the app cannot read. A large response decoding on
   the UI isolate, or decoding differently off it.
 - Health keeps responding while clients cannot reach the bridge after relay

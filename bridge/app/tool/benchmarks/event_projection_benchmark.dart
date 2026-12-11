@@ -231,6 +231,7 @@ class const _EventProjectionBenchmark({required final _BenchmarkConfiguration _c
         client: relay.client,
         connection: relay.connection,
         attachmentDelivery: MessageAttachmentDelivery.inline,
+        deflateEvents: false,
       );
       sseManager.unsubscribe(connID: 1);
     } finally {

@@ -3701,7 +3701,10 @@ class OrchestratorSession._({
             );
         }
       case final RelaySseSubscribe subscribe:
-        Log.v("SseSubscribe: path=${subscribe.path} attachments=${subscribe.attachmentDelivery.name}");
+        Log.v(
+          "SseSubscribe: path=${subscribe.path} attachments=${subscribe.attachmentDelivery.name} "
+          "deflated=${subscribe.acceptsDeflatedEvents}",
+        );
         try {
           _sseManager.subscribePath(
             connID: connID,
@@ -3709,6 +3712,7 @@ class OrchestratorSession._({
             client: _client,
             connection: connection,
             attachmentDelivery: subscribe.attachmentDelivery,
+            deflateEvents: subscribe.acceptsDeflatedEvents,
           );
           _trackRelayCompletion(
             completion: _completeInitialProjectsSummary(connID: connID),

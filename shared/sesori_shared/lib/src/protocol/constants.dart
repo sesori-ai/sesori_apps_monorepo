@@ -12,9 +12,11 @@ abstract final class RelayProtocol() {
   ///
   /// The layout is this marker followed by a raw deflate stream (no zlib
   /// header) of the UTF-8 JSON message. A plain plaintext always starts with
-  /// [jsonStartByte], so the reader needs no other signal. Only a response to
-  /// a `RelayRequest` whose `acceptsDeflatedResponse` is true uses it; the
-  /// outer frame and [versionByte] are unchanged.
+  /// [jsonStartByte], so the reader needs no other signal. The bridge uses it
+  /// only when the app asked: for a response to a `RelayRequest` whose
+  /// `acceptsDeflatedResponse` is true, and for every event of an SSE
+  /// subscription whose `acceptsDeflatedEvents` is true. The outer frame and
+  /// [versionByte] are unchanged.
   static const int deflatedPlaintextMarker = 0x00;
 
   /// Relay WebSocket messages are capped at 64 MiB by the relay server.

@@ -243,6 +243,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
           client: relay.client,
           connection: relay.connection,
           attachmentDelivery: MessageAttachmentDelivery.inline,
+          deflateEvents: false,
         );
         sseManager.unsubscribe(connID: 1);
       } finally {

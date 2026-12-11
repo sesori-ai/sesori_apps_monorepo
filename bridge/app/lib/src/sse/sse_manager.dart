@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/relay_client.dart";
+import "../foundation/relay_plaintext_codec.dart";
 import "sse_event_delivery.dart";
 
 /// One connection's queue plus the attachment shape it subscribed with.
@@ -49,12 +50,16 @@ class SSEManager({
   /// receives and stays with its queue: only an orphan queued for the same
   /// mode is adopted, so a replayed event can never hand a stored reference to
   /// a subscriber that asked for inline data.
+  ///
+  /// [deflateEvents] deflates every event sent to this connection, adopted
+  /// backlog included, because the choice is made at send time.
   void subscribePath({
     required int connID,
     required String path,
     required RelayClient client,
     required RelayConnection connection,
     required MessageAttachmentDelivery attachmentDelivery,
+    required bool deflateEvents,
   }) {
     final orphan = _popValidOrphan(attachmentDelivery: attachmentDelivery);
     final subscriptionOwner = Object();
@@ -73,6 +78,7 @@ class SSEManager({
           client: client,
           connection: connection,
           subscriptionOwner: subscriptionOwner,
+          deflate: deflateEvents,
         ),
         onError: _createErrorHandler(connID),
       );
@@ -217,14 +223,16 @@ class SSEManager({
     required RelayClient client,
     required RelayConnection connection,
     required Object subscriptionOwner,
+    required bool deflate,
   }) {
     return (SesoriSseEvent event) async {
       Log.v("[sse] dequeuing event for connID=$connID: ${event.runtimeType}");
       final eventData = jsonEncode(_toOpenCodeFormat(event));
       final relayMessage = RelayMessage.sseEvent(data: eventData);
-      final payloadBytes = utf8.encode(jsonEncode(relayMessage.toJson()));
-      Log.v("[sse] sending ${payloadBytes.length} bytes to connID=$connID");
-      final framed = await frame(payloadBytes, encryptor: _encryptor);
+      final jsonBytes = utf8.encode(jsonEncode(relayMessage.toJson()));
+      final plaintext = encodeRelayPlaintext(json: jsonBytes, deflate: deflate);
+      Log.v("[sse] sending ${plaintext.length} bytes (json ${jsonBytes.length}) to connID=$connID");
+      final framed = await frame(plaintext, encryptor: _encryptor);
       final outcome = client.sendIfCurrent(
         connection: connection,
         connID: connID,
@@ -234,7 +242,7 @@ class SSEManager({
         _unsubscribeIfOwned(connID: connID, subscriptionOwner: subscriptionOwner);
         throw const _StaleRelayConnectionException();
       }
-      _onBytesSent(payloadBytes.length);
+      _onBytesSent(plaintext.length);
     };
   }
 

@@ -378,11 +378,12 @@ as String,
 @JsonSerializable()
 
 class RelaySseSubscribe implements RelayMessage {
-  const RelaySseSubscribe({required this.path, this.attachmentDelivery = MessageAttachmentDelivery.inline,  String? $type}): $type = $type ?? 'sse_subscribe';
+  const RelaySseSubscribe({required this.path, this.attachmentDelivery = MessageAttachmentDelivery.inline, this.acceptsDeflatedEvents = false,  String? $type}): $type = $type ?? 'sse_subscribe';
   factory RelaySseSubscribe.fromJson(Map<String, dynamic> json) => _$RelaySseSubscribeFromJson(json);
 
  final  String path;
 @JsonKey() final  MessageAttachmentDelivery attachmentDelivery;
+@JsonKey() final  bool acceptsDeflatedEvents;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -401,18 +402,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is RelaySseSubscribe&&(identical(other.path, path) || other.path == path)&&(identical(other.attachmentDelivery, attachmentDelivery) || other.attachmentDelivery == attachmentDelivery));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is RelaySseSubscribe&&(identical(other.path, path) || other.path == path)&&(identical(other.attachmentDelivery, attachmentDelivery) || other.attachmentDelivery == attachmentDelivery)&&(identical(other.acceptsDeflatedEvents, acceptsDeflatedEvents) || other.acceptsDeflatedEvents == acceptsDeflatedEvents));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,path,attachmentDelivery);
+    return Object.hash(runtimeType,path,attachmentDelivery,acceptsDeflatedEvents);
 }
 
 @override
 String toString() {
-    return 'RelayMessage.sseSubscribe(path: $path, attachmentDelivery: $attachmentDelivery)';
+    return 'RelayMessage.sseSubscribe(path: $path, attachmentDelivery: $attachmentDelivery, acceptsDeflatedEvents: $acceptsDeflatedEvents)';
 }
 
 
@@ -423,7 +424,7 @@ abstract mixin class $RelaySseSubscribeCopyWith<$Res> implements $RelayMessageCo
   factory $RelaySseSubscribeCopyWith(RelaySseSubscribe value, $Res Function(RelaySseSubscribe) _then) = _$RelaySseSubscribeCopyWithImpl;
 @useResult
 $Res call({
- String path, MessageAttachmentDelivery attachmentDelivery
+ String path, MessageAttachmentDelivery attachmentDelivery, bool acceptsDeflatedEvents
 });
 
 
@@ -440,11 +441,12 @@ class _$RelaySseSubscribeCopyWithImpl<$Res>
 
 /// Create a copy of RelayMessage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? path = null,Object? attachmentDelivery = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? path = null,Object? attachmentDelivery = null,Object? acceptsDeflatedEvents = null,}) {
   return _then(RelaySseSubscribe(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,attachmentDelivery: null == attachmentDelivery ? _self.attachmentDelivery : attachmentDelivery // ignore: cast_nullable_to_non_nullable
-as MessageAttachmentDelivery,
+as MessageAttachmentDelivery,acceptsDeflatedEvents: null == acceptsDeflatedEvents ? _self.acceptsDeflatedEvents : acceptsDeflatedEvents // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
