@@ -17,6 +17,7 @@ sesori_apps_monorepo/
 │   sesori_plugin_antigravity/  # Google Antigravity ACP backend plugin
 │   sesori_plugin_cursor/       # Cursor ACP backend plugin
 │   sesori_plugin_copilot/      # GitHub Copilot ACP backend plugin
+│   sesori_plugin_muse/         # Muse Code ACP backend plugin
 │   sesori_plugin_grok/         # Grok Build ACP backend plugin
 │   sesori_plugin_deepseek/     # DeepSeek ACP backend plugin
 │   sesori_plugin_omp/          # Oh My Pi ACP backend plugin
@@ -88,6 +89,8 @@ graph TD
   sesori_plugin_copilot --> sesori_bridge_foundation
   sesori_plugin_copilot --> sesori_plugin_acp
   sesori_plugin_copilot --> sesori_plugin_runtime
+  sesori_plugin_muse[bridge/sesori_plugin_muse] --> sesori_plugin_interface
+  sesori_plugin_muse --> sesori_plugin_acp
   sesori_plugin_grok --> sesori_plugin_interface
   sesori_plugin_grok --> sesori_bridge_foundation
   sesori_plugin_grok --> sesori_plugin_acp
