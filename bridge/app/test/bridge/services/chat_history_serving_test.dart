@@ -482,6 +482,78 @@ void main() {
       expect(repository.fetchCount, 1);
     });
 
+    test(
+      "a read the plugin's turn end lets through, ahead of the turn's last captures, keeps the reply once",
+      () async {
+        final transcript = [
+          replayed(
+            id: "ses_a-h1-user",
+            info: _message(id: "ses_a-h1-user"),
+            text: "Say ALPHA",
+          ),
+          replayed(
+            id: "ses_a-h2-assistant",
+            info: _assistant(id: "ses_a-h2-assistant"),
+            text: "ALPHA",
+          ),
+        ];
+        final repository = _FakeSessionRepository(transcript: transcript)
+          ..replaysDuringTurn = false
+          ..status = const SessionStatus.busy(since: null);
+        final history = createTestChatHistory(sessionRepository: repository);
+        await history.service.captureMessage(
+          sessionId: "ses_a",
+          message: _message(id: "prm_n-user"),
+        );
+        await history.service.capturePart(
+          sessionId: "ses_a",
+          part: const MessagePart.text(
+            id: "prm_n-user-p1",
+            sessionID: "ses_a",
+            messageID: "prm_n-user",
+            text: "Say ALPHA",
+          ),
+        );
+        await history.service.captureMessage(
+          sessionId: "ses_a",
+          message: _assistant(id: "live-reply"),
+        );
+        await history.service.getSessionMessages(sessionId: "ses_a");
+        expect(repository.fetchCount, 0);
+
+        // The plugin settles the turn and reports idle at once, while the
+        // bridge's event pipeline still holds the reply's final text and the
+        // idle event. A read in that gap imports; the pipeline catches up while
+        // it fetches, so the text lands behind the import.
+        final liveCaptures = <Future<void>>[];
+        repository
+          ..status = const SessionStatus.idle()
+          ..onFetch = () {
+            repository.onFetch = null;
+            liveCaptures.add(
+              history.service.capturePart(
+                sessionId: "ses_a",
+                part: const MessagePart.text(
+                  id: "live-reply-p1",
+                  sessionID: "ses_a",
+                  messageID: "live-reply",
+                  text: "ALPHA",
+                ),
+              ),
+            );
+            history.service.reimportAfterTurn(sessionId: "ses_a");
+          };
+        await history.service.getSessionMessages(sessionId: "ses_a");
+        await Future.wait(liveCaptures);
+        await history.service.drain();
+
+        final afterTurn = await history.service.getSessionMessages(sessionId: "ses_a", storedOnly: true);
+        expect(afterTurn.messages.map((message) => message.info), [isA<MessageUser>(), isA<MessageAssistant>()]);
+        expect(afterTurn.messages.last.info.id, "ses_a-h2-assistant");
+        expect(repository.fetchCount, 2, reason: "the turn's end re-reads after the import it overtook");
+      },
+    );
+
     test("an open during the turn re-reads in the background only after it", () async {
       final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")]);
       final history = createTestChatHistory(sessionRepository: repository);
