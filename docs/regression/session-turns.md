@@ -113,7 +113,8 @@ defaults and queued client sends coherent.
   or the harness's own abort wording. Pi, OpenCode (v1 and v2), Claude Code and Codex mark their native stop record
   stopped (Claude Code's interrupt record by its uuid, with the CLI's "No response requested." filler hidden; Codex's
   interrupted turn by its turn id), so the line shows live and after a reload as one row, with no interrupt bubble. On
-  the ACP harnesses (Hermes, Cursor, DeepSeek, Grok, Copilot, Antigravity and OMP) the bridge adds one stopped row when
+  the ACP harnesses (Hermes, Cursor, DeepSeek, Grok, Copilot, Antigravity, OMP and Muse; Muse through the shared ACP
+  code, not yet verified live, pending the step 7 live run) the bridge adds one stopped row when
   the agent ends a turn the user's Stop cancelled; they record no stop, so the bridge keeps that line after a reload
   while the replay holds the turn's prompt. An OMP stop before the reply produced anything is recorded as
   "Interrupted by user", which replays as the same one line. A shutdown, a plugin restart, a follow-up that
@@ -793,8 +794,8 @@ defaults and queued client sends coherent.
   stop-and-send, immediately cancelling the active turn and
   dispatching the queued input after cancellation settles. Further already-queued
   inputs retain FIFO order; natural-completion queueing is not valid production
-  behavior. Antigravity, Cursor, Hermes, DeepSeek, Copilot, and Grok always use
-  it. OMP instead steers a prompt follow-up into its running prompt turn
+  behavior. Antigravity, Cursor, Hermes, DeepSeek, Copilot, Grok, and Muse (which
+  advertises no steering over ACP) always use it. OMP instead steers a prompt follow-up into its running prompt turn
   through `_session/steering` when the process advertises
   `_meta.steering.supported`: the row shows Sending without Cancel, and once OMP
   reports it injected, its user message appears and the running turn continues
@@ -1469,6 +1470,7 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
 - Copilot: `bridge/sesori_plugin_copilot/` and the shared ACP plugin implementation
 - Antigravity: `bridge/sesori_plugin_antigravity/` and the shared ACP plugin implementation
 - Grok: `bridge/sesori_plugin_grok/` and the shared ACP plugin implementation
+- Muse: `bridge/sesori_plugin_muse/` and the shared ACP plugin implementation
 - Client gate and shared presentation:
   `client/module_core/lib/src/cubits/session_detail/`,
   `client/module_core/lib/src/services/session_interaction_calculator.dart`,

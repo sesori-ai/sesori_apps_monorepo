@@ -89,7 +89,7 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   A session's stale-option recovery shows that guidance and parks the prompt instead of retrying.
 - A native command that changes a setting a composer picker owns is never listed, and sending one fails as stale:
   Claude `/model`, `/effort`, `/fast`; OMP `/model`, `/switch`, `/effort`; Hermes `/model`; Copilot `/model`,
-  `/allow-all`, `/permissions`; Grok `/always-approve`. Commands no picker covers stay listed.
+  `/allow-all`, `/permissions`; Grok `/always-approve`; Muse `/manage-settings`. Commands no picker covers stay listed.
 
 ### Model and effort catalog rules
 
@@ -139,7 +139,11 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   report project-scoped authentication-required with local `/login` guidance when no model is usable; a Pi turn
   rejected with its logged-out text shows the login toast. Pi startup extension dialogs use the RPC question path
   before native RPC reads input; catalog probes cancel them without granting MCP access, and buffered input keeps its
-  order and bytes.
+  order and bytes. Muse options are plugin-scoped: it discovers models and per-model reasoning levels in an unprompted
+  probe session in its own ACP process, which it stops afterwards (Muse 1.4.28 has no `session/close`). It offers one
+  agent; Muse's ACP mode is an approval posture, not an agent, so it is not offered. Model then reasoning level are
+  applied through `session/set_config_option` before a turn, and a level Muse no longer offers fails as stale. Not
+  verified with a signed-in account; pending the step 7 live run.
 
 ### Composer options
 
@@ -319,7 +323,7 @@ catalog differs, malformed optional entries, refresh failure with a last-good ca
   `shared/sesori_shared/lib/src/models/sesori/session_options_error_response.dart`.
 - Plugins: `bridge/sesori_plugin_opencode/lib/src/v2/`, `bridge/sesori_plugin_codex/lib/src/repositories/`, and the
   services and repositories of `sesori_plugin_omp`, `sesori_plugin_deepseek`, `sesori_plugin_copilot`,
-  `sesori_plugin_antigravity`, `sesori_plugin_grok`, with their package tests.
+  `sesori_plugin_antigravity`, `sesori_plugin_grok`, `sesori_plugin_muse`, with their package tests.
 - Client: `client/app/lib/features/session_detail/session_detail_screen.dart` (`SesoriChatSession`),
   `client/module_app_ui/lib/src/features/session_detail/widgets/session_detail_composer_controls.dart`,
   `agent_model_buttons.dart`, `model_effort/`, `fast_mode_toggle.dart`, `yolo_chip.dart`,

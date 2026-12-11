@@ -150,6 +150,10 @@ gives the agent their path.
   loopback fake endpoint, Grok forwarded each one to the model as an image part
   and replayed it in order on `session/load`; it drops an image under 8×8
   pixels and tells the model so.
+- Muse Code's descriptor advertises prompt attachments, because Muse 1.4.28's
+  `initialize` advertises image prompts, and the shared ACP mapper sends bounded
+  inline image parts. Not verified with a signed-in account; pending the step 7
+  live run.
 - The submitting surface keeps its staged previews, with
   file tiles for files, through local sending, acceptance, bridge queuing, and dispatch,
   including fast handoffs that skip intermediate UI frames and scrolling away
@@ -447,6 +451,8 @@ older than file uploads).
   loopback fake endpoint (see `docs/HARNESS_CAPABILITIES.md`, "Saved prompt
   files"). A real xAI model's handling and releases 1.0.5 to 1.0.29 are
   unverified, and the descriptor does not gate the capability by version.
+- Muse Code's image prompts are advertised in `initialize` but no image has
+  reached a real Muse model yet; the step 7 live run covers it.
 - Cursor path-only generated images are read locally inside its plugin and
   delivered as bounded attachments; the host path still never crosses the wire.
 - Older apps continue to request inline delivery by default, and newer apps
@@ -460,7 +466,7 @@ Shared attachment variants, budgets, safe-URI rules, prompt part shapes and the
 file upload flag; the bridge's prompt part delivery service, prompt upload
 repository and session deletion hook under `bridge/app`;
 per-plugin image mappers, including Cursor generated-image reading, Antigravity raw-alias normalization, the shared
-ACP image mapping used by Antigravity and Copilot, and descriptor capability declarations;
+ACP image mapping used by Antigravity, Copilot and Muse, and descriptor capability declarations;
 shared client composer validation and attachment routing, attachment cache, loader, viewer, and
 surface tests under `client/module_core` and `client/module_app_ui`; mobile
 picker (including the Android `DocumentPickerService.kt` and its JVM tests), voice, and keyboard composition under `client/app`; desktop picker,

@@ -434,6 +434,11 @@ sub-agent parts.
   diff content then converge after `session/load`; permission
   decisions are process-local and are not part of replay. Backend tool names
   remain presentation data rather than shared behavior.
+- Muse Code uses the same standard ACP tool lifecycle through the shared ACP event
+  mapper, with no Muse-specific tool mapping. Sesori's tools reach it as a
+  streamable-HTTP MCP server on `session/new` and every load. How Muse names those
+  calls and whether its tool cards converge after `session/load` are not verified
+  live; pending the step 7 live run.
 - Grok uses that standard ACP lifecycle with exact live permission linkage.
   Root history replaces only metadata-identified `spawn_subagent` tools with one
   deterministic child-linked subtask tile, using the exact child's persisted
@@ -642,8 +647,8 @@ guarantee.
   `shared/sesori_shared/lib/src/models/sesori/message_part.dart`
 - Bridge: `bridge/app/lib/src/repositories/mappers/plugin_to_shared_mapping.dart`,
   the shared ACP mapper used by `bridge/sesori_plugin_antigravity/`,
-  `bridge/sesori_plugin_copilot/` and
-  `bridge/sesori_plugin_grok/`, `bridge/app/lib/src/sse/bridge_event_mapper.dart`;
+  `bridge/sesori_plugin_copilot/`, `bridge/sesori_plugin_grok/` and
+  `bridge/sesori_plugin_muse/`, `bridge/app/lib/src/sse/bridge_event_mapper.dart`;
   mappers and tests under
   `bridge/sesori_plugin_*/`; `client/app/lib/features/session_detail/widgets/`
 - Tests: `shared/sesori_shared/test/models/message_attachment_test.dart`,

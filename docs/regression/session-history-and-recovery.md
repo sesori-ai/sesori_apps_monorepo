@@ -269,6 +269,12 @@ reconnect or restart.
   reopening a prior session after plugin, process, or bridge restart loads it
   before the next prompt without duplicating replay into the live stream. Sesori
   uses the public protocol and never reads Copilot credential or history files.
+- Muse Code history uses the shared ACP path: standard `session/load` replay on
+  a separate replay process, `session/list` for import, and load-first
+  residency for live continuation. Imports wait for a running turn to end,
+  because whether Muse's replay of a running turn keeps the live stream's ids
+  is unverified. Not verified with a signed-in account; pending the step 7
+  live run.
 - Grok history uses standard ACP `session/load` on a dedicated short-lived
   connection. Historical `_x.ai/session/update` and standard `session/update`
   frames are suppressed from the live stream only during the load window;
@@ -911,7 +917,7 @@ and `bridge/app/tool/benchmarks/load_through_benchmark.dart`, and in the app
 with `session_repository_test.dart` and `session_detail_paging_test.dart`; client session-detail load/cubit
 code and focused metadata, blocking, reload-race and event-buffer tests; Pi
 session process repository, storage API, and history mapper; shared ACP event mapper, turn serialization,
-and session loader plus Antigravity, Copilot, Cursor, and Grok plugins and package tests; shared
+and session loader plus Antigravity, Copilot, Cursor, Grok, and Muse plugins and package tests; shared
 pagination cursor; client detail load service and cubit. Claude's active-branch read in
 `bridge/sesori_plugin_claude/lib/src/repositories/claude_transcript_catalog_repository.dart`, with
 `claude_transcript_active_branch_test.dart` over transcripts recorded live on Claude Code 2.1.322 in
