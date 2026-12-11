@@ -643,6 +643,29 @@ void main() {
       );
     });
 
+    test("list_work shows a multiline, long reason as one cut line, and get_work_item in full", () async {
+      final itemId = await sesoriAdds(name: "Ship pricing");
+      final reason = "Waiting for the user's pick\nof the plan names, ${"long words " * 30}end";
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "item_id": itemId, "reason": reason},
+      );
+
+      final listed = await succeeded(tool: "list_work", sessionId: "seo");
+      expect(listed, isNot(contains("\n")));
+      expect(
+        listed,
+        startsWith("- Ship pricing (id: $itemId): blocked; Waiting for the user's pick of the plan names, "),
+      );
+      expect(listed, endsWith("… (Sesori decides)"));
+      expect(listed, isNot(contains("end")));
+      expect(
+        await succeeded(tool: "get_work_item", sessionId: "seo", arguments: {"item_id": itemId}),
+        contains(reason),
+      );
+    });
+
     test("a block without links waits on Sesori, who lifts it, and the item reads as blocked", () async {
       final itemId = await sesoriAdds(name: "Ship pricing");
       notices.sent.clear();

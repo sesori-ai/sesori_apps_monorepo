@@ -252,9 +252,9 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     ].join("; ");
   }
 
-  /// The block's reason and what it waits on, in one line.
+  /// The block's reason and what it waits on, in one bounded line.
   String _blockLine({required WorkItem item}) => switch (item.state) {
-    WorkItemBlocked(:final block) => "${block.reason} (${_linkText.waits(block: block)})",
+    WorkItemBlocked(:final block) => _linkText.blockPreview(block: block),
     WorkItemOpen() || WorkItemCompleted() => "not blocked",
   };
 

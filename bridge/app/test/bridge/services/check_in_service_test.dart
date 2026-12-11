@@ -377,6 +377,37 @@ void main() {
     ]);
   });
 
+  test("a digest line folds a multiline refusal note into one cut line", () async {
+    await useSettings(cadenceMinutes: 60, quietHours: null);
+    final note = "Can't get the keys.\n${"More context. " * 40}The end.";
+    await addItem(
+      sessionId: seo.sessionId,
+      name: "Set up keys",
+      at: DateTime(2026, 12, 8, 8),
+      until: WorkUnblock.links(
+        links: [
+          WorkLink.todo(
+            todoId: "todo-1",
+            title: "Keys",
+            resolution: WorkLinkResolution(
+              outcome: WorkLinkOutcome.cantDo,
+              resolvedAt: DateTime(2026, 12, 8, 8, 30),
+              detail: note,
+            ),
+          ),
+        ],
+      ),
+    );
+    await passAt(DateTime(2026, 12, 8, 9));
+
+    await passAt(DateTime(2026, 12, 8, 10));
+    final lines = guidanceOf(sessionId: "sesori-a").split("\n").where((line) => line.startsWith("- ")).toList();
+    expect(lines, hasLength(1));
+    expect(lines.single, contains("(Sesori decides after To-do “Keys”: can't do: Can't get the keys. More context."));
+    expect(lines.single, endsWith("…)"));
+    expect(lines.single, isNot(contains("The end.")));
+  });
+
   test("a paused agent's open work is left out of the digest", () async {
     await useSettings(cadenceMinutes: 60, quietHours: null);
     await addItem(sessionId: billing.sessionId, name: "Invoices", at: DateTime(2026, 12, 7));

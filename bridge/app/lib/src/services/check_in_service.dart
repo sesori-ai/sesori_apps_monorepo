@@ -186,7 +186,7 @@ class CheckInService({
         if (item.state case WorkItemBlocked(:final block)) {
           final line =
               "- $owner “${item.name}” (id: ${item.id}), blocked since ${_stamp(time: block.blockedAt)}: "
-              "${block.reason} (${_linkText.waits(block: block)})";
+              "${_linkText.blockPreview(block: block)}";
           if (block.waitsOnSesori) {
             (isOrchestrator ? ownOnSesori : onSesori).add(line);
           } else if (now.difference(block.lastMovedAt) >= staleBlock) {
