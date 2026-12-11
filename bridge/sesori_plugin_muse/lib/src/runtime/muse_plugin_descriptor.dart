@@ -215,14 +215,41 @@ final class const MusePluginDescriptor({
     };
   }
 
-  /// LOGIN_PROBE_PLACEHOLDER
+  /// Asks Muse whether it is logged in.
+  ///
+  /// `muse usage --json` neither starts a session nor needs workspace trust,
+  /// and while logged out it fails at once with "not logged in: run `muse
+  /// login` first" (verified 1.4.28). Only that wording downgrades setup;
+  /// any other answer, such as a network error from a logged-in account,
+  /// leaves a working install ready.
   Future<PluginSetupStatus> _inspectLogin({
     required String binaryPath,
     required HostProcessService processes,
     required Map<String, String> environment,
     required String runtimeVersion,
   }) async {
-    return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+    final CommandResult result;
+    try {
+      result = await _commandExecutor(processes: processes).run(
+        executable: binaryPath,
+        arguments: const ["usage", "--json"],
+        workingDirectory: null,
+        environment: environment,
+        timeout: _versionProbeTimeout,
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("[${MusePluginIdentity.id}] login probe failed for '$binaryPath usage --json'", error, stackTrace);
+      return PluginSetupUnknown.versioned(
+        actionHint: "Muse Code login could not be determined. Run `muse usage` locally, then retry.",
+        runtimeVersion: runtimeVersion,
+      );
+    }
+    final output = "${result.stdout}\n${result.stderr}".toLowerCase();
+    if (!output.contains("not logged in")) return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+    return PluginSetupAuthenticationRequired.versioned(
+      actionHint: "Run `muse login` on this machine, then retry setup detection.",
+      runtimeVersion: runtimeVersion,
+    );
   }
 
   HostProcessCommandExecutor _commandExecutor({required HostProcessService processes}) => HostProcessCommandExecutor(
