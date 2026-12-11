@@ -156,4 +156,11 @@ void main() {
     expect(response.status, HttpStatus.ok);
     expect(received.single.body.length, SesoriMcpServer.maxRequestBytes);
   });
+
+  test("closes promptly when nothing ever listened for requests", () async {
+    // An aborted second start closes the server before the runtime subscribes.
+    final unlistened = await SesoriMcpServer.bindLoopback();
+
+    await expectLater(unlistened.close().timeout(const Duration(seconds: 5)), completes);
+  });
 }

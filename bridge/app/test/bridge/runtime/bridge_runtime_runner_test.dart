@@ -27,6 +27,18 @@ void main() {
     });
   });
 
+  group("BridgeRuntimeRunner.resolveBackstopExitCode", () {
+    test("reports a failure when no supervised outcome was decided", () {
+      expect(BridgeRuntimeRunner.resolveBackstopExitCode(requestedExit: null), 1);
+    });
+
+    test("keeps a decided supervised outcome", () {
+      for (final requestedExit in BridgeSupervisedExitCode.values) {
+        expect(BridgeRuntimeRunner.resolveBackstopExitCode(requestedExit: requestedExit), requestedExit.code);
+      }
+    });
+  });
+
   group("BridgeRuntimeRunner.resolveSupervisedTokenUnavailableExit", () {
     test("uses auth-required when no lifecycle outcome exists", () {
       expect(

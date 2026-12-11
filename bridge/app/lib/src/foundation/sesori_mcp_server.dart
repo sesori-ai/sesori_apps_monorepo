@@ -39,7 +39,10 @@ class SesoriMcpServer._({required final HttpServer _server}) {
   /// Stops accepting requests and drops open connections.
   Future<void> close() async {
     await _server.close(force: true);
-    await _requests.close();
+    // Not awaited: a single-subscription controller's close() settles only once
+    // a listener takes the done event, and a startup that aborts before the
+    // runtime subscribes (another bridge already running) never adds one.
+    unawaited(_requests.close());
   }
 
   Future<void> _handle(HttpRequest request) async {
