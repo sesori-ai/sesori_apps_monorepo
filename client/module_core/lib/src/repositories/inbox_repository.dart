@@ -6,6 +6,10 @@ import "../api/inbox_api.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "models/inbox_counts.dart";
 
+/// How many settled items of a kind each load brings: the newest slice with
+/// the inbox, then one more per "Show older".
+const _settledSlice = 20;
+
 /// The question pages and To-dos Sesori filed for the user on the connected
 /// computer, and how many of them wait, per profile.
 @lazySingleton
@@ -22,8 +26,47 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     },
   );
 
-  /// [profileId]'s question pages and To-dos.
-  Future<ApiResponse<SesoriInbox>> loadInbox({required String profileId}) => _api.getInbox(profileId: profileId);
+  /// [profileId]'s waiting question pages and To-dos, and the newest slice of
+  /// its settled ones.
+  Future<ApiResponse<SesoriInbox>> loadInbox({required String profileId}) =>
+      _api.getInbox(profileId: profileId, settledLimit: _settledSlice);
+
+  /// The next slice of [profileId]'s settled pages, older than [before].
+  Future<ApiResponse<SesoriInboxSettledPages>> loadOlderPages({required String profileId, required String before}) =>
+      _api.getSettledPages(profileId: profileId, before: before, limit: _settledSlice);
+
+  /// The next slice of [profileId]'s settled To-dos, older than [before].
+  Future<ApiResponse<SesoriInboxSettledTodos>> loadOlderTodos({required String profileId, required String before}) =>
+      _api.getSettledTodos(profileId: profileId, before: before, limit: _settledSlice);
+
+  /// Page [pageId] in [profileId]'s inbox, or null when it has none. A
+  /// settled page older than the inbox's newest slice is found in the older
+  /// slices, as "Show older" lists them.
+  Future<ApiResponse<SesoriInboxPage?>> findPage({required String profileId, required String pageId}) async {
+    List<SesoriInboxPage> pages;
+    String? older;
+    switch (await loadInbox(profileId: profileId)) {
+      case SuccessResponse(:final data):
+        pages = data.pages;
+        older = data.olderPages;
+      case ErrorResponse(:final error):
+        return ApiResponse.error(error);
+    }
+    var current = pages;
+    while (true) {
+      final entry = current.where((page) => page.page.id == pageId).firstOrNull;
+      if (entry != null) return ApiResponse.success(entry);
+      final before = older;
+      if (before == null) return ApiResponse.success(null);
+      switch (await loadOlderPages(profileId: profileId, before: before)) {
+        case SuccessResponse(:final data):
+          current = data.pages;
+          older = data.older;
+        case ErrorResponse(:final error):
+          return ApiResponse.error(error);
+      }
+    }
+  }
 
   /// Stops Sesori adding questions to page [pageId], which the user opened.
   Future<ApiResponse<SuccessEmptyResponse>> openPage({required String pageId}) =>

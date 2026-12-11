@@ -6,9 +6,11 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../foundation/models/inbox_settled_section.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/inbox_repository.dart";
+import "../../repositories/inbox_sections_store.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -25,21 +27,26 @@ class InboxCubit({
   required final InboxRepository _inboxRepository,
   required final ConnectionService _connectionService,
   required final ProductAnalyticsService _productAnalyticsService,
+  required final InboxSectionsStore _sectionsStore,
 }) extends Cubit<InboxState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
 
   /// The profile shown, or null while the computer has no open profile.
-  String? _profileId;
+  SesoriProfileSelection? _profile;
 
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
+  /// Sections the user folded or unfolded while the shown profile's lists
+  /// still loaded, applied over the stored ones when they land.
+  final Map<InboxSettledSection, bool> _pendingSections = {};
+
   this : super(const InboxState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
     _countsSubscription = _inboxRepository.countChanges
-        .where((counts) => counts.profileId == _profileId)
+        .where((counts) => counts.profileId == _profile?.profileId)
         .listen((_) => unawaited(_load()));
     // Changes made while the app was away are not replayed.
     _statusSubscription = _connectionService.status
@@ -53,6 +60,99 @@ class InboxCubit({
   Future<void> refresh() async {
     if (state is InboxLoadFailed) emit(const InboxState.loading());
     await _load();
+  }
+
+  /// Unfolds or folds [section], and remembers it for the profile shown. A
+  /// choice made while the lists still load wins over the stored one when
+  /// they land.
+  void setExpanded({required InboxSettledSection section, required bool expanded}) {
+    final profile = _profile;
+    if (profile == null) return;
+    if (state is! InboxLoaded) _pendingSections[section] = expanded;
+    _update(
+      change: (loaded) => loaded.copyWith(
+        expandedSections: {
+          for (final shown in loaded.expandedSections)
+            if (shown != section) shown,
+          if (expanded) section,
+        },
+      ),
+    );
+    unawaited(
+      _sectionsStore.writeExpanded(
+        bridgeId: profile.bridgeId,
+        profileId: profile.profileId,
+        section: section,
+        expanded: expanded,
+      ),
+    );
+  }
+
+  /// Loads the next slice of [section]'s settled items, below the ones shown.
+  Future<void> showOlder({required InboxSettledSection section}) async {
+    final profile = _profile;
+    final current = state;
+    if (profile == null || current is! InboxLoaded) return;
+    final profileId = profile.profileId;
+    final cursor = switch (_olderOf(loaded: current, section: section)) {
+      InboxOlderAvailable(:final cursor) || InboxOlderFailed(:final cursor) => cursor,
+      InboxOlderNone() || InboxOlderLoading() => null,
+    };
+    if (cursor == null) return;
+    emit(
+      _withOlder(
+        loaded: current,
+        section: section,
+        older: InboxOlder.loading(cursor: cursor),
+      ),
+    );
+    // The slice, added to the list it continues; null when it failed.
+    InboxLoaded Function(InboxLoaded loaded)? append;
+    switch (section) {
+      case InboxSettledSection.answeredPages:
+        switch (await _inboxRepository.loadOlderPages(profileId: profileId, before: cursor)) {
+          case SuccessResponse(:final data):
+            append = (loaded) => loaded.copyWith(
+              answeredPages: _newestFirst(
+                items: [...loaded.answeredPages, ...data.pages],
+                idOf: (page) => page.page.id,
+                settledAtOf: (page) => _pageSettledAt(state: page.state),
+              ),
+              olderPages: InboxOlder.of(cursor: data.older),
+            );
+          case ErrorResponse(:final error):
+            logw("Could not load older settled pages of Sesori profile $profileId", error);
+        }
+      case InboxSettledSection.closedTodos:
+        switch (await _inboxRepository.loadOlderTodos(profileId: profileId, before: cursor)) {
+          case SuccessResponse(:final data):
+            append = (loaded) => loaded.copyWith(
+              settledTodos: _newestFirst(
+                items: [...loaded.settledTodos, ...data.todos],
+                idOf: (todo) => todo.id,
+                settledAtOf: (todo) => _settledAt(state: todo.state),
+              ),
+              olderTodos: InboxOlder.of(cursor: data.older),
+            );
+          case ErrorResponse(:final error):
+            logw("Could not load older settled To-dos of Sesori profile $profileId", error);
+        }
+    }
+    // A slice for a profile or computer no longer shown never lands.
+    if (isClosed || _profile != profile) return;
+    _update(
+      change: (loaded) {
+        // A reload or a profile switch that landed meanwhile decided where
+        // the list continues; this slice no longer follows on from it.
+        if (_olderOf(loaded: loaded, section: section) != InboxOlder.loading(cursor: cursor)) return loaded;
+        return append?.call(loaded) ??
+            _withOlder(
+              loaded: loaded,
+              section: section,
+              older: InboxOlder.failed(cursor: cursor),
+            );
+      },
+    );
   }
 
   /// Answers [page]'s only question with [optionId] and sends the page.
@@ -329,16 +429,20 @@ class InboxCubit({
   }
 
   void _onComputer(SesoriComputerState computer) {
-    final profileId = switch (computer) {
-      SesoriComputerReady(:final openProfile) => openProfile.id,
+    final profile = switch (computer) {
+      SesoriComputerReady(:final bridgeId, :final openProfile) => SesoriProfileSelection(
+        bridgeId: bridgeId,
+        profileId: openProfile.id,
+      ),
       _ => null,
     };
-    if (profileId == _profileId) return;
-    _profileId = profileId;
+    if (profile == _profile) return;
+    _profile = profile;
+    _pendingSections.clear();
     emit(const InboxState.loading());
     // Without an open profile there is nothing to list, and a load still on
     // its way belongs to the profile that closed.
-    if (profileId == null) {
+    if (profile == null) {
       _loads++;
       return;
     }
@@ -346,16 +450,29 @@ class InboxCubit({
   }
 
   Future<void> _load() async {
-    final profileId = _profileId;
-    if (profileId == null) return;
+    final profile = _profile;
+    if (profile == null) return;
     final load = ++_loads;
-    final response = await _inboxRepository.loadInbox(profileId: profileId);
+    // Lists already shown keep the sections as the user left them.
+    final storedSections = state is InboxLoaded
+        ? null
+        : _sectionsStore.readExpanded(bridgeId: profile.bridgeId, profileId: profile.profileId);
+    final response = await _inboxRepository.loadInbox(profileId: profile.profileId);
+    final stored = await storedSections;
     if (isClosed || load != _loads) return;
     switch (response) {
       case SuccessResponse(:final data):
-        emit(_loaded(inbox: data, previous: state));
+        final expandedSections = switch (stored) {
+          null => null,
+          final stored => {
+            for (final section in InboxSettledSection.values)
+              if (_pendingSections[section] ?? stored.contains(section)) section,
+          },
+        };
+        _pendingSections.clear();
+        emit(_loaded(inbox: data, previous: state, storedSections: expandedSections));
       case ErrorResponse(:final error):
-        logw("Could not load the inbox of Sesori profile $profileId", error);
+        logw("Could not load the inbox of Sesori profile ${profile.profileId}", error);
         if (state is! InboxLoaded) emit(const InboxState.loadFailed());
     }
   }
@@ -399,8 +516,13 @@ class InboxCubit({
 }
 
 /// [inbox] in the order the lists show, keeping [previous]'s sends for the
-/// items that still wait.
-InboxLoaded _loaded({required SesoriInbox inbox, required InboxState previous}) {
+/// items that still wait, its unfolded sections, or else [storedSections],
+/// and the older settled items it already showed.
+InboxLoaded _loaded({
+  required SesoriInbox inbox,
+  required InboxState previous,
+  required Set<InboxSettledSection>? storedSections,
+}) {
   final waitingPages = [
     for (final page in inbox.pages)
       if (page.state is SesoriInboxPagePending) page,
@@ -409,35 +531,131 @@ InboxLoaded _loaded({required SesoriInbox inbox, required InboxState previous}) 
     for (final todo in inbox.todos)
       if (todo.state is SesoriInboxTodoOpen) todo,
   ];
-  final settledTodos = [
-    for (final todo in inbox.todos)
-      if (_settledAt(state: todo.state) != null) todo,
-  ]..sort((a, b) => (_settledAt(state: b.state) ?? 0).compareTo(_settledAt(state: a.state) ?? 0));
-  final (quickAnswers, todoOutcomes) = switch (previous) {
-    InboxLoaded(:final quickAnswers, :final todoOutcomes) => (quickAnswers, todoOutcomes),
-    InboxLoading() ||
-    InboxLoadFailed() => (const <String, InboxSend<String>>{}, const <String, InboxSend<TodoOutcomeKind>>{}),
+  final shown = switch (previous) {
+    final InboxLoaded loaded => loaded,
+    InboxLoading() || InboxLoadFailed() => null,
   };
+  final (answeredPages, olderPages) = _settledAfterReload(
+    fresh: [
+      for (final page in inbox.pages)
+        if (_pageSettledAt(state: page.state) != null) page,
+    ],
+    freshOlder: inbox.olderPages,
+    shown: shown?.answeredPages,
+    shownOlder: shown?.olderPages,
+    idOf: (page) => page.page.id,
+    settledAtOf: (page) => _pageSettledAt(state: page.state),
+  );
+  final (settledTodos, olderTodos) = _settledAfterReload(
+    fresh: [
+      for (final todo in inbox.todos)
+        if (_settledAt(state: todo.state) != null) todo,
+    ],
+    freshOlder: inbox.olderTodos,
+    shown: shown?.settledTodos,
+    shownOlder: shown?.olderTodos,
+    idOf: (todo) => todo.id,
+    settledAtOf: (todo) => _settledAt(state: todo.state),
+  );
   final waitingPageIds = {for (final page in waitingPages) page.page.id};
   final openTodoIds = {for (final todo in openTodos) todo.id};
   return InboxLoaded(
     waitingPages: waitingPages..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
-    answeredPages: [
-      for (final page in inbox.pages)
-        if (page.state case SesoriInboxPageAnswered() || SesoriInboxPageRejected() || SesoriInboxPageWithdrawn()) page,
-    ],
+    answeredPages: answeredPages,
+    settledPageCount: inbox.settledPageCount,
+    olderPages: olderPages,
     openTodos: openTodos..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
     settledTodos: settledTodos,
+    settledTodoCount: inbox.settledTodoCount,
+    olderTodos: olderTodos,
+    expandedSections: shown?.expandedSections ?? storedSections ?? const {},
     quickAnswers: {
-      for (final MapEntry(:key, :value) in quickAnswers.entries)
+      for (final MapEntry(:key, :value) in (shown?.quickAnswers ?? const {}).entries)
         if (waitingPageIds.contains(key)) key: value,
     },
     todoOutcomes: {
-      for (final MapEntry(:key, :value) in todoOutcomes.entries)
+      for (final MapEntry(:key, :value) in (shown?.todoOutcomes ?? const {}).entries)
         if (openTodoIds.contains(key)) key: value,
     },
   );
 }
+
+/// The [fresh] settled items a reload brought, with the older ones the list
+/// had [shown] kept below them, and where the list continues. Settled items
+/// never change, so what was shown stays true; a reload only adds newly
+/// settled items on top. A list that reached further back than [fresh] keeps
+/// its own [shownOlder], which marks where its oldest item ends. A [fresh]
+/// slice that shares no item with [shown] and continues elsewhere leaves a
+/// gap between them, so the list starts over from [fresh].
+(List<T>, InboxOlder) _settledAfterReload<T>({
+  required List<T> fresh,
+  required String? freshOlder,
+  required List<T>? shown,
+  required InboxOlder? shownOlder,
+  required String Function(T item) idOf,
+  required int? Function(T item) settledAtOf,
+}) {
+  if (shown == null || shownOlder == null) {
+    return (_newestFirst(items: fresh, idOf: idOf, settledAtOf: settledAtOf), InboxOlder.of(cursor: freshOlder));
+  }
+  // A slice still loading from the same cursor follows on from either list.
+  final sameCursor = _cursorOf(older: shownOlder) == freshOlder;
+  final shownIds = {for (final item in shown) idOf(item)};
+  if (!sameCursor && !fresh.any((item) => shownIds.contains(idOf(item)))) {
+    return (_newestFirst(items: fresh, idOf: idOf, settledAtOf: settledAtOf), InboxOlder.of(cursor: freshOlder));
+  }
+  final merged = _newestFirst(items: [...fresh, ...shown], idOf: idOf, settledAtOf: settledAtOf);
+  final keepsShownOlder = merged.length > fresh.length || sameCursor;
+  return (merged, keepsShownOlder ? shownOlder : InboxOlder.of(cursor: freshOlder));
+}
+
+/// [items] newest settled first, each id once: the first of [items] to carry
+/// it wins. Items settled in the same millisecond keep the bridge's order,
+/// highest id first.
+List<T> _newestFirst<T>({
+  required List<T> items,
+  required String Function(T item) idOf,
+  required int? Function(T item) settledAtOf,
+}) {
+  final seen = <String>{};
+  return [
+    for (final item in items)
+      if (seen.add(idOf(item))) item,
+  ]..sort(
+    (a, b) => switch ((settledAtOf(b) ?? 0).compareTo(settledAtOf(a) ?? 0)) {
+      0 => idOf(b).compareTo(idOf(a)),
+      final order => order,
+    },
+  );
+}
+
+String? _cursorOf({required InboxOlder older}) => switch (older) {
+  InboxOlderAvailable(:final cursor) || InboxOlderLoading(:final cursor) || InboxOlderFailed(:final cursor) => cursor,
+  InboxOlderNone() => null,
+};
+
+/// When a page in [state] was settled, or null while it waits or its state
+/// is one this app doesn't know.
+int? _pageSettledAt({required SesoriInboxPageState state}) => switch (state) {
+  SesoriInboxPageAnswered(:final settledAt) ||
+  SesoriInboxPageRejected(:final settledAt) ||
+  SesoriInboxPageWithdrawn(:final settledAt) => settledAt,
+  SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
+};
+
+InboxOlder _olderOf({required InboxLoaded loaded, required InboxSettledSection section}) => switch (section) {
+  InboxSettledSection.answeredPages => loaded.olderPages,
+  InboxSettledSection.closedTodos => loaded.olderTodos,
+};
+
+InboxLoaded _withOlder({
+  required InboxLoaded loaded,
+  required InboxSettledSection section,
+  required InboxOlder older,
+}) => switch (section) {
+  InboxSettledSection.answeredPages => loaded.copyWith(olderPages: older),
+  InboxSettledSection.closedTodos => loaded.copyWith(olderTodos: older),
+};
 
 /// When a To-do in [state] was settled, or null while it is open or its
 /// state is one this app doesn't know.

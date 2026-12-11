@@ -58,13 +58,13 @@ class InboxQuestionPageSource({
     return _respond(entry: entry);
   }
 
-  Future<SesoriInboxPage?> _entry() async {
-    final inbox = switch (await _repository.loadInbox(profileId: profileId)) {
-      SuccessResponse(:final data) => data,
-      ErrorResponse(:final error) => throw error,
-    };
-    return inbox.pages.where((page) => page.page.id == pageId).firstOrNull;
-  }
+  Future<SesoriInboxPage?> _entry() async => switch (await _repository.findPage(
+    profileId: profileId,
+    pageId: pageId,
+  )) {
+    SuccessResponse(:final data) => data,
+    ErrorResponse(:final error) => throw error,
+  };
 
   QuestionPageLookup _respond({required SesoriInboxPage? entry}) {
     if (entry != null) _revisions[entry.page] = entry.revision;

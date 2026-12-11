@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -243,11 +244,15 @@ final class const _WaitingEntry({required final SesoriInboxPage page, required f
 /// Stands where the waiting questions were while answered ones show below.
 final class const _NoneWaitingEntry() extends _QuestionEntry;
 
-final class const _AnsweredHeadingEntry() extends _QuestionEntry;
-
-/// A settled page and the line that says how it settled.
-final class const _AnsweredEntry({required final SesoriInboxPage page, required final String outcome})
+/// The Answered heading, which folds the settled pages under it.
+final class const _AnsweredHeadingEntry({required final int count, required final bool expanded})
     extends _QuestionEntry;
+
+/// A settled page and how it settled.
+final class const _AnsweredEntry({required final SesoriInboxPage page, required final _Outcome outcome})
+    extends _QuestionEntry;
+
+final class const _OlderPagesEntry({required final InboxOlder older}) extends _QuestionEntry;
 
 class const _QuestionList({
   required final InboxLoaded loaded,
@@ -257,13 +262,20 @@ class const _QuestionList({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final InboxLoaded(:waitingPages, :answeredPages, :quickAnswers) = loaded;
+    final InboxLoaded(:waitingPages, :answeredPages, :settledPageCount, :olderPages, :expandedSections, :quickAnswers) =
+        loaded;
+    // A page just answered here shows before the next load counts it.
+    final settledCount = math.max(settledPageCount, answeredPages.length);
+    final expanded = expandedSections.contains(InboxSettledSection.answeredPages);
     final entries = <_QuestionEntry>[
       for (final page in waitingPages) _WaitingEntry(page: page, send: quickAnswers[page.page.id]),
-      if (waitingPages.isEmpty && answeredPages.isNotEmpty) const _NoneWaitingEntry(),
-      if (answeredPages.isNotEmpty) const _AnsweredHeadingEntry(),
-      for (final page in answeredPages)
-        if (_outcome(page: page, loc: loc) case final outcome?) _AnsweredEntry(page: page, outcome: outcome),
+      if (waitingPages.isEmpty && settledCount > 0) const _NoneWaitingEntry(),
+      if (settledCount > 0) _AnsweredHeadingEntry(count: settledCount, expanded: expanded),
+      if (expanded) ...[
+        for (final page in answeredPages)
+          if (_pageOutcome(page: page, loc: loc) case final outcome?) _AnsweredEntry(page: page, outcome: outcome),
+        if (olderPages is! InboxOlderNone) _OlderPagesEntry(older: olderPages),
+      ],
     ];
     return _InboxList<_QuestionEntry>(
       heading: heading,
@@ -275,6 +287,7 @@ class const _QuestionList({
         _NoneWaitingEntry() => const ValueKey("none-waiting"),
         _AnsweredHeadingEntry() => const ValueKey("answered-heading"),
         _AnsweredEntry(:final page) => ValueKey("answered-${page.page.id}"),
+        _OlderPagesEntry() => const ValueKey("older-pages"),
       },
       entryBuilder: (context, index, entry) => switch (entry) {
         _WaitingEntry(:final page, :final send) => Padding(
@@ -293,39 +306,135 @@ class const _QuestionList({
             style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
           ),
         ),
-        _AnsweredHeadingEntry() => SessionListHeading(
-          heading: loc.sesoriQuestionsAnswered,
+        _AnsweredHeadingEntry(:final count, :final expanded) => _SettledHeading(
+          heading: loc.sesoriQuestionsAnsweredHeading(count),
+          section: InboxSettledSection.answeredPages,
+          expanded: expanded,
           isFirst: index == 0,
-          action: null,
-          accent: null,
         ),
         _AnsweredEntry(:final page, :final outcome) => PregoGroupedRowPosition(
-          isLast: index == entries.length - 1,
-          child: PregoGroupedRow(
+          isLast: index == entries.length - 1 || entries[index + 1] is! _AnsweredEntry,
+          child: _SettledRow(
             key: Key("sesori-answered-${page.page.id}"),
-            title: Text(page.page.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              outcome,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(TablerRegular.chevron_right),
+            title: page.page.title,
+            outcome: outcome,
             onTap: () => onOpenPage(page: page),
           ),
         ),
+        _OlderPagesEntry(:final older) => _ShowOlder(older: older, section: InboxSettledSection.answeredPages),
       },
     );
   }
 }
 
+/// How a settled item ended, as a tag that says who closed it and how, and
+/// the detail that goes with it: the user's answer or note, or Sesori's
+/// reason.
+typedef _Outcome = ({String tag, String? detail});
+
 /// How a settled page ended: what the user answered, that they rejected it
 /// (with their note), or that Sesori withdrew it (with its reason).
-String? _outcome({required SesoriInboxPage page, required AppLocalizations loc}) => switch (page.state) {
-  SesoriInboxPageAnswered(:final answers) => _answerSummary(page: page.page, answers: answers, loc: loc),
-  SesoriInboxPageRejected(:final note) => [loc.questionPageRejected, ?note].join(" · "),
-  SesoriInboxPageWithdrawn(:final reason) => loc.questionPageWithdrawn(reason),
+_Outcome? _pageOutcome({required SesoriInboxPage page, required AppLocalizations loc}) => switch (page.state) {
+  SesoriInboxPageAnswered(:final answers, :final note) => (
+    tag: loc.sesoriQuestionsAnswered,
+    detail: [_answerSummary(page: page.page, answers: answers, loc: loc), ?_nonBlank(text: note)].join(" · "),
+  ),
+  SesoriInboxPageRejected(:final note) => (tag: loc.questionPageRejected, detail: _nonBlank(text: note)),
+  SesoriInboxPageWithdrawn(:final reason) => (tag: loc.questionPageWithdrawnTitle, detail: _nonBlank(text: reason)),
   SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
 };
+
+String? _nonBlank({required String? text}) => switch (text?.trim()) {
+  final text? when text.isNotEmpty => text,
+  _ => null,
+};
+
+/// The heading over a settled list, with its count, and Show or Hide to
+/// unfold or fold the list, as the user last left it in this profile.
+class const _SettledHeading({
+  required final String heading,
+  required final InboxSettledSection section,
+  required final bool expanded,
+  required final bool isFirst,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return SessionListHeading(
+      key: Key("sesori-settled-heading-${section.name}"),
+      heading: heading,
+      isFirst: isFirst,
+      action: (
+        label: expanded ? loc.sesoriInboxHideSettled : loc.sesoriInboxShowSettled,
+        onTap: () => context.read<InboxCubit>().setExpanded(section: section, expanded: !expanded),
+      ),
+      accent: null,
+    );
+  }
+}
+
+/// A settled page or To-do, quieter than a waiting one: its title muted, then
+/// who closed it and how. The row opens the item read-only.
+class const _SettledRow({
+  super.key,
+  required final String title,
+  required final _Outcome outcome,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final detail = outcome.detail;
+    return PregoGroupedRow(
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: prego.colors.textSecondary),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: PregoSpacing.xxs),
+        child: Row(
+          children: [
+            PregoTag(label: outcome.tag),
+            if (detail != null) ...[
+              const SizedBox(width: PregoSpacing.xs),
+              Expanded(child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ],
+          ],
+        ),
+      ),
+      trailing: const Icon(TablerRegular.chevron_right),
+      onTap: onTap,
+    );
+  }
+}
+
+/// Below a settled list that continues: Show older loads the next slice, with
+/// a spinner while it comes and Try again after it failed.
+class const _ShowOlder({required final InboxOlder older, required final InboxSettledSection section})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return Padding(
+      padding: const EdgeInsets.only(top: PregoSpacing.md),
+      child: Center(
+        child: PregoButtonsSolid(
+          key: Key("sesori-show-older-${section.name}"),
+          label: switch (older) {
+            InboxOlderFailed() => loc.sesoriShowOlderFailed,
+            InboxOlderNone() || InboxOlderAvailable() || InboxOlderLoading() => loc.sesoriShowOlder,
+          },
+          hierarchy: PregoButtonsSolidHierarchy.tertiary,
+          size: PregoButtonsSolidSize.sm,
+          isLoading: older is InboxOlderLoading,
+          onPressed: () => unawaited(context.read<InboxCubit>().showOlder(section: section)),
+        ),
+      ),
+    );
+  }
+}
 
 /// A waiting question: who asks and how urgently, its title, and either its
 /// one-tap answers or Answer. The whole card opens the page.
@@ -471,9 +580,13 @@ final class const _OpenTodoEntry({required final SesoriInboxTodo todo}) extends 
 /// Stands where the open To-dos were while closed ones show below.
 final class const _NoneOpenEntry() extends _TodoEntry;
 
-final class const _HistoryHeadingEntry() extends _TodoEntry;
+/// The Closed heading, which folds the settled To-dos under it.
+final class const _HistoryHeadingEntry({required final int count, required final bool expanded}) extends _TodoEntry;
 
-final class const _ClosedTodoEntry({required final SesoriInboxTodo todo}) extends _TodoEntry;
+final class const _ClosedTodoEntry({required final SesoriInboxTodo todo, required final _Outcome outcome})
+    extends _TodoEntry;
+
+final class const _OlderTodosEntry({required final InboxOlder older}) extends _TodoEntry;
 
 class const _TodoList({
   required final InboxLoaded loaded,
@@ -483,12 +596,19 @@ class const _TodoList({
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final InboxLoaded(:openTodos, :settledTodos) = loaded;
+    final InboxLoaded(:openTodos, :settledTodos, :settledTodoCount, :olderTodos, :expandedSections) = loaded;
+    // A To-do just closed here shows before the next load counts it.
+    final settledCount = math.max(settledTodoCount, settledTodos.length);
+    final expanded = expandedSections.contains(InboxSettledSection.closedTodos);
     final entries = <_TodoEntry>[
       for (final todo in openTodos) _OpenTodoEntry(todo: todo),
-      if (openTodos.isEmpty && settledTodos.isNotEmpty) const _NoneOpenEntry(),
-      if (settledTodos.isNotEmpty) const _HistoryHeadingEntry(),
-      for (final todo in settledTodos) _ClosedTodoEntry(todo: todo),
+      if (openTodos.isEmpty && settledCount > 0) const _NoneOpenEntry(),
+      if (settledCount > 0) _HistoryHeadingEntry(count: settledCount, expanded: expanded),
+      if (expanded) ...[
+        for (final todo in settledTodos)
+          if (_todoOutcome(todo: todo, loc: loc) case final outcome?) _ClosedTodoEntry(todo: todo, outcome: outcome),
+        if (olderTodos is! InboxOlderNone) _OlderTodosEntry(older: olderTodos),
+      ],
     ];
     return _InboxList<_TodoEntry>(
       heading: heading,
@@ -500,13 +620,22 @@ class const _TodoList({
         _NoneOpenEntry() => const ValueKey("none-open"),
         _HistoryHeadingEntry() => const ValueKey("history-heading"),
         _ClosedTodoEntry(:final todo) => ValueKey("closed-${todo.id}"),
+        _OlderTodosEntry() => const ValueKey("older-todos"),
       },
       entryBuilder: (context, index, entry) => switch (entry) {
-        _OpenTodoEntry(:final todo) || _ClosedTodoEntry(:final todo) => PregoGroupedRowPosition(
-          // Open and closed rows each make a card.
-          isLast: index == entries.length - 1 || entries[index + 1].runtimeType != entry.runtimeType,
+        _OpenTodoEntry(:final todo) => PregoGroupedRowPosition(
+          isLast: index == entries.length - 1 || entries[index + 1] is! _OpenTodoEntry,
           child: _TodoRow(
             todo: todo,
+            onTap: () => onOpenTodo(todo: todo),
+          ),
+        ),
+        _ClosedTodoEntry(:final todo, :final outcome) => PregoGroupedRowPosition(
+          isLast: index == entries.length - 1 || entries[index + 1] is! _ClosedTodoEntry,
+          child: _SettledRow(
+            key: Key("sesori-todo-${todo.id}"),
+            title: markdownLinePlainText(line: todo.title),
+            outcome: outcome,
             onTap: () => onOpenTodo(todo: todo),
           ),
         ),
@@ -518,25 +647,24 @@ class const _TodoList({
             style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
           ),
         ),
-        _HistoryHeadingEntry() => SessionListHeading(
-          heading: loc.sesoriTodosHistory,
+        _HistoryHeadingEntry(:final count, :final expanded) => _SettledHeading(
+          heading: loc.sesoriTodosHistory(count),
+          section: InboxSettledSection.closedTodos,
+          expanded: expanded,
           isFirst: index == 0,
-          action: null,
-          accent: null,
         ),
+        _OlderTodosEntry(:final older) => _ShowOlder(older: older, section: InboxSettledSection.closedTodos),
       },
     );
   }
 }
 
-/// A To-do in a list: its title, a one-line summary and its tags, or for a
-/// closed one who closed it. The row opens the To-do.
+/// An open To-do in a list: its title, a one-line summary and its tags. The
+/// row opens the To-do.
 class const _TodoRow({required final SesoriInboxTodo todo, required final VoidCallback onTap}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final prego = context.prego;
     final summary = _todoSummary(todo: todo);
-    final outcome = _todoOutcome(todo: todo, loc: context.loc);
     return PregoGroupedRow(
       key: Key("sesori-todo-${todo.id}"),
       title: Text(markdownLinePlainText(line: todo.title), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -544,19 +672,10 @@ class const _TodoRow({required final SesoriInboxTodo todo, required final VoidCa
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (summary.isNotEmpty) Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (outcome != null)
-            Text(
-              outcome,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              // The subtitle's size, set apart as who closed it.
-              style: TextStyle(fontWeight: FontWeight.w500, color: prego.colors.textTertiary),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(top: PregoSpacing.xs),
-              child: _TodoTags(todo: todo),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: PregoSpacing.xs),
+            child: _TodoTags(todo: todo),
+          ),
         ],
       ),
       trailing: const Icon(TablerRegular.chevron_right),
@@ -600,17 +719,11 @@ String _todoSummary({required SesoriInboxTodo todo}) {
 }
 
 /// Who closed [todo] and how, or null while it is open.
-String? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch (todo.state) {
-  SesoriInboxTodoDone(:final note) => switch (note?.trim()) {
-    final note? when note.isNotEmpty => loc.sesoriTodoOutcomeDoneNote(note),
-    _ => loc.sesoriTodoOutcomeDone,
-  },
+_Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch (todo.state) {
+  SesoriInboxTodoDone(:final note) => (tag: loc.sesoriTodoOutcomeDone, detail: _nonBlank(text: note)),
   // The wire's "can't do" is the user's rejection; its note may be empty.
-  SesoriInboxTodoCantDo(:final note) => switch (note.trim()) {
-    "" => loc.sesoriTodoOutcomeRejected,
-    final note => loc.sesoriTodoOutcomeRejectedNote(note),
-  },
-  SesoriInboxTodoWithdrawn(:final reason) => loc.sesoriTodoOutcomeWithdrawn(reason),
+  SesoriInboxTodoCantDo(:final note) => (tag: loc.sesoriTodoOutcomeRejected, detail: _nonBlank(text: note)),
+  SesoriInboxTodoWithdrawn(:final reason) => (tag: loc.questionPageWithdrawnTitle, detail: _nonBlank(text: reason)),
   SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
 };
 
@@ -830,7 +943,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
             if (outcome != null) ...[
               const SizedBox(height: PregoSpacing.lg),
               Text(
-                outcome,
+                [outcome.tag, ?outcome.detail].join(" · "),
                 key: const Key("sesori-todo-outcome"),
                 style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
               ),

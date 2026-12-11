@@ -54,6 +54,7 @@ class const SesoriHomeScreen({
             inboxRepository: getIt<InboxRepository>(),
             connectionService: getIt<ConnectionService>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
+            sectionsStore: getIt<InboxSectionsStore>(),
           ),
         ),
         // The Pull requests tab, and whether the profile has any for it to
@@ -377,7 +378,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   }
 
   void _openAnswered({required List<String> pageIds}) => openAnsweredInboxPages(
-    inbox: context.read<InboxCubit>().state,
+    inbox: context.read<InboxCubit>(),
     pageIds: pageIds,
     openPage: _openPage,
     showQuestions: () => _select(tab: SesoriTab.questions),
@@ -390,11 +391,17 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     showSesoriTodo(context: context, todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
   );
 
+  void _showClosedTodos() {
+    context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);
+    _select(tab: SesoriTab.todos);
+  }
+
   void _openTodoById({required String todoId}) => openInboxTodo(
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
     openTodo: _openTodo,
     showTodos: () => _select(tab: SesoriTab.todos),
+    showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 
@@ -403,7 +410,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     todoIds: todoIds,
     // The card is about its outcome: closed even while the lists catch up.
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),
-    showTodos: () => _select(tab: SesoriTab.todos),
+    showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 

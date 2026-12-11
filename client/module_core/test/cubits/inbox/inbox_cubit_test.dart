@@ -13,6 +13,8 @@ class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
 
+class _MockInboxSectionsStore() extends Mock implements InboxSectionsStore;
+
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",
@@ -110,6 +112,7 @@ void main() {
   late StreamController<InboxCounts> countChanges;
   late Map<String, SesoriInbox> inboxes;
   late MockProductAnalyticsService analytics;
+  late _MockInboxSectionsStore sectionsStore;
 
   InboxCubit createCubit() {
     final cubit = InboxCubit(
@@ -117,6 +120,7 @@ void main() {
       inboxRepository: inboxRepository,
       connectionService: connectionService,
       productAnalyticsService: analytics,
+      sectionsStore: sectionsStore,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -125,6 +129,7 @@ void main() {
   setUpAll(() {
     registerAllFallbackValues();
     registerFallbackValue(const SesoriTodoOutcome.done(note: null));
+    registerFallbackValue(InboxSettledSection.answeredPages);
   });
 
   List<ProductAnalyticsEvent> reported() => verify(
@@ -145,6 +150,21 @@ void main() {
     analytics = stubbedProductAnalyticsService();
     profileService = _MockSesoriProfileService();
     inboxRepository = _MockInboxRepository();
+    sectionsStore = _MockInboxSectionsStore();
+    when(
+      () => sectionsStore.readExpanded(
+        bridgeId: any(named: "bridgeId"),
+        profileId: any(named: "profileId"),
+      ),
+    ).thenAnswer((_) async => const {});
+    when(
+      () => sectionsStore.writeExpanded(
+        bridgeId: any(named: "bridgeId"),
+        profileId: any(named: "profileId"),
+        section: any(named: "section"),
+        expanded: any(named: "expanded"),
+      ),
+    ).thenAnswer((_) async {});
     connectionService = MockConnectionService();
     computer = BehaviorSubject.seeded(_ready(profile: _main));
     status = BehaviorSubject.seeded(_connected());
@@ -184,8 +204,13 @@ void main() {
       InboxState.loaded(
         waitingPages: [_urgentNew, _normalOld, _normalNew],
         answeredPages: [_answered],
+        settledPageCount: 1,
+        olderPages: const InboxOlder.none(),
         openTodos: [_high, _whenever],
         settledTodos: [_withdrawn, _settled],
+        settledTodoCount: 2,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {},
         quickAnswers: const {},
         todoOutcomes: const {},
       ),
@@ -217,8 +242,13 @@ void main() {
       const InboxState.loaded(
         waitingPages: [],
         answeredPages: [],
+        settledPageCount: 0,
+        olderPages: InboxOlder.none(),
         openTodos: [],
         settledTodos: [],
+        settledTodoCount: 0,
+        olderTodos: InboxOlder.none(),
+        expandedSections: {},
         quickAnswers: {},
         todoOutcomes: {},
       ),
@@ -275,6 +305,19 @@ void main() {
     await pumpEventQueue();
 
     expect(cubit.state, const InboxState.loading());
+  });
+
+  test("an unfold asked for while the lists load wins over the stored fold", () async {
+    final slow = Completer<ApiResponse<SesoriInbox>>();
+    when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) => slow.future);
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    cubit.setExpanded(section: InboxSettledSection.answeredPages, expanded: true);
+    slow.complete(ApiResponse.success(completeInbox(pages: [_answered], todos: const [])));
+    await pumpEventQueue();
+
+    expect((cubit.state as InboxLoaded).expandedSections, {InboxSettledSection.answeredPages});
   });
 
   test("a failed first load fails, and Try again loads again", () async {
@@ -670,6 +713,203 @@ void main() {
       expect(loaded.openTodos.every((todo) => todo.question == null), isTrue);
       expect(loaded.todoOutcomes, {"whenever": const InboxSendFailed(choice: TodoOutcomeKind.refine)});
       expectNothingReported();
+    });
+  });
+
+  group("settled lists", () {
+    final older = _page(
+      id: "older",
+      priority: SesoriInboxPriority.normal,
+      createdAt: 0,
+      state: const SesoriInboxPageState.rejected(note: null, settledAt: 2),
+    );
+    final oldest = _todo(
+      id: "oldest",
+      priority: SesoriInboxPriority.normal,
+      createdAt: 0,
+      state: const SesoriInboxTodoState.done(note: null, settledAt: 1),
+    );
+
+    setUp(() {
+      inboxes["main"] = SesoriInbox(
+        pages: [_normalOld, _answered],
+        todos: [_settled],
+        settledPageCount: 2,
+        settledTodoCount: 3,
+        olderPages: "pages-1",
+        olderTodos: "todos-1",
+      );
+    });
+
+    test("start as the profile's stored sections left them, and remember a toggle for it", () async {
+      when(
+        () => sectionsStore.readExpanded(bridgeId: "computer-a", profileId: "main"),
+      ).thenAnswer((_) async => {InboxSettledSection.closedTodos});
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.expandedSections, {InboxSettledSection.closedTodos});
+      expect(loaded.settledPageCount, 2);
+      expect(loaded.olderPages, const InboxOlder.available(cursor: "pages-1"));
+
+      cubit
+        ..setExpanded(section: InboxSettledSection.answeredPages, expanded: true)
+        ..setExpanded(section: InboxSettledSection.closedTodos, expanded: false);
+      expect((cubit.state as InboxLoaded).expandedSections, {InboxSettledSection.answeredPages});
+      verify(
+        () => sectionsStore.writeExpanded(
+          bridgeId: "computer-a",
+          profileId: "main",
+          section: InboxSettledSection.answeredPages,
+          expanded: true,
+        ),
+      ).called(1);
+      verify(
+        () => sectionsStore.writeExpanded(
+          bridgeId: "computer-a",
+          profileId: "main",
+          section: InboxSettledSection.closedTodos,
+          expanded: false,
+        ),
+      ).called(1);
+
+      // A reload keeps the sections as the user left them.
+      countChanges.add(const InboxCounts(profileId: "main", questions: 1, todos: 0));
+      await pumpEventQueue();
+      expect((cubit.state as InboxLoaded).expandedSections, {InboxSettledSection.answeredPages});
+      verify(() => sectionsStore.readExpanded(bridgeId: "computer-a", profileId: "main")).called(1);
+    });
+
+    test("Show older adds the next slice below, and a failure can be tried again", () async {
+      final pages = Completer<ApiResponse<SesoriInboxSettledPages>>();
+      when(
+        () => inboxRepository.loadOlderPages(profileId: "main", before: "pages-1"),
+      ).thenAnswer((_) => pages.future);
+      when(
+        () => inboxRepository.loadOlderTodos(profileId: "main", before: "todos-1"),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      unawaited(cubit.showOlder(section: InboxSettledSection.answeredPages));
+      expect((cubit.state as InboxLoaded).olderPages, const InboxOlder.loading(cursor: "pages-1"));
+      pages.complete(ApiResponse.success(SesoriInboxSettledPages(pages: [older], older: null)));
+      await pumpEventQueue();
+      var loaded = cubit.state as InboxLoaded;
+      expect(loaded.answeredPages, [_answered, older]);
+      expect(loaded.olderPages, const InboxOlder.none());
+
+      await cubit.showOlder(section: InboxSettledSection.closedTodos);
+      loaded = cubit.state as InboxLoaded;
+      expect(loaded.settledTodos, [_settled]);
+      expect(loaded.olderTodos, const InboxOlder.failed(cursor: "todos-1"));
+
+      when(() => inboxRepository.loadOlderTodos(profileId: "main", before: "todos-1")).thenAnswer(
+        (_) async => ApiResponse.success(SesoriInboxSettledTodos(todos: [oldest], older: "todos-2")),
+      );
+      await cubit.showOlder(section: InboxSettledSection.closedTodos);
+      loaded = cubit.state as InboxLoaded;
+      expect(loaded.settledTodos, [_settled, oldest]);
+      expect(loaded.olderTodos, const InboxOlder.available(cursor: "todos-2"));
+    });
+
+    test("a reload keeps the older items already shown, with newly settled ones on top", () async {
+      when(() => inboxRepository.loadOlderPages(profileId: "main", before: "pages-1")).thenAnswer(
+        (_) async => ApiResponse.success(SesoriInboxSettledPages(pages: [older], older: "pages-2")),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      await cubit.showOlder(section: InboxSettledSection.answeredPages);
+
+      final justSettled = _normalOld.copyWith(
+        state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 9),
+      );
+      inboxes["main"] = SesoriInbox(
+        pages: [justSettled, _answered],
+        todos: [_settled],
+        settledPageCount: 4,
+        settledTodoCount: 3,
+        olderPages: "pages-1b",
+        olderTodos: "todos-1",
+      );
+      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+      await pumpEventQueue();
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.answeredPages, [justSettled, _answered, older]);
+      expect(loaded.settledPageCount, 4);
+      // The list still reaches back to the slice it loaded, so it continues there.
+      expect(loaded.olderPages, const InboxOlder.available(cursor: "pages-2"));
+    });
+
+    test("a reload sharing nothing with the shown list starts over, so no settled item is skipped", () async {
+      when(() => inboxRepository.loadOlderPages(profileId: "main", before: "pages-1")).thenAnswer(
+        (_) async => ApiResponse.success(SesoriInboxSettledPages(pages: [older], older: null)),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      await cubit.showOlder(section: InboxSettledSection.answeredPages);
+      expect((cubit.state as InboxLoaded).olderPages, const InboxOlder.none());
+
+      // More than a slice settled while away: the newest slice no longer reaches the shown ones.
+      final newer = _page(
+        id: "newer",
+        priority: SesoriInboxPriority.normal,
+        createdAt: 0,
+        state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 30),
+      );
+      inboxes["main"] = SesoriInbox(
+        pages: [newer],
+        todos: [_settled],
+        settledPageCount: 30,
+        settledTodoCount: 3,
+        olderPages: "pages-new",
+        olderTodos: "todos-1",
+      );
+      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+      await pumpEventQueue();
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.answeredPages, [newer]);
+      expect(loaded.olderPages, const InboxOlder.available(cursor: "pages-new"));
+    });
+
+    test("items settled in the same millisecond keep the bridge's order, highest id first", () async {
+      SesoriInboxTodo at({required String id}) => _todo(
+        id: id,
+        priority: SesoriInboxPriority.normal,
+        createdAt: 0,
+        state: const SesoriInboxTodoState.done(note: null, settledAt: 7),
+      );
+      inboxes["main"] = completeInbox(
+        pages: const [],
+        todos: [
+          at(id: "a"),
+          at(id: "c"),
+          at(id: "b"),
+        ],
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      expect([for (final todo in (cubit.state as InboxLoaded).settledTodos) todo.id], ["c", "b", "a"]);
+    });
+
+    test("a slice landing after another profile opened is dropped", () async {
+      final pages = Completer<ApiResponse<SesoriInboxSettledPages>>();
+      when(
+        () => inboxRepository.loadOlderPages(profileId: "main", before: "pages-1"),
+      ).thenAnswer((_) => pages.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      unawaited(cubit.showOlder(section: InboxSettledSection.answeredPages));
+
+      computer.add(_ready(profile: _work));
+      await pumpEventQueue();
+      pages.complete(ApiResponse.success(SesoriInboxSettledPages(pages: [older], older: null)));
+      await pumpEventQueue();
+
+      expect((cubit.state as InboxLoaded).answeredPages, isEmpty);
     });
   });
 }

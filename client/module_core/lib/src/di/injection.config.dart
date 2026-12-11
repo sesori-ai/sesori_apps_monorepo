@@ -170,6 +170,8 @@ import 'package:sesori_dart_core/src/repositories/host_file_repository.dart'
     as _i513;
 import 'package:sesori_dart_core/src/repositories/inbox_repository.dart'
     as _i771;
+import 'package:sesori_dart_core/src/repositories/inbox_sections_store.dart'
+    as _i534;
 import 'package:sesori_dart_core/src/repositories/installed_app_build_repository.dart'
     as _i507;
 import 'package:sesori_dart_core/src/repositories/legal_repository.dart'
@@ -490,6 +492,10 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i901.ChatInputModeStore>(
       () =>
           _i901.ChatInputModeStore(persister: gh<_i903.PersisterRepository>()),
+    );
+    gh.lazySingleton<_i534.InboxSectionsStore>(
+      () =>
+          _i534.InboxSectionsStore(persister: gh<_i903.PersisterRepository>()),
     );
     gh.lazySingleton<_i720.OpenSesoriProfileStore>(
       () => _i720.OpenSesoriProfileStore(

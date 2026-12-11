@@ -3,7 +3,6 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
-import "../helpers/sesori_inbox_fixture.dart";
 import "../helpers/test_helpers.dart";
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
@@ -74,17 +73,9 @@ void main() {
     ),
   );
 
-  void inboxHas({required List<SesoriInboxPage> pages}) =>
-      when(
-        () => repository.loadInbox(profileId: "main"),
-      ).thenAnswer(
-        (_) async => ApiResponse.success(
-          completeInbox(
-            pages: pages,
-            todos: const [],
-          ),
-        ),
-      );
+  void inboxHas({required List<SesoriInboxPage> pages}) => when(
+    () => repository.findPage(profileId: "main", pageId: "page"),
+  ).thenAnswer((_) async => ApiResponse.success(pages.firstOrNull));
 
   setUpAll(registerAllFallbackValues);
 
@@ -117,15 +108,10 @@ void main() {
 
   test("reports the open even when the load after opening fails", () async {
     var loads = 0;
-    when(() => repository.loadInbox(profileId: "main")).thenAnswer((_) async {
+    when(() => repository.findPage(profileId: "main", pageId: "page")).thenAnswer((_) async {
       loads++;
       return loads == 1
-          ? ApiResponse.success(
-              completeInbox(
-                pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())],
-                todos: const [],
-              ),
-            )
+          ? ApiResponse.success(_entry(openedAt: null, state: const SesoriInboxPageState.pending()))
           : ApiResponse.error(ApiError.generic());
     });
     await expectLater(source.lookup(), throwsA(isA<ApiError>()));
@@ -163,14 +149,9 @@ void main() {
         state: SesoriInboxPageState.pending(),
       ),
     ];
-    when(() => repository.loadInbox(profileId: "main")).thenAnswer(
-      (_) async => ApiResponse.success(
-        completeInbox(
-          pages: [loads.removeAt(0)],
-          todos: const [],
-        ),
-      ),
-    );
+    when(
+      () => repository.findPage(profileId: "main", pageId: "page"),
+    ).thenAnswer((_) async => ApiResponse.success(loads.removeAt(0)));
     expect(await source.lookup(), const QuestionPageLookup.pending(page: frozen));
     // It counts the questions of the page the user sees.
     expect(reported(), [
@@ -238,7 +219,9 @@ void main() {
   });
 
   test("a failed load throws, so the page can offer Try again", () async {
-    when(() => repository.loadInbox(profileId: "main")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.findPage(profileId: "main", pageId: "page"),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     await expectLater(source.lookup(), throwsA(isA<ApiError>()));
   });
 

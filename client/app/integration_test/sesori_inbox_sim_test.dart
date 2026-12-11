@@ -65,7 +65,14 @@ void main() {
       await tester.tap(submitAnyway);
 
       final answered = find.byKey(const Key("sesori-answered-$_page"));
-      await _pumpUntil(tester, () => _shows(answered) && !_shows(card), "the page under Answered");
+      final unfold = find.descendant(
+        of: find.byKey(const Key("sesori-settled-heading-answeredPages")),
+        matching: find.text(loc.sesoriWorkShowDone),
+      );
+      await _pumpUntil(tester, () => !_shows(card) && (_shows(answered) || _shows(unfold)), "Answered");
+      // Answered starts folded, and stays as the user last left it.
+      if (_shows(unfold)) await tester.tap(unfold);
+      await _pumpUntil(tester, () => _shows(answered), "the page under Answered");
       await _step("answered");
 
       // Centre the row, clear of the floating tab bar, before tapping it.

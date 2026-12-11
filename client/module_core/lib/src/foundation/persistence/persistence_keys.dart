@@ -1,5 +1,6 @@
 import "package:sesori_persistence/sesori_persistence.dart";
 
+import "../models/inbox_settled_section.dart";
 import "../models/product_analytics/product_analytics_event.dart";
 
 enum CoreSecretKey({@override required final String storageKey}) implements SecretStorageKey {
@@ -33,6 +34,20 @@ final class const OpenSesoriProfileKey({required final String bridgeId}) impleme
 
   @override
   String get storageKey => "$prefix${Uri.encodeComponent(bridgeId)}";
+}
+
+/// Whether the user unfolded [section] of profile [profileId]'s inbox on the
+/// computer [bridgeId].
+final class const InboxSettledExpandedKey({
+  required final String bridgeId,
+  required final String profileId,
+  required final InboxSettledSection section,
+}) implements BoolPersistenceKey {
+  static const prefix = "inbox_settled_expanded_v1:";
+
+  @override
+  String get storageKey =>
+      "$prefix${Uri.encodeComponent(bridgeId)}:${Uri.encodeComponent(profileId)}:${section.storageValue}";
 }
 
 /// Whether this installation reported [milestone] of Sesori's funnel.

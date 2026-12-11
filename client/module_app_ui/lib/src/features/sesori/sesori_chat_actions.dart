@@ -41,14 +41,14 @@ class const SesoriChatActions({
 
 /// Opens the page an answered-pages card names, from [inbox]'s Answered list.
 /// Several pages, or one the list no longer holds, show the Questions tab
-/// through [showQuestions], where Answered lists them.
+/// through [showQuestions], with Answered unfolded to list them.
 void openAnsweredInboxPages({
-  required InboxState inbox,
+  required InboxCubit inbox,
   required List<String> pageIds,
   required void Function({required SesoriInboxPage page}) openPage,
   required VoidCallback showQuestions,
 }) {
-  final answered = switch (inbox) {
+  final answered = switch (inbox.state) {
     InboxLoaded(:final answeredPages) => answeredPages,
     InboxLoading() || InboxLoadFailed() => const <SesoriInboxPage>[],
   };
@@ -56,44 +56,58 @@ void openAnsweredInboxPages({
     final page = answered.where((page) => page.page.id == pageId).firstOrNull;
     if (page != null) return openPage(page: page);
   }
+  inbox.setExpanded(section: InboxSettledSection.answeredPages, expanded: true);
   showQuestions();
 }
 
 /// Opens the To-do [todoId] from [inbox]'s lists, where a closed one opens
-/// read-only. One the loaded lists no longer hold says so through [showGone],
-/// so the tap still answers. Lists still loading, or failed, show the To-dos
-/// through [showTodos], with their spinner or Retry.
+/// read-only. One the loaded lists don't hold while older closed To-dos are
+/// still to load shows them through [showClosedTodos], To-dos with Closed
+/// unfolded, where "Show older" reaches it. One missing with nothing older
+/// left says so through [showGone], so the tap still answers. Lists still
+/// loading, or failed, show the To-dos through [showTodos], with their
+/// spinner or Retry.
 void openInboxTodo({
   required InboxState inbox,
   required String todoId,
   required void Function({required SesoriInboxTodo todo}) openTodo,
   required VoidCallback showTodos,
+  required VoidCallback showClosedTodos,
   required VoidCallback showGone,
 }) {
   switch (inbox) {
     case final InboxLoaded loaded:
       final todo = loaded.todoById(id: todoId);
       if (todo != null) return openTodo(todo: todo);
-      showGone();
+      if (loaded.olderTodos is InboxOlderNone) return showGone();
+      showClosedTodos();
     case InboxLoading() || InboxLoadFailed():
       showTodos();
   }
 }
 
 /// Opens the To-do a settled-To-dos card names, as [openInboxTodo]. Several
-/// show the To-dos through [showTodos], as several answered pages show the
-/// Questions tab.
+/// show the To-dos with Closed unfolded through [showClosedTodos], as several
+/// answered pages show the Questions tab with Answered unfolded.
 void openSettledInboxTodos({
   required InboxState inbox,
   required List<String> todoIds,
   required void Function({required SesoriInboxTodo todo}) openTodo,
-  required VoidCallback showTodos,
+  required VoidCallback showClosedTodos,
   required VoidCallback showGone,
 }) {
   if (todoIds case [final todoId]) {
-    return openInboxTodo(inbox: inbox, todoId: todoId, openTodo: openTodo, showTodos: showTodos, showGone: showGone);
+    // The card names a closed To-do, so lists still loading show Closed.
+    return openInboxTodo(
+      inbox: inbox,
+      todoId: todoId,
+      openTodo: openTodo,
+      showTodos: showClosedTodos,
+      showClosedTodos: showClosedTodos,
+      showGone: showGone,
+    );
   }
-  showTodos();
+  showClosedTodos();
 }
 
 /// Tells the user the To-do a card names is no longer in the lists.
