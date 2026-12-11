@@ -42,7 +42,7 @@ class const CursorRuntimeManifest() extends RuntimeManifest {
   static final CalendarRuntimeVersion _minPathVersion = CalendarRuntimeVersion.parse(value: "2026.09.23");
 
   /// The latest official-installer Cursor build targeted by this plugin.
-  static const String targetVersion = "2026.12.10-878bda3";
+  static const String targetVersion = "2026.12.10-bbb5732";
 
   /// The exact Cursor CLI build the managed runtime installs, preserved
   /// verbatim: [CalendarRuntimeVersion] keeps the publisher's string, so the
@@ -66,7 +66,7 @@ class const CursorRuntimeManifest() extends RuntimeManifest {
         assetName: "darwin/arm64/agent-cli-package.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "e0adaaa0b6b3779036f1350f0de76e4944fe7297b809581df3779ac418476bc9",
+        sha256: "cf50ffd75dd14682be97ccb03c7482c683afeab02b482fb9cee70cfb5602637f",
         archiveBinaryName: _packageBinaryName,
         layout: RuntimeArchiveLayout.packageDirectory,
       ),
@@ -74,7 +74,7 @@ class const CursorRuntimeManifest() extends RuntimeManifest {
         assetName: "darwin/x64/agent-cli-package.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "1c2b3f8b08ab66bc141a13cc4625592b20010f611ca7a0f6520e1d3f227da7f9",
+        sha256: "3a872d61bac269dac38c68c37ab735d2a496ceced73423b6407f690b3a6af95d",
         archiveBinaryName: _packageBinaryName,
         layout: RuntimeArchiveLayout.packageDirectory,
       ),
@@ -84,7 +84,7 @@ class const CursorRuntimeManifest() extends RuntimeManifest {
         assetName: "linux/arm64/agent-cli-package.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "7bbcc2c2a3841e71bcab95ea8f209a9ab2b6fd3d6058ec108205b2266eac4e21",
+        sha256: "867102a8c063f1dff9333c443eb7f04a4c3a446bae9a4f03227d63afa70395cc",
         archiveBinaryName: _packageBinaryName,
         layout: RuntimeArchiveLayout.packageDirectory,
       ),
@@ -92,7 +92,7 @@ class const CursorRuntimeManifest() extends RuntimeManifest {
         assetName: "linux/x64/agent-cli-package.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "e825944a69de0fdc769255a6eecd45c59f803b079019113eb8c2384b9ea2fa5b",
+        sha256: "05cc4609d415b89d2ef087739d98c08c1cef8e01f96ffaf8ead766bab7794df5",
         archiveBinaryName: _packageBinaryName,
         layout: RuntimeArchiveLayout.packageDirectory,
       ),

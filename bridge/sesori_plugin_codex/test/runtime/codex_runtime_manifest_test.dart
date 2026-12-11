@@ -16,7 +16,7 @@ void main() {
     });
 
     test("pinned versions", () {
-      expect(CodexRuntimeManifest.targetVersion, "0.175.0");
+      expect(CodexRuntimeManifest.targetVersion, "0.176.0");
       expect(manifest.bundledVersion.toString(), CodexRuntimeManifest.targetVersion);
       expect(manifest.minPathVersion.toString(), "0.139.0");
       expect(manifest.runtimeId, CodexPluginDescriptor.production().id);
@@ -29,31 +29,31 @@ void main() {
         PlatformOs.macos: {
           PlatformArch.arm64: (
             assetName: "codex-package-aarch64-apple-darwin.tar.gz",
-            sha256: "b945d88aa513c6eaa7bb8cacf8e81622e87653e72b205babacd8962362000915",
+            sha256: "2118ebda64edd3b57c28e49c8179bebce62706f79881dd66cfd83fc5b2455655",
           ),
           PlatformArch.x64: (
             assetName: "codex-package-x86_64-apple-darwin.tar.gz",
-            sha256: "a90885a085ac952293f87ce98e521948bf9cdb2482e003a76bc64a862e67932c",
+            sha256: "307a132e16b7e097b307c2ebbfd8f250c87efda1bd90e0a3cac0173483573eb0",
           ),
         },
         PlatformOs.linux: {
           PlatformArch.arm64: (
             assetName: "codex-package-aarch64-unknown-linux-musl.tar.gz",
-            sha256: "6eae104bf6fe9db0ab2549bd24153433e3cd85072a8f9a608de4071d49992c98",
+            sha256: "82936ea0fba969859d5e8f44573317f893891aa11d6ee7334116400d4f9b3807",
           ),
           PlatformArch.x64: (
             assetName: "codex-package-x86_64-unknown-linux-musl.tar.gz",
-            sha256: "b9ee41b79c26c8317001828fc6dd4ea30b38c8b191ec53ae8d56bf3148672281",
+            sha256: "e8f305734e438d802d01acf23e05583025c0469b83816fb7012a26fb2bf83c1e",
           ),
         },
         PlatformOs.windows: {
           PlatformArch.arm64: (
             assetName: "codex-package-aarch64-pc-windows-msvc.tar.gz",
-            sha256: "0c67784fd30b62f56fa707cd734f8af5cfee473a4b4276a0a74ea292b979e477",
+            sha256: "78f94c1f0fef1fb3b970d3403e39c4a07f4343135197afeaf8c8255dc7fc3299",
           ),
           PlatformArch.x64: (
             assetName: "codex-package-x86_64-pc-windows-msvc.tar.gz",
-            sha256: "d573b2f9ccf380d05a1628b2e17c991230e7efa7064c6899c98653c019a51886",
+            sha256: "9f2119e76c387831f80e6d708d9891b8ec9595f2740196328db3ff54cc911f42",
           ),
         },
       };
@@ -87,7 +87,7 @@ void main() {
         manifest.downloadUrlFor(asset: asset),
         equals(
           "https://github.com/openai/codex/releases/download/"
-          "rust-v0.175.0/codex-package-aarch64-apple-darwin.tar.gz",
+          "rust-v0.176.0/codex-package-aarch64-apple-darwin.tar.gz",
         ),
       );
     });
