@@ -34,6 +34,7 @@ OpenCodeV2Service _service({required Future<http.Response> Function(http.Request
   final repository = OpenCodeV2Repository(
     api: OpenCodeV2Api(
       client: OpenCodeRawHttpClient(serverURL: "http://localhost:4096", password: null, client: client),
+      defaultDirectory: "/scratch",
     ),
     modelMapper: const V2ModelMapper(pluginId: "fixture"),
     messageMapper: const V2MessageMapper(),
@@ -116,6 +117,7 @@ void main() {
         addTearDown(client.close);
         final api = OpenCodeV2Api(
           client: OpenCodeRawHttpClient(serverURL: "http://localhost:4096", password: null, client: client),
+          defaultDirectory: "/scratch",
         );
         var completed = false;
         final operation = disconnect
@@ -343,9 +345,12 @@ void main() {
       }
       await request.response.close();
     });
+    final scratch = Directory.systemTemp.createTempSync("opencode-v2-mcp-");
+    addTearDown(() => scratch.delete(recursive: true));
     final plugin = OpenCodeV2Plugin(
       serverUrl: "http://127.0.0.1:${server.port}",
       password: null,
+      scratchRoot: scratch.path,
       sesoriMcp: null,
       onConnected: () {},
       onDisconnected: () {},

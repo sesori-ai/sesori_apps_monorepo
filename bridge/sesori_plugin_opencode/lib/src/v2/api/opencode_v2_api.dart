@@ -41,7 +41,15 @@ import "../models/v2_request_bodies.dart";
 
 /// OpenCode 2.x transport boundary. Auth, status checks and request deadlines
 /// remain owned by the shared raw client; only v2 wire shapes live here.
-class OpenCodeV2Api({required final OpenCodeRawHttpClient _client}) {
+class OpenCodeV2Api({
+  required final OpenCodeRawHttpClient _client,
+
+  /// Sent as the location of requests that name no folder. Without one,
+  /// OpenCode opens its own working directory and records it as a project,
+  /// so the user's home or "/" showed up in the project list. The bridge
+  /// already filters this folder out, and it must exist before the request.
+  required final String _defaultDirectory,
+}) {
   static const _jsonHeaders = {"content-type": "application/json"};
 
   Future<LocationPublicInfo> getLocation({required String directory}) async {
@@ -215,7 +223,9 @@ class OpenCodeV2Api({required final OpenCodeRawHttpClient _client}) {
   Future<List<Project>> listProjects() async {
     const path = "/api/project";
     return _decode<List<Project>>(
-      response: await _response(request: _client.get(path: path)),
+      response: await _response(
+        request: _client.get(path: path, queryParameters: _location(directory: null)),
+      ),
       operation: path,
       decode: (body) => jsonDecodeListMap(body).map(Project.fromJson).toList(),
     );
@@ -246,6 +256,7 @@ class OpenCodeV2Api({required final OpenCodeRawHttpClient _client}) {
             path: path,
             queryParameters: {
               ...filters,
+              ..._location(directory: null),
               "cursor": ?cursor,
               "order": ?(cursor == null ? V2PageOrder.asc.name : null),
               "limit": "100",
@@ -560,7 +571,9 @@ class OpenCodeV2Api({required final OpenCodeRawHttpClient _client}) {
     }
   }
 
-  Map<String, String> _location({required String? directory}) => {"location[directory]": ?directory};
+  Map<String, String> _location({required String? directory}) => {
+    "location[directory]": directory ?? _defaultDirectory,
+  };
 
   String _sessionPath({required String sessionId}) => "/api/session/${Uri.encodeComponent(sessionId)}";
 }

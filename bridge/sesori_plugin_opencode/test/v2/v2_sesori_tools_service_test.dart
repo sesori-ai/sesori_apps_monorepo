@@ -39,6 +39,7 @@ void main() {
     repository: V2SesoriToolsRepository(
       api: OpenCodeV2Api(
         client: OpenCodeRawHttpClient(serverURL: fixture.url, password: "secret", client: http.Client()),
+        defaultDirectory: "/scratch",
       ),
       bridge: SesoriBridgeMcpApi(client: http.Client()),
     ),
@@ -268,6 +269,7 @@ void main() {
       final repository = OpenCodeV2Repository(
         api: OpenCodeV2Api(
           client: OpenCodeRawHttpClient(serverURL: fixture.url, password: "secret", client: client),
+          defaultDirectory: "/scratch",
         ),
         modelMapper: const V2ModelMapper(pluginId: "fixture"),
         messageMapper: const V2MessageMapper(),

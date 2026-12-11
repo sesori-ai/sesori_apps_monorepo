@@ -83,6 +83,7 @@ OpenCodeManagedApi _buildProductionApi({
   OpenCodeProtocolV2() => OpenCodeV2Plugin(
     serverUrl: serverUrl,
     password: password,
+    scratchRoot: sesoriScratchDirectory(),
     sesoriMcp: sesoriMcp,
     onConnected: onConnected,
     onDisconnected: onDisconnected,

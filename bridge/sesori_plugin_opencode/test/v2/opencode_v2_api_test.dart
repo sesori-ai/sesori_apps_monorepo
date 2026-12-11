@@ -26,6 +26,7 @@ OpenCodeV2Api makeApi({required Future<http.Response> Function(http.Request) han
   addTearDown(client.close);
   return OpenCodeV2Api(
     client: OpenCodeRawHttpClient(serverURL: "http://localhost:4096", password: "fixture", client: client),
+    defaultDirectory: "/scratch",
   );
 }
 
@@ -60,6 +61,7 @@ void main() {
         expect(request.url.path, "/api/session");
         expect(request.url.queryParameters["directory"], "/fixture/project");
         expect(request.url.queryParameters["parentID"], "parent-fixture");
+        expect(request.url.queryParameters["location[directory]"], "/scratch");
         expect(request.url.queryParameters["order"], calls == 1 ? "asc" : null);
         expect(request.url.queryParameters["cursor"], calls == 1 ? null : "cursor-2");
         return http.Response(
@@ -85,6 +87,7 @@ void main() {
       handler: (request) async {
         calls++;
         expect(request.url.queryParameters.containsKey("parentID"), isFalse);
+        expect(request.url.queryParameters["location[directory]"], "/scratch");
         cancellation.isCancelled = true;
         return http.Response(
           jsonEncode(<String, dynamic>{
@@ -114,6 +117,7 @@ void main() {
           expect(request.url.queryParameters["project"], projectId);
           expect(request.url.queryParameters.containsKey("directory"), isFalse);
           expect(request.url.queryParameters["parentID"], "null");
+          expect(request.url.queryParameters["location[directory]"], "/scratch");
           expect(request.url.queryParameters["order"], calls == 1 ? "asc" : null);
           expect(request.url.queryParameters["cursor"], calls == 1 ? null : "next");
           return http.Response(
@@ -294,11 +298,11 @@ void main() {
     });
   }
 
-  test("global command warmup leaves the native location unspecified", () async {
+  test("global command warmup names the default folder, never the server's own", () async {
     final api = makeApi(
       handler: (request) async {
         expect(request.url.path, "/api/command");
-        expect(request.url.queryParameters, isEmpty);
+        expect(request.url.queryParameters, <String, String>{"location[directory]": "/scratch"});
         return http.Response('{"data":[]}', 200);
       },
     );
@@ -405,6 +409,7 @@ void main() {
     final api = makeApi(
       handler: (request) async {
         expect(request.url.path, "/api/project");
+        expect(request.url.queryParameters, <String, String>{"location[directory]": "/scratch"});
         return http.Response(jsonEncode(<Object>[project]), 200);
       },
     );
