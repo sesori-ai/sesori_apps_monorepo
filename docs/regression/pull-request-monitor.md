@@ -107,7 +107,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   vetoes another. With it on, the ready label (added on a quiet report or by `mark_pr_ready`) is the merge approval:
   one squash merge pinned to the head
   last polled, titled with the PR title and an empty body, then the `automatically-merged` label. HTTP 409 means the
-  head changed; an indeterminate answer is reconciled against the PR (merged at that head is success, open at another
+  head changed (GitHub may instead answer 405 "not mergeable" for a moved head; reconciliation then finds the PR
+  open at another head); an indeterminate answer is reconciled against the PR (merged at that head is success, open at another
   head is a changed head, anything else unknown). A rejected or unknown merge keeps the label and is not retried on an
   unchanged PR; the result goes to every watcher once. Until a merge succeeds the PR is listed as To merge, not
   Merges automatically. Activity that keeps the label (an approval, finished checks) retries the merge in the report
