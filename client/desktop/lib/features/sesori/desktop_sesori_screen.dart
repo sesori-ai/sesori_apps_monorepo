@@ -22,6 +22,7 @@ import "../../core/widgets/desktop_panel_resize_handle.dart";
 import "../../core/widgets/desktop_title_line.dart";
 import "desktop_disconnected_pane.dart";
 import "desktop_file_access_card.dart";
+import "desktop_mcp_inventory.dart";
 import "desktop_sesori_side_panel.dart";
 
 /// Builds Sesori's chat with a profile's orchestrator session; the router
@@ -497,7 +498,13 @@ class _SesoriChatState() extends State<_SesoriChat> {
       return;
     }
     unawaited(
-      showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink, knownClosed: knownClosed),
+      showSesoriTodo(
+        context: context,
+        todo: todo,
+        openExternalLink: openDesktopExternalLink,
+        knownClosed: knownClosed,
+        openMcpInventory: openDesktopMcpInventory,
+      ),
     );
   }
 
@@ -513,7 +520,13 @@ class _SesoriChatState() extends State<_SesoriChat> {
         context: context,
         // Over the list, wherever the panel is by then: the list sits over the chat.
         onOpenTodo: ({required todo}) => unawaited(
-          showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink, knownClosed: false),
+          showSesoriTodo(
+            context: context,
+            todo: todo,
+            openExternalLink: openDesktopExternalLink,
+            knownClosed: false,
+            openMcpInventory: openDesktopMcpInventory,
+          ),
         ),
       ),
     );

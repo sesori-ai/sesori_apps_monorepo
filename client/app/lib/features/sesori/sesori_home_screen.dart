@@ -5,7 +5,8 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
+import "package:sesori_shared/sesori_shared.dart"
+    show McpInventoryRequest, SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -383,8 +384,23 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 
   /// Shows [todo] in a sheet; [knownClosed] as [SesoriTodoDetail.knownClosed].
   void _showTodo({required SesoriInboxTodo todo, required bool knownClosed}) => unawaited(
-    showSesoriTodo(context: context, todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
+    showSesoriTodo(
+      context: context,
+      todo: todo,
+      openExternalLink: openExternalLink,
+      knownClosed: knownClosed,
+      openMcpInventory: _openMcpInventory,
+    ),
   );
+
+  static Future<void> _openMcpInventory({required BuildContext context, required McpInventoryRequest request}) =>
+      showMcpInventory(
+        context: context,
+        request: request,
+        createService: getIt.call<McpService>,
+        authenticationService: getIt.call<McpAuthenticationService>,
+        mutationsAllowed: true,
+      );
 
   void _showClosedTodos() {
     context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);

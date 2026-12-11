@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriIn
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/external_link.dart";
+import "desktop_mcp_inventory.dart";
 
 /// Makes the cubits of the panel's Calendar tab, agent pages and Sesori's
 /// work list. The Agents tab reads the [AgentsCubit] above it, which the page
@@ -110,7 +111,12 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   }
 
   Route<void> _todoRoute({required SesoriInboxTodo todo, required bool knownClosed}) => MaterialPageRoute<void>(
-    builder: (_) => SesoriTodoPage(todo: todo, openExternalLink: openDesktopExternalLink, knownClosed: knownClosed),
+    builder: (_) => SesoriTodoPage(
+      todo: todo,
+      openExternalLink: openDesktopExternalLink,
+      knownClosed: knownClosed,
+      openMcpInventory: openDesktopMcpInventory,
+    ),
   );
 
   /// Shows [todo] in the To-dos tab, as [openAgent] does an agent's page.

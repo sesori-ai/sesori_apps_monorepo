@@ -4777,6 +4777,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriTodoMcpSignIn(String server) {
+    return 'Sign in to $server';
+  }
+
+  @override
   String get sesoriTodoDone => 'Done';
 
   @override

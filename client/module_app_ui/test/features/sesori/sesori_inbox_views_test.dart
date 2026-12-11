@@ -101,6 +101,7 @@ const _dns = SesoriInboxTodo(
 );
 
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
+Future<void> _noMcp({required BuildContext context, required McpInventoryRequest request}) async {}
 
 void main() {
   late _MockInboxCubit cubit;
@@ -125,6 +126,7 @@ void main() {
     required SesoriInboxTodo todo,
     ExternalLinkOpener openExternalLink = _noLinks,
     bool knownClosed = false,
+    McpInventoryOpener openMcpInventory = _noMcp,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -143,7 +145,12 @@ void main() {
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           body: SingleChildScrollView(
-            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
+            child: SesoriTodoDetail(
+              todo: todo,
+              openExternalLink: openExternalLink,
+              knownClosed: knownClosed,
+              openMcpInventory: openMcpInventory,
+            ),
           ),
         ),
       ),
@@ -695,6 +702,32 @@ void main() {
     expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
     expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
     expect(find.byKey(const Key("sesori-todo-note")), findsNothing);
+  });
+
+  testWidgets("an open MCP sign-in To-do opens its server's MCP list, and a closed one does not offer it", (
+    tester,
+  ) async {
+    const signIn = SesoriInboxTodoMcpSignIn(
+      inventory: McpInventoryRequest(
+        pluginId: "claude",
+        scope: McpSessionScope(sessionId: "seo"),
+      ),
+      serverKey: "linear",
+    );
+    final mcp = _dns.copyWith(mcpSignIn: signIn);
+    when(() => cubit.state).thenReturn(loaded(open: [mcp], settled: const []));
+    final opened = <McpInventoryRequest>[];
+    await pumpDetail(
+      tester,
+      todo: mcp,
+      openMcpInventory: ({required context, required request}) async => opened.add(request),
+    );
+
+    await tester.tap(find.text("Sign in to linear"));
+    expect(opened, [signIn.inventory]);
+
+    await pumpDetail(tester, todo: mcp, knownClosed: true);
+    expect(find.byKey(const Key("sesori-todo-mcp-sign-in")), findsNothing);
   });
 
   testWidgets("Done closes the To-do once the bridge takes it", (tester) async {

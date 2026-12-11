@@ -159,7 +159,7 @@ Split into two PRs, because the bridge part changes the database and the wire.
 
 ### 4b: the To-do page
 
-- An open MCP sign-in To-do shows a "Sign in to <server>" button above its details. It opens the existing MCP
+- An open MCP sign-in To-do shows a "Sign in to <server>" button below its details. It opens the existing MCP
   inventory for the agent's session (`showMcpInventory` with `mutationsAllowed: true`), where the server's row runs
   the existing sign-in. `SesoriTodoDetail` lives in `module_app_ui`, so it takes a sign-in callback that the phone
   (`sesori_home_screen.dart`) and desktop (`desktop_sesori_screen.dart`, `desktop_sesori_side_panel.dart`) shells

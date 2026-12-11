@@ -12,6 +12,7 @@ import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
 import "../../widgets/markdown_styles.dart";
+import "../mcp/mcp_inventory_view.dart";
 import "../session_detail/question_page/question_page_question.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_status_view.dart";
@@ -738,6 +739,7 @@ Future<void> showSesoriTodo({
 
   /// As [SesoriTodoDetail.knownClosed].
   required bool knownClosed,
+  required McpInventoryOpener openMcpInventory,
 }) {
   final cubit = context.read<InboxCubit>();
   return showPregoModal<void>(
@@ -747,7 +749,12 @@ Future<void> showSesoriTodo({
     builder: (_) => BlocProvider.value(
       value: cubit,
       child: SingleChildScrollView(
-        child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
+        child: SesoriTodoDetail(
+          todo: todo,
+          openExternalLink: openExternalLink,
+          knownClosed: knownClosed,
+          openMcpInventory: openMcpInventory,
+        ),
       ),
     ),
   );
@@ -800,6 +807,7 @@ class const SesoriTodoPage({
 
   /// As [SesoriTodoDetail.knownClosed].
   required final bool knownClosed,
+  required final McpInventoryOpener openMcpInventory,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -811,7 +819,12 @@ class const SesoriTodoPage({
         SliverPadding(
           padding: EdgeInsets.fromLTRB(0, PregoSpacing.lg, 0, MediaQuery.paddingOf(context).bottom),
           sliver: SliverToBoxAdapter(
-            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
+            child: SesoriTodoDetail(
+              todo: todo,
+              openExternalLink: openExternalLink,
+              knownClosed: knownClosed,
+              openMcpInventory: openMcpInventory,
+            ),
           ),
         ),
       ],
@@ -820,7 +833,8 @@ class const SesoriTodoPage({
 }
 
 /// One To-do in full: its tags, title, Markdown details with tappable
-/// links, the user's refine request and Sesori's reply, then, while it is
+/// links, a Sign in button while an MCP sign-in To-do is open, the user's
+/// refine request and Sesori's reply, then, while it is
 /// open, an optional note and Done, Reject and Refine, which each send the
 /// note; or who closed it. It follows the [InboxCubit]'s copy of [todo], and
 /// closes its own route once the user closed the To-do.
@@ -833,6 +847,9 @@ class const SesoriTodoDetail({
   /// Sesori's chat about its outcome: while the lists still hold it open, it
   /// says it is closed instead of offering its actions.
   required final bool knownClosed,
+
+  /// Opens the MCP inventory where an MCP sign-in To-do's server signs in.
+  required final McpInventoryOpener openMcpInventory,
 }) extends StatefulWidget {
   @override
   State<SesoriTodoDetail> createState() => _SesoriTodoDetailState();
@@ -908,6 +925,17 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                 ],
               ),
             ),
+            // The To-do settles by itself once the sign-in succeeds.
+            if (todo.mcpSignIn case final signIn? when todo.state is SesoriInboxTodoOpen && !widget.knownClosed) ...[
+              const SizedBox(height: PregoSpacing.lg),
+              PregoButtonsSolid(
+                key: const Key("sesori-todo-mcp-sign-in"),
+                label: loc.sesoriTodoMcpSignIn(signIn.serverKey),
+                hierarchy: PregoButtonsSolidHierarchy.primary,
+                size: PregoButtonsSolidSize.md,
+                onPressed: () => unawaited(widget.openMcpInventory(context: context, request: signIn.inventory)),
+              ),
+            ],
             if (question
                 case SesoriInboxTodoQuestionAsked(question: final asked) ||
                     SesoriInboxTodoQuestionAnswered(question: final asked)) ...[

@@ -10,6 +10,13 @@ import "../../l10n/app_localizations.dart";
 import "../settings/widgets/settings_section.dart";
 import "mcp_server_controls_view.dart";
 
+/// Opens the MCP inventory [request] names, letting the user change it, as
+/// each shell composes [showMcpInventory].
+typedef McpInventoryOpener = Future<void> Function({
+  required BuildContext context,
+  required McpInventoryRequest request,
+});
+
 /// Shells supply composition; the shared presentation never resolves DI.
 Future<void> showMcpInventory({
   required BuildContext context,
