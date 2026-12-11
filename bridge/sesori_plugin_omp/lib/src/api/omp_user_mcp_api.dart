@@ -56,9 +56,9 @@ final class OmpUserMcpApi({
     return ["--config", overlay.path];
   }
 
-  /// Reads and parses [file]. A parse error is rethrown with only its type,
-  /// the file and the position: its message can quote the file, credentials
-  /// included. Read errors (`FileSystemException`) pass through unchanged.
+  /// Reads and parses [file]. A parse error is rethrown as an
+  /// [OmpUserConfigParseException]. Read errors (`FileSystemException`) pass
+  /// through unchanged.
   static Future<T> _parse<T>({required File file, required T Function(String text) parse}) async {
     final text = await file.readAsString();
     try {
@@ -70,7 +70,7 @@ final class OmpUserMcpApi({
       };
       final before = text.substring(0, (offset ?? 0).clamp(0, text.length)).split("\n");
       final at = offset == null ? "" : " at ${before.length}:${before.last.length + 1}";
-      throw FormatException("${error.runtimeType} in ${file.path}$at");
+      throw OmpUserConfigParseException(path: file.path, position: at, cause: error);
     }
   }
 
@@ -80,4 +80,18 @@ final class OmpUserMcpApi({
     if (yaml is! Map) throw const FormatException("config.yml is not a mapping");
     return OmpUserSettingsDto.fromJson(Map<String, dynamic>.from(yaml)).mcp?.acpServers != null;
   }
+}
+
+/// A user omp config file that could not be parsed. [toString] shows only the
+/// cause's type, the file and the position: the cause's message can quote the
+/// file, credentials included, so it is kept for debugging but never printed.
+final class OmpUserConfigParseException({
+  required final String path,
+
+  /// ` at <line>:<column>`, or empty when the cause has no position.
+  required final String position,
+  required final FormatException cause,
+}) implements Exception {
+  @override
+  String toString() => "OmpUserConfigParseException: ${cause.runtimeType} in $path$position";
 }
