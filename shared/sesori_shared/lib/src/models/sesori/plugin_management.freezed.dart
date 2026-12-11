@@ -14,12 +14,171 @@ part of 'plugin_management.dart';
 T _$identity<T>(T value) => value;
 
 /// @nodoc
+mixin _$PluginInstallProgress {
+
+@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) PluginInstallPhase get phase;/// Download completion, only present while downloading with a known total.
+ int? get percent;/// Bytes downloaded so far, only present while downloading.
+ int? get receivedBytes;/// The download's size, only present while downloading with a known total.
+ int? get totalBytes;
+/// Create a copy of PluginInstallProgress
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PluginInstallProgressCopyWith<PluginInstallProgress> get copyWith => _$PluginInstallProgressCopyWithImpl<PluginInstallProgress>(this as PluginInstallProgress, _$identity);
+
+  /// Serializes this PluginInstallProgress to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as PluginInstallProgress;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallProgress&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.percent, _this.percent) || other.percent == _this.percent)&&(identical(other.receivedBytes, _this.receivedBytes) || other.receivedBytes == _this.receivedBytes)&&(identical(other.totalBytes, _this.totalBytes) || other.totalBytes == _this.totalBytes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as PluginInstallProgress;
+  return Object.hash(runtimeType,_this.phase,_this.percent,_this.receivedBytes,_this.totalBytes);
+}
+
+@override
+String toString() {
+  final _this = this as PluginInstallProgress;
+  return 'PluginInstallProgress(phase: ${_this.phase}, percent: ${_this.percent}, receivedBytes: ${_this.receivedBytes}, totalBytes: ${_this.totalBytes})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PluginInstallProgressCopyWith<$Res>  {
+  factory $PluginInstallProgressCopyWith(PluginInstallProgress value, $Res Function(PluginInstallProgress) _then) = _$PluginInstallProgressCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) PluginInstallPhase phase, int? percent, int? receivedBytes, int? totalBytes
+});
+
+
+
+
+}
+/// @nodoc
+class _$PluginInstallProgressCopyWithImpl<$Res>
+    implements $PluginInstallProgressCopyWith<$Res> {
+  _$PluginInstallProgressCopyWithImpl(this._self, this._then);
+
+  final PluginInstallProgress _self;
+  final $Res Function(PluginInstallProgress) _then;
+
+/// Create a copy of PluginInstallProgress
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? phase = null,Object? percent = freezed,Object? receivedBytes = freezed,Object? totalBytes = freezed,}) {
+  return _then(PluginInstallProgress(
+phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
+as PluginInstallPhase,percent: freezed == percent ? _self.percent : percent // ignore: cast_nullable_to_non_nullable
+as int?,receivedBytes: freezed == receivedBytes ? _self.receivedBytes : receivedBytes // ignore: cast_nullable_to_non_nullable
+as int?,totalBytes: freezed == totalBytes ? _self.totalBytes : totalBytes // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _PluginInstallProgress implements PluginInstallProgress {
+  const _PluginInstallProgress({@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) required this.phase, required this.percent, required this.receivedBytes, required this.totalBytes});
+  factory _PluginInstallProgress.fromJson(Map<String, dynamic> json) => _$PluginInstallProgressFromJson(json);
+
+@override@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) final  PluginInstallPhase phase;
+/// Download completion, only present while downloading with a known total.
+@override final  int? percent;
+/// Bytes downloaded so far, only present while downloading.
+@override final  int? receivedBytes;
+/// The download's size, only present while downloading with a known total.
+@override final  int? totalBytes;
+
+/// Create a copy of PluginInstallProgress
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PluginInstallProgressCopyWith<_PluginInstallProgress> get copyWith => __$PluginInstallProgressCopyWithImpl<_PluginInstallProgress>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PluginInstallProgressToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginInstallProgress&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.percent, percent) || other.percent == percent)&&(identical(other.receivedBytes, receivedBytes) || other.receivedBytes == receivedBytes)&&(identical(other.totalBytes, totalBytes) || other.totalBytes == totalBytes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,phase,percent,receivedBytes,totalBytes);
+}
+
+@override
+String toString() {
+    return 'PluginInstallProgress(phase: $phase, percent: $percent, receivedBytes: $receivedBytes, totalBytes: $totalBytes)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PluginInstallProgressCopyWith<$Res> implements $PluginInstallProgressCopyWith<$Res> {
+  factory _$PluginInstallProgressCopyWith(_PluginInstallProgress value, $Res Function(_PluginInstallProgress) _then) = __$PluginInstallProgressCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: PluginInstallPhase.unknown) PluginInstallPhase phase, int? percent, int? receivedBytes, int? totalBytes
+});
+
+
+
+
+}
+/// @nodoc
+class __$PluginInstallProgressCopyWithImpl<$Res>
+    implements _$PluginInstallProgressCopyWith<$Res> {
+  __$PluginInstallProgressCopyWithImpl(this._self, this._then);
+
+  final _PluginInstallProgress _self;
+  final $Res Function(_PluginInstallProgress) _then;
+
+/// Create a copy of PluginInstallProgress
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? phase = null,Object? percent = freezed,Object? receivedBytes = freezed,Object? totalBytes = freezed,}) {
+  return _then(_PluginInstallProgress(
+phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
+as PluginInstallPhase,percent: freezed == percent ? _self.percent : percent // ignore: cast_nullable_to_non_nullable
+as int?,receivedBytes: freezed == receivedBytes ? _self.receivedBytes : receivedBytes // ignore: cast_nullable_to_non_nullable
+as int?,totalBytes: freezed == totalBytes ? _self.totalBytes : totalBytes // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$PluginManagementMetadata {
 
  PluginSetupMetadata get setup;@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState get runtimeState;@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState get workState;@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState get authenticationState;/// An install the bridge is running for this harness, so a client that
 /// joined after its progress events still shows it as installing. A
 /// background update of a harness that is already ready reports idle.
-@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? get installActivity; int get idleTimeoutMins; bool get hasIdleTimeoutOverride;@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> get managementCapabilities;/// Where this harness answers MCP inventory; empty when it has no MCP
+@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? get installActivity;/// The latest progress of the install [installActivity] reports, so a
+/// client that joined mid-install shows how far it got. Null while no
+/// install runs, and before the running one reports its first phase.
+ PluginInstallProgress? get installProgress; int get idleTimeoutMins; bool get hasIdleTimeoutOverride;@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> get managementCapabilities;/// Where this harness answers MCP inventory; empty when it has no MCP
 /// support.
 @JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? get mcpScopes; String? get actionHint;/// Why a failed harness could not start, in words its plugin wrote for the
 /// user. Null when the harness has not failed or gave no such reason; older
@@ -38,20 +197,20 @@ $PluginManagementMetadataCopyWith<PluginManagementMetadata> get copyWith => _$Pl
 @override
 bool operator ==(Object other) {
   final _this = this as PluginManagementMetadata;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginManagementMetadata&&(identical(other.setup, _this.setup) || other.setup == _this.setup)&&(identical(other.runtimeState, _this.runtimeState) || other.runtimeState == _this.runtimeState)&&(identical(other.workState, _this.workState) || other.workState == _this.workState)&&(identical(other.authenticationState, _this.authenticationState) || other.authenticationState == _this.authenticationState)&&(identical(other.installActivity, _this.installActivity) || other.installActivity == _this.installActivity)&&(identical(other.idleTimeoutMins, _this.idleTimeoutMins) || other.idleTimeoutMins == _this.idleTimeoutMins)&&(identical(other.hasIdleTimeoutOverride, _this.hasIdleTimeoutOverride) || other.hasIdleTimeoutOverride == _this.hasIdleTimeoutOverride)&&const DeepCollectionEquality().equals(other.managementCapabilities, _this.managementCapabilities)&&const DeepCollectionEquality().equals(other.mcpScopes, _this.mcpScopes)&&(identical(other.actionHint, _this.actionHint) || other.actionHint == _this.actionHint)&&(identical(other.failureReason, _this.failureReason) || other.failureReason == _this.failureReason));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginManagementMetadata&&(identical(other.setup, _this.setup) || other.setup == _this.setup)&&(identical(other.runtimeState, _this.runtimeState) || other.runtimeState == _this.runtimeState)&&(identical(other.workState, _this.workState) || other.workState == _this.workState)&&(identical(other.authenticationState, _this.authenticationState) || other.authenticationState == _this.authenticationState)&&(identical(other.installActivity, _this.installActivity) || other.installActivity == _this.installActivity)&&(identical(other.installProgress, _this.installProgress) || other.installProgress == _this.installProgress)&&(identical(other.idleTimeoutMins, _this.idleTimeoutMins) || other.idleTimeoutMins == _this.idleTimeoutMins)&&(identical(other.hasIdleTimeoutOverride, _this.hasIdleTimeoutOverride) || other.hasIdleTimeoutOverride == _this.hasIdleTimeoutOverride)&&const DeepCollectionEquality().equals(other.managementCapabilities, _this.managementCapabilities)&&const DeepCollectionEquality().equals(other.mcpScopes, _this.mcpScopes)&&(identical(other.actionHint, _this.actionHint) || other.actionHint == _this.actionHint)&&(identical(other.failureReason, _this.failureReason) || other.failureReason == _this.failureReason));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PluginManagementMetadata;
-  return Object.hash(runtimeType,_this.setup,_this.runtimeState,_this.workState,_this.authenticationState,_this.installActivity,_this.idleTimeoutMins,_this.hasIdleTimeoutOverride,const DeepCollectionEquality().hash(_this.managementCapabilities),const DeepCollectionEquality().hash(_this.mcpScopes),_this.actionHint,_this.failureReason);
+  return Object.hash(runtimeType,_this.setup,_this.runtimeState,_this.workState,_this.authenticationState,_this.installActivity,_this.installProgress,_this.idleTimeoutMins,_this.hasIdleTimeoutOverride,const DeepCollectionEquality().hash(_this.managementCapabilities),const DeepCollectionEquality().hash(_this.mcpScopes),_this.actionHint,_this.failureReason);
 }
 
 @override
 String toString() {
   final _this = this as PluginManagementMetadata;
-  return 'PluginManagementMetadata(setup: ${_this.setup}, runtimeState: ${_this.runtimeState}, workState: ${_this.workState}, authenticationState: ${_this.authenticationState}, installActivity: ${_this.installActivity}, idleTimeoutMins: ${_this.idleTimeoutMins}, hasIdleTimeoutOverride: ${_this.hasIdleTimeoutOverride}, managementCapabilities: ${_this.managementCapabilities}, mcpScopes: ${_this.mcpScopes}, actionHint: ${_this.actionHint}, failureReason: ${_this.failureReason})';
+  return 'PluginManagementMetadata(setup: ${_this.setup}, runtimeState: ${_this.runtimeState}, workState: ${_this.workState}, authenticationState: ${_this.authenticationState}, installActivity: ${_this.installActivity}, installProgress: ${_this.installProgress}, idleTimeoutMins: ${_this.idleTimeoutMins}, hasIdleTimeoutOverride: ${_this.hasIdleTimeoutOverride}, managementCapabilities: ${_this.managementCapabilities}, mcpScopes: ${_this.mcpScopes}, actionHint: ${_this.actionHint}, failureReason: ${_this.failureReason})';
 }
 
 
@@ -62,11 +221,11 @@ abstract mixin class $PluginManagementMetadataCopyWith<$Res>  {
   factory $PluginManagementMetadataCopyWith(PluginManagementMetadata value, $Res Function(PluginManagementMetadata) _then) = _$PluginManagementMetadataCopyWithImpl;
 @useResult
 $Res call({
- PluginSetupMetadata setup,@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState runtimeState,@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState workState,@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState authenticationState,@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? installActivity, int idleTimeoutMins, bool hasIdleTimeoutOverride,@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> managementCapabilities,@JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? mcpScopes, String? actionHint, String? failureReason
+ PluginSetupMetadata setup,@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState runtimeState,@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState workState,@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState authenticationState,@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? installActivity, PluginInstallProgress? installProgress, int idleTimeoutMins, bool hasIdleTimeoutOverride,@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> managementCapabilities,@JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? mcpScopes, String? actionHint, String? failureReason
 });
 
 
-$PluginSetupMetadataCopyWith<$Res> get setup;
+$PluginSetupMetadataCopyWith<$Res> get setup;$PluginInstallProgressCopyWith<$Res>? get installProgress;
 
 }
 /// @nodoc
@@ -79,14 +238,15 @@ class _$PluginManagementMetadataCopyWithImpl<$Res>
 
 /// Create a copy of PluginManagementMetadata
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? setup = null,Object? runtimeState = null,Object? workState = null,Object? authenticationState = null,Object? installActivity = freezed,Object? idleTimeoutMins = null,Object? hasIdleTimeoutOverride = null,Object? managementCapabilities = null,Object? mcpScopes = freezed,Object? actionHint = freezed,Object? failureReason = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? setup = null,Object? runtimeState = null,Object? workState = null,Object? authenticationState = null,Object? installActivity = freezed,Object? installProgress = freezed,Object? idleTimeoutMins = null,Object? hasIdleTimeoutOverride = null,Object? managementCapabilities = null,Object? mcpScopes = freezed,Object? actionHint = freezed,Object? failureReason = freezed,}) {
   return _then(PluginManagementMetadata(
 setup: null == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
 as PluginSetupMetadata,runtimeState: null == runtimeState ? _self.runtimeState : runtimeState // ignore: cast_nullable_to_non_nullable
 as PluginRuntimeState,workState: null == workState ? _self.workState : workState // ignore: cast_nullable_to_non_nullable
 as PluginManagementWorkState,authenticationState: null == authenticationState ? _self.authenticationState : authenticationState // ignore: cast_nullable_to_non_nullable
 as PluginAuthenticationState,installActivity: freezed == installActivity ? _self.installActivity : installActivity // ignore: cast_nullable_to_non_nullable
-as PluginInstallActivity?,idleTimeoutMins: null == idleTimeoutMins ? _self.idleTimeoutMins : idleTimeoutMins // ignore: cast_nullable_to_non_nullable
+as PluginInstallActivity?,installProgress: freezed == installProgress ? _self.installProgress : installProgress // ignore: cast_nullable_to_non_nullable
+as PluginInstallProgress?,idleTimeoutMins: null == idleTimeoutMins ? _self.idleTimeoutMins : idleTimeoutMins // ignore: cast_nullable_to_non_nullable
 as int,hasIdleTimeoutOverride: null == hasIdleTimeoutOverride ? _self.hasIdleTimeoutOverride : hasIdleTimeoutOverride // ignore: cast_nullable_to_non_nullable
 as bool,managementCapabilities: null == managementCapabilities ? _self.managementCapabilities : managementCapabilities // ignore: cast_nullable_to_non_nullable
 as Set<PluginManagementCapability>,mcpScopes: freezed == mcpScopes ? _self.mcpScopes : mcpScopes // ignore: cast_nullable_to_non_nullable
@@ -104,6 +264,18 @@ $PluginSetupMetadataCopyWith<$Res> get setup {
   return $PluginSetupMetadataCopyWith<$Res>(_self.setup, (value) {
     return _then(_self.copyWith(setup: value));
   });
+}/// Create a copy of PluginManagementMetadata
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PluginInstallProgressCopyWith<$Res>? get installProgress {
+    if (_self.installProgress == null) {
+    return null;
+  }
+
+  return $PluginInstallProgressCopyWith<$Res>(_self.installProgress!, (value) {
+    return _then(_self.copyWith(installProgress: value));
+  });
 }
 }
 
@@ -113,7 +285,7 @@ $PluginSetupMetadataCopyWith<$Res> get setup {
 @JsonSerializable()
 
 class _PluginManagementMetadata implements PluginManagementMetadata {
-  const _PluginManagementMetadata({required this.setup, @JsonKey(unknownEnumValue: PluginRuntimeState.unknown) required this.runtimeState, @JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) required this.workState, @JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) this.authenticationState = PluginAuthenticationState.idle, @JsonKey(unknownEnumValue: PluginInstallActivity.unknown) required this.installActivity, required this.idleTimeoutMins, required this.hasIdleTimeoutOverride, @JsonKey(unknownEnumValue: PluginManagementCapability.unknown) required  Set<PluginManagementCapability> managementCapabilities, @JsonKey(unknownEnumValue: McpScopeKind.unknown) required  Set<McpScopeKind>? mcpScopes, required this.actionHint, required this.failureReason}): _managementCapabilities = managementCapabilities,_mcpScopes = mcpScopes;
+  const _PluginManagementMetadata({required this.setup, @JsonKey(unknownEnumValue: PluginRuntimeState.unknown) required this.runtimeState, @JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) required this.workState, @JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) this.authenticationState = PluginAuthenticationState.idle, @JsonKey(unknownEnumValue: PluginInstallActivity.unknown) required this.installActivity, required this.installProgress, required this.idleTimeoutMins, required this.hasIdleTimeoutOverride, @JsonKey(unknownEnumValue: PluginManagementCapability.unknown) required  Set<PluginManagementCapability> managementCapabilities, @JsonKey(unknownEnumValue: McpScopeKind.unknown) required  Set<McpScopeKind>? mcpScopes, required this.actionHint, required this.failureReason}): _managementCapabilities = managementCapabilities,_mcpScopes = mcpScopes;
   factory _PluginManagementMetadata.fromJson(Map<String, dynamic> json) => _$PluginManagementMetadataFromJson(json);
 
 @override final  PluginSetupMetadata setup;
@@ -124,6 +296,10 @@ class _PluginManagementMetadata implements PluginManagementMetadata {
 /// joined after its progress events still shows it as installing. A
 /// background update of a harness that is already ready reports idle.
 @override@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) final  PluginInstallActivity? installActivity;
+/// The latest progress of the install [installActivity] reports, so a
+/// client that joined mid-install shows how far it got. Null while no
+/// install runs, and before the running one reports its first phase.
+@override final  PluginInstallProgress? installProgress;
 @override final  int idleTimeoutMins;
 @override final  bool hasIdleTimeoutOverride;
  final  Set<PluginManagementCapability> _managementCapabilities;
@@ -165,18 +341,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginManagementMetadata&&(identical(other.setup, setup) || other.setup == setup)&&(identical(other.runtimeState, runtimeState) || other.runtimeState == runtimeState)&&(identical(other.workState, workState) || other.workState == workState)&&(identical(other.authenticationState, authenticationState) || other.authenticationState == authenticationState)&&(identical(other.installActivity, installActivity) || other.installActivity == installActivity)&&(identical(other.idleTimeoutMins, idleTimeoutMins) || other.idleTimeoutMins == idleTimeoutMins)&&(identical(other.hasIdleTimeoutOverride, hasIdleTimeoutOverride) || other.hasIdleTimeoutOverride == hasIdleTimeoutOverride)&&const DeepCollectionEquality().equals(other.managementCapabilities, _managementCapabilities)&&const DeepCollectionEquality().equals(other.mcpScopes, _mcpScopes)&&(identical(other.actionHint, actionHint) || other.actionHint == actionHint)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginManagementMetadata&&(identical(other.setup, setup) || other.setup == setup)&&(identical(other.runtimeState, runtimeState) || other.runtimeState == runtimeState)&&(identical(other.workState, workState) || other.workState == workState)&&(identical(other.authenticationState, authenticationState) || other.authenticationState == authenticationState)&&(identical(other.installActivity, installActivity) || other.installActivity == installActivity)&&(identical(other.installProgress, installProgress) || other.installProgress == installProgress)&&(identical(other.idleTimeoutMins, idleTimeoutMins) || other.idleTimeoutMins == idleTimeoutMins)&&(identical(other.hasIdleTimeoutOverride, hasIdleTimeoutOverride) || other.hasIdleTimeoutOverride == hasIdleTimeoutOverride)&&const DeepCollectionEquality().equals(other.managementCapabilities, _managementCapabilities)&&const DeepCollectionEquality().equals(other.mcpScopes, _mcpScopes)&&(identical(other.actionHint, actionHint) || other.actionHint == actionHint)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,setup,runtimeState,workState,authenticationState,installActivity,idleTimeoutMins,hasIdleTimeoutOverride,const DeepCollectionEquality().hash(_managementCapabilities),const DeepCollectionEquality().hash(_mcpScopes),actionHint,failureReason);
+    return Object.hash(runtimeType,setup,runtimeState,workState,authenticationState,installActivity,installProgress,idleTimeoutMins,hasIdleTimeoutOverride,const DeepCollectionEquality().hash(_managementCapabilities),const DeepCollectionEquality().hash(_mcpScopes),actionHint,failureReason);
 }
 
 @override
 String toString() {
-    return 'PluginManagementMetadata(setup: $setup, runtimeState: $runtimeState, workState: $workState, authenticationState: $authenticationState, installActivity: $installActivity, idleTimeoutMins: $idleTimeoutMins, hasIdleTimeoutOverride: $hasIdleTimeoutOverride, managementCapabilities: $managementCapabilities, mcpScopes: $mcpScopes, actionHint: $actionHint, failureReason: $failureReason)';
+    return 'PluginManagementMetadata(setup: $setup, runtimeState: $runtimeState, workState: $workState, authenticationState: $authenticationState, installActivity: $installActivity, installProgress: $installProgress, idleTimeoutMins: $idleTimeoutMins, hasIdleTimeoutOverride: $hasIdleTimeoutOverride, managementCapabilities: $managementCapabilities, mcpScopes: $mcpScopes, actionHint: $actionHint, failureReason: $failureReason)';
 }
 
 
@@ -187,11 +363,11 @@ abstract mixin class _$PluginManagementMetadataCopyWith<$Res> implements $Plugin
   factory _$PluginManagementMetadataCopyWith(_PluginManagementMetadata value, $Res Function(_PluginManagementMetadata) _then) = __$PluginManagementMetadataCopyWithImpl;
 @override @useResult
 $Res call({
- PluginSetupMetadata setup,@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState runtimeState,@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState workState,@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState authenticationState,@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? installActivity, int idleTimeoutMins, bool hasIdleTimeoutOverride,@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> managementCapabilities,@JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? mcpScopes, String? actionHint, String? failureReason
+ PluginSetupMetadata setup,@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState runtimeState,@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState workState,@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState authenticationState,@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? installActivity, PluginInstallProgress? installProgress, int idleTimeoutMins, bool hasIdleTimeoutOverride,@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> managementCapabilities,@JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? mcpScopes, String? actionHint, String? failureReason
 });
 
 
-@override $PluginSetupMetadataCopyWith<$Res> get setup;
+@override $PluginSetupMetadataCopyWith<$Res> get setup;@override $PluginInstallProgressCopyWith<$Res>? get installProgress;
 
 }
 /// @nodoc
@@ -204,14 +380,15 @@ class __$PluginManagementMetadataCopyWithImpl<$Res>
 
 /// Create a copy of PluginManagementMetadata
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? setup = null,Object? runtimeState = null,Object? workState = null,Object? authenticationState = null,Object? installActivity = freezed,Object? idleTimeoutMins = null,Object? hasIdleTimeoutOverride = null,Object? managementCapabilities = null,Object? mcpScopes = freezed,Object? actionHint = freezed,Object? failureReason = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? setup = null,Object? runtimeState = null,Object? workState = null,Object? authenticationState = null,Object? installActivity = freezed,Object? installProgress = freezed,Object? idleTimeoutMins = null,Object? hasIdleTimeoutOverride = null,Object? managementCapabilities = null,Object? mcpScopes = freezed,Object? actionHint = freezed,Object? failureReason = freezed,}) {
   return _then(_PluginManagementMetadata(
 setup: null == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
 as PluginSetupMetadata,runtimeState: null == runtimeState ? _self.runtimeState : runtimeState // ignore: cast_nullable_to_non_nullable
 as PluginRuntimeState,workState: null == workState ? _self.workState : workState // ignore: cast_nullable_to_non_nullable
 as PluginManagementWorkState,authenticationState: null == authenticationState ? _self.authenticationState : authenticationState // ignore: cast_nullable_to_non_nullable
 as PluginAuthenticationState,installActivity: freezed == installActivity ? _self.installActivity : installActivity // ignore: cast_nullable_to_non_nullable
-as PluginInstallActivity?,idleTimeoutMins: null == idleTimeoutMins ? _self.idleTimeoutMins : idleTimeoutMins // ignore: cast_nullable_to_non_nullable
+as PluginInstallActivity?,installProgress: freezed == installProgress ? _self.installProgress : installProgress // ignore: cast_nullable_to_non_nullable
+as PluginInstallProgress?,idleTimeoutMins: null == idleTimeoutMins ? _self.idleTimeoutMins : idleTimeoutMins // ignore: cast_nullable_to_non_nullable
 as int,hasIdleTimeoutOverride: null == hasIdleTimeoutOverride ? _self.hasIdleTimeoutOverride : hasIdleTimeoutOverride // ignore: cast_nullable_to_non_nullable
 as bool,managementCapabilities: null == managementCapabilities ? _self._managementCapabilities : managementCapabilities // ignore: cast_nullable_to_non_nullable
 as Set<PluginManagementCapability>,mcpScopes: freezed == mcpScopes ? _self._mcpScopes : mcpScopes // ignore: cast_nullable_to_non_nullable
@@ -229,6 +406,18 @@ $PluginSetupMetadataCopyWith<$Res> get setup {
   
   return $PluginSetupMetadataCopyWith<$Res>(_self.setup, (value) {
     return _then(_self.copyWith(setup: value));
+  });
+}/// Create a copy of PluginManagementMetadata
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PluginInstallProgressCopyWith<$Res>? get installProgress {
+    if (_self.installProgress == null) {
+    return null;
+  }
+
+  return $PluginInstallProgressCopyWith<$Res>(_self.installProgress!, (value) {
+    return _then(_self.copyWith(installProgress: value));
   });
 }
 }

@@ -90,13 +90,21 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
 
   /// Progress of a phone-triggered managed runtime install for one plugin.
   /// [percent] is only meaningful while [PluginInstallPhase.downloading] with a
-  /// known total; [message] carries a sanitized failure description only on
-  /// [PluginInstallPhase.failed].
+  /// known total; [receivedBytes] and [totalBytes] mean the same as on
+  /// [PluginInstallProgress]; [message] carries a sanitized failure
+  /// description only on [PluginInstallPhase.failed].
   @FreezedUnionValue("plugin.install.progress")
   const factory pluginInstallProgress({
     required String pluginId,
     @JsonKey(unknownEnumValue: PluginInstallPhase.unknown) required PluginInstallPhase phase,
+    // COMPATIBILITY 2026-12-11 (v2.0.0): Older clients read only percent, so the
+    // bridge keeps sending it next to the bytes. Remove percent once the minimum
+    // supported client reads receivedBytes and totalBytes.
     required int? percent,
+    // Older bridges omit the bytes, which reads as null; clients then fall back
+    // to percent.
+    required int? receivedBytes,
+    required int? totalBytes,
     required String? message,
   }) = SesoriPluginInstallProgress;
 

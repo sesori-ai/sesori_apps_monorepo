@@ -108,6 +108,26 @@ enum PluginAuthenticationConflictReason() {
   unknown,
 }
 
+/// How far a managed runtime install got, as the `plugin.install.progress` SSE
+/// event and the management snapshot report it. Only the latest is kept.
+@Freezed(fromJson: true, toJson: true)
+sealed class PluginInstallProgress with _$PluginInstallProgress {
+  const factory({
+    @JsonKey(unknownEnumValue: PluginInstallPhase.unknown) required PluginInstallPhase phase,
+
+    /// Download completion, only present while downloading with a known total.
+    required int? percent,
+
+    /// Bytes downloaded so far, only present while downloading.
+    required int? receivedBytes,
+
+    /// The download's size, only present while downloading with a known total.
+    required int? totalBytes,
+  }) = _PluginInstallProgress;
+
+  factory fromJson(Map<String, dynamic> json) => _$PluginInstallProgressFromJson(json);
+}
+
 @Freezed(fromJson: true, toJson: true)
 sealed class PluginManagementMetadata with _$PluginManagementMetadata {
   const factory({
@@ -129,6 +149,15 @@ sealed class PluginManagementMetadata with _$PluginManagementMetadata {
     // so null says nothing about a running install. Make it non-nullable once the
     // minimum supported bridge sends it.
     @JsonKey(unknownEnumValue: PluginInstallActivity.unknown) required PluginInstallActivity? installActivity,
+
+    /// The latest progress of the install [installActivity] reports, so a
+    /// client that joined mid-install shows how far it got. Null while no
+    /// install runs, and before the running one reports its first phase.
+    // COMPATIBILITY 2026-12-11 (v2.0.0): Older bridge payloads omit
+    // installProgress, which reads as null: the client shows their installs
+    // without progress, as before. Older clients ignore the field. Nothing to
+    // remove later, since null keeps its meaning while no install runs.
+    required PluginInstallProgress? installProgress,
     required int idleTimeoutMins,
     required bool hasIdleTimeoutOverride,
     @JsonKey(unknownEnumValue: PluginManagementCapability.unknown)

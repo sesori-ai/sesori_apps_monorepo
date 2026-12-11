@@ -69,11 +69,13 @@ void main() {
   });
 
   group('plugin install progress', () {
-    test('round-trips a downloading phase with percent', () {
+    test('round-trips a downloading phase with percent and bytes', () {
       const event = SesoriSseEvent.pluginInstallProgress(
         pluginId: 'codex',
         phase: PluginInstallPhase.downloading,
         percent: 42,
+        receivedBytes: 42000000,
+        totalBytes: 100000000,
         message: null,
       );
 
@@ -84,6 +86,8 @@ void main() {
         'pluginId': 'codex',
         'phase': 'downloading',
         'percent': 42,
+        'receivedBytes': 42000000,
+        'totalBytes': 100000000,
       });
       expect(SesoriSseEvent.fromJson(json), event);
     });
@@ -93,6 +97,8 @@ void main() {
         pluginId: 'opencode',
         phase: PluginInstallPhase.failed,
         percent: null,
+        receivedBytes: null,
+        totalBytes: null,
         message: 'checksum verification failed',
       );
 
@@ -122,6 +128,8 @@ void main() {
         pluginId: 'codex',
         phase: PluginInstallPhase.completed,
         percent: null,
+        receivedBytes: null,
+        totalBytes: null,
         message: null,
       );
       expect(event, isNot(isA<SesoriSessionEvent>()));

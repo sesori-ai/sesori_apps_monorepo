@@ -6,55 +6,92 @@ part of 'plugin_management.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) => _PluginManagementMetadata(
-  setup: PluginSetupMetadata.fromJson(
-    Map<String, dynamic>.from(json['setup'] as Map),
-  ),
-  runtimeState: $enumDecode(
-    _$PluginRuntimeStateEnumMap,
-    json['runtimeState'],
-    unknownValue: PluginRuntimeState.unknown,
-  ),
-  workState: $enumDecode(
-    _$PluginManagementWorkStateEnumMap,
-    json['workState'],
-    unknownValue: PluginManagementWorkState.unknown,
-  ),
-  authenticationState:
-      $enumDecodeNullable(
-        _$PluginAuthenticationStateEnumMap,
-        json['authenticationState'],
-        unknownValue: PluginAuthenticationState.unknown,
-      ) ??
-      PluginAuthenticationState.idle,
-  installActivity: $enumDecodeNullable(
-    _$PluginInstallActivityEnumMap,
-    json['installActivity'],
-    unknownValue: PluginInstallActivity.unknown,
-  ),
-  idleTimeoutMins: (json['idleTimeoutMins'] as num).toInt(),
-  hasIdleTimeoutOverride: json['hasIdleTimeoutOverride'] as bool,
-  managementCapabilities: (json['managementCapabilities'] as List<dynamic>)
-      .map(
-        (e) => $enumDecode(
-          _$PluginManagementCapabilityEnumMap,
-          e,
-          unknownValue: PluginManagementCapability.unknown,
-        ),
-      )
-      .toSet(),
-  mcpScopes: (json['mcpScopes'] as List<dynamic>?)
-      ?.map(
-        (e) => $enumDecode(
-          _$McpScopeKindEnumMap,
-          e,
-          unknownValue: McpScopeKind.unknown,
-        ),
-      )
-      .toSet(),
-  actionHint: json['actionHint'] as String?,
-  failureReason: json['failureReason'] as String?,
-);
+_PluginInstallProgress _$PluginInstallProgressFromJson(Map json) =>
+    _PluginInstallProgress(
+      phase: $enumDecode(
+        _$PluginInstallPhaseEnumMap,
+        json['phase'],
+        unknownValue: PluginInstallPhase.unknown,
+      ),
+      percent: (json['percent'] as num?)?.toInt(),
+      receivedBytes: (json['receivedBytes'] as num?)?.toInt(),
+      totalBytes: (json['totalBytes'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$PluginInstallProgressToJson(
+  _PluginInstallProgress instance,
+) => <String, dynamic>{
+  'phase': _$PluginInstallPhaseEnumMap[instance.phase]!,
+  'percent': ?instance.percent,
+  'receivedBytes': ?instance.receivedBytes,
+  'totalBytes': ?instance.totalBytes,
+};
+
+const _$PluginInstallPhaseEnumMap = {
+  PluginInstallPhase.downloading: 'downloading',
+  PluginInstallPhase.verifying: 'verifying',
+  PluginInstallPhase.extracting: 'extracting',
+  PluginInstallPhase.finalizing: 'finalizing',
+  PluginInstallPhase.completed: 'completed',
+  PluginInstallPhase.failed: 'failed',
+  PluginInstallPhase.unknown: 'unknown',
+};
+
+_PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) =>
+    _PluginManagementMetadata(
+      setup: PluginSetupMetadata.fromJson(
+        Map<String, dynamic>.from(json['setup'] as Map),
+      ),
+      runtimeState: $enumDecode(
+        _$PluginRuntimeStateEnumMap,
+        json['runtimeState'],
+        unknownValue: PluginRuntimeState.unknown,
+      ),
+      workState: $enumDecode(
+        _$PluginManagementWorkStateEnumMap,
+        json['workState'],
+        unknownValue: PluginManagementWorkState.unknown,
+      ),
+      authenticationState:
+          $enumDecodeNullable(
+            _$PluginAuthenticationStateEnumMap,
+            json['authenticationState'],
+            unknownValue: PluginAuthenticationState.unknown,
+          ) ??
+          PluginAuthenticationState.idle,
+      installActivity: $enumDecodeNullable(
+        _$PluginInstallActivityEnumMap,
+        json['installActivity'],
+        unknownValue: PluginInstallActivity.unknown,
+      ),
+      installProgress: json['installProgress'] == null
+          ? null
+          : PluginInstallProgress.fromJson(
+              Map<String, dynamic>.from(json['installProgress'] as Map),
+            ),
+      idleTimeoutMins: (json['idleTimeoutMins'] as num).toInt(),
+      hasIdleTimeoutOverride: json['hasIdleTimeoutOverride'] as bool,
+      managementCapabilities: (json['managementCapabilities'] as List<dynamic>)
+          .map(
+            (e) => $enumDecode(
+              _$PluginManagementCapabilityEnumMap,
+              e,
+              unknownValue: PluginManagementCapability.unknown,
+            ),
+          )
+          .toSet(),
+      mcpScopes: (json['mcpScopes'] as List<dynamic>?)
+          ?.map(
+            (e) => $enumDecode(
+              _$McpScopeKindEnumMap,
+              e,
+              unknownValue: McpScopeKind.unknown,
+            ),
+          )
+          .toSet(),
+      actionHint: json['actionHint'] as String?,
+      failureReason: json['failureReason'] as String?,
+    );
 
 Map<String, dynamic> _$PluginManagementMetadataToJson(
   _PluginManagementMetadata instance,
@@ -62,14 +99,18 @@ Map<String, dynamic> _$PluginManagementMetadataToJson(
   'setup': instance.setup.toJson(),
   'runtimeState': _$PluginRuntimeStateEnumMap[instance.runtimeState]!,
   'workState': _$PluginManagementWorkStateEnumMap[instance.workState]!,
-  'authenticationState': _$PluginAuthenticationStateEnumMap[instance.authenticationState]!,
+  'authenticationState':
+      _$PluginAuthenticationStateEnumMap[instance.authenticationState]!,
   'installActivity': ?_$PluginInstallActivityEnumMap[instance.installActivity],
+  'installProgress': ?instance.installProgress?.toJson(),
   'idleTimeoutMins': instance.idleTimeoutMins,
   'hasIdleTimeoutOverride': instance.hasIdleTimeoutOverride,
   'managementCapabilities': instance.managementCapabilities
       .map((e) => _$PluginManagementCapabilityEnumMap[e]!)
       .toList(),
-  'mcpScopes': ?instance.mcpScopes?.map((e) => _$McpScopeKindEnumMap[e]!).toList(),
+  'mcpScopes': ?instance.mcpScopes
+      ?.map((e) => _$McpScopeKindEnumMap[e]!)
+      .toList(),
   'actionHint': ?instance.actionHint,
   'failureReason': ?instance.failureReason,
 };
@@ -120,7 +161,8 @@ const _$McpScopeKindEnumMap = {
   McpScopeKind.unknown: 'unknown',
 };
 
-PluginAuthenticationDeviceCodeChallengeResponse _$PluginAuthenticationDeviceCodeChallengeResponseFromJson(Map json) =>
+PluginAuthenticationDeviceCodeChallengeResponse
+_$PluginAuthenticationDeviceCodeChallengeResponseFromJson(Map json) =>
     PluginAuthenticationDeviceCodeChallengeResponse(
       verificationUrl: json['verificationUrl'] as String,
       userCode: json['userCode'] as String,
@@ -135,7 +177,8 @@ Map<String, dynamic> _$PluginAuthenticationDeviceCodeChallengeResponseToJson(
   'type': instance.$type,
 };
 
-PluginAuthenticationBrowserChallengeResponse _$PluginAuthenticationBrowserChallengeResponseFromJson(Map json) =>
+PluginAuthenticationBrowserChallengeResponse
+_$PluginAuthenticationBrowserChallengeResponseFromJson(Map json) =>
     PluginAuthenticationBrowserChallengeResponse(
       authorizationUrl: json['authorizationUrl'] as String,
       expectedCallbackUrl: json['expectedCallbackUrl'] as String,
@@ -150,7 +193,8 @@ Map<String, dynamic> _$PluginAuthenticationBrowserChallengeResponseToJson(
   'type': instance.$type,
 };
 
-PluginAuthenticationPastedCodeChallengeResponse _$PluginAuthenticationPastedCodeChallengeResponseFromJson(Map json) =>
+PluginAuthenticationPastedCodeChallengeResponse
+_$PluginAuthenticationPastedCodeChallengeResponseFromJson(Map json) =>
     PluginAuthenticationPastedCodeChallengeResponse(
       authorizationUrl: json['authorizationUrl'] as String,
       $type: json['type'] as String?,
@@ -163,7 +207,8 @@ Map<String, dynamic> _$PluginAuthenticationPastedCodeChallengeResponseToJson(
   'type': instance.$type,
 };
 
-PluginAuthenticationUnknownChallengeResponse _$PluginAuthenticationUnknownChallengeResponseFromJson(Map json) =>
+PluginAuthenticationUnknownChallengeResponse
+_$PluginAuthenticationUnknownChallengeResponseFromJson(Map json) =>
     PluginAuthenticationUnknownChallengeResponse(
       $type: json['type'] as String?,
     );
@@ -172,7 +217,8 @@ Map<String, dynamic> _$PluginAuthenticationUnknownChallengeResponseToJson(
   PluginAuthenticationUnknownChallengeResponse instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-_PluginAuthenticationRedirectRequest _$PluginAuthenticationRedirectRequestFromJson(Map json) =>
+_PluginAuthenticationRedirectRequest
+_$PluginAuthenticationRedirectRequestFromJson(Map json) =>
     _PluginAuthenticationRedirectRequest(
       redirectUrl: json['redirectUrl'] as String,
     );
@@ -189,7 +235,8 @@ Map<String, dynamic> _$PluginAuthenticationCodeRequestToJson(
   _PluginAuthenticationCodeRequest instance,
 ) => <String, dynamic>{'code': instance.code};
 
-PluginAuthenticationCompletedProgress _$PluginAuthenticationCompletedProgressFromJson(Map json) =>
+PluginAuthenticationCompletedProgress
+_$PluginAuthenticationCompletedProgressFromJson(Map json) =>
     PluginAuthenticationCompletedProgress($type: json['type'] as String?);
 
 Map<String, dynamic> _$PluginAuthenticationCompletedProgressToJson(
@@ -207,33 +254,36 @@ Map<String, dynamic> _$PluginAuthenticationFailedProgressToJson(
   PluginAuthenticationFailedProgress instance,
 ) => <String, dynamic>{'message': instance.message, 'type': instance.$type};
 
-PluginAuthenticationCancelledProgress _$PluginAuthenticationCancelledProgressFromJson(Map json) =>
+PluginAuthenticationCancelledProgress
+_$PluginAuthenticationCancelledProgressFromJson(Map json) =>
     PluginAuthenticationCancelledProgress($type: json['type'] as String?);
 
 Map<String, dynamic> _$PluginAuthenticationCancelledProgressToJson(
   PluginAuthenticationCancelledProgress instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-PluginAuthenticationUnknownProgress _$PluginAuthenticationUnknownProgressFromJson(Map json) =>
+PluginAuthenticationUnknownProgress
+_$PluginAuthenticationUnknownProgressFromJson(Map json) =>
     PluginAuthenticationUnknownProgress($type: json['type'] as String?);
 
 Map<String, dynamic> _$PluginAuthenticationUnknownProgressToJson(
   PluginAuthenticationUnknownProgress instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-_PluginManagementResponse _$PluginManagementResponseFromJson(Map json) => _PluginManagementResponse(
-  snapshotToken: json['snapshotToken'] as String,
-  bridgeId: json['bridgeId'] as String,
-  defaultPluginId: json['defaultPluginId'] as String?,
-  defaultIdleTimeoutMins: (json['defaultIdleTimeoutMins'] as num).toInt(),
-  plugins: (json['plugins'] as List<dynamic>)
-      .map(
-        (e) => PluginManagementMetadata.fromJson(
-          Map<String, dynamic>.from(e as Map),
-        ),
-      )
-      .toList(),
-);
+_PluginManagementResponse _$PluginManagementResponseFromJson(Map json) =>
+    _PluginManagementResponse(
+      snapshotToken: json['snapshotToken'] as String,
+      bridgeId: json['bridgeId'] as String,
+      defaultPluginId: json['defaultPluginId'] as String?,
+      defaultIdleTimeoutMins: (json['defaultIdleTimeoutMins'] as num).toInt(),
+      plugins: (json['plugins'] as List<dynamic>)
+          .map(
+            (e) => PluginManagementMetadata.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+    );
 
 Map<String, dynamic> _$PluginManagementResponseToJson(
   _PluginManagementResponse instance,
@@ -315,7 +365,8 @@ Map<String, dynamic> _$PluginIdleTimeoutApplyAllRequestToJson(
   'type': instance.$type,
 };
 
-PluginIdleTimeoutSetOverrideRequest _$PluginIdleTimeoutSetOverrideRequestFromJson(Map json) =>
+PluginIdleTimeoutSetOverrideRequest
+_$PluginIdleTimeoutSetOverrideRequestFromJson(Map json) =>
     PluginIdleTimeoutSetOverrideRequest(
       pluginId: json['pluginId'] as String,
       idleTimeoutMins: strictIntJsonConverter.fromJson(json['idleTimeoutMins']),
@@ -330,7 +381,8 @@ Map<String, dynamic> _$PluginIdleTimeoutSetOverrideRequestToJson(
   'type': instance.$type,
 };
 
-PluginIdleTimeoutClearOverrideRequest _$PluginIdleTimeoutClearOverrideRequestFromJson(Map json) =>
+PluginIdleTimeoutClearOverrideRequest
+_$PluginIdleTimeoutClearOverrideRequestFromJson(Map json) =>
     PluginIdleTimeoutClearOverrideRequest(
       pluginId: json['pluginId'] as String,
       $type: json['type'] as String?,
@@ -340,27 +392,30 @@ Map<String, dynamic> _$PluginIdleTimeoutClearOverrideRequestToJson(
   PluginIdleTimeoutClearOverrideRequest instance,
 ) => <String, dynamic>{'pluginId': instance.pluginId, 'type': instance.$type};
 
-_PluginLifecycleConflict _$PluginLifecycleConflictFromJson(Map json) => _PluginLifecycleConflict(
-  pluginId: json['pluginId'] as String,
-  reasons: (json['reasons'] as List<dynamic>)
-      .map(
-        (e) => $enumDecode(
-          _$PluginLifecycleConflictReasonEnumMap,
-          e,
-          unknownValue: PluginLifecycleConflictReason.unknown,
-        ),
-      )
-      .toList(),
-  current: PluginManagementMetadata.fromJson(
-    Map<String, dynamic>.from(json['current'] as Map),
-  ),
-);
+_PluginLifecycleConflict _$PluginLifecycleConflictFromJson(Map json) =>
+    _PluginLifecycleConflict(
+      pluginId: json['pluginId'] as String,
+      reasons: (json['reasons'] as List<dynamic>)
+          .map(
+            (e) => $enumDecode(
+              _$PluginLifecycleConflictReasonEnumMap,
+              e,
+              unknownValue: PluginLifecycleConflictReason.unknown,
+            ),
+          )
+          .toList(),
+      current: PluginManagementMetadata.fromJson(
+        Map<String, dynamic>.from(json['current'] as Map),
+      ),
+    );
 
 Map<String, dynamic> _$PluginLifecycleConflictToJson(
   _PluginLifecycleConflict instance,
 ) => <String, dynamic>{
   'pluginId': instance.pluginId,
-  'reasons': instance.reasons.map((e) => _$PluginLifecycleConflictReasonEnumMap[e]!).toList(),
+  'reasons': instance.reasons
+      .map((e) => _$PluginLifecycleConflictReasonEnumMap[e]!)
+      .toList(),
   'current': instance.current.toJson(),
 };
 
@@ -396,7 +451,9 @@ Map<String, dynamic> _$PluginAuthenticationConflictToJson(
   _PluginAuthenticationConflict instance,
 ) => <String, dynamic>{
   'pluginId': instance.pluginId,
-  'reasons': instance.reasons.map((e) => _$PluginAuthenticationConflictReasonEnumMap[e]!).toList(),
+  'reasons': instance.reasons
+      .map((e) => _$PluginAuthenticationConflictReasonEnumMap[e]!)
+      .toList(),
   'current': instance.current.toJson(),
 };
 
