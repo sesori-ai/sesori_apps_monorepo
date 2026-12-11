@@ -2,7 +2,8 @@
 
 ## Capability
 
-Sesori's orchestrator files question pages and To-dos for the user in its profile's inbox
+Sesori's orchestrator files question pages and To-dos for the user in its profile's inbox (the bridge itself files
+one kind, a page asking to approve moving an agent)
 ([Sesori MCP](sesori-mcp.md) owns the tools, routes, storage, counts event and the notices back to Sesori). The app
 shows them in the Questions and To-dos tabs of Sesori's home: the user answers a page in one tap or on the shared
 question page, and settles a To-do as Done or Reject, or sends it back to Refine. Every answer and outcome goes back
@@ -45,6 +46,10 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   leaves the waiting list.
 - Answer, "Reply…" and a tap on the card open the shared question page, titled with the page title and "From
   <agent>" when it has one. The lists load again when the page closes.
+- `move_agent` has the bridge file a page of its own, "Move <agent> to <profile>?", from that agent: an intro on
+  what moves and one required question answered Approve or Reject, so it opens through Answer. Sesori cannot update
+  or withdraw it. Submitting Approve moves the agent; Reject, or rejecting the page, moves nothing. Either way
+  Sesori hears the outcome (see [Sesori MCP](sesori-mcp.md)).
 - Answered rows show the muted title, then an outcome tag with its detail: "Answered" with the one answer's text or
   option labels, or "<n> answers" ("No answers" for an empty submit); "Rejected" with the user's note, if any; or
   "Withdrawn by Sesori" with Sesori's reason. A row opens the page read-only with the answers filled in, also a page
