@@ -25,7 +25,7 @@ what to do ("Install it from https://cli.github.com, then run `gh auth login`", 
 | `reply_on_pr` | no | Posts a `[Sesori reply]` reply, in a thread with `thread_id`, else as a PR comment. Needs no watch. |
 | `mark_pr_ready`, `unmark_pr_ready` | no | Adds or removes `agent-ready`; on a watched PR with auto-merge, a mark is the merge approval. |
 | `set_pr_auto_merge` | no | Turns auto-merge on or off for this session's watch. |
-| `configure_pr_monitor` | no | The bridge-wide auto-merge default, per-repository overrides, report timings, reply logins and required reviewers. |
+| `configure_pr_monitor` | no | The bridge-wide auto-merge default, per-repository overrides, report timings, reply logins, required reviewers and ignored checks. |
 
 The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill where the harness takes one and through
 `get_guide` everywhere (see [Sesori MCP](sesori-mcp.md)).
@@ -96,8 +96,12 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   label at once with an urgent report, which names the old and new base for a retarget;
   a resolution-only change or an approval does not. A failed label change reports at once, is retried each poll, and
   reports again once it works. A merged or closed PR is never labelled. `mark_pr_ready` and `unmark_pr_ready` on a PR
-  nobody watches change only the label; an unmarked PR that still qualifies is labelled again after its next quiet
-  report.
+  nobody watches change only the label. On a watched PR, `unmark_pr_ready` holds automatic readiness off: the PR is
+  not labelled again until a new head commit arrives or `mark_pr_ready` is called. The hold reads the PR fresh from
+  GitHub at the unmark, ends for good at the first new head, and is stored with each watch, so it survives a bridge
+  restart.
+- Ignored checks: checks named in `configure_pr_monitor`'s `ignored_checks` (default `cla`, matched
+  case-insensitively) are dropped from each poll, so they never hold CI, readiness, withdrawal or reports.
 - Auto-merge is stored per watch and applies to the PR while any watcher has it on; one watcher turning it off never
   vetoes another. With it on, the ready label (added on a quiet report or by `mark_pr_ready`) is the merge approval:
   one squash merge pinned to the head
@@ -133,9 +137,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 - `configure_pr_monitor` sets the bridge-wide settings, stored in the group's bridge record and kept across restarts:
   auto-merge by default (off unless changed, with per-repository `owner/repo` overrides a call can set or clear), the
   quiet window (1–60 min, default 2), the CI wait (5–240 min, default 30), the idle reminder (5–240 min, default
-  25, or 0 for off), the reply logins (default `sesori-bot[bot]`) and the required reviewers (default
-  none). An empty `reply_logins` or `required_reviewers` leaves that list unchanged, so a set requirement cannot be
-  turned off again. A change that turns auto-merge on by default
+  25, or 0 for off), the reply logins (default `sesori-bot[bot]`), the required reviewers (default
+  none) and the ignored checks (default `cla`). An empty `reply_logins`, `required_reviewers` or `ignored_checks`
+  leaves that list unchanged, so a set list of required reviewers or ignored checks cannot be cleared again. A change that turns auto-merge on by default
   anywhere, including clearing a repository's off override while the default is on, asks the calling session's user
   with an Allow card, unless that session approves everything. The call's timings and narrowing changes apply at once.
   Its root session hears the answer through a notice. If the auto-merge settings changed while the card was open, an
@@ -284,6 +288,9 @@ stand. Use only scratch repositories and fixture text.
 - A PR is polled twice a minute; with the group disabled, a PR no session Sesori runs watches still polls, or a
   session Sesori does not run lists the tools; or a session Sesori runs offers `watch_pr` while its watches never
   poll.
+- A watched PR gets `agent-ready` again after `unmark_pr_ready` at the same head, with no new commit, no
+  `mark_pr_ready`, including after a bridge restart; or a check listed in `ignored_checks` still holds CI,
+  readiness, withdrawal or a report.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
 - A prefixed comment from an account that is neither the local one nor a reply login, including a user named like a
   reply login's app, counts as an answer; or an unprefixed comment from a reply login does not count as feedback.

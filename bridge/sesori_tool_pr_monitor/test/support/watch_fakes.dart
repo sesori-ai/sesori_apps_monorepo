@@ -15,6 +15,7 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
   final List<PullRequestTarget> fetches = [];
   List<String>? lastReplyLogins;
   List<String>? lastRequiredReviewers;
+  List<String>? lastIgnoredChecks;
   Object? _last;
 
   void enqueue(Object snapshotOrError) => _next.add(snapshotOrError);
@@ -30,10 +31,12 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
     required String selfLogin,
     required List<String> replyLogins,
     required List<String> requiredReviewers,
+    required List<String> ignoredChecks,
   }) async {
     fetches.add(target);
     lastReplyLogins = replyLogins;
     lastRequiredReviewers = requiredReviewers;
+    lastIgnoredChecks = ignoredChecks;
     final answer = _next.isEmpty ? _last : _last = _next.removeFirst();
     return switch (answer) {
       final PullRequestSnapshot snapshot => snapshot,
@@ -54,6 +57,16 @@ class FakeActions() implements PullRequestActionRepository {
 
   /// Thrown by [selfLogin] while set.
   Exception? selfLoginFailure;
+
+  /// What [headSha] answers, and what it throws while set.
+  String liveHeadSha = "head-1";
+  Exception? headFailure;
+
+  @override
+  Future<String> headSha({required PullRequestTarget target}) async {
+    if (headFailure case final failure?) throw failure;
+    return liveHeadSha;
+  }
 
   @override
   Future<String> selfLogin() async {

@@ -1161,16 +1161,119 @@ void main() {
       expect(h.snapshots.fetches, isEmpty);
     });
 
-    test("unmarking a PR that still qualifies labels it again after the next quiet report", () async {
+    test("unmarking a PR that still qualifies holds readiness until a new head", () async {
       await h.watch(sessionId: "s1");
       await h.service.setReady(sessionId: "s1", target: target, ready: true);
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
       await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      await h.poll(after: const Duration(minutes: 30));
       expect(h.actions.calls, ["add label", "remove label"]);
 
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
+      await h.poll();
       await h.poll(after: const Duration(minutes: 2));
       expect(h.actions.calls, ["add label", "remove label", "add label"]);
-      expect(h.host.sent.single.guidance, contains("- Ready: YES"));
+      expect(h.host.sent.last.guidance, contains("- Ready: YES"));
+    });
+
+    test("an unmark holds the head GitHub shows now, even one pushed since the last poll", () async {
+      await h.watch(sessionId: "s1");
+      h.actions.liveHeadSha = "head-2";
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label"]);
+    });
+
+    test("an unmark reads only the head, and a failed read still removes the label and holds the next head", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.service = h.build();
+      await h.service.resume();
+      h.actions.headFailure = const GhCliCommandFailedException(exitCode: 1, httpStatus: 502, detail: "bad gateway");
+      final fetchesBefore = h.snapshots.fetches.length;
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      expect(h.snapshots.fetches.length, fetchesBefore, reason: "no full fetch before the label comes off");
+      expect(h.actions.calls, ["remove label"]);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHold"], {"kind": "unbound"});
+
+      // head-2 was pushed before the unmark; the recovery poll binds the hold to it.
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      await h.poll(after: const Duration(minutes: 30));
+      expect(h.actions.calls, ["remove label"]);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHold"], {"kind": "atHead", "sha": "head-2"});
+
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-3"));
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label", "add label", "merge head-3"]);
+    });
+
+    test("a hold ends at the first new head, even when the branch returns to the held commit", () async {
+      await h.watch(sessionId: "s1");
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      h.snapshots
+        ..enqueue(passing.copyWith(headSha: "head-2"))
+        ..enqueue(passing);
+      await h.poll();
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label", "add label"]);
+    });
+
+    test("an unmark's hold survives a restart, so an auto-merge PR is neither labelled nor merged", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHold"], {"kind": "atHead", "sha": "head-1"});
+
+      h.service = h.build();
+      await h.service.resume();
+      await settle(snapshot: passing);
+      await h.poll(after: const Duration(minutes: 30));
+      expect(h.actions.calls, ["remove label"]);
+
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label", "add label", "merge head-2"]);
+    });
+
+    test("a restart after the hold reached only one of two watches keeps the hold", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      await h.watch(sessionId: "s2", autoMerge: true);
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      // The bridge stopped before the second watch's record was saved.
+      h.store.sessionRecords["s2"]?.values.single.remove("readinessHold");
+
+      h.service = h.build();
+      await h.service.resume();
+      await settle(snapshot: passing);
+      await h.poll(after: const Duration(minutes: 30));
+      expect(h.actions.calls, ["remove label"]);
+    });
+
+    test("an unmark with a ready-label retry pending and auto-merge on neither labels nor merges", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.labelFailure = const GhCliCommandFailedException(exitCode: 1, httpStatus: 403, detail: "forbidden");
+      await settle(snapshot: passing);
+      expect(h.actions.calls, ["add label"], reason: "the failed add is pending a retry");
+
+      h.actions.labelFailure = null;
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["add label", "remove label"]);
+    });
+
+    test("mark_pr_ready ends the hold an unmark started", () async {
+      await h.watch(sessionId: "s1");
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      await h.service.setReady(sessionId: "s1", target: target, ready: true);
+      expect(h.actions.calls, ["remove label", "add label"]);
+      expect(h.service.statusOf(sessionId: "s1").watches.single.ready, isTrue);
     });
   });
 
@@ -1186,6 +1289,7 @@ void main() {
       PullRequestIdleReminderChange? idle,
       List<String>? replyLogins,
       List<String>? requiredReviewers,
+      List<String>? ignoredChecks,
     }) => h.service.configure(
       askingSessionId: askingSessionId ?? sessionId,
       sessionId: sessionId,
@@ -1196,6 +1300,7 @@ void main() {
         idleReminder: idle,
         replyLogins: replyLogins,
         requiredReviewers: requiredReviewers,
+        ignoredChecks: ignoredChecks,
       ),
     );
 
@@ -1232,6 +1337,15 @@ void main() {
       await configure(replyLogins: ["review-app[bot]"]);
       await h.poll();
       expect(h.snapshots.lastReplyLogins, ["review-app[bot]"]);
+    });
+
+    test("ignored checks default to cla and a new list applies from the next poll", () async {
+      await h.watch(sessionId: "s1");
+      expect(h.snapshots.lastIgnoredChecks, ["cla"]);
+
+      await configure(ignoredChecks: ["cla", "codecov"]);
+      await h.poll();
+      expect(h.snapshots.lastIgnoredChecks, ["cla", "codecov"]);
     });
 
     test("a watch's own required reviewers replace the default, which applies from the next poll", () async {

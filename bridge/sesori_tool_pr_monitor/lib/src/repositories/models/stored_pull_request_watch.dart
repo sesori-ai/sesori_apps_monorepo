@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "pull_request_auto_merge_source.dart";
 import "pull_request_baseline.dart";
 import "pull_request_readiness_grant.dart";
+import "pull_request_readiness_hold.dart";
 
 part "stored_pull_request_watch.freezed.dart";
 part "stored_pull_request_watch.g.dart";
@@ -42,6 +43,10 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
     /// The PR's readiness grant as of its last poll; every watch of the PR
     /// holds the same one.
     required PullRequestReadinessGrant? readinessGrant,
+
+    /// The `unmark_pr_ready` hold as of the PR's last poll; every watch of
+    /// the PR holds the same one.
+    required PullRequestReadinessHold? readinessHold,
   }) = _StoredPullRequestWatch;
 
   factory fromJson(Map<String, dynamic> json) => _$StoredPullRequestWatchFromJson(json);

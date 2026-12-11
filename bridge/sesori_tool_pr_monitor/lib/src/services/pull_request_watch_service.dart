@@ -11,6 +11,7 @@ import "../repositories/models/pull_request_auto_merge_source.dart";
 import "../repositories/models/pull_request_ci_phase.dart";
 import "../repositories/models/pull_request_merge_outcome.dart";
 import "../repositories/models/pull_request_monitor_config.dart";
+import "../repositories/models/pull_request_readiness_hold.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../repositories/models/stored_pull_request_watch.dart";
 import "../repositories/pull_request_action_repository.dart";
@@ -88,6 +89,7 @@ class PullRequestWatchService({
       );
       runtime.watches.putIfAbsent(sessionId, () => _Watch(sessionId: sessionId, stored: watch, resumed: true));
       if (watch.readinessGrant case final grant?) runtime.merge = runtime.merge.copyWith(grant: grant);
+      if (watch.readinessHold case final hold?) runtime.merge = runtime.merge.copyWith(hold: hold);
     }
   }
 
@@ -132,6 +134,7 @@ class PullRequestWatchService({
             target: target,
             selfLogin: selfLogin,
             replyLogins: _config.replyLogins,
+            ignoredChecks: _config.ignoredChecks,
             requiredReviewers: _requiredReviewersOf(
               watchLists: [
                 for (final watch in runtime.watches.values) watch.stored.requiredReviewers,
@@ -171,6 +174,7 @@ class PullRequestWatchService({
             autoMerge: autoMerge || _autoMerge(runtime: runtime),
           ),
           readinessGrant: runtime.merge.grant,
+          readinessHold: runtime.merge.hold,
         );
         await _watches.save(sessionId: sessionId, watch: stored);
         final started = _Watch(sessionId: sessionId, stored: stored, resumed: false);
@@ -293,6 +297,7 @@ class PullRequestWatchService({
                     idleReminderMinutes: shown.idleReminderMinutes,
                     replyLogins: shown.replyLogins,
                     requiredReviewers: shown.requiredReviewers,
+                    ignoredChecks: shown.ignoredChecks,
                   ) !=
                   shown;
               return outdated ? config : autoMerge.appliedTo(config: config);
@@ -359,6 +364,7 @@ class PullRequestWatchService({
             target: runtime.target,
             selfLogin: await _actions.selfLogin(),
             replyLogins: _config.replyLogins,
+            ignoredChecks: _config.ignoredChecks,
             requiredReviewers: _requiredReviewers(runtime: runtime),
           );
         } on Exception catch (error) {
@@ -403,10 +409,10 @@ class PullRequestWatchService({
       runtime: runtime,
       operation: () async {
         if (runtime.watches.isEmpty) return await _merges.setStandaloneReady(target: target, ready: ready);
-        final result = await _merges.setReady(
+        if (!ready) return await _unmark(runtime: runtime, sessionId: sessionId);
+        final result = await _merges.markReady(
           target: target,
           snapshot: await _currentSnapshot(runtime: runtime),
-          ready: ready,
           autoMerge: _autoMerge(runtime: runtime),
           state: runtime.merge,
         );
@@ -426,6 +432,49 @@ class PullRequestWatchService({
         return result.change;
       },
     );
+  }
+
+  /// Removes the label and holds readiness at the head GitHub shows now, not
+  /// at one pushed over since the last poll. Only the head is read, so a
+  /// failing full fetch never keeps the label on; the next poll applies the
+  /// rest, and no readiness automation runs before the label comes off.
+  Future<PullRequestReadyChange> _unmark({required _PullRequestRuntime runtime, required String sessionId}) async {
+    final result = await _merges.unmarkReady(
+      target: runtime.target,
+      snapshot: runtime.snapshot,
+      hold: await _liveHold(runtime: runtime),
+      state: runtime.merge,
+    );
+    runtime
+      ..merge = result.state
+      ..snapshot = result.snapshot;
+    // Saved here, not by the status sync, which waits for a polled snapshot.
+    for (final watch in [...runtime.watches.values]) {
+      final stored = watch.stored.copyWith(readinessGrant: null, readinessHold: result.state.hold);
+      await _saveIfCurrent(
+        runtime: runtime,
+        watch: watch,
+        stored: watch.sessionId == sessionId
+            ? stored.copyWith(baseline: stored.baseline.copyWith(ready: false), lastReportAt: _clock.now())
+            : stored,
+      );
+    }
+    return result.change;
+  }
+
+  /// A failed read leaves the hold unbound: a head pushed meanwhile must not
+  /// end it at the next poll.
+  Future<PullRequestReadinessHold> _liveHold({required _PullRequestRuntime runtime}) async {
+    try {
+      return PullRequestReadinessHold.atHead(sha: await _actions.headSha(target: runtime.target));
+    } on Exception catch (error, stackTrace) {
+      Log.w(
+        "PR monitor: reading ${runtime.target.displayKey}'s head failed; holding at the next polled head",
+        error,
+        stackTrace,
+      );
+      return const PullRequestReadinessHold.unbound();
+    }
   }
 
   /// An agent's request to turn auto-merge on for [sessionId]'s watch. Where
@@ -681,6 +730,7 @@ class PullRequestWatchService({
       target: target,
       selfLogin: await _actions.selfLogin(),
       replyLogins: _config.replyLogins,
+      ignoredChecks: _config.ignoredChecks,
       requiredReviewers: _requiredReviewersOf(
         watchLists: [
           for (final watch in _runtimes[target.registryKey]?.watches.values ?? const <_Watch>[])
@@ -744,6 +794,7 @@ class PullRequestWatchService({
         target: runtime.target,
         selfLogin: await _actions.selfLogin(),
         replyLogins: _config.replyLogins,
+        ignoredChecks: _config.ignoredChecks,
         requiredReviewers: _requiredReviewers(runtime: runtime),
       );
     } on GhCliNotFoundException catch (error) {
@@ -782,13 +833,17 @@ class PullRequestWatchService({
       runtime.snapshot ??
       await _applySnapshot(
         runtime: runtime,
-        snapshot: await _snapshots.fetchSnapshot(
-          target: runtime.target,
-          selfLogin: await _actions.selfLogin(),
-          replyLogins: _config.replyLogins,
-          requiredReviewers: _requiredReviewers(runtime: runtime),
-        ),
+        snapshot: await _fetch(runtime: runtime),
       );
+
+  /// The PR as GitHub shows it now, not yet applied.
+  Future<PullRequestSnapshot> _fetch({required _PullRequestRuntime runtime}) async => await _snapshots.fetchSnapshot(
+    target: runtime.target,
+    selfLogin: await _actions.selfLogin(),
+    replyLogins: _config.replyLogins,
+    ignoredChecks: _config.ignoredChecks,
+    requiredReviewers: _requiredReviewers(runtime: runtime),
+  );
 
   /// Updates the PR's activity clock and readiness from [snapshot] (spec
   /// §4, §6) and returns the PR as it now stands. The first snapshot after a
@@ -1223,17 +1278,20 @@ class PullRequestWatchService({
       PullRequestState.closed => null,
     };
     if (status == null) return;
-    final grant = runtime.merge.grant;
+    final PullRequestMergeState(:grant, :hold) = runtime.merge;
     final changed = <String>{};
     for (final watch in [...runtime.watches.values]) {
       final statusChanged = watch.stored.status != status && watch.stored.status is! PullRequestWatchStatusMerged;
-      if (!statusChanged && watch.stored.readinessGrant == grant) continue;
+      if (!statusChanged && watch.stored.readinessGrant == grant && watch.stored.readinessHold == hold) {
+        continue;
+      }
       final saved = await _saveIfCurrent(
         runtime: runtime,
         watch: watch,
         stored: watch.stored.copyWith(
           status: statusChanged ? status : watch.stored.status,
           readinessGrant: grant,
+          readinessHold: hold,
         ),
       );
       if (saved && statusChanged) changed.add(watch.sessionId);

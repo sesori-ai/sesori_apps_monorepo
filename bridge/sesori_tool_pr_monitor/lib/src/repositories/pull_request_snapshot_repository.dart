@@ -37,6 +37,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required String selfLogin,
     required List<String> replyLogins,
     required List<String> requiredReviewers,
+    required List<String> ignoredChecks,
   }) async {
     final pullRequest = await _api.fetchPullRequest(target: target);
     final firstCommit = pullRequest.commits.nodes.firstOrNull;
@@ -92,6 +93,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       selfLogin: selfLogin,
       replyLogins: replyLogins,
       requiredReviewers: requiredReviewers,
+      ignoredChecks: ignoredChecks,
     );
   }
 
@@ -136,6 +138,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required String selfLogin,
     required List<String> replyLogins,
     required List<String> requiredReviewers,
+    required List<String> ignoredChecks,
   }) {
     final commentMapper = _PullRequestCommentMapper(selfLogin: selfLogin, replyLogins: replyLogins);
     // GitHub sets submittedAt on every submitted review, so a review without
@@ -176,7 +179,9 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       baseBranch: pullRequest.baseRefName,
       checks: [
         for (final context in contexts)
-          if (_check(context: context) case final PullRequestCheck check) check,
+          if (_check(context: context) case final PullRequestCheck check
+              when !ignoredChecks.any((name) => name.toLowerCase() == check.name.toLowerCase()))
+            check,
       ],
       reviews: [
         for (final (:review, :author, :submittedAt) in submittedReviews)

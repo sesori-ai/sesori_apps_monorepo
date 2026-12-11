@@ -946,7 +946,7 @@
     },
     {
       "name": "unmark_pr_ready",
-      "description": "Withdraw a PR's ready label, for example when new work turns up after you marked it ready. A watched PR that still qualifies is labelled again after its next quiet report.",
+      "description": "Withdraw a PR's ready label, for example when new work turns up after you marked it ready. On a watched PR, Sesori adds no label by itself until a new commit is pushed or mark_pr_ready is called, also across bridge restarts.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -991,7 +991,7 @@
     },
     {
       "name": "configure_pr_monitor",
-      "description": "Change the PR monitor's settings on this computer, only when the user asks: whether PRs watched without choosing auto_merge get auto-merge, for every repository or one, the report timings, which accounts' prefixed replies count as answers, and whose approval of the head commit readiness waits for. Timings and reply logins apply to every watch from its next poll, and required reviewers to every watch without its own list from watch_pr; the auto-merge default applies to watches started afterwards. Turning auto-merge on by default asks the user to allow it, and the result says whether it waits for their answer. pr_watch_status shows the current settings.",
+      "description": "Change the PR monitor's settings on this computer, only when the user asks: whether PRs watched without choosing auto_merge get auto-merge, for every repository or one, the report timings, which accounts' prefixed replies count as answers, whose approval of the head commit readiness waits for, and which checks it ignores. Timings, reply logins and ignored checks apply to every watch from its next poll, and required reviewers to every watch without its own list from watch_pr; the auto-merge default applies to watches started afterwards. Turning auto-merge on by default asks the user to allow it, and the result says whether it waits for their answer. pr_watch_status shows the current settings.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1036,6 +1036,13 @@
               "type": "string"
             },
             "description": "GitHub logins whose approval of the PR's head commit automatic readiness waits for, unless a watch set its own with watch_pr; a new push needs a new approval. A GitHub App is name[bot]. Replaces the list; an empty list leaves it unchanged. Default: none."
+          },
+          "ignored_checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Check names that readiness and reports leave out, for checks that are not required and may stay queued or failing, matched case-insensitively. Replaces the list; an empty list leaves it unchanged. Default: cla."
           }
         },
         "additionalProperties": false

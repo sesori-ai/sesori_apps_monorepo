@@ -30,11 +30,15 @@ void main() {
       ..enqueueFixture(name: "labels_page_2.json");
   }
 
-  Future<PullRequestSnapshot> fetch({List<String> requiredReviewers = const []}) => repository.fetchSnapshot(
+  Future<PullRequestSnapshot> fetch({
+    List<String> requiredReviewers = const [],
+    List<String> ignoredChecks = const [],
+  }) => repository.fetchSnapshot(
     target: _target,
     selfLogin: "sesori-dev",
     replyLogins: const ["sesori-bot[bot]"],
     requiredReviewers: requiredReviewers,
+    ignoredChecks: ignoredChecks,
   );
 
   group("a full poll", () {
@@ -98,6 +102,18 @@ void main() {
         snapshot.checks.firstWhere((check) => check.name == "ci/legacy").id,
         "status:ci/legacy:2026-11-20T10:00:00.000Z",
       );
+    });
+
+    test("leaves out ignored CheckRuns and StatusContexts, matching names case-insensitively", () async {
+      enqueueFullPoll();
+
+      final snapshot = await fetch(ignoredChecks: const ["Lint", "ci/legacy"]);
+
+      final names = [for (final check in snapshot.checks) check.name];
+      expect(names, isNot(contains("lint")));
+      expect(names, isNot(contains("ci/legacy")));
+      expect(names, contains("build"));
+      expect(names, hasLength(10));
     });
 
     test("keeps submitted reviews with an author and picks the review summaries", () async {

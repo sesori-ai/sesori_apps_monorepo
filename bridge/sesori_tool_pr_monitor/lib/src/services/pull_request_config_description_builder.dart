@@ -101,8 +101,12 @@ class const PullRequestConfigDescriptionBuilder() {
         "${overrides.isEmpty ? "" : " (${overrides.join(", ")})"}. Reports wait for ${config.quietMinutes} min of "
         "quiet, running CI holds them for up to ${config.ciWaitMinutes} min, and $idle. Replies starting with "
         "$sesoriReplyPrefix count as answers from $replyAccounts. "
-        "${_approvalsText(reviewers: config.requiredReviewers)}";
+        "${_approvalsText(reviewers: config.requiredReviewers)} "
+        "${_ignoredChecksText(checks: config.ignoredChecks)}";
   }
+
+  String _ignoredChecksText({required List<String> checks}) =>
+      checks.isEmpty ? "No checks are ignored." : "Ignored checks: ${checks.join(", ")}.";
 
   String _approvalsText({required List<String> reviewers}) => reviewers.isEmpty
       ? "Readiness waits for no reviewer's approval by default."
