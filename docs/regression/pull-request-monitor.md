@@ -357,6 +357,10 @@ stand. Use only scratch repositories and fixture text.
 
 - Codex's 30-minute review window starts at the head commit's committed date, not its push: a commit pushed long
   after it was made gets a shorter Codex hold, or none.
+- Codex's summary is found among the latest 100 issue comments by creation time. On a PR with 100 or more comments
+  newer than the summary, Codex counts as inactive and holds nothing, as before this hold existed.
+- A merge retry under a label granted after Codex's 30-minute override does not wait for a later Codex review of
+  that head to go quiet: the override already accepted the head without Codex.
 - PR comments and each review thread's comments are read from the latest 100, and review requests from the first 50;
   older ones are not seen, as in the plugin this ports.
 - Readiness retries and the last merge attempt live in memory; only the readiness grant is stored. After a restart
