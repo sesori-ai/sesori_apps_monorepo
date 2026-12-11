@@ -21,15 +21,15 @@ MarkdownTapLinkCallback buildMarkdownLinkTapHandler({
   return (String text, String? href, String title) {
     final uri = Uri.tryParse(href ?? "");
     if (uri == null || !isAllowedExternalLinkUri(uri: uri)) {
-      _showLinkCantOpen(context: context);
+      showLinkCantOpen(context: context);
       return;
     }
     unawaited(openExternalLink(url: uri, mode: UrlLaunchMode.externalApp).then<void>((_) {}));
   };
 }
 
-/// Answers a tap on a link the app won't open.
-void _showLinkCantOpen({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
+/// Answers a tap on a link the app can't open.
+void showLinkCantOpen({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
   title: context.loc.sesoriLinkCantOpen,
   content: const PregoPopupAlertContent(),
   variant: PregoPopupAlertsNotificationsVariant.error,

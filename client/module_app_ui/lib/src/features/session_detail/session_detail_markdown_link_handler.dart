@@ -36,7 +36,14 @@ bool _isWebOrMailLink({required String href}) {
 }
 
 Future<void> _openFileReference({required BuildContext context, required String raw}) async {
-  final reference = await context.read<SessionDetailCubit>().openFileReference(raw: raw);
-  if (reference == null || !context.mounted) return;
-  await showFilePreview(context: context, reference: reference);
+  final outcome = await context.read<SessionDetailCubit>().openFileReference(raw: raw);
+  if (!context.mounted) return;
+  switch (outcome) {
+    case null:
+      showLinkCantOpen(context: context);
+    case FileReferenceOpenedLocally():
+      return;
+    case FileReferenceNeedsPreview(:final reference):
+      await showFilePreview(context: context, reference: reference);
+  }
 }

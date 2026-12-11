@@ -222,7 +222,9 @@ void main() {
   testWidgets("a tap on a path in a text part opens its preview", (tester) async {
     const reference = FileReference(absolutePath: "/repo/lib/main.dart", line: 2);
     final sessionCubit = _MockSessionDetailCubit();
-    when(() => sessionCubit.openFileReference(raw: "lib/main.dart:2")).thenAnswer((_) async => reference);
+    when(
+      () => sessionCubit.openFileReference(raw: "lib/main.dart:2"),
+    ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
     final repository = _MockFilePreviewRepository();
     when(() => repository.load(path: "/repo/lib/main.dart")).thenAnswer(
       (_) async => const FilePreviewTextContent(content: "one\ntwo\nthree"),
@@ -252,6 +254,27 @@ void main() {
     await tester.tap(find.byKey(const Key("file-preview-close")));
     await tester.pumpAndSettle();
     expect(find.byType(FilePreviewScreen), findsNothing);
+  });
+
+  testWidgets("a tap on a path that can't be opened says so", (tester) async {
+    final sessionCubit = _MockSessionDetailCubit();
+    when(() => sessionCubit.openFileReference(raw: "lib/main.dart:2")).thenAnswer((_) async => null);
+    await tester.pumpWidget(
+      _app(
+        createFilePreviewCubit: ({required reference}) => throw StateError("No preview expected"),
+        openExternalLink: _ignoreLink,
+        child: BlocProvider<SessionDetailCubit>.value(
+          value: sessionCubit,
+          child: const TextPartWidget(text: "Look at `lib/main.dart:2` please"),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(ChatLink));
+    await tester.pump();
+
+    expect(find.text("This link can't be opened"), findsOneWidget);
+    expect(find.byType(FilePreviewScreen), findsNothing);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
   testWidgets("a tap on a link that is no file or web address says it can't open", (tester) async {

@@ -17,7 +17,9 @@ class FileReferenceOpenService({
 }) {
   Future<FileReferenceOpenOutcome> open({required FileReference reference}) async {
     final bridgeId = _connectionService.activeConfig?.bridgeId;
-    if (bridgeId == null || !_locality.isLocalBridge(bridgeId: bridgeId)) return const FileReferenceNeedsPreview();
+    if (bridgeId == null || !_locality.isLocalBridge(bridgeId: bridgeId)) {
+      return FileReferenceNeedsPreview(reference: reference);
+    }
     final uri = Uri.file(reference.absolutePath);
     try {
       if (await _urlLauncher.launch(uri, mode: UrlLaunchMode.externalApp)) return const FileReferenceOpenedLocally();
@@ -25,6 +27,6 @@ class FileReferenceOpenService({
     } on Object catch (error, stackTrace) {
       logw("Opening ${reference.absolutePath} in its default app failed; showing the preview", error, stackTrace);
     }
-    return const FileReferenceNeedsPreview();
+    return FileReferenceNeedsPreview(reference: reference);
   }
 }
