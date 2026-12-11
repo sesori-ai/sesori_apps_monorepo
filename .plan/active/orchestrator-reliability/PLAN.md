@@ -99,12 +99,12 @@ Later phases (rough what and why only):
 
 ## Decisions
 
-- **One work-item model; no new table.** Blocked is a nullable `block` on `WorkItem`, stored in the same JSON records.
-  Sesori's waits are blocked items on its own list. The invariant "only an open item has a block" has one owner:
-  `WorkListService`. Completing an item clears its block, and blocking a completed item is refused. Why the field
-  sits beside `completion` instead of replacing it with a sealed state: existing stored items keep parsing without a
-  migration, and the dogfood lists of internal 2.0 builds survive. The **wire** has no stored data, so it gets a clean
-  sealed `SesoriWorkItemState` (step 5).
+- **One work-item model; no new table.** `WorkItem.completion` is replaced by a sealed `WorkItemState` with
+  `open`, `blocked(WorkBlock)` and `completed(WorkCompletion)` variants, stored in the same JSON records under `state`.
+  A completed item with a block can't be represented. Sesori's waits are blocked items on its own list. Stored records
+  from before this step have no `state` key: the record reader maps them from their old `completion` key (present →
+  completed, absent → open), so the dogfood lists of internal 2.0 builds survive without a migration. The **wire** gets
+  the matching sealed `SesoriWorkItemState` in step 5.
 - **One owner for "actionable".** `WorkItem.isActionable` means open with no block. The mapper, the loop, the digest
   and `list_work` all use it, instead of each deciding again.
 - **Unblock shape.** `WorkBlock { reason, blockedAt, until: WorkUnblock }`. `WorkUnblock` is sealed:
@@ -134,7 +134,9 @@ Later phases (rough what and why only):
   as a message in its Sesori conversation, through `SesoriMessageService` (rules 1 and 7 below). The unblock line only
   names the outcome. The message carries the answers in full, from `PageAnswerTextBuilder`, or the To-do outcome and
   note, together with the filed time. Because the bridge sends it, waking never races Sesori's relay. And since
-  delivery depends only on the tag, Sesori's "Already sent to <agent>" line is certain without any lookup.
+  the relay reports whether it queued the message, Sesori's "Already sent to <agent>" line appears only when it did.
+  A page stays in its profile when its agent moves, so the relay first checks that the tagged agent is still an
+  active member of that profile; if it moved or retired, the answer stays with that profile's orchestrator only.
 - **How a page or To-do gets linked.** Sesori passes the page or To-do id when it hands work over
   (`file_question_page` and `file_todo` already return ids), or sets the link on the agent's item itself with
   `block_work_item(agent_id: …)`. This is simpler than auto-linking from `for_agent`, which would have to guess which
@@ -169,8 +171,8 @@ Later phases (rough what and why only):
      acting, and tells Sesori (`message_sesori`) instead of acting if the answer no longer fits.
   7. **Paused or busy agents.** This comes for free from the message outbox. A paused agent is not woken: it hears on
      resume. A mid-turn agent gets the message in its running turn, like `message_agent`.
-  8. **No double handling.** Sesori's inbox notice gets one line per page or To-do tagged for an agent: "Already sent
-     to <agent>". Sesori never re-relays those answers. It only adds context, updates the decision profile,
+  8. **No double handling.** Sesori's inbox notice gets one line per page or To-do whose answer was relayed to its
+     tagged agent: "Already sent to <agent>". An agent that moved or retired gets no relay and no line. Sesori never re-relays those answers. It only adds context, updates the decision profile,
      and handles cross-agent effects and any To-dos the answer creates.
 - **Dependency direction** (no cycles):
   - `WorkListService` reads `QuestionPageRepository` and `TodoRepository` directly, for link validation, and from
@@ -233,7 +235,8 @@ Client only. The step has no dependencies, so it can land first and ship with 2.
 
 Bridge only, not on the wire: the mapper sends a blocked item as open until step 5. PR links come in step 4.
 
-- **Model** (`work_item.dart`): `WorkItem.block: WorkBlock?`, and `WorkBlock`, `WorkUnblock`, `WorkLink`,
+- **Model** (`work_item.dart`): `WorkItem.state: WorkItemState` replacing `completion`, with the legacy-record
+  mapping from Decisions; and `WorkBlock`, `WorkUnblock`, `WorkLink`,
   `WorkLinkResolution` and `WorkLinkOutcome` as in Decisions. Freezed sealed classes with `unionKey: "kind"`.
 - **Tools** (`work_tool.dart`, `work_tool_arguments.dart`, `WorkToolGroup`; add the names to
   `sesori_mcp_access.dart`):
@@ -246,16 +249,17 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   - `unblock_work_item { agent_id?, item_id, note? }`: the owner or Sesori lifts a block by hand. This is how Sesori
     clears "Sesori decides", and how anyone ends a wait early.
 - **`WorkListService`:**
-  - `blockItem` validates, then stores in one `_edit`. Validation:
+  - `blockItem` validates, then stores in one `_edit`, so validation and the store share one transaction. Validation:
     - the item is open;
     - the reason is at most 500 characters;
-    - a linked work item exists in the profile;
+    - a linked work item exists in the profile and is still open or blocked: an already completed one is refused
+      with "already completed", so a wait registered just after the item finished never hangs;
     - a linked To-do or page belongs to the profile and is still open: an already settled one is refused with its
       outcome, so the caller proceeds instead;
     - on an agent's item, a linked To-do or page is tagged `forAgentId` for that agent (rule 1);
     - a time is in the future.
   - `unblockItem`.
-  - `completeItem` clears the block.
+  - `completeItem` moves the item to `completed`, which drops the block.
   - New constructor dependencies: `QuestionPageRepository` and `TodoRepository`.
   - Resolution runs through one method, `resolveLinks({required String profileId, required WorkLinkTarget target,
     required WorkLinkOutcome outcome})`:
@@ -277,16 +281,18 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
     - a new `resolveDueTimes()` for `time` links, called from the `CheckInTimerListener` pass.
 - **Direct answers** (rules 1 and 7):
   - After those three settle points, a page or To-do with a `forAgentId` also goes to that agent through a new
-    `SesoriMessageService.relayAnswer({required SesoriAgent agent, required String text})`. It stores a `toAgent`
-    message, so the outbox handles pause, steering and redelivery.
+    `SesoriMessageService.relayAnswer({required String profileId, required String agentId, required String text})`.
+    It first checks that the agent is still an active member of `profileId` (`SesoriAgentRepository.membersOfProfile`);
+    if not, it queues nothing and returns false. Otherwise it stores a `toAgent` message, so the outbox handles pause,
+    steering and redelivery, and returns true.
   - The text is built by `InboxAnswerNoticeBuilder`: for a page, the `PageAnswerTextBuilder` answers; for a To-do, its
     outcome and note; for both, the filed time and the rules 4–6 guidance.
 - **Delivery to every owner.**
   - `_notice` branches on `owner.role`. The orchestrator gets "Your work list changed: …"; agents keep today's wording.
   - The guidance says an unblocked item names how each wait ended, and that the owner decides the next step.
   - Paused agents still hear on resume, as today.
-- **Inbox notice.** `InboxAnswerNoticeBuilder.answered` adds "Already sent to <agent>" for each page or To-do with a
-  `forAgentId` (rule 8). The `dismiss_question_page` and `withdraw_todo` results, from `InboxToolGroup`, name the items
+- **Inbox notice.** `InboxAnswerNoticeBuilder.answered` adds "Already sent to <agent>" for each page or To-do whose
+  relay returned true (rule 8); a moved or retired agent gets no line, so Sesori handles the answer itself. The `dismiss_question_page` and `withdraw_todo` results, from `InboxToolGroup`, name the items
   `waitersOf` returns (rule 3).
 - **`orchestrator.dart`:** move `WorkListRepository` and `WorkListService` before `CheckInService`,
   `CheckInTimerListener` and `SesoriMessageService`. `CheckInTimerListener` gains `WorkListService` for
@@ -311,6 +317,9 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   - a rejection keeps the item blocked (`waitsOnSesori`) and still tells the owner;
   - all-of resolution;
   - completing clears the block;
+  - blocking on a work item that already completed is refused, including a wait registered right after the item
+    finished;
+  - a stored record without `state` reads as open or completed from its old `completion` key;
   - the unblock notice reaches an agent and Sesori;
   - an idempotent repeat.
 
@@ -318,6 +327,7 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   - settle points call `resolveLinks`, and withdrawals don't;
   - a page tagged for an agent relays the full answers to it, and an untagged page doesn't;
   - the Sesori notice gets the "Already sent" line;
+  - answering a page after its agent moved to another profile relays nothing and omits the "Already sent" line;
   - the withdraw result names the waiting items.
 - **Size:** about 1,200 lines with generated code. If it grows past the cap, split into 3.a (model, tools, `workItem`
   and `time` links) and 3.b (inbox links and answers).
@@ -484,7 +494,8 @@ Run the matrix below, record the result, and move the plan to `.plan/completed/o
 
 ## Complexity budget
 
-- **Persistent:** one nullable `block` field inside the existing work-item JSON records. No table, no migration.
+- **Persistent:** the sealed `state` field replaces `completion` inside the existing work-item JSON records; old
+  records are mapped on read. No table, no migration.
 - **In memory:**
   - the loop's `_idleSince`, `_wakes` (fingerprint and count) and `_noProgressTold`, each keyed by agent;
   - one broadcast `StreamController` in `PullRequestWatchService`.
@@ -541,7 +552,7 @@ All of them were applied directly, without another review, as the skill allows:
 - one `isActionable` owner.
 
 One design change followed from review finding 4. Direct answers now travel as a relayed message to the tagged agent,
-instead of riding on the unblock notice, so Sesori's "Already sent" line needs no lookup.
+instead of riding on the unblock notice, so Sesori's "Already sent" line follows the relay's own result.
 
 ## Questions for the user
 
