@@ -29,6 +29,7 @@ void main() {
         agentsRepository: agentsRepository,
         calendarRepository: calendarRepository,
         pullRequestWatchRepository: MockPullRequestWatchRepository(),
+        sessionRepository: MockSessionRepository(),
       ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,

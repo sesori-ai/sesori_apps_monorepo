@@ -923,13 +923,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i349.McpRepository>(
       () => _i349.McpRepository(api: gh<_i187.McpApi>()),
     );
-    gh.lazySingleton<_i588.SesoriAgentsService>(
-      () => _i588.SesoriAgentsService(
-        agentsRepository: gh<_i322.AgentsRepository>(),
-        calendarRepository: gh<_i10.CalendarRepository>(),
-        pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
-      ),
-    );
     gh.lazySingleton<_i704.ProjectListService>(
       () => _i704.ProjectListService(repository: gh<_i80.ProjectRepository>()),
     );
@@ -971,6 +964,14 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i433.ComputerSwitchDispatcher(
         selectedComputerService: gh<_i370.SelectedComputerService>(),
         routeDispatcher: gh<_i951.RouteDispatcher>(),
+      ),
+    );
+    gh.lazySingleton<_i588.SesoriAgentsService>(
+      () => _i588.SesoriAgentsService(
+        agentsRepository: gh<_i322.AgentsRepository>(),
+        calendarRepository: gh<_i10.CalendarRepository>(),
+        pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
+        sessionRepository: gh<_i7.SessionRepository>(),
       ),
     );
     gh.lazySingleton<_i572.CatalogRescanService>(

@@ -63,6 +63,7 @@ void main() {
         agentsRepository: agentsRepository,
         calendarRepository: calendarRepository,
         pullRequestWatchRepository: MockPullRequestWatchRepository(),
+        sessionRepository: MockSessionRepository(),
       ),
       connectionService: connectionService,
     );

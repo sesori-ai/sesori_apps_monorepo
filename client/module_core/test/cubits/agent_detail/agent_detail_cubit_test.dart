@@ -69,6 +69,15 @@ const _seoPullRequest = SesoriPullRequest(
 PullRequestWatchListItem _listed({required String sessionId, required SessionPullRequestWatch watch}) =>
     PullRequestWatchListItem(sessionId: sessionId, sessionTitle: null, projectId: "scratch", watch: watch);
 
+const _report = SessionWakeUp(
+  id: "w1",
+  nextDueAt: 20,
+  label: "Send the weekly report",
+  repeats: true,
+  runsCommand: false,
+);
+const _recheck = SessionWakeUp(id: "w2", nextDueAt: 30, label: "Recheck the crawl", repeats: false, runsCommand: true);
+
 const _skills = SesoriAgentSkills(instructions: "Keep reports short.", own: [], shared: []);
 
 void main() {
@@ -76,6 +85,7 @@ void main() {
   late MockAgentsRepository agentsRepository;
   late MockCalendarRepository calendarRepository;
   late MockPullRequestWatchRepository pullRequestWatchRepository;
+  late MockSessionRepository sessionRepository;
   late PublishSubject<SseEvent> events;
   late MockSseEventTracker sseEventTracker;
   late MockConnectionService connectionService;
@@ -91,6 +101,7 @@ void main() {
         agentsRepository: agentsRepository,
         calendarRepository: calendarRepository,
         pullRequestWatchRepository: pullRequestWatchRepository,
+        sessionRepository: sessionRepository,
       ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
@@ -105,6 +116,10 @@ void main() {
     agentsRepository = MockAgentsRepository();
     calendarRepository = MockCalendarRepository();
     pullRequestWatchRepository = MockPullRequestWatchRepository();
+    sessionRepository = MockSessionRepository();
+    when(() => sessionRepository.getSession(sessionId: "seo-session")).thenAnswer(
+      (_) async => ApiResponse.success(testSession(id: "seo-session").copyWith(wakeUps: const [_report, _recheck])),
+    );
     events = PublishSubject();
     sseEventTracker = MockSseEventTracker();
     connectionService = MockConnectionService();
@@ -164,11 +179,58 @@ void main() {
         openItems: [_open],
         blockedItems: [_blocked],
         doneItems: [_done],
+        wakeUps: const [_report, _recheck],
         pullRequests: const [_seoPullRequest],
         recurring: [_seoDuty],
         skills: _skills,
       ),
     );
+  });
+
+  test("cancels a wake-up and shows the ones the bridge has left, or says it could not", () async {
+    when(() => sessionRepository.cancelWakeUp(sessionId: "seo-session", wakeUpId: "w1")).thenAnswer(
+      (_) async => ApiResponse.success(testSession(id: "seo-session").copyWith(wakeUps: const [_recheck])),
+    );
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(await cubit.cancelWakeUp(wakeUpId: "w1"), isTrue);
+    expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
+
+    when(
+      () => sessionRepository.cancelWakeUp(sessionId: "seo-session", wakeUpId: "w2"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    expect(await cubit.cancelWakeUp(wakeUpId: "w2"), isFalse);
+    expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
+  });
+
+  test("a refresh that read the wake-ups before a cancel does not bring the cancelled one back", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    // The refresh reads the old wake-ups, then waits on its skills.
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final refreshed = cubit.refresh();
+    await pumpEventQueue();
+
+    when(() => sessionRepository.cancelWakeUp(sessionId: "seo-session", wakeUpId: "w1")).thenAnswer(
+      (_) async => ApiResponse.success(testSession(id: "seo-session").copyWith(wakeUps: const [_recheck])),
+    );
+    expect(await cubit.cancelWakeUp(wakeUpId: "w1"), isTrue);
+    skills.complete(ApiResponse.success(_skills));
+    await refreshed;
+
+    expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
+  });
+
+  test("a page whose session cannot load fails like its other parts", () async {
+    when(
+      () => sessionRepository.getSession(sessionId: "seo-session"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(cubit.state, const AgentDetailState.loadFailed());
   });
 
   test("follows its session and loads again when a turn ends", () async {

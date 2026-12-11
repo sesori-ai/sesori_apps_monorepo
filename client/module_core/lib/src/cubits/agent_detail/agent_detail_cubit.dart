@@ -46,6 +46,10 @@ class AgentDetailCubit({
   /// so an older list never replaces a newer one.
   int _pullRequestLoads = 0;
 
+  /// Bumped by every full load and every cancelled wake-up, so a load that
+  /// read the wake-ups before a cancel never brings the cancelled one back.
+  int _wakeUpLoads = 0;
+
   /// The session activity last seen, to tell when a turn ends.
   late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
 
@@ -67,6 +71,24 @@ class AgentDetailCubit({
   Future<AgentDetailRefresh> refresh() {
     if (state is AgentDetailLoadFailed) emit(const AgentDetailState.loading());
     return _load();
+  }
+
+  /// Cancels the agent's wake-up [wakeUpId], and says whether that took. The
+  /// page then shows the wake-ups the bridge has left.
+  Future<bool> cancelWakeUp({required String wakeUpId}) async {
+    final current = state;
+    if (current is! AgentDetailLoaded) return false;
+    final response = await _agentsService.cancelWakeUp(sessionId: current.agent.sessionId, wakeUpId: wakeUpId);
+    switch (response) {
+      case SuccessResponse(data: final wakeUps):
+        _wakeUpLoads++;
+        final latest = state;
+        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(wakeUps: wakeUps));
+        return true;
+      case ErrorResponse(:final error):
+        logw("Could not cancel wake-up $wakeUpId of Sesori's agent $_agentId", error);
+        return false;
+    }
   }
 
   /// Adds [text] to what Sesori's composer holds, for the user to finish and
@@ -117,6 +139,7 @@ class AgentDetailCubit({
     if (profileId == null) return AgentDetailRefresh.refreshed;
     final load = ++_loads;
     final pullRequestLoad = ++_pullRequestLoads;
+    final wakeUpLoad = ++_wakeUpLoads;
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
     final current = state;
@@ -129,6 +152,7 @@ class AgentDetailCubit({
           :final agent,
           :final messages,
           :final work,
+          :final wakeUps,
           :final pullRequests,
           :final recurring,
           :final skills,
@@ -154,6 +178,12 @@ class AgentDetailCubit({
               for (final item in work)
                 if (item.state is SesoriWorkItemCompleted) item,
             ],
+            // Wake-ups that a newer cancel already changed keep showing as
+            // they are.
+            wakeUps: switch (current) {
+              AgentDetailLoaded(wakeUps: final shown) when wakeUpLoad != _wakeUpLoads => shown,
+              _ => wakeUps,
+            },
             // Pull requests that cannot load, or that a newer watch change
             // already loaded, keep showing as they are.
             pullRequests: switch ((pullRequests, current)) {

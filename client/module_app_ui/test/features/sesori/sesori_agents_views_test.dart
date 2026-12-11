@@ -157,6 +157,9 @@ final _page = AgentDetailState.loaded(
     ),
   ],
   doneItems: [_item(id: "done", state: const SesoriWorkItemState.completed(completedAt: 3, note: null))],
+  wakeUps: const [
+    SessionWakeUp(id: "report", nextDueAt: 5, label: "Send the weekly report", repeats: true, runsCommand: true),
+  ],
   pullRequests: const [],
   recurring: [_daily, _uptime],
   skills: SesoriAgentSkills(
@@ -397,6 +400,68 @@ void main() {
     await tester.tap(find.text("Show"));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-agent-done-done")), findsOneWidget);
+  });
+
+  testWidgets("an agent's Work tab lists its wake-ups, each with a Cancel that says when it fails", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    when(() => cubit.cancelWakeUp(wakeUpId: "report")).thenAnswer((_) async => false);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const Key("sesori-agent-wake-up-report"));
+    expect(find.text("Wake-ups"), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text("Send the weekly report")), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.textContaining("Repeats · Runs a command")), findsOneWidget);
+    // Wake-ups come after the active work and before the recurring duties.
+    expect(
+      tester.getTopLeft(row).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key("sesori-agent-duty-rankings"))).dy),
+    );
+
+    final cancel = find.byKey(const Key("sesori-agent-wake-up-cancel-report"));
+    await tester.ensureVisible(cancel);
+    await tester.pumpAndSettle();
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    verify(() => cubit.cancelWakeUp(wakeUpId: "report")).called(1);
+    expect(find.text("Could not cancel the wake-up. It may still run. Reconnect and try again."), findsOneWidget);
+  });
+
+  testWidgets("the Wake-ups section closes, rather than jumps away, when its last wake-up is cancelled", (
+    tester,
+  ) async {
+    final cubit = _MockAgentDetailCubit();
+    final states = StreamController<AgentDetailState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: _page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+    final duty = find.byKey(const Key("sesori-agent-duty-rankings"));
+    final before = tester.getTopLeft(duty).dy;
+
+    states.add((_page as AgentDetailLoaded).copyWith(wakeUps: const []));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    final midway = tester.getTopLeft(duty).dy;
+    expect(midway, lessThan(before));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Wake-ups"), findsNothing);
+    expect(tester.getTopLeft(duty).dy, lessThan(midway), reason: "the rows below rise over time, not at once");
   });
 
   testWidgets("an agent's Work tab lists blocked work after open work, with what each item waits on", (tester) async {

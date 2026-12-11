@@ -39,14 +39,41 @@ always offers attach unless the harness takes neither images nor files, which no
 Verification: widget tests (the accordion without the action; Sesori's chat versus an ordinary session), module
 analyze, and a headless iOS simulator before/after screenshot of Sesori's composer with the pill open.
 
+## Step 2: wake-ups on the agent's Work tab (28)
+
+Current behavior: an agent's `schedule_wakeup` stores the wake-up for its root session, which is the agent's session
+(`SessionWakeUpService.schedule`). The bridge already reports a session's pending wake-ups as `Session.wakeUps`
+(`SessionViewService.enrich`) from `POST /session/detail`, and `POST /session/wake-up/cancel` cancels one and answers
+with the updated session. Only the 1.x session page's composer chip shows them. The agent page (`SesoriAgentView`,
+`AgentDetailCubit`, `SesoriAgentsService.loadAgentPage`) shows none.
+
+Change, client only, no bridge or wire change:
+
+- `SesoriAgentsService.loadAgentPage` also reads the agent's session (`SessionRepository.getSession`) once the roster
+  names it, alongside the other loads, and puts its `wakeUps` on `SesoriAgentPage.found`. A failed read fails the page
+  load like the other required parts (first load: Retry; a refresh: the existing "couldn't refresh" alert).
+- `SesoriAgentsService.cancelWakeUp` calls the existing cancel route and returns the session's remaining wake-ups.
+- `AgentDetailLoaded` gains `wakeUps` (soonest first, as the bridge sends them). `AgentDetailCubit.cancelWakeUp`
+  replaces them with the answer, or reports failure for the page to say so with the existing
+  `sessionWakeUpCancelFailed` text.
+- The Work tab gets a "Wake-ups" section after the active work and before Recurring: each row shows the repeat or alarm
+  glyph, the label, the next time with "Repeats" / "Runs a command", and a Cancel button. The existing wake-up strings
+  are reused.
+- Freshness: the page already reloads when a turn of the agent or of Sesori ends. A wake-up is scheduled inside an
+  agent's turn and firing one starts a turn, so both show up then. No new subscription.
+- `docs/regression/sesori-agents-and-calendar.md` records the section.
+
+Not added: a confirm step before Cancel (the session chip has none), and live updates between turns.
+
+Verification: cubit and service tests (wake-ups loaded, cancel success and failure), a widget test of the section,
+analyze, and headless iOS simulator before/after screenshots of an agent's Work tab with fixture data.
+
 ## Later steps (rough)
 
-2. **Wake-ups on the agent's Work tab (28).** The bridge already keeps wake-ups per session (`SessionWakeUpService`)
-   and has a cancel route. Show the agent session's pending wake-ups on its Work tab, cancellable from the phone. Why
-   next: cheap, client-heavy, and wake-ups are an agent's rhythm.
 3. **Stop, Pause and Resume an agent (25b).** Agent page gets Stop turn (the existing abort route) and Pause/Resume;
-   Sesori gets `pause_agent`, reusing `pause_self`'s pause record with who paused it. `message_agent` to a paused agent
-   is refused with a message naming who paused it; messages already waiting when it paused still go out on resume.
+   Sesori gets `pause_agent`, reusing `pause_self`'s pause record with who paused it. `message_agent` to any paused
+   agent (paused by the user, by Sesori or by itself through `pause_self`) is refused with a message naming who paused
+   it (settled 2026-12-11); messages already waiting when it paused still go out on resume.
    Bridge, wire and app, so it may split into bridge and app PRs.
 4. **MCP sign-in as a To-do (31).** When an agent's harness reports an MCP server that needs sign-in, a To-do of a new
    kind opens the existing in-app MCP authentication and settles when it succeeds. Needs a new To-do shape on the wire,
@@ -62,7 +89,8 @@ analyze, and a headless iOS simulator before/after screenshot of Sesori's compos
 
 ## Complexity budget
 
-Step 1 adds no state: one nullable parameter at two widget seams. Later steps decide their own budgets when they start.
+Step 1 adds no state: one nullable parameter at two widget seams. Step 2 adds one immutable field to the loaded agent
+page state and no subscription. Later steps decide their own budgets when they start.
 
 ## Cleanup
 
