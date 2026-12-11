@@ -46,48 +46,41 @@ void main() {
       });
     });
 
-    test("keeps the user's own mcp.acpServers and adds ours without duplicates", () async {
-      writeUserConfig(
-        jsonEncode({
-          "mcpServers": {"probe": <String, dynamic>{}, "linear": <String, dynamic>{}},
-        }),
-      );
-      File("${home.path}/.omp/agent/config.yml").writeAsStringSync("""
-modelRoles:
-  default: nine/test-oai
-mcp:
-  acpServers:
-    - project-only
-    - probe
-""");
+    for (final selection in ["[]", "[probe]"]) {
+      test("leaves an explicit mcp.acpServers: $selection to OMP", () async {
+        writeUserConfig(
+          jsonEncode({
+            "mcpServers": {"probe": <String, dynamic>{}, "linear": <String, dynamic>{}},
+          }),
+        );
+        File("${home.path}/.omp/agent/config.yml")
+            .writeAsStringSync("modelRoles:\n  default: x\nmcp:\n  acpServers: $selection\n");
 
-      await api.overlayArguments();
-
-      expect(jsonDecode(File("${home.path}/state/omp-acp-mcp.yml").readAsStringSync()), {
-        "mcp": {
-          "acpServers": ["project-only", "probe", "linear"],
-        },
+        expect(await api.overlayArguments(), isEmpty);
       });
-    });
+    }
 
-    test("adds nothing when the user's config.yml is unreadable, so their setting is never overridden", () async {
+    test("infers the selection when config.yml has no mcp.acpServers", () async {
       writeUserConfig(
         jsonEncode({
           "mcpServers": {"probe": <String, dynamic>{}},
         }),
       );
+      File("${home.path}/.omp/agent/config.yml").writeAsStringSync("mcp:\n  startupTimeoutMs: 500\n");
+
+      expect(await api.overlayArguments(), ["--config", "${home.path}/state/omp-acp-mcp.yml"]);
+    });
+
+    test("throws on an unparsable config.yml or a non-object mcp.json", () async {
+      writeUserConfig("[1, 2]");
+      await expectLater(api.overlayArguments(), throwsFormatException);
       File("${home.path}/.omp/agent/config.yml").writeAsStringSync("mcp: [unclosed");
-      expect(await api.overlayArguments(), isEmpty);
+      await expectLater(api.overlayArguments(), throwsA(anything));
     });
 
     test("adds nothing when the user has no MCP servers", () async {
       expect(await api.overlayArguments(), isEmpty);
       writeUserConfig(jsonEncode({"mcpServers": <String, dynamic>{}}));
-      expect(await api.overlayArguments(), isEmpty);
-    });
-
-    test("adds nothing when the user's mcp.json is unreadable", () async {
-      writeUserConfig("{ not json");
       expect(await api.overlayArguments(), isEmpty);
     });
 

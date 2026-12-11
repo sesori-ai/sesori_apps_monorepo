@@ -39,6 +39,7 @@ class OmpPlugin._({
   required final OmpSessionCleanupService _cleanupService,
   required final OmpSteeringService _steeringService,
   required final OmpEventMapper _ompEventMapper,
+  required final AcpProcessFactory _replaySpawn,
   required super.processFactory,
   required super.sesoriMcp,
 }) extends AcpPlugin implements PersistedSessionCleanupApi {
@@ -64,10 +65,23 @@ class OmpPlugin._({
     Future<AcpProcessHandle> spawn(AcpLaunchSpec spec) => processFactory(
       spec.withArguments(arguments: OmpBinary.skillArguments(skills: sesoriMcp?.skillBundle)),
     );
-    // Only the live process loads the user's MCP servers; the catalog and
-    // cleanup leases would start them for nothing.
-    Future<AcpProcessHandle> liveSpawn(AcpLaunchSpec spec) async =>
-        await spawn(spec.withArguments(arguments: await userMcp.overlayArguments()));
+    // Only the live process loads the user's MCP servers; the catalog,
+    // cleanup and history-replay processes would start them for nothing. A
+    // broken user config or overlay write must not stop OMP from starting.
+    Future<AcpProcessHandle> liveSpawn(AcpLaunchSpec spec) async {
+      List<String> overlay = const [];
+      try {
+        overlay = await userMcp.overlayArguments();
+      } on Object catch (error) {
+        // Only the type: a FormatException quotes the file, which can hold credentials.
+        Log.w(
+          "[${OmpPluginIdentity.id}] starting without the user's MCP servers: ${error.runtimeType} "
+          "reading ~/.omp/agent/config.yml or mcp.json, or writing the overlay",
+        );
+      }
+      return await spawn(spec.withArguments(arguments: overlay));
+    }
+
     final catalogApi = OmpAcpApi(
       binaryPath: binaryPath,
       processFactory: spawn,
@@ -125,6 +139,7 @@ class OmpPlugin._({
       cleanupService: cleanupService,
       steeringService: OmpSteeringService(repository: OmpSteeringRepository(api: catalogApi)),
       processFactory: liveSpawn,
+      replaySpawn: spawn,
       sesoriMcp: sesoriMcp,
     );
   }
@@ -137,6 +152,9 @@ class OmpPlugin._({
 
   @override
   String? get authMethodId => OmpBinary.acpAuthMethodId;
+
+  @override
+  AcpProcessFactory get replayProcessFactory => _replaySpawn;
 
   /// Oh My Pi caches for 5 minutes by default ("short" retention), and an
   /// Anthropic subscription seat for an hour. The seat is not visible over

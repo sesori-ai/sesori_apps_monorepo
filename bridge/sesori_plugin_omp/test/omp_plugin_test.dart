@@ -180,6 +180,34 @@ void main() {
       await waitForFrame(AcpMethods.initialize);
 
       expect(launchSpec.args, ["acp", "--config", "${home.path}/state/omp-acp-mcp.yml"]);
+
+      await plugin.replayProcessFactory(plugin.launchSpec);
+      expect(launchSpec.args, ["acp"], reason: "history replay starts no user MCP servers");
+    });
+
+    test("launches without the overlay when the user's MCP config is broken", () async {
+      await plugin.dispose();
+      final home = Directory.systemTemp.createTempSync("omp-home-");
+      addTearDown(() => home.deleteSync(recursive: true));
+      Directory("${home.path}/.omp/agent").createSync(recursive: true);
+      File("${home.path}/.omp/agent/mcp.json").writeAsStringSync("[1]");
+      plugin = OmpPlugin(
+        sesoriMcp: null,
+        userMcp: OmpUserMcpApi(homeDirectory: home.path, stateDirectory: "${home.path}/state"),
+        binaryPath: OmpBinary.defaultBinary,
+        launchDirectory: "/repo",
+        scratchDirectory: null,
+        clock: const ServerClock(),
+        processFactory: (spec) async {
+          launchSpec = spec;
+          return fake;
+        },
+      );
+
+      unawaited(plugin.ensureConnected());
+      await waitForFrame(AcpMethods.initialize);
+
+      expect(launchSpec.args, ["acp"]);
     });
 
     test("advertises form elicitation", () {

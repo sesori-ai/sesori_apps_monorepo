@@ -2,21 +2,22 @@ import "dart:convert";
 import "dart:io";
 
 import "package:path/path.dart" as p;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 import "package:yaml/yaml.dart";
 
 import "../models/omp_user_mcp_models.dart";
-import "../omp_identity.dart";
 
 /// Loads the user's own MCP servers into Sesori's `omp acp` sessions.
 ///
 /// `omp acp` skips on-disk MCP discovery on purpose: the ACP host owns MCP
 /// through `session/new` `mcpServers`. OMP's opt-in is `mcp.acpServers`, so
 /// this names the user's servers in a `--config` overlay and OMP loads them
-/// with its own rules, instead of Sesori translating each entry.
+/// with its own rules, instead of Sesori translating each entry. A user who
+/// set `mcp.acpServers` themselves (even to `[]`) already chose, so no
+/// overlay is written and OMP uses their selection as is.
 ///
-/// ponytail: only the default profile's user file is read. Named profiles,
-/// `PI_CONFIG_DIR` / `PI_CODING_AGENT_DIR`, project `.omp/mcp.json` and other
+/// ponytail: only the default profile's user files are read. Named profiles,
+/// `PI_CONFIG_DIR` / `PI_CODING_AGENT_DIR`, project `.omp/` config and other
 /// tools' configs are skipped.
 final class OmpUserMcpApi({
   /// Null when the environment names no home directory.
@@ -26,44 +27,30 @@ final class OmpUserMcpApi({
   required final String _stateDirectory,
 }) {
   /// `--config` arguments naming every server in the user's
-  /// `~/.omp/agent/mcp.json`, or none when that file has no servers.
-  ///
-  /// OMP lets an overlay's `mcp.acpServers` replace the user's own list, so
-  /// the overlay carries the union: the user's entries first, then ours.
+  /// `~/.omp/agent/mcp.json`, or none when there is nothing to add. Throws
+  /// when a config file cannot be read or parsed, or the overlay cannot be
+  /// written.
   Future<List<String>> overlayArguments() async {
     final home = _homeDirectory;
     if (home == null) return const [];
     final agentDirectory = p.join(home, ".omp", "agent");
-    try {
-      final names = await _userServerNames(file: File(p.join(agentDirectory, "mcp.json")));
-      if (names.isEmpty) return const [];
-      final own = await _userAcpServers(file: File(p.join(agentDirectory, "config.yml")));
-      final overlay = File(p.join(_stateDirectory, "omp-acp-mcp.yml"));
-      await overlay.parent.create(recursive: true);
-      final settings = OmpConfigOverlay(mcp: OmpMcpOverlaySettings(acpServers: {...own, ...names}.toList()));
-      await overlay.writeAsString(jsonEncode(settings.toJson()), flush: true);
-      return ["--config", overlay.path];
-    } on Object catch (error, stack) {
-      Log.w(
-        "[${OmpPluginIdentity.id}] could not read the user's omp config; starting without their MCP servers",
-        error,
-        stack,
-      );
-      return const [];
-    }
+    final settings = File(p.join(agentDirectory, "config.yml"));
+    if (settings.existsSync() && _hasAcpSelection(yaml: loadYaml(await settings.readAsString()))) return const [];
+    final mcp = File(p.join(agentDirectory, "mcp.json"));
+    if (!mcp.existsSync()) return const [];
+    final names = OmpUserMcpConfigDto.fromJson(jsonDecodeMap(await mcp.readAsString())).mcpServers?.keys.toList();
+    if (names == null || names.isEmpty) return const [];
+    final overlay = File(p.join(_stateDirectory, "omp-acp-mcp.yml"));
+    await overlay.parent.create(recursive: true);
+    final content = OmpConfigOverlay(mcp: OmpMcpOverlaySettings(acpServers: names));
+    await overlay.writeAsString(jsonEncode(content.toJson()), flush: true);
+    return ["--config", overlay.path];
   }
 
-  Future<List<String>> _userServerNames({required File file}) async {
-    if (!file.existsSync()) return const [];
-    final json = jsonDecode(await file.readAsString());
-    return OmpUserMcpConfigDto.fromJson(json as Map<String, dynamic>).mcpServers?.keys.toList() ?? const [];
-  }
-
-  /// The user's own `mcp.acpServers` from their global `config.yml`.
-  Future<List<String>> _userAcpServers({required File file}) async {
-    if (!file.existsSync()) return const [];
-    final yaml = loadYaml(await file.readAsString());
-    if (yaml is! Map) return const [];
-    return OmpUserSettingsDto.fromJson(Map<String, dynamic>.from(yaml)).mcp?.acpServers ?? const [];
+  /// Whether the user's global `config.yml` sets `mcp.acpServers`.
+  static bool _hasAcpSelection({required Object? yaml}) {
+    if (yaml == null) return false;
+    if (yaml is! Map) throw const FormatException("config.yml is not a mapping");
+    return OmpUserSettingsDto.fromJson(Map<String, dynamic>.from(yaml)).mcp?.acpServers != null;
   }
 }
