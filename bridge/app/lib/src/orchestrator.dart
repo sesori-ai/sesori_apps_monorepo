@@ -59,6 +59,7 @@ import "listeners/check_in_timer_listener.dart";
 import "listeners/first_session_turn_listener.dart";
 import "listeners/inbox_action_decision_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
+import "listeners/mcp_sign_in_todo_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
 import "listeners/running_turn_listener.dart";
@@ -1475,6 +1476,10 @@ class Orchestrator({
         decisions: inboxService.actionDecisions,
         agents: sesoriAgentService,
       ),
+      mcpSignInTodoListener: McpSignInTodoListener(
+        completed: mcpAuthenticationService.completed,
+        inbox: inboxService,
+      ),
       workLinkPullRequestListener: WorkLinkPullRequestListener(
         settled: pullRequestWatchService.settled,
         work: workListService,
@@ -1656,6 +1661,7 @@ class OrchestratorSession._({
   required final List<SesoriToolGroup> _toolGroups,
   required final SesoriSkillBundleListener _skillBundleListener,
   required final InboxActionDecisionListener _inboxActionDecisionListener,
+  required final McpSignInTodoListener _mcpSignInTodoListener,
   required final WorkLinkPullRequestListener _workLinkPullRequestListener,
   required final ToolGroupApprovalService _toolGroupApprovalService,
   required final AgentApprovalRepository _agentApprovalRepository,
@@ -1774,15 +1780,6 @@ class OrchestratorSession._({
         .addTo(_subscriptions);
     _mcpAuthenticationService.changes
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.mcpAuthenticationChanged()))
-        .addTo(_subscriptions);
-    _mcpAuthenticationService.completed
-        .listen((attempt) async {
-          try {
-            await _inboxService.settleMcpSignIns(pluginId: attempt.pluginId, serverKey: attempt.target.serverKey);
-          } on Object catch (error, stackTrace) {
-            Log.w("Settling the MCP sign-in To-dos for ${attempt.target.serverKey} failed", error, stackTrace);
-          }
-        })
         .addTo(_subscriptions);
     Rx.merge([_scheduledTaskService.changes, _scheduledTaskRunService.changes])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.scheduledTasksChanged()))
@@ -1955,6 +1952,7 @@ class OrchestratorSession._({
     // Before _recoverSesori, whose resumePending emits the decisions a
     // restart left unclaimed.
     _inboxActionDecisionListener.start();
+    _mcpSignInTodoListener.start();
     unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
@@ -2314,6 +2312,7 @@ class OrchestratorSession._({
     await attempt(_scheduledTaskFailurePushListener.dispose);
     await attempt(_inboxPushListener.dispose);
     await attempt(_inboxActionDecisionListener.dispose);
+    await attempt(_mcpSignInTodoListener.dispose);
     await attempt(_workLinkPullRequestListener.dispose);
     // After its push and decision listeners; the SSE subscription goes with
     // the session's.

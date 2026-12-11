@@ -733,11 +733,36 @@ void main() {
     );
     expect(filed[forSesori]?.mcpSignIn?.inventory.scope, const McpSessionScope(sessionId: "orchestrator-a"));
 
-    // Another harness's sign-in to a server of the same name settles nothing.
-    await service.settleMcpSignIns(pluginId: "other", serverKey: "linear");
-    expect((await inboxTodos()).values.map((todo) => todo.state), everyElement(isA<SesoriInboxTodoOpen>()));
+    Future<void> signIn({required String pluginId, required McpScope scope}) => service.settleMcpSignIns(
+      inventory: McpInventoryRequest(pluginId: pluginId, scope: scope),
+      serverKey: "linear",
+    );
+    Future<List<Type?>> states() async => [
+      for (final id in [forSeo, forSesori, otherServer]) (await inboxTodos())[id]?.state.runtimeType,
+    ];
 
-    await service.settleMcpSignIns(pluginId: "fake", serverKey: "linear");
+    // Another harness's sign-in to a server of the same name, a project-wide
+    // one, or one for another session settles nothing.
+    await signIn(pluginId: "other", scope: const McpHarnessScope());
+    await signIn(
+      pluginId: "fake",
+      scope: const McpProjectScope(projectId: "project"),
+    );
+    await signIn(
+      pluginId: "fake",
+      scope: const McpSessionScope(sessionId: "elsewhere"),
+    );
+    expect(await states(), [SesoriInboxTodoOpen, SesoriInboxTodoOpen, SesoriInboxTodoOpen]);
+
+    // A sign-in for one session settles only that session's To-do.
+    await signIn(
+      pluginId: "fake",
+      scope: const McpSessionScope(sessionId: "seo"),
+    );
+    expect(await states(), [SesoriInboxTodoDone, SesoriInboxTodoOpen, SesoriInboxTodoOpen]);
+
+    // A harness-wide sign-in settles the rest asking for that server.
+    await signIn(pluginId: "fake", scope: const McpHarnessScope());
     final settled = await inboxTodos();
     for (final id in [forSeo, forSesori]) {
       expect(

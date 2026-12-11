@@ -36,7 +36,7 @@ void main() {
   late PostMcpAuthenticationContinueHandler continueHandler;
   final changes = <Object?>[];
   final inventoryChanges = <McpInventoryRequest>[];
-  final completed = <McpAuthenticationAttempt>[];
+  final completed = <McpSignInCompletion>[];
 
   setUp(() async {
     db = createTestDatabase();
@@ -119,7 +119,8 @@ void main() {
     expect(state(), isA<McpAuthenticationCompleted>());
     expect(jsonEncode(service.current), isNot(contains("fixture-private")));
     expect(inventoryChanges.single.scope, const McpHarnessScope());
-    expect(completed.single.target.serverKey, "opaque-server");
+    expect(completed.single.serverKey, "opaque-server");
+    expect(completed.single.inventory, inventoryChanges.single);
   });
 
   test("competing starts are busy during native preparation without replacing the target", () async {

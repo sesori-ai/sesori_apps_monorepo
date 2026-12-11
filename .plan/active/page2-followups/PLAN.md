@@ -146,12 +146,14 @@ Split into two PRs, because the bridge part changes the database and the wire.
   scope and the `serverKey`). Null for a plain To-do, and when the agent is gone. Older bridges omit it, so it is
   nullable with a COMPATIBILITY marker. Older apps ignore it and show the To-do as text; the tool description asks
   Sesori to keep the details readable on their own, and the user can still settle it by hand.
-- `McpAuthenticationService` gains a `completed` stream of each succeeded attempt (plugin id and `McpServerTarget`);
-  the orchestrator wires it to `InboxService.settleMcpSignIns`, so the two services stay independent. There, every
+- `McpAuthenticationService` gains a `completed` stream of each succeeded sign-in (server key and the
+  `McpInventoryRequest` it changed); a listener wires it to `InboxService.settleMcpSignIns`, so the two services stay independent. There, every
   open MCP sign-in To-do whose agent runs on that plugin
   and whose server key matches settles as done through the existing `settleTodo` path, with the note "Signed in from
-  the app", so Sesori hears it as it hears a user's Done. It matches on plugin and server, not session: a sign-in
-  usually covers the harness or project, and a sign-in from any MCP screen counts.
+  the app", so Sesori hears it as it hears a user's Done. It also matches on the sign-in's effect scope: a
+  harness-wide sign-in settles every session's To-do, a session one only its own. A project-wide sign-in made from a
+  project screen settles nothing (the To-do stays open for the user to mark). `McpSignInTodoListener` in
+  `lib/src/listeners/` owns the subscription.
 - `list_todos` shows the server of an MCP sign-in To-do. `update_todo` cannot change it.
 - `docs/regression/sesori-mcp.md` records the parameter and the settlement.
 

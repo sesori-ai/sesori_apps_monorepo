@@ -726,14 +726,24 @@ class InboxService({
     return const TodoSettleAccepted();
   }
 
-  /// A sign-in to the MCP server [serverKey] of the harness [pluginId]
-  /// succeeded, so every open To-do asking for it settles as done, as if the
-  /// user marked it. A sign-in usually covers the harness or the project, so
-  /// one from any session counts.
-  Future<void> settleMcpSignIns({required String pluginId, required String serverKey}) async {
+  /// A sign-in to the MCP server [serverKey] succeeded and changed
+  /// [inventory], so every open To-do asking for it from a session it covers
+  /// settles as done, as if the user marked it: any session of the harness
+  /// for a harness-wide sign-in, else only the session it was made for.
+  // ponytail: a project-wide sign-in made from a project, not a session,
+  // settles nothing; the To-do stays open for the user to mark. Match on the
+  // session's project if that ever matters.
+  Future<void> settleMcpSignIns({required McpInventoryRequest inventory, required String serverKey}) async {
     for (final todo in await _todos.openMcpSignIns(serverKey: serverKey)) {
       final members = await _agents.membersOfProfile(profileId: todo.profileId);
-      if (_mcpSession(todo: todo, members: members)?.pluginId != pluginId) continue;
+      final session = _mcpSession(todo: todo, members: members);
+      if (session == null || session.pluginId != inventory.pluginId) continue;
+      final covered = switch (inventory.scope) {
+        McpHarnessScope() => true,
+        McpSessionScope(:final sessionId) => sessionId == session.sessionId,
+        McpProjectScope() => false,
+      };
+      if (!covered) continue;
       await settleTodo(
         todoId: todo.id,
         outcome: const TodoOutcomeDone(note: mcpSignedInNote),

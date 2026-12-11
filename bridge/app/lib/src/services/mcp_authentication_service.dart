@@ -11,19 +11,23 @@ import "../repositories/models/mcp_control_result.dart";
 import "../repositories/random_hex_id.dart";
 
 /// Owns one native authentication or credential-forgetting operation across clients.
+/// A sign-in to the MCP server [serverKey] that changed [inventory]: the
+/// harness, or the session or project it was made for.
+typedef McpSignInCompletion = ({McpInventoryRequest inventory, String serverKey});
+
 class McpAuthenticationService({required final McpRepository _repository}) {
   final Random _random = Random.secure();
   final StreamController<void> _changes = StreamController.broadcast();
   final StreamController<McpInventoryRequest> _inventoryChanges = StreamController.broadcast();
-  final StreamController<McpAuthenticationAttempt> _completed = StreamController.broadcast();
+  final StreamController<McpSignInCompletion> _completed = StreamController.broadcast();
   _OwnedMcpNativeOperation? _current;
   bool _disposed = false;
 
   Stream<void> get changes => _changes.stream;
   Stream<McpInventoryRequest> get inventoryChanges => _inventoryChanges.stream;
 
-  /// Every sign-in as it succeeds.
-  Stream<McpAuthenticationAttempt> get completed => _completed.stream;
+  /// Every sign-in as it succeeds, with the inventory it changed.
+  Stream<McpSignInCompletion> get completed => _completed.stream;
   McpAuthenticationResult get current => switch (_current) {
     _OwnedMcpAuthentication(:final state) => McpAuthenticationStateResult(state: state),
     _OwnedMcpCredentialForgetting(:final done) when !done.isCompleted => const McpAuthenticationBusy(),
@@ -304,8 +308,9 @@ class McpAuthenticationService({required final McpRepository _repository}) {
             PluginMcpActionEffectScope.session || PluginMcpActionEffectScope.project => owner.attempt.target.scope,
             PluginMcpActionEffectScope.harness => const McpHarnessScope(),
           };
-          _inventoryChanges.add(McpInventoryRequest(pluginId: owner.attempt.pluginId, scope: scope));
-          _completed.add(owner.attempt);
+          final inventory = McpInventoryRequest(pluginId: owner.attempt.pluginId, scope: scope);
+          _inventoryChanges.add(inventory);
+          _completed.add((inventory: inventory, serverKey: owner.attempt.target.serverKey));
         }
     }
     owner.done.complete();

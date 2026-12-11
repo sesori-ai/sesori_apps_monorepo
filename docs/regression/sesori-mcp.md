@@ -481,8 +481,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   (schema v47) and lists it as `mcpSignIn`: the `McpInventoryRequest` for the session scope of its `for_agent` agent,
   or of Sesori's own session when it is for no agent, plus the `serverKey`. It is null for a plain To-do and once the
   agent is gone; older bridges omit it and older apps ignore it, showing the To-do as text. The bridge does not check
-  the server at filing time. When any MCP sign-in succeeds, every open MCP sign-in To-do with that server key whose
-  session runs on the same harness settles as done with the note "Signed in from the app.", and Sesori hears it like
+  the server at filing time. When an MCP sign-in succeeds, every open MCP sign-in To-do with that server key whose
+  session runs on the same harness and is covered by the sign-in's effect scope (any session for a harness-wide
+  sign-in, only that session for a session one, none for a project-wide sign-in made from a project) settles as done with the note "Signed in from the app.", and Sesori hears it like
   a user's Done. `list_todos` names the server.
 - The To-do detail shows one multi-line Note (optional) field above Done, Reject and Refine; each button sends the
   note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps
