@@ -56,7 +56,8 @@ class AgentDetailCubit({
 
   /// Set when the work or the pull requests changed before the page first
   /// showed, so they load again once it does instead of the page showing
-  /// what its load read earlier.
+  /// what its load read earlier. Each stays set until its reload lands, so a
+  /// failed one runs again after the next full load.
   bool _workChangedWhileLoading = false;
   bool _pullRequestsChangedWhileLoading = false;
 
@@ -253,14 +254,8 @@ class AgentDetailCubit({
             skills: skills,
           ),
         );
-        if (_workChangedWhileLoading) {
-          _workChangedWhileLoading = false;
-          unawaited(_loadWork());
-        }
-        if (_pullRequestsChangedWhileLoading) {
-          _pullRequestsChangedWhileLoading = false;
-          unawaited(_loadPullRequests());
-        }
+        if (_workChangedWhileLoading) unawaited(_loadWork());
+        if (_pullRequestsChangedWhileLoading) unawaited(_loadPullRequests());
         return switch ((pullRequests, current)) {
           (ErrorResponse(), AgentDetailLoaded()) => AgentDetailRefresh.pullRequestsFailed,
           _ => AgentDetailRefresh.refreshed,
@@ -287,6 +282,7 @@ class AgentDetailCubit({
     if (isClosed || load != _pullRequestLoads || current is! AgentDetailLoaded) return;
     switch (response) {
       case SuccessResponse(data: final pullRequests):
+        _pullRequestsChangedWhileLoading = false;
         emit(
           current.copyWith(
             pullRequests: [
@@ -313,6 +309,7 @@ class AgentDetailCubit({
     if (isClosed || load != _workLoads || current is! AgentDetailLoaded) return;
     switch (response) {
       case SuccessResponse(data: final work):
+        _workChangedWhileLoading = false;
         final items = _split(work: work);
         emit(current.copyWith(openItems: items.open, blockedItems: items.blocked, doneItems: items.done));
       case ErrorResponse(:final error):
