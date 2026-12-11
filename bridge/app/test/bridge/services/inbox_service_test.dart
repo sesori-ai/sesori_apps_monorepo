@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/inbox_settled_cursor.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -199,6 +200,7 @@ void main() {
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices),
+      relays: InboxRelayRepository(dao: records, clock: ticking),
     );
     addTearDown(service.dispose);
     counts = [];
@@ -1861,6 +1863,44 @@ void main() {
       await pumpEventQueue();
       expect((await seoItem(itemId: both)).isActionable, isTrue);
       expect((await seoItem(itemId: waiting)).isActionable, isFalse);
+    });
+
+    test("a settle a restart cut short ends its waits at resume, and Sesori is not told it was sent", () async {
+      final pageId = await filePage(
+        questions: [_question(id: "q1", isRequired: true)],
+        forAgentId: seo.id,
+      );
+      final todoId = await fileTodo(title: "Add the account", forAgentId: seo.id);
+      final itemId = await seoWaits(
+        name: "Ship",
+        waitingOn: [
+          WorkLinkRequestQuestionPage(pageId: pageId),
+          WorkLinkRequestTodo(todoId: todoId),
+        ],
+      );
+      // As if the bridge stopped right after storing each settle.
+      await pages.answer(
+        id: pageId,
+        revision: 0,
+        answers: [
+          const PageAnswer(
+            questionId: "q1",
+            value: PageAnswerValue.text(text: "Yes"),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+      await todos.settle(id: todoId, outcome: const TodoOutcomeDone(note: null));
+
+      await service.resumePending();
+      await pumpEventQueue();
+
+      expect((await seoItem(itemId: itemId)).state, const WorkItemState.open());
+      expect(await relayed(), isEmpty);
+      final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
+      expect(guidance, isNot(contains("already sent to it:")));
+      expect(guidance, contains("(id: $pageId):"));
     });
 
     test("the withdraw tool names the work items still waiting", () async {

@@ -504,6 +504,14 @@ class WorkListService({
     return waiters;
   }
 
+  /// Every target some blocked item still waits on, such as a page a restart
+  /// cut off before its settle resolved the waits.
+  Future<Set<WorkLinkTarget>> waitedOn() async => {
+    for (final blocked in await _work.blockedItems())
+      for (final link in _links(item: blocked.item))
+        if (link.resolution == null) ?link.target,
+  };
+
   /// Adds an open subtask at the end of the item's subtasks.
   Future<({SesoriAgent owner, WorkItem item, WorkSubtask subtask})> addSubtask({
     required SesoriToolCaller caller,

@@ -96,6 +96,7 @@ import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/health_repository.dart";
+import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
 import "repositories/mappers/plugin_message_mapper.dart";
@@ -1183,6 +1184,7 @@ class Orchestrator({
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: workListService,
       messages: sesoriMessageService,
+      relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
     );
     final inboxPushListener = InboxPushListener(
       source: inboxService.urgentItems.map(

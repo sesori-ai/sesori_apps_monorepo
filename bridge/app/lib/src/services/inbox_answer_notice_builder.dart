@@ -17,14 +17,13 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "message_agent, because text you only write in your reply reaches no agent.";
 
   /// [pages] the user answered or rejected and [todos] the user settled, each oldest
-  /// first. [agentNames] maps the ids of the profile's members to their
-  /// names, for the `for` tags. A tagged item's answer went to its agent when
-  /// the user settled it, as long as the agent was still in the profile, so a
-  /// tag whose agent is gone is left out and Sesori handles it alone.
+  /// first. [relayedTo] maps the id of each item whose answer the bridge sent
+  /// to its agent to that agent's name, for the `for` tags; an item without
+  /// one, such as one whose agent had left, is Sesori's to handle alone.
   SessionNotice answered({
     required List<QuestionPage> pages,
     required List<Todo> todos,
-    required Map<String, String> agentNames,
+    required Map<String, String> relayedTo,
   }) {
     final answeredPages = [
       for (final page in pages)
@@ -45,11 +44,10 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
 
     /// `Kind “Title” (id: …), for “Agent” (agent id: …), already sent to it`.
     String item({required String kind, required String title, required String id, required String? agentId}) {
-      final name = switch (agentId) {
-        final agentId? => agentNames[agentId],
-        null => null,
+      final tag = switch (relayedTo[id]) {
+        final name? => ", for ${_text.plainText(text: name)} (agent id: $agentId), already sent to it",
+        null => "",
       };
-      final tag = name == null ? "" : ", for ${_text.plainText(text: name)} (agent id: $agentId), already sent to it";
       return "$kind ${_text.plainText(text: title)} (id: $id)$tag";
     }
 

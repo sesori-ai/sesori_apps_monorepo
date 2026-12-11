@@ -13,6 +13,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
+import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -222,6 +223,10 @@ void main() {
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: messages,
+      relays: InboxRelayRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: clock,
+      ),
     );
     addTearDown(inbox.dispose);
     dutyStates = DutyStateRepository(
@@ -1834,6 +1839,10 @@ void main() {
         answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
         work: work,
         messages: messages,
+        relays: InboxRelayRepository(
+          dao: SesoriToolRecordDao(database: db),
+          clock: clock,
+        ),
       );
       addTearDown(restarted.dispose);
       await pages.answer(

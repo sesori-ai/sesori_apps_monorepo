@@ -135,9 +135,11 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   bridge side is in [Sesori MCP](sesori-mcp.md).
 - A page or To-do filed for one agent (`for_agent`) that the user answers, rejects, does or can't do also goes to that
   agent as a message from Sesori in its conversation: a page's full answers, or a To-do's title, details, outcome and
-  note, with the filed time and how to act on it. Sesori's notice marks that item "already sent to it". An agent
-  that moved to another profile or retired gets nothing, and the item has no such mark. A bridge action page (move
-  approval) and Sesori's withdrawals send nothing to the agent.
+  note, with the filed time and how to act on it. Once that message is stored, Sesori's notice marks the item "already
+  sent to it". An agent that moved to another profile or retired gets nothing, and the item has no such mark; neither
+  has one whose send a bridge restart cut short. A bridge action page (move approval) and Sesori's withdrawals send
+  nothing to the agent. Work items waiting on a page or To-do the user settled just before a restart unblock when the
+  bridge starts again.
 - In Sesori's chat, the "Your answers went to Sesori" card opens the one page it names from the Answered list; for
   several pages, or one the list no longer holds, it shows the Questions tab. When it names no page, only To-do
   outcomes, it opens its one To-do the way the To-dos tab does (a sheet on the phone, the panel or a sheet on desktop),
