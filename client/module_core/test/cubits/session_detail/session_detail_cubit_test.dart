@@ -423,25 +423,16 @@ void main() {
         return cubit;
       }
 
-      test("resolves against the session directory and returns a reference that needs the preview", () async {
-        when(() => openService.open(reference: any(named: "reference"))).thenAnswer(
-          (_) async => const FileReferenceNeedsPreview(),
-        );
+      test("resolves against the session directory and returns how the file opened", () async {
+        const outcome = FileReferenceOpenedLocally();
+        when(() => openService.open(reference: any(named: "reference"))).thenAnswer((_) async => outcome);
         final cubit = await loadedCubit();
         final directory = cubit.state.hydratedSession?.directory;
 
-        final reference = await cubit.openFileReference(raw: "lib/main.dart:9");
-
-        expect(reference, FileReference(absolutePath: "$directory/lib/main.dart", line: 9));
-      });
-
-      test("returns nothing once the file opened locally", () async {
-        when(() => openService.open(reference: any(named: "reference"))).thenAnswer(
-          (_) async => const FileReferenceOpenedLocally(),
-        );
-        final cubit = await loadedCubit();
-
-        expect(await cubit.openFileReference(raw: "/a/b.txt"), isNull);
+        expect(await cubit.openFileReference(raw: "lib/main.dart:9"), same(outcome));
+        verify(
+          () => openService.open(reference: FileReference(absolutePath: "$directory/lib/main.dart", line: 9)),
+        ).called(1);
       });
 
       test("ignores text that is not a file reference", () async {

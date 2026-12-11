@@ -2095,18 +2095,14 @@ class SessionDetailCubit(
   }
 
   /// Opens the file [raw] names, resolving a relative path against this
-  /// session's directory. Returns the reference when it needs the in-app
-  /// preview, and `null` when [raw] is not a file reference, the session has
-  /// not loaded, or the file opened in this computer's default app.
-  Future<FileReference?> openFileReference({required String raw}) async {
+  /// session's directory. Returns how it opened, or `null` when it can't be
+  /// opened: [raw] is not a file reference or the session has not loaded.
+  Future<FileReferenceOpenOutcome?> openFileReference({required String raw}) async {
     final session = state.hydratedSession;
     if (session == null) return null;
     final reference = parseFileReference(raw: raw, sessionDirectory: session.directory);
     if (reference == null) return null;
-    return switch (await _fileReferenceOpenService.open(reference: reference)) {
-      FileReferenceOpenedLocally() => null,
-      FileReferenceNeedsPreview() => reference,
-    };
+    return await _fileReferenceOpenService.open(reference: reference);
   }
 
   /// The session a handoff marker or card links to, read from the bridge so
