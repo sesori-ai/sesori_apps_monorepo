@@ -357,6 +357,14 @@ void main() {
 
     expect(find.byKey(const Key("sesori-agent-work-open")), findsOneWidget);
     expect(find.text("Fix the sitemap"), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester
+          .getSemantics(find.ancestor(of: find.text("Fix the sitemap"), matching: find.byType(PregoIconTextLine)))
+          .label,
+      "Not done\nFix the sitemap",
+    );
+    semantics.dispose();
     expect(
       find.ancestor(of: find.text("Fix the sitemap"), matching: find.byType(PregoReadableSelectionArea)),
       findsOneWidget,
@@ -414,6 +422,11 @@ void main() {
     expectLine(text: "“Review the draft” (Sesori)", icon: TablerRegular.circle);
     // An answered page is checked.
     expectLine(text: "Question “Pricing tiers”", icon: TablerRegular.circle_check);
+    // A screen reader hears whether each wait ended, not just its name.
+    final semantics = tester.ensureSemantics();
+    expect(tester.getSemantics(line(text: "PR #2015")).label, "Waiting\nPR #2015");
+    expect(tester.getSemantics(line(text: "Question “Pricing tiers”")).label, "Done\nQuestion “Pricing tiers”");
+    semantics.dispose();
     expect(find.descendant(of: card, matching: find.text("Sesori decides")), findsNothing);
     expect(
       find.ancestor(of: find.text("Reason launch"), matching: find.byType(PregoReadableSelectionArea)),

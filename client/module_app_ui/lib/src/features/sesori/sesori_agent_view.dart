@@ -457,6 +457,7 @@ class const _OpenItemCard({required final SesoriWorkItem item}) extends Stateles
               for (final subtask in item.subtasks)
                 PregoIconTextLine(
                   icon: subtask.completedAt == null ? TablerRegular.square_rounded : TablerRegular.square_rounded_check,
+                  iconLabel: subtask.completedAt == null ? loc.sesoriWorkLineNotDone : loc.sesoriWorkLineDone,
                   text: subtask.text,
                 ),
             ],
@@ -495,7 +496,7 @@ class const _BlockedItemCard({
             // Without waits, or after a refused one, the block lasts until
             // Sesori lifts it.
             if (blocked.waitsOnSesori)
-              PregoIconTextLine(icon: TablerRegular.user_circle, text: loc.sesoriWorkSesoriDecides),
+              PregoIconTextLine(icon: TablerRegular.user_circle, iconLabel: null, text: loc.sesoriWorkSesoriDecides),
           ],
         ),
       ),
@@ -514,16 +515,18 @@ class const _BlockedItemCard({
       SesoriWorkLinkUnknown() => loc.sesoriWorkLinkUnknown,
     };
     return switch (link.resolution?.outcome) {
-      null => PregoIconTextLine(icon: TablerRegular.circle, text: label),
+      null => PregoIconTextLine(icon: TablerRegular.circle, iconLabel: loc.sesoriWorkLineWaiting, text: label),
       SesoriWorkLinkOutcome.rejected => PregoIconTextLine(
         icon: TablerRegular.circle_x,
+        iconLabel: null,
         text: loc.sesoriWorkLinkRejected(label),
       ),
       SesoriWorkLinkOutcome.cantDo => PregoIconTextLine(
         icon: TablerRegular.circle_x,
+        iconLabel: null,
         text: loc.sesoriWorkLinkCantDo(label),
       ),
-      _ => PregoIconTextLine(icon: TablerRegular.circle_check, text: label),
+      _ => PregoIconTextLine(icon: TablerRegular.circle_check, iconLabel: loc.sesoriWorkLineDone, text: label),
     };
   }
 }

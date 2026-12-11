@@ -7600,6 +7600,24 @@ abstract class AppLocalizations {
   /// **'Sesori decides'**
   String get sesoriWorkSesoriDecides;
 
+  /// Spoken by a screen reader before a work item's step or wait that has ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sesoriWorkLineDone;
+
+  /// Spoken by a screen reader before a work item's step that is still to do.
+  ///
+  /// In en, this message translates to:
+  /// **'Not done'**
+  String get sesoriWorkLineNotDone;
+
+  /// Spoken by a screen reader before something a blocked work item still waits on.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get sesoriWorkLineWaiting;
+
   /// Cadence of a duty that runs a script and wakes its agent only when the script says so.
   ///
   /// In en, this message translates to:

@@ -4464,6 +4464,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriWorkSesoriDecides => 'Sesori decides';
 
   @override
+  String get sesoriWorkLineDone => 'Done';
+
+  @override
+  String get sesoriWorkLineNotDone => 'Not done';
+
+  @override
+  String get sesoriWorkLineWaiting => 'Waiting';
+
+  @override
   String sesoriDutyChecksEvery(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
