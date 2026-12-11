@@ -44,6 +44,7 @@ const _response = PluginManagementResponse(
       ),
       runtimeState: PluginRuntimeState.dormant,
       workState: PluginManagementWorkState.unknown,
+      installActivity: PluginInstallActivity.idle,
       idleTimeoutMins: 10,
       hasIdleTimeoutOverride: false,
       managementCapabilities: {

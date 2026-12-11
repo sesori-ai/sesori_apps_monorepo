@@ -621,6 +621,7 @@ const _managementPlugin = PluginManagementMetadata(
   ),
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.busy,
+  installActivity: PluginInstallActivity.idle,
   idleTimeoutMins: 30,
   hasIdleTimeoutOverride: false,
   managementCapabilities: {

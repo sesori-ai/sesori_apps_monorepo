@@ -161,6 +161,38 @@ void main() {
     );
   });
 
+  test("a harness the bridge is installing is blocked as installing, not as missing", () {
+    final installing = switch (managementFixture(
+      setup: PluginSetupState.runtimeMissing,
+      runtime: PluginRuntimeState.blocked,
+    )) {
+      PluginManagementLoadResultSupported(:final response) => PluginManagementLoadResult.supported(
+        response: response.copyWith(
+          plugins: [
+            for (final plugin in response.plugins) plugin.copyWith(installActivity: PluginInstallActivity.inProgress),
+          ],
+        ),
+        refreshError: null,
+      ),
+      final other => fail("expected a supported fixture, got $other"),
+    };
+
+    final state = calculator.calculate(
+      pluginId: "harness",
+      managementResult: installing,
+      connectionStatus: connected,
+      previous: null,
+    );
+
+    expect(
+      state,
+      isA<SessionInteractionBlocked>()
+          .having((state) => state.reason, "reason", SessionInteractionBlockedReason.installing)
+          .having((state) => state.displayName, "displayName", "Test harness")
+          .having((state) => state.actionHint, "actionHint", isNull),
+    );
+  });
+
   test("a ready harness's failed start reason replaces the generic console hint", () {
     const generic = "Check the bridge console and restart the bridge to retry this plugin.";
     for (final (setup, failureReason, expected) in [
@@ -209,6 +241,7 @@ PluginManagementLoadResult managementFixture({
         ),
         runtimeState: runtime,
         workState: PluginManagementWorkState.idle,
+        installActivity: PluginInstallActivity.idle,
         idleTimeoutMins: 45,
         hasIdleTimeoutOverride: false,
         managementCapabilities: const {},

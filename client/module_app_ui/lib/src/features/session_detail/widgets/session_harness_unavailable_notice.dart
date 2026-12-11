@@ -26,6 +26,7 @@ class const SessionHarnessUnavailableNotice({
       SessionInteractionBlockedReason.authenticationRequired => loc.sessionDetailHarnessAuthenticationReason(
         harnessName,
       ),
+      SessionInteractionBlockedReason.installing => loc.sessionDetailHarnessInstallingReason(harnessName),
       SessionInteractionBlockedReason.runtimeMissing => loc.sessionDetailHarnessRuntimeMissingReason(harnessName),
       SessionInteractionBlockedReason.stopping => loc.sessionDetailHarnessStoppingReason(harnessName),
       SessionInteractionBlockedReason.notInspected => loc.sessionDetailHarnessNotInspectedReason(harnessName),
@@ -51,6 +52,7 @@ class const SessionHarnessUnavailableNotice({
     final canCheckSetup = switch (blocked?.reason) {
       SessionInteractionBlockedReason.authenticationRequired || SessionInteractionBlockedReason.unavailable => true,
       SessionInteractionBlockedReason.disabled ||
+      SessionInteractionBlockedReason.installing ||
       SessionInteractionBlockedReason.runtimeMissing ||
       SessionInteractionBlockedReason.stopping ||
       SessionInteractionBlockedReason.notInspected ||

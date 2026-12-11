@@ -2519,6 +2519,128 @@ void main() {
       expect(reportedEvents, isEmpty);
     });
 
+    test("an install the bridge reports running shows in progress until a snapshot reports it idle", () async {
+      final missing = _conflict([]).current
+          .copyWith(setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing));
+      final installing = missing.copyWith(installActivity: PluginInstallActivity.inProgress);
+      final ready = missing.copyWith(setup: missing.setup.copyWith(state: PluginSetupState.ready));
+      final repository = _FakePluginRepository()
+        ..queueLoad(_supported(_response(token: "one").copyWith(plugins: [installing])))
+        ..queueLoad(_supported(_response(token: "two").copyWith(plugins: [installing])))
+        ..queueLoad(_supported(_response(token: "three").copyWith(plugins: [ready])));
+      final connection = _FakeConnectionService(initialStatus: _connected);
+      final service = _pluginManagementService(
+        pluginRepository: repository,
+        connectionService: connection,
+        productAnalyticsService: analytics,
+      );
+      addTearDown(() async {
+        await service.onDispose();
+        await connection.dispose();
+      });
+      await _waitFor(() => service.snapshots.hasValue);
+      await _pump();
+      // A startup upgrade that began before this app connected: no progress
+      // event arrived, only the management row says so.
+      expect(
+        service.installStates.value["one"],
+        const PluginInstallState.inProgress(
+          progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
+        ),
+      );
+
+      connection.emitInstallProgress(pluginId: "one", phase: PluginInstallPhase.extracting);
+      await _pump();
+      await service.refresh();
+      await _pump();
+      expect(
+        service.installStates.value["one"],
+        const PluginInstallState.inProgress(
+          progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+        ),
+        reason: "the row never replaces progress this connection saw",
+      );
+
+      // The terminal event was missed; the idle row still ends the install.
+      await service.refresh();
+      await _pump();
+      expect(service.installStates.value, isEmpty);
+      expect(reportedEvents, isEmpty);
+    });
+
+    test("an install this app started ends on an idle row when its terminal event is missed", () async {
+      final missing = _conflict([]).current
+          .copyWith(setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing));
+      final installing = missing.copyWith(installActivity: PluginInstallActivity.inProgress);
+      final ready = missing.copyWith(setup: missing.setup.copyWith(state: PluginSetupState.ready));
+      final mutation = Completer<PluginManagementMutationResult>();
+      final repository = _FakePluginRepository()
+        ..queueLoad(_supported(_response(token: "one").copyWith(plugins: [missing])))
+        ..queueMutation(mutation.future)
+        ..queueLoad(_supported(_response(token: "two").copyWith(plugins: [missing])))
+        ..queueLoad(_supported(_response(token: "three").copyWith(plugins: [installing])))
+        ..queueLoad(_supported(_response(token: "four").copyWith(plugins: [ready])));
+      final connection = _FakeConnectionService(initialStatus: _connected);
+      final service = _pluginManagementService(
+        pluginRepository: repository,
+        connectionService: connection,
+        productAnalyticsService: analytics,
+      );
+      addTearDown(() async {
+        await service.onDispose();
+        await connection.dispose();
+      });
+      await _waitFor(() => service.snapshots.hasValue);
+
+      final command = service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
+      await _pump();
+      // An idle row read before the bridge admitted the install keeps the tap's busy row.
+      await service.refresh();
+      await _pump();
+      expect(service.installStates.value["one"], isA<PluginInstallInProgress>());
+      mutation.complete(_success(_response(token: "accepted").copyWith(plugins: [installing])));
+      await command;
+      await _pump();
+      expect(service.installStates.value["one"], isA<PluginInstallInProgress>());
+
+      // The terminal event never arrives; the idle row ends the install.
+      await service.refresh();
+      await _pump();
+      expect(service.installStates.value, isEmpty);
+    });
+
+    test("rows from an older bridge without install activity leave a tracked install alone", () async {
+      final missing = _conflict([]).current.copyWith(
+        setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing),
+        installActivity: null,
+      );
+      final repository = _FakePluginRepository()
+        ..queueLoad(_supported(_response(token: "one").copyWith(plugins: [missing])))
+        ..queueLoad(_supported(_response(token: "two").copyWith(plugins: [missing])));
+      final connection = _FakeConnectionService(initialStatus: _connected);
+      final service = _pluginManagementService(
+        pluginRepository: repository,
+        connectionService: connection,
+        productAnalyticsService: analytics,
+      );
+      addTearDown(() async {
+        await service.onDispose();
+        await connection.dispose();
+      });
+      await _waitFor(() => service.snapshots.hasValue);
+      await _pump();
+      connection.emitInstallProgress(pluginId: "one", phase: PluginInstallPhase.extracting);
+      await _pump();
+      await service.refresh();
+      await _pump();
+      expect(
+        service.installStates.value["one"],
+        const PluginInstallState.inProgress(
+          progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+        ),
+      );
+    });
+
     test("failed installs replay, survive missing snapshots, recover, and reset on disconnect", () async {
       final missing = _conflict([]).current
           .copyWith(setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing));
@@ -2943,6 +3065,7 @@ PluginLifecycleConflict _conflict(List<PluginLifecycleConflictReason> reasons) {
       ),
       runtimeState: PluginRuntimeState.dormant,
       workState: PluginManagementWorkState.idle,
+      installActivity: PluginInstallActivity.idle,
       idleTimeoutMins: 10,
       hasIdleTimeoutOverride: false,
       managementCapabilities: {

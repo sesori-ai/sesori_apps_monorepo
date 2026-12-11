@@ -215,18 +215,6 @@ extension PluginManagementReadyActions on PluginManagementReady {
   bool harnessActivityBlocked({required String pluginId}) =>
       installs[pluginId] is PluginInstallInProgress || authenticationPluginId == pluginId;
 
-  /// The harness' install as this connection saw it, or, when it saw no
-  /// progress, the bridge's own report of a running install: one the bridge
-  /// began at startup, or one this app connected after.
-  PluginInstallState? installFor({required PluginManagementMetadata plugin}) =>
-      installs[plugin.setup.id] ??
-      switch (plugin.installActivity) {
-        PluginInstallActivity.inProgress => const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
-        ),
-        PluginInstallActivity.idle || PluginInstallActivity.unknown => null,
-      };
-
   String? get authenticationPluginId => switch (authentication) {
     PluginAuthenticationPresentationStarting(:final pluginId) ||
     PluginAuthenticationPresentationChallenge(:final pluginId) ||

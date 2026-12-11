@@ -33,6 +33,7 @@ const _managed = PluginManagementMetadata(
   ),
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.idle,
+  installActivity: PluginInstallActivity.idle,
   idleTimeoutMins: 20,
   hasIdleTimeoutOverride: true,
   managementCapabilities: {
@@ -55,6 +56,7 @@ const _externalOpenCode = PluginManagementMetadata(
   ),
   runtimeState: PluginRuntimeState.active,
   workState: PluginManagementWorkState.idle,
+  installActivity: PluginInstallActivity.idle,
   idleTimeoutMins: 0,
   hasIdleTimeoutOverride: false,
   managementCapabilities: {PluginManagementCapability.setupRefresh},
@@ -73,6 +75,7 @@ const _authenticationRequired = PluginManagementMetadata(
   ),
   runtimeState: PluginRuntimeState.blocked,
   workState: PluginManagementWorkState.idle,
+  installActivity: PluginInstallActivity.idle,
   authenticationState: PluginAuthenticationState.idle,
   idleTimeoutMins: 0,
   hasIdleTimeoutOverride: false,
@@ -1284,42 +1287,6 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text("Installing…"), findsOneWidget);
-  });
-
-  testWidgets("an install the bridge reports running shows as installing without an Install action", (tester) async {
-    _useTallSurface(tester);
-    // A startup upgrade the bridge began before this app connected: no progress
-    // event reached this connection, only the management row says so.
-    snapshots.add(
-      PluginManagementLoadResult.supported(
-        response: _response.copyWith(
-          plugins: [
-            _managed.copyWith(
-              setup: _managed.setup.copyWith(state: PluginSetupState.runtimeMissing, actionHint: null),
-              runtimeState: PluginRuntimeState.blocked,
-              managementCapabilities: {..._managed.managementCapabilities, PluginManagementCapability.install},
-              installActivity: PluginInstallActivity.inProgress,
-            ),
-          ],
-        ),
-        refreshError: null,
-      ),
-    );
-
-    await tester.pumpWidget(_app());
-    await tester.pump();
-    await tester.pump();
-    expect(find.byKey(const Key("harness_management_install_future-harness")), findsNothing);
-    expect(find.text("Installing"), findsOneWidget);
-
-    // The progress indicator animates continuously, so never settle here.
-    final row = find.byKey(const Key("harnesses_card_future-harness"));
-    await tester.tap(find.descendant(of: row, matching: find.byType(Text)).first);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(HarnessSettingsDetailView), findsOneWidget);
-    expect(find.text("Installing…"), findsOneWidget);
-    expect(find.byKey(const Key("harness_management_install_future-harness")), findsNothing);
   });
 
   testWidgets("direct detail keeps invalid-runtime guidance visible before install", (tester) async {

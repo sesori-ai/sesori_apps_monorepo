@@ -2397,6 +2397,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("a harness that is installing says so and still opens settings", (tester) async {
+    when(() => cubit.state).thenReturn(
+      _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
+        interaction: const SessionInteractionState.blocked(
+          reason: SessionInteractionBlockedReason.installing,
+          displayName: "GitHub Copilot",
+          actionHint: null,
+          refreshError: null,
+        ),
+      ),
+    );
+    var settingsOpened = 0;
+    await tester.pumpWidget(_buildApp(cubit: cubit, onOpenHarnessSettings: () => settingsOpened++));
+    await tester.pumpAndSettle();
+    expect(find.byType(PromptInput), findsNothing);
+    expect(find.text("GitHub Copilot is installing…"), findsOneWidget);
+    expect(find.text("Check setup"), findsNothing);
+    await tester.tap(find.byKey(const Key("session_harness_settings")));
+    expect(settingsOpened, 1);
+  });
+
   testWidgets("Check setup shows that it is checking until the harness answers", (tester) async {
     final answer = Completer<void>();
     when(cubit.checkHarnessSetup).thenAnswer((_) => answer.future);

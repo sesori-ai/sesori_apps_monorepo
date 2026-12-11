@@ -318,9 +318,7 @@ class PluginLifecycleService({
           // does not start the harness. An explicit Install carries the user's
           // intent to enable and start it, so it takes over the completion.
           if (active case final _ActiveRuntimeProvisionCommand runtimeProvision) {
-            runtimeProvision
-              ..installCompletion = InstallCompletion.enableAndStart
-              ..announced = true;
+            runtimeProvision.installCompletion = InstallCompletion.enableAndStart;
             _publishManagementIfChanged();
             return Future<PluginManagementResponse>.value(_managementSnapshotAfterMutation);
           }
@@ -377,9 +375,7 @@ class PluginLifecycleService({
     final command = _ActiveRuntimeProvisionCommand(
       request: request,
       installCompletion: completion,
-      // A background update of a harness that already works stays silent: the
-      // harness keeps reading as ready while its replacement downloads.
-      announced: completion == InstallCompletion.enableAndStart || _setupOf(pluginId: pluginId) is! PluginSetupReady,
+      startedOnWorkingRuntime: _hasWorkingRuntime(setup: _setupOf(pluginId: pluginId)),
     );
     _activePluginCommands[pluginId] = command;
     _publishManagementIfChanged();
@@ -785,8 +781,7 @@ class PluginLifecycleService({
           // Authentication is a separate setup step, not an installation
           // failure. Keep the login-required card blocked without telling the
           // client to reinstall a runtime that was successfully provisioned.
-          final setup = _setupById[pluginId];
-          final installed = setup is PluginSetupReady || setup is PluginSetupAuthenticationRequired;
+          final installed = _hasWorkingRuntime(setup: _setupOf(pluginId: pluginId));
           _emitInstallProgress(
             command: command,
             pluginId: pluginId,
@@ -1328,6 +1323,10 @@ class PluginLifecycleService({
     };
   }
 
+  /// The runtime is installed and runs; signing in is a separate setup step.
+  static bool _hasWorkingRuntime({required PluginSetupStatus setup}) =>
+      setup is PluginSetupReady || setup is PluginSetupAuthenticationRequired;
+
   PluginSetupStatus _setupOf({required String pluginId}) {
     return _setupById[pluginId] ?? (throw StateError('Plugin "$pluginId" is not registered.'));
   }
@@ -1818,11 +1817,16 @@ final class _ActiveRuntimeProvisionCommand({
   /// startup upgrade can still promote it to enable-and-start behavior.
   required var InstallCompletion installCompletion,
 
+  /// Whether the harness already had a working runtime when the install was
+  /// admitted.
+  required final bool startedOnWorkingRuntime,
+}) extends _ActivePluginCommand {
   /// Whether clients see this install, through progress events and the
-  /// management row. Only a startup upgrade of a ready harness starts silent;
+  /// management row. A background update of a harness that already works stays
+  /// silent, so it keeps reading as installed while its replacement downloads;
   /// an explicit Install that joins it announces it from then on.
-  required var bool announced,
-}) extends _ActivePluginCommand;
+  bool get announced => installCompletion == InstallCompletion.enableAndStart || !startedOnWorkingRuntime;
+}
 
 class _ActivePluginAuthentication({required final PluginRuntimeAuthenticationOperation operation}) {
   final Completer<PluginAuthenticationChallengeResponse> challenge = Completer<PluginAuthenticationChallengeResponse>();

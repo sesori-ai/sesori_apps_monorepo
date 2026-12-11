@@ -4,6 +4,7 @@ import "package:sesori_auth/sesori_auth.dart";
 enum SessionInteractionBlockedReason() {
   disabled,
   authenticationRequired,
+  installing,
   runtimeMissing,
   unavailable,
   stopping,

@@ -1255,14 +1255,36 @@ class PluginManagementService({
         _reconcileAuthenticationAfterRefresh(response: response);
         final installs = Map<String, PluginInstallState>.from(_installStates.value);
         for (final plugin in response.plugins) {
+          final pluginId = plugin.setup.id;
           final runtimeInstalled =
               plugin.setup.state == PluginSetupState.ready ||
               plugin.setup.state == PluginSetupState.authenticationRequired;
-          if (runtimeInstalled && installs[plugin.setup.id] is PluginInstallFailed) {
-            installs.remove(plugin.setup.id);
+          if (runtimeInstalled && installs[pluginId] is PluginInstallFailed) {
+            installs.remove(pluginId);
+          }
+          // The bridge's row covers an install whose progress events this
+          // connection never saw, such as a startup upgrade that began before
+          // it connected, and ends one whose terminal event it missed.
+          switch (plugin.installActivity) {
+            case PluginInstallActivity.inProgress when installs[pluginId] is! PluginInstallInProgress:
+              installs[pluginId] = const PluginInstallState.inProgress(
+                progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
+              );
+            // While this app's own request is in flight, the bridge may not have
+            // admitted it yet, so the tap's busy row stays.
+            case PluginInstallActivity.idle
+                when installs[pluginId] is PluginInstallInProgress && !_installRequestsInFlight.contains(pluginId):
+              installs.remove(pluginId);
+              _selfStartedInstalls.remove(pluginId);
+            // An older bridge (null) doesn't report installs, so its rows leave install state alone.
+            case PluginInstallActivity.inProgress ||
+                PluginInstallActivity.idle ||
+                PluginInstallActivity.unknown ||
+                null:
+              break;
           }
         }
-        if (installs.length != _installStates.value.length) {
+        if (!const MapEquality<String, PluginInstallState>().equals(installs, _installStates.value)) {
           _publishInstallStates(installs);
         }
       case PluginManagementLoadResultUnsupported():
