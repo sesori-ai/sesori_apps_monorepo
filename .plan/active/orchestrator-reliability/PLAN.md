@@ -184,8 +184,9 @@ Later phases (rough what and why only):
   - In `orchestrator.dart`, `WorkListRepository` and `WorkListService` move before `CheckInService`, `CheckInTimerListener`
     and `SesoriMessageService`.
 - **A PR link needs a live watch.** `block_work_item` refuses a PR that no session of the profile watches ("watch it with
-  watch_pr first"). It also refuses one whose watch already saw it merged or closed, and returns that outcome, as it
-  does for a settled page. It does not start a watch itself, because watch reports would wake a blocked agent on every CI
+  watch_pr first"). It also refuses one whose watch already saw it approved at the current head, merged or closed,
+  and returns that outcome, as it does for a settled page (approval is emitted only once per head, so a wait
+  registered after it would otherwise hang). It does not start a watch itself, because watch reports would wake a blocked agent on every CI
   change.
 - **Model limits are derived, not stored.** The loop skips an agent while its session's continuation outcome is
   `resetKnown` (until `resetAt`), `paused` (until `recheckAt`) or `resetUnknown`. That is the time-condition block,
@@ -347,11 +348,12 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   PullRequestTarget target})`, returns none, open, approved, merged or closed from the stored watches. `WorkListService` depends on
   `PullRequestWatchService` for it.
 - `block_work_item` accepts `{kind: pull_request, repo, number}`. It refuses the link when the profile has no watch on
-  the PR, and returns the outcome when the watch has already ended.
+  the PR, and returns the outcome when `watchStateIn` says approved, merged or closed.
 - **Tests:**
   - the stream emits on approved (once per head), merged and closed;
   - a listener event resolves the link;
-  - refusal without a watch, and the outcome returned for an ended watch.
+  - refusal without a watch, and the outcome returned for an ended watch and for a live watch whose head is already
+    approved.
 
 ### 5. ⚙️ Blocked items in the app
 
