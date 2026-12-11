@@ -16,6 +16,7 @@ import "sesori_agent_parts.dart";
 import "sesori_collapsible_markdown.dart";
 import "sesori_pull_requests_view.dart";
 import "sesori_status_view.dart";
+import "sesori_work_sections.dart";
 
 /// An agent's page, read-only: what it and Sesori said to each other, its
 /// work and the pull requests it watches, and its skills. The user talks to
@@ -250,15 +251,12 @@ class const _WorkTab({required final AgentDetailLoaded loaded, required final Ex
 }
 
 class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
-  bool _showsDone = false;
-
   /// The pull requests' sections as this tab last showed them, so a watch
   /// changing never moves a row under the user's finger.
   List<SesoriPullRequestSection>? _shownPullRequests;
 
-  /// The ids of the open and blocked cards as this tab last showed them, so
-  /// an item that blocks or unblocks keeps its place until the user lets go.
-  ({List<String> open, List<String> blocked})? _shownWork;
+  /// The open and blocked cards as this tab last showed them.
+  SesoriShownWork? _shownWork;
 
   @override
   void regroup() {
@@ -269,20 +267,22 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final prego = context.prego;
-    final AgentDetailLoaded(:doneItems, :recurring, :pullRequests) = widget.loaded;
+    final AgentDetailLoaded(:openItems, :blockedItems, :doneItems, :recurring, :pullRequests) = widget.loaded;
     // Arranged even when nothing shows, so pull requests that come back
     // join their groups afresh rather than where they last were.
     final sections = sesoriPullRequestSections(pullRequests: pullRequests, shown: _shownPullRequests);
     _shownPullRequests = sections;
-    final (:openItems, :blockedItems) = _arrangeWork();
+    final (:open, :blocked, :shown) = sesoriArrangeWork(
+      openItems: openItems,
+      blockedItems: blockedItems,
+      shown: _shownWork,
+    );
+    _shownWork = shown;
     noteMisgrouped(
       misgrouped:
-          sesoriPullRequestsMisgrouped(sections: sections) ||
-          openItems.any((item) => item.state is! SesoriWorkItemOpen) ||
-          blockedItems.any((item) => item.state is! SesoriWorkItemBlocked),
+          sesoriPullRequestsMisgrouped(sections: sections) || sesoriWorkMisgrouped(open: open, blocked: blocked),
     );
-    if (openItems.isEmpty && blockedItems.isEmpty && doneItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty) {
+    if (open.isEmpty && blocked.isEmpty && doneItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty) {
       return _EmptyNote(text: loc.sesoriWorkEmpty);
     }
     final openPullRequests = [
@@ -293,27 +293,14 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
       for (final (:group, rows: grouped) in sections)
         if (group == SesoriPullRequestGroup.merged) ...grouped,
     ];
-    final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (openItems.isNotEmpty) ...[
-          SessionListHeading(heading: loc.sesoriWorkOpen(openItems.length), isFirst: true, action: null, accent: null),
-          for (final item in openItems) _WorkCard(item: item),
-        ],
-        if (blockedItems.isNotEmpty) ...[
-          SessionListHeading(
-            heading: loc.sesoriWorkBlocked(blockedItems.length),
-            isFirst: openItems.isEmpty,
-            action: null,
-            accent: null,
-          ),
-          for (final item in blockedItems) _WorkCard(item: item),
-        ],
+        SesoriActiveWorkSections(open: open, blocked: blocked),
         if (recurring.isNotEmpty) ...[
           SessionListHeading(
             heading: loc.sesoriWorkRecurring,
-            isFirst: openItems.isEmpty && blockedItems.isEmpty,
+            isFirst: open.isEmpty && blocked.isEmpty,
             action: null,
             accent: null,
           ),
@@ -344,7 +331,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
         if (openPullRequests.isNotEmpty) ...[
           SessionListHeading(
             heading: loc.sesoriPullRequests,
-            isFirst: openItems.isEmpty && blockedItems.isEmpty && recurring.isEmpty,
+            isFirst: open.isEmpty && blocked.isEmpty && recurring.isEmpty,
             action: null,
             accent: null,
           ),
@@ -357,177 +344,17 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
         if (mergedPullRequests.isNotEmpty)
           SesoriMergedPullRequests(
             merged: mergedPullRequests,
-            isFirst: openItems.isEmpty && blockedItems.isEmpty && recurring.isEmpty && openPullRequests.isEmpty,
+            isFirst: open.isEmpty && blocked.isEmpty && recurring.isEmpty && openPullRequests.isEmpty,
             showsOwner: false,
             openExternalLink: widget.openExternalLink,
           ),
-        if (doneItems.isNotEmpty) ...[
-          SessionListHeading(
-            heading: loc.sesoriWorkDone(doneItems.length),
-            isFirst: openItems.isEmpty && blockedItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty,
-            action: (
-              label: _showsDone ? loc.sesoriWorkHideDone : loc.sesoriWorkShowDone,
-              onTap: () => setState(() => _showsDone = !_showsDone),
-            ),
-            accent: null,
+        if (doneItems.isNotEmpty)
+          SesoriDoneWorkSection(
+            doneItems: doneItems,
+            isFirst: open.isEmpty && blocked.isEmpty && recurring.isEmpty && pullRequests.isEmpty,
           ),
-          PregoAnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            alignment: Alignment.topCenter,
-            child: _showsDone
-                ? PregoGroupedRows(
-                    children: [
-                      for (final item in doneItems)
-                        PregoGroupedRow(
-                          key: Key("sesori-agent-done-${item.id}"),
-                          icon: TablerRegular.circle_check,
-                          title: Text(item.name),
-                          subtitle: Text(
-                            [
-                              if (item.state case SesoriWorkItemCompleted(:final note?)) note,
-                              if (item.state case SesoriWorkItemCompleted(:final completedAt))
-                                context.formatTimestamp(completedAt),
-                            ].join(" · "),
-                            style: secondary,
-                          ),
-                        ),
-                    ],
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-        ],
       ],
     );
-  }
-
-  /// Splits the open and blocked items into the sections last shown, adding
-  /// new ones by their state, and remembers the result.
-  ({List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems}) _arrangeWork() {
-    final AgentDetailLoaded(:openItems, :blockedItems) = widget.loaded;
-    final byId = {
-      for (final item in [...openItems, ...blockedItems]) item.id: item,
-    };
-    final shown = _shownWork ?? (open: const <String>[], blocked: const <String>[]);
-    final known = {...shown.open, ...shown.blocked};
-    List<SesoriWorkItem> section({required List<String> shownIds, required List<SesoriWorkItem> current}) => [
-      for (final id in shownIds) ?byId[id],
-      for (final item in current)
-        if (!known.contains(item.id)) item,
-    ];
-    final open = section(shownIds: shown.open, current: openItems);
-    final blocked = section(shownIds: shown.blocked, current: blockedItems);
-    _shownWork = (open: [for (final item in open) item.id], blocked: [for (final item in blocked) item.id]);
-    return (openItems: open, blockedItems: blocked);
-  }
-}
-
-/// A work item's card for its state, with the list's spacing below it.
-class const _WorkCard({required final SesoriWorkItem item}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
-    child: switch (item.state) {
-      final SesoriWorkItemBlocked blocked => _BlockedItemCard(id: item.id, name: item.name, blocked: blocked),
-      SesoriWorkItemOpen() || SesoriWorkItemCompleted() => _OpenItemCard(item: item),
-    },
-  );
-}
-
-/// An open work item with its steps.
-class const _OpenItemCard({required final SesoriWorkItem item}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final loc = context.loc;
-    final summary = item.summary;
-    final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
-    final done = item.subtasks.where((subtask) => subtask.completedAt != null).length;
-    return PregoContentCard(
-      key: Key("sesori-agent-work-${item.id}"),
-      // A work item's name, summary and steps can be selected and copied.
-      child: PregoReadableSelectionArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(item.name, style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary)),
-            if (summary != null) Text(summary, style: secondary),
-            if (item.subtasks.isNotEmpty) ...[
-              Text(loc.sesoriWorkSubtasksDone(done, item.subtasks.length), style: secondary),
-              const SizedBox(height: PregoSpacing.sm),
-              for (final subtask in item.subtasks)
-                PregoIconTextLine(
-                  icon: subtask.completedAt == null ? TablerRegular.square_rounded : TablerRegular.square_rounded_check,
-                  iconLabel: subtask.completedAt == null ? loc.sesoriWorkLineNotDone : loc.sesoriWorkLineDone,
-                  text: subtask.text,
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A blocked work item: why it waits, and one line per thing it waits on,
-/// checked once that ended.
-class const _BlockedItemCard({
-  required final String id,
-  required final String name,
-  required final SesoriWorkItemBlocked blocked,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final loc = context.loc;
-    final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
-    return PregoContentCard(
-      key: Key("sesori-agent-blocked-$id"),
-      // Like an open item, its name, reason and waits can be copied.
-      child: PregoReadableSelectionArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(name, style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary)),
-            Text(blocked.reason, style: secondary),
-            const SizedBox(height: PregoSpacing.sm),
-            Text(loc.sesoriWorkWaitingOn, style: secondary),
-            if (blocked.until case SesoriWorkUnblockLinks(:final links))
-              for (final link in links) _linkLine(context: context, link: link),
-            // Without waits, or after a refused one, the block lasts until
-            // Sesori lifts it.
-            if (blocked.waitsOnSesori)
-              PregoIconTextLine(icon: TablerRegular.user_circle, iconLabel: null, text: loc.sesoriWorkSesoriDecides),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static Widget _linkLine({required BuildContext context, required SesoriWorkLink link}) {
-    final loc = context.loc;
-    final label = switch (link) {
-      SesoriWorkLinkPullRequest(:final number) => loc.sesoriWorkLinkPullRequest("$number"),
-      SesoriWorkLinkWorkItem(:final itemName, agentName: final agent?) => loc.sesoriWorkLinkItem(itemName, agent),
-      SesoriWorkLinkWorkItem(:final itemName, agentName: null) => loc.sesoriWorkLinkItemUnowned(itemName),
-      SesoriWorkLinkTodo(:final title) => loc.sesoriWorkLinkTodo(title),
-      SesoriWorkLinkQuestionPage(:final title) => loc.sesoriWorkLinkQuestion(title),
-      SesoriWorkLinkTime(:final at) => loc.sesoriWorkLinkTime(sesoriWhenText(context: context, ms: at)),
-      SesoriWorkLinkUnknown() => loc.sesoriWorkLinkUnknown,
-    };
-    return switch (link.resolution?.outcome) {
-      null => PregoIconTextLine(icon: TablerRegular.circle, iconLabel: loc.sesoriWorkLineWaiting, text: label),
-      SesoriWorkLinkOutcome.rejected => PregoIconTextLine(
-        icon: TablerRegular.circle_x,
-        iconLabel: null,
-        text: loc.sesoriWorkLinkRejected(label),
-      ),
-      SesoriWorkLinkOutcome.cantDo => PregoIconTextLine(
-        icon: TablerRegular.circle_x,
-        iconLabel: null,
-        text: loc.sesoriWorkLinkCantDo(label),
-      ),
-      _ => PregoIconTextLine(icon: TablerRegular.circle_check, iconLabel: loc.sesoriWorkLineDone, text: label),
-    };
   }
 }
 

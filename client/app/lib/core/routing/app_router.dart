@@ -42,6 +42,7 @@ const _settingsComputersRouteSegment = "computers";
 const _settingsCheckInsRouteSegment = "check-ins";
 const _settingsSkillsRouteSegment = "skills";
 const _sesoriAgentsRouteSegment = "agents";
+const _sesoriWorkRouteSegment = "work";
 const _sesoriCalendarRouteSegment = "calendar";
 const _sesoriNewProfileRouteSegment = "new-profile";
 
@@ -115,6 +116,7 @@ extension on AppRoute {
       ),
       AppRouteSesoriAgents() => const SesoriAgentsScreen(),
       AppRouteSesoriAgent(:final agentId, :final name) => SesoriAgentScreen(agentId: agentId, name: name),
+      AppRouteSesoriWork() => const SesoriWorkScreen(),
       AppRouteSesoriCalendar() => const SesoriCalendarScreen(),
       AppRouteSesoriNewProfile() => const SesoriNewProfileScreen(),
       AppRouteSettings() => const SettingsScreen(),
@@ -383,6 +385,10 @@ List<RouteBase> _buildSignedInRoutes() {
               builder: (context, state) => AppRouteDef.sesoriAgent._buildScreen(context: context, state: state),
             ),
           ],
+        ),
+        GoRoute(
+          path: _sesoriWorkRouteSegment,
+          builder: (context, state) => AppRouteDef.sesoriWork._buildScreen(context: context, state: state),
         ),
         GoRoute(
           path: _sesoriCalendarRouteSegment,

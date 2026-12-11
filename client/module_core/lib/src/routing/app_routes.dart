@@ -43,6 +43,7 @@ enum AppRouteDef(final String path) {
   sesori("/sesori"),
   sesoriAgents("/sesori/agents"),
   sesoriAgent("/sesori/agents/:$agentIdPathParam"),
+  sesoriWork("/sesori/work"),
   sesoriCalendar("/sesori/calendar"),
   sesoriNewProfile("/sesori/new-profile"),
   settings("/settings"),
@@ -87,6 +88,7 @@ sealed class const AppRoute() {
   const factory sesori() = AppRouteSesori;
   const factory sesoriAgents() = AppRouteSesoriAgents;
   const factory sesoriAgent({required String agentId, required String? name}) = AppRouteSesoriAgent;
+  const factory sesoriWork() = AppRouteSesoriWork;
   const factory sesoriCalendar() = AppRouteSesoriCalendar;
   const factory sesoriNewProfile() = AppRouteSesoriNewProfile;
   const factory settings() = AppRouteSettings;
@@ -124,6 +126,7 @@ sealed class const AppRoute() {
       AppRouteDef.sesori => const AppRoute.sesori(),
       AppRouteDef.sesoriAgents => const AppRoute.sesoriAgents(),
       AppRouteDef.sesoriAgent => AppRouteSesoriAgent.fromParams(pathParams: pathParams, queryParams: queryParams),
+      AppRouteDef.sesoriWork => const AppRoute.sesoriWork(),
       AppRouteDef.sesoriCalendar => const AppRoute.sesoriCalendar(),
       AppRouteDef.sesoriNewProfile => const AppRoute.sesoriNewProfile(),
       AppRouteDef.settings => const AppRoute.settings(),
@@ -196,6 +199,15 @@ class const AppRouteSesoriAgent({required final String agentId, required final S
   @override
   String buildPath() =>
       _appendQuery(path: "/sesori/agents/${Uri.encodeComponent(agentId)}", queryParameters: {_nameQueryParam: ?name});
+}
+
+/// Sesori's own work list, read-only; apart from the user's To-dos.
+class const AppRouteSesoriWork() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.sesoriWork;
+
+  @override
+  String buildPath() => def.path;
 }
 
 class const AppRouteSesoriCalendar() extends AppRoute {

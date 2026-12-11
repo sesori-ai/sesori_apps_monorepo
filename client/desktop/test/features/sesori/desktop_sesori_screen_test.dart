@@ -55,7 +55,7 @@ void main() {
     openCount: 0,
     agentCount: 0,
     skillCount: 0,
-    orchestrator: SesoriOrchestratorSummary(projectId: "project-1", sessionId: "orchestrator"),
+    orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "project-1", sessionId: "orchestrator"),
   );
 
   setUpAll(() => registerFallbackValue(const DesktopSidePanelLayout()));
@@ -154,6 +154,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final calendar = _MockCalendarCubit();
     whenListen(calendar, const Stream<CalendarState>.empty(), initialState: const CalendarState.loadFailed());
+    final sesoriWork = _MockSesoriWorkCubit();
+    whenListen(
+      sesoriWork,
+      const Stream<SesoriWorkState>.empty(),
+      initialState: const SesoriWorkState.loaded(openItems: [_sesoriItem], blockedItems: [], doneItems: []),
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: asOnDesktop
@@ -259,6 +265,7 @@ void main() {
                     panelContent: DesktopSesoriPanelContent(
                       createAgentCubit: ({required agentId}) => agent,
                       createCalendarCubit: () => calendar,
+                      createSesoriWorkCubit: () => sesoriWork,
                     ),
                   ),
                 ),
@@ -447,7 +454,11 @@ void main() {
       openCount: 3,
       agentCount: 0,
       skillCount: 0,
-      orchestrator: SesoriOrchestratorSummary(projectId: "project-2", sessionId: "side-orchestrator"),
+      orchestrator: SesoriOrchestratorSummary(
+        agentId: "sesori",
+        projectId: "project-2",
+        sessionId: "side-orchestrator",
+      ),
     );
     List<(DesktopCommandSection, String)> listed() => [
       for (final command in pageCommands.current) (command.section, command.label),
@@ -555,7 +566,11 @@ void main() {
           openCount: 0,
           agentCount: 0,
           skillCount: 0,
-          orchestrator: SesoriOrchestratorSummary(projectId: "project-2", sessionId: "side-orchestrator"),
+          orchestrator: SesoriOrchestratorSummary(
+            agentId: "sesori",
+            projectId: "project-2",
+            sessionId: "side-orchestrator",
+          ),
         ),
         counts: null,
       ),
@@ -584,6 +599,18 @@ void main() {
     await tester.pump();
     verify(() => agent.askSesori(text: "About SEO: ")).called(1);
     expect(FocusScope.of(tester.element(chat)).hasFocus, isTrue);
+  });
+
+  testWidgets("Sesori's work list opens read-only in the Agents tab, beside the chat", (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-agents-sesori-work")));
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: panel, matching: find.byType(SesoriWorkView)), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text("Plan the launch")), findsOneWidget);
+    expect(chatWidth(tester), 800);
   });
 
   testWidgets("the Pull requests tab shows once the profile has pull requests, and opens them", (tester) async {
@@ -1027,6 +1054,19 @@ class _MockAgentsCubit() extends MockCubit<AgentsState> implements AgentsCubit;
 class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements AgentDetailCubit;
 
 class _MockCalendarCubit() extends MockCubit<CalendarState> implements CalendarCubit;
+
+class _MockSesoriWorkCubit() extends MockCubit<SesoriWorkState> implements SesoriWorkCubit;
+
+const _sesoriItem = SesoriWorkItem(
+  id: "launch",
+  name: "Plan the launch",
+  summary: null,
+  details: null,
+  subtasks: [],
+  createdAt: 0,
+  updatedAt: 0,
+  state: SesoriWorkItemState.open(),
+);
 
 class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;
 

@@ -104,6 +104,7 @@ void main() {
       AppRouteDef.sesori,
       AppRouteDef.sesoriAgents,
       AppRouteDef.sesoriAgent,
+      AppRouteDef.sesoriWork,
       AppRouteDef.sesoriCalendar,
       AppRouteDef.sesoriNewProfile,
       AppRouteDef.settings,

@@ -10,12 +10,13 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/external_link.dart";
 
-/// Makes the cubits of the panel's Calendar tab and agent pages. The Agents
-/// tab reads the [AgentsCubit] above it, which the page shares with the
-/// command palette.
+/// Makes the cubits of the panel's Calendar tab, agent pages and Sesori's
+/// work list. The Agents tab reads the [AgentsCubit] above it, which the page
+/// shares with the command palette.
 class const DesktopSesoriPanelContent({
   required final AgentDetailCubit Function({required String agentId}) createAgentCubit,
   required final CalendarCubit Function() createCalendarCubit,
+  required final SesoriWorkCubit Function() createSesoriWorkCubit,
 });
 
 /// The panel beside Sesori's chat: Questions, To-dos, Calendar, Agents and,
@@ -176,6 +177,9 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
                 onOpenAgent: ({required agent}) =>
                     _agentsNavigator.currentState?.push(_agentRoute(agentId: agent.id, name: agent.name)),
                 onOpenSesori: widget.onOpenSesori,
+                onOpenSesoriWork: () => _agentsNavigator.currentState?.push(
+                  MaterialPageRoute<void>(builder: (_) => SesoriWorkView(createCubit: content.createSesoriWorkCubit)),
+                ),
               ),
             ),
             ?agent,

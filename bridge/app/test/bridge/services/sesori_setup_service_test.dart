@@ -169,6 +169,8 @@ void main() {
       final stored = await db.sessionDao.getSession(sessionId: "orchestrator");
       expect(profile.orchestrator?.sessionId, "orchestrator");
       expect(profile.orchestrator?.projectId, stored?.projectId);
+      // The app reads Sesori's own work list under its roster id.
+      expect(profile.orchestrator?.agentId, orchestrator?.id);
     });
 
     test(

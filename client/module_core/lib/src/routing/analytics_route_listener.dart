@@ -128,6 +128,7 @@ class AnalyticsRouteListener {
     AppRouteDef.sesori ||
     AppRouteDef.sesoriAgents ||
     AppRouteDef.sesoriAgent ||
+    AppRouteDef.sesoriWork ||
     AppRouteDef.sesoriCalendar ||
     AppRouteDef.sesoriNewProfile => AnalyticsScreen.sessions,
     AppRouteDef.sessionDetail => AnalyticsScreen.sessionDetail,

@@ -272,6 +272,7 @@ void main() {
           AppRouteDef.sesori.path,
           AppRouteDef.sesoriAgents.path,
           AppRouteDef.sesoriAgent.path,
+          AppRouteDef.sesoriWork.path,
           AppRouteDef.sesoriCalendar.path,
           AppRouteDef.sesoriNewProfile.path,
           AppRouteDef.settingsHarnesses.path,
