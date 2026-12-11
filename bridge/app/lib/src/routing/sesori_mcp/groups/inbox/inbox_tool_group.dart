@@ -305,7 +305,7 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
         "That page changed while your questions were added, so none were. Check it with list_question_pages and "
             "add them again.",
       InboxRefusal.noQuestions =>
-        "A question page needs at least one question. File the page again with its questions in sections; "
+        "A question page needs at least one question. Give its questions in sections with the page; "
             "add_to_question_page only adds to a page that already asks something.",
       InboxRefusal.titleTooLong => "title is longer than ${InboxService.maxTodoTitleLength} characters.",
       InboxRefusal.detailsTooLong => "details is longer than ${InboxService.maxTodoDetailsLength} characters.",

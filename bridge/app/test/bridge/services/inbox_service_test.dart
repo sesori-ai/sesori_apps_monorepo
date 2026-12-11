@@ -355,6 +355,34 @@ void main() {
     );
   });
 
+  test("an update that would leave a page with no questions is refused and keeps them", () async {
+    final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+
+    await expectLater(
+      service.updatePage(
+        caller: _orchestrator,
+        pageId: pageId,
+        draft: PageDraft(
+          title: "Launch",
+          intro: null,
+          sections: [_section(questions: const [])],
+        ),
+      ),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.noQuestions)),
+    );
+    final page = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
+    expect(
+      [
+        for (final section in page.page.sections)
+          for (final question in section.questions) question.id,
+      ],
+      ["q1"],
+    );
+  });
+
   test("a submit that loses a race to an update or a settle says which", () async {
     final changedId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
     pages.race = () async {

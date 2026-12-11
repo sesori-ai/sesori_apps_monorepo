@@ -41,7 +41,7 @@ enum InboxRefusal() {
   /// The page changed while the added questions were checked against it.
   pageChanged,
 
-  /// A new page was filed without a single question.
+  /// A page was filed, or replaced, without a single question.
   noQuestions,
   titleTooLong,
   detailsTooLong,
@@ -156,9 +156,7 @@ class InboxService({
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     await _requireAgent(orchestrator: orchestrator, agentId: forAgentId);
-    if (draft.sections.every((section) => section.questions.isEmpty)) {
-      throw const InboxRefusedException(reason: InboxRefusal.noQuestions);
-    }
+    _requireQuestions(draft: draft);
     final PageComposed composed;
     switch (await _pageDrafts.compose(sessionId: orchestrator.sessionId, draft: draft)) {
       case final PageDraftProblem problem:
@@ -264,6 +262,7 @@ class InboxService({
     required PageDraft draft,
   }) async {
     final page = await _ownPendingPage(caller: caller, pageId: pageId);
+    _requireQuestions(draft: draft);
     final PageComposed composed;
     switch (await _pageDrafts.compose(sessionId: page.page.sessionId, draft: draft)) {
       case final PageDraftProblem problem:
@@ -725,6 +724,13 @@ class InboxService({
       throw const InboxRefusedException(reason: InboxRefusal.orchestratorOnly);
     }
     return member;
+  }
+
+  /// Refuses a page draft that asks nothing.
+  static void _requireQuestions({required PageDraft draft}) {
+    if (draft.sections.every((section) => section.questions.isEmpty)) {
+      throw const InboxRefusedException(reason: InboxRefusal.noQuestions);
+    }
   }
 
   Future<void> _requireAgent({required SesoriAgent orchestrator, required String? agentId}) async {
