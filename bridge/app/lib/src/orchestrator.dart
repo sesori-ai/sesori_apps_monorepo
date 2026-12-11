@@ -997,10 +997,20 @@ class Orchestrator({
       notices: sessionNoticeService,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     );
+    final questionPageRepository = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: _database),
+      clock: clock,
+    );
+    final todoRepository = TodoRepository(
+      dao: SesoriTodoDao(database: _database),
+      clock: clock,
+    );
     final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final workListService = WorkListService(
       agents: _sesoriAgents,
       work: workListRepository,
+      pages: questionPageRepository,
+      todos: todoRepository,
       notices: sessionNoticeService,
       clock: clock,
     );
@@ -1087,14 +1097,6 @@ class Orchestrator({
       calculator: scheduledTaskOccurrenceCalculator,
       clock: clock,
     );
-    final questionPageRepository = QuestionPageRepository(
-      dao: SesoriQuestionPageDao(database: _database),
-      clock: clock,
-    );
-    final todoRepository = TodoRepository(
-      dao: SesoriTodoDao(database: _database),
-      clock: clock,
-    );
     final learningRepository = LearningRepository(
       files: const FilesystemApi(),
       directoryOf: sesoriProfileLearningDirectory,
@@ -1179,6 +1181,8 @@ class Orchestrator({
       validator: const PageSubmissionValidator(),
       notices: sessionNoticeService,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+      work: workListService,
+      messages: sesoriMessageService,
     );
     final inboxPushListener = InboxPushListener(
       source: inboxService.urgentItems.map(

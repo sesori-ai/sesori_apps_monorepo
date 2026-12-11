@@ -7,10 +7,14 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
 import "../repositories/mappers/work_item_mapper.dart";
+import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
+import "../repositories/models/todo.dart";
 import "../repositories/models/work_item.dart";
+import "../repositories/question_page_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "../repositories/todo_repository.dart";
 import "../repositories/work_list_repository.dart";
 import "session_notice_service.dart";
 import "work_link_text_builder.dart";
@@ -58,6 +62,24 @@ enum WorkListRefusal() {
 
   /// A link names a time that already passed.
   timeNotInFuture,
+
+  /// A link names a To-do the profile does not have.
+  unknownLinkedTodo,
+
+  /// A link names a question page the profile does not have.
+  unknownLinkedPage,
+
+  /// An agent's item links a To-do or page not filed for that agent.
+  linkNotForAgent,
+
+  /// A link names a To-do or page that already settled, so the wait would
+  /// never end; each says how it settled.
+  linkedTodoDone,
+  linkedTodoCantDo,
+  linkedTodoWithdrawn,
+  linkedPageAnswered,
+  linkedPageRejected,
+  linkedPageWithdrawn,
 }
 
 /// A link a block asks for, before it is checked and titled.
@@ -68,7 +90,14 @@ sealed class const WorkLinkRequest();
 final class const WorkLinkRequestWorkItem({required final String? agentId, required final String itemId})
     extends WorkLinkRequest;
 
+final class const WorkLinkRequestTodo({required final String todoId}) extends WorkLinkRequest;
+
+final class const WorkLinkRequestQuestionPage({required final String pageId}) extends WorkLinkRequest;
+
 final class const WorkLinkRequestTime({required final DateTime at}) extends WorkLinkRequest;
+
+/// An item on [owner]'s list that waits on something.
+typedef WorkWaiter = ({SesoriAgent owner, WorkItem item});
 
 class const WorkListRefusedException({required final WorkListRefusal reason}) implements Exception {
   @override
@@ -87,13 +116,15 @@ class const WorkListRefusedException({required final WorkListRefusal reason}) im
 /// then hears every change made while it was paused in one notice, with the
 /// items its duties added meanwhile.
 ///
-/// An item can be blocked until links resolve: other work items and times
-/// here, and the events that resolve them come through [resolveLinks] and
-/// [resolveDueTimes]. When a wait ends, or a link ends in a refusal, the
+/// An item can be blocked until links resolve: work items, To-dos, question
+/// pages and times. The events that resolve them come through [resolveLinks]
+/// and [resolveDueTimes]. When a wait ends, or a link ends in a refusal, the
 /// item's owner is told, the orchestrator included.
 class WorkListService({
   required final SesoriAgentRepository _agents,
   required final WorkListRepository _work,
+  required final QuestionPageRepository _pages,
+  required final TodoRepository _todos,
   required final SessionNoticeService _notices,
   required final Clock _clock,
 }) {
@@ -461,6 +492,18 @@ class WorkListService({
     );
   }
 
+  /// The items, on any member's list, still waiting on [target], with their
+  /// owners.
+  Future<List<WorkWaiter>> waitersOf({required WorkLinkTarget target}) async {
+    final waiters = <WorkWaiter>[];
+    for (final blocked in await _work.blockedItems()) {
+      if (!_links(item: blocked.item).any((link) => link.resolution == null && link.target == target)) continue;
+      final owner = await _agents.agentForSession(sessionId: blocked.sessionId);
+      if (owner != null) waiters.add((owner: owner, item: blocked.item));
+    }
+    return waiters;
+  }
+
   /// Adds an open subtask at the end of the item's subtasks.
   Future<({SesoriAgent owner, WorkItem item, WorkSubtask subtask})> addSubtask({
     required SesoriToolCaller caller,
@@ -713,6 +756,42 @@ class WorkListService({
         }
         if (linked.isCompleted) throw const WorkListRefusedException(reason: WorkListRefusal.linkedItemCompleted);
         return WorkLinkWorkItem(agentId: member.id, itemId: linked.id, itemName: linked.name, resolution: null);
+      case WorkLinkRequestTodo(:final todoId):
+        final todo = await _todos.find(id: todoId);
+        if (todo == null || todo.profileId != owner.profileId) {
+          throw const WorkListRefusedException(reason: WorkListRefusal.unknownLinkedTodo);
+        }
+        _requireFiledFor(owner: owner, forAgentId: todo.forAgentId);
+        final settled = switch (todo.state) {
+          TodoOpen() => null,
+          TodoDone() => WorkListRefusal.linkedTodoDone,
+          TodoCantDo() => WorkListRefusal.linkedTodoCantDo,
+          TodoWithdrawn() => WorkListRefusal.linkedTodoWithdrawn,
+        };
+        if (settled != null) throw WorkListRefusedException(reason: settled);
+        return WorkLinkTodo(todoId: todo.id, title: todo.title, resolution: null);
+      case WorkLinkRequestQuestionPage(:final pageId):
+        final page = await _pages.find(id: pageId);
+        if (page == null || page.profileId != owner.profileId) {
+          throw const WorkListRefusedException(reason: WorkListRefusal.unknownLinkedPage);
+        }
+        _requireFiledFor(owner: owner, forAgentId: page.forAgentId);
+        final settled = switch (page.state) {
+          QuestionPagePending() => null,
+          QuestionPageAnswered() => WorkListRefusal.linkedPageAnswered,
+          QuestionPageRejected() => WorkListRefusal.linkedPageRejected,
+          QuestionPageWithdrawn() => WorkListRefusal.linkedPageWithdrawn,
+        };
+        if (settled != null) throw WorkListRefusedException(reason: settled);
+        return WorkLinkQuestionPage(pageId: page.page.id, title: page.page.title, resolution: null);
+    }
+  }
+
+  /// An agent's item may wait only on a To-do or page filed for that agent,
+  /// whose answer reaches it directly; Sesori's items may wait on any.
+  static void _requireFiledFor({required SesoriAgent owner, required String? forAgentId}) {
+    if (owner.role == SesoriAgentRole.agent && forAgentId != owner.id) {
+      throw const WorkListRefusedException(reason: WorkListRefusal.linkNotForAgent);
     }
   }
 

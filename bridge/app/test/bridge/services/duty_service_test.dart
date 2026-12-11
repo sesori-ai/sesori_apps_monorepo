@@ -5,6 +5,8 @@ import "dart:io";
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
@@ -14,8 +16,10 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
@@ -136,7 +140,20 @@ void main() {
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
     commands = RecordingScheduledCommands();
-    workList = WorkListService(agents: agents, work: work, notices: notices, clock: testClock);
+    workList = WorkListService(
+      agents: agents,
+      work: work,
+      pages: QuestionPageRepository(
+        dao: SesoriQuestionPageDao(database: db),
+        clock: testClock,
+      ),
+      todos: TodoRepository(
+        dao: SesoriTodoDao(database: db),
+        clock: testClock,
+      ),
+      notices: notices,
+      clock: testClock,
+    );
     final learningRoot = Directory.systemTemp.createTempSync("duty_service_test_");
     addTearDown(() => learningRoot.deleteSync(recursive: true));
     learning = LearningService(

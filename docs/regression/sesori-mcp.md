@@ -51,7 +51,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_work` | Orchestrator or agent: the open items on its own work list, or (orchestrator) on an agent's by `agent_id`, with ids, summaries and subtask progress; `include_completed` adds the completed ones. |
 | `get_work_item` | One work item in full: its block (reason, since when, and each wait with its outcome so far) or completion and note, summary, details and subtasks with ids. |
 | `add_work_item`, `update_work_item`, `complete_work_item`, `delete_work_item` | Add an item (`name`, optional `summary`, `details` and `subtasks`), change its name, summary or details, complete it with an optional `note`, or remove it. |
-| `block_work_item`, `unblock_work_item` | Block an open or blocked item with a `reason` (up to 500 characters) and optional `waiting_on` links (`work_item` with `item_id` and optional `agent_id`, or `time` with an ISO 8601 `at`); with none, Sesori decides. Re-blocking replaces the block. `unblock_work_item` lifts a block by hand with an optional `note`. |
+| `block_work_item`, `unblock_work_item` | Block an open or blocked item with a `reason` (up to 500 characters) and optional `waiting_on` links (`work_item` with `item_id` and optional `agent_id`, `todo` with `todo_id`, `question_page` with `page_id`, or `time` with an ISO 8601 `at`); with none, Sesori decides. Re-blocking replaces the block. `unblock_work_item` lifts a block by hand with an optional `note`. |
 | `add_subtask`, `update_subtask`, `complete_subtask`, `delete_subtask` | Add a subtask at the end of an item, reword one, complete one, or remove one. |
 | `file_question_page` | Orchestrator: files a page in its profile's Questions inbox: the `send_page` page plus `priority` (`urgent`, `high`, `normal` by default, `whenever`) and an optional `for_agent` tag. Never blocks the orchestrator. |
 | `list_question_pages` | Orchestrator: its profile's waiting pages, oldest first, with priority, question count and whether the user opened each. `status` `settled` lists only the answered, rejected and withdrawn pages, most recently settled first, up to 20 (the result says when it cut more), each with how it ended and its answers: chosen options, text answers and notes; `all` lists the waiting pages followed by those. `query` keeps only pages whose title, question titles, chosen option labels, text answers, notes or withdraw reason contain it, ignoring case (not the status words, dates or ids the result adds). Empty `status` and `query` read as absent. |
@@ -303,10 +303,14 @@ active Hermes profile has no MCP servers of its own, because a session given one
   or subtask keeps its first completion. Edits made at once to one item, by the agent and Sesori or by parallel tool
   calls, keep each other's; an edit and the change stored for its notice are saved together.
 - An item is open, blocked or completed. A block has a reason and either waits on Sesori or on links that must all
-  resolve: another member's or the same list's item (resolves when it is completed or deleted) or a time (resolved by
-  the 30-second check-in timer pass once it passed). A completed item cannot be blocked; a link to an unknown or
-  already completed item, an unparsable time or one in the past is refused; `pull_request`, `todo` and
-  `question_page` links are not taken yet. Completing a blocked item drops its block. When every link resolved the
+  resolve: another member's or the same list's item (resolves when it is completed or deleted, in the same
+  transaction, also after either side moved profile), a To-do (done or can't do), a question page (answered or
+  rejected) or a time (resolved by the 30-second check-in timer pass once it passed). A completed item cannot be
+  blocked; a link to an unknown or already completed item, an unparsable time or one in the past is refused, and so
+  is an already settled To-do or page, with how it settled. An agent's item may link only a To-do or page filed for
+  that agent; Sesori's items may link any in the profile. A withdrawal or a refine request resolves nothing, and the
+  `dismiss_question_page` / `withdraw_todo` result names the items still waiting. `pull_request` links are not taken
+  yet. Completing a blocked item drops its block; a merge carries a blocked item over with its block. When every link resolved the
   item opens and its owner, the orchestrator included, is told with each link's outcome ("Your work list changed:"
   for the orchestrator); a link resolved as `rejected` or `cantDo` keeps the block on Sesori and still tells the
   owner. A repeated event changes nothing. `list_work` shows a `blocked:` line, and the app sees a blocked item as
@@ -754,7 +758,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 - An agent changes another member's work list, an orchestrator reaches another profile's list, a change Sesori makes
   to an agent's list is never told or is told while the agent is paused, or an agent is told about its own change.
 - A blocked item opens before every link resolved, stays blocked after they all resolved, opens after a refusal, or
-  its owner is not told when a wait ends; a block on an already completed item or past time is taken.
+  its owner is not told when a wait ends; a block on an already completed item, a settled To-do or page, or a past
+  time is taken; an agent's item links a page or To-do not filed for it; a withdrawal unblocks an item.
 - A duty fires twice for one due time, adds no item or more than one, sends a notice to a paused owner or none to a
   running one, stops firing after its owner is deleted, or holds up a 1.x scheduled task due on the same pass.
 - An agent creates, deletes or reassigns a duty, or changes one it does not own; `GET /calendar` lists another
