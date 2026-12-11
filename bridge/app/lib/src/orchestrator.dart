@@ -410,8 +410,10 @@ class Orchestrator({
     final pluginComposition = _pluginLifecycleService.compositionView;
     const aggregateSourceDeadline = Duration(seconds: 5);
     const unseenCalculator = SessionUnseenCalculator();
+    final scratchRoot = sesoriScratchDirectory();
     final projectCatalogIdentityCalculator = ProjectCatalogIdentityCalculator(
-      scratchRoot: sesoriScratchDirectory(),
+      scratchRoot: scratchRoot,
+      scratchRootRealPath: _realPathOf(path: scratchRoot),
       pathContext: p.context,
     );
     final gitCliApi = GitCliApi(
@@ -3947,4 +3949,20 @@ final class const _HandshakeReplySendException({
 }) implements Exception {
   @override
   String toString() => "send $reply for connId $connID: $cause";
+}
+
+/// [path] with its symbolic links resolved. A folder not created yet resolves
+/// through its nearest existing parent, so the scratch root gets its real path
+/// before its first use creates it.
+String _realPathOf({required String path}) {
+  const filesystem = FilesystemApi();
+  var existing = path;
+  final missingSegments = <String>[];
+  while (!filesystem.directoryExists(path: existing)) {
+    final parent = p.dirname(existing);
+    if (parent == existing) return path;
+    missingSegments.add(p.basename(existing));
+    existing = parent;
+  }
+  return p.joinAll([filesystem.resolveDirectoryPath(path: existing), ...missingSegments.reversed]);
 }

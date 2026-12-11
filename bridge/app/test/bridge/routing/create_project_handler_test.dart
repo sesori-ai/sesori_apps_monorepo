@@ -79,6 +79,7 @@ void main() {
           projectRepository: projectRepository,
           projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
             scratchRoot: "/scratch",
+            scratchRootRealPath: "/scratch",
             pathContext: p.context,
           ),
         ),

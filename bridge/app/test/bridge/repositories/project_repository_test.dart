@@ -173,6 +173,7 @@ void main() {
         gitCliApi: FakeGitCliApi(),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
       );
@@ -279,16 +280,21 @@ void main() {
       await projectsDao.snapshotTaken.future;
       final catalogImport = db.transaction(() async {
         final storedProjects = await db.projectsDao.getAllProjects();
-        final existing = ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context).calculate(
-          projectsById: {
-            for (final project in storedProjects) project.projectId: project,
-          },
-          projectsByNormalizedPath: {
-            for (final project in storedProjects) project.path: project,
-          },
-          preferredProjectId: importedProjectId,
-          observedPath: directory,
-        );
+        final existing =
+            ProjectCatalogIdentityCalculator(
+              scratchRoot: "/scratch",
+              scratchRootRealPath: "/scratch",
+              pathContext: p.context,
+            ).calculate(
+              projectsById: {
+                for (final project in storedProjects) project.projectId: project,
+              },
+              projectsByNormalizedPath: {
+                for (final project in storedProjects) project.path: project,
+              },
+              preferredProjectId: importedProjectId,
+              observedPath: directory,
+            );
         if (existing == null) {
           await db.projectsDao.recordOpenedProject(
             projectId: importedProjectId,
@@ -326,6 +332,7 @@ void main() {
         sessionDao: db.sessionDao,
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         aggregateSourceDeadline: const Duration(seconds: 5),
@@ -362,6 +369,7 @@ void main() {
         sessionDao: db.sessionDao,
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         aggregateSourceDeadline: const Duration(seconds: 5),

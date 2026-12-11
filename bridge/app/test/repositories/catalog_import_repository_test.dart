@@ -202,6 +202,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -713,6 +714,7 @@ void main() {
           scheduledTaskDao: ScheduledTaskDao(database: database),
           projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
             scratchRoot: "/scratch",
+            scratchRootRealPath: "/scratch",
             pathContext: p.context,
           ),
           filesystemApi: _DeniedFilesystemApi(deniedPath: link),
@@ -769,6 +771,7 @@ void main() {
           scheduledTaskDao: ScheduledTaskDao(database: database),
           projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
             scratchRoot: "/scratch",
+            scratchRootRealPath: "/scratch",
             pathContext: p.context,
           ),
           filesystemApi: filesystemApi,
@@ -809,7 +812,11 @@ void main() {
           catalogHydrationsDao: database.catalogHydrationsDao,
           sessionOptionsCacheDao: SessionOptionsCacheDao(database: database),
           scheduledTaskDao: ScheduledTaskDao(database: database),
-          projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(scratchRoot: link, pathContext: p.context),
+          projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
+            scratchRoot: link,
+            scratchRootRealPath: link,
+            pathContext: p.context,
+          ),
           filesystemApi: const FilesystemApi(),
         );
 
@@ -1224,6 +1231,7 @@ void main() {
             scheduledTaskDao: ScheduledTaskDao(database: database),
             projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
               scratchRoot: "/scratch",
+              scratchRootRealPath: "/scratch",
               pathContext: p.context,
             ),
             filesystemApi: const FilesystemApi(),
@@ -1609,6 +1617,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -1677,6 +1686,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -1928,6 +1938,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -2376,6 +2387,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -2419,6 +2431,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -2487,6 +2500,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -2541,6 +2555,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -2594,6 +2609,7 @@ void main() {
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -2777,7 +2793,7 @@ class _RecordingSessionDao({
 
 class _TrackingProjectCatalogIdentityCalculator({required final String firstProjectId, required final String firstPath})
     extends ProjectCatalogIdentityCalculator {
-  this : super(scratchRoot: "/scratch", pathContext: p.context);
+  this : super(scratchRoot: "/scratch", scratchRootRealPath: "/scratch", pathContext: p.context);
 
   Map<String, ProjectDto>? _firstProjectsById;
   Map<String, ProjectDto>? _firstProjectsByNormalizedPath;

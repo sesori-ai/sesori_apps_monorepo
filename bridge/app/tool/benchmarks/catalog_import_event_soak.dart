@@ -163,6 +163,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
         scheduledTaskDao: ScheduledTaskDao(database: database),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         filesystemApi: const FilesystemApi(),
@@ -174,6 +175,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
         unseenCalculator: const SessionUnseenCalculator(),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
         aggregateSourceDeadline: const Duration(seconds: 5),
@@ -190,6 +192,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
         ),
         projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
           scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
           pathContext: p.context,
         ),
       );

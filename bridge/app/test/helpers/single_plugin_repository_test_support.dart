@@ -60,7 +60,11 @@ ProjectRepository singlePluginProjectRepository({
     unseenCalculator: unseenCalculator,
     filesystemApi: filesystemApi,
     gitCliApi: gitCliApi,
-    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
+    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
+      scratchRoot: "/scratch",
+      scratchRootRealPath: "/scratch",
+      pathContext: p.context,
+    ),
   );
 }
 
@@ -73,7 +77,11 @@ ProjectActivityRepository singlePluginProjectActivityRepository({
     runtime: createTestPluginRuntime(plugins: [plugin]),
     projectsDao: projectsDao,
     sessionDao: sessionDao,
-    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
+    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
+      scratchRoot: "/scratch",
+      scratchRootRealPath: "/scratch",
+      pathContext: p.context,
+    ),
     aggregateSourceDeadline: const Duration(seconds: 5),
   );
 }
@@ -116,7 +124,11 @@ SessionRepository singlePluginSessionRepository({
     sessionDao: sessionDao,
     projectsDao: projectsDao,
     unseenCalculator: unseenCalculator,
-    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
+    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
+      scratchRoot: "/scratch",
+      scratchRootRealPath: "/scratch",
+      pathContext: p.context,
+    ),
     aggregateSourceDeadline: const Duration(seconds: 5),
   );
 }
@@ -150,7 +162,11 @@ CatalogImportRepository singlePluginCatalogImportRepository({
     catalogHydrationsDao: catalogHydrationsDao,
     sessionOptionsCacheDao: SessionOptionsCacheDao(database: catalogHydrationsDao.attachedDatabase),
     scheduledTaskDao: ScheduledTaskDao(database: catalogHydrationsDao.attachedDatabase),
-    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
+    projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
+      scratchRoot: "/scratch",
+      scratchRootRealPath: "/scratch",
+      pathContext: p.context,
+    ),
     filesystemApi: filesystemApi,
   );
 }
@@ -165,6 +181,7 @@ ScratchRepository testScratchRepository({required AppDatabase db, required Strin
     sessionDao: db.sessionDao,
     projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
       scratchRoot: scratchRoot,
+      scratchRootRealPath: scratchRoot,
       pathContext: p.context,
     ),
   );

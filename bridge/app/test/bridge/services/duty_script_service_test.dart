@@ -122,7 +122,11 @@ void main() {
     dutyService = DutyService(
       agents: agents,
       sessions: _Sessions(directoryOf: (sessionId) => p.join(root.path, "work", sessionId)),
-      projectIdentity: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
+      projectIdentity: ProjectCatalogIdentityCalculator(
+        scratchRoot: "/scratch",
+        scratchRootRealPath: "/scratch",
+        pathContext: p.context,
+      ),
       duties: duties,
       workList: WorkListService(agents: agents, work: work, notices: notices, clock: testClock),
       notices: notices,

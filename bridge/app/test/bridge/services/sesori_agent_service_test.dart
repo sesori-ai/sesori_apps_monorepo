@@ -219,7 +219,11 @@ void main() {
       sessionCreation: creation,
       sessions: sessions,
       options: FakeSessionOptionsService()..dynamicOutcome = _offering,
-      projectIdentity: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.posix),
+      projectIdentity: ProjectCatalogIdentityCalculator(
+        scratchRoot: "/scratch",
+        scratchRootRealPath: "/scratch",
+        pathContext: p.posix,
+      ),
       projects: projects,
       notices: notices,
       messages: messages,
