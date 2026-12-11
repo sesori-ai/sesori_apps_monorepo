@@ -5,3 +5,5 @@
 export "src/muse_binary.dart";
 export "src/muse_identity.dart";
 export "src/muse_plugin_impl.dart";
+export "src/runtime/muse_plugin_descriptor.dart";
+export "src/runtime/muse_runtime_manifest.dart";
