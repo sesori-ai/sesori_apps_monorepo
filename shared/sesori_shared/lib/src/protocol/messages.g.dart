@@ -58,6 +58,7 @@ RelaySseSubscribe _$RelaySseSubscribeFromJson(Map json) => RelaySseSubscribe(
         json['attachmentDelivery'],
       ) ??
       MessageAttachmentDelivery.inline,
+  acceptsDeflatedEvents: json['acceptsDeflatedEvents'] as bool? ?? false,
   $type: json['type'] as String?,
 );
 
@@ -66,6 +67,7 @@ Map<String, dynamic> _$RelaySseSubscribeToJson(RelaySseSubscribe instance) =>
       'path': instance.path,
       'attachmentDelivery':
           _$MessageAttachmentDeliveryEnumMap[instance.attachmentDelivery]!,
+      'acceptsDeflatedEvents': instance.acceptsDeflatedEvents,
       'type': instance.$type,
     };
 

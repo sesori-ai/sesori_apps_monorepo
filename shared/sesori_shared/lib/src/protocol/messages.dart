@@ -40,6 +40,8 @@ sealed class RelayMessage with _$RelayMessage {
     required String path,
     // COMPATIBILITY 2026-08-10 (v1.8.0): Apps predating stored transcript images omit attachmentDelivery and require inline payloads. Remove @Default after the minimum supported app sends this field.
     @Default(MessageAttachmentDelivery.inline) MessageAttachmentDelivery attachmentDelivery,
+    // COMPATIBILITY 2026-12-11 (v2.0.0): Released apps omit this field and read only plain events, so absence means plain. Make it required once every supported app sends it.
+    @Default(false) bool acceptsDeflatedEvents,
   }) = RelaySseSubscribe;
 
   @FreezedUnionValue("sse_unsubscribe")

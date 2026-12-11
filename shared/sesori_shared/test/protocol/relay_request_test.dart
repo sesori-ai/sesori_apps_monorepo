@@ -31,4 +31,24 @@ void main() {
       expect(RelayMessage.fromJson(json), message);
     });
   });
+
+  group("RelayMessage.sseSubscribe", () {
+    test("decodes a released app's subscribe without the deflate key as plain", () {
+      final message = RelayMessage.fromJson({"type": "sse_subscribe", "path": "/events"});
+
+      expect(
+        message,
+        isA<RelaySseSubscribe>().having((s) => s.acceptsDeflatedEvents, "acceptsDeflatedEvents", isFalse),
+      );
+    });
+
+    test("round-trips the deflate ask", () {
+      const message = RelayMessage.sseSubscribe(path: "/events", acceptsDeflatedEvents: true);
+
+      final json = message.toJson();
+
+      expect(json["acceptsDeflatedEvents"], isTrue);
+      expect(RelayMessage.fromJson(json), message);
+    });
+  });
 }

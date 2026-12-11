@@ -409,7 +409,7 @@ void main() {
     );
   });
 
-  test("SSE subscription requests stored attachment references", () async {
+  test("SSE subscription asks for stored attachment references and deflated events", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
     final roomKeyStorage = _MockRoomKeyStorage();
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
@@ -440,15 +440,31 @@ void main() {
     );
     await connectFuture.timeout(const Duration(seconds: 1));
 
-    client.subscribeSse("/event");
+    final events = StreamIterator<RelaySseEvent>(client.subscribeSse("/event"));
+    addTearDown(events.cancel);
     expect(await outgoing.moveNext().timeout(const Duration(seconds: 1)), isTrue);
     final payload = await unframe(_currentFrame(outgoing: outgoing), encryptor: encryptor);
     final message = RelayMessage.fromJson(jsonDecode(utf8.decode(payload)) as Map<String, dynamic>);
 
     expect(
       message,
-      const RelayMessage.sseSubscribe(path: "/event", attachmentDelivery: MessageAttachmentDelivery.storedReference),
+      const RelayMessage.sseSubscribe(
+        path: "/event",
+        attachmentDelivery: MessageAttachmentDelivery.storedReference,
+        acceptsDeflatedEvents: true,
+      ),
     );
+
+    const event = RelaySseEvent(data: '{"payload":{"type":"server.heartbeat","properties":{}}}');
+    final eventJson = utf8.encode(jsonEncode(event.toJson()));
+    socket.serverSink.add(
+      await frame([
+        RelayProtocol.deflatedPlaintextMarker,
+        ...ZLibEncoder(raw: true).convert(eventJson),
+      ], encryptor: encryptor),
+    );
+    expect(await events.moveNext().timeout(const Duration(seconds: 1)), isTrue);
+    expect(events.current, event);
 
     final uncaughtErrors = <Object>[];
     await runZonedGuarded(

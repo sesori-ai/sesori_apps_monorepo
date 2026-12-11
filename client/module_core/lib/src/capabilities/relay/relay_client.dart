@@ -482,6 +482,7 @@ class RelayClient._({
         message: RelayMessage.sseSubscribe(
           path: path,
           attachmentDelivery: MessageAttachmentDelivery.storedReference,
+          acceptsDeflatedEvents: true,
         ),
         context: "subscribing to $path",
       ),
@@ -889,9 +890,10 @@ RelayMessage _decodeRelayPlaintext({required List<int> plaintext}) =>
 Future<RelayMessage> _decodeRelayPlaintextInBackground({required List<int> plaintext}) =>
     Isolate.run(() => _decodeRelayPlaintext(plaintext: plaintext));
 
-/// A response to a request that set `acceptsDeflatedResponse` may start
-/// with [RelayProtocol.deflatedPlaintextMarker], followed by a raw deflate
-/// stream of the JSON. Any other plaintext is the JSON itself.
+/// A response to a request that set `acceptsDeflatedResponse`, or an event of
+/// a subscription that set `acceptsDeflatedEvents`, may start with
+/// [RelayProtocol.deflatedPlaintextMarker], followed by a raw deflate stream
+/// of the JSON. Any other plaintext is the JSON itself.
 List<int> _inflateIfDeflated({required List<int> plaintext}) {
   if (_isDeflated(plaintext: plaintext)) {
     return ZLibDecoder(raw: true).convert(plaintext.sublist(1));

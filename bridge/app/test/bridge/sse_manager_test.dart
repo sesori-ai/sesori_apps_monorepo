@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:convert";
+import "dart:io";
 import "dart:typed_data";
 
 import "package:clock/clock.dart";
@@ -115,6 +116,37 @@ void main() {
       });
       expect((firstMsg as RelaySseEvent).data, equals(expectedData));
       expect((secondMsg as RelaySseEvent).data, equals(expectedData));
+    });
+
+    test("deflates events only for a subscriber that asked, and counts the bytes sent", () async {
+      final roomKey = makeRoomKey();
+      final client = _RecordingRelayClient();
+      final bytesSent = <int>[];
+      final manager = SSEManager(
+        replayWindow: SSEManager.defaultReplayWindow,
+        onBytesSent: bytesSent.add,
+        failureReporter: FakeFailureReporter(),
+        encryptor: _encryptor(roomKey),
+      );
+      addTearDown(manager.stop);
+
+      manager.subscribeForTest(1, client);
+      manager.subscribeForTest(2, client, deflateEvents: true);
+      manager.enqueueUniform(_event("repo-a"));
+      await _waitForSendCount(client, 2);
+
+      final decryptor = RelayCryptoService().createSessionEncryptor(SecretKey(roomKey));
+      final plaintextByConn = <int, List<int>>{
+        for (final (index, connID) in client.sentConnIDs.indexed)
+          connID: await unframe(client.sentPayloads[index], encryptor: decryptor),
+      };
+      final plain = plaintextByConn[1] ?? fail("no event sent to the plain subscriber");
+      final deflated = plaintextByConn[2] ?? fail("no event sent to the deflating subscriber");
+
+      expect(plain.first, RelayProtocol.jsonStartByte);
+      expect(deflated.first, RelayProtocol.deflatedPlaintextMarker);
+      expect(ZLibDecoder(raw: true).convert(deflated.sublist(1)), equals(plain));
+      expect(bytesSent, unorderedEquals([plain.length, deflated.length]));
     });
 
     test("non-last unsubscribe creates orphan queue", () {
@@ -635,6 +667,7 @@ extension on SSEManager {
     int connID,
     RelayClient client, {
     MessageAttachmentDelivery attachmentDelivery = MessageAttachmentDelivery.inline,
+    bool deflateEvents = false,
   }) {
     subscribePath(
       connID: connID,
@@ -642,6 +675,7 @@ extension on SSEManager {
       client: client,
       connection: _testRelayConnection,
       attachmentDelivery: attachmentDelivery,
+      deflateEvents: deflateEvents,
     );
   }
 
