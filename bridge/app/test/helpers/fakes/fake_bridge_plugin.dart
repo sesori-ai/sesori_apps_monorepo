@@ -10,6 +10,13 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
 
   Duration? promptCacheLife;
 
+  /// The model ids whose turns [historyConflatesModels] says history records alike.
+  Set<String> conflatedModelIds = {};
+
+  @override
+  Future<bool> historyConflatesModels({required String modelId, required String otherModelId}) async =>
+      conflatedModelIds.containsAll([modelId, otherModelId]);
+
   /// What [getSessionSelection] answers.
   PluginSessionSelection? sessionSelection;
   final List<String> sessionSelectionReads = [];

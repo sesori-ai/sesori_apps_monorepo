@@ -1107,6 +1107,21 @@ class SessionRepository({
     );
   }
 
+  /// Whether [pluginId]'s history records turns on [modelId] and on
+  /// [otherModelId] alike. False when the plugin is not running; never
+  /// starts a stopped backend.
+  Future<bool> historyConflatesModels({
+    required String pluginId,
+    required String modelId,
+    required String otherModelId,
+  }) async =>
+      await _runtime.useIfActive(
+        pluginId: pluginId,
+        operation: SessionOperation.getSessionMessages,
+        body: (plugin, _) => plugin.historyConflatesModels(modelId: modelId, otherModelId: otherModelId),
+      ) ??
+      false;
+
   /// The backend's current activity time for [session] in epoch milliseconds,
   /// read without starting its plugin, or null when its harness cannot answer
   /// cheaply or cannot find it.

@@ -613,6 +613,9 @@ class OpenCodePlugin._({
   @override
   Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) async => null;
 
+  @override
+  Future<bool> historyConflatesModels({required String modelId, required String otherModelId}) async => false;
+
   /// OpenCode v1 takes none of Sesori's tools, so there is nothing to list
   /// again.
   @override

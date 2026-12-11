@@ -804,13 +804,36 @@ void main() {
     test("still takes an imported model the catalog offers", () async {
       final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
         ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: stored)
-        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: offered);
+        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: offered)
+        ..conflatedModelIds = const {"opus", "opus[1m]"};
       final history = createTestChatHistory(sessionRepository: repository, sessionOptions: catalogOffering());
 
       final page = await history.service.getSessionMessages(sessionId: "ses_a");
 
       expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: offered)]);
       expect(page.replayedPromptDefaults?.model, offered);
+    });
+
+    test("keeps a stored model history records alike with the one it names", () async {
+      // Claude reports both `opus` and `opus[1m]` as `claude-opus-5-5`.
+      const opus1m = AgentModel(providerID: "anthropic", modelID: "opus[1m]", variant: "high");
+      final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
+        ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: opus1m)
+        ..replayedPromptDefaults = const SessionPromptDefaults(
+          agent: "Agent",
+          model: AgentModel(providerID: "anthropic", modelID: "opus", variant: "low"),
+        )
+        ..conflatedModelIds = const {"opus", "opus[1m]"};
+      final options = FakeSessionOptionsService()
+        ..cacheOutcome = SessionOptionsAvailable(response: _catalogOffering(models: const [stored, offered, opus1m]));
+      final history = createTestChatHistory(sessionRepository: repository, sessionOptions: options);
+
+      final page = await history.service.getSessionMessages(sessionId: "ses_a");
+
+      // The id history can't tell apart stays; the effort it does record carries over.
+      const kept = AgentModel(providerID: "anthropic", modelID: "opus[1m]", variant: "low");
+      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: kept)]);
+      expect(page.replayedPromptDefaults?.model, kept);
     });
 
     test("takes the imported model when the session has none stored", () async {
@@ -916,6 +939,16 @@ class _FakeSessionRepository({required var List<MessageWithParts> transcript, va
 
   /// Whether the bridge holds a binding row for the session at all.
   bool sessionKnown = true;
+
+  /// The model ids whose turns the plugin's history records alike.
+  Set<String> conflatedModelIds = const {};
+
+  @override
+  Future<bool> historyConflatesModels({
+    required String pluginId,
+    required String modelId,
+    required String otherModelId,
+  }) async => conflatedModelIds.containsAll([modelId, otherModelId]);
 
   @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {

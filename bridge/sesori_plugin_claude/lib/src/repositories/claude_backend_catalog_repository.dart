@@ -20,6 +20,11 @@ final class const ClaudeBackendCatalog({
 
   /// How long Claude caches a prompt on the account's billing route.
   required final Duration promptCacheLife,
+
+  /// The API model name Claude reports per picker id: the `resolvedModel`
+  /// without its context suffix, since Claude reports `opus` and `opus[1m]`
+  /// under the same name.
+  required final Map<String, String> reportedModelsByModelId,
 }) {
   /// The picker id behind an API model name, or null when the catalog has no
   /// such model. Claude can omit a context suffix from a resolved name, so a
@@ -31,6 +36,13 @@ final class const ClaudeBackendCatalog({
       if (_bareModel(entry.key) == bare) return entry.value;
     }
     return null;
+  }
+
+  /// Whether Claude reports turns on picker ids [modelId] and [otherModelId]
+  /// under the same API model name, as it does for `opus` and `opus[1m]`.
+  bool reportsAlike({required String modelId, required String otherModelId}) {
+    final reported = reportedModelsByModelId[modelId];
+    return reported != null && reported == reportedModelsByModelId[otherModelId];
   }
 
   static String _bareModel(String model) => model.replaceFirst(RegExp(r"\[[^\]]*\]$"), "");
@@ -146,6 +158,11 @@ final class ClaudeBackendCatalogRepository({required final ClaudeCommandFilesApi
         for (final command in dto.commands) ?_command(command, skillNames: skillNames),
       ]),
       modelIdsByApiModel: Map.unmodifiable(_modelIdsByApiModel(entries)),
+      reportedModelsByModelId: Map.unmodifiable({
+        for (final entry in entries)
+          if (entry.dto.resolvedModel?.trim() case final resolved? when resolved.isNotEmpty)
+            entry.model.id: ClaudeBackendCatalog._bareModel(resolved),
+      }),
       promptCacheLife: promptCacheLife,
     );
   }
