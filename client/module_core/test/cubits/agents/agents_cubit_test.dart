@@ -95,8 +95,22 @@ void main() {
           AgentsRow(agent: _seo, activity: const SesoriAgentActivity.working(backgroundTasks: 2), nextDueAt: 20),
           AgentsRow(agent: _billing, activity: const SesoriAgentActivity.idle(), nextDueAt: null),
         ],
+        retired: [],
       ),
     );
+  });
+
+  test("lists retired agents apart, without an activity or duties", () async {
+    final retired = _billing.copyWith(retiredAt: 7);
+    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([_seo, retired]),
+    );
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    final loaded = cubit.state as AgentsLoaded;
+    expect([for (final row in loaded.agents) row.agent], [_seo]);
+    expect(loaded.retired, [retired]);
   });
 
   test("follows each session's activity live", () async {
@@ -179,7 +193,7 @@ void main() {
 
     expect(states, [
       const AgentsState.loading(),
-      const AgentsState.loaded(sesori: null, agents: []),
+      const AgentsState.loaded(sesori: null, agents: [], retired: []),
     ]);
   });
 }

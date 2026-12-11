@@ -292,10 +292,10 @@ class LearningService({
       SesoriSkillList(skills: await _learning.skillsOfProfile(profileId: profileId));
 
   /// The instructions, own skills and shared skills of the agent or
-  /// orchestrator [agentId], for its page in the app; null when there is
-  /// none of that id.
+  /// orchestrator [agentId], retired or not, for its page in the app; null
+  /// when there is none of that id.
   Future<SesoriAgentSkills?> agentSkills({required String agentId}) async {
-    final member = await _agents.agentById(agentId: agentId);
+    final member = await _agents.agentIncludingRetired(agentId: agentId);
     if (member == null) return null;
     final skills = await _learning.skillsOfProfile(profileId: member.profileId);
     return SesoriAgentSkills(

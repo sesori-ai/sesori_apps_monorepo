@@ -973,6 +973,7 @@ class Orchestrator({
       events: sessionEventDispatcher,
       plugins: _pluginLifecycleService,
       tasks: scheduledTaskRepository,
+      agents: _sesoriAgents,
     );
     final permissionApprovalRetryService = PermissionApprovalRetryService(
       autoApproval: permissionAutoApprovalService,
@@ -1012,6 +1013,7 @@ class Orchestrator({
     final sessionWakeUpService = SessionWakeUpService(
       wakeUps: sessionWakeUps,
       sessions: sessionRepository,
+      agents: _sesoriAgents,
       calculator: scheduledTaskOccurrenceCalculator,
       notices: sessionNoticeService,
       descriptions: const SessionWakeUpDescriptionBuilder(),
@@ -1192,6 +1194,10 @@ class Orchestrator({
       outsideSessions: outsideSessionService,
       sessionMutations: sessionMutationDispatcher,
       autoApproval: permissionAutoApprovalService,
+      duties: dutyRepository,
+      continuations: sessionContinuationService,
+      wakeUps: sessionWakeUpService,
+      abort: sessionAbortService,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[

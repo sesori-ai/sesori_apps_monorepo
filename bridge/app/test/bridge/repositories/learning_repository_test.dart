@@ -20,6 +20,7 @@ void main() {
     sessionId: "session-$id",
     pluginId: "fake",
     pause: null,
+    retiredAt: null,
     createdAt: DateTime.utc(2026, 12),
   );
 

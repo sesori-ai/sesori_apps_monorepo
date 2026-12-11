@@ -26,6 +26,7 @@ import "../../helpers/arming_test_support.dart";
 import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
 const _caller = SesoriToolCaller(sessionId: "s1");
@@ -41,6 +42,7 @@ void main() {
   late RecordingScheduledCommands commands;
   late RecordingArmingMutations mutations;
   late FakeCheckIns checkIns;
+  late RetiredSessionAgents agents;
   late DateTime now;
 
   setUpAll(tz_data.initializeTimeZones);
@@ -49,6 +51,7 @@ void main() {
     mutations: mutations,
     wakeUps: wakeUps,
     sessions: sessions,
+    agents: agents,
     calculator: const ScheduledTaskOccurrenceCalculator(),
     notices: notices,
     descriptions: const SessionWakeUpDescriptionBuilder(),
@@ -71,6 +74,7 @@ void main() {
       unseenCalculator: const SessionUnseenCalculator(),
     );
     wakeUps = SessionWakeUpRepository(dao: SessionWakeUpDao(database: db));
+    agents = RetiredSessionAgents();
     notices = _Notices();
     autoApproval = FakeAutoApproval();
     approvals = AgentApprovalRepository(random: Random(1));
@@ -256,6 +260,22 @@ void main() {
     expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
   });
 
+  test("cancelling all of a session's wake-ups removes each one and announces the arming once", () async {
+    final service = buildService();
+    await schedule(service: service, when: const WakeUpInMinutes(minutes: 5));
+    await schedule(service: service, when: const WakeUpEveryMinutes(minutes: 10));
+    mutations.armedSessionIds.clear();
+
+    await service.cancelAllOfSession(sessionId: "s1");
+
+    expect(await wakeUps.forSession(sessionId: "s1"), isEmpty);
+    expect(mutations.armedSessionIds, ["s1"]);
+    now = now.add(const Duration(minutes: 10));
+    await service.runDue();
+    await pumpEventQueue();
+    expect(notices.sent, isEmpty);
+  });
+
   test("a one-shot whose delivery a shutdown dropped fires again after a restart", () async {
     final first = buildService();
     final wakeUp = await schedule(service: first, when: const WakeUpInMinutes(minutes: 1));
@@ -380,6 +400,28 @@ void main() {
       expect(stored.command?.approval, WakeUpCommandApproval.allowed);
       expect(stored.nextDueAt, DateTime.utc(2026, 11, 15, 10, 8));
       expect(notices.sent.single.notice.summary, contains("You allowed the wake-up"));
+    });
+
+    test("allowed after its agent was retired is not stored and runs nothing", () async {
+      final service = buildService();
+      await service.schedule(
+        caller: _caller,
+        label: "Check",
+        prompt: "Look at CI",
+        when: const WakeUpInMinutes(minutes: 5),
+        timeZone: null,
+        command: "make check",
+      );
+      await pumpEventQueue();
+      agents.retiredSessionIds.add("s1");
+
+      await service.applyCommandApproval(change: askedCommand(), reply: PermissionReply.once);
+      now = now.add(const Duration(minutes: 5));
+      await service.runDue();
+      await pumpEventQueue();
+
+      expect(await wakeUps.forSession(sessionId: "s1"), isEmpty);
+      expect(commands.runs, isEmpty);
     });
 
     test("from a sub-agent asks unless Approve everything covers it as well as its root", () async {

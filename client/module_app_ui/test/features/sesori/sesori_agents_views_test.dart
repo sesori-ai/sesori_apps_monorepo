@@ -31,6 +31,7 @@ const _seo = SesoriAgentSummary(
   pluginId: "codex",
   sessionId: "seo-session",
   pause: null,
+  retiredAt: null,
 );
 
 const _billing = SesoriAgentSummary(
@@ -40,6 +41,7 @@ const _billing = SesoriAgentSummary(
   pluginId: "codex",
   sessionId: "billing-session",
   pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "card expired"),
+  retiredAt: null,
 );
 
 SesoriCalendarDuty _duty({
@@ -144,6 +146,7 @@ void main() {
           AgentsRow(agent: _seo, activity: SesoriAgentActivity.working(backgroundTasks: 2), nextDueAt: null),
           AgentsRow(agent: _billing, activity: SesoriAgentActivity.idle(), nextDueAt: null),
         ],
+        retired: [],
       ),
     );
     final opened = <String>[];
@@ -173,6 +176,33 @@ void main() {
     expect(openedSesori, 1);
   });
 
+  testWidgets("Agents lists retired agents under Retired, and each still opens its page", (tester) async {
+    final cubit = _MockAgentsCubit();
+    when(() => cubit.state).thenReturn(
+      AgentsState.loaded(
+        sesori: const SesoriAgentActivity.idle(),
+        agents: const [AgentsRow(agent: _seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
+        retired: [_billing.copyWith(retiredAt: 7)],
+      ),
+    );
+    final opened = <String>[];
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentsView(
+          createCubit: () => cubit,
+          onOpenAgent: ({required agent}) => opened.add(agent.id),
+          onOpenSesori: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Retired"), findsOneWidget);
+    expect(find.textContaining("· retired"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-agent-billing")));
+    expect(opened, ["billing"]);
+  });
+
   // #879: an agent blocked on a request no one granted must not read as
   // working forever.
   testWidgets("an agent waiting on a request reads as waiting for you in the list and on its page", (
@@ -183,6 +213,7 @@ void main() {
       const AgentsState.loaded(
         sesori: SesoriAgentActivity.idle(),
         agents: [AgentsRow(agent: _seo, activity: SesoriAgentActivity.awaitingInput(), nextDueAt: null)],
+        retired: [],
       ),
     );
     await tester.pumpWidget(
@@ -472,6 +503,7 @@ void main() {
       const AgentsState.loaded(
         sesori: SesoriAgentActivity.idle(),
         agents: [AgentsRow(agent: _seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
+        retired: [],
       ),
     );
     when(cubit.refresh).thenAnswer((_) async => false);

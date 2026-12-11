@@ -185,10 +185,16 @@ Map<String, int> _nextScheduledFires({required SesoriCalendar calendar}) {
   return next;
 }
 
+/// [skills] by who loads them. A retired agent loads nothing any more, so it
+/// is left out.
 SesoriProfileSkills _groupedSkills({required List<SesoriAgentSummary> agents, required List<SesoriSkill> skills}) {
   final newestFirst = [...skills]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final onRoster = [
+    for (final agent in agents)
+      if (agent.retiredAt == null) agent,
+  ];
   return SesoriProfileSkills(
-    agents: agents,
+    agents: onRoster,
     everyone: [
       for (final skill in newestFirst)
         if (skill.audience is SesoriSkillAudienceEveryone) skill,
@@ -198,7 +204,7 @@ SesoriProfileSkills _groupedSkills({required List<SesoriAgentSummary> agents, re
         if (skill.audience is SesoriSkillAudienceSesori) skill,
     ],
     byAgent: {
-      for (final agent in agents)
+      for (final agent in onRoster)
         agent.id: [
           for (final skill in newestFirst)
             if (skill.audience case SesoriSkillAudienceAgents(:final agentIds) when agentIds.contains(agent.id)) skill,

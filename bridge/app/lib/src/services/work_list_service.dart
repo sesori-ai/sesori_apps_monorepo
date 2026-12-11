@@ -351,10 +351,10 @@ class WorkListService({
       if (item.completion == null) item,
   ];
 
-  /// The work list of the orchestrator or agent [agentId], or null when
-  /// there is no such member.
+  /// The work list of the orchestrator or agent [agentId], retired or not,
+  /// or null when there is no such member.
   Future<SesoriWorkList?> workOfAgent({required String agentId}) async {
-    final member = await _agents.agentById(agentId: agentId);
+    final member = await _agents.agentIncludingRetired(agentId: agentId);
     if (member == null) return null;
     return SesoriWorkList(
       items: [for (final item in _ordered(items: await _work.itemsOf(sessionId: member.sessionId))) item.toWire()],

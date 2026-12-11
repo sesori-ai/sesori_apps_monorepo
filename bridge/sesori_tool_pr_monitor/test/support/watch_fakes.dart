@@ -204,7 +204,7 @@ class FakeHost({required final MemoryStore records}) implements SesoriToolHost {
   void addSession({required String sessionId, String? rootSessionId}) => knownSessions[sessionId] = SesoriToolSession(
     rootSessionId: rootSessionId ?? sessionId,
     workingDirectory: "/repo",
-    archived: false,
+    ended: false,
   );
 
   /// Runs every held notice's claim and send.

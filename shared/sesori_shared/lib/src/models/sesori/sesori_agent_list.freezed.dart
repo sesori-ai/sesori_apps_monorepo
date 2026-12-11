@@ -169,7 +169,9 @@ mixin _$SesoriAgentSummary {
  String get id; String get name;/// A short tag the orchestrator gave the agent, if any.
  String? get label;/// The harness its session runs on.
  String get pluginId; String get sessionId;/// Null while it runs.
- SesoriAgentPauseSummary? get pause;
+ SesoriAgentPauseSummary? get pause;/// When Sesori retired it, in UTC milliseconds; null while it is on the
+/// roster. A retired agent takes no more work; its history stays readable.
+ int? get retiredAt;
 /// Create a copy of SesoriAgentSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -183,20 +185,20 @@ $SesoriAgentSummaryCopyWith<SesoriAgentSummary> get copyWith => _$SesoriAgentSum
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.pause, _this.pause) || other.pause == _this.pause));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.pause, _this.pause) || other.pause == _this.pause)&&(identical(other.retiredAt, _this.retiredAt) || other.retiredAt == _this.retiredAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriAgentSummary;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.label,_this.pluginId,_this.sessionId,_this.pause);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.label,_this.pluginId,_this.sessionId,_this.pause,_this.retiredAt);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentSummary;
-  return 'SesoriAgentSummary(id: ${_this.id}, name: ${_this.name}, label: ${_this.label}, pluginId: ${_this.pluginId}, sessionId: ${_this.sessionId}, pause: ${_this.pause})';
+  return 'SesoriAgentSummary(id: ${_this.id}, name: ${_this.name}, label: ${_this.label}, pluginId: ${_this.pluginId}, sessionId: ${_this.sessionId}, pause: ${_this.pause}, retiredAt: ${_this.retiredAt})';
 }
 
 
@@ -207,7 +209,7 @@ abstract mixin class $SesoriAgentSummaryCopyWith<$Res>  {
   factory $SesoriAgentSummaryCopyWith(SesoriAgentSummary value, $Res Function(SesoriAgentSummary) _then) = _$SesoriAgentSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String? label, String pluginId, String sessionId, SesoriAgentPauseSummary? pause
+ String id, String name, String? label, String pluginId, String sessionId, SesoriAgentPauseSummary? pause, int? retiredAt
 });
 
 
@@ -224,7 +226,7 @@ class _$SesoriAgentSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? pause = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? pause = freezed,Object? retiredAt = freezed,}) {
   return _then(SesoriAgentSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -232,7 +234,8 @@ as String,label: freezed == label ? _self.label : label // ignore: cast_nullable
 as String?,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,pause: freezed == pause ? _self.pause : pause // ignore: cast_nullable_to_non_nullable
-as SesoriAgentPauseSummary?,
+as SesoriAgentPauseSummary?,retiredAt: freezed == retiredAt ? _self.retiredAt : retiredAt // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 /// Create a copy of SesoriAgentSummary
@@ -256,7 +259,7 @@ $SesoriAgentPauseSummaryCopyWith<$Res>? get pause {
 @JsonSerializable()
 
 class _SesoriAgentSummary implements SesoriAgentSummary {
-  const _SesoriAgentSummary({required this.id, required this.name, required this.label, required this.pluginId, required this.sessionId, required this.pause});
+  const _SesoriAgentSummary({required this.id, required this.name, required this.label, required this.pluginId, required this.sessionId, required this.pause, required this.retiredAt});
   factory _SesoriAgentSummary.fromJson(Map<String, dynamic> json) => _$SesoriAgentSummaryFromJson(json);
 
 @override final  String id;
@@ -268,6 +271,9 @@ class _SesoriAgentSummary implements SesoriAgentSummary {
 @override final  String sessionId;
 /// Null while it runs.
 @override final  SesoriAgentPauseSummary? pause;
+/// When Sesori retired it, in UTC milliseconds; null while it is on the
+/// roster. A retired agent takes no more work; its history stays readable.
+@override final  int? retiredAt;
 
 /// Create a copy of SesoriAgentSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -282,18 +288,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.label, label) || other.label == label)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.pause, pause) || other.pause == pause));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.label, label) || other.label == label)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.pause, pause) || other.pause == pause)&&(identical(other.retiredAt, retiredAt) || other.retiredAt == retiredAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,label,pluginId,sessionId,pause);
+    return Object.hash(runtimeType,id,name,label,pluginId,sessionId,pause,retiredAt);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentSummary(id: $id, name: $name, label: $label, pluginId: $pluginId, sessionId: $sessionId, pause: $pause)';
+    return 'SesoriAgentSummary(id: $id, name: $name, label: $label, pluginId: $pluginId, sessionId: $sessionId, pause: $pause, retiredAt: $retiredAt)';
 }
 
 
@@ -304,7 +310,7 @@ abstract mixin class _$SesoriAgentSummaryCopyWith<$Res> implements $SesoriAgentS
   factory _$SesoriAgentSummaryCopyWith(_SesoriAgentSummary value, $Res Function(_SesoriAgentSummary) _then) = __$SesoriAgentSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String? label, String pluginId, String sessionId, SesoriAgentPauseSummary? pause
+ String id, String name, String? label, String pluginId, String sessionId, SesoriAgentPauseSummary? pause, int? retiredAt
 });
 
 
@@ -321,7 +327,7 @@ class __$SesoriAgentSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? pause = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? pause = freezed,Object? retiredAt = freezed,}) {
   return _then(_SesoriAgentSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -329,7 +335,8 @@ as String,label: freezed == label ? _self.label : label // ignore: cast_nullable
 as String?,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,pause: freezed == pause ? _self.pause : pause // ignore: cast_nullable_to_non_nullable
-as SesoriAgentPauseSummary?,
+as SesoriAgentPauseSummary?,retiredAt: freezed == retiredAt ? _self.retiredAt : retiredAt // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 

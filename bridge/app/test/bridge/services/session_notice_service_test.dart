@@ -17,6 +17,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Plugi
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/sesori_roster_test_support.dart";
+
 const _notice = SessionNotice(
   summary: "You allowed pausing “Nightly”.",
   guidance: "The change is saved.",
@@ -30,6 +32,7 @@ void main() {
   late _Events events;
   late _Plugins plugins;
   late _Tasks tasks;
+  late RetiredSessionAgents agents;
   late SessionNoticeService service;
 
   setUp(() {
@@ -38,6 +41,7 @@ void main() {
     events = _Events();
     plugins = _Plugins();
     tasks = _Tasks();
+    agents = RetiredSessionAgents();
     final operations = SessionOperationDispatcher(sessionRepository: sessions);
     addTearDown(operations.dispose);
     service = SessionNoticeService(
@@ -47,6 +51,7 @@ void main() {
       events: events,
       plugins: plugins,
       tasks: tasks,
+      agents: agents,
     );
   });
 
@@ -198,11 +203,13 @@ void main() {
     expect(prompts.sent, hasLength(1));
   });
 
-  test("an archived or deleted session gets nothing", () async {
+  test("an archived or deleted session, or a retired agent's, gets nothing", () async {
     sessions.archived = true;
     expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.skippedInactive);
     sessions.archived = false;
     expect(await _derived(service: service, sessionId: "missing"), SessionNoticeOutcome.skippedInactive);
+    agents.retiredSessionIds.add("s1");
+    expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.skippedInactive);
 
     expect(prompts.sent, isEmpty);
   });

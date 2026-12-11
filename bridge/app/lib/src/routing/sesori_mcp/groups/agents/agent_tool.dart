@@ -87,6 +87,22 @@ enum AgentTool({
       "additionalProperties": false,
     },
   ),
+  retireAgent(
+    wireName: "retire_agent",
+    readOnly: false,
+    description:
+        "Retire an agent of your profile for good: its turn stops, its wake-ups and pull request watches end, and "
+        "its duties come back to you. It leaves your roster and takes no more messages or work, and its name is "
+        "free again; the user can still read its history. Find ids with list_agents. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": {"type": "string"},
+      },
+      "required": ["agent_id"],
+      "additionalProperties": false,
+    },
+  ),
   listOutsideSessions(
     wireName: "list_outside_sessions",
     readOnly: true,

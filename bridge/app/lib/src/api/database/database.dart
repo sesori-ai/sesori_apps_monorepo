@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 42;
+  int get schemaVersion => 43;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -513,6 +513,11 @@ class AppDatabase(super.e) extends _$AppDatabase {
         // Every duty starts with no project.
         await m.renameColumn(schema.sesoriDuties, "label", schema.sesoriDuties.category);
         await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.projectsJson);
+      },
+      from42To43: (m, schema) async {
+        // No agent was retired before this version, so every row stays on the
+        // roster.
+        await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.retiredAt);
       },
     ),
     beforeOpen: (details) async {

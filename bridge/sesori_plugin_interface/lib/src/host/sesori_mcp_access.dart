@@ -57,6 +57,7 @@ const Set<String> sesoriToolNames = {
   "reply_on_pr",
   "resume_agent",
   "resume_task",
+  "retire_agent",
   "run_task_now",
   "save_skill",
   "schedule_wakeup",

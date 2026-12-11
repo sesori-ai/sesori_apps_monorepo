@@ -7342,6 +7342,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 sub-task} other{{count} sub-tasks}}'**
   String sesoriAgentSubTasks(int count);
 
+  /// State of an agent Sesori retired: it takes no more work, and its history stays readable.
+  ///
+  /// In en, this message translates to:
+  /// **'retired'**
+  String get sesoriAgentRetired;
+
+  /// Heading of the Agents list's section for the agents Sesori retired.
+  ///
+  /// In en, this message translates to:
+  /// **'Retired'**
+  String get sesoriAgentsRetired;
+
   /// State of a paused agent with the reason the bridge gave.
   ///
   /// In en, this message translates to:

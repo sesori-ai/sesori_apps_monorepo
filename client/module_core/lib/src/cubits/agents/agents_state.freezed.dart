@@ -111,19 +111,28 @@ String toString() {
 
 
 class AgentsLoaded implements AgentsState {
-  const AgentsLoaded({required this.sesori, required  List<AgentsRow> agents}): _agents = agents;
+  const AgentsLoaded({required this.sesori, required  List<AgentsRow> agents, required  List<SesoriAgentSummary> retired}): _agents = agents,_retired = retired;
   
 
 /// What Sesori, the profile's orchestrator, is doing; null while it
 /// restarts.
  final  SesoriAgentActivity? sesori;
-/// Oldest first.
+/// The agents on the roster, oldest first.
  final  List<AgentsRow> _agents;
-/// Oldest first.
+/// The agents on the roster, oldest first.
  List<AgentsRow> get agents {
   if (_agents is EqualUnmodifiableListView) return _agents;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_agents);
+}
+
+/// The agents Sesori retired, oldest first; their pages still open.
+ final  List<SesoriAgentSummary> _retired;
+/// The agents Sesori retired, oldest first; their pages still open.
+ List<SesoriAgentSummary> get retired {
+  if (_retired is EqualUnmodifiableListView) return _retired;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_retired);
 }
 
 
@@ -137,18 +146,18 @@ $AgentsLoadedCopyWith<AgentsLoaded> get copyWith => _$AgentsLoadedCopyWithImpl<A
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentsLoaded&&(identical(other.sesori, sesori) || other.sesori == sesori)&&const DeepCollectionEquality().equals(other.agents, _agents));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentsLoaded&&(identical(other.sesori, sesori) || other.sesori == sesori)&&const DeepCollectionEquality().equals(other.agents, _agents)&&const DeepCollectionEquality().equals(other.retired, _retired));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,sesori,const DeepCollectionEquality().hash(_agents));
+    return Object.hash(runtimeType,sesori,const DeepCollectionEquality().hash(_agents),const DeepCollectionEquality().hash(_retired));
 }
 
 @override
 String toString() {
-    return 'AgentsState.loaded(sesori: $sesori, agents: $agents)';
+    return 'AgentsState.loaded(sesori: $sesori, agents: $agents, retired: $retired)';
 }
 
 
@@ -159,7 +168,7 @@ abstract mixin class $AgentsLoadedCopyWith<$Res> implements $AgentsStateCopyWith
   factory $AgentsLoadedCopyWith(AgentsLoaded value, $Res Function(AgentsLoaded) _then) = _$AgentsLoadedCopyWithImpl;
 @useResult
 $Res call({
- SesoriAgentActivity? sesori, List<AgentsRow> agents
+ SesoriAgentActivity? sesori, List<AgentsRow> agents, List<SesoriAgentSummary> retired
 });
 
 
@@ -176,11 +185,12 @@ class _$AgentsLoadedCopyWithImpl<$Res>
 
 /// Create a copy of AgentsState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? sesori = freezed,Object? agents = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? sesori = freezed,Object? agents = null,Object? retired = null,}) {
   return _then(AgentsLoaded(
 sesori: freezed == sesori ? _self.sesori : sesori // ignore: cast_nullable_to_non_nullable
 as SesoriAgentActivity?,agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
-as List<AgentsRow>,
+as List<AgentsRow>,retired: null == retired ? _self._retired : retired // ignore: cast_nullable_to_non_nullable
+as List<SesoriAgentSummary>,
   ));
 }
 

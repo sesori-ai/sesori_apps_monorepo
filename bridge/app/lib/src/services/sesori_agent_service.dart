@@ -6,9 +6,12 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, 
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../repositories/duty_repository.dart";
 import "../repositories/learning_repository.dart";
 import "../repositories/mappers/sesori_agent_mapper.dart";
 import "../repositories/models/sesori_agent.dart";
+import "../repositories/models/sesori_duty.dart";
+import "../repositories/models/session_abort_result.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/work_item.dart";
@@ -21,10 +24,13 @@ import "permission_auto_approval_service.dart";
 import "project_mutation_service.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
+import "session_abort_service.dart";
+import "session_continuation_service.dart";
 import "session_creation_service.dart";
 import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
 import "session_options_service.dart";
+import "session_wake_up_service.dart";
 import "work_list_service.dart";
 
 /// Why [SesoriAgentService] refused a call.
@@ -87,6 +93,18 @@ final class const SesoriBrief({
   required final List<WorkItem> openWork,
 });
 
+/// What [SesoriAgentService.retireAgent] left for the orchestrator to hand
+/// on.
+final class const SesoriAgentRetirement({
+  required final SesoriAgent agent,
+
+  /// The retired agent's duties, now the orchestrator's, oldest first.
+  required final List<SesoriDuty> duties,
+
+  /// The open items that stay on the retired agent's list.
+  required final List<WorkItem> openWork,
+});
+
 /// The roster of each profile as its orchestrator and agents manage it: the
 /// `agents` tool group and `GET /agents`. Each call checks the caller's role
 /// and keeps it to its own profile.
@@ -105,6 +123,10 @@ class SesoriAgentService({
   required final OutsideSessionService _outsideSessions,
   required final SessionMutationDispatcher _sessionMutations,
   required final PermissionAutoApprovalService _autoApproval,
+  required final DutyRepository _duties,
+  required final SessionContinuationService _continuations,
+  required final SessionWakeUpService _wakeUps,
+  required final SessionAbortService _abort,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -414,10 +436,13 @@ class SesoriAgentService({
     return await _agentsOf(profileId: orchestrator.profileId);
   }
 
-  /// The agents of [profileId], oldest first, as the app reads them. An
-  /// unknown profile has none.
+  /// The agents of [profileId], retired ones included, oldest first, as the
+  /// app reads them. An unknown profile has none.
   Future<SesoriAgentList> agentList({required String profileId}) async => SesoriAgentList(
-    agents: [for (final agent in await _agentsOf(profileId: profileId)) agent.toSummary()],
+    agents: [
+      for (final member in await _agents.membersIncludingRetired(profileId: profileId))
+        if (member.role == SesoriAgentRole.agent) member.toSummary(),
+    ],
   );
 
   Future<List<SesoriAgent>> _agentsOf({required String profileId}) async => [
@@ -429,11 +454,7 @@ class SesoriAgentService({
   /// its opening notice when one waits, the messages that waited for it, and
   /// the changes to its work list made while it was paused.
   Future<SesoriAgent> resumeAgent({required SesoriToolCaller caller, required String agentId}) async {
-    final orchestrator = await _orchestrator(caller: caller);
-    final agent = await _agents.agentById(agentId: agentId);
-    if (agent == null || agent.profileId != orchestrator.profileId || agent.role != SesoriAgentRole.agent) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.unknownAgent);
-    }
+    final agent = await _agentOfCaller(caller: caller, agentId: agentId);
     if (agent.pause == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.notPaused);
     await _agents.setPause(agentId: agent.id, pause: null);
     // Its messages wait while its opening notice does.
@@ -441,6 +462,55 @@ class SesoriAgentService({
     unawaited(_messages.resumePending(agentId: agent.id));
     unawaited(_work.resumePending(agentId: agent.id));
     return agent;
+  }
+
+  /// Retires the agent [agentId] of the caller's profile for good. It leaves
+  /// the roster, so no tool or outbox reaches it any more; its duties come
+  /// back to the orchestrator, its wake-ups are cancelled, the tool host
+  /// reports its session ended, which ends its pull request watches, and a
+  /// running turn is stopped. Its session, work list and messages stay as its
+  /// history.
+  Future<SesoriAgentRetirement> retireAgent({required SesoriToolCaller caller, required String agentId}) async {
+    final agent = await _agentOfCaller(caller: caller, agentId: agentId);
+    // One transaction, so a restart never leaves duties on a retired agent.
+    final duties = await _duties.transaction(
+      action: () async {
+        await _agents.retire(agentId: agent.id);
+        return await _duties.handBack(agentId: agent.id, now: _clock.now());
+      },
+    );
+    await _wakeUps.cancelAllOfSession(sessionId: agent.sessionId);
+    await _stopRetired(agent: agent);
+    Log.i("Retired agent ${agent.id}; ${duties.length} duties went back to its orchestrator");
+    return SesoriAgentRetirement(
+      agent: agent,
+      duties: duties,
+      openWork: await _work.openItemsOf(member: agent),
+    );
+  }
+
+  /// Stops [agent]'s running turn the way Stop does, sub-agents included,
+  /// lets go of its harness process and turns off its auto-continuation, so
+  /// no quota reset sends it "Continue.". It is retired either way,
+  /// so a failure is only logged.
+  Future<void> _stopRetired({required SesoriAgent agent}) async {
+    try {
+      if (await _sessions.sessionHasWork(sessionId: agent.sessionId)) {
+        final result = await _abort.abortSession(
+          sessionId: agent.sessionId,
+          subAgents: SessionAbortSubAgentPolicy.stop,
+          useAtomicStop: true,
+        );
+        if (result is! SessionAborted || result.workKept) {
+          Log.w("Retired agent ${agent.id} did not fully stop");
+        }
+      }
+      final release = await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
+      Log.i("Harness process of retired agent ${agent.id}: ${release.name}");
+      await _continuations.setEnabled(sessionId: agent.sessionId, enabled: false);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not stop retired agent ${agent.id}", error, stackTrace);
+    }
   }
 
   /// Pauses the calling agent with [reason]. An agent already paused keeps
@@ -474,6 +544,16 @@ class SesoriAgentService({
   Future<SesoriAgent> _member({required SesoriToolCaller caller}) async =>
       await _agents.agentForSession(sessionId: caller.sessionId) ??
       (throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.notSesori));
+
+  /// The agent [agentId] on the roster of the calling orchestrator's profile.
+  Future<SesoriAgent> _agentOfCaller({required SesoriToolCaller caller, required String agentId}) async {
+    final orchestrator = await _orchestrator(caller: caller);
+    final agent = await _agents.agentById(agentId: agentId);
+    if (agent == null || agent.profileId != orchestrator.profileId || agent.role != SesoriAgentRole.agent) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.unknownAgent);
+    }
+    return agent;
+  }
 
   Future<SesoriAgent> _orchestrator({required SesoriToolCaller caller}) async {
     final member = await _member(caller: caller);

@@ -34,4 +34,8 @@ final class const SesoriAgent({
   /// Null while it runs.
   required final SesoriAgentPause? pause,
   required final DateTime createdAt,
+
+  /// Null while it is on the roster; only history reads return a retired
+  /// agent.
+  required final DateTime? retiredAt,
 });

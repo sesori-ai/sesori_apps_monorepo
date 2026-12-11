@@ -89,7 +89,7 @@ class BridgeSesoriToolHostImpl({
       found[sessionId] = SesoriToolSession(
         rootSessionId: rootSessionId,
         workingDirectory: session.worktreePath ?? session.directory,
-        archived: session.archivedAt != null,
+        ended: session.archivedAt != null || await _agents.isRetiredSession(sessionId: sessionId),
       );
     }
     return found;

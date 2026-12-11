@@ -1149,6 +1149,25 @@
       }
     },
     {
+      "name": "retire_agent",
+      "description": "Retire an agent of your profile for good: its turn stops, its wake-ups and pull request watches end, and its duties come back to you. It leaves your roster and takes no more messages or work, and its name is free again; the user can still read its history. Find ids with list_agents. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "list_outside_sessions",
       "description": "List the newest sessions on this computer that no Sesori orchestrator or agent owns: the ones the user started in a terminal, an IDE or the older Sesori app, on any harness. Each has its session id, harness, folder, title, last activity and whether it is running. Sessions reach this list through Sesori's imports; pass rescan when one the user means is missing. Sesori only.",
       "inputSchema": {

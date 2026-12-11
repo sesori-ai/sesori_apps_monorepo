@@ -5,13 +5,16 @@ import "dart:io";
 import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -32,11 +35,14 @@ import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
+import "package:sesori_bridge/src/services/session_abort_service.dart";
+import "package:sesori_bridge/src/services/session_continuation_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_options_service.dart";
+import "package:sesori_bridge/src/services/session_wake_up_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSessionRelease;
 import "package:sesori_shared/sesori_shared.dart";
@@ -68,6 +74,9 @@ void main() {
   late SesoriAgentService service;
   late _RecordingImports imports;
   late _RecordingApprovals approvals;
+  late DutyRepository duties;
+  late _WakeUps wakeUps;
+  late _Continuations continuations;
   late SessionMutationDispatcher mutations;
   late AgentToolGroup group;
   late String profileA;
@@ -171,8 +180,15 @@ void main() {
       clock: clock,
     );
     final learningService = LearningService(agents: agents, learning: learning, notices: notices, clock: clock);
+    duties = DutyRepository(dao: SesoriDutyDao(database: db));
+    wakeUps = _WakeUps();
+    continuations = _Continuations();
     service = SesoriAgentService(
       agents: agents,
+      duties: duties,
+      wakeUps: wakeUps,
+      abort: _UnusedAborts(),
+      continuations: continuations,
       learning: learningService,
       setup: SesoriSetupService(
         profiles: profiles,
@@ -490,6 +506,76 @@ void main() {
     );
   });
 
+  test("retire_agent takes an agent off the roster, hands its duties back and keeps its history", () async {
+    final seo = await createAgent(name: "SEO");
+    final duty = await duties.create(
+      profileId: profileA,
+      ownerAgentId: seo.id,
+      name: "Audit pages",
+      category: null,
+      projects: const [],
+      cadence: const DutyCadence.scheduled(
+        schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
+        timeZone: "Europe/Bucharest",
+      ),
+      template: const WorkTemplate(name: "Audit pages", summary: null, details: null, subtasks: [], command: null),
+      enabled: true,
+      nextDueAt: null,
+      needsReassignment: false,
+      now: DateTime.utc(2026, 12, 8, 8),
+    );
+    await work.addItem(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+      agentId: seo.id,
+      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
+    );
+    final item = (await work.openItemsOf(member: seo)).single;
+
+    expect(
+      await refused(tool: "retire_agent", sessionId: seo.sessionId, arguments: {"agent_id": seo.id}),
+      isNotEmpty,
+    );
+    expect(
+      await refused(tool: "retire_agent", sessionId: "orchestrator-b", arguments: {"agent_id": seo.id}),
+      "Your profile has no agent of that id. Find ids with list_agents.",
+    );
+    expect(
+      await succeeded(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
+      "Retired SEO.\n\n"
+      "SEO's duties are yours now; give each to another agent with update_duty, or delete it:\n"
+      "- Audit pages (id: ${duty.id})\n\n"
+      "These open items stay on SEO's list as history; add what still matters to another agent's list:\n"
+      "- Ship the fix (id: ${item.id})",
+    );
+
+    expect((await duties.get(dutyId: duty.id))?.ownerAgentId, isNull);
+    expect(wakeUps.cancelledSessions, [seo.sessionId]);
+    expect(continuations.disabledSessions, [seo.sessionId]);
+    expect(plugin.releasedSessions, hasLength(1));
+    expect(await agents.agentById(agentId: seo.id), isNull);
+    expect(await agents.agentForSession(sessionId: seo.sessionId), isNull);
+    expect(
+      await refused(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
+      "Your profile has no agent of that id. Find ids with list_agents.",
+    );
+    await expectLater(
+      messages.messageAgent(
+        caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+        agentId: seo.id,
+        text: "Hi",
+      ),
+      throwsA(
+        isA<SesoriMessageRefusedException>().having((e) => e.reason, "reason", SesoriMessageRefusal.unknownAgent),
+      ),
+    );
+    // The history stays readable, and its name is free again.
+    expect(await work.workOfAgent(agentId: seo.id), isNotNull);
+    final list = await service.agentList(profileId: profileA);
+    expect(list.agents.single.retiredAt, isNotNull);
+    final second = await createAgent(name: "SEO");
+    expect(second.id, isNot(seo.id));
+  });
+
   test("get_brief gives the orchestrator its playbook, and its instructions once it has some", () async {
     final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a") ?? fail("no orchestrator");
 
@@ -587,6 +673,7 @@ void main() {
               pausedAt: DateTime.utc(2026, 12, 8, 9).millisecondsSinceEpoch,
               reason: "Done for now",
             ),
+            retiredAt: null,
           ),
         ],
       ),
@@ -1127,6 +1214,34 @@ class _RecordingApprovals() implements PermissionAutoApprovalService {
 
   @override
   Future<void> approvePending() async => approvePendingCalls++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _WakeUps() implements SessionWakeUpService {
+  final List<String> cancelledSessions = [];
+
+  @override
+  Future<void> cancelAllOfSession({required String sessionId}) async => cancelledSessions.add(sessionId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedAborts() implements SessionAbortService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Continuations() implements SessionContinuationService {
+  final List<String> disabledSessions = [];
+
+  @override
+  Future<Session> setEnabled({required String sessionId, required bool enabled}) async {
+    if (!enabled) disabledSessions.add(sessionId);
+    throw UnimplementedError("retirement ignores the session it returns");
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

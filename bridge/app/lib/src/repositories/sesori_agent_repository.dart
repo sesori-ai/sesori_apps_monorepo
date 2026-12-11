@@ -17,6 +17,11 @@ import "random_hex_id.dart";
 ///
 /// Every new agent waits for its opening notice until
 /// [markOpeningNoticeSent], so the notice survives a bridge restart.
+///
+/// A [retire]d agent leaves the roster: every lookup but the ones named
+/// "including retired" leaves it out, so tools and outboxes treat it as gone,
+/// while its row and session stay for its history. Its session stays one of
+/// Sesori's for [isPivotSession].
 class SesoriAgentRepository._({
   required final SesoriAgentDao _dao,
   required final Clock _clock,
@@ -65,21 +70,46 @@ class SesoriAgentRepository._({
   SesoriAgentRole? roleOfSession({required String sessionId}) => _rolesBySession[sessionId];
 
   /// The orchestrator or agent whose session is [sessionId], with its role,
-  /// profile and pause; null for any other session.
+  /// profile and pause; null for any other session and a retired agent's.
   Future<SesoriAgent?> agentForSession({required String sessionId}) async {
     final row = await _dao.getBySession(sessionId: sessionId);
     return row == null ? null : _fromRow(row: row);
   }
 
+  /// The roster member [agentId]; null once it is retired.
   Future<SesoriAgent?> agentById({required String agentId}) async {
-    final row = await _dao.getById(id: agentId);
+    final row = await _dao.getById(id: agentId, includeRetired: false);
     return row == null ? null : _fromRow(row: row);
   }
 
-  /// The orchestrator and agents of [profileId], oldest first.
-  Future<List<SesoriAgent>> membersOfProfile({required String profileId}) async {
-    return [for (final row in await _dao.listByProfile(profileId: profileId)) _fromRow(row: row)];
+  /// The member [agentId], retired or not, for reading its history.
+  Future<SesoriAgent?> agentIncludingRetired({required String agentId}) async {
+    final row = await _dao.getById(id: agentId, includeRetired: true);
+    return row == null ? null : _fromRow(row: row);
   }
+
+  /// The orchestrator and agents on [profileId]'s roster, oldest first.
+  Future<List<SesoriAgent>> membersOfProfile({required String profileId}) async {
+    return [
+      for (final row in await _dao.listByProfile(profileId: profileId, includeRetired: false)) _fromRow(row: row),
+    ];
+  }
+
+  /// [membersOfProfile] with its retired agents among them, for reading
+  /// their history.
+  Future<List<SesoriAgent>> membersIncludingRetired({required String profileId}) async {
+    return [
+      for (final row in await _dao.listByProfile(profileId: profileId, includeRetired: true)) _fromRow(row: row),
+    ];
+  }
+
+  /// Whether [sessionId] is the session of a retired agent.
+  Future<bool> isRetiredSession({required String sessionId}) => _dao.isRetiredSession(sessionId: sessionId);
+
+  /// Takes the agent [agentId] off the roster now, for good. An opening
+  /// notice it still waited for is never sent.
+  Future<void> retire({required String agentId}) =>
+      _dao.retire(id: agentId, retiredAt: _clock.now().millisecondsSinceEpoch);
 
   /// The orchestrator of [profileId], or null while it has none.
   Future<SesoriAgent?> orchestratorOf({required String profileId}) async {
@@ -99,7 +129,7 @@ class SesoriAgentRepository._({
   /// The opening notice the agent [agentId] still waits for; null once it was
   /// sent, for an orchestrator and for an unknown agent.
   Future<SesoriOpeningNotice?> pendingOpeningNotice({required String agentId}) async {
-    final kind = (await _dao.getById(id: agentId))?.pendingOpeningNotice;
+    final kind = (await _dao.getById(id: agentId, includeRetired: false))?.pendingOpeningNotice;
     return kind == null ? null : _openingNoticeOf(kind: kind);
   }
 
@@ -194,6 +224,7 @@ class SesoriAgentRepository._({
       pluginId: pluginId,
       pause: null,
       createdAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
+      retiredAt: null,
     );
     await _dao.insertAgent(
       row: SesoriAgentDto(
@@ -211,6 +242,7 @@ class SesoriAgentRepository._({
         pauseReason: null,
         createdAt: agent.createdAt.millisecondsSinceEpoch,
         pendingOpeningNotice: openingNotice,
+        retiredAt: null,
       ),
     );
     return agent;
@@ -233,6 +265,10 @@ class SesoriAgentRepository._({
       _ => null,
     },
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
+    retiredAt: switch (row.retiredAt) {
+      final retiredAt? => DateTime.fromMillisecondsSinceEpoch(retiredAt, isUtc: true),
+      null => null,
+    },
   );
 
   static SesoriOpeningNotice _openingNoticeOf({required SesoriOpeningNoticeKind kind}) => switch (kind) {

@@ -20,6 +20,7 @@ const _seo = SesoriAgentSummary(
   pluginId: "claude",
   sessionId: "s-seo",
   pause: null,
+  retiredAt: null,
 );
 const _support = SesoriAgentSummary(
   id: "support",
@@ -28,6 +29,7 @@ const _support = SesoriAgentSummary(
   pluginId: "claude",
   sessionId: "s-support",
   pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "waiting on your to-do"),
+  retiredAt: null,
 );
 
 SesoriSkill _skill({required String name, required String? learnedBy}) => SesoriSkill(

@@ -39,6 +39,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`. |
+| `retire_agent` | Orchestrator: retires one of its profile's agents for good by `agent_id`; its duties come back to Sesori and the reply lists them and its open work. |
 | `list_outside_sessions` | Orchestrator: the newest active root sessions on this computer that are no profile's orchestrator or agent (terminal, IDE and 1.x app sessions, any harness), with session id, harness, folder, title, last activity and running or idle. Optional `harness`, `folder` (absolute), `limit` (default 20, 1–50) and `rescan`. |
 | `create_agent_from_session` | Orchestrator: hands one of those sessions to a new agent by `session_id`, `name`, `role` and optional `label`; the session itself becomes the agent's conversation. |
 | `pause_self` | Agent: pauses itself with a `reason` until the orchestrator resumes it. |
@@ -100,7 +101,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   non-pivot session
   never reaches them; they are not in the settings list, the `toolGroups` wire or `sesori-bridge config tool-group`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor
-  an agent is refused, `list_harnesses`, `create_agent`, `list_agents` and `resume_agent` refuse an agent, and
+  an agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `resume_agent` and `retire_agent` refuse an agent, and
   `pause_self` refuses the orchestrator. The orchestrator reaches only its own profile's agents; another profile's
   agent id reads as unknown.
 - `create_agent` refuses a blank or over-40-character name, a name its profile already uses (case-insensitive,
@@ -157,7 +158,19 @@ active Hermes profile has no MCP servers of its own, because a session given one
   the orchestrator when it lists none; an unshared one stays unchanged and answers 409, so a second Undo says it was already undone; 404 for an unknown skill.
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused. `GET /agents?profile=<id>` lists one profile's agents with their
-  pause (time in UTC milliseconds), and answers 400 without a profile.
+  pause (time in UTC milliseconds) and `retiredAt` (UTC milliseconds, null while on the roster), and answers 400
+  without a profile.
+- `retire_agent` keeps the agent's roster row and session and stamps `retired_at`; only an agent row can carry it. At
+  once: the marker and the duties' hand-back to the orchestrator (owner null) commit in one transaction, a running turn
+  stops the way Stop does (sub-agents included), its harness process is let go, its auto-continuation is turned off,
+  every wake-up of its session is cancelled, and its waiting opening notice is dropped. No bridge notice starts a turn
+  in a retired agent's session, so a command wake-up already running delivers nothing, and a command wake-up the
+  user allows after retirement is neither stored nor run. The reply names each handed-back duty with its id and each open work item, which stays on the retired
+  agent's list as history. From then on every tool reads the agent id as unknown (`message_agent`, work, duty,
+  learning and `retire_agent` again), `list_agents` and `get_brief` leave it out, no outbox delivers to it, and its
+  name is free for a new agent. The tool host reports its session as ended, so the PR monitor ends its watches
+  silently at the next poll. Its history routes (`/agents/:id/work`, messages, skills) still answer, and its session
+  stays hidden from session lists.
 - `create_agent` sends the new agent an opening notice that starts its first turn: who it is, to call `get_brief`, and
   to wait for Sesori's first message.
 - `list_outside_sessions` reads the catalog the 1.x all-sessions list reads (`SessionRepository.getSessionPage`, active

@@ -65,6 +65,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
     pluginId: "codex",
     sessionId: "seo-session",
     pause: null,
+    retiredAt: null,
   ),
   activity: const SesoriAgentActivity.idle(),
   messages: const [],

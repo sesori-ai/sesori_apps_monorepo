@@ -13,20 +13,43 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     await into(sesoriAgentsTable).insert(row);
   }
 
+  /// The roster member on [sessionId]; null for a retired agent's session.
   Future<SesoriAgentDto?> getBySession({required String sessionId}) {
-    return (select(sesoriAgentsTable)..where((row) => row.sessionId.equals(sessionId))).getSingleOrNull();
+    return (select(
+      sesoriAgentsTable,
+    )..where((row) => row.sessionId.equals(sessionId) & row.retiredAt.isNull())).getSingleOrNull();
   }
 
-  Future<SesoriAgentDto?> getById({required String id}) {
-    return (select(sesoriAgentsTable)..where((row) => row.id.equals(id))).getSingleOrNull();
+  Future<SesoriAgentDto?> getById({required String id, required bool includeRetired}) {
+    return (select(sesoriAgentsTable)
+          ..where((row) => row.id.equals(id) & (includeRetired ? const Constant(true) : row.retiredAt.isNull())))
+        .getSingleOrNull();
   }
 
   /// The orchestrator and agents of [profileId], oldest first.
-  Future<List<SesoriAgentDto>> listByProfile({required String profileId}) {
+  Future<List<SesoriAgentDto>> listByProfile({required String profileId, required bool includeRetired}) {
     return (select(sesoriAgentsTable)
-          ..where((row) => row.profileId.equals(profileId))
+          ..where(
+            (row) => row.profileId.equals(profileId) & (includeRetired ? const Constant(true) : row.retiredAt.isNull()),
+          )
           ..orderBy([(row) => OrderingTerm.asc(row.createdAt), (row) => OrderingTerm.asc(row.id)]))
         .get();
+  }
+
+  /// Whether [sessionId] is the session of a retired agent.
+  Future<bool> isRetiredSession({required String sessionId}) async {
+    final row = await (select(
+      sesoriAgentsTable,
+    )..where((row) => row.sessionId.equals(sessionId) & row.retiredAt.isNotNull())).getSingleOrNull();
+    return row != null;
+  }
+
+  /// Retires the agent [id] at [retiredAt], UTC milliseconds. An opening
+  /// notice it still waited for is never sent.
+  Future<void> retire({required String id, required int retiredAt}) async {
+    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
+      SesoriAgentsTableCompanion(retiredAt: Value(retiredAt), pendingOpeningNotice: const Value(null)),
+    );
   }
 
   /// Sets or, with both null, clears the pause of the agent [id].

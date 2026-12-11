@@ -31,6 +31,7 @@ _SesoriAgentSummary _$SesoriAgentSummaryFromJson(Map json) =>
           : SesoriAgentPauseSummary.fromJson(
               Map<String, dynamic>.from(json['pause'] as Map),
             ),
+      retiredAt: (json['retiredAt'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$SesoriAgentSummaryToJson(_SesoriAgentSummary instance) =>
@@ -41,6 +42,7 @@ Map<String, dynamic> _$SesoriAgentSummaryToJson(_SesoriAgentSummary instance) =>
       'pluginId': instance.pluginId,
       'sessionId': instance.sessionId,
       'pause': ?instance.pause?.toJson(),
+      'retiredAt': ?instance.retiredAt,
     };
 
 _SesoriAgentPauseSummary _$SesoriAgentPauseSummaryFromJson(Map json) =>
