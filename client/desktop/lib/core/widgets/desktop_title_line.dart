@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:math" as math;
 
 import "package:flutter/foundation.dart";
@@ -28,14 +29,21 @@ class const DesktopTitleLineInset({super.key, required final Widget child}) exte
   static double get controlsStart => defaultTargetPlatform == TargetPlatform.macOS ? 84 : 6;
 
   /// What a page's top-start corner keeps clear: the controls, as wide as the
-  /// computer's name makes them, and a gap after them. Needs the
-  /// [DesktopTitleLineScope] the cockpit puts above its pages.
-  static double clearanceOf(BuildContext context) =>
-      controlsStart +
-      _ComputerButton.width(nameWidth: _TitleLineExtent.of(context).nameWidth) +
-      _gap +
-      buttonSize +
-      _gap;
+  /// computer's name makes them, "Restart to update" while an update waits,
+  /// and a gap after them. Needs the [DesktopTitleLineScope] the cockpit puts
+  /// above its pages.
+  static double clearanceOf(BuildContext context) {
+    final extent = _TitleLineExtent.of(context);
+    return controlsStart +
+        _ComputerButton.width(nameWidth: extent.nameWidth) +
+        _gap +
+        buttonSize +
+        _gap +
+        switch (extent.restart) {
+          (ready: _, :final width) => width + _gap,
+          null => 0,
+        };
+  }
 
   /// Starts [child] past the traffic lights, for a route over the whole
   /// window, which the title line's controls never cover.
@@ -81,6 +89,10 @@ class _DesktopTitleLineScopeState() extends State<DesktopTitleLineScope> {
   @override
   Widget build(BuildContext context) {
     final computer = _titleLineComputer(context);
+    final restart = switch (context.select((BridgeControlCubit cubit) => cubit.state.updateState)) {
+      final DesktopUpdateReady ready => (ready: ready, width: _RestartToUpdateButton.width(context: context)),
+      DesktopUpdateIdle() || DesktopUpdateManagedBySystem() || DesktopUpdateUnavailable() => null,
+    };
     // A new name (one arriving, a rename, a switch) slides; a width the window's
     // cap or the text scale changes follows at once, so a live resize never
     // trails the window's edge.
@@ -95,16 +107,22 @@ class _DesktopTitleLineScopeState() extends State<DesktopTitleLineScope> {
       duration: newName && !context.isReducedMotion ? DesktopTitleLineScope.resize : Duration.zero,
       curve: Curves.easeOut,
       builder: (context, nameWidth, _) =>
-          _TitleLineExtent(computer: computer, nameWidth: nameWidth, child: widget.child),
+          _TitleLineExtent(computer: computer, nameWidth: nameWidth, restart: restart, child: widget.child),
     );
   }
 }
+
+/// A staged update and how wide its "Restart to update" button is drawn.
+typedef _TitleLineRestart = ({DesktopUpdateReady ready, double width});
 
 class const _TitleLineExtent({
   required final _TitleLineComputer computer,
 
   /// The name's drawn width, at most [_ComputerButton.maxNameWidth].
   required final double nameWidth,
+
+  /// Null until an update is staged.
+  required final _TitleLineRestart? restart,
   required super.child,
 }) extends InheritedWidget {
   static _TitleLineExtent of(BuildContext context) =>
@@ -113,7 +131,7 @@ class const _TitleLineExtent({
 
   @override
   bool updateShouldNotify(_TitleLineExtent oldWidget) =>
-      computer != oldWidget.computer || nameWidth != oldWidget.nameWidth;
+      computer != oldWidget.computer || nameWidth != oldWidget.nameWidth || restart != oldWidget.restart;
 }
 
 /// The computer the app works on, as the title line shows it.
@@ -149,8 +167,9 @@ _TitleLineComputer _titleLineComputer(BuildContext context) {
 }
 
 /// The cockpit's controls on the title line, after the traffic lights on macOS:
-/// the computer the app works on, with its status, and Settings. They stay put
-/// on every page. Needs a [DesktopTitleLineScope] above it.
+/// the computer the app works on, with its status, Settings, and "Restart to
+/// update" once an update is staged. They stay put on every page. Needs a
+/// [DesktopTitleLineScope] above it.
 class const DesktopTitleLineControls({
   super.key,
   required final ComputerSwitchCallback onSwitchComputer,
@@ -192,6 +211,12 @@ class const DesktopTitleLineControls({
               icon: const Icon(TablerLight.settings, size: 16),
             ),
           ),
+          if (_TitleLineExtent.of(context).restart case (:final ready, :final width))
+            SizedBox(
+              width: width,
+              height: size,
+              child: _RestartToUpdateButton(ready: ready),
+            ),
         ],
       ),
     );
@@ -341,6 +366,118 @@ class const _ComputerButton({
           builder: (context, close) => DesktopBridgePopover(close: close, onOpenSettings: onOpenBridgeSettings),
         ),
       ],
+    );
+  }
+}
+
+/// "Restart to update" while an update is staged, so an app that never quits
+/// still gets it. It exits as Settings' row does, through [BridgeControlCubit],
+/// which keeps mid-turn agents' continuations and paused agents paused. While
+/// another action locks the controls, a tap shows why instead of restarting.
+class const _RestartToUpdateButton({required final DesktopUpdateReady ready}) extends StatefulWidget {
+  static const double _iconSize = 16;
+
+  static TextStyle _labelStyle({required BuildContext context, required bool locked}) {
+    final colors = context.prego.colors;
+    return context.prego.textTheme.textSm.medium.copyWith(
+      color: locked ? colors.textDisabled : colors.textBrandSecondary,
+    );
+  }
+
+  /// How wide the button is drawn, measured before layout for the pages'
+  /// clearance, as [_ComputerButton.nameWidth] is.
+  static double width({required BuildContext context}) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: context.loc.desktopUpdatesRestart,
+        style: resolveTextStyle(
+          context: context,
+          style: _labelStyle(context: context, locked: false),
+        ),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: _ComputerButton._nameScaler(context),
+      maxLines: 1,
+    )..layout();
+    final labelWidth = painter.width.ceilToDouble();
+    painter.dispose();
+    return _ComputerButton._startPadding +
+        _iconSize +
+        _ComputerButton._nameGap +
+        labelWidth +
+        _ComputerButton._endPadding;
+  }
+
+  @override
+  State<_RestartToUpdateButton> createState() => _RestartToUpdateButtonState();
+}
+
+class _RestartToUpdateButtonState() extends State<_RestartToUpdateButton> {
+  final _tooltip = GlobalKey<TooltipState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final activity = context.select((BridgeControlCubit cubit) => cubit.state.activity);
+    final String? lockedReason = switch (activity) {
+      BridgeControlActivity.idle => null,
+      BridgeControlActivity.toggling => loc.desktopUpdatesRestartLockedToggling,
+      BridgeControlActivity.signingOut => loc.desktopUpdatesRestartLockedSigningOut,
+      BridgeControlActivity.configuringLaunchAtLogin => loc.desktopUpdatesRestartLockedLaunchAtLogin,
+      BridgeControlActivity.quitting => loc.desktopUpdatesRestartLockedQuitting,
+    };
+    final ready = widget.ready;
+    final String version = switch (ready.internalBuildNumber) {
+      final int build => loc.desktopUpdatesInternalBuildVersion(ready.version, build),
+      null => ready.version,
+    };
+    final message = lockedReason ?? loc.desktopUpdatesRestartDescription(version);
+    final style = _RestartToUpdateButton._labelStyle(context: context, locked: lockedReason != null);
+    void onTap() => lockedReason == null
+        ? unawaited(context.read<BridgeControlCubit>().restartToUpdate())
+        : _tooltip.currentState?.ensureTooltipVisible();
+    return SelectionContainer.disabled(
+      child: Tooltip(
+        key: _tooltip,
+        message: message,
+        excludeFromSemantics: true,
+        child: Semantics(
+          button: true,
+          label: loc.desktopUpdatesRestart,
+          hint: message,
+          onTap: onTap,
+          excludeSemantics: true,
+          child: InkWell(
+            key: const Key("desktop-title-restart-to-update"),
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(PregoRadius.sm),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: _ComputerButton._startPadding,
+                end: _ComputerButton._endPadding,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: _ComputerButton._nameGap,
+                children: [
+                  Icon(TablerLight.rotate_clockwise, size: _RestartToUpdateButton._iconSize, color: style.color),
+                  Flexible(
+                    child: Text(
+                      loc.desktopUpdatesRestart,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: _ComputerButton._nameScaler(context),
+                      style: style,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

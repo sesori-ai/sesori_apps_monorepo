@@ -394,6 +394,30 @@ abstract class AppLocalizations {
   /// **'Version {version} is ready. Restart Sesori to start using it.'**
   String desktopUpdatesRestartDescription(String version);
 
+  /// Why Restart to update can't run yet: the bridge is starting or stopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the bridge to finish turning on or off, then restart.'**
+  String get desktopUpdatesRestartLockedToggling;
+
+  /// Why Restart to update can't run yet: a sign-out is in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for sign-out to finish, then restart.'**
+  String get desktopUpdatesRestartLockedSigningOut;
+
+  /// Why Restart to update can't run yet: the launch-at-login setting is being changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the launch at login change to finish, then restart.'**
+  String get desktopUpdatesRestartLockedLaunchAtLogin;
+
+  /// Why Restart to update can't run: the app is already quitting.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori is already quitting.'**
+  String get desktopUpdatesRestartLockedQuitting;
+
   /// Settings owned by the connected bridge, which may be on another computer.
   ///
   /// In en, this message translates to:

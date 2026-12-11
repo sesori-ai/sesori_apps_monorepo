@@ -47,6 +47,17 @@ Internal builds show the build number beside the version ("1.10.0 (build 1066)")
 show the version only. Failure signals: the row shows no progress, says up to date after a
 failed check, or the rows jump when the restart row arrives.
 
+An always-on window never quits, so a ready update is also offered in the main window: a quiet
+**Restart to update** button (brand-coloured icon and label) on the title line, after the
+computer button and Settings, on every page. Its tooltip names the version as the Settings row
+does, and page toolbars keep clear of it. It runs the same restart to update as the Settings
+row: mid-turn agents get their continuation and paused agents stay paused. While another action
+locks the controls (bridge turning on or off, sign-out, launch at login change, quitting) it
+greys out, and a tap shows the reason in its tooltip instead of restarting. It is absent while
+no update is ready, on DEB/RPM until a new bundle is installed, and on development builds.
+Failure signals: the button never appears once Settings offers the restart, a page title slides
+under it, a locked tap does nothing visible, or a tap restarts without the update.
+
 A phone connected to this computer's bridge can also restart into a ready update (see
 `bridge-installation-and-updates.md`). That request runs the same restart to update as the
 Settings row, for each install kind below.

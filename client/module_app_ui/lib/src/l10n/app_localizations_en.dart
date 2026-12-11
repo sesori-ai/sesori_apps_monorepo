@@ -175,6 +175,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopUpdatesRestartLockedToggling => 'Wait for the bridge to finish turning on or off, then restart.';
+
+  @override
+  String get desktopUpdatesRestartLockedSigningOut => 'Wait for sign-out to finish, then restart.';
+
+  @override
+  String get desktopUpdatesRestartLockedLaunchAtLogin => 'Wait for the launch at login change to finish, then restart.';
+
+  @override
+  String get desktopUpdatesRestartLockedQuitting => 'Sesori is already quitting.';
+
+  @override
   String get desktopSettingsConnectedBridge => 'Connected bridge';
 
   @override
