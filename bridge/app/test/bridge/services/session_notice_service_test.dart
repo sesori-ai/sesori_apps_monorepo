@@ -5,7 +5,6 @@ import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_quietness.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
-import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
@@ -17,6 +16,8 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Ses
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginBusyPromptHandling;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../../helpers/sesori_roster_test_support.dart";
 
 const _notice = SessionNotice(
   summary: "You allowed pausing “Nightly”.",
@@ -31,7 +32,7 @@ void main() {
   late _Events events;
   late _Plugins plugins;
   late _Tasks tasks;
-  late _Agents agents;
+  late RetiredSessionAgents agents;
   late SessionNoticeService service;
 
   setUp(() {
@@ -40,7 +41,7 @@ void main() {
     events = _Events();
     plugins = _Plugins();
     tasks = _Tasks();
-    agents = _Agents();
+    agents = RetiredSessionAgents();
     final operations = SessionOperationDispatcher(sessionRepository: sessions);
     addTearDown(operations.dispose);
     service = SessionNoticeService(
@@ -429,16 +430,6 @@ final class _Plugins() implements PluginLifecycleService {
 
   @override
   PluginBusyPromptHandling? busyPromptHandling({required String pluginId}) => handling;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-final class _Agents() implements SesoriAgentRepository {
-  final Set<String> retiredSessionIds = {};
-
-  @override
-  Future<bool> isRetiredSession({required String sessionId}) async => retiredSessionIds.contains(sessionId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

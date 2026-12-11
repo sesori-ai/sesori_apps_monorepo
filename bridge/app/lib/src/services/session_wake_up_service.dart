@@ -11,6 +11,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/session_wake_up.dart";
 import "../repositories/models/stored_session.dart";
+import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/session_wake_up_repository.dart";
 import "check_in_service.dart";
@@ -50,6 +51,7 @@ import "wake_up_command_description_builder.dart";
 class SessionWakeUpService({
   required final SessionWakeUpRepository _wakeUps,
   required final SessionRepository _sessions,
+  required final SesoriAgentRepository _agents,
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final SessionNoticeService _notices,
   required final SessionWakeUpDescriptionBuilder _descriptions,
@@ -364,11 +366,13 @@ class SessionWakeUpService({
   }
 
   /// Stores an allowed command wake-up, its first time counting from now.
-  /// Null when its session is gone or archived meanwhile.
+  /// Null when its session is gone, archived or retired meanwhile.
   Future<StoredSessionWakeUp?> _storeAllowed({required ScheduleCommandWakeUp change}) async {
     final sessionId = change.sessionId;
     if (await _activeSession(sessionId: sessionId) == null) {
-      Log.i("Set no wake-up for session $sessionId: it was archived or deleted before its command was allowed");
+      Log.i(
+        "Set no wake-up for session $sessionId: it was archived, deleted or retired before its command was allowed",
+      );
       return null;
     }
     final now = _clock.now().toUtc();
@@ -450,9 +454,12 @@ class SessionWakeUpService({
   }
 
   /// [sessionId]'s row while it is neither archived nor deleted.
+  /// The session [sessionId], or null when it is deleted, archived or the
+  /// session of a retired agent, where no wake-up may be stored or fire.
   Future<StoredSession?> _activeSession({required String sessionId}) async {
     final session = await _sessions.getStoredSession(sessionId: sessionId);
-    return session == null || session.archivedAt != null ? null : session;
+    if (session == null || session.archivedAt != null) return null;
+    return await _agents.isRetiredSession(sessionId: sessionId) ? null : session;
   }
 
   /// Where a command for [session] runs: its worktree when it has one.

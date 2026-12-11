@@ -165,6 +165,7 @@ void main() {
       mutations: RecordingArmingMutations(),
       wakeUps: wakeUps = SessionWakeUpRepository(dao: SessionWakeUpDao(database: db)),
       sessions: sessions,
+      agents: RetiredSessionAgents(),
       calculator: const ScheduledTaskOccurrenceCalculator(),
       notices: notices,
       descriptions: const SessionWakeUpDescriptionBuilder(),

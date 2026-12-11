@@ -1013,6 +1013,7 @@ class Orchestrator({
     final sessionWakeUpService = SessionWakeUpService(
       wakeUps: sessionWakeUps,
       sessions: sessionRepository,
+      agents: _sesoriAgents,
       calculator: scheduledTaskOccurrenceCalculator,
       notices: sessionNoticeService,
       descriptions: const SessionWakeUpDescriptionBuilder(),
