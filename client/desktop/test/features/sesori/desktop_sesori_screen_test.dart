@@ -104,7 +104,6 @@ void main() {
       initialState: const AgentDetailState.loaded(
         agent: seo,
         activity: SesoriAgentActivity.idle(),
-        messages: [],
         openItems: [],
         blockedItems: [],
         doneItems: [],
@@ -216,7 +215,7 @@ void main() {
                                     key: const Key("talk-with-seo"),
                                     onPressed: () => SesoriAgentLinks.maybeOf(
                                       context,
-                                    )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
+                                    )?.openAgent(agentId: "seo", agentName: "SEO"),
                                     child: const Text("Talk with SEO"),
                                   ),
                                   // Stands in for a card about the user's question on a To-do.
@@ -582,9 +581,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets("an agent's page opens in the panel, and Ask Sesori fills the chat's composer and focuses it", (
-    tester,
-  ) async {
+  testWidgets("an agent's page opens in the panel, beside the chat", (tester) async {
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
     await tester.pumpAndSettle();
@@ -594,12 +591,6 @@ void main() {
     expect(find.descendant(of: panel, matching: find.byType(SesoriAgentView)), findsOneWidget);
     // The chat stays beside the panel, at its width.
     expect(chatWidth(tester), 800);
-
-    await tester.ensureVisible(find.byKey(const Key("sesori-agent-ask")));
-    await tester.tap(find.byKey(const Key("sesori-agent-ask")));
-    await tester.pump();
-    verify(() => agent.askSesori(text: "About SEO: ")).called(1);
-    expect(FocusScope.of(tester.element(chat)).hasFocus, isTrue);
   });
 
   testWidgets("Sesori's work list opens read-only in the Agents tab, beside the chat", (tester) async {
@@ -922,7 +913,6 @@ void main() {
       initialState: const AgentDetailState.loaded(
         agent: seo,
         activity: SesoriAgentActivity.idle(),
-        messages: [],
         openItems: [],
         blockedItems: [],
         doneItems: [],

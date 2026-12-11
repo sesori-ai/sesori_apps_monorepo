@@ -68,7 +68,6 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
     retiredAt: null,
   ),
   activity: const SesoriAgentActivity.idle(),
-  messages: const [],
   openItems: const [],
   blockedItems: const [],
   doneItems: const [],
@@ -349,7 +348,7 @@ void main() {
         child: SesoriAgentView(
           createCubit: () => cubit,
           name: "SEO",
-          onAskedSesori: () {},
+
           openExternalLink: ({required url, required mode}) async => true,
         ),
       ),
@@ -380,7 +379,7 @@ void main() {
           child: SesoriAgentView(
             createCubit: () => cubit,
             name: "SEO",
-            onAskedSesori: () {},
+
             openExternalLink: ({required url, required mode}) async {
               opened.add(url);
               return true;
@@ -431,7 +430,7 @@ void main() {
             child: SesoriAgentView(
               createCubit: () => cubit,
               name: "SEO",
-              onAskedSesori: () {},
+
               openExternalLink: ({required url, required mode}) async => true,
             ),
           ),
@@ -500,7 +499,7 @@ void main() {
           child: SesoriAgentView(
             createCubit: () => cubit,
             name: "SEO",
-            onAskedSesori: () {},
+
             openExternalLink: ({required url, required mode}) async => true,
           ),
         ),
@@ -548,7 +547,7 @@ void main() {
         child: SesoriAgentView(
           createCubit: () => cubit,
           name: "SEO",
-          onAskedSesori: () {},
+
           openExternalLink: ({required url, required mode}) async => true,
         ),
       ),
@@ -610,7 +609,7 @@ void main() {
         child: SesoriAgentView(
           createCubit: () => cubit,
           name: "SEO",
-          onAskedSesori: () {},
+
           openExternalLink: ({required url, required mode}) async => true,
         ),
       ),

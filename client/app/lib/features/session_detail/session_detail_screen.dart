@@ -11,7 +11,6 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
-import "../sesori/sesori_agents_screen.dart" show SesoriReturnedToChat;
 import "widgets/session_detail_composer_controls.dart";
 
 class const SessionDetailScreen({
@@ -67,11 +66,9 @@ class const SesoriChatSession({
       sessionId: sessionId,
       projectId: projectId,
       expectedDetailRoute: AppRouteDef.sesori,
-      // Its Ask Sesori closes back onto this chat, so its result has nothing
-      // left to do.
       child: SesoriAgentLinks(
-        openAgentMessages: ({required agentId, required agentName}) =>
-            unawaited(context.pushRoute<SesoriReturnedToChat>(AppRoute.sesoriAgent(agentId: agentId, name: agentName))),
+        openAgent: ({required agentId, required agentName}) =>
+            unawaited(context.pushRoute<void>(AppRoute.sesoriAgent(agentId: agentId, name: agentName))),
         child: _MobileSessionDetailBody(
           projectId: projectId,
           projectName: null,

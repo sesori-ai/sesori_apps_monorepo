@@ -31,8 +31,7 @@ class const DesktopSesoriSidePanel({
   required final InboxCounts? counts,
   required final void Function({required SesoriInboxPage page}) onOpenPage,
 
-  /// Gives Sesori's chat the keyboard, from the Agents tab's Sesori row and
-  /// after an agent's Ask Sesori.
+  /// Gives Sesori's chat the keyboard, from the Agents tab's Sesori row.
   required final VoidCallback onOpenSesori,
   required final DesktopSesoriPanelContent content,
 }) extends StatefulWidget {
@@ -92,12 +91,11 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     builder: (_) => SesoriAgentView(
       createCubit: () => widget.content.createAgentCubit(agentId: agentId),
       name: name,
-      onAskedSesori: widget.onOpenSesori,
       openExternalLink: openDesktopExternalLink,
     ),
   );
 
-  /// Shows agent [agentId]'s page, on its Messages tab, in the Agents tab,
+  /// Shows agent [agentId]'s page in the Agents tab,
   /// revealing the panel when it is hidden. A page already open there gives
   /// way to it.
   void openAgent({required String agentId, required String agentName}) {

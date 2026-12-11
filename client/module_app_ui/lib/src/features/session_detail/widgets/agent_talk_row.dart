@@ -56,7 +56,7 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
         padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
         child: _LinkRow(
           key: AgentTalkRow.openKey,
-          onTap: () => links.openAgentMessages(agentId: agent.id, agentName: agent.name),
+          onTap: () => links.openAgent(agentId: agent.id, agentName: agent.name),
           child: header,
         ),
       );
@@ -99,7 +99,7 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
                     for (final agent in agents)
                       _LinkRow(
                         key: ValueKey("agentTalk.open.${agent.id}"),
-                        onTap: () => links.openAgentMessages(agentId: agent.id, agentName: agent.name),
+                        onTap: () => links.openAgent(agentId: agent.id, agentName: agent.name),
                         child: Text(
                           loc.sesoriTalkOpenAgent(agent.name),
                           style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary),

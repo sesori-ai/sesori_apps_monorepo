@@ -7516,12 +7516,6 @@ abstract class AppLocalizations {
   /// **'next: {when}'**
   String sesoriAgentNextFire(String when);
 
-  /// Agent page tab: what the agent and Sesori said to each other.
-  ///
-  /// In en, this message translates to:
-  /// **'Messages'**
-  String get sesoriAgentTabMessages;
-
   /// Agent page tab: the agent's work list and recurring duties.
   ///
   /// In en, this message translates to:
@@ -7551,36 +7545,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It moved to another profile, or its profile closed.'**
   String get sesoriAgentMissingBody;
-
-  /// Line at the top of an agent page's Messages tab, saying what the tab holds.
-  ///
-  /// In en, this message translates to:
-  /// **'What Sesori and {name} said to each other'**
-  String sesoriAgentMessagesSubtitle(String name);
-
-  /// Messages tab with no messages.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} and Sesori haven\'t talked yet.'**
-  String sesoriAgentMessagesEmpty(String name);
-
-  /// Note under a message that waits for its recipient, such as a paused agent.
-  ///
-  /// In en, this message translates to:
-  /// **'Not delivered yet'**
-  String get sesoriAgentMessageWaiting;
-
-  /// Agent page button that starts a question to Sesori about the agent in Sesori's chat.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask Sesori about {name}'**
-  String sesoriAskAbout(String name);
-
-  /// What the Ask Sesori button adds to Sesori's composer; the user finishes and sends it. Keep the trailing space.
-  ///
-  /// In en, this message translates to:
-  /// **'About {name}: '**
-  String sesoriAskAboutDraft(String name);
 
   /// Heading over an agent's open work items.
   ///

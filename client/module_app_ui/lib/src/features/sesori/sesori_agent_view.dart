@@ -19,11 +19,9 @@ import "sesori_status_view.dart";
 import "sesori_work_sections.dart";
 
 /// An agent's page, read-only but for Stop, Pause and Resume and cancelling
-/// its wake-ups: what it and
-/// Sesori said to each other, its work, wake-ups and the pull requests it
-/// watches, and its skills. The user talks to
-/// Sesori about it, never to it. A pull request opens the same detail card as
-/// on Sesori's PRs tab, through the [SesoriPullRequestsCubit] above.
+/// its wake-ups: its work, wake-ups and the pull requests it watches, and its
+/// skills. A pull request opens the same detail card as on Sesori's PRs tab,
+/// through the [SesoriPullRequestsCubit] above.
 class const SesoriAgentView({
   super.key,
   required final AgentDetailCubit Function() createCubit,
@@ -31,29 +29,23 @@ class const SesoriAgentView({
   /// The agent's name while its page loads, when the opener knows it.
   required final String? name,
 
-  /// Goes back to Sesori's chat, whose composer now starts a question about
-  /// the agent.
-  required final VoidCallback onAskedSesori,
-
   /// Opens a pull request the agent watches, from its card.
   required final ExternalLinkOpener openExternalLink,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => createCubit(),
-    child: _AgentPage(name: name, onAskedSesori: onAskedSesori, openExternalLink: openExternalLink),
+    child: _AgentPage(name: name, openExternalLink: openExternalLink),
   );
 }
 
 enum _AgentTab() {
-  messages,
   work,
   skills,
 }
 
 class const _AgentPage({
   required final String? name,
-  required final VoidCallback onAskedSesori,
   required final ExternalLinkOpener openExternalLink,
 }) extends StatefulWidget {
   @override
@@ -61,7 +53,7 @@ class const _AgentPage({
 }
 
 class _AgentPageState() extends State<_AgentPage> {
-  _AgentTab _tab = _AgentTab.messages;
+  _AgentTab _tab = _AgentTab.work;
 
   /// A pull to refresh that fails while the page shows says so, and why.
   Future<void> _refresh() async {
@@ -152,7 +144,6 @@ class _AgentPageState() extends State<_AgentPage> {
             sliver: SliverToBoxAdapter(
               child: GlassSegmentedControl(
                 segments: [
-                  GlassSegment(label: loc.sesoriAgentTabMessages),
                   GlassSegment(label: loc.sesoriAgentTabWork),
                   GlassSegment(label: loc.sesoriAgentTabSkills),
                 ],
@@ -173,14 +164,6 @@ class _AgentPageState() extends State<_AgentPage> {
               ),
               sliver: SliverToBoxAdapter(
                 child: switch (_tab) {
-                  _AgentTab.messages => _MessagesTab(
-                    loaded: state,
-                    onAsk: () {
-                      cubit.askSesori(text: loc.sesoriAskAboutDraft(state.agent.name));
-                      // ponytail: while Sesori restarts the question is not kept; its chat says why.
-                      widget.onAskedSesori();
-                    },
-                  ),
                   _AgentTab.work => _WorkTab(loaded: state, openExternalLink: widget.openExternalLink),
                   _AgentTab.skills => _SkillsTab(loaded: state),
                 },
@@ -218,70 +201,6 @@ class _AgentPageState() extends State<_AgentPage> {
           ),
         ],
       },
-    );
-  }
-}
-
-// Messages.
-
-class const _MessagesTab({required final AgentDetailLoaded loaded, required final VoidCallback onAsk})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final loc = context.loc;
-    final prego = context.prego;
-    final AgentDetailLoaded(:agent, :messages) = loaded;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: PregoSpacing.sm),
-          child: Text(
-            loc.sesoriAgentMessagesSubtitle(agent.name),
-            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
-          ),
-        ),
-        if (messages.isEmpty)
-          _EmptyNote(text: loc.sesoriAgentMessagesEmpty(agent.name))
-        else
-          for (final message in messages)
-            Padding(
-              key: Key("sesori-agent-message-${message.id}"),
-              padding: const EdgeInsets.symmetric(vertical: PregoSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Agents write Markdown; the speaker, escaped as plain text,
-                  // leads its first line. A message can be selected and copied.
-                  PregoReadableSelectionArea(
-                    child: SesoriAgentMarkdown(
-                      data:
-                          "**${_escapeMarkdown(text: switch (message.direction) {
-                            SesoriMessageDirection.toAgent => sesoriName,
-                            SesoriMessageDirection.toSesori => agent.name,
-                          })}** · ${message.text}",
-                    ),
-                  ),
-                  if (message.sentAt == null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: PregoSpacing.xs),
-                      child: Text(
-                        loc.sesoriAgentMessageWaiting,
-                        style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        const SizedBox(height: PregoSpacing.xl),
-        PregoButtonsSolid(
-          key: const Key("sesori-agent-ask"),
-          label: loc.sesoriAskAbout(agent.name),
-          hierarchy: PregoButtonsSolidHierarchy.secondary,
-          size: PregoButtonsSolidSize.lg,
-          onPressed: onAsk,
-        ),
-      ],
     );
   }
 }
@@ -582,8 +501,3 @@ class const _EmptyNote({required final String text}) extends StatelessWidget {
     ),
   );
 }
-
-/// [text] with every Markdown punctuation mark backslash-escaped, so it reads
-/// as written: "my_agent" stays upright.
-String _escapeMarkdown({required String text}) =>
-    text.replaceAllMapped(RegExp(r"[\\`*_{}\[\]()#+\-.!|<>~]"), (m) => "\\${m[0]}");

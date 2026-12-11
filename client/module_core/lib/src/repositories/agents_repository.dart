@@ -28,14 +28,6 @@ class AgentsRepository({required final AgentsApi _api}) {
     };
   }
 
-  /// What [agentId] and Sesori said to each other, oldest first.
-  Future<ApiResponse<List<SesoriAgentMessage>>> loadMessages({required String agentId}) async {
-    return switch (await _api.getMessages(agentId: agentId)) {
-      SuccessResponse(:final data) => ApiResponse.success(data.messages),
-      ErrorResponse(:final error) => ApiResponse.error(error),
-    };
-  }
-
   /// [agentId]'s instructions, its own skills and the ones everyone shares.
   Future<ApiResponse<SesoriAgentSkills>> loadSkills({required String agentId}) => _api.getSkills(agentId: agentId);
 

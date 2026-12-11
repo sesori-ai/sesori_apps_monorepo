@@ -121,22 +121,6 @@ SesoriSkill _skill({required String id, required SesoriSkillAudience audience}) 
 final _page = AgentDetailState.loaded(
   agent: _seo,
   activity: const SesoriAgentActivity.idle(),
-  messages: const [
-    SesoriAgentMessage(
-      id: "m1",
-      direction: SesoriMessageDirection.toAgent,
-      text: "Check the rankings",
-      createdAt: 0,
-      sentAt: 1,
-    ),
-    SesoriAgentMessage(
-      id: "m2",
-      direction: SesoriMessageDirection.toSesori,
-      text: "Rankings are up",
-      createdAt: 2,
-      sentAt: null,
-    ),
-  ],
   openItems: [_item(id: "open", state: const SesoriWorkItemState.open())],
   blockedItems: [
     _blocked(
@@ -300,7 +284,7 @@ void main() {
         child: SesoriAgentView(
           createCubit: () => pageCubit,
           name: "SEO",
-          onAskedSesori: () {},
+
           openExternalLink: _noLink,
         ),
       ),
@@ -309,58 +293,20 @@ void main() {
     expect(find.textContaining("waiting for you"), findsOneWidget);
   });
 
-  testWidgets("an agent's page opens on its Messages tab, which shows the exchange and asks Sesori", (tester) async {
+  testWidgets("an agent's page opens on its Work tab, beside Skills, with no Messages tab", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_page);
-    var asked = 0;
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(
-          createCubit: () => cubit,
-          name: "SEO",
-          onAskedSesori: () => asked++,
-          openExternalLink: _noLink,
-        ),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text("Messages"), findsOneWidget);
-    expect(find.text("Talk"), findsNothing);
-    expect(find.text("What Sesori and SEO said to each other"), findsOneWidget);
-    expect(find.textContaining("Check the rankings"), findsOneWidget);
-    expect(find.textContaining("Rankings are up"), findsOneWidget);
-    expect(find.text("Not delivered yet"), findsOneWidget);
-
-    await tester.ensureVisible(find.byKey(const Key("sesori-agent-ask")));
-    await tester.tap(find.byKey(const Key("sesori-agent-ask")));
-    verify(() => cubit.askSesori(text: "About SEO: ")).called(1);
-    expect(asked, 1);
-
-    // A message is content to copy; the Ask button stays a control.
-    expect(
-      find.ancestor(of: find.textContaining("Rankings are up"), matching: find.byType(PregoReadableSelectionArea)),
-      findsOneWidget,
-    );
-    expect(
-      find.ancestor(of: find.byKey(const Key("sesori-agent-ask")), matching: find.byType(PregoReadableSelectionArea)),
-      findsNothing,
-    );
-  });
-
-  testWidgets("an agent's name reads as written beside its messages", (tester) async {
-    final cubit = _MockAgentDetailCubit();
-    when(() => cubit.state).thenReturn(
-      (_page as AgentDetailLoaded).copyWith(agent: _seo.copyWith(name: "seo_bot_*2*")),
-    );
-    await tester.pumpWidget(
-      _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: null, onAskedSesori: () {}, openExternalLink: _noLink),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining("seo_bot_*2* · Rankings are up"), findsOneWidget);
+    expect(find.text("Work"), findsOneWidget);
+    expect(find.text("Skills"), findsOneWidget);
+    expect(find.text("Messages"), findsNothing);
+    expect(find.byKey(const Key("sesori-agent-work-open")), findsOneWidget);
   });
 
   testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {
@@ -368,7 +314,7 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -416,7 +362,7 @@ void main() {
     when(() => cubit.setPaused(paused: false)).thenAnswer((_) async => AgentPauseOutcome.failed);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -450,7 +396,7 @@ void main() {
           key: const ValueKey("paused"),
           createCubit: () => cubit,
           name: "SEO",
-          onAskedSesori: () {},
+
           openExternalLink: _noLink,
         ),
       ),
@@ -471,7 +417,7 @@ void main() {
     when(() => cubit.cancelWakeUp(wakeUpId: "report")).thenAnswer((_) async => false);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -506,7 +452,7 @@ void main() {
     whenListen(cubit, states.stream, initialState: _page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -532,7 +478,7 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -587,7 +533,7 @@ void main() {
     whenListen(cubit, states.stream, initialState: _page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -657,7 +603,7 @@ void main() {
     );
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -683,7 +629,7 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();

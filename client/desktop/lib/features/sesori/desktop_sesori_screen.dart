@@ -115,7 +115,6 @@ class const DesktopSesoriScreen({
           agentsService: getIt<SesoriAgentsService>(),
           sseEventTracker: getIt<SseEventTracker>(),
           connectionService: getIt<ConnectionService>(),
-          composerDraftRepository: getIt<ComposerDraftRepository>(),
           abortService: getIt<SessionAbortService>(),
         ),
         createCalendarCubit: () => CalendarCubit(
@@ -414,7 +413,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
           detail: agent.label,
           icon: TablerRegular.robot,
           shortcut: null,
-          run: () => _openAgentMessages(agentId: agent.id, agentName: agent.name),
+          run: () => _openAgent(agentId: agent.id, agentName: agent.name),
         ),
       for (final profile in otherProfiles)
         DesktopCommand(
@@ -520,10 +519,10 @@ class _SesoriChatState() extends State<_SesoriChat> {
     );
   }
 
-  /// Opens an agent's page on its Messages tab from a talk in the chat: in the
+  /// Opens an agent's page from a talk in the chat: in the
   /// panel, beside the chat, or over the chat when the page is too narrow for
   /// the panel.
-  void _openAgentMessages({required String agentId, required String agentName}) {
+  void _openAgent({required String agentId, required String agentName}) {
     if (!_panelAutoHidden) {
       _panel.currentState?.openAgent(agentId: agentId, agentName: agentName);
       return;
@@ -541,10 +540,6 @@ class _SesoriChatState() extends State<_SesoriChat> {
             child: SesoriAgentView(
               createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
               name: agentName,
-              onAskedSesori: () {
-                navigator.pop();
-                _chatFocus.requestFocus();
-              },
               openExternalLink: openDesktopExternalLink,
             ),
           ),
@@ -599,7 +594,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
             : KeyedSubtree(
                 key: ValueKey(orchestrator.sessionId),
                 child: SesoriAgentLinks(
-                  openAgentMessages: _openAgentMessages,
+                  openAgent: _openAgent,
                   child: SesoriChatActions(
                     openAnsweredPages: _openAnswered,
                     openTodo: _openTodo,

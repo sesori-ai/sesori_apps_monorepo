@@ -1,4 +1,5 @@
 import "package:flutter_test/flutter_test.dart";
+import "package:go_router/go_router.dart";
 import "package:integration_test/integration_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -7,14 +8,12 @@ import "package:sesori_mobile/main.dart" as app;
 
 /// Simulator walk through Agents, an agent's page and the Calendar. Needs a
 /// running 2.0 bridge signed in to the same account whose open profile has
-/// the agent `SESORI_TEST_AGENT` (named `SESORI_TEST_AGENT_NAME`) with
-/// messages, the open work item `SESORI_TEST_WORK`, the skill
+/// the agent `SESORI_TEST_AGENT` with the open work item `SESORI_TEST_WORK`, the skill
 /// `SESORI_TEST_SKILL`, the script duty `SESORI_TEST_CHECK` and a duty of
 /// the category `SESORI_TEST_CATEGORY`.
 const _email = String.fromEnvironment("SESORI_TEST_EMAIL");
 const _password = String.fromEnvironment("SESORI_TEST_PASSWORD");
 const _agent = String.fromEnvironment("SESORI_TEST_AGENT", defaultValue: "agent-fixture-seo");
-const _agentName = String.fromEnvironment("SESORI_TEST_AGENT_NAME", defaultValue: "SEO");
 const _work = String.fromEnvironment("SESORI_TEST_WORK", defaultValue: "w-compare");
 const _skill = String.fromEnvironment("SESORI_TEST_SKILL", defaultValue: "blog-titles");
 const _check = String.fromEnvironment("SESORI_TEST_CHECK", defaultValue: "d-uptime");
@@ -25,7 +24,7 @@ void main() {
       LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
-    "walks an agent's tabs, asks Sesori about it and filters the Calendar",
+    "walks an agent's tabs and filters the Calendar",
     (tester) async {
       final testErrorHandler = FlutterError.onError;
       _restoreTestErrorHandler = () => FlutterError.onError = testErrorHandler;
@@ -51,13 +50,8 @@ void main() {
       await _step("agents");
 
       await tester.tap(agentRow);
-      final ask = find.byKey(const Key("sesori-agent-ask"));
-      await _pumpUntil(tester, () => _shows(ask), "the agent's Talk tab");
-      await _step("agent-talk");
-
-      await tester.tap(find.text(loc.sesoriAgentTabWork));
       final work = find.byKey(const Key("sesori-agent-work-$_work"));
-      await _pumpUntil(tester, () => _shows(work), "the agent's work");
+      await _pumpUntil(tester, () => _shows(work), "the agent's page on its Work tab");
       await _step("agent-work");
       final showDone = find.text(loc.sesoriWorkShowDone);
       await tester.ensureVisible(showDone);
@@ -71,14 +65,10 @@ void main() {
       await _pumpUntil(tester, () => _shows(skill), "the agent's skills");
       await _step("agent-skills");
 
-      await tester.tap(find.text(loc.sesoriAgentTabMessages));
-      await _pumpUntil(tester, () => _shows(ask), "the agent's Talk tab again");
-      await tester.ensureVisible(ask);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(ask);
-      final draft = find.textContaining(loc.sesoriAskAboutDraft(_agentName).trim(), findRichText: true);
-      await _pumpUntil(tester, () => !_shows(ask) && _shows(draft), "Sesori's chat holding the question");
-      await _step("asked");
+      GoRouter.of(tester.element(skill)).pop();
+      await _pumpUntil(tester, () => _shows(agentRow) && !_shows(skill), "the agents again");
+      GoRouter.of(tester.element(agentRow)).pop();
+      await _pumpUntil(tester, () => _shows(agentsButton) && !_shows(agentRow), "Sesori's home again");
 
       await tester.tap(find.byKey(const Key("sesori-header-calendar")));
       final check = find.byKey(const Key("sesori-calendar-check-$_check"));

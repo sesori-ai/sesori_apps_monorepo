@@ -12,7 +12,6 @@ import "../../core/platform/package_info_client.dart";
 import "../../core/routing/app_router.dart";
 import "../../core/widgets/feedback_voice_input_scope.dart";
 import "../../core/widgets/legal_document_sheet.dart";
-import "../sesori/sesori_agents_screen.dart";
 
 /// Mobile-shell composition for the shared settings view.
 class const SettingsScreen({super.key}) extends StatelessWidget {
@@ -78,11 +77,8 @@ class const _MobileSettingsView() extends StatelessWidget {
           unawaited(getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source)),
       onManageComputers: () => context.pushRoute(const AppRoute.settingsComputers()),
       sesoriSettings: SesoriSettingsSection(
-        // Ask Sesori on an agent's page closes Settings onto Sesori's chat.
-        onOpenCheckIns: () =>
-            unawaited(pushHandingOnReturnToChat(context: context, route: const AppRoute.settingsCheckIns())),
-        onOpenSkills: () =>
-            unawaited(pushHandingOnReturnToChat(context: context, route: const AppRoute.settingsSkills())),
+        onOpenCheckIns: () => unawaited(context.pushRoute<void>(const AppRoute.settingsCheckIns())),
+        onOpenSkills: () => unawaited(context.pushRoute<void>(const AppRoute.settingsSkills())),
       ),
       onBookCall: switch (founderCall) {
         FounderCallHidden() => null,

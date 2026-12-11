@@ -8,7 +8,7 @@ class const SesoriAgentLinks({
 
   /// Opens agent [agentId]'s page on its Messages tab; [agentName] titles it
   /// while it loads.
-  required final void Function({required String agentId, required String agentName}) openAgentMessages,
+  required final void Function({required String agentId, required String agentName}) openAgent,
   required super.child,
 }) extends InheritedWidget {
   static SesoriAgentLinks? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<SesoriAgentLinks>();
