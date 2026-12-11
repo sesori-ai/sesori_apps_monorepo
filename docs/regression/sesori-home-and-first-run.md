@@ -44,8 +44,11 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 ### First run
 
 - A computer with no profile shows "Meet Sesori" with the eligible harnesses under "Found on this computer". An
-  available one reads Ready with Use; one that is not set up reads Not set up with How ›, which opens harness settings
-  as a modal and reloads Sesori when it closes. With no eligible harness: "No AI on this computer can run Sesori yet."
+  available one reads Ready with Use. One that cannot start says why, from the bridge's reason: Needs sign-in, Not
+  installed, Needs an update, "Installing, try again when it finishes", "Can't run on this computer", Failed to start,
+  "Restarting, try again shortly" or Turned off; an unknown reason, or a bridge that sends none, reads Not set up. Its
+  action is Sign in › for Needs sign-in and How › otherwise; both open harness settings as a modal and reload Sesori
+  when it closes, and the same reason shows again right after a refused Use. With no eligible harness: "No AI on this computer can run Sesori yet."
   and Set up an AI. A Settings link sits under the list.
 - Use sets Sesori up on that harness with a first profile named "Main" (`POST /sesori/setup`, waiting up to 180 s).
   The button spins; another Use or How tap meanwhile answers "Sesori is starting on <harness>. Wait for it to finish

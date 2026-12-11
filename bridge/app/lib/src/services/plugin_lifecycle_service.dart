@@ -14,6 +14,7 @@ import "../auth/bridge_id_provider.dart";
 import "../repositories/bridge_settings.dart";
 import "../repositories/bridge_settings_repository.dart";
 import "../repositories/mappers/plugin_to_shared_mapping.dart";
+import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/plugin_lifecycle_repository.dart";
 import "../runtime/plugin_runtime.dart";
 
@@ -210,9 +211,6 @@ class PluginLifecycleService({
   /// Every harness the user has enabled on this bridge, ready or not, in
   /// presentation order. A disabled harness is not offered anywhere.
   List<PluginMetadata> get metadataSnapshot => _orderedMetadata();
-
-  /// Whether [pluginId]'s harness can start a session now.
-  bool canStartSessions({required String pluginId}) => startBlocker(pluginId: pluginId) == null;
 
   /// Why [pluginId]'s harness cannot start a session now, or null when it
   /// can, read from the state the bridge already tracks.
@@ -1759,30 +1757,6 @@ class const PluginManagementCommandFailedException({required final String messag
 }
 
 class const PluginManagementMutationOutcomeUncertainException() implements Exception;
-
-/// Why a harness cannot start a session now.
-enum HarnessStartBlocker() {
-  /// Its runtime is being installed or updated.
-  installing,
-  notInstalled,
-
-  /// The installed runtime is too old.
-  outdated,
-  signInRequired,
-
-  /// The runtime is present but unsupported or otherwise unusable.
-  unusable,
-  failed,
-
-  /// It is stopping for a restart or an idle stop.
-  stopping,
-
-  /// It is turned off, or being turned off.
-  turnedOff,
-
-  /// Its setup could not be determined.
-  setupUnknown,
-}
 
 /// What a finished install does with the plugin it just provisioned.
 enum InstallCompletion() {

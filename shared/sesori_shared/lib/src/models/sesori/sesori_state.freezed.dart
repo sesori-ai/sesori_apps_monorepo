@@ -530,7 +530,8 @@ mixin _$SesoriEligibleHarness {
 
  String get pluginId;/// The harness's display name.
  String get name;/// Whether Sesori can start on it now: it is enabled and set up.
- bool get available;
+ bool get available;/// Why Sesori cannot start on it now; null while it is [available].
+@JsonKey(unknownEnumValue: SesoriHarnessUnavailableReason.unknown) SesoriHarnessUnavailableReason? get unavailableReason;
 /// Create a copy of SesoriEligibleHarness
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -544,20 +545,20 @@ $SesoriEligibleHarnessCopyWith<SesoriEligibleHarness> get copyWith => _$SesoriEl
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriEligibleHarness;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriEligibleHarness&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.available, _this.available) || other.available == _this.available));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriEligibleHarness&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.available, _this.available) || other.available == _this.available)&&(identical(other.unavailableReason, _this.unavailableReason) || other.unavailableReason == _this.unavailableReason));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriEligibleHarness;
-  return Object.hash(runtimeType,_this.pluginId,_this.name,_this.available);
+  return Object.hash(runtimeType,_this.pluginId,_this.name,_this.available,_this.unavailableReason);
 }
 
 @override
 String toString() {
   final _this = this as SesoriEligibleHarness;
-  return 'SesoriEligibleHarness(pluginId: ${_this.pluginId}, name: ${_this.name}, available: ${_this.available})';
+  return 'SesoriEligibleHarness(pluginId: ${_this.pluginId}, name: ${_this.name}, available: ${_this.available}, unavailableReason: ${_this.unavailableReason})';
 }
 
 
@@ -568,7 +569,7 @@ abstract mixin class $SesoriEligibleHarnessCopyWith<$Res>  {
   factory $SesoriEligibleHarnessCopyWith(SesoriEligibleHarness value, $Res Function(SesoriEligibleHarness) _then) = _$SesoriEligibleHarnessCopyWithImpl;
 @useResult
 $Res call({
- String pluginId, String name, bool available
+ String pluginId, String name, bool available,@JsonKey(unknownEnumValue: SesoriHarnessUnavailableReason.unknown) SesoriHarnessUnavailableReason? unavailableReason
 });
 
 
@@ -585,12 +586,13 @@ class _$SesoriEligibleHarnessCopyWithImpl<$Res>
 
 /// Create a copy of SesoriEligibleHarness
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pluginId = null,Object? name = null,Object? available = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pluginId = null,Object? name = null,Object? available = null,Object? unavailableReason = freezed,}) {
   return _then(SesoriEligibleHarness(
 pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,available: null == available ? _self.available : available // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,unavailableReason: freezed == unavailableReason ? _self.unavailableReason : unavailableReason // ignore: cast_nullable_to_non_nullable
+as SesoriHarnessUnavailableReason?,
   ));
 }
 
@@ -602,7 +604,7 @@ as bool,
 @JsonSerializable()
 
 class _SesoriEligibleHarness implements SesoriEligibleHarness {
-  const _SesoriEligibleHarness({required this.pluginId, required this.name, required this.available});
+  const _SesoriEligibleHarness({required this.pluginId, required this.name, required this.available, @JsonKey(unknownEnumValue: SesoriHarnessUnavailableReason.unknown) required this.unavailableReason});
   factory _SesoriEligibleHarness.fromJson(Map<String, dynamic> json) => _$SesoriEligibleHarnessFromJson(json);
 
 @override final  String pluginId;
@@ -610,6 +612,8 @@ class _SesoriEligibleHarness implements SesoriEligibleHarness {
 @override final  String name;
 /// Whether Sesori can start on it now: it is enabled and set up.
 @override final  bool available;
+/// Why Sesori cannot start on it now; null while it is [available].
+@override@JsonKey(unknownEnumValue: SesoriHarnessUnavailableReason.unknown) final  SesoriHarnessUnavailableReason? unavailableReason;
 
 /// Create a copy of SesoriEligibleHarness
 /// with the given fields replaced by the non-null parameter values.
@@ -624,18 +628,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriEligibleHarness&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.name, name) || other.name == name)&&(identical(other.available, available) || other.available == available));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriEligibleHarness&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.name, name) || other.name == name)&&(identical(other.available, available) || other.available == available)&&(identical(other.unavailableReason, unavailableReason) || other.unavailableReason == unavailableReason));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pluginId,name,available);
+    return Object.hash(runtimeType,pluginId,name,available,unavailableReason);
 }
 
 @override
 String toString() {
-    return 'SesoriEligibleHarness(pluginId: $pluginId, name: $name, available: $available)';
+    return 'SesoriEligibleHarness(pluginId: $pluginId, name: $name, available: $available, unavailableReason: $unavailableReason)';
 }
 
 
@@ -646,7 +650,7 @@ abstract mixin class _$SesoriEligibleHarnessCopyWith<$Res> implements $SesoriEli
   factory _$SesoriEligibleHarnessCopyWith(_SesoriEligibleHarness value, $Res Function(_SesoriEligibleHarness) _then) = __$SesoriEligibleHarnessCopyWithImpl;
 @override @useResult
 $Res call({
- String pluginId, String name, bool available
+ String pluginId, String name, bool available,@JsonKey(unknownEnumValue: SesoriHarnessUnavailableReason.unknown) SesoriHarnessUnavailableReason? unavailableReason
 });
 
 
@@ -663,12 +667,13 @@ class __$SesoriEligibleHarnessCopyWithImpl<$Res>
 
 /// Create a copy of SesoriEligibleHarness
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? name = null,Object? available = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? name = null,Object? available = null,Object? unavailableReason = freezed,}) {
   return _then(_SesoriEligibleHarness(
 pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,available: null == available ? _self.available : available // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,unavailableReason: freezed == unavailableReason ? _self.unavailableReason : unavailableReason // ignore: cast_nullable_to_non_nullable
+as SesoriHarnessUnavailableReason?,
   ));
 }
 

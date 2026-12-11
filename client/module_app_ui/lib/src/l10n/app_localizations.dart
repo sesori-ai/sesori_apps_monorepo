@@ -8092,6 +8092,60 @@ abstract class AppLocalizations {
   /// **'Not set up'**
   String get sesoriFirstRunNotSetUp;
 
+  /// No description provided for @sesoriFirstRunInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing, try again when it finishes'**
+  String get sesoriFirstRunInstalling;
+
+  /// No description provided for @sesoriFirstRunNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get sesoriFirstRunNotInstalled;
+
+  /// No description provided for @sesoriFirstRunOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs an update'**
+  String get sesoriFirstRunOutdated;
+
+  /// No description provided for @sesoriFirstRunNeedsSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs sign-in'**
+  String get sesoriFirstRunNeedsSignIn;
+
+  /// No description provided for @sesoriFirstRunUnusable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t run on this computer'**
+  String get sesoriFirstRunUnusable;
+
+  /// No description provided for @sesoriFirstRunStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to start'**
+  String get sesoriFirstRunStartFailed;
+
+  /// No description provided for @sesoriFirstRunRestarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting, try again shortly'**
+  String get sesoriFirstRunRestarting;
+
+  /// No description provided for @sesoriFirstRunTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off'**
+  String get sesoriFirstRunTurnedOff;
+
+  /// Link beside a harness that needs sign-in; opens the harness settings where the user signs in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get sesoriFirstRunSignIn;
+
   /// Link beside a harness that is not set up; opens the harness settings that explain how to set it up.
   ///
   /// In en, this message translates to:

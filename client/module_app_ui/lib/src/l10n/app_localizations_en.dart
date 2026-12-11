@@ -4763,6 +4763,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstRunNotSetUp => 'Not set up';
 
   @override
+  String get sesoriFirstRunInstalling => 'Installing, try again when it finishes';
+
+  @override
+  String get sesoriFirstRunNotInstalled => 'Not installed';
+
+  @override
+  String get sesoriFirstRunOutdated => 'Needs an update';
+
+  @override
+  String get sesoriFirstRunNeedsSignIn => 'Needs sign-in';
+
+  @override
+  String get sesoriFirstRunUnusable => 'Can\'t run on this computer';
+
+  @override
+  String get sesoriFirstRunStartFailed => 'Failed to start';
+
+  @override
+  String get sesoriFirstRunRestarting => 'Restarting, try again shortly';
+
+  @override
+  String get sesoriFirstRunTurnedOff => 'Turned off';
+
+  @override
+  String get sesoriFirstRunSignIn => 'Sign in';
+
+  @override
   String get sesoriFirstRunHow => 'How';
 
   @override

@@ -4,6 +4,8 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Par
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/mappers/harness_start_blocker_mapper.dart";
+import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_profile.dart";
 import "../repositories/models/session_notice.dart";
@@ -403,12 +405,18 @@ class SesoriSetupService({
   List<SesoriEligibleHarness> eligibleHarnesses() => [
     for (final metadata in _plugins.metadataSnapshot)
       if (_sessions.sesoriToolsSupported(pluginId: metadata.id))
-        SesoriEligibleHarness(
-          pluginId: metadata.id,
-          name: metadata.displayName,
-          available: _plugins.canStartSessions(pluginId: metadata.id),
-        ),
+        _eligibleHarness(pluginId: metadata.id, name: metadata.displayName),
   ];
+
+  SesoriEligibleHarness _eligibleHarness({required String pluginId, required String name}) {
+    final blocker = _plugins.startBlocker(pluginId: pluginId);
+    return SesoriEligibleHarness(
+      pluginId: pluginId,
+      name: name,
+      available: blocker == null,
+      unavailableReason: blocker?.toUnavailableReason(),
+    );
+  }
 
   /// Why [pluginId]'s harness cannot start a session now, or null when it can.
   HarnessStartBlocker? harnessStartBlocker({required String pluginId}) => _plugins.startBlocker(pluginId: pluginId);

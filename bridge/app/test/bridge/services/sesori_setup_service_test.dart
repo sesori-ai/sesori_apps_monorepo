@@ -30,7 +30,8 @@ import "package:sesori_bridge/src/services/pr_format_skill.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSessionHistoryStore;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show PluginSessionHistoryStore, PluginSetupAuthenticationRequired;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -117,7 +118,9 @@ void main() {
         await service.state(),
         const SesoriState(
           profiles: [],
-          eligibleHarnesses: [SesoriEligibleHarness(pluginId: "fake", name: "fake", available: true)],
+          eligibleHarnesses: [
+            SesoriEligibleHarness(pluginId: "fake", name: "fake", available: true, unavailableReason: null),
+          ],
         ),
       );
 
@@ -224,6 +227,29 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(await refusal(profileName: "Work", pluginId: "fake"), isNull);
       expect(await refusal(profileName: "Home", pluginId: "fake"), SesoriSetupRefusal.alreadySetUp);
+    });
+
+    test("says why a harness cannot start now, and after a refused setup", () async {
+      runtime.emitRuntimeState(
+        pluginId: "fake",
+        state: const PluginRuntimeBlocked(),
+        setup: const PluginSetupAuthenticationRequired(actionHint: null),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      await expectLater(
+        service.setUp(profileName: "Work", pluginId: "fake"),
+        throwsA(isA<SesoriSetupRefusedException>()),
+      );
+      expect(
+        (await service.state()).eligibleHarnesses.single,
+        const SesoriEligibleHarness(
+          pluginId: "fake",
+          name: "fake",
+          available: false,
+          unavailableReason: SesoriHarnessUnavailableReason.signInRequired,
+        ),
+      );
     });
 
     test("refuses a harness that turns out not to carry the tools once started, before storing anything", () async {

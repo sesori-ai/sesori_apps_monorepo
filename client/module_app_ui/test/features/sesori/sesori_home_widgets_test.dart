@@ -65,9 +65,14 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
   );
 }
 
-const _codex = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true);
-const _claude = SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true);
-const _hermes = SesoriEligibleHarness(pluginId: "hermes", name: "Hermes", available: false);
+const _codex = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null);
+const _claude = SesoriEligibleHarness(
+  pluginId: "claude",
+  name: "Claude Code",
+  available: true,
+  unavailableReason: null,
+);
+const _hermes = SesoriEligibleHarness(pluginId: "hermes", name: "Hermes", available: false, unavailableReason: null);
 
 void main() {
   group("SesoriTabBar", () {
@@ -259,6 +264,50 @@ void main() {
       expect(picks, ["codex"]);
       expect(find.byKey(const Key("sesori-first-run-use-hermes")), findsNothing);
       expect(find.byKey(const Key("sesori-first-run-how-hermes")), findsOneWidget);
+    });
+
+    testWidgets("says why a harness cannot start, and a sign-in opens its settings", (tester) async {
+      var settingsOpened = 0;
+      await tester.pumpWidget(
+        _app(
+          child: SesoriFirstRunView(
+            harnesses: const [
+              SesoriEligibleHarness(
+                pluginId: "codex",
+                name: "Codex",
+                available: false,
+                unavailableReason: SesoriHarnessUnavailableReason.signInRequired,
+              ),
+              SesoriEligibleHarness(
+                pluginId: "claude",
+                name: "Claude Code",
+                available: false,
+                unavailableReason: SesoriHarnessUnavailableReason.installing,
+              ),
+              _hermes,
+            ],
+            setup: const SesoriFirstRunSetup.idle(),
+            onUse: ({required pluginId}) {},
+            onOpenHarnessSettings: () => settingsOpened++,
+            onOpenSettings: () {},
+          ),
+        ),
+      );
+
+      expect(find.text("Needs sign-in"), findsOneWidget);
+      expect(find.text("Installing, try again when it finishes"), findsOneWidget);
+      // An older bridge sends no reason.
+      expect(find.text("Not set up"), findsOneWidget);
+      final signIn = find.byKey(const Key("sesori-first-run-how-codex"));
+      expect(find.descendant(of: signIn, matching: find.text("Sign in")), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const Key("sesori-first-run-how-claude")), matching: find.text("How")),
+        findsOneWidget,
+      );
+
+      await tester.tap(signIn);
+
+      expect(settingsOpened, 1);
     });
 
     testWidgets("takes no other pick or settings while one sets up, and says why", (tester) async {
