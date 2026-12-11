@@ -138,6 +138,87 @@ void main() {
       expect(catalogFakes.first.written.where((frame) => frame["method"] == "session/close"), isEmpty);
     });
 
+    test("logged out on the live process: creating a session asks for a local `muse login`", () async {
+      final connecting = plugin.ensureConnected();
+      await answerInitialize(process: live);
+      expect(await connecting, isTrue);
+
+      final creating = plugin.createSession(
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        directory: "/repo",
+        parentSessionId: null,
+        parts: const [],
+        userVisibleText: null,
+        variant: null,
+        agent: null,
+        model: null,
+      );
+      final newSession = await waitForFrame(process: live, method: "session/new");
+      live.emit({"jsonrpc": "2.0", "id": newSession["id"], "error": museLoggedOutSessionNewError});
+
+      await expectLater(
+        creating,
+        throwsA(
+          isA<PluginAuthenticationRequiredException>().having(
+            (error) => error.actionHint,
+            "action hint",
+            contains("muse login"),
+          ),
+        ),
+      );
+    });
+
+    test("a refresh in flight keeps the published reasoning levels valid", () async {
+      final connecting = plugin.ensureConnected();
+      await answerInitialize(process: live);
+      await connecting;
+      final first = plugin.getSessionOptions(
+        projectId: "/repo",
+        discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
+      );
+      await completeLoggedInDiscovery(process: catalogFakes.first);
+      await first;
+
+      final refreshing = plugin.getSessionOptions(
+        projectId: "/repo",
+        discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
+      );
+      await waitForFrame(process: catalogFakes.last, method: "initialize");
+      var validated = false;
+      unawaited(
+        plugin
+            .validateTurnSelection(
+              operation: "sendPrompt",
+              sessionId: "session",
+              model: (providerID: "muse", modelID: "muse-spark-1.2"),
+              variant: const PluginSessionVariant(id: "high"),
+              agent: null,
+            )
+            .then((_) => validated = true),
+      );
+      for (var i = 0; i < 10; i++) {
+        await pump();
+      }
+      expect(validated, isTrue, reason: "the queued selection must not wait on or fail against the refresh");
+
+      final initialize = catalogFakes.last.written.firstWhere((frame) => frame["method"] == "initialize");
+      catalogFakes.last.emit({"jsonrpc": "2.0", "id": initialize["id"], "result": museInitializeResult});
+      final newSession = await waitForFrame(process: catalogFakes.last, method: "session/new");
+      catalogFakes.last.emit(museAvailableCommandsUpdate(sessionId: "catalog-session-2"));
+      catalogFakes.last.emit({
+        "jsonrpc": "2.0",
+        "id": newSession["id"],
+        "result": museLoggedInSessionNewResult(
+          sessionId: "catalog-session-2",
+          model: "muse-spark-1.2",
+          thoughtLevels: const ["low", "medium", "high"],
+          selectedThoughtLevel: "medium",
+        ),
+      });
+      await refreshing;
+    });
+
     test("an approval mode is not an agent: selecting one is stale", () async {
       final connecting = plugin.ensureConnected();
       await answerInitialize(process: live);

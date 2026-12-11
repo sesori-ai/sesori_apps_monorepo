@@ -80,6 +80,36 @@ class MusePlugin._({
   @override
   bool get authenticatesOnConnect => false;
 
+  /// A login that expired after setup shows up here, on the live process.
+  @override
+  Future<PluginSession> createSession({
+    required String directory,
+    required String? parentSessionId,
+    required List<PluginPromptPart> parts,
+    required PluginPromptOrigin origin,
+    required String? userVisibleText,
+    required PluginSessionVariant? variant,
+    required bool fastMode,
+    required String? agent,
+    required ({String providerID, String modelID})? model,
+  }) async {
+    try {
+      return await super.createSession(
+        directory: directory,
+        parentSessionId: parentSessionId,
+        parts: parts,
+        origin: origin,
+        userVisibleText: userVisibleText,
+        variant: variant,
+        fastMode: fastMode,
+        agent: agent,
+        model: model,
+      );
+    } on AcpRpcException catch (error, stack) {
+      Error.throwWithStackTrace(MuseBinary.mapSessionNewFailure(error: error), stack);
+    }
+  }
+
   @override
   void captureSessionConfig(
     AcpNewSessionResult result, {

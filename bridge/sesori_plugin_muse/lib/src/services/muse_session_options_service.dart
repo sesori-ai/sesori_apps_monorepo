@@ -65,11 +65,9 @@ class MuseSessionOptionsService({
 
   Future<PluginSessionOptionsDiscoveryResult> _discover({required String? reasoningModelId}) async {
     _lastDiscoveryFailure = null;
-    if (reasoningModelId == null) {
-      _reasoningByModel.clear();
-    } else {
-      _reasoningByModel.remove(reasoningModelId);
-    }
+    // Published reasoning levels stay usable while the probe runs, so a queued
+    // turn's selection is not judged stale mid-refresh; each probed model's
+    // entry is overwritten when its levels arrive.
     final stopwatch = Stopwatch()..start();
     final expectedCommandRevision = _commandTracker.revision;
     var observed = false;

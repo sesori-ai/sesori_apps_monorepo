@@ -1,4 +1,6 @@
 import "package:acp_plugin/acp_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show PluginAuthenticationRecovery, PluginAuthenticationRequiredException;
 
 /// Builds the launch specification for Muse Code's ACP server, exactly as the
 /// ACP registry entry launches it.
@@ -14,6 +16,20 @@ abstract final class MuseBinary() {
   static const String acpEnvironmentValue = "on";
 
   static const String loginActionHint = "Run `muse login` on the bridge machine, then retry Muse Code.";
+
+  /// Muse refuses `session/new` with ACP `auth_required` while logged out.
+  /// That refusal becomes the typed local-login failure; any other error is
+  /// returned as it is.
+  static Object mapSessionNewFailure({required Object error}) {
+    if (error is! AcpRpcException || !error.isAuthRequired) return error;
+    return PluginAuthenticationRequiredException(
+      operation: AcpMethods.sessionNew,
+      actionHint: loginActionHint,
+      recovery: PluginAuthenticationRecovery.login,
+      message: "Muse Code is not logged in",
+      cause: error,
+    );
+  }
 
   static AcpLaunchSpec launchSpec({
     required String binary,

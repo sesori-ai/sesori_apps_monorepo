@@ -1,8 +1,6 @@
 import "dart:async";
 
 import "package:acp_plugin/acp_plugin.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show PluginAuthenticationRecovery, PluginAuthenticationRequiredException;
 
 import "../muse_binary.dart";
 
@@ -28,20 +26,11 @@ class MuseCatalogProbeApi({required final AcpStdioClient _client}) {
     );
   }
 
-  /// Muse refuses `session/new` with `auth_required` while logged out, which
-  /// becomes the local-login failure.
   Future<AcpNewSessionResult> newSession({required String cwd, required Duration timeout}) async {
     try {
       return await _api().newSession(cwd: cwd, sesoriMcp: null, meta: null, timeout: timeout);
-    } on AcpRpcException catch (error) {
-      if (!error.isAuthRequired) rethrow;
-      throw PluginAuthenticationRequiredException(
-        operation: AcpMethods.sessionNew,
-        actionHint: MuseBinary.loginActionHint,
-        recovery: PluginAuthenticationRecovery.login,
-        message: "Muse Code is not logged in",
-        cause: error,
-      );
+    } on AcpRpcException catch (error, stack) {
+      Error.throwWithStackTrace(MuseBinary.mapSessionNewFailure(error: error), stack);
     }
   }
 
