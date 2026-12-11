@@ -944,26 +944,26 @@ class WorkListService({
       items.putIfAbsent(change.itemId, () => SesoriWorkItemRef(id: change.itemId, name: change.itemName));
     }
     final ids = items.keys.join(", ");
-    final edits = [
-      for (final change in changes)
-        if (!change.waitEnded) change,
-    ];
+    final heading = switch (agent.role) {
+      SesoriAgentRole.orchestrator => "Your work list changed:",
+      SesoriAgentRole.agent => "Sesori changed ${agent.name}'s work list:",
+    };
     const waits =
         "An unblocked item names how each of its waits ended, and you decide the next step; a refusal keeps it "
         "blocked until Sesori decides. ";
     const read = "Read an item with get_work_item when you need its details; you need not confirm the change.";
     return SessionNotice(
+      // Oldest first, so the last line about an item is its state. Edits are
+      // told as someone's changes under a heading per run; an ended wait
+      // says itself.
       summary: [
-        // Edits are told as someone's changes; an ended wait says itself.
-        if (edits.isNotEmpty) ...[
-          switch (agent.role) {
-            SesoriAgentRole.orchestrator => "Your work list changed:",
-            SesoriAgentRole.agent => "Sesori changed ${agent.name}'s work list:",
-          },
-          for (final change in edits) "- ${change.text}",
-        ],
-        for (final change in changes)
-          if (change.waitEnded) change.text,
+        for (final (index, change) in changes.indexed)
+          if (change.waitEnded)
+            change.text
+          else ...[
+            if (index == 0 || changes[index - 1].waitEnded) heading,
+            "- ${change.text}",
+          ],
       ].join("\n"),
       guidance: switch (agent.role) {
         SesoriAgentRole.orchestrator => "Waits on your work list ended or changed as above (items: $ids). $waits$read",

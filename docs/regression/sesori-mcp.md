@@ -336,8 +336,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   app gets each item's state with its links, their outcomes and whether the block waits on Sesori, and shows blocked
   items in their own section of an agent's Work tab ([Sesori agents and calendar](sesori-agents-and-calendar.md)).
 - Each change the orchestrator makes to an agent's list is stored for the agent and told in a `workChanged` notice
-  ("Sesori changed <agent>'s work list:" with one line per change, then any ended waits' own lines) that steers into a busy turn where the harness
-  steers, otherwise after the turn; one notice carries every change not yet told, oldest first, and they are forgotten
+  ("Sesori changed <agent>'s work list:" over each run of edits, one line per change, with each ended wait as its own
+  line between them) that steers into a busy turn where the harness steers, otherwise after the turn; one notice
+  carries every change not yet told, oldest first, and they are forgotten
   only after the send, so a dropped notice is picked up by the next one and by the startup pass. A member's changes to
   its own list tell no one. While an agent is paused its list still changes but it is told nothing: the tool says the
   agent hears once resumed, and `resume_agent` sends one notice with every change made meanwhile.

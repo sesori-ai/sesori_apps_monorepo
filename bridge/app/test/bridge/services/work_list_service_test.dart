@@ -843,6 +843,14 @@ void main() {
       await sesoriAdds(name: "Audit pricing");
       now = DateTime.utc(2026, 12, 9, 9);
       await service.resolveDueTimes();
+      // A later edit to the unblocked item comes after its unblock, so the
+      // last line tells the item's state.
+      now = DateTime.utc(2026, 12, 9, 10);
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "item_id": itemId, "reason": "Hold until launch"},
+      );
       expect(notices.sent, isEmpty);
 
       await agents.setPause(agentId: seo.id, pause: null);
@@ -851,7 +859,8 @@ void main() {
       expect(
         notices.sent.single.notice.summary,
         "Sesori changed SEO's work list:\n- added “Audit pricing”\n"
-        "Unblocked: “Check the rankings” ($itemId) — the time 2026-12-09T09:00:00.000Z: reached",
+        "Unblocked: “Check the rankings” ($itemId) — the time 2026-12-09T09:00:00.000Z: reached\n"
+        "Sesori changed SEO's work list:\n- blocked “Check the rankings”: Hold until launch",
       );
     });
 
