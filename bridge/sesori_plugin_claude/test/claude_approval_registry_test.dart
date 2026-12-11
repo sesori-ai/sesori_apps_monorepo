@@ -283,6 +283,35 @@ void main() {
       expect(pending.allowAlways, isFalse);
     });
 
+    test("a sub-agent permission belongs to its child session and is answered through the root", () {
+      registry.handle(
+        sessionId: "session-1",
+        message: _request(
+          requestId: "request-1",
+          request: {
+            "tool_name": "Bash",
+            "input": {"command": "make"},
+            "agent_id": "task-1",
+          },
+        ),
+      );
+
+      final asked = events.whereType<BridgeSsePermissionAsked>().single;
+      expect(asked.sessionID, "agent-task-1");
+      expect(asked.displaySessionId, "session-1");
+      final pending = registry.pendingPermissionsForSession(sessionId: "session-1").single;
+      expect(pending.sessionID, "agent-task-1");
+      expect(pending.displaySessionId, "session-1");
+
+      expect(registry.replyPermission(id: "br-1", reply: PluginPermissionReply.once), isTrue);
+
+      expect(responses.single.sessionId, "session-1");
+      expect(responses.single.requestId, "request-1");
+      final replied = events.whereType<BridgeSsePermissionReplied>().single;
+      expect(replied.sessionID, "agent-task-1");
+      expect(replied.displaySessionId, "session-1");
+    });
+
     test("once allows only the current input", () {
       registry.handle(sessionId: "session-1", message: _permission());
 
