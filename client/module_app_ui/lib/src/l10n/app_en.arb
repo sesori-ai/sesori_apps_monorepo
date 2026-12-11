@@ -3067,6 +3067,8 @@
   "sesoriTodosEmpty": "No To-dos wait for you.",
   "sesoriTodoFor": "for {agent}",
   "@sesoriTodoFor": {"description": "Which agent waits on a To-do.", "placeholders": {"agent": {"type": "String"}}},
+  "sesoriTodoMcpSignIn": "Sign in to {server}",
+  "@sesoriTodoMcpSignIn": {"description": "Button on a To-do asking the user to sign in to an MCP server; opens the MCP list where that server signs in. The To-do closes by itself once the sign-in succeeds.", "placeholders": {"server": {"type": "String", "example": "linear"}}},
   "sesoriTodoDone": "Done",
   "@sesoriTodoDone": {"description": "Button that closes a To-do as done, sending the note field's text if any."},
   "sesoriTodoReject": "Reject",

@@ -8086,6 +8086,12 @@ abstract class AppLocalizations {
   /// **'for {agent}'**
   String sesoriTodoFor(String agent);
 
+  /// Button on a To-do asking the user to sign in to an MCP server; opens the MCP list where that server signs in. The To-do closes by itself once the sign-in succeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {server}'**
+  String sesoriTodoMcpSignIn(String server);
+
   /// Button that closes a To-do as done, sending the note field's text if any.
   ///
   /// In en, this message translates to:
