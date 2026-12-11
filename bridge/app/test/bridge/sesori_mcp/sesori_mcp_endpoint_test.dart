@@ -482,6 +482,7 @@ void main() {
           "list_agents",
           "resume_agent",
           "retire_agent",
+          "merge_agent",
           "list_outside_sessions",
           "create_agent_from_session",
           "pause_self",

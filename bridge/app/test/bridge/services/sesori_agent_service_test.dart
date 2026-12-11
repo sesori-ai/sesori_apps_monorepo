@@ -42,6 +42,8 @@ import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_options_service.dart";
+import "package:sesori_bridge/src/services/session_send_rejected_exception.dart";
+import "package:sesori_bridge/src/services/session_send_service.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSessionRelease;
@@ -77,6 +79,7 @@ void main() {
   late DutyRepository duties;
   late _WakeUps wakeUps;
   late _Continuations continuations;
+  late _Sends sends;
   late SessionMutationDispatcher mutations;
   late AgentToolGroup group;
   late String profileA;
@@ -183,12 +186,14 @@ void main() {
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     wakeUps = _WakeUps();
     continuations = _Continuations();
+    sends = _Sends();
     service = SesoriAgentService(
       agents: agents,
       duties: duties,
       wakeUps: wakeUps,
       abort: _UnusedAborts(),
       continuations: continuations,
+      sends: sends,
       learning: learningService,
       setup: SesoriSetupService(
         profiles: profiles,
@@ -504,6 +509,154 @@ void main() {
       await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
       "That agent is not paused.",
     );
+  });
+
+  Future<SesoriDuty> dutyOf({required SesoriAgent owner, required String name}) => duties.create(
+    profileId: profileA,
+    ownerAgentId: owner.id,
+    name: name,
+    category: null,
+    projects: const [],
+    cadence: const DutyCadence.scheduled(
+      schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
+      timeZone: "Europe/Bucharest",
+    ),
+    template: WorkTemplate(name: name, summary: null, details: null, subtasks: const [], command: null),
+    enabled: true,
+    nextDueAt: null,
+    needsReassignment: false,
+    now: DateTime.utc(2026, 12, 8, 8),
+  );
+
+  test("merge_agent refuses an unknown or retired agent, the same agent twice and a paused target", () async {
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    Future<String> merge({required String sessionId, required String from, required String into}) =>
+        refused(tool: "merge_agent", sessionId: sessionId, arguments: {"agent_id": from, "into_agent_id": into});
+
+    expect(await merge(sessionId: seo.sessionId, from: seo.id, into: docs.id), isNotEmpty);
+    expect(
+      await merge(sessionId: "orchestrator-b", from: seo.id, into: docs.id),
+      "Your profile has no agent of that id. Find ids with list_agents.",
+    );
+    expect(
+      await merge(sessionId: "orchestrator-a", from: seo.id, into: seo.id),
+      "An agent cannot be merged into itself.",
+    );
+    await succeeded(tool: "pause_self", sessionId: docs.sessionId, arguments: {"reason": "Blocked"});
+    expect(
+      await merge(sessionId: "orchestrator-a", from: seo.id, into: docs.id),
+      "The agent to merge into is paused; resume it with resume_agent first.",
+    );
+    await agents.retire(agentId: docs.id);
+    expect(
+      await merge(sessionId: "orchestrator-a", from: seo.id, into: docs.id),
+      "Your profile has no agent of that id. Find ids with list_agents.",
+    );
+    expect(sends.calls, isEmpty);
+  });
+
+  test("merge_agent hands one agent to another, then moves its work and duties and retires it", () async {
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final duty = await dutyOf(owner: seo, name: "Audit pages");
+    await work.addItem(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+      agentId: seo.id,
+      draft: const WorkItemDraft(name: "Ship the fix", summary: "Small", details: null, subtasks: ["One", "Two"]),
+    );
+    final item = (await work.openItemsOf(member: seo)).single;
+    await work.completeSubtask(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+      agentId: seo.id,
+      itemId: item.id,
+      subtaskId: item.subtasks.first.id,
+    );
+    final handedOff = Completer<void>();
+    sends.next = handedOff.future;
+
+    expect(
+      await succeeded(
+        tool: "merge_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+      ),
+      "Merging SEO into Docs: SEO is writing its handoff summary. You get a notice once Docs has it, or if the merge "
+      "fails.",
+    );
+    expect(sends.calls, [(seo.sessionId, docs.sessionId)]);
+    // Nothing moves before Docs has the handoff.
+    expect(await agents.agentById(agentId: seo.id), isNotNull);
+    final before = notices.delivered.length;
+
+    handedOff.complete();
+    await pumpEventQueue();
+
+    expect(await agents.agentById(agentId: seo.id), isNull);
+    expect((await duties.get(dutyId: duty.id))?.ownerAgentId, docs.id);
+    expect(wakeUps.cancelledSessions, [seo.sessionId]);
+    final carried = (await work.openItemsOf(member: docs)).single;
+    expect(carried.name, "Ship the fix");
+    expect(carried.summary, "Small");
+    expect([for (final subtask in carried.subtasks) subtask.text], ["Two"]);
+    final toSesori = [
+      for (final delivery in notices.delivered.skip(before))
+        if (delivery.sessionId == "orchestrator-a") delivery.notice,
+    ];
+    expect(toSesori.single.summary, "Merged SEO into Docs.");
+    expect(
+      toSesori.single.guidance,
+      "Docs has SEO's handoff summary and transcript, and SEO is retired. Its duties are Docs's now: Audit pages. "
+      "Its open work is on Docs's list now: Ship the fix.",
+    );
+  });
+
+  test("a failed merge changes nothing and tells Sesori why", () async {
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final duty = await dutyOf(owner: seo, name: "Audit pages");
+    sends.failure = const SessionSendRejectedException(
+      code: SendToSessionErrorCode.sourceBusy,
+      userFacingReason: null,
+      cause: null,
+      causeStackTrace: null,
+    );
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+    );
+    await pumpEventQueue();
+
+    expect(await agents.agentById(agentId: seo.id), isNotNull);
+    expect((await duties.get(dutyId: duty.id))?.ownerAgentId, seo.id);
+    expect(notices.delivered.last.sessionId, "orchestrator-a");
+    expect(notices.delivered.last.notice.summary, "Could not merge SEO into Docs: sourceBusy.");
+  });
+
+  test("merge_agent drops the source's waiting opening notice", () async {
+    final turnEnds = Completer<void>();
+    notices.hold = turnEnds.future;
+    await succeeded(
+      tool: "create_agent_from_session",
+      sessionId: "orchestrator-a",
+      arguments: {"session_id": "plain", "name": "Docs", "role": "Finish the docs pass."},
+    );
+    final source = await agents.agentForSession(sessionId: "plain") ?? fail("no agent");
+    notices.hold = null;
+    final target = await createAgent(name: "SEO");
+    sends.next = Completer<void>().future;
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": source.id, "into_agent_id": target.id},
+    );
+    // Its delivery, still waiting for the session's turn to end, finds
+    // nothing left to send.
+    expect(await agents.pendingOpeningNotice(agentId: source.id), isNull);
+    turnEnds.complete();
   });
 
   test("retire_agent takes an agent off the roster, hands its duties back and keeps its history", () async {
@@ -1241,6 +1394,26 @@ class _Continuations() implements SessionContinuationService {
   Future<Session> setEnabled({required String sessionId, required bool enabled}) async {
     if (!enabled) disabledSessions.add(sessionId);
     throw UnimplementedError("retirement ignores the session it returns");
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Sends() implements SessionSendService {
+  final List<(String, String)> calls = [];
+
+  /// When set, the next send completes with it.
+  Future<void>? next;
+
+  /// When set, every send fails with it.
+  SessionSendRejectedException? failure;
+
+  @override
+  Future<void> send({required String sourceSessionId, required String targetSessionId}) async {
+    calls.add((sourceSessionId, targetSessionId));
+    if (failure case final failure?) throw failure;
+    if (next case final next?) await next;
   }
 
   @override

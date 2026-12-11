@@ -102,6 +102,11 @@ class AgentToolGroup({
         return _retirementText(
           retirement: await _agents.retireAgent(caller: caller, agentId: args.agentId),
         );
+      case AgentTool.mergeAgent:
+        final args = _arguments.parse(json: arguments, fromJson: MergeAgentArguments.fromJson);
+        final merge = await _agents.mergeAgent(caller: caller, agentId: args.agentId, intoAgentId: args.intoAgentId);
+        return "Merging ${merge.source.name} into ${merge.target.name}: ${merge.source.name} is writing its handoff "
+            "summary. You get a notice once ${merge.target.name} has it, or if the merge fails.";
       case AgentTool.listOutsideSessions:
         final args = _arguments.parse(json: arguments, fromJson: ListOutsideSessionsArguments.fromJson);
         final list = await _outsideSessions.list(
@@ -249,6 +254,8 @@ class AgentToolGroup({
       SesoriAgentRefusal.folderNotDirectory => "folder is not a directory.",
       SesoriAgentRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
       SesoriAgentRefusal.notPaused => "That agent is not paused.",
+      SesoriAgentRefusal.sameAgent => "An agent cannot be merged into itself.",
+      SesoriAgentRefusal.targetPaused => "The agent to merge into is paused; resume it with resume_agent first.",
     };
   }
 }

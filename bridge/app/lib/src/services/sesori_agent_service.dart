@@ -30,6 +30,8 @@ import "session_creation_service.dart";
 import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
 import "session_options_service.dart";
+import "session_send_rejected_exception.dart";
+import "session_send_service.dart";
 import "session_wake_up_service.dart";
 import "work_list_service.dart";
 
@@ -69,6 +71,12 @@ enum SesoriAgentRefusal() {
   /// The caller's profile has no agent of that id.
   unknownAgent,
   notPaused,
+
+  /// An agent cannot be merged into itself.
+  sameAgent,
+
+  /// The agent to merge into is paused, and a merge would start its turn.
+  targetPaused,
 }
 
 class const SesoriAgentRefusedException({required final SesoriAgentRefusal reason}) implements Exception {
@@ -98,12 +106,16 @@ final class const SesoriBrief({
 final class const SesoriAgentRetirement({
   required final SesoriAgent agent,
 
-  /// The retired agent's duties, now the orchestrator's, oldest first.
+  /// The retired agent's duties, now the orchestrator's or, after a merge,
+  /// the target's, oldest first.
   required final List<SesoriDuty> duties,
 
   /// The open items that stay on the retired agent's list.
   required final List<WorkItem> openWork,
 });
+
+/// The two agents of a merge [SesoriAgentService.mergeAgent] started.
+final class const SesoriAgentMergeStart({required final SesoriAgent source, required final SesoriAgent target});
 
 /// The roster of each profile as its orchestrator and agents manage it: the
 /// `agents` tool group and `GET /agents`. Each call checks the caller's role
@@ -127,6 +139,7 @@ class SesoriAgentService({
   required final SessionContinuationService _continuations,
   required final SessionWakeUpService _wakeUps,
   required final SessionAbortService _abort,
+  required final SessionSendService _sends,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -472,16 +485,124 @@ class SesoriAgentService({
   /// history.
   Future<SesoriAgentRetirement> retireAgent({required SesoriToolCaller caller, required String agentId}) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
+    return await _retire(agent: agent, dutiesTo: null);
+  }
+
+  /// Starts merging the agent [agentId] into the agent [intoAgentId], both of
+  /// the caller's profile, and returns at once: the source's handoff summary
+  /// can take minutes. Once the target has it with the source's transcript,
+  /// the source's open work goes onto the target's list and the source is
+  /// retired with its duties going to the target. Either way the caller gets
+  /// a notice with the outcome; a failed handoff changes nothing.
+  Future<SesoriAgentMergeStart> mergeAgent({
+    required SesoriToolCaller caller,
+    required String agentId,
+    required String intoAgentId,
+  }) async {
+    final source = await _agentOfCaller(caller: caller, agentId: agentId);
+    final target = await _agentOfCaller(caller: caller, agentId: intoAgentId);
+    if (source.id == target.id) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.sameAgent);
+    if (target.pause != null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.targetPaused);
+    // The source is merged rather than introduced, as right after
+    // create_agent_from_session.
+    await _agents.markOpeningNoticeSent(agentId: source.id);
+    unawaited(_merge(caller: caller, source: source, target: target));
+    return SesoriAgentMergeStart(source: source, target: target);
+  }
+
+  Future<void> _merge({
+    required SesoriToolCaller caller,
+    required SesoriAgent source,
+    required SesoriAgent target,
+  }) async {
+    SessionNotice notice;
+    try {
+      await _sends.send(sourceSessionId: source.sessionId, targetSessionId: target.sessionId);
+      final retirement = await _retire(agent: source, dutiesTo: target);
+      final refused = <WorkItem>[];
+      for (final item in retirement.openWork) {
+        try {
+          await _work.addItem(
+            caller: caller,
+            agentId: target.id,
+            draft: WorkItemDraft(
+              name: item.name,
+              summary: item.summary,
+              details: item.details,
+              subtasks: [
+                for (final subtask in item.subtasks)
+                  if (subtask.completedAt == null) subtask.text,
+              ],
+            ),
+          );
+        } on WorkListRefusedException catch (error) {
+          Log.w("Could not carry item ${item.id} of agent ${source.id} into ${target.id}: ${error.reason.name}");
+          refused.add(item);
+        }
+      }
+      notice = _mergedNotice(retirement: retirement, target: target, refused: refused);
+    } on SessionSendRejectedException catch (error) {
+      Log.w("Could not merge agent ${source.id} into ${target.id}: ${error.code.name}");
+      notice = SessionNotice(
+        summary: "Could not merge ${source.name} into ${target.name}: ${error.userFacingReason ?? error.code.name}.",
+        guidance:
+            "Nothing changed: ${source.name} keeps its conversation, work and duties. Call merge_agent again "
+            "once the reason is gone.",
+        reference: null,
+        detail: null,
+      );
+    }
+    final orchestrator = await _agents.orchestratorOf(profileId: source.profileId);
+    if (orchestrator == null) return;
+    final outcome = await _notices.deliver(
+      sessionId: orchestrator.sessionId,
+      timing: SessionNoticeTiming.derived,
+      build: () => notice,
+      onSent: null,
+    );
+    Log.i("Merge notice of agent ${source.id} into ${target.id}: ${outcome.name}");
+  }
+
+  SessionNotice _mergedNotice({
+    required SesoriAgentRetirement retirement,
+    required SesoriAgent target,
+    required List<WorkItem> refused,
+  }) {
+    final source = retirement.agent;
+    final carried = [
+      for (final item in retirement.openWork)
+        if (!refused.contains(item)) item,
+    ];
+    final refusedNames = [for (final item in refused) "${item.name} (id: ${item.id})"].join(", ");
+    return SessionNotice(
+      summary: "Merged ${source.name} into ${target.name}.",
+      guidance: [
+        "${target.name} has ${source.name}'s handoff summary and transcript, and ${source.name} is retired.",
+        if (retirement.duties.isNotEmpty)
+          "Its duties are ${target.name}'s now: ${[for (final duty in retirement.duties) duty.name].join(", ")}.",
+        if (carried.isNotEmpty)
+          "Its open work is on ${target.name}'s list now: ${[for (final item in carried) item.name].join(", ")}.",
+        if (refused.isNotEmpty)
+          "These items did not fit ${target.name}'s list and stay on ${source.name}'s as history: $refusedNames.",
+      ].join(" "),
+      reference: null,
+      detail: null,
+    );
+  }
+
+  /// Retires [agent]: its duties go to [dutiesTo], or with null back to the
+  /// orchestrator.
+  Future<SesoriAgentRetirement> _retire({required SesoriAgent agent, required SesoriAgent? dutiesTo}) async {
     // One transaction, so a restart never leaves duties on a retired agent.
     final duties = await _duties.transaction(
       action: () async {
         await _agents.retire(agentId: agent.id);
-        return await _duties.handBack(agentId: agent.id, now: _clock.now());
+        return await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now());
       },
     );
     await _wakeUps.cancelAllOfSession(sessionId: agent.sessionId);
     await _stopRetired(agent: agent);
-    Log.i("Retired agent ${agent.id}; ${duties.length} duties went back to its orchestrator");
+    Log.i("Retired agent ${agent.id}; ${duties.length} duties went to ${dutiesTo?.id ?? "its orchestrator"}");
     return SesoriAgentRetirement(
       agent: agent,
       duties: duties,

@@ -274,6 +274,17 @@ sealed class AgentIdArguments with _$AgentIdArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class MergeAgentArguments with _$MergeAgentArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "agent_id") required String agentId,
+    @JsonKey(name: "into_agent_id") required String intoAgentId,
+  }) = _MergeAgentArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$MergeAgentArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class PauseSelfArguments with _$PauseSelfArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({required String reason}) = _PauseSelfArguments;

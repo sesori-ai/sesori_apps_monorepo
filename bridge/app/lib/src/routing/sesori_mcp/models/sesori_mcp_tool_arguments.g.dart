@@ -456,6 +456,20 @@ _AgentIdArguments _$AgentIdArgumentsFromJson(Map json) => $checkedCreate('_Agent
   return val;
 }, fieldKeyMap: const {'agentId': 'agent_id'});
 
+_MergeAgentArguments _$MergeAgentArgumentsFromJson(Map json) => $checkedCreate(
+  '_MergeAgentArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(json, allowedKeys: const ['agent_id', 'into_agent_id']);
+    final val = _MergeAgentArguments(
+      agentId: $checkedConvert('agent_id', (v) => v as String),
+      intoAgentId: $checkedConvert('into_agent_id', (v) => v as String),
+    );
+    return val;
+  },
+  fieldKeyMap: const {'agentId': 'agent_id', 'intoAgentId': 'into_agent_id'},
+);
+
 _PauseSelfArguments _$PauseSelfArgumentsFromJson(Map json) =>
     $checkedCreate('_PauseSelfArguments', json, ($checkedConvert) {
       $checkKeys(json, allowedKeys: const ['reason']);

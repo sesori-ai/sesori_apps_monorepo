@@ -103,6 +103,25 @@ enum AgentTool({
       "additionalProperties": false,
     },
   ),
+  mergeAgent(
+    wireName: "merge_agent",
+    readOnly: false,
+    description:
+        "Merge an agent of your profile into another: the first writes a handoff summary, which can take minutes, "
+        "and the second gets it with the first's transcript. Then the first's open work and duties go to the "
+        "second, and the first is retired as retire_agent does. This returns at once; you get a notice with the "
+        "outcome, and a failed handoff changes nothing. To fold in an outside session, make it an agent with "
+        "create_agent_from_session, then merge that agent. Find ids with list_agents. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": {"type": "string", "description": "The agent to merge and retire."},
+        "into_agent_id": {"type": "string", "description": "The agent that takes over its conversation."},
+      },
+      "required": ["agent_id", "into_agent_id"],
+      "additionalProperties": false,
+    },
+  ),
   listOutsideSessions(
     wireName: "list_outside_sessions",
     readOnly: true,
