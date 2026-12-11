@@ -526,11 +526,15 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from44To45: (m, schema) async {
         // Folder-less OpenCode calls used to open the server's working
         // directory, which OpenCode then listed as a project: the user's home,
-        // or "/" when the desktop app started it. Drop those rows only when no
-        // session uses them, so someone who works in their home keeps it.
+        // or "/" when the desktop app started it. Drop those rows only when
+        // nothing uses them: no session, scheduled task or duty (duties keep
+        // project folders), so someone who works in their home keeps it.
         final unused = await customSelect(
           "SELECT project_id, path FROM projects_table p "
-          "WHERE NOT EXISTS (SELECT 1 FROM sessions_table s WHERE s.project_id = p.project_id)",
+          "WHERE NOT EXISTS (SELECT 1 FROM sessions_table s WHERE s.project_id = p.project_id) "
+          "AND NOT EXISTS (SELECT 1 FROM scheduled_tasks t WHERE t.project_id = p.project_id) "
+          "AND NOT EXISTS (SELECT 1 FROM sesori_duties d, json_each(d.projects_json) j "
+          "WHERE j.value IN (p.project_id, p.path))",
         ).get();
         final userHomeDirectory = resolveUserHomeDirectory(environment: Platform.environment);
         final strayDirectories = {
