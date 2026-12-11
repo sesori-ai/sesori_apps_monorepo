@@ -195,6 +195,47 @@ void main() {
   PageEditing editing({required PageDraft draft, PageFeedback feedback = const PageFeedbackNone()}) =>
       PageEditing(page: _questionsPage, draft: draft, feedback: feedback);
 
+  testWidgets(
+    "under a pointer, a drag selects an option's text and a click still picks it",
+    (tester) async {
+      whenListen(cubit, states.stream, initialState: editing(draft: PageDraft.empty));
+      await tester.pumpWidget(
+        PregoInteractionScope(
+          mode: PregoInteractionMode.pointer,
+          child: _scoped(
+            createPendingPageCubit: ({required requestId, required sessionId}) => cubit,
+            child: BlocProvider<PendingPageCubit>.value(
+              value: cubit,
+              child: QuestionPageScreen(title: null, source: null, onClose: () {}, onSettledHere: () {}),
+            ),
+          ),
+        ),
+      );
+      await settle(tester, animating: false);
+
+      final option = find.text("Canary");
+      final rect = tester.getRect(option);
+      final gesture = await tester.startGesture(rect.centerLeft + const Offset(1, 0), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      await gesture.moveTo(rect.centerRight - const Offset(1, 0));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final selected = tester
+          .stateList<PregoReadableSelectionAreaState>(
+            find.ancestor(of: option, matching: find.byType(PregoReadableSelectionArea)),
+          )
+          .map((area) => area.selectedText)
+          .firstWhere((text) => text != null, orElse: () => null);
+      expect(selected, isNotEmpty);
+      verifyNever(() => cubit.setChoice(questionId: "plan", optionId: "canary"));
+
+      await tester.tap(option, kind: PointerDeviceKind.mouse);
+      verify(() => cubit.setChoice(questionId: "plan", optionId: "canary")).called(1);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
   testWidgets("names its source and sends picks, text and notes to the cubit", (tester) async {
     await pumpScreen(
       tester,
@@ -733,7 +774,7 @@ void main() {
       expect(find.text("Error rate"), findsOneWidget);
       expect(find.text("Thanks"), findsOneWidget);
       for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
-        expect(field.enabled, isFalse);
+        expect(field.readOnly, isTrue, reason: "a read-only note stays selectable, never disabled");
       }
       await tester.tap(find.text("Canary"));
       verifyNever(
@@ -744,6 +785,36 @@ void main() {
       );
     });
   }
+
+  testWidgets("a drag selects a read-only page's note", (tester) async {
+    await pumpScreen(
+      tester,
+      state: PageReadOnly(
+        page: _questionsPage,
+        draft: PageDraft.empty
+            .withChoice(questionId: "plan", optionId: "all")
+            .withQuestionNote(
+              questionId: "plan",
+              note: "Watch EU",
+            ),
+        reason: const PageAnsweredElsewhere(),
+      ),
+    );
+    final note = find.text("Watch EU");
+    final rect = tester.getRect(note);
+    final gesture = await tester.startGesture(rect.centerLeft + const Offset(1, 0), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await gesture.moveTo(rect.centerRight - const Offset(1, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(
+      find.descendant(of: find.byKey(const Key("question-page-note-plan")), matching: find.byType(TextField)),
+    );
+    final controller = field.controller;
+    if (controller == null) fail("the note field has no controller");
+    expect(controller.selection.textInside(controller.text), isNotEmpty);
+  });
 
   testWidgets("a page settling elsewhere while open turns read-only in place", (tester) async {
     final draft = PageDraft.empty.withChoice(questionId: "plan", optionId: "canary");

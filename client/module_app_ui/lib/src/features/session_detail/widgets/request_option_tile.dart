@@ -26,9 +26,7 @@ class const RequestChoiceTile({
       color: color,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      // A read-only page's option is text to select; an answerable one is a
-      // control, whose label stays out of the selection.
-      child: onTap == null ? inkWell : SelectionContainer.disabled(child: inkWell),
+      child: PregoSelectableTapTarget(tappable: onTap != null, child: inkWell),
     );
     return bottomSpacing == 0
         ? tile

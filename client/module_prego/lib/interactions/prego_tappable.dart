@@ -7,6 +7,7 @@ import "package:material_ui/material_ui.dart";
 
 import "../motion/prego_reduced_motion.dart";
 import "../theme/prego_theme.dart";
+import "prego_selectable_tap_target.dart";
 
 void tapUpFeedback() => HapticFeedback.lightImpact();
 void tapDownFeedback() => HapticFeedback.selectionClick();
@@ -66,7 +67,7 @@ class PregoTappable extends StatelessWidget {
     required this.borderRadius,
     this.useSuperellipse = false,
     this.overlayInset = 0.0,
-    this.selectableWhenInert = false,
+    this.selectableText = false,
   }) : _builders = _SimpleBuilders(
          child: child,
          containerBuilder: containerBuilder,
@@ -84,7 +85,7 @@ class PregoTappable extends StatelessWidget {
     required this.borderRadius,
     this.useSuperellipse = false,
     this.overlayInset = 0.0,
-    this.selectableWhenInert = false,
+    this.selectableText = false,
   }) : _builders = _StateAwareBuilders(
          childBuilder: childBuilder,
          containerBuilder: containerBuilder,
@@ -112,10 +113,10 @@ class PregoTappable extends StatelessWidget {
   /// Set this to your border width to restrict the overlay to the background fill.
   final double overlayInset;
 
-  /// Whether the content is text a page selects while [onTap] is null, as a
-  /// read-only card's is. A control's label, even a disabled or loading
-  /// button's, stays out of the selection.
-  final bool selectableWhenInert;
+  /// Whether the content is text worth copying, as a card's is, rather than
+  /// a control's label, which stays out of the selection even while disabled
+  /// or loading. How it selects is [PregoSelectableTapTarget]'s.
+  final bool selectableText;
 
   @override
   Widget build(BuildContext context) {
@@ -131,11 +132,13 @@ class PregoTappable extends StatelessWidget {
         containerBuilder = ccb;
     }
     // A control's label is no text to select: a drag over it in a selection
-    // area selects around it, and the tap stays the control's. A read-only
-    // card opts in to its text being selected while it has no tap.
+    // area selects around it, and the tap stays the control's. A card opts in
+    // to its text being selected.
     Widget childBuilder({required Set<WidgetState> state}) {
       final content = contentBuilder(state: state);
-      return selectableWhenInert && this.onTap == null ? content : SelectionContainer.disabled(child: content);
+      return selectableText
+          ? PregoSelectableTapTarget(tappable: this.onTap != null, child: content)
+          : SelectionContainer.disabled(child: content);
     }
 
     final resolvedOverlayColor =

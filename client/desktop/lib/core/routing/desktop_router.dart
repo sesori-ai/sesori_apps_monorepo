@@ -196,8 +196,8 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
 /// title line's controls never move. Reduced motion switches instantly.
 Widget _withPageFade({required BuildContext context, required Widget child}) {
   final fade = prefersReducedMotion(context)
-      ? const _PageFade(transitionDuration: Duration.zero)
-      : const _PageFade(transitionDuration: Duration(milliseconds: 120));
+      ? const DesktopPageFade(transitionDuration: Duration.zero)
+      : const DesktopPageFade(transitionDuration: Duration(milliseconds: 120));
   return Theme(
     data: Theme.of(context).copyWith(
       pageTransitionsTheme: PageTransitionsTheme(
@@ -208,7 +208,9 @@ Widget _withPageFade({required BuildContext context, required Widget child}) {
   );
 }
 
-class const _PageFade({@override required final Duration transitionDuration}) extends PageTransitionsBuilder {
+/// A desktop page's transition: a fade, and the page's text selectable.
+@visibleForTesting
+class const DesktopPageFade({@override required final Duration transitionDuration}) extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(
     PageRoute<T> route,

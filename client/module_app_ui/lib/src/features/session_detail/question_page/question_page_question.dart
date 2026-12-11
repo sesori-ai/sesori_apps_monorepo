@@ -105,8 +105,8 @@ MarkdownStyleSheet _styleSheet({required PregoDesignSystem prego, required TextS
   );
 }
 
-/// A free-text box styled like the question sheet's own answer box. Disabled
-/// on a read-only page, where it keeps its text.
+/// A free-text box styled like the question sheet's own answer box. Read-only
+/// on a read-only page, where it keeps its text and a drag still selects it.
 class const QuestionPageTextField({
   super.key,
   required final TextEditingController controller,
@@ -129,7 +129,7 @@ class const QuestionPageTextField({
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: TextField(
           controller: controller,
-          enabled: enabled,
+          readOnly: !enabled,
           minLines: minLines,
           maxLines: 8,
           style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),

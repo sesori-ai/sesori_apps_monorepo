@@ -10,6 +10,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_desktop/core/routing/desktop_router.dart";
 import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
 import "package:sesori_desktop/core/widgets/desktop_connection_pill_slot.dart";
 import "package:sesori_desktop/core/widgets/desktop_title_line.dart";
@@ -143,6 +144,8 @@ void main() {
     WidgetTester tester, {
     double width = 1200,
     List<BlocProvider<StateStreamableSource<Object?>>> extraProviders = const [],
+    // As the desktop app runs it: a mouse drives it, and its routes are selection areas.
+    bool asOnDesktop = false,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 800);
@@ -152,98 +155,110 @@ void main() {
     whenListen(calendar, const Stream<CalendarState>.empty(), initialState: const CalendarState.loadFailed());
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildPregoThemeData(brightness: Brightness.light),
+        theme: asOnDesktop
+            ? buildPregoThemeData(brightness: Brightness.light).copyWith(
+                pageTransitionsTheme: PageTransitionsTheme(
+                  builders: {
+                    for (final platform in TargetPlatform.values)
+                      platform: const DesktopPageFade(transitionDuration: Duration.zero),
+                  },
+                ),
+              )
+            : buildPregoThemeData(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: MultiBlocProvider(
-          providers: [
-            RepositoryProvider.value(value: cover),
-            BlocProvider(create: (_) => DesktopSidePanelCubit(repository: repository)),
-            BlocProvider<SesoriHomeCubit>.value(value: home),
-            BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
-            BlocProvider<InboxCubit>.value(value: inbox),
-            BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
-            BlocProvider<ProjectListCubit>.value(value: projectList),
-            BlocProvider<FileAccessCubit>.value(value: fileAccess),
-            BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
-            BlocProvider<ComputerSwitcherCubit>.value(value: computers),
-            BlocProvider<AgentsCubit>.value(value: agents),
-            RepositoryProvider.value(value: pageCommands),
-            ...extraProviders,
-          ],
-          // As in the cockpit, which measures the title line for its pages and
-          // what they push on its navigator.
-          child: DesktopTitleLineScope(
-            child: Navigator(
-              onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) => DesktopSesoriView(
-                  chatBuilder: ({required projectId, required sessionId}) => Builder(
-                    builder: (context) {
-                      chatVisible[sessionId] = SessionDetailRouteVisibility.isVisibleOf(context: context);
-                      // Stands in for a talk with SEO in the chat.
-                      return SizedBox.expand(
-                        key: const Key("orchestrator-chat"),
-                        // The real chat insets itself below the overlaid toolbar.
-                        child: SafeArea(
-                          child: Align(
-                            alignment: Alignment.topLeft,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TextButton(
-                                  key: const Key("talk-with-seo"),
-                                  onPressed: () => SesoriAgentLinks.maybeOf(
-                                    context,
-                                  )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
-                                  child: const Text("Talk with SEO"),
-                                ),
-                                // Stands in for a card about the user's question on a To-do.
-                                TextButton(
-                                  key: const Key("asked-about-dns"),
-                                  onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
-                                  child: const Text("You asked about DNS"),
-                                ),
-                                // Stands in for a refine card whose To-do the lists no longer hold.
-                                TextButton(
-                                  key: const Key("asked-about-gone"),
-                                  onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
-                                  child: const Text("You asked about a gone To-do"),
-                                ),
-                                // Stand in for answers cards that name only To-dos.
-                                for (final todoIds in [
-                                  ["dns"],
-                                  ["mx"],
-                                  ["gone"],
-                                  ["dns", "mx"],
-                                ])
+        home: PregoInteractionScope(
+          mode: asOnDesktop ? PregoInteractionMode.pointer : PregoInteractionMode.touch,
+          child: MultiBlocProvider(
+            providers: [
+              RepositoryProvider.value(value: cover),
+              BlocProvider(create: (_) => DesktopSidePanelCubit(repository: repository)),
+              BlocProvider<SesoriHomeCubit>.value(value: home),
+              BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
+              BlocProvider<InboxCubit>.value(value: inbox),
+              BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
+              BlocProvider<ProjectListCubit>.value(value: projectList),
+              BlocProvider<FileAccessCubit>.value(value: fileAccess),
+              BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
+              BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+              BlocProvider<AgentsCubit>.value(value: agents),
+              RepositoryProvider.value(value: pageCommands),
+              ...extraProviders,
+            ],
+            // As in the cockpit, which measures the title line for its pages and
+            // what they push on its navigator.
+            child: DesktopTitleLineScope(
+              child: Navigator(
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => DesktopSesoriView(
+                    chatBuilder: ({required projectId, required sessionId}) => Builder(
+                      builder: (context) {
+                        chatVisible[sessionId] = SessionDetailRouteVisibility.isVisibleOf(context: context);
+                        // Stands in for a talk with SEO in the chat.
+                        return SizedBox.expand(
+                          key: const Key("orchestrator-chat"),
+                          // The real chat insets itself below the overlaid toolbar.
+                          child: SafeArea(
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                                   TextButton(
-                                    key: Key("settled-${todoIds.join("-")}"),
-                                    onPressed: () =>
-                                        SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
-                                    child: Text("You settled ${todoIds.join(", ")}"),
+                                    key: const Key("talk-with-seo"),
+                                    onPressed: () => SesoriAgentLinks.maybeOf(
+                                      context,
+                                    )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
+                                    child: const Text("Talk with SEO"),
                                   ),
-                                // Stands in for an answers card whose page the Answered list no longer holds.
-                                TextButton(
-                                  key: const Key("answered-gone"),
-                                  onPressed: () =>
-                                      SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
-                                  child: const Text("You answered a gone page"),
-                                ),
-                              ],
+                                  // Stands in for a card about the user's question on a To-do.
+                                  TextButton(
+                                    key: const Key("asked-about-dns"),
+                                    onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
+                                    child: const Text("You asked about DNS"),
+                                  ),
+                                  // Stands in for a refine card whose To-do the lists no longer hold.
+                                  TextButton(
+                                    key: const Key("asked-about-gone"),
+                                    onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
+                                    child: const Text("You asked about a gone To-do"),
+                                  ),
+                                  // Stand in for answers cards that name only To-dos.
+                                  for (final todoIds in [
+                                    ["dns"],
+                                    ["mx"],
+                                    ["gone"],
+                                    ["dns", "mx"],
+                                  ])
+                                    TextButton(
+                                      key: Key("settled-${todoIds.join("-")}"),
+                                      onPressed: () =>
+                                          SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
+                                      child: Text("You settled ${todoIds.join(", ")}"),
+                                    ),
+                                  // Stands in for an answers card whose page the Answered list no longer holds.
+                                  TextButton(
+                                    key: const Key("answered-gone"),
+                                    onPressed: () =>
+                                        SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
+                                    child: const Text("You answered a gone page"),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  onOpenSettings: () {},
-                  onOpenAccountSettings: () {},
-                  onOpenHarnessSettings: () async {},
-                  onNewProfile: () {},
-                  createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
-                  panelContent: DesktopSesoriPanelContent(
-                    createAgentCubit: ({required agentId}) => agent,
-                    createCalendarCubit: () => calendar,
+                        );
+                      },
+                    ),
+                    onOpenSettings: () {},
+                    onOpenAccountSettings: () {},
+                    onOpenHarnessSettings: () async {},
+                    onNewProfile: () {},
+                    createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
+                    panelContent: DesktopSesoriPanelContent(
+                      createAgentCubit: ({required agentId}) => agent,
+                      createCalendarCubit: () => calendar,
+                    ),
                   ),
                 ),
               ),
@@ -659,6 +674,49 @@ void main() {
     expect(find.byType(SesoriAgentView, skipOffstage: false), findsOneWidget);
     expect(find.byType(SesoriAgentsPage, skipOffstage: false), findsOneWidget);
   });
+
+  /// Drags a mouse across [text], returning what the page selection then holds.
+  Future<String?> dragAcross(WidgetTester tester, Finder text) async {
+    final rect = tester.getRect(text);
+    final gesture = await tester.startGesture(rect.centerLeft + const Offset(2, 0), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    for (var i = 1; i <= 10; i++) {
+      await gesture.moveTo(rect.centerLeft + Offset(rect.width * i / 10 - 2, 0));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    // Nested areas join the outermost one, which holds the selection.
+    final areas = find.ancestor(of: text, matching: find.byType(PregoReadableSelectionArea));
+    return tester
+        .stateList<PregoReadableSelectionAreaState>(areas)
+        .map((area) => area.selectedText)
+        .firstWhere((selected) => selected != null, orElse: () => null);
+  }
+
+  testWidgets(
+    "a drag selects a To-do's row and its details, and a click still opens the row",
+    (tester) async {
+      whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+      await pumpPage(tester, asOnDesktop: true);
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-todos")));
+      await tester.pumpAndSettle();
+
+      final row = find.byKey(const Key("sesori-todo-dns"));
+      expect(
+        await dragAcross(tester, find.descendant(of: row, matching: find.text("Add a DNS record"))),
+        "Add a DNS record",
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+      // Neither the Questions tab, hidden under the panel, nor the list under
+      // the To-do joins the selection.
+      expect(await dragAcross(tester, find.textContaining("Open Cloudflare", findRichText: true)), "Open Cloudflare");
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
 
   testWidgets("a To-do opens within the To-dos tab, from its row or from a card in the chat", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
