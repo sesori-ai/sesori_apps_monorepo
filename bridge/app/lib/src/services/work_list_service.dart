@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
@@ -151,6 +152,14 @@ class WorkListService({
   static const int maxReasonLength = 500;
 
   static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
+
+  /// The orchestrator or agent whose list gained, lost or changed an item or
+  /// subtask, by any path: an edit, a duty, a carry-over or a wait ending.
+  /// Once per stored write, so a burst repeats the member.
+  Stream<String> get listChanges => _work.changedSessions
+      .asyncMap((sessionId) => _agents.agentForSession(sessionId: sessionId))
+      .whereType<SesoriAgent>()
+      .map((member) => member.id);
 
   /// The list of [agentId], or of the caller when null: its open items, and
   /// its completed ones too when [includeCompleted].

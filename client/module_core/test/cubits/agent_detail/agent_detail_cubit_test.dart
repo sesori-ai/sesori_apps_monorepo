@@ -420,4 +420,116 @@ void main() {
 
     expect((cubit.state as AgentDetailLoaded).pullRequests.single.watch.status, const PullRequestWatchStatus.ready());
   });
+
+  test("loads only the work again when the bridge says this agent's list changed", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    clearInteractions(agentsRepository);
+
+    events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "billing")));
+    await pumpEventQueue();
+    verifyNever(() => agentsRepository.loadWork(agentId: any(named: "agentId")));
+
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_done]));
+    events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
+    await pumpEventQueue();
+
+    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+    verifyNever(() => agentsRepository.loadSkills(agentId: "seo"));
+    final loaded = cubit.state as AgentDetailLoaded;
+    expect(loaded.openItems, isEmpty);
+    expect(loaded.blockedItems, isEmpty);
+    expect(loaded.doneItems, [_done]);
+  });
+
+  test("a full load keeps the newer work a list change loaded while it ran", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final refreshed = cubit.refresh();
+    await pumpEventQueue();
+
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_done]));
+    events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
+    await pumpEventQueue();
+    skills.complete(ApiResponse.success(_skills));
+    await refreshed;
+
+    expect((cubit.state as AgentDetailLoaded).doneItems, [_done]);
+    expect((cubit.state as AgentDetailLoaded).openItems, isEmpty);
+  });
+
+  test("a list change during the first load loads the work again once the page shows", () async {
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final cubit = createCubit();
+    // The first load has read the old work and waits on the skills.
+    await pumpEventQueue();
+    expect(cubit.state, const AgentDetailState.loading());
+
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_done]));
+    events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
+    await pumpEventQueue();
+    skills.complete(ApiResponse.success(_skills));
+    await pumpEventQueue();
+
+    final loaded = cubit.state as AgentDetailLoaded;
+    expect(loaded.openItems, isEmpty);
+    expect(loaded.doneItems, [_done]);
+  });
+
+  test("a watch change during the first load loads the pull requests again once the page shows", () async {
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([
+        _listed(
+          sessionId: "seo-session",
+          watch: _seoWatch.copyWith(status: const PullRequestWatchStatus.ready()),
+        ),
+      ]),
+    );
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+    skills.complete(ApiResponse.success(_skills));
+    await pumpEventQueue();
+
+    expect((cubit.state as AgentDetailLoaded).pullRequests.single.watch.status, const PullRequestWatchStatus.ready());
+  });
+
+  test("a failed reload of work that changed during the first load runs again after the next full load", () async {
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
+    await pumpEventQueue();
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    skills.complete(ApiResponse.success(_skills));
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).openItems, [_open]);
+
+    // The next full load reads old work, then the pending reload reads the new.
+    var calls = 0;
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer(
+      (_) async => ApiResponse.success(++calls == 1 ? [_open, _blocked, _done] : [_done]),
+    );
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
+    await cubit.refresh();
+    await pumpEventQueue();
+    expect(calls, 2);
+    expect((cubit.state as AgentDetailLoaded).doneItems, [_done]);
+    expect((cubit.state as AgentDetailLoaded).openItems, isEmpty);
+
+    // Once it landed, a full load runs no extra reload.
+    clearInteractions(agentsRepository);
+    await cubit.refresh();
+    await pumpEventQueue();
+    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+  });
 }

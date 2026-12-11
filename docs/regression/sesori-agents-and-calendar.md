@@ -28,6 +28,10 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Sesori's work list reads `GET /agents/:id/work` with the orchestrator's roster id, which `GET /sesori` carries as
   each profile's `orchestrator.agentId`. It loads again when a turn of Sesori ends, and when a new Sesori replaces the
   profile's orchestrator.
+- The bridge sends `workList.changed` with the member's roster id whenever an item or subtask on its list is stored or
+  deleted, by any path: a tool edit mid-turn, a duty, a merge carry-over or a wait that ends. Sesori's work list loads
+  again on its own id, and an agent page reloads only its work on the agent's id; other ids are ignored. Older bridges
+  never send it, so the lists then follow only turn ends, reconnects and pull to refresh.
 - Agents loads again when a turn of Sesori or of one of its agents ends, since turns add, pause, resume, retire, merge
   and move agents.
 - An agent page loads again when a turn of that agent or of Sesori ends (Sesori's turns message and change a paused
@@ -148,6 +152,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - A screen shows another profile's agents or duties, or a stale load overwrites a newer one.
 - An agent stays "idle" while its session runs, or a paused agent shows its activity instead of the pause.
 - Agents or an agent page needs a manual refresh after a turn ends.
+- A wait that ends, or a list edit made mid-turn, leaves a shown work list stale until the turn ends, or a change to
+  one member's list reloads another's.
 - The agent page shows a Messages tab, or opens on any tab but Work.
 - A blocked item shows under Open or Done, an ended wait is not checked, or a refused wait does not end in "Sesori
   decides".
@@ -190,6 +196,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   `get_agent_work_handler.dart`, `get_agent_skills_handler.dart`, `get_calendar_handler.dart`
 - `bridge/app/lib/src/services/duty_service.dart` (`calendar`, `_fires`)
 - `bridge/app/lib/src/services/sesori_setup_service.dart` (profile counts)
+- `bridge/app/lib/src/repositories/work_list_repository.dart` (`changedSessions`),
+  `bridge/app/lib/src/services/work_list_service.dart` (`listChanges`), `client/module_core/lib/src/cubits/sesori_work/`
 - Tests: `client/module_core/test/cubits/{agents,agent_detail,calendar}/`,
   `client/module_app_ui/test/features/sesori/sesori_agents_views_test.dart`,
   `client/module_app_ui/test/features/sesori/sesori_collapsible_markdown_test.dart`,
@@ -197,5 +205,6 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   `client/desktop/test/features/sesori/desktop_sesori_screen_test.dart`,
   `client/module_app_ui/test/features/settings/sesori_settings_views_test.dart`,
   `shared/sesori_shared/test/models/sesori_calendar_test.dart`,
-  `bridge/app/test/bridge/services/duty_service_test.dart`, `sesori_setup_service_test.dart`
+  `bridge/app/test/bridge/services/duty_service_test.dart`, `sesori_setup_service_test.dart`,
+  `work_list_service_test.dart`, `client/module_core/test/cubits/sesori_work/`
 - `.plan/completed/sesori-pivot/TRACKER.md` rows 22 and 24

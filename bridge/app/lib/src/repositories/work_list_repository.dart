@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:math";
 
@@ -25,6 +26,13 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   static final String _changesGroupId = "${SesoriToolGroupIds.work.value}_item_changes";
 
   static final Random _secureRandom = Random.secure();
+
+  final StreamController<String> _changedSessions = StreamController.broadcast();
+
+  /// The session whose list gained, lost or changed an item, subtasks
+  /// included, once per write. Writes in a [transaction] show up before it
+  /// commits; a read outside it waits for the commit.
+  Stream<String> get changedSessions => _changedSessions.stream;
 
   /// Runs [action] in one database transaction: no other list operation
   /// interleaves with its reads and writes, and they are stored together or
@@ -95,8 +103,11 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   ];
 
   /// True when the item existed.
-  Future<bool> delete({required String sessionId, required String itemId}) =>
-      _dao.deleteSessionRecord(groupId: _itemsGroupId, sessionId: sessionId, recordKey: itemId);
+  Future<bool> delete({required String sessionId, required String itemId}) async {
+    final deleted = await _dao.deleteSessionRecord(groupId: _itemsGroupId, sessionId: sessionId, recordKey: itemId);
+    if (deleted) _changedSessions.add(sessionId);
+    return deleted;
+  }
 
   /// Records a change to the item [itemId], named [itemName], on the list of
   /// the agent whose session is [sessionId], for its next notice. [waitEnded]
@@ -170,6 +181,7 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
         updatedAt: item.updatedAt.millisecondsSinceEpoch,
       ),
     );
+    _changedSessions.add(sessionId);
   }
 
   static int _oldestFirst(WorkItem a, WorkItem b) {

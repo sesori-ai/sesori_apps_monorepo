@@ -37,6 +37,7 @@ void main() {
   late MockConnectionService connectionService;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
+  late PublishSubject<SseEvent> events;
 
   SesoriWorkCubit createCubit() {
     final cubit = SesoriWorkCubit(
@@ -56,8 +57,10 @@ void main() {
     connectionService = MockConnectionService();
     computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
     status = BehaviorSubject.seeded(connectedStatus());
+    events = PublishSubject();
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
     when(() => connectionService.status).thenAnswer((_) => status.stream);
+    when(() => connectionService.events).thenAnswer((_) => events.stream);
     when(
       () => agentsRepository.loadWork(agentId: "sesori"),
     ).thenAnswer((_) async => ApiResponse.success([_open, _blocked, _done]));
@@ -66,6 +69,7 @@ void main() {
   tearDown(() async {
     await computer.close();
     await status.close();
+    await events.close();
     await sseEventTracker.onDispose();
   });
 
@@ -96,6 +100,22 @@ void main() {
     status.add(connectedStatus());
     await pumpEventQueue();
     verify(() => agentsRepository.loadWork(agentId: "sesori")).called(1);
+  });
+
+  test("loads again when the bridge says Sesori's list changed, and not for another member's", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    clearInteractions(agentsRepository);
+
+    events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
+    await pumpEventQueue();
+    verifyNever(() => agentsRepository.loadWork(agentId: any(named: "agentId")));
+
+    when(() => agentsRepository.loadWork(agentId: "sesori")).thenAnswer((_) async => ApiResponse.success([_done]));
+    events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "sesori")));
+    await pumpEventQueue();
+    verify(() => agentsRepository.loadWork(agentId: "sesori")).called(1);
+    expect(cubit.state, SesoriWorkState.loaded(openItems: const [], blockedItems: const [], doneItems: [_done]));
   });
 
   test("says Sesori is restarting for a profile without one, and loads the new Sesori once it is back", () async {

@@ -14,6 +14,12 @@ void main() {
     expect(SesoriSseEvent.fromJson(event.toJson()), event);
   });
 
+  test('work list change round-trips its agent id', () {
+    const event = SesoriSseEvent.workListChanged(agentId: 'agent-1');
+    expect(event.toJson(), {'type': 'workList.changed', 'agentId': 'agent-1'});
+    expect(SesoriSseEvent.fromJson(event.toJson()), event);
+  });
+
   test('plugin management change round-trips its snapshot token', () {
     const event = SesoriSseEvent.pluginManagementChanged(snapshotToken: 'snapshot-token');
 
