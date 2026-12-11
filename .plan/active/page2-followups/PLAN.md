@@ -68,13 +68,58 @@ Not added: a confirm step before Cancel (the session chip has none), and live up
 Verification: cubit and service tests (wake-ups loaded, cancel success and failure), a widget test of the section,
 analyze, and headless iOS simulator before/after screenshots of an agent's Work tab with fixture data.
 
+## Step 3: Stop, Pause and Resume an agent (25b)
+
+Current behavior: only an agent can pause, through `pause_self`, which stores `paused_at` and `pause_reason` on its
+`sesori_agents` row; only Sesori resumes, through `resume_agent`. `message_agent` to a paused agent is stored and waits
+for the resume. The app shows "paused · reason" and has no control. Stop exists only on a session page (the abort
+route).
+
+Settled (2026-12-11): `message_agent` to any paused agent is refused, naming who paused it (the user, Sesori, or the
+agent itself); messages already waiting when it paused still go out on resume; everything can be done from the phone.
+
+Split into two PRs, because the bridge part changes the database and the wire.
+
+### 3a: bridge, wire and `pause_agent`
+
+- The pause record gains who paused: `paused_by` (`user`, `sesori`, `self`) on `sesori_agents`, schema v46. Rows paused
+  before it can only have paused themselves, so the migration backfills `self`, and the check constraint ties
+  `paused_by` to `paused_at` like the reason.
+- Wire: `SesoriAgentPauseSummary.pausedBy` (`SesoriAgentPausedBy`, with `unknown` for newer values). Older bridges
+  omit it and only knew `pause_self`, so it defaults to `self` with a COMPATIBILITY marker. Older apps ignore it.
+- `pause_agent` (Sesori only; `agent_id`, `reason`): pauses the agent with `paused_by = sesori` and stops its running
+  turn the way Stop does, sub-agents included, like `retire_agent`. An agent already paused keeps its first pause and
+  the tool says by whom.
+- `resume_agent` resumes an agent Sesori or the agent itself paused. One the user paused is refused: only the user
+  resumes it, from the app, so Sesori cannot undo the user's decision.
+- `message_agent` to any paused agent is refused before anything is stored, naming who paused it and why, and how it
+  can be resumed. Answers the bridge relays to an agent (`relayAnswer`) still wait for the resume, as do messages
+  stored before the pause. `list_agents` and the brief say who paused.
+- Phone routes: `POST /agents/:id/pause` pauses with `paused_by = user` and stops the running turn;
+  `POST /agents/:id/resume` resumes any pause and delivers what waited, as `resume_agent` does. Both answer with the
+  agent's `SesoriAgentSummary`, are idempotent (pausing a paused agent keeps its pause), and answer 404 for an unknown
+  or retired agent.
+- `docs/regression/sesori-mcp.md` and `docs/regression/sesori-agents-and-calendar.md` record the tool and routes.
+
+### 3b: the agent page
+
+- The agent page header gets Stop while the agent's turn runs (the existing session abort, sub-agents stopped as on
+  the session page), and Pause or Resume. Pause takes no reason and asks no confirmation; Stop and Pause answer the
+  tap with an alert when they fail.
+- The state line says who paused: "Paused by you", "Paused by Sesori · reason", "Paused by itself · reason".
+- Against a bridge without the routes (route-not-found 404), Pause and Resume show the existing "update your bridge"
+  notice, with a COMPATIBILITY marker.
+- The cubit applies the route's answer to the loaded agent at once, and the page's existing reloads keep it fresh.
+
+Not added: a reason field for the user's pause, a confirm before Pause, and telling Sesori when the user pauses or
+resumes an agent (it sees it on `list_agents` and on a refused `message_agent`).
+
+Verification: bridge service, tool and route tests (pause, refusals, resume rules, migration), shared JSON tests for
+the default, cubit and widget tests, analyze, and headless iOS simulator before/after screenshots of the agent page
+running and paused.
+
 ## Later steps (rough)
 
-3. **Stop, Pause and Resume an agent (25b).** Agent page gets Stop turn (the existing abort route) and Pause/Resume;
-   Sesori gets `pause_agent`, reusing `pause_self`'s pause record with who paused it. `message_agent` to any paused
-   agent (paused by the user, by Sesori or by itself through `pause_self`) is refused with a message naming who paused
-   it (settled 2026-12-11); messages already waiting when it paused still go out on resume.
-   Bridge, wire and app, so it may split into bridge and app PRs.
 4. **MCP sign-in as a To-do (31).** When an agent's harness reports an MCP server that needs sign-in, a To-do of a new
    kind opens the existing in-app MCP authentication and settles when it succeeds. Needs a new To-do shape on the wire,
    so an older app needs an honest fallback.
