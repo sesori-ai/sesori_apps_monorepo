@@ -200,6 +200,13 @@ Map<String, dynamic> _$SesoriNoticeTodoQuestionToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeBridgeRestarted _$SesoriNoticeBridgeRestartedFromJson(Map json) =>
+    SesoriNoticeBridgeRestarted($type: json['kind'] as String?);
+
+Map<String, dynamic> _$SesoriNoticeBridgeRestartedToJson(
+  SesoriNoticeBridgeRestarted instance,
+) => <String, dynamic>{'kind': instance.$type};
+
 SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
     SesoriNoticeUnknown($type: json['kind'] as String?);
 

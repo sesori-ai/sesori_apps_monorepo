@@ -305,6 +305,7 @@ import "services/project_mutation_service.dart";
 import "services/prompt_part_delivery_service.dart";
 import "services/pull_request_refresh_settings_service.dart";
 import "services/release_track_settings_service.dart";
+import "services/restart_notice_service.dart";
 import "services/scheduled_command_result_formatter.dart";
 import "services/scheduled_command_service.dart";
 import "services/scheduled_task_activity_tracker.dart";
@@ -958,16 +959,6 @@ class Orchestrator({
       interruptions: sessionInterruptions,
       clock: clock,
     );
-    final interruptedTurnListener = InterruptedTurnListener(
-      readyPluginIds: _pluginLifecycleService.readyPluginIds,
-      service: InterruptedTurnService(
-        interruptions: sessionInterruptions,
-        sessions: sessionRepository,
-        chatHistory: chatHistoryService,
-        mutations: sessionMutationDispatcher,
-        clock: clock,
-      ),
-    );
     final agentApprovalRepository = AgentApprovalRepository(random: Random.secure());
     final sessionNoticeService = SessionNoticeService(
       sessions: sessionRepository,
@@ -1108,6 +1099,22 @@ class Orchestrator({
       clock: clock,
     );
     final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
+    final interruptedTurnListener = InterruptedTurnListener(
+      readyPluginIds: _pluginLifecycleService.readyPluginIds,
+      service: InterruptedTurnService(
+        interruptions: sessionInterruptions,
+        sessions: sessionRepository,
+        chatHistory: chatHistoryService,
+        mutations: sessionMutationDispatcher,
+        clock: clock,
+      ),
+      restartNotices: RestartNoticeService(
+        profiles: _sesoriProfiles,
+        agents: _sesoriAgents,
+        work: workListRepository,
+        notices: sessionNoticeService,
+      ),
+    );
     final sesoriSetupService = SesoriSetupService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,

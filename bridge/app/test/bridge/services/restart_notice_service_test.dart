@@ -1,0 +1,177 @@
+import "dart:async";
+
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/services/restart_notice_service.dart";
+import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/test_database.dart";
+
+void main() {
+  late AppDatabase db;
+  late SesoriAgentRepository agents;
+  late WorkListRepository work;
+  late _Notices notices;
+  late RestartNoticeService service;
+  late String profileId;
+
+  Future<SesoriAgent> addMember({
+    required String sessionId,
+    required SesoriAgentRole role,
+    String pluginId = "fake",
+  }) async {
+    await insertTestSession(
+      db: db,
+      sessionId: sessionId,
+      backendSessionId: "backend-$sessionId",
+      pluginId: pluginId,
+      projectId: "/scratch",
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+    return await agents.addAgent(
+      profileId: profileId,
+      role: role,
+      name: sessionId,
+      label: null,
+      sessionId: sessionId,
+      pluginId: pluginId,
+    );
+  }
+
+  Future<WorkItem> addWork({required SesoriAgent agent}) => work.add(
+    sessionId: agent.sessionId,
+    draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
+    now: DateTime.utc(2026, 12, 11),
+  );
+
+  Future<void> notify({required Set<String> cutOff, String pluginId = "fake"}) async {
+    await service.notify(pluginId: pluginId, cutOffSessionIds: cutOff);
+    await pumpEventQueue();
+  }
+
+  List<String> told() => [for (final sent in notices.sent) sent.sessionId];
+
+  setUp(() async {
+    db = createTestDatabase();
+    addTearDown(db.close);
+    final profiles = await loadTestSesoriProfiles(database: db);
+    agents = await loadTestSesoriAgents(database: db);
+    work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
+    notices = _Notices();
+    service = RestartNoticeService(profiles: profiles, agents: agents, work: work, notices: notices);
+    profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake")).id;
+    await addMember(sessionId: "sesori", role: SesoriAgentRole.orchestrator);
+  });
+
+  test("tells Sesori and each active agent with open work, after its turn", () async {
+    await addWork(
+      agent: await addMember(sessionId: "busy", role: SesoriAgentRole.agent),
+    );
+    await addMember(sessionId: "idle", role: SesoriAgentRole.agent);
+    final done = await addMember(sessionId: "done", role: SesoriAgentRole.agent);
+    final item = await addWork(agent: done);
+    await work.put(
+      sessionId: done.sessionId,
+      item: item.copyWith(completion: WorkCompletion(completedAt: DateTime.utc(2026, 12, 11), note: null)),
+    );
+
+    await notify(cutOff: const {});
+
+    expect(told(), unorderedEquals(["sesori", "busy"]));
+    final sent = notices.sent.first;
+    expect(sent.timing, SessionNoticeTiming.afterTurn);
+    expect(sent.notice.guidance, RestartNoticeService.guidance);
+    expect(sent.notice.detail, const SesoriNotice.bridgeRestarted());
+  });
+
+  test("tells a paused or retired agent nothing", () async {
+    final paused = await addMember(sessionId: "paused", role: SesoriAgentRole.agent);
+    await addWork(agent: paused);
+    await agents.setPause(
+      agentId: paused.id,
+      pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 11), reason: "Waiting on the user"),
+    );
+    final retired = await addMember(sessionId: "retired", role: SesoriAgentRole.agent);
+    await addWork(agent: retired);
+    await agents.retire(agentId: retired.id);
+
+    await notify(cutOff: const {"paused", "retired"});
+
+    expect(told(), ["sesori"]);
+  });
+
+  test("tells an agent whose turn was cut off exactly once, with or without open work", () async {
+    await addMember(sessionId: "cut", role: SesoriAgentRole.agent);
+    await addWork(
+      agent: await addMember(sessionId: "cut-with-work", role: SesoriAgentRole.agent),
+    );
+
+    await notify(cutOff: const {"cut", "cut-with-work", "sesori"});
+
+    expect(told(), unorderedEquals(["sesori", "cut", "cut-with-work"]));
+  });
+
+  test("tells only the members on the plugin that became ready", () async {
+    await addWork(
+      agent: await addMember(sessionId: "other", role: SesoriAgentRole.agent, pluginId: "codex"),
+    );
+
+    await notify(cutOff: const {});
+    expect(told(), ["sesori"]);
+
+    await notify(cutOff: const {}, pluginId: "codex");
+    expect(told(), ["sesori", "other"]);
+  });
+
+  test("sends nothing to an agent paused while the notice waited", () async {
+    final agent = await addMember(sessionId: "agent", role: SesoriAgentRole.agent);
+    await addWork(agent: agent);
+    notices.beforeBuild = (sessionId) async {
+      if (sessionId != agent.sessionId) return;
+      await agents.setPause(
+        agentId: agent.id,
+        pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 11), reason: "Paused itself"),
+      );
+    };
+
+    await notify(cutOff: const {});
+
+    expect(told(), ["sesori"]);
+  });
+}
+
+class _Notices() implements SessionNoticeService {
+  final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> sent = [];
+  Future<void> Function(String sessionId)? beforeBuild;
+
+  @override
+  Future<SessionNoticeOutcome> deliver({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
+  }) async {
+    await beforeBuild?.call(sessionId);
+    final notice = await build();
+    if (notice == null) return SessionNoticeOutcome.nothingToSend;
+    sent.add((sessionId: sessionId, notice: notice, timing: timing));
+    return SessionNoticeOutcome.sent;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

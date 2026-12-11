@@ -23,9 +23,12 @@ class InterruptedTurnService({
   /// by an earlier run.
   final DateTime _runStartedAt = _clock.now();
 
-  Future<void> resolve({required String pluginId}) async {
+  /// Returns the sessions whose turn the bridge stop cut off, or null when
+  /// the plugin's statuses could not be read and the rows wait for a later
+  /// readiness.
+  Future<Set<String>?> resolve({required String pluginId}) async {
     final leftovers = await _interruptions.readLeftovers(pluginId: pluginId, startedBefore: _runStartedAt);
-    if (leftovers.isEmpty) return;
+    if (leftovers.isEmpty) return const {};
     final Map<String, SessionStatus> statuses;
     try {
       statuses = await _sessions.getPluginSessionStatuses(pluginId: pluginId);
@@ -33,26 +36,33 @@ class InterruptedTurnService({
       // No evidence the turns ended: keep the rows for the next readiness or
       // bridge run.
       Log.w("Could not read session statuses of plugin $pluginId to resolve left running turns", error, stackTrace);
-      return;
+      return null;
     }
+    final cutOff = <String>{};
     for (final leftover in leftovers) {
       try {
-        await _resolveLeftover(leftover: leftover, status: statuses[leftover.sessionId]);
+        if (await _resolveLeftover(leftover: leftover, status: statuses[leftover.sessionId])) {
+          cutOff.add(leftover.sessionId);
+        }
       } on Object catch (error, stackTrace) {
         Log.w("Could not resolve the left running turn of session ${leftover.sessionId}", error, stackTrace);
       }
     }
+    return cutOff;
   }
 
-  /// A session the plugin reports no status for is idle.
-  Future<void> _resolveLeftover({required SessionRunningTurnRecord leftover, required SessionStatus? status}) async {
+  /// Returns whether the turn was cut off. A session the plugin reports no
+  /// status for is idle.
+  Future<bool> _resolveLeftover({required SessionRunningTurnRecord leftover, required SessionStatus? status}) async {
     switch (status) {
       case SessionStatusBusy() || SessionStatusRetry():
         await _interruptions.adoptLeftover(leftover: leftover, now: _clock.now());
+        return false;
       case SessionStatusIdle() || null:
         if (await _chatHistory.convertInterruptedTurn(leftover: leftover)) {
           await _mutations.interruptionUpdated(sessionId: leftover.sessionId);
         }
+        return true;
     }
   }
 }
