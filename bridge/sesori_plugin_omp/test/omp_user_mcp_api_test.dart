@@ -71,11 +71,35 @@ void main() {
       expect(await api.overlayArguments(), ["--config", "${home.path}/state/omp-acp-mcp.yml"]);
     });
 
-    test("throws on an unparsable config.yml or a non-object mcp.json", () async {
-      writeUserConfig("[1, 2]");
-      await expectLater(api.overlayArguments(), throwsFormatException);
-      File("${home.path}/.omp/agent/config.yml").writeAsStringSync("mcp: [unclosed");
-      await expectLater(api.overlayArguments(), throwsA(anything));
+    test("rethrows parse errors with the file and position but none of its text", () async {
+      final mcp = "${home.path}/.omp/agent/mcp.json";
+      writeUserConfig('{"mcpServers": {"x": {"headers": {"Authorization": "Bearer SECRET"}}}');
+      await expectLater(
+        api.overlayArguments(),
+        throwsA(
+          isA<FormatException>()
+              .having((e) => e.toString(), "text", allOf(contains("$mcp at 1:"), isNot(contains("SECRET"))))
+              .having((e) => e.source, "source", isNull),
+        ),
+      );
+      writeUserConfig('["Bearer SECRET"]');
+      await expectLater(
+        api.overlayArguments(),
+        throwsA(isA<FormatException>().having((e) => e.source, "source", isNull)),
+      );
+
+      final settings = "${home.path}/.omp/agent/config.yml";
+      File(settings).writeAsStringSync("token: Bearer SECRET\nmcp: [unclosed");
+      await expectLater(
+        api.overlayArguments(),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.toString(),
+            "text",
+            allOf(contains("YamlException in $settings at "), isNot(contains("SECRET"))),
+          ),
+        ),
+      );
     });
 
     test("adds nothing when the user has no MCP servers", () async {

@@ -35,16 +35,43 @@ final class OmpUserMcpApi({
     if (home == null) return const [];
     final agentDirectory = p.join(home, ".omp", "agent");
     final settings = File(p.join(agentDirectory, "config.yml"));
-    if (settings.existsSync() && _hasAcpSelection(yaml: loadYaml(await settings.readAsString()))) return const [];
+    if (settings.existsSync() &&
+        await _parse(
+          file: settings,
+          parse: (text) => _hasAcpSelection(yaml: loadYaml(text)),
+        )) {
+      return const [];
+    }
     final mcp = File(p.join(agentDirectory, "mcp.json"));
     if (!mcp.existsSync()) return const [];
-    final names = OmpUserMcpConfigDto.fromJson(jsonDecodeMap(await mcp.readAsString())).mcpServers?.keys.toList();
+    final names = await _parse(
+      file: mcp,
+      parse: (text) => OmpUserMcpConfigDto.fromJson(jsonDecodeMap(text)).mcpServers?.keys.toList(),
+    );
     if (names == null || names.isEmpty) return const [];
     final overlay = File(p.join(_stateDirectory, "omp-acp-mcp.yml"));
     await overlay.parent.create(recursive: true);
     final content = OmpConfigOverlay(mcp: OmpMcpOverlaySettings(acpServers: names));
     await overlay.writeAsString(jsonEncode(content.toJson()), flush: true);
     return ["--config", overlay.path];
+  }
+
+  /// Reads and parses [file]. A parse error is rethrown with only its type,
+  /// the file and the position: its message can quote the file, credentials
+  /// included. Read errors (`FileSystemException`) pass through unchanged.
+  static Future<T> _parse<T>({required File file, required T Function(String text) parse}) async {
+    final text = await file.readAsString();
+    try {
+      return parse(text);
+    } on FormatException catch (error) {
+      final offset = switch (error) {
+        YamlException(:final span?) => span.start.offset,
+        _ => error.offset,
+      };
+      final before = text.substring(0, (offset ?? 0).clamp(0, text.length)).split("\n");
+      final at = offset == null ? "" : " at ${before.length}:${before.last.length + 1}";
+      throw FormatException("${error.runtimeType} in ${file.path}$at");
+    }
   }
 
   /// Whether the user's global `config.yml` sets `mcp.acpServers`.

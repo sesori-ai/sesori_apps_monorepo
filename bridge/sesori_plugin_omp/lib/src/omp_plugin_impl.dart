@@ -72,12 +72,9 @@ class OmpPlugin._({
       List<String> overlay = const [];
       try {
         overlay = await userMcp.overlayArguments();
-      } on Object catch (error) {
-        // Only the type: a FormatException quotes the file, which can hold credentials.
-        Log.w(
-          "[${OmpPluginIdentity.id}] starting without the user's MCP servers: ${error.runtimeType} "
-          "reading ~/.omp/agent/config.yml or mcp.json, or writing the overlay",
-        );
+      } on Object catch (error, stack) {
+        // Safe to log whole: the API redacts parse errors, and a FileSystemException names only its path and OS error.
+        Log.w("[${OmpPluginIdentity.id}] starting without the user's MCP servers", error, stack);
       }
       return await spawn(spec.withArguments(arguments: overlay));
     }
