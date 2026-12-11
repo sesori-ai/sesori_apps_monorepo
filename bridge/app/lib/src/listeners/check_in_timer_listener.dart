@@ -2,14 +2,20 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../services/agent_work_loop_service.dart";
 import "../services/check_in_service.dart";
 import "../services/work_list_service.dart";
 
-/// Gives Sesori's orchestrators their check-ins and ends the work-item waits
-/// whose time came: a pass at start, then 30 seconds after each pass. A wake
-/// from sleep is caught by the next pass comparing wall-clock time. A failure
-/// of one leaves the other's turn in the pass alone.
-class CheckInTimerListener({required final CheckInService _service, required final WorkListService _work}) {
+/// Gives Sesori's orchestrators their check-ins, ends the work-item waits
+/// whose time came, and wakes the agents idle with open work: a pass at
+/// start, then 30 seconds after each pass. A wake from sleep is caught by the
+/// next pass comparing wall-clock time. A failure of one leaves the others'
+/// turns in the pass alone.
+class CheckInTimerListener({
+  required final CheckInService _service,
+  required final WorkListService _work,
+  required final AgentWorkLoopService _loop,
+}) {
   Timer? _timer;
   Future<void>? _tick;
   bool _disposed = false;
@@ -23,6 +29,11 @@ class CheckInTimerListener({required final CheckInService _service, required fin
       await _work.resolveDueTimes();
     } on Object catch (error, stackTrace) {
       Log.w("Work-item time links timer failed", error, stackTrace);
+    }
+    try {
+      if (!_disposed) await _loop.runDue();
+    } on Object catch (error, stackTrace) {
+      Log.w("Work-loop timer failed", error, stackTrace);
     }
     try {
       if (!_disposed) await _service.runDue();

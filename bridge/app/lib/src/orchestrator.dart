@@ -270,6 +270,7 @@ import "server/host/bridge_sesori_tool_host_impl.dart";
 import "server/host/bridge_sesori_tool_store_impl.dart";
 import "services/agent_page_answer_notice_builder.dart";
 import "services/agent_page_service.dart";
+import "services/agent_work_loop_service.dart";
 import "services/archived_session_validator.dart";
 import "services/bridge_startup_retry_service.dart";
 import "services/catalog_import_service.dart";
@@ -1086,7 +1087,20 @@ class Orchestrator({
       toolGroupApprovals: toolGroupApprovalService,
     );
     final sessionWakeUpTimer = SessionWakeUpTimerListener(service: sessionWakeUpService);
-    final checkInTimer = CheckInTimerListener(service: checkInService, work: workListService);
+    final checkInTimer = CheckInTimerListener(
+      service: checkInService,
+      work: workListService,
+      loop: AgentWorkLoopService(
+        profiles: _sesoriProfiles,
+        agents: _sesoriAgents,
+        work: workListRepository,
+        interruptions: sessionInterruptions,
+        continuations: sessionContinuations,
+        checkIns: checkInService,
+        notices: sessionNoticeService,
+        clock: clock,
+      ),
+    );
     final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
     final legacyTaskAdoptionService = LegacyTaskAdoptionService(
       duties: dutyRepository,

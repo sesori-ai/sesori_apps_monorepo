@@ -92,6 +92,23 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// in the background; it relaunches only what stopped and continues.
   const factory bridgeRestarted() = SesoriNoticeBridgeRestarted;
 
+  /// The agent [agentName] ([agentId]) sat idle with the open, unblocked
+  /// [items] on its work list, so the bridge woke it to continue them.
+  const factory continueWork({
+    required String agentId,
+    required String agentName,
+    required List<SesoriWorkItemRef> items,
+  }) = SesoriNoticeContinueWork;
+
+  /// The agent [agentName] ([agentId]) was woken for its open [items] and
+  /// changed nothing on its list, so the bridge stopped waking it. Sent to
+  /// the profile's orchestrator.
+  const factory agentStalled({
+    required String agentId,
+    required String agentName,
+    required List<SesoriWorkItemRef> items,
+  }) = SesoriNoticeAgentStalled;
+
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;
 

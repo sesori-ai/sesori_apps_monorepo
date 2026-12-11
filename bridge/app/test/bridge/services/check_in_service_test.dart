@@ -245,6 +245,23 @@ void main() {
     expect(await service.allowProactive(sessionId: billing.sessionId), isFalse);
   });
 
+  test("work-loop wakes keep out of quiet hours and share the daily cap, with no cadence", () async {
+    await useSettings(
+      cadenceMinutes: 60,
+      quietHours: const CheckInQuietHours(startMinute: 20 * 60, endMinute: 8 * 60),
+      dailyCheckInCap: 3,
+    );
+
+    now = DateTime(2026, 12, 8, 21);
+    expect(service.allowAutoWake(), isFalse);
+
+    now = DateTime(2026, 12, 9, 9);
+    expect(service.allowAutoWake(), isTrue);
+    expect(service.allowAutoWake(), isTrue);
+    expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
+    expect(service.allowAutoWake(), isFalse);
+  });
+
   test("new settings apply from the next pass", () async {
     await useSettings(cadenceMinutes: 60, quietHours: null);
     await passAt(DateTime(2026, 12, 8, 9));

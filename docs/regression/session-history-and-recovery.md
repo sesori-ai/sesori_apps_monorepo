@@ -650,7 +650,10 @@ reconnect or restart.
   continue. Don't ask Sesori first." For a cut-off turn that notice is the continuation, so the
   session gets no second message and the bridge accepting it acknowledges the
   interruption. An agent paused while the notice waits gets nothing. Ordinary
-  sessions keep the interruption and the manual Continue.
+  sessions keep the interruption and the manual Continue. An agent that stays
+  idle with open, unblocked items afterwards is also woken by Sesori's work
+  loop (see `sesori-mcp.md`), counting its idle time from the pass after its
+  left running turn was resolved.
 
 ## Regression Levels
 
