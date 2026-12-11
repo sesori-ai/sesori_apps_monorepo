@@ -9,10 +9,11 @@ the target, then prompts the target with the summary and the file's path. The
 source's turn folds into a one-line marker; the target shows the handoff as a
 card.
 
-v1.16 apps start a merge from their session menu; the planned `merge_agent`
-and `move_agent` tools will use the same backend. This app starts no merge; it
-shows what a merge leaves behind in transcripts: the source marker and the
-target card.
+v1.16 apps start a merge from their session menu, and Sesori's `merge_agent`
+tool runs the same send from one agent's session into another's, then retires
+the source ([Sesori MCP](sesori-mcp.md)). This app starts no merge; it shows
+what a merge leaves behind in transcripts: the source marker and the target
+card.
 
 Clients send through `POST /session/send-to-session`. It is one long request
 that answers once the target has accepted the handoff prompt, or with a
@@ -45,7 +46,7 @@ what the v1.16 app shows.
 | `summaryTimedOut` | Couldn't merge: the summary took too long. | No summary within 15 minutes. |
 | `summaryMissing` | Couldn't merge: the summary came back empty. | |
 | `transcriptUnavailable` | Couldn't merge: “<source>”'s conversation couldn't be read. | The history could not be read or the file could not be saved. |
-| `targetRefused` | Couldn't merge: “<target>” didn't accept it. Or "Couldn't merge: <reason>" with the harness's own reason. | |
+| `targetRefused` | Couldn't merge: “<target>” didn't accept it. Or "Couldn't merge: <reason>" with the harness's own reason. | For `merge_agent`, also a target paused, retired or moved, or a source retired or moved, while the summary is written, with that reason. |
 | `targetOptionsUnavailable` | Couldn't merge: “<target>” uses a model or setting that's no longer available. Send it a message with another model, then try again. | As for the source. |
 | `unknown` | Couldn't merge “<source>” | A code from a newer bridge. |
 

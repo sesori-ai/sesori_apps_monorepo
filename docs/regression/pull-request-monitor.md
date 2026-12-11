@@ -69,17 +69,17 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   dropped. A sent report advances that watcher's baseline. A delivery the bridge drops is sent again at the next
   poll, and one to an archived or deleted session ends that watch. `get_pr_report` advances only the caller's
   baseline and changes nothing on GitHub: labelling and merging wait for the next due report.
-- A watch ends on `unwatch_pr` or the app's Stop watching (no notice), when its session is archived or deleted (at the
-  next poll), and, with a stop notice, when GitHub says the PR is not found or not visible to the account. Any other
-  poll failure (network, GitHub 5xx, rate limit, timeout, `gh` signed out or missing) keeps the watch and its schedule:
-  after 10 failed polls in a row (about 10 minutes) each watcher gets one "GitHub can't be reached; still watching"
-  notice with the last error's first line, and no other during that streak. The first successful poll ends the streak,
-  and the next report covers what changed meanwhile. The streak lives in memory, so a restart starts it again. The log
-  records a streak's first error, its notice and its end, not every failed poll. A closed PR's report is its last, and
-  its record is deleted. A merged PR's stored status turns `merged` with its time at the poll that sees the merge, even
-  while its report still waits for the agent's turn; a restart in that wait resumes the watch and still sends the
-  report. Once the report is sent the record stays as `merged`, unpolled and across restarts, as long as its session.
-  Deleting a session deletes its records.
+- A watch ends on `unwatch_pr` or the app's Stop watching (no notice), when its session is archived or deleted or
+  belongs to an agent Sesori retired or merged (at the next poll), and, with a stop notice, when GitHub says the PR is
+  not found or not visible to the account. Any other poll failure (network, GitHub 5xx, rate limit, timeout, `gh` signed
+  out or missing) keeps the watch and its schedule: after 10 failed polls in a row (about 10 minutes) each watcher gets
+  one "GitHub can't be reached; still watching" notice with the last error's first line, and no other during that
+  streak. The first successful poll ends the streak, and the next report covers what changed meanwhile. The streak lives
+  in memory, so a restart starts it again. The log records a streak's first error, its notice and its end, not every
+  failed poll. A closed PR's report is its last, and its record is deleted. A merged PR's stored status turns `merged`
+  with its time at the poll that sees the merge, even while its report still waits for the agent's turn; a restart in
+  that wait resumes the watch and still sends the report. Once the report is sent the record stays as `merged`, unpolled
+  and across restarts, as long as its session. Deleting a session deletes its records.
 - At start the bridge loads every stored watch. Each PR's first poll compares each watcher's stored baseline with
   GitHub: a difference counts as activity at that moment, so a merge, close, conflict or new CI failure while the
   bridge was off reports at once and anything else after the quiet window, in a report that opens "Resumed after the
@@ -310,8 +310,8 @@ stand. Use only scratch repositories and fixture text.
   it; or a report, idle reminder, stop notice or status line lacks the effective auto-merge and its source.
 - A failed label change hands off the PR, a resolution-only change withdraws readiness, or an idle reminder fires
   while a report waits, soon after a report, for a ready PR without auto-merge, or with reminders off.
-- An open watch outlives its archived or deleted session, or a merged PR stays Merges automatically while its report
-  waits.
+- An open watch outlives its archived or deleted session or its retired agent, or a merged PR stays Merges automatically
+  while its report waits.
 - A network outage or other passing poll failure ends a watch, the outage notice repeats within one streak, or the
   log gains a line for every failed poll.
 - A GitHub token or the Sesori MCP token reaches logs or argv.
