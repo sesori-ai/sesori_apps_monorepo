@@ -1279,6 +1279,10 @@ void main() {
     final inWorktree = await listed(arguments: {"folder": "/worktrees/repo-feature"});
     expect(inWorktree, contains("session_id: worktree"));
     expect(inWorktree, isNot(contains("session_id: plain")));
+    // A parent folder finds the sessions under it, and a trailing slash changes nothing.
+    final inParent = await listed(arguments: {"folder": "/worktrees/"});
+    expect(inParent, contains("session_id: worktree"));
+    expect(inParent, isNot(contains("session_id: plain")));
     expect(await listed(arguments: {"folder": "/else"}), "No sessions started outside Sesori match.");
     expect(
       await refused(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "repo"}),

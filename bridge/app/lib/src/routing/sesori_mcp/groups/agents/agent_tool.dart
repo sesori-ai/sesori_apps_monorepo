@@ -183,8 +183,8 @@ enum AgentTool({
         "folder": {
           "type": "string",
           "description":
-              "Only sessions of the project in this absolute folder, or in this very folder, such as a "
-              "worktree the list showed.",
+              "Only sessions of the project in this absolute folder, or in this folder or under it, such as "
+              "a worktree the list showed.",
         },
         "limit": {
           "type": "integer",

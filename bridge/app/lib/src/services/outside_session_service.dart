@@ -1,7 +1,11 @@
+import "dart:io";
+
 import "package:path/path.dart" as p;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../foundation/folder_match.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_page_cursor.dart";
 import "../repositories/models/stored_session.dart";
@@ -76,9 +80,10 @@ class OutsideSessionService({
   static const int _pageSize = 500;
 
   /// The newest outside sessions, at most [limit], of the harness [pluginId]
-  /// and, when [folder] is given, in its catalog project or in that very
-  /// folder, such as a worktree [list] showed. With [rescan], every harness
-  /// imports first, for at most [rescanWait].
+  /// and, when [folder] is given, in its catalog project or in that folder or
+  /// under it, such as a worktree [list] showed. [folder] may start with `~`
+  /// and pass through symlinks. With [rescan], every harness imports first,
+  /// for at most [rescanWait].
   Future<OutsideSessionList> list({
     required SesoriToolCaller caller,
     required String? pluginId,
@@ -90,12 +95,16 @@ class OutsideSessionService({
     if (pluginId != null && !_catalogImport.knowsPlugin(pluginId: pluginId)) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.unknownHarness);
     }
-    if (folder != null && !p.isAbsolute(folder)) {
+    final home = resolveUserHomeDirectory(environment: Platform.environment);
+    final wanted = folder == null ? null : canonicalFolder(path: folder, homeDirectory: home);
+    if (wanted != null && !p.isAbsolute(wanted)) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.folderNotAbsolute);
     }
     final importStillRunning = rescan && !await _rescannedWithinWait();
     // An unknown folder resolves to an id no stored project has.
-    final projectId = folder == null ? null : (await _projects.resolveProjectOpenTarget(path: folder)).id;
+    final projectId = wanted == null ? null : (await _projects.resolveProjectOpenTarget(path: wanted)).id;
+    // Sessions share few folders, so each is resolved once per call.
+    final sessionFolders = <String, String>{};
     final sessions = <OutsideSession>[];
     SessionPageCursor? cursor;
     // The filters run on each page, so paging goes on until [limit] match or
@@ -116,7 +125,17 @@ class OutsideSessionService({
         if (sessions.length == limit) break;
         if (_agents.isPivotSession(sessionId: session.id)) continue;
         if (pluginId != null && session.pluginId != pluginId) continue;
-        if (folder != null && session.projectID != projectId && !p.equals(session.directory, folder)) continue;
+        if (wanted != null &&
+            session.projectID != projectId &&
+            !folderHolds(
+              folder: wanted,
+              directory: sessionFolders.putIfAbsent(
+                session.directory,
+                () => canonicalFolder(path: session.directory, homeDirectory: home),
+              ),
+            )) {
+          continue;
+        }
         sessions.add(OutsideSession(session: session, running: page.runningIds.contains(session.id)));
       }
       cursor = page.nextCursor;
