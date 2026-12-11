@@ -25,6 +25,11 @@ final class const Todo({
   /// The user's latest question about it; null if they never asked.
   required final TodoQuestion? question,
   required final TodoState state,
+
+  /// For a To-do asking the user to sign in to an MCP server: the server's key
+  /// in the MCP inventory of its agent's session, or of Sesori's own session
+  /// when it is for no agent. Null for any other To-do.
+  required final String? mcpServerKey,
 });
 
 sealed class const TodoState();

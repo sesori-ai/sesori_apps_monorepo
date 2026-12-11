@@ -1775,6 +1775,15 @@ class OrchestratorSession._({
     _mcpAuthenticationService.changes
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.mcpAuthenticationChanged()))
         .addTo(_subscriptions);
+    _mcpAuthenticationService.completed
+        .listen((attempt) async {
+          try {
+            await _inboxService.settleMcpSignIns(pluginId: attempt.pluginId, serverKey: attempt.target.serverKey);
+          } on Object catch (error, stackTrace) {
+            Log.w("Settling the MCP sign-in To-dos for ${attempt.target.serverKey} failed", error, stackTrace);
+          }
+        })
+        .addTo(_subscriptions);
     Rx.merge([_scheduledTaskService.changes, _scheduledTaskRunService.changes])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.scheduledTasksChanged()))
         .addTo(_subscriptions);

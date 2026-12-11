@@ -674,6 +674,7 @@ _FileTodoArguments _$FileTodoArgumentsFromJson(Map json) =>
           'summary',
           'priority',
           'for_agent',
+          'mcp_server',
         ],
       );
       final val = _FileTodoArguments(
@@ -685,9 +686,10 @@ _FileTodoArguments _$FileTodoArgumentsFromJson(Map json) =>
           (v) => $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ?? SesoriInboxPriority.normal,
         ),
         forAgent: $checkedConvert('for_agent', (v) => v as String?),
+        mcpServer: $checkedConvert('mcp_server', (v) => v as String?),
       );
       return val;
-    }, fieldKeyMap: const {'forAgent': 'for_agent'});
+    }, fieldKeyMap: const {'forAgent': 'for_agent', 'mcpServer': 'mcp_server'});
 
 _UpdateTodoArguments _$UpdateTodoArgumentsFromJson(Map json) => $checkedCreate(
   '_UpdateTodoArguments',

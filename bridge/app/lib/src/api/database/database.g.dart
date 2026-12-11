@@ -11098,6 +11098,11 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
 
   /// Sesori's reason; set exactly when the To-do is withdrawn.
   String? get withdrawReason;
+
+  /// For a To-do asking the user to sign in to an MCP server: the server's key
+  /// in the MCP inventory of [forAgentId]'s session, which settles the To-do
+  /// once a sign-in to it succeeds. Null for any other To-do.
+  String? get mcpServerKey;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -11154,6 +11159,9 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
     }
     if (!nullToAbsent || withdrawReason != null) {
       map['withdraw_reason'] = Variable<String>(withdrawReason);
+    }
+    if (!nullToAbsent || mcpServerKey != null) {
+      map['mcp_server_key'] = Variable<String>(mcpServerKey);
     }
     return map;
   }
@@ -11383,6 +11391,17 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _mcpServerKeyMeta = const VerificationMeta(
+    'mcpServerKey',
+  );
+  @override
+  late final GeneratedColumn<String> mcpServerKey = GeneratedColumn<String>(
+    'mcp_server_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11405,6 +11424,7 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     answeredAt,
     reply,
     withdrawReason,
+    mcpServerKey,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11545,6 +11565,15 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         ),
       );
     }
+    if (data.containsKey('mcp_server_key')) {
+      context.handle(
+        _mcpServerKeyMeta,
+        mcpServerKey.isAcceptableOrUnknown(
+          data['mcp_server_key']!,
+          _mcpServerKeyMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11637,6 +11666,10 @@ class $SesoriTodosTableTable extends SesoriTodosTable
       withdrawReason: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}withdraw_reason'],
+      ),
+      mcpServerKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mcp_server_key'],
       ),
     );
   }
@@ -11733,6 +11766,12 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   /// Sesori's reason; set exactly when the To-do is withdrawn.
   @override
   final String? withdrawReason;
+
+  /// For a To-do asking the user to sign in to an MCP server: the server's key
+  /// in the MCP inventory of [forAgentId]'s session, which settles the To-do
+  /// once a sign-in to it succeeds. Null for any other To-do.
+  @override
+  final String? mcpServerKey;
   const SesoriTodoDto({
     required this.id,
     required this.profileId,
@@ -11754,6 +11793,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     this.answeredAt,
     this.reply,
     this.withdrawReason,
+    this.mcpServerKey,
   });
   SesoriTodosTableCompanion toCompanion(bool nullToAbsent) {
     return SesoriTodosTableCompanion(
@@ -11801,6 +11841,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       withdrawReason: withdrawReason == null && nullToAbsent
           ? const Value.absent()
           : Value(withdrawReason),
+      mcpServerKey: mcpServerKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mcpServerKey),
     );
   }
 
@@ -11834,6 +11877,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       answeredAt: serializer.fromJson<int?>(json['answeredAt']),
       reply: serializer.fromJson<String?>(json['reply']),
       withdrawReason: serializer.fromJson<String?>(json['withdrawReason']),
+      mcpServerKey: serializer.fromJson<String?>(json['mcpServerKey']),
     );
   }
   @override
@@ -11864,6 +11908,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       'answeredAt': serializer.toJson<int?>(answeredAt),
       'reply': serializer.toJson<String?>(reply),
       'withdrawReason': serializer.toJson<String?>(withdrawReason),
+      'mcpServerKey': serializer.toJson<String?>(mcpServerKey),
     };
   }
 
@@ -11888,6 +11933,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     Value<int?> answeredAt = const Value.absent(),
     Value<String?> reply = const Value.absent(),
     Value<String?> withdrawReason = const Value.absent(),
+    Value<String?> mcpServerKey = const Value.absent(),
   }) => SesoriTodoDto(
     id: id ?? this.id,
     profileId: profileId ?? this.profileId,
@@ -11915,6 +11961,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     withdrawReason: withdrawReason.present
         ? withdrawReason.value
         : this.withdrawReason,
+    mcpServerKey: mcpServerKey.present ? mcpServerKey.value : this.mcpServerKey,
   );
   SesoriTodoDto copyWithCompanion(SesoriTodosTableCompanion data) {
     return SesoriTodoDto(
@@ -11950,6 +11997,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       withdrawReason: data.withdrawReason.present
           ? data.withdrawReason.value
           : this.withdrawReason,
+      mcpServerKey: data.mcpServerKey.present
+          ? data.mcpServerKey.value
+          : this.mcpServerKey,
     );
   }
 
@@ -11975,13 +12025,14 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           ..write('questionNotifiedAt: $questionNotifiedAt, ')
           ..write('answeredAt: $answeredAt, ')
           ..write('reply: $reply, ')
-          ..write('withdrawReason: $withdrawReason')
+          ..write('withdrawReason: $withdrawReason, ')
+          ..write('mcpServerKey: $mcpServerKey')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     profileId,
     title,
@@ -12002,7 +12053,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     answeredAt,
     reply,
     withdrawReason,
-  );
+    mcpServerKey,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -12026,7 +12078,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           other.questionNotifiedAt == this.questionNotifiedAt &&
           other.answeredAt == this.answeredAt &&
           other.reply == this.reply &&
-          other.withdrawReason == this.withdrawReason);
+          other.withdrawReason == this.withdrawReason &&
+          other.mcpServerKey == this.mcpServerKey);
 }
 
 class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
@@ -12050,6 +12103,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
   final Value<int?> answeredAt;
   final Value<String?> reply;
   final Value<String?> withdrawReason;
+  final Value<String?> mcpServerKey;
   const SesoriTodosTableCompanion({
     this.id = const Value.absent(),
     this.profileId = const Value.absent(),
@@ -12071,6 +12125,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.answeredAt = const Value.absent(),
     this.reply = const Value.absent(),
     this.withdrawReason = const Value.absent(),
+    this.mcpServerKey = const Value.absent(),
   });
   SesoriTodosTableCompanion.insert({
     required String id,
@@ -12093,6 +12148,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.answeredAt = const Value.absent(),
     this.reply = const Value.absent(),
     this.withdrawReason = const Value.absent(),
+    this.mcpServerKey = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
        title = Value(title),
@@ -12121,6 +12177,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Expression<int>? answeredAt,
     Expression<String>? reply,
     Expression<String>? withdrawReason,
+    Expression<String>? mcpServerKey,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -12144,6 +12201,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       if (answeredAt != null) 'answered_at': answeredAt,
       if (reply != null) 'reply': reply,
       if (withdrawReason != null) 'withdraw_reason': withdrawReason,
+      if (mcpServerKey != null) 'mcp_server_key': mcpServerKey,
     });
   }
 
@@ -12168,6 +12226,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Value<int?>? answeredAt,
     Value<String?>? reply,
     Value<String?>? withdrawReason,
+    Value<String?>? mcpServerKey,
   }) {
     return SesoriTodosTableCompanion(
       id: id ?? this.id,
@@ -12190,6 +12249,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       answeredAt: answeredAt ?? this.answeredAt,
       reply: reply ?? this.reply,
       withdrawReason: withdrawReason ?? this.withdrawReason,
+      mcpServerKey: mcpServerKey ?? this.mcpServerKey,
     );
   }
 
@@ -12260,6 +12320,9 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     if (withdrawReason.present) {
       map['withdraw_reason'] = Variable<String>(withdrawReason.value);
     }
+    if (mcpServerKey.present) {
+      map['mcp_server_key'] = Variable<String>(mcpServerKey.value);
+    }
     return map;
   }
 
@@ -12285,7 +12348,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
           ..write('questionNotifiedAt: $questionNotifiedAt, ')
           ..write('answeredAt: $answeredAt, ')
           ..write('reply: $reply, ')
-          ..write('withdrawReason: $withdrawReason')
+          ..write('withdrawReason: $withdrawReason, ')
+          ..write('mcpServerKey: $mcpServerKey')
           ..write(')'))
         .toString();
   }
@@ -23335,6 +23399,7 @@ typedef $$SesoriTodosTableTableCreateCompanionBuilder =
       Value<int?> answeredAt,
       Value<String?> reply,
       Value<String?> withdrawReason,
+      Value<String?> mcpServerKey,
     });
 typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
     SesoriTodosTableCompanion Function({
@@ -23358,6 +23423,7 @@ typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
       Value<int?> answeredAt,
       Value<String?> reply,
       Value<String?> withdrawReason,
+      Value<String?> mcpServerKey,
     });
 
 final class $$SesoriTodosTableTableReferences
@@ -23511,6 +23577,11 @@ class $$SesoriTodosTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get mcpServerKey => $composableBuilder(
+    column: $table.mcpServerKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$SesoriProfilesTableTableFilterComposer get profileId {
     final $$SesoriProfilesTableTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -23657,6 +23728,11 @@ class $$SesoriTodosTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get mcpServerKey => $composableBuilder(
+    column: $table.mcpServerKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SesoriProfilesTableTableOrderingComposer get profileId {
     final $$SesoriProfilesTableTableOrderingComposer composer =
         $composerBuilder(
@@ -23778,6 +23854,11 @@ class $$SesoriTodosTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get mcpServerKey => $composableBuilder(
+    column: $table.mcpServerKey,
+    builder: (column) => column,
+  );
+
   $$SesoriProfilesTableTableAnnotationComposer get profileId {
     final $$SesoriProfilesTableTableAnnotationComposer composer =
         $composerBuilder(
@@ -23877,6 +23958,7 @@ class $$SesoriTodosTableTableTableManager
                 Value<int?> answeredAt = const Value.absent(),
                 Value<String?> reply = const Value.absent(),
                 Value<String?> withdrawReason = const Value.absent(),
+                Value<String?> mcpServerKey = const Value.absent(),
               }) => SesoriTodosTableCompanion(
                 id: id,
                 profileId: profileId,
@@ -23898,6 +23980,7 @@ class $$SesoriTodosTableTableTableManager
                 answeredAt: answeredAt,
                 reply: reply,
                 withdrawReason: withdrawReason,
+                mcpServerKey: mcpServerKey,
               ),
           createCompanionCallback:
               ({
@@ -23921,6 +24004,7 @@ class $$SesoriTodosTableTableTableManager
                 Value<int?> answeredAt = const Value.absent(),
                 Value<String?> reply = const Value.absent(),
                 Value<String?> withdrawReason = const Value.absent(),
+                Value<String?> mcpServerKey = const Value.absent(),
               }) => SesoriTodosTableCompanion.insert(
                 id: id,
                 profileId: profileId,
@@ -23942,6 +24026,7 @@ class $$SesoriTodosTableTableTableManager
                 answeredAt: answeredAt,
                 reply: reply,
                 withdrawReason: withdrawReason,
+                mcpServerKey: mcpServerKey,
               ),
           withReferenceMapper: (p0) => p0
               .map(

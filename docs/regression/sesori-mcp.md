@@ -59,7 +59,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `add_to_question_page` | Orchestrator: appends sections to a waiting page by `page_id`, refused once the user opened or answered it. |
 | `update_question_page` | Orchestrator: replaces a waiting page's title, intro and sections by `page_id`, even after the user opened it; the app marks it Updated. A question that keeps its id keeps the user's draft answer. Refused once the page is answered, rejected or withdrawn. |
 | `dismiss_question_page` | Orchestrator: withdraws a waiting page by `page_id` with a one-line `reason` the user sees ("Withdrawn by Sesori · <reason>"). Refused once the page is answered, rejected or withdrawn. |
-| `file_todo` | Orchestrator: files a To-do from `title`, Markdown `details`, `priority` and an optional `for_agent` tag. |
+| `file_todo` | Orchestrator: files a To-do from `title`, Markdown `details`, `priority` and an optional `for_agent` tag. An optional `mcp_server` makes it an MCP sign-in To-do for that server (see the inbox notes below). |
 | `list_todos` | Orchestrator: the To-dos waiting for the user, oldest first, with their ids and any open refine request. |
 | `update_todo` | Orchestrator: changes a waiting To-do in place: `details` (replace) or `append_details`, `summary`, and a short `reply` to the user's refine request. While a refine request is open, every update must name it by `question_revision`, even one that only changes details or summary. The app marks it Updated. Refused once the To-do is done, rejected or withdrawn. |
 | `withdraw_todo` | Orchestrator: withdraws a waiting To-do by `todo_id` with a one-line `reason` the user sees. Refused once it is done, rejected or withdrawn. |
@@ -477,6 +477,13 @@ active Hermes profile has no MCP servers of its own, because a session given one
   `POST /todo/settle` takes `done` or `cantDo` (shown as Reject), each with an optional note of at most 4,000
   characters (longer answers 400), and the first settle wins. `POST /todo/ask` (shown as Refine) takes an optional
   message of at most 4,000 characters, which may be empty. Unknown ids answer 404.
+- An MCP sign-in To-do (`file_todo` with `mcp_server`) stores the server key in `sesori_todos.mcp_server_key`
+  (schema v47) and lists it as `mcpSignIn`: the `McpInventoryRequest` for the session scope of its `for_agent` agent,
+  or of Sesori's own session when it is for no agent, plus the `serverKey`. It is null for a plain To-do and once the
+  agent is gone; older bridges omit it and older apps ignore it, showing the To-do as text. The bridge does not check
+  the server at filing time. When any MCP sign-in succeeds, every open MCP sign-in To-do with that server key whose
+  session runs on the same harness settles as done with the note "Signed in from the app.", and Sesori hears it like
+  a user's Done. `list_todos` names the server.
 - The To-do detail shows one multi-line Note (optional) field above Done, Reject and Refine; each button sends the
   note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps
   the To-do open with a Refining tag and clears the note; Done and Reject close it.

@@ -97,6 +97,7 @@ const _dns = SesoriInboxTodo(
   updatedAt: null,
   question: null,
   state: SesoriInboxTodoState.open(),
+  mcpSignIn: null,
 );
 
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;

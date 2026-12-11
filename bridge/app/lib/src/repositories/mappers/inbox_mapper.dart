@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart"
         SesoriInboxPage,
         SesoriInboxPageState,
         SesoriInboxTodo,
+        SesoriInboxTodoMcpSignIn,
         SesoriInboxTodoQuestion,
         SesoriInboxTodoState,
         SesoriTodoCantDo,
@@ -45,7 +46,10 @@ extension QuestionPageMapper on QuestionPage {
 
 extension TodoMapper on Todo {
   /// The To-do as `GET /inbox` lists it; times in UTC milliseconds.
-  SesoriInboxTodo toInboxTodo({required SesoriInboxAgentTag? forAgent}) => SesoriInboxTodo(
+  SesoriInboxTodo toInboxTodo({
+    required SesoriInboxAgentTag? forAgent,
+    required SesoriInboxTodoMcpSignIn? mcpSignIn,
+  }) => SesoriInboxTodo(
     id: id,
     title: title,
     details: details,
@@ -83,6 +87,7 @@ extension TodoMapper on Todo {
         settledAt: settledAt.millisecondsSinceEpoch,
       ),
     },
+    mcpSignIn: mcpSignIn,
   );
 }
 

@@ -261,6 +261,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: otherAgent.id,
+        mcpServerKey: null,
       ),
       throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.unknownAgent)),
     );
@@ -665,6 +666,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.high,
         forAgentId: null,
+        mcpServerKey: null,
       );
       return todo.id;
     }
@@ -697,6 +699,55 @@ void main() {
     expect(counts.last, isA<InboxCounts>().having((c) => c.todos, "todos", 0));
   });
 
+  test("an MCP sign-in To-do points at its agent's session and settles once a sign-in to it succeeds", () async {
+    Future<String> fileSignIn({required String? forAgentId, required String server}) async {
+      final todo = await service.fileTodo(
+        caller: _orchestrator,
+        title: "Sign in to $server",
+        details: "Details",
+        summary: null,
+        priority: SesoriInboxPriority.high,
+        forAgentId: forAgentId,
+        mcpServerKey: server,
+      );
+      return todo.id;
+    }
+
+    final forSeo = await fileSignIn(forAgentId: seo.id, server: "linear");
+    final forSesori = await fileSignIn(forAgentId: null, server: "linear");
+    final otherServer = await fileSignIn(forAgentId: seo.id, server: "notion");
+    Future<Map<String, SesoriInboxTodo>> inboxTodos() async => {
+      for (final todo in (await service.inbox(profileId: seo.profileId, settledLimit: 10)).todos) todo.id: todo,
+    };
+
+    final filed = await inboxTodos();
+    expect(
+      filed[forSeo]?.mcpSignIn,
+      const SesoriInboxTodoMcpSignIn(
+        inventory: McpInventoryRequest(
+          pluginId: "fake",
+          scope: McpSessionScope(sessionId: "seo"),
+        ),
+        serverKey: "linear",
+      ),
+    );
+    expect(filed[forSesori]?.mcpSignIn?.inventory.scope, const McpSessionScope(sessionId: "orchestrator-a"));
+
+    // Another harness's sign-in to a server of the same name settles nothing.
+    await service.settleMcpSignIns(pluginId: "other", serverKey: "linear");
+    expect((await inboxTodos()).values.map((todo) => todo.state), everyElement(isA<SesoriInboxTodoOpen>()));
+
+    await service.settleMcpSignIns(pluginId: "fake", serverKey: "linear");
+    final settled = await inboxTodos();
+    for (final id in [forSeo, forSesori]) {
+      expect(
+        settled[id]?.state,
+        isA<SesoriInboxTodoDone>().having((s) => s.note, "note", InboxService.mcpSignedInNote),
+      );
+    }
+    expect(settled[otherServer]?.state, isA<SesoriInboxTodoOpen>());
+  });
+
   test("only urgent items push, naming their profile", () async {
     await filePage(
       questions: [_question(id: "q1", isRequired: false)],
@@ -713,6 +764,7 @@ void main() {
       summary: null,
       priority: SesoriInboxPriority.urgent,
       forAgentId: null,
+      mcpServerKey: null,
     );
     final homeTodo = await service.fileTodo(
       caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
@@ -721,6 +773,7 @@ void main() {
       summary: null,
       priority: SesoriInboxPriority.urgent,
       forAgentId: null,
+      mcpServerKey: null,
     );
     await pumpEventQueue();
 
@@ -990,6 +1043,7 @@ void main() {
       summary: null,
       priority: SesoriInboxPriority.normal,
       forAgentId: null,
+      mcpServerKey: null,
     );
     expect((await call("withdraw_todo", {"todo_id": other.id, "reason": "Stale"})).text, contains("no To-do"));
 
@@ -1023,6 +1077,7 @@ void main() {
       summary: null,
       priority: SesoriInboxPriority.normal,
       forAgentId: null,
+      mcpServerKey: null,
     );
     final ask = AskTodoHandler(inbox: service);
     Future<RelayResponse> post(Map<String, Object?> body) =>
@@ -1060,6 +1115,7 @@ void main() {
       summary: null,
       priority: SesoriInboxPriority.normal,
       forAgentId: null,
+      mcpServerKey: null,
     )).id;
     final settle = SettleTodoHandler(inbox: service);
     final ask = AskTodoHandler(inbox: service);
@@ -1103,6 +1159,7 @@ void main() {
       summary: null,
       priority: SesoriInboxPriority.normal,
       forAgentId: null,
+      mcpServerKey: null,
     );
     Future<RelayResponse> post(RequestHandlerBase handler, String path, Map<String, Object?> body) {
       return handler.routeForTest(makeRequest("POST", path, body: jsonEncode(body)));
@@ -1180,6 +1237,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
+        mcpServerKey: null,
       );
       await service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
       todoIds.add(todo.id);
@@ -1228,6 +1286,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
+        mcpServerKey: null,
       );
       await todos.settle(id: todo.id, outcome: const TodoOutcomeDone(note: null));
     }
@@ -1278,6 +1337,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: forAgentId,
+        mcpServerKey: null,
       );
       return todo.id;
     }
@@ -1719,6 +1779,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: forAgentId,
+        mcpServerKey: null,
       );
       return todo.id;
     }
@@ -1915,6 +1976,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: seo.id,
+        mcpServerKey: null,
       );
 
       await service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));

@@ -204,6 +204,11 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
   state: SesoriInboxTodoState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
+  mcpSignIn: json['mcpSignIn'] == null
+      ? null
+      : SesoriInboxTodoMcpSignIn.fromJson(
+          Map<String, dynamic>.from(json['mcpSignIn'] as Map),
+        ),
 );
 
 Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
@@ -218,7 +223,23 @@ Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
       'updatedAt': ?instance.updatedAt,
       'question': ?instance.question?.toJson(),
       'state': instance.state.toJson(),
+      'mcpSignIn': ?instance.mcpSignIn?.toJson(),
     };
+
+_SesoriInboxTodoMcpSignIn _$SesoriInboxTodoMcpSignInFromJson(Map json) =>
+    _SesoriInboxTodoMcpSignIn(
+      inventory: McpInventoryRequest.fromJson(
+        Map<String, dynamic>.from(json['inventory'] as Map),
+      ),
+      serverKey: json['serverKey'] as String,
+    );
+
+Map<String, dynamic> _$SesoriInboxTodoMcpSignInToJson(
+  _SesoriInboxTodoMcpSignIn instance,
+) => <String, dynamic>{
+  'inventory': instance.inventory.toJson(),
+  'serverKey': instance.serverKey,
+};
 
 SesoriInboxTodoUnknown _$SesoriInboxTodoUnknownFromJson(Map json) =>
     SesoriInboxTodoUnknown($type: json['type'] as String?);

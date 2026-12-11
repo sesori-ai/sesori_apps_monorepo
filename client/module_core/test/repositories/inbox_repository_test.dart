@@ -39,6 +39,7 @@ SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state})
   updatedAt: null,
   question: null,
   state: state,
+  mcpSignIn: null,
 );
 
 void main() {

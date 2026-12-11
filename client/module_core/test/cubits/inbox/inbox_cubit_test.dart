@@ -77,6 +77,7 @@ SesoriInboxTodo _todo({
   updatedAt: null,
   question: null,
   state: state,
+  mcpSignIn: null,
 );
 
 final _answered = _page(

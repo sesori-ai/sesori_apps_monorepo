@@ -15,11 +15,15 @@ class McpAuthenticationService({required final McpRepository _repository}) {
   final Random _random = Random.secure();
   final StreamController<void> _changes = StreamController.broadcast();
   final StreamController<McpInventoryRequest> _inventoryChanges = StreamController.broadcast();
+  final StreamController<McpAuthenticationAttempt> _completed = StreamController.broadcast();
   _OwnedMcpNativeOperation? _current;
   bool _disposed = false;
 
   Stream<void> get changes => _changes.stream;
   Stream<McpInventoryRequest> get inventoryChanges => _inventoryChanges.stream;
+
+  /// Every sign-in as it succeeds.
+  Stream<McpAuthenticationAttempt> get completed => _completed.stream;
   McpAuthenticationResult get current => switch (_current) {
     _OwnedMcpAuthentication(:final state) => McpAuthenticationStateResult(state: state),
     _OwnedMcpCredentialForgetting(:final done) when !done.isCompleted => const McpAuthenticationBusy(),
@@ -301,6 +305,7 @@ class McpAuthenticationService({required final McpRepository _repository}) {
             PluginMcpActionEffectScope.harness => const McpHarnessScope(),
           };
           _inventoryChanges.add(McpInventoryRequest(pluginId: owner.attempt.pluginId, scope: scope));
+          _completed.add(owner.attempt);
         }
     }
     owner.done.complete();
@@ -325,7 +330,7 @@ class McpAuthenticationService({required final McpRepository _repository}) {
         if (!owner.ready.isCompleted) owner.ready.complete(McpAuthenticationStateResult(state: owner.state));
         owner.done.complete();
       }
-      await Future.wait([_changes.close(), _inventoryChanges.close()]);
+      await Future.wait([_changes.close(), _inventoryChanges.close(), _completed.close()]);
     }
   }
 }
