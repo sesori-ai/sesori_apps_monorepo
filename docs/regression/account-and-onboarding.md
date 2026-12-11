@@ -90,6 +90,13 @@ participates.
   at once); no empty card shows while it loads. The whole card, its edges
   included, opens the menu.
   Offline, Harnesses and the YOLO row dim and do not respond to taps.
+  The Legal section (shared with desktop's General tab) opens with the note "Sesori doesn't collect or store your
+  session histories. The AI providers you choose process what your agents send them." above its rows.
+- The "Why is this needed?" explainer's FAQ ends with "Does Sesori keep my session histories?", answered with
+  the same two sentences plus "Our privacy policy lists who processes what." The "Can Sesori's servers read my
+  chats?" answer ends with "The AI providers you choose process what your agents send them." These sentences are
+  the locked 2.0 privacy wording: no in-app copy says "nothing leaves your computer", or anything implying that
+  no readable data leaves the devices.
 - The desktop Bridge settings tab shows the same entry above its description;
   switching closes the settings window and then switches. Its card leads with the
   same Harnesses row, which opens harness management inside the tab.
@@ -206,6 +213,8 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
   an email address or account name.
 - A desktop sign-in leaving the window behind, or a startup restore showing a
   `--hidden` launch.
+- Privacy copy in Settings or the explainer FAQ that differs from the locked sentences, or any copy saying
+  "nothing leaves your computer".
 
 ## Known Limitations
 

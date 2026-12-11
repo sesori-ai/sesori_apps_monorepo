@@ -52,6 +52,11 @@ class const SesoriFirstRunView({
             loc.sesoriFirstRunFooter,
             style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
           ),
+          const SizedBox(height: PregoSpacing.sm),
+          Text(
+            loc.sesoriFirstRunPrivacy,
+            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+          ),
           const SizedBox(height: PregoSpacing.md),
           Align(
             alignment: AlignmentDirectional.centerStart,

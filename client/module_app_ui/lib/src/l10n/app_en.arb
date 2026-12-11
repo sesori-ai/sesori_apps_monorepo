@@ -999,6 +999,10 @@
   "settingsSectionLegal": "Legal",
   "settingsLegalTerms": "Terms of service",
   "settingsLegalPrivacy": "Privacy policy",
+  "settingsPrivacyNote": "Sesori doesn't collect or store your session histories. The AI providers you choose process what your agents send them.",
+  "@settingsPrivacyNote": {
+    "description": "Privacy note in the Legal section of Settings, above the Privacy policy row. Locked 2.0 privacy wording: don't reword it, and never imply that nothing leaves the user's computer."
+  },
   "legalDocumentRetry": "Retry",
   "@legalDocumentRetry": {
     "description": "Button that re-fetches a legal document after the load failed"
@@ -2238,9 +2242,17 @@
   "@projectsOnboardingWhyFaqReadQuestion": {
     "description": "FAQ question about whether Sesori's servers can read the user's chats."
   },
-  "projectsOnboardingWhyFaqReadAnswer": "Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can't read. Notifications show a short preview, which passes through our push service and Apple or Google. Your AI tool's provider sees what your agents send it.",
+  "projectsOnboardingWhyFaqReadAnswer": "Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can't read. Notifications show a short preview, which passes through our push service and Apple or Google. The AI providers you choose process what your agents send them.",
   "@projectsOnboardingWhyFaqReadAnswer": {
-    "description": "Answer to the 'can Sesori's servers read my chats' FAQ question. Keep the distinctions: the relay cannot read chats, notification previews pass through Sesori's push service and Apple or Google, and the AI tool's provider sees what agents send it."
+    "description": "Answer to the 'can Sesori's servers read my chats' FAQ question. Keep the distinctions: the relay cannot read chats, notification previews pass through Sesori's push service and Apple or Google, and the AI providers the user chooses process what agents send them. The last sentence is locked 2.0 privacy wording: don't reword it."
+  },
+  "projectsOnboardingWhyFaqHistoryQuestion": "Does Sesori keep my session histories?",
+  "@projectsOnboardingWhyFaqHistoryQuestion": {
+    "description": "FAQ question about whether Sesori collects or stores the user's session histories."
+  },
+  "projectsOnboardingWhyFaqHistoryAnswer": "Sesori doesn't collect or store your session histories. The AI providers you choose process what your agents send them. Our privacy policy lists who processes what.",
+  "@projectsOnboardingWhyFaqHistoryAnswer": {
+    "description": "Answer to the session-history FAQ question. The first two sentences are locked 2.0 privacy wording: don't reword them. Never imply that nothing leaves the user's computer."
   },
   "harnessManagementRefreshSetupDescription": "Recheck installation, sign-in and runtime status.",
   "harnessManagementRestartDescription": "Restart {name}. Active sessions need your confirmation.",
@@ -3059,6 +3071,8 @@
   "sesoriFirstRunNone": "No AI on this computer can run Sesori yet.",
   "sesoriFirstRunSetUpAi": "Set up an AI",
   "sesoriFirstRunFooter": "Sesori's AI is shown in Settings.",
+  "sesoriFirstRunPrivacy": "Sesori doesn't collect or store your session histories. The AI providers you choose process what your agents send them.",
+  "@sesoriFirstRunPrivacy": {"description": "Privacy note under the AI list on Sesori's first run. Locked 2.0 privacy wording: don't reword it, and never imply that nothing leaves the user's computer."},
   "sesoriDefaultProfileName": "Main",
   "@sesoriDefaultProfileName": {"description": "Name of the first Sesori profile, created by the first run."},
   "settingsSesoriSection": "Sesori · {profile}",

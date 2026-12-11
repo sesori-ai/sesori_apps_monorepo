@@ -3,7 +3,7 @@
 | Step | Title | Depends on | Status |
 |------|-------|------------|--------|
 | 1 | 🌱 Raise the plan | – | in-review |
-| 2 | 🌿 Privacy wording in the app | – | pending |
+| 2 | 🌿 Privacy wording in the app | – | in-review. The settings note sits above the Legal card, since a note can't sit between its rows; desktop's General tab shares that section and shows it too |
 | 3 | 🚧 Blocked items with typed links (bridge) | 1 | pending |
 | 4 | 🌿 PR links | 3 | pending |
 | 5 | ⚙️ Blocked items in the app | 3 | pending |

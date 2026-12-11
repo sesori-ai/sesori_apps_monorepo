@@ -92,6 +92,11 @@ class const _WhyBridgeInfoSheet() extends StatelessWidget {
           question: loc.projectsOnboardingWhyFaqReadQuestion,
           answer: loc.projectsOnboardingWhyFaqReadAnswer,
         ),
+        const PregoDivider(indent: PregoSpacing.xl),
+        _WhyFaqItem(
+          question: loc.projectsOnboardingWhyFaqHistoryQuestion,
+          answer: loc.projectsOnboardingWhyFaqHistoryAnswer,
+        ),
         const SizedBox(height: PregoSpacing.md),
       ],
     );

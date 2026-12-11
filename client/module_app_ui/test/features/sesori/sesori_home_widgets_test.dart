@@ -270,6 +270,19 @@ void main() {
       expect(find.byKey(const Key("sesori-first-run-how-hermes")), findsOneWidget);
     });
 
+    testWidgets("states the locked privacy wording under the AI list", (tester) async {
+      await tester.pumpWidget(view(setup: const SesoriFirstRunSetup.idle(), onUse: (_) {}));
+
+      expect(
+        find.text(
+          "Sesori doesn't collect or store your session histories. The AI providers you choose process what your "
+          "agents send them.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining("nothing leaves your computer"), findsNothing);
+    });
+
     testWidgets("says why a harness cannot start, and a sign-in opens its settings", (tester) async {
       var settingsOpened = 0;
       await tester.pumpWidget(
