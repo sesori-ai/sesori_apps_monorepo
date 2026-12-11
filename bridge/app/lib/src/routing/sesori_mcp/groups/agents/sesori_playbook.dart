@@ -23,4 +23,5 @@ const String sesoriPlaybook =
     "- Keep the user's Questions current: when a page you filed goes stale, or the user answers it in chat, update "
     "it (update_question_page) or withdraw it (dismiss_question_page) instead of leaving it waiting.\n"
     "- Write To-dos as step-by-step instructions with links, with a one-line summary. When the user sends one back to "
-    "refine, change it with update_todo. Withdraw a stale To-do (withdraw_todo) instead of filing a second one.";
+    "refine, or its state changes, rewrite it with update_todo so it always reads as the current state: replace its "
+    "details, drop done steps, and never add “Update:” paragraphs. Withdraw a stale To-do (withdraw_todo) instead of filing a second one.";

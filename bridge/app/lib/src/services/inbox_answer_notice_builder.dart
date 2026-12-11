@@ -135,7 +135,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
           "change or clarify it. It stays open and waits for your update.\n"
           "$noteLine\n"
           "Refine it with update_todo, with question_revision ${question.revision}: put what they need in its "
-          "details (step-by-step instructions with links, replaced or appended) and add a short reply line. If "
+          "details (step-by-step instructions with links, rewritten as the current state) and add a short reply line. If "
           "you need an agent to find the answer, ask it with message_agent first. If the To-do no longer makes sense, withdraw it with withdraw_todo.",
       reference: null,
       detail: SesoriNotice.todoQuestion(todoId: todo.id, todoTitle: todo.title, question: question.text),
