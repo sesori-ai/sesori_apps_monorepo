@@ -96,6 +96,24 @@ void main() {
     expect(found.single.ownerName, "Ada");
   });
 
+  test("a link the PR's approval resolved still holds while the item stays blocked on something else", () async {
+    await store(
+      state: blockedOn(
+        links: [
+          WorkLink.pullRequest(
+            repo: "sesori-ai/example",
+            number: 42,
+            resolution: WorkLinkResolution(outcome: WorkLinkOutcome.approved, resolvedAt: now, detail: null),
+          ),
+          const WorkLink.todo(todoId: "todo-1", title: "Sign in", resolution: null),
+        ],
+      ),
+      subtasksDone: [false],
+    );
+
+    expect(await linked.openWorkLinking(target: target), hasLength(1));
+  });
+
   test("an item that only waits for the PR, links another PR, or is completed holds nothing", () async {
     await store(
       state: blockedOn(links: [prLink]),

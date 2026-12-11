@@ -514,8 +514,8 @@ class WorkListService({
   /// that profile's to see.
   Future<List<WorkWaiter>> waitersOf({required String profileId, required WorkLinkTarget target}) async {
     final waiters = <WorkWaiter>[];
-    for (final blocked in await _work.blockedItems()) {
-      if (!_links(item: blocked.item).any((link) => link.resolution == null && link.target == target)) continue;
+    for (final blocked in await _work.blockedItemsLinking(target: target)) {
+      if (!blocked.item.links.any((link) => link.resolution == null && link.target == target)) continue;
       final owner = await _agents.agentForSession(sessionId: blocked.sessionId);
       if (owner != null && owner.profileId == profileId) waiters.add((owner: owner, item: blocked.item));
     }
@@ -526,7 +526,7 @@ class WorkListService({
   /// cut off before its settle resolved the waits.
   Future<Set<WorkLinkTarget>> waitedOn() async => {
     for (final blocked in await _work.blockedItems())
-      for (final link in _links(item: blocked.item))
+      for (final link in blocked.item.links)
         if (link.resolution == null) ?link.target,
   };
 
@@ -674,7 +674,7 @@ class WorkListService({
     final items = _ordered(items: await _work.itemsOf(sessionId: member.sessionId));
     final memberNames = <String, String>{};
     for (final item in items) {
-      for (final link in _links(item: item)) {
+      for (final link in item.links) {
         if (link case WorkLinkWorkItem(:final agentId) when !memberNames.containsKey(agentId)) {
           if (await _agents.agentIncludingRetired(agentId: agentId) case SesoriAgent(:final name)) {
             memberNames[agentId] = name;
@@ -703,7 +703,7 @@ class WorkListService({
     final owners = <SesoriAgent>[];
     final waiting = <String, List<WorkItem>>{};
     for (final blocked in await _work.blockedItems()) {
-      if (_links(item: blocked.item).any((link) => link.resolution == null && resolve(link) != null)) {
+      if (blocked.item.links.any((link) => link.resolution == null && resolve(link) != null)) {
         (waiting[blocked.sessionId] ??= []).add(blocked.item);
       }
     }
@@ -750,7 +750,7 @@ class WorkListService({
   }) async {
     final links = <WorkLink>[];
     final resolvedNow = <WorkLink>[];
-    for (final link in _links(item: item)) {
+    for (final link in item.links) {
       final resolution = link.resolution == null ? resolve(link) : null;
       if (resolution == null) {
         links.add(link);
@@ -848,11 +848,6 @@ class WorkListService({
   }
 
   /// The links of [item]'s block; none when it waits on no link.
-  static List<WorkLink> _links({required WorkItem item}) => switch (item.state) {
-    WorkItemBlocked(block: WorkBlock(until: WorkUnblockLinks(:final links))) => links,
-    _ => const [],
-  };
-
   /// Whose list a call works on: [agentId]'s, or the caller's own when null.
   /// [editor] is the caller.
   Future<({SesoriAgent owner, SesoriAgent editor})> _target({

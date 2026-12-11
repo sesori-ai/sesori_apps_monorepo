@@ -26,6 +26,12 @@ sealed class const WorkItem._() with _$WorkItem {
   bool get isActionable => state is WorkItemOpen;
 
   bool get isCompleted => state is WorkItemCompleted;
+
+  /// What a blocked item waits on, resolved or not; empty for any other item.
+  List<WorkLink> get links => switch (state) {
+    WorkItemBlocked(block: WorkBlock(until: WorkUnblockLinks(:final links))) => links,
+    _ => const [],
+  };
 }
 
 /// Where an item stands. A completed item has no block.
