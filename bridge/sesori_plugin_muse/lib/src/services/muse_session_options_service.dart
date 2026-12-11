@@ -31,7 +31,7 @@ class MuseSessionOptionsService({
 
   MuseSessionConfigSnapshot? _snapshot;
   String? _defaultModelValue;
-  final _reasoningByModel = <String, ({String? configId, List<MuseCatalogOption> options})>{};
+  final _reasoningByModel = <String, ({String? configId, List<MuseCatalogOption> options, String? selected})>{};
   ({String? reasoningModelId, Future<PluginSessionOptionsDiscoveryResult> operation})? _inFlight;
   ({PluginOperationException error, StackTrace stack})? _lastDiscoveryFailure;
 
@@ -309,9 +309,12 @@ class MuseSessionOptionsService({
                   fastMode: null,
                   id: model.value,
                   name: model.name,
-                  // Strongest first; Muse's first-listed level stays the default.
+                  // Strongest first; the level Muse's session selects stays the default.
                   variants: CatalogStrengthOrder.variants(_reasoningLevels(modelValue: model.value)),
-                  defaultVariant: CatalogStrengthOrder.backendDefault(_reasoningLevels(modelValue: model.value)),
+                  defaultVariant: CatalogStrengthOrder.selectedOrBackendDefault(
+                    variants: _reasoningLevels(modelValue: model.value),
+                    selected: _reasoningByModel[model.value]?.selected,
+                  ),
                   family: null,
                   isAvailable: true,
                   releaseDate: null,
@@ -333,7 +336,11 @@ class MuseSessionOptionsService({
   void _captureReasoning(MuseSessionConfigSnapshot snapshot) {
     final model = snapshot.currentModelValue;
     if (model == null) return;
-    _reasoningByModel[model] = (configId: snapshot.thoughtLevelConfigId, options: snapshot.thoughtLevels);
+    _reasoningByModel[model] = (
+      configId: snapshot.thoughtLevelConfigId,
+      options: snapshot.thoughtLevels,
+      selected: snapshot.currentThoughtLevelValue,
+    );
   }
 
   Duration _remaining({required Stopwatch stopwatch}) {

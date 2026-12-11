@@ -72,7 +72,8 @@ void main() {
         "result": museLoggedInSessionNewResult(
           sessionId: "catalog-session",
           model: "muse-spark-1.2",
-          thoughtLevels: const ["medium", "high"],
+          thoughtLevels: const ["low", "medium", "high"],
+          selectedThoughtLevel: "medium",
         ),
       });
     }
@@ -129,7 +130,9 @@ void main() {
       expect(provider.defaultModelID, "muse-spark-1.2");
       expect(provider.models.map((model) => model.id), containsAll(["muse-spark-1.2", "muse-spark-1.2-mini"]));
       final spark = provider.models.singleWhere((model) => model.id == "muse-spark-1.2");
-      expect(spark.variants, containsAll(["medium", "high"]));
+      expect(spark.variants, containsAll(["low", "medium", "high"]));
+      // The level the probe session selected, not the first-listed one.
+      expect(spark.defaultVariant, "medium");
       expect(discovered.commands.map((command) => command.name), ["compact", "import", "resume-codex"]);
       expect(authenticateFrames(), isEmpty);
       expect(catalogFakes.first.written.where((frame) => frame["method"] == "session/close"), isEmpty);

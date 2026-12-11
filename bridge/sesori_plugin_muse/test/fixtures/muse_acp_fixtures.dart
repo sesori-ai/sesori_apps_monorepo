@@ -63,6 +63,7 @@ Map<String, dynamic> museLoggedInSessionNewResult({
   required String sessionId,
   required String model,
   required List<String> thoughtLevels,
+  required String selectedThoughtLevel,
 }) => {
   "configOptions": [
     {
@@ -103,7 +104,7 @@ Map<String, dynamic> museLoggedInSessionNewResult({
     },
     {
       "category": "thought_level",
-      "currentValue": thoughtLevels.first,
+      "currentValue": selectedThoughtLevel,
       "id": "effort",
       "name": "Reasoning effort",
       "options": [

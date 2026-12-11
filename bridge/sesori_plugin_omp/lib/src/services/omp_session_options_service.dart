@@ -319,10 +319,11 @@ class OmpSessionOptionsService({
                   fastMode: null,
                   id: model.value,
                   name: model.name,
-                  // Strongest first; OMP's first-listed level stays the default.
+                  // Strongest first; the level OMP's session selects stays the default.
                   variants: CatalogStrengthOrder.variants(catalog.thinkingByModel[model.value]?.variants ?? const []),
-                  defaultVariant: CatalogStrengthOrder.backendDefault(
-                    catalog.thinkingByModel[model.value]?.variants ?? const [],
+                  defaultVariant: CatalogStrengthOrder.selectedOrBackendDefault(
+                    variants: catalog.thinkingByModel[model.value]?.variants ?? const [],
+                    selected: catalog.thinkingByModel[model.value]?.currentValue,
                   ),
                   family: null,
                   isAvailable: true,

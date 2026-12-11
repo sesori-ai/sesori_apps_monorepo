@@ -68,7 +68,11 @@ void main() {
 
     Future<void> pump() => Future<void>.delayed(Duration.zero);
 
-    Map<String, dynamic> catalogResult({required String model, required List<String> reasoningLevels}) => {
+    Map<String, dynamic> catalogResult({
+      required String model,
+      required List<String> reasoningLevels,
+      String? selectedLevel,
+    }) => {
       "sessionId": "catalog-session",
       "configOptions": [
         {
@@ -84,7 +88,7 @@ void main() {
         {
           "id": "reasoning_effort",
           "category": "thought_level",
-          "currentValue": reasoningLevels.first,
+          "currentValue": selectedLevel ?? reasoningLevels.first,
           "options": [
             for (final level in reasoningLevels) {"value": level},
           ],
@@ -435,6 +439,38 @@ void main() {
         reasoningLevels: const ["low"],
       );
       await expectLater(gemini, throwsA(isA<PluginStaleOptionsException>()));
+    });
+
+    test("advertises the reasoning level the probe session selected as the default", () async {
+      final connecting = plugin.ensureConnected();
+      await completeHandshake(process: fake);
+      await connecting;
+      final providers = plugin.getProviders(projectId: "/repo");
+      final catalog = catalogFakes.first;
+      await completeHandshake(process: catalog);
+      final newSession = await waitForFrame(process: catalog, method: "session/new");
+      catalog.emit({
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "catalog-session",
+          "update": {"sessionUpdate": "available_commands_update", "availableCommands": <Object>[]},
+        },
+      });
+      catalog.emit({
+        "jsonrpc": "2.0",
+        "id": newSession["id"],
+        "result": catalogResult(
+          model: "gpt-5.4",
+          reasoningLevels: const ["low", "medium", "high"],
+          selectedLevel: "medium",
+        ),
+      });
+      final closeSession = await waitForFrame(process: catalog, method: "session/close");
+      catalog.emit({"jsonrpc": "2.0", "id": closeSession["id"], "result": <String, dynamic>{}});
+
+      final model = (await providers).providers.single.models.singleWhere((model) => model.id == "gpt-5.4");
+      expect(model.defaultVariant, "medium");
     });
 
     test("retains local Copilot login guidance after authentication failure", () async {

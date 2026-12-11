@@ -20,7 +20,7 @@ class CopilotSessionOptionsService({
   CopilotSessionConfigSnapshot? _snapshot;
   String? _defaultModelValue;
   String? _defaultModeValue;
-  final _reasoningByModel = <String, ({String? configId, List<CopilotCatalogOption> options})>{};
+  final _reasoningByModel = <String, ({String? configId, List<CopilotCatalogOption> options, String? selected})>{};
   ({String? reasoningModelId, Future<PluginSessionOptionsDiscoveryResult> operation})? _inFlight;
   ({PluginOperationException error, StackTrace stack})? _lastDiscoveryFailure;
 
@@ -368,9 +368,12 @@ class CopilotSessionOptionsService({
                   fastMode: null,
                   id: model.value,
                   name: model.name,
-                  // Strongest first; Copilot's first-listed level stays the default.
+                  // Strongest first; the level Copilot's session selects stays the default.
                   variants: CatalogStrengthOrder.variants(_reasoningLevels(modelValue: model.value)),
-                  defaultVariant: CatalogStrengthOrder.backendDefault(_reasoningLevels(modelValue: model.value)),
+                  defaultVariant: CatalogStrengthOrder.selectedOrBackendDefault(
+                    variants: _reasoningLevels(modelValue: model.value),
+                    selected: _reasoningByModel[model.value]?.selected,
+                  ),
                   family: null,
                   isAvailable: true,
                   releaseDate: null,
@@ -392,7 +395,11 @@ class CopilotSessionOptionsService({
   void _captureReasoning(CopilotSessionConfigSnapshot snapshot) {
     final model = snapshot.currentModelValue;
     if (model == null) return;
-    _reasoningByModel[model] = (configId: snapshot.thoughtLevelConfigId, options: snapshot.thoughtLevels);
+    _reasoningByModel[model] = (
+      configId: snapshot.thoughtLevelConfigId,
+      options: snapshot.thoughtLevels,
+      selected: snapshot.currentThoughtLevelValue,
+    );
   }
 
   Duration _remaining({required Stopwatch stopwatch}) {
