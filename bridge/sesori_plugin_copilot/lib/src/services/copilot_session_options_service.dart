@@ -85,8 +85,14 @@ class CopilotSessionOptionsService({
       }
       try {
         await _repository.waitForCommandSnapshot(timeout: _remaining(stopwatch: stopwatch));
-      } on TimeoutException {
+      } on TimeoutException catch (error, stack) {
         // Commands are optional; the coherent config catalog remains usable.
+        Log.w(
+          "[${CopilotPluginIdentity.id}] option discovery got no command list before its deadline; "
+          "continuing without commands",
+          error,
+          stack,
+        );
       }
       if (_commandTracker.revision == expectedCommandRevision) {
         if (_repository.hasCommandSnapshot) _commandTracker.replaceSnapshot(commands: _repository.commands);
