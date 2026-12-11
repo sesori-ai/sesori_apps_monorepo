@@ -29,7 +29,12 @@ String sesoriAgentStateText({
   required SesoriAgentActivity activity,
 }) => switch ((agent.retiredAt, agent.pause)) {
   (_?, _) => loc.sesoriAgentRetired,
-  (null, SesoriAgentPauseSummary(:final reason)) => loc.sesoriAgentPaused(reason),
+  (null, final pause?) => switch (pause.pausedBy) {
+    SesoriAgentPausedBy.user => loc.sesoriAgentPausedByYou,
+    SesoriAgentPausedBy.sesori => loc.sesoriAgentPausedBySesori(pause.reason),
+    SesoriAgentPausedBy.self => loc.sesoriAgentPausedByItself(pause.reason),
+    SesoriAgentPausedBy.unknown => loc.sesoriAgentPaused(pause.reason),
+  },
   (null, null) => sesoriActivityText(loc: loc, activity: activity),
 };
 

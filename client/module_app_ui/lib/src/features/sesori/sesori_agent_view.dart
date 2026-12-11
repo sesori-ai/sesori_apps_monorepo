@@ -18,7 +18,8 @@ import "sesori_pull_requests_view.dart";
 import "sesori_status_view.dart";
 import "sesori_work_sections.dart";
 
-/// An agent's page, read-only but for cancelling its wake-ups: what it and
+/// An agent's page, read-only but for Stop, Pause and Resume and cancelling
+/// its wake-ups: what it and
 /// Sesori said to each other, its work, wake-ups and the pull requests it
 /// watches, and its skills. The user talks to
 /// Sesori about it, never to it. A pull request opens the same detail card as
@@ -79,6 +80,25 @@ class _AgentPageState() extends State<_AgentPage> {
     );
   }
 
+  Future<void> _stop() async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final failed = context.loc.sesoriAgentStopFailed;
+    if (await context.read<AgentDetailCubit>().stop()) return;
+    presenter.show(title: failed, variant: PregoPopupAlertsNotificationsVariant.error);
+  }
+
+  Future<void> _setPaused({required bool paused}) async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    final title = switch (await context.read<AgentDetailCubit>().setPaused(paused: paused)) {
+      AgentPauseOutcome.done => null,
+      AgentPauseOutcome.failed => paused ? loc.sesoriAgentPauseFailed : loc.sesoriAgentResumeFailed,
+      AgentPauseOutcome.olderBridge => loc.sesoriAgentPauseOlderBridge,
+    };
+    if (title == null) return;
+    presenter.show(title: title, variant: PregoPopupAlertsNotificationsVariant.error);
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -96,6 +116,29 @@ class _AgentPageState() extends State<_AgentPage> {
           PregoBrandLogo.displayNameFor(agent.pluginId),
           sesoriAgentStateText(loc: loc, agent: agent, activity: activity),
         ].join(" · "),
+        _ => null,
+      },
+      actions: switch (state) {
+        AgentDetailLoaded(:final agent, :final activity) when agent.retiredAt == null => [
+          if (activity is! SesoriAgentIdle)
+            PregoButtonsIconGlass(
+              icon: TablerRegular.player_stop,
+              semanticLabel: loc.sesoriAgentStop,
+              onPressed: () => unawaited(_stop()),
+            ),
+          if (agent.pause == null)
+            PregoButtonsIconGlass(
+              icon: TablerRegular.player_pause,
+              semanticLabel: loc.sesoriAgentPause,
+              onPressed: () => unawaited(_setPaused(paused: true)),
+            )
+          else
+            PregoButtonsIconGlass(
+              icon: TablerRegular.player_play,
+              semanticLabel: loc.sesoriAgentResume,
+              onPressed: () => unawaited(_setPaused(paused: false)),
+            ),
+        ],
         _ => null,
       },
       onRefresh: _refresh,

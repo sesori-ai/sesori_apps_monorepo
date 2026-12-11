@@ -7438,11 +7438,71 @@ abstract class AppLocalizations {
   /// **'Retired'**
   String get sesoriAgentsRetired;
 
-  /// State of a paused agent with the reason the bridge gave.
+  /// State of a paused agent with the reason the bridge gave, when this app does not know who paused it.
   ///
   /// In en, this message translates to:
   /// **'paused · {reason}'**
   String sesoriAgentPaused(String reason);
+
+  /// State of an agent the user paused from the app; only the user can resume it.
+  ///
+  /// In en, this message translates to:
+  /// **'paused by you'**
+  String get sesoriAgentPausedByYou;
+
+  /// State of an agent Sesori paused, with the reason Sesori gave.
+  ///
+  /// In en, this message translates to:
+  /// **'paused by Sesori · {reason}'**
+  String sesoriAgentPausedBySesori(String reason);
+
+  /// State of an agent that paused itself, with its own reason.
+  ///
+  /// In en, this message translates to:
+  /// **'paused by itself · {reason}'**
+  String sesoriAgentPausedByItself(String reason);
+
+  /// Screen-reader label of the agent page's Stop button, shown while the agent runs a turn. It stops the turn and its sub-agents; the agent is not paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get sesoriAgentStop;
+
+  /// Screen-reader label of the agent page's Pause button. It stops the agent's turn; the agent then takes no messages and starts no turn until the user resumes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get sesoriAgentPause;
+
+  /// Screen-reader label of the agent page's Resume button on a paused agent, whoever paused it.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get sesoriAgentResume;
+
+  /// No description provided for @sesoriAgentStopFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not stop the agent. Reconnect and try again.'**
+  String get sesoriAgentStopFailed;
+
+  /// No description provided for @sesoriAgentPauseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not pause the agent. Reconnect and try again.'**
+  String get sesoriAgentPauseFailed;
+
+  /// No description provided for @sesoriAgentResumeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not resume the agent. Reconnect and try again.'**
+  String get sesoriAgentResumeFailed;
+
+  /// Alert after Pause or Resume on a bridge too old to pause an agent from the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Update your bridge to pause and resume agents.'**
+  String get sesoriAgentPauseOlderBridge;
 
   /// State of Sesori while its chat restarts.
   ///
@@ -8523,6 +8583,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paused by itself · {reason}'**
   String settingsCheckInsAgentPaused(String reason);
+
+  /// Subtitle of an agent on Settings › Check-ins that the user paused from the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused by you'**
+  String get settingsCheckInsAgentPausedByYou;
+
+  /// Subtitle of an agent on Settings › Check-ins that Sesori paused, with Sesori's reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused by Sesori · {reason}'**
+  String settingsCheckInsAgentPausedBySesori(String reason);
+
+  /// Subtitle of a paused agent on Settings › Check-ins when this app does not know who paused it.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused · {reason}'**
+  String settingsCheckInsAgentPausedOther(String reason);
 
   /// Row on Settings › Check-ins when the profile has no agents.
   ///

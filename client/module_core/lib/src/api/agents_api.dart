@@ -23,5 +23,11 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<SesoriSkillList>> listSkills({required String profileId}) =>
       _client.get("/skills", fromJson: SesoriSkillList.fromJson, queryParameters: {"profile": profileId});
 
+  Future<ApiResponse<SesoriAgentSummary>> pauseAgent({required String agentId}) =>
+      _client.post("${_agentPath(agentId: agentId)}/pause", fromJson: SesoriAgentSummary.fromJson, body: null);
+
+  Future<ApiResponse<SesoriAgentSummary>> resumeAgent({required String agentId}) =>
+      _client.post("${_agentPath(agentId: agentId)}/resume", fromJson: SesoriAgentSummary.fromJson, body: null);
+
   String _agentPath({required String agentId}) => "/agents/${Uri.encodeComponent(agentId)}";
 }

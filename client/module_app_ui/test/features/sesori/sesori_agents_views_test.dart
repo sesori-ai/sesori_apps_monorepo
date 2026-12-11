@@ -42,7 +42,7 @@ const _billing = SesoriAgentSummary(
   label: null,
   pluginId: "codex",
   sessionId: "billing-session",
-  pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "card expired"),
+  pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "card expired", pausedBy: SesoriAgentPausedBy.sesori),
   retiredAt: null,
 );
 
@@ -209,7 +209,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Website"), findsOneWidget);
-    expect(find.textContaining("paused · card expired"), findsOneWidget);
+    expect(find.textContaining("paused by Sesori · card expired"), findsOneWidget);
     expect(find.textContaining("working"), findsOneWidget);
     expect(
       find.descendant(of: find.byKey(const Key("sesori-agents-sesori")), matching: find.byType(SesoriLogo)),
@@ -401,6 +401,68 @@ void main() {
     await tester.tap(find.text("Show"));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-agent-done-done")), findsOneWidget);
+  });
+
+  testWidgets("an agent's page stops a running turn, pauses and resumes it, and says when that fails", (
+    tester,
+  ) async {
+    final cubit = _MockAgentDetailCubit();
+    final running = (_page as AgentDetailLoaded).copyWith(
+      activity: const SesoriAgentActivity.working(backgroundTasks: 0),
+    );
+    when(() => cubit.state).thenReturn(running);
+    when(cubit.stop).thenAnswer((_) async => false);
+    when(() => cubit.setPaused(paused: true)).thenAnswer((_) async => AgentPauseOutcome.olderBridge);
+    when(() => cubit.setPaused(paused: false)).thenAnswer((_) async => AgentPauseOutcome.failed);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel("Resume"), findsNothing);
+    await tester.tap(find.bySemanticsLabel("Stop"));
+    await tester.pumpAndSettle();
+    verify(cubit.stop).called(1);
+    expect(find.text("Could not stop the agent. Reconnect and try again."), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel("Pause"));
+    await tester.pumpAndSettle();
+    expect(find.text("Update your bridge to pause and resume agents."), findsOneWidget);
+
+    // A paused agent that does not run offers only Resume, and names who
+    // paused it.
+    when(() => cubit.state).thenReturn(
+      running.copyWith(
+        activity: const SesoriAgentActivity.idle(),
+        agent: _seo.copyWith(
+          pause: const SesoriAgentPauseSummary(
+            pausedAt: 0,
+            reason: "Paused from the app",
+            pausedBy: SesoriAgentPausedBy.user,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          key: const ValueKey("paused"),
+          createCubit: () => cubit,
+          name: "SEO",
+          onAskedSesori: () {},
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining("paused by you"), findsOneWidget);
+    expect(find.bySemanticsLabel("Stop"), findsNothing);
+    expect(find.bySemanticsLabel("Pause"), findsNothing);
+    await tester.tap(find.bySemanticsLabel("Resume"));
+    await tester.pumpAndSettle();
+    verify(() => cubit.setPaused(paused: false)).called(1);
+    expect(find.text("Could not resume the agent. Reconnect and try again."), findsOneWidget);
   });
 
   testWidgets("an agent's Work tab lists its wake-ups, each with a Cancel that says when it fails", (tester) async {

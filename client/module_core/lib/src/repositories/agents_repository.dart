@@ -4,6 +4,9 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/agents_api.dart";
 
+/// The connected bridge predates pausing an agent from the app.
+final class SesoriAgentPauseUnavailableException({required final Object innerError}) implements Exception;
+
 /// The agents of Sesori's profiles on the connected computer and what each
 /// of them holds.
 @lazySingleton
@@ -35,6 +38,22 @@ class AgentsRepository({required final AgentsApi _api}) {
 
   /// [agentId]'s instructions, its own skills and the ones everyone shares.
   Future<ApiResponse<SesoriAgentSkills>> loadSkills({required String agentId}) => _api.getSkills(agentId: agentId);
+
+  /// Pauses [agentId] for the user, which stops its running turn, or resumes
+  /// it, whoever paused it. Answers with the agent as it is now. Throws
+  /// [SesoriAgentPauseUnavailableException] on a bridge without the routes.
+  Future<ApiResponse<SesoriAgentSummary>> setPaused({required String agentId, required bool paused}) async {
+    final response = paused ? await _api.pauseAgent(agentId: agentId) : await _api.resumeAgent(agentId: agentId);
+    return switch (response) {
+      // COMPATIBILITY 2026-12-11 (v2.0.0): bridges before the app's Pause
+      // answer route-not-found 404/405. Remove when those bridges are unsupported.
+      ErrorResponse(:final NonSuccessCodeError error)
+          when error.errorCode == 405 ||
+              (error.errorCode == 404 && (error.rawErrorString?.startsWith("no handler found for ") ?? false)) =>
+        throw SesoriAgentPauseUnavailableException(innerError: error),
+      _ => response,
+    };
+  }
 
   /// Every skill of [profileId], oldest first, whoever loads it.
   Future<ApiResponse<List<SesoriSkill>>> listProfileSkills({required String profileId}) async {

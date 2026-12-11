@@ -68,6 +68,7 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
         sseEventTracker: getIt<SseEventTracker>(),
         connectionService: getIt<ConnectionService>(),
         composerDraftRepository: getIt<ComposerDraftRepository>(),
+        abortService: getIt<SessionAbortService>(),
       ),
       name: name,
       // The page that opened it shows the chat.

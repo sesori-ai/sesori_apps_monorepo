@@ -123,6 +123,11 @@ class SesoriAgentsService({
     };
   }
 
+  /// Pauses [agentId] for the user or resumes it; see
+  /// [AgentsRepository.setPaused].
+  Future<ApiResponse<SesoriAgentSummary>> setPaused({required String agentId, required bool paused}) =>
+      _agentsRepository.setPaused(agentId: agentId, paused: paused);
+
   /// Cancels the wake-up [wakeUpId] of the agent session [sessionId], and
   /// returns the session's wake-ups left, soonest first.
   Future<ApiResponse<List<SessionWakeUp>>> cancelWakeUp({required String sessionId, required String wakeUpId}) async =>
