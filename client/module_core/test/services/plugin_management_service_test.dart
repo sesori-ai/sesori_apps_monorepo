@@ -2568,6 +2568,47 @@ void main() {
       expect(reportedEvents, isEmpty);
     });
 
+    test("an install this app started ends on an idle row when its terminal event is missed", () async {
+      final missing = _conflict([]).current
+          .copyWith(setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing));
+      final installing = missing.copyWith(installActivity: PluginInstallActivity.inProgress);
+      final ready = missing.copyWith(setup: missing.setup.copyWith(state: PluginSetupState.ready));
+      final mutation = Completer<PluginManagementMutationResult>();
+      final repository = _FakePluginRepository()
+        ..queueLoad(_supported(_response(token: "one").copyWith(plugins: [missing])))
+        ..queueMutation(mutation.future)
+        ..queueLoad(_supported(_response(token: "two").copyWith(plugins: [missing])))
+        ..queueLoad(_supported(_response(token: "three").copyWith(plugins: [installing])))
+        ..queueLoad(_supported(_response(token: "four").copyWith(plugins: [ready])));
+      final connection = _FakeConnectionService(initialStatus: _connected);
+      final service = _pluginManagementService(
+        pluginRepository: repository,
+        connectionService: connection,
+        productAnalyticsService: analytics,
+      );
+      addTearDown(() async {
+        await service.onDispose();
+        await connection.dispose();
+      });
+      await _waitFor(() => service.snapshots.hasValue);
+
+      final command = service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
+      await _pump();
+      // An idle row read before the bridge admitted the install keeps the tap's busy row.
+      await service.refresh();
+      await _pump();
+      expect(service.installStates.value["one"], isA<PluginInstallInProgress>());
+      mutation.complete(_success(_response(token: "accepted").copyWith(plugins: [installing])));
+      await command;
+      await _pump();
+      expect(service.installStates.value["one"], isA<PluginInstallInProgress>());
+
+      // The terminal event never arrives; the idle row ends the install.
+      await service.refresh();
+      await _pump();
+      expect(service.installStates.value, isEmpty);
+    });
+
     test("rows from an older bridge without install activity leave a tracked install alone", () async {
       final missing = _conflict([]).current.copyWith(
         setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing),

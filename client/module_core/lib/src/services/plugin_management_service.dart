@@ -1270,8 +1270,12 @@ class PluginManagementService({
               installs[pluginId] = const PluginInstallState.inProgress(
                 progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
               );
-            case PluginInstallActivity.idle when installs[pluginId] is PluginInstallInProgress:
+            // While this app's own request is in flight, the bridge may not have
+            // admitted it yet, so the tap's busy row stays.
+            case PluginInstallActivity.idle
+                when installs[pluginId] is PluginInstallInProgress && !_installRequestsInFlight.contains(pluginId):
               installs.remove(pluginId);
+              _selfStartedInstalls.remove(pluginId);
             // An older bridge (null) doesn't report installs, so its rows leave install state alone.
             case PluginInstallActivity.inProgress ||
                 PluginInstallActivity.idle ||
