@@ -1,5 +1,4 @@
-import "dart:convert";
-
+import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show Log;
 
 import "../api/gh_cli_api.dart";
@@ -311,12 +310,9 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
   /// no finished review, which holds until the head's review window ends.
   GhCodexCodeReviewDto? _codeReview({required String json}) {
     try {
-      return switch (jsonDecode(json)) {
-        final Map<String, dynamic> state => GhCodexReviewStateDto.fromJson(state).codeReview,
-        _ => null,
-      };
+      return GhCodexReviewStateDto.fromJson(jsonDecodeMap(json)).codeReview;
     } on FormatException catch (error) {
-      Log.w("PR monitor: Codex's review state is not valid JSON", error);
+      Log.w("PR monitor: Codex's review state is not a JSON object", error);
       return null;
     }
   }
