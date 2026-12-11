@@ -1048,7 +1048,7 @@ void main() {
     await runFuture.timeout(const Duration(seconds: 5));
   });
 
-  group("a permission YOLO fails to approve (#879)", () {
+  group("a permission asked in a YOLO session (#879)", () {
     const ask = BridgeSsePermissionAsked(
       requestID: "ask",
       sessionID: "backend-session",
@@ -1095,6 +1095,25 @@ void main() {
       addTearDown(subscription.cancel);
       return (harness: harness, events: events, runFuture: running.stopped);
     }
+
+    test("is approved once without being shown when the reply succeeds", () async {
+      // Codex 0.176.0 sends every exec, file-change and permissions approval to
+      // the client by default; a YOLO session must answer them without a prompt.
+      final (:harness, :events, :runFuture) = await start(retryDelays: const [Duration.zero]);
+      final plugin = harness.plugins.single;
+
+      plugin.emitEvent(ask);
+      await _waitFor(() => plugin.permissionReplies == 1, reason: "the approval");
+      plugin.emitEvent(replied);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(plugin.permissionReplyValues, [PluginPermissionReply.once]);
+      expect(events.whereType<SesoriPermissionAsked>(), isEmpty);
+      expect(events.whereType<SesoriPermissionReplied>(), isEmpty);
+
+      await harness.composition.session.cancel();
+      await runFuture.timeout(const Duration(seconds: 5));
+    });
 
     test("is retried, then shown, and its reply still reaches the clients", () async {
       final (:harness, :events, :runFuture) = await start(retryDelays: const [Duration.zero, Duration.zero]);
@@ -2368,6 +2387,7 @@ class _SourcedPlugin(final String pluginId) extends FakeBridgePlugin {
   final List<String> sentPromptIds = [];
   int permissionReplyFailures = 0;
   int permissionReplies = 0;
+  final List<PluginPermissionReply> permissionReplyValues = [];
   Completer<void>? permissionReplyStarted;
   Completer<void>? permissionReplyGate;
 
@@ -2381,6 +2401,7 @@ class _SourcedPlugin(final String pluginId) extends FakeBridgePlugin {
     required PluginPermissionReply reply,
   }) async {
     permissionReplies++;
+    permissionReplyValues.add(reply);
     permissionReplyStarted?.complete();
     permissionReplyStarted = null;
     final gate = permissionReplyGate;
