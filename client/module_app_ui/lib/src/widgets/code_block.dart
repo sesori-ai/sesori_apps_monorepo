@@ -30,8 +30,8 @@ class CodeBlockMarkdownBuilder({
     TextStyle? parentStyle,
   ) {
     return CodeBlock(
-      code: _extractCode(element),
-      language: _extractLanguage(element),
+      code: codeBlockText(element: element),
+      language: codeBlockLanguage(element: element),
       highlightEnabled: highlightEnabled,
       copyTooltip: copyTooltip,
       isFullView: false,
@@ -40,14 +40,14 @@ class CodeBlockMarkdownBuilder({
 }
 
 /// Raw block text with the single trailing newline a fence carries removed.
-String _extractCode(md.Element element) {
+String codeBlockText({required md.Element element}) {
   final raw = element.textContent;
   return raw.endsWith("\n") ? raw.substring(0, raw.length - 1) : raw;
 }
 
 /// Reads the language from the inner `<code class="language-xxx">` element.
 /// Indented (4-space) blocks and language-less fences return null.
-String? _extractLanguage(md.Element element) {
+String? codeBlockLanguage({required md.Element element}) {
   for (final child in element.children ?? const <md.Node>[]) {
     if (child is md.Element && child.tag == "code") {
       const prefix = "language-";

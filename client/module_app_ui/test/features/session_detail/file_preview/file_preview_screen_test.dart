@@ -340,6 +340,33 @@ void main() {
       expect(_spanWithText(tester, "# Title"), isNotNull);
     });
 
+    testWidgets("draws a Mermaid block as a diagram", (tester) async {
+      await _pumpScreen(
+        tester,
+        reference: const FileReference(absolutePath: "/repo/README.md", line: null),
+        state: const FilePreviewShowsText(content: "# Flow\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n"),
+        openExternalLink: _ignoreLink,
+      );
+      final diagram = find.byKey(const Key("file-preview-mermaid-diagram"));
+      expect(find.descendant(of: diagram, matching: find.byType(CustomPaint)), findsOneWidget);
+      expect(find.descendant(of: diagram, matching: find.byType(CodeBlock)), findsNothing);
+    });
+
+    testWidgets("shows a Mermaid block that does not render as its source", (tester) async {
+      const source = "graph TD\n  A[Start --> B";
+      await _pumpScreen(
+        tester,
+        reference: const FileReference(absolutePath: "/repo/README.md", line: null),
+        state: const FilePreviewShowsText(content: "```mermaid\n$source\n```\n"),
+        openExternalLink: _ignoreLink,
+      );
+      final block = tester.widget<CodeBlock>(
+        find.descendant(of: find.byKey(const Key("file-preview-mermaid-diagram")), matching: find.byType(CodeBlock)),
+      );
+      expect(block.code, source);
+      expect(block.language, "mermaid");
+    });
+
     testWidgets("cuts a very long line short but copies it whole", (tester) async {
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {

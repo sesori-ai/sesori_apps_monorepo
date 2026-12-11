@@ -369,6 +369,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.35.3"
+  elk:
+    dependency: transitive
+    description:
+      name: elk
+      sha256: "5cbe904aac4ccab3b06000c3bc018abb8eaadf4a24c8272dd67e809ad229eb01"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.0"
   fake_async:
     dependency: transitive
     description:
@@ -1116,6 +1124,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.15.2"
+  katex_dart:
+    dependency: transitive
+    description:
+      name: katex_dart
+      sha256: "9ffb18e394a3817f4cdfa04fd497ca30d3e3b45661e3e17f7705b8ae68dd5be9"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
   leak_tracker:
     dependency: transitive
     description:
@@ -1212,6 +1228,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.13.0"
+  mermaid_core:
+    dependency: transitive
+    description:
+      name: mermaid_core
+      sha256: d42859dfb0426a9996d271c0fdc85ed4d1dc065bdd206b2ab46b0e281929a10e
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.8.0"
+  mermaid_flutter:
+    dependency: transitive
+    description:
+      name: mermaid_flutter
+      sha256: "258ec66f0421a4d7a472406534e9895393e60b9aba63b147fa9d87470b2a30a0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.8.0"
   meta:
     dependency: transitive
     description:

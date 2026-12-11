@@ -6,7 +6,9 @@ import "package:flutter/foundation.dart" show defaultTargetPlatform;
 import "package:flutter/services.dart" show LogicalKeyboardKey;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
+import "package:markdown/markdown.dart" as md;
 import "package:material_ui/material_ui.dart";
+import "package:mermaid_flutter/mermaid_flutter.dart";
 import "package:pdfrx/pdfrx.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
@@ -16,6 +18,7 @@ import "../../../extensions/build_context_x.dart";
 import "../../../platform/external_link_opener.dart";
 import "../../../utils/code_highlighter.dart";
 import "../../../utils/copy_text_to_clipboard.dart";
+import "../../../widgets/code_block.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../../../widgets/top_bar_leading_clearance.dart";
 import "../session_detail_presentation_scope.dart";
@@ -353,16 +356,74 @@ class const _MarkdownPreview({required final String content}) extends StatelessW
             onTapLink: onTapLink,
             styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
             blockSyntaxes: sessionMarkdownBlockSyntaxes,
-            builders: buildSessionMarkdownBuilders(
-              highlightEnabled: true,
-              copyTooltip: context.loc.sessionDetailCopy,
-              onTapLink: onTapLink,
-            ),
+            builders: {
+              ...buildSessionMarkdownBuilders(
+                highlightEnabled: true,
+                copyTooltip: context.loc.sessionDetailCopy,
+                onTapLink: onTapLink,
+              ),
+              "pre": _DiagramOrCodeBlockBuilder(copyTooltip: context.loc.sessionDetailCopy),
+            },
           ),
         ),
       ),
     );
   }
+}
+
+/// Code blocks as in chat, except that a `mermaid` block shows its diagram.
+class _DiagramOrCodeBlockBuilder({required super.copyTooltip}) extends CodeBlockMarkdownBuilder {
+  this : super(highlightEnabled: true);
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) => switch (codeBlockLanguage(element: element)) {
+    "mermaid" => _MermaidBlock(
+      source: codeBlockText(element: element),
+      copyTooltip: copyTooltip,
+    ),
+    _ => super.visitElementAfterWithContext(context, element, preferredStyle, parentStyle),
+  };
+}
+
+/// A Mermaid diagram, scaled down to fit the page's width, or its source as a
+/// code block when it does not render, such as a syntax error or a diagram
+/// type the renderer does not know.
+class const _MermaidBlock({required final String source, required final String? copyTooltip}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: MermaidDiagram(
+        key: const Key("file-preview-mermaid-diagram"),
+        source: source,
+        theme: switch (Theme.of(context).brightness) {
+          Brightness.dark => MermaidTheme.darkTheme,
+          Brightness.light => null,
+        },
+        keepLastGoodSceneOnError: false,
+        errorBuilder: (context, error) {
+          logw("Mermaid diagram did not render, showing its source", error);
+          // The page's width, which the fitted box around it leaves unbounded.
+          return SizedBox(
+            width: constraints.maxWidth,
+            child: CodeBlock(
+              code: source,
+              language: "mermaid",
+              highlightEnabled: true,
+              copyTooltip: copyTooltip,
+              isFullView: false,
+            ),
+          );
+        },
+      ),
+    ),
+  );
 }
 
 /// The ways a text file renders besides its source.

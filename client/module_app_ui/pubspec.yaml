@@ -22,6 +22,7 @@ dependencies:
   liquid_glass_widgets: 1.26.0
   markdown: ^7.3.1
   material_ui: ^1.13.0
+  mermaid_flutter: ^0.8.0
   pasteboard: ^0.6.2
   path: any
   path_provider: ^2.1.6
