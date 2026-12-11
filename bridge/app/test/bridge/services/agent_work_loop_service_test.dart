@@ -382,6 +382,52 @@ void main() {
     expect(woken(), hasLength(2));
   });
 
+  test("a wake held until the agent hits a model limit is not sent", () async {
+    final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
+    await addWork(agent: seo);
+    final ready = Completer<void>();
+    notices.beforeBuild = (sessionId) => ready.future;
+
+    await passesFrom(0, to: 10);
+    continuations.outcomes[seo.sessionId] = SessionContinuationOutcome.resetKnown(
+      errorMessageId: "error-1",
+      observedAt: now,
+      resetAt: at(120),
+    );
+    ready.complete();
+    await pumpEventQueue();
+
+    expect(notices.started, ["seo"]);
+    expect(woken(), isEmpty);
+  });
+
+  test("a stall notice is not sent once the agent's list moved or it left the profile while it waited", () async {
+    final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
+    final item = await addWork(agent: seo);
+    final billing = await addMember(sessionId: "billing", role: SesoriAgentRole.agent);
+    await addWork(agent: billing);
+    final ready = Completer<void>();
+    notices.beforeBuild = (sessionId) => sessionId == sesori.sessionId ? ready.future : Future<void>.value();
+
+    await passesFrom(0, to: 32);
+    expect(notices.started.where((sessionId) => sessionId == "sesori"), hasLength(2));
+    await work.put(
+      sessionId: seo.sessionId,
+      item: item.copyWith(
+        state: WorkItemState.completed(completion: WorkCompletion(completedAt: now, note: null)),
+        updatedAt: now,
+      ),
+    );
+    final other = await loadTestSesoriProfiles(database: db).then(
+      (profiles) => profiles.createProfile(name: "B", orchestratorPluginId: "fake"),
+    );
+    await agents.moveToProfile(agentId: billing.id, toProfileId: other.id);
+    ready.complete();
+    await pumpEventQueue();
+
+    expect(stalls(), isEmpty);
+  });
+
   test("one wake with progress after it keeps the agent going", () async {
     final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
     final item = await addWork(agent: seo);

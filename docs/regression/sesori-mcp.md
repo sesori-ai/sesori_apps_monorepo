@@ -422,7 +422,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   the wake waited gets nothing and uses no cap, and a wake whose send fails gives its turn back to the cap. An agent
   has at most one wake waiting to be sent; the loop adds no other while a session not yet ready for a prompt holds it. After 2 wakes in a row that left its list unchanged (same item count
   and newest update), it is not woken again, and once the grace passes again its orchestrator gets one after-turn
-  `agentStalled` notice ("<agent> made no progress on its open work") naming the items with ids; a stall notice that fails to send is tried again one grace later. Any change to its
+  `agentStalled` notice ("<agent> made no progress on its open work") naming the items with ids; a stall notice that fails to send is tried again one grace later. Right before the send, a wake is dropped once the
+  agent waits out a model limit, and a stall notice once the agent's list changed or it left the profile. Any change to its
   list resets this and restarts its grace. The loop keeps its state in memory, so a bridge restart starts every
   grace and count over. Apps show both notices as the plain notice line with their summary.
 - The phone's Settings shows a "Sesori · <profile>" section, under Account, while a profile is open. "Sesori's AI"

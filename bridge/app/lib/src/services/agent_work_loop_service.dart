@@ -84,10 +84,7 @@ class AgentWorkLoopService({
       _noProgressTold.remove(agent.id);
       return;
     }
-    final _ListFingerprint fingerprint = (
-      itemCount: items.length,
-      newestUpdate: items.map((item) => item.updatedAt).reduce((a, b) => a.isAfter(b) ? a : b),
-    );
+    final fingerprint = _fingerprintOf(items: items);
     // The list moved since the last wake: the agent made progress, and it
     // is idle from now.
     if (_wakes[agent.id] case final wakes? when wakes.fingerprint != fingerprint) {
@@ -99,7 +96,7 @@ class AgentWorkLoopService({
     if (now.difference(idleSince) < idleGrace) return;
     if ((_wakes[agent.id]?.count ?? 0) >= wakesWithoutProgress) {
       if (orchestrator != null && _noProgressTold.add(agent.id)) {
-        unawaited(_tellStalled(agent: agent, orchestrator: orchestrator, items: open));
+        unawaited(_tellStalled(agent: agent, orchestrator: orchestrator, fingerprint: fingerprint));
       }
       return;
     }
@@ -129,11 +126,12 @@ class AgentWorkLoopService({
     final outcome = await _notices.deliver(
       sessionId: agent.sessionId,
       timing: SessionNoticeTiming.afterTurn,
-      // Decided again on the agent's lane: it may have paused or emptied its
-      // list meanwhile.
+      // Decided again on the agent's lane: it may have paused, emptied its
+      // list or hit a model limit meanwhile.
       build: () async {
         final current = await _agents.agentById(agentId: agent.id);
         if (current == null || current.pause != null) return null;
+        if (await _waitsOnModelLimit(sessionId: current.sessionId, now: _clock.now())) return null;
         final open = _openRefs(items: await _work.itemsOf(sessionId: current.sessionId));
         if (open.isEmpty) return null;
         counted = _checkIns.allowAutoWake();
@@ -158,12 +156,36 @@ class AgentWorkLoopService({
   Future<void> _tellStalled({
     required SesoriAgent agent,
     required SesoriAgent orchestrator,
-    required List<SesoriWorkItemRef> items,
+    required _ListFingerprint fingerprint,
   }) async {
     final outcome = await _notices.deliver(
       sessionId: orchestrator.sessionId,
       timing: SessionNoticeTiming.afterTurn,
-      build: () => SessionNotice(
+      // Decided again on the orchestrator's lane: the agent may have moved
+      // on, or left the profile, while its turn ran.
+      build: () async {
+        final current = await _agents.agentById(agentId: agent.id);
+        if (current == null || current.profileId != orchestrator.profileId) return null;
+        final items = await _work.itemsOf(sessionId: current.sessionId);
+        if (items.isEmpty || _fingerprintOf(items: items) != fingerprint) return null;
+        return _stalledNotice(
+          agent: current,
+          items: _openRefs(items: items),
+        );
+      },
+      onSent: null,
+    );
+    // A notice not sent, because it failed or no longer applied, is decided
+    // again one grace later.
+    if (outcome != SessionNoticeOutcome.sent) {
+      _noProgressTold.remove(agent.id);
+      _idleSince[agent.id] = _clock.now();
+    }
+    Log.i("No-progress notice for agent ${agent.id}: ${outcome.name}");
+  }
+
+  static SessionNotice _stalledNotice({required SesoriAgent agent, required List<SesoriWorkItemRef> items}) =>
+      SessionNotice(
         summary: "${agent.name} made no progress on its open work",
         guidance:
             "Sesori woke ${agent.name} (agent_id: ${agent.id}) $wakesWithoutProgress times for these open, unblocked "
@@ -172,17 +194,13 @@ class AgentWorkLoopService({
             "for, or move the work.",
         reference: null,
         detail: SesoriNotice.agentStalled(agentId: agent.id, agentName: agent.name, items: items),
-      ),
-      onSent: null,
-    );
-    // A notice that did not reach the orchestrator is tried again one grace
-    // later while the agent stays stalled.
-    if (outcome != SessionNoticeOutcome.sent) {
-      _noProgressTold.remove(agent.id);
-      _idleSince[agent.id] = _clock.now();
-    }
-    Log.i("No-progress notice for agent ${agent.id}: ${outcome.name}");
-  }
+      );
+
+  /// For a non-empty list.
+  static _ListFingerprint _fingerprintOf({required List<WorkItem> items}) => (
+    itemCount: items.length,
+    newestUpdate: items.map((item) => item.updatedAt).reduce((a, b) => a.isAfter(b) ? a : b),
+  );
 
   static List<SesoriWorkItemRef> _openRefs({required List<WorkItem> items}) => [
     for (final item in items)
