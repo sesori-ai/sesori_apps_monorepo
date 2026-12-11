@@ -1,9 +1,11 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart" show PullRequestTarget;
 
+import "../../../../repositories/models/question_page.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
+import "../../../../services/page_answer_text_builder.dart";
 import "../../../../services/work_link_text_builder.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/work_tool_arguments.dart";
@@ -27,6 +29,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
   );
 
   static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
+  static const PageAnswerTextBuilder _answerText = PageAnswerTextBuilder();
   static const WorkListRefusalFormatter _refusals = WorkListRefusalFormatter();
 
   @override
@@ -91,7 +94,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
       case WorkTool.getWorkItem:
         final args = _arguments.parse(json: arguments, fromJson: WorkItemArguments.fromJson);
         final read = await _work.getItem(caller: caller, agentId: args.agentId, itemId: args.itemId);
-        return _itemText(item: read.item);
+        return _itemText(item: read.item, settledPages: read.settledPages);
       case WorkTool.addWorkItem:
         final args = _arguments.parse(json: arguments, fromJson: AddWorkItemArguments.fromJson);
         final added = await _work.addItem(
@@ -195,6 +198,17 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     }
   }
 
+  /// What the user answered on [page], indented under its link: one line
+  /// per question, then their note; null when there is nothing to show.
+  String? _pageAnswers({required QuestionPage page}) => switch (page.state) {
+    QuestionPageAnswered(:final answers) => [
+      for (final line in _answerText.answerLines(page: page.page, answers: answers.answers, note: answers.note))
+        "  $line",
+    ].join("\n"),
+    QuestionPageRejected(note: final note?) => "  Their note: ${_answerText.userText(text: note)}",
+    QuestionPageRejected() || QuestionPagePending() || QuestionPageWithdrawn() => null,
+  };
+
   String _whose({required SesoriToolCaller caller, required SesoriAgent owner}) =>
       owner.sessionId == caller.sessionId ? "your" : "${owner.name}'s";
 
@@ -263,7 +277,10 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     WorkItemOpen() || WorkItemCompleted() => "not blocked",
   };
 
-  String _itemText({required WorkItem item}) {
+  /// [item] in full, with the answers of [settledPages] under the links
+  /// that wait on them.
+  String _itemText({required WorkItem item, required List<QuestionPage> settledPages}) {
+    final pages = {for (final page in settledPages) page.page.id: page};
     return [
       "${item.name} (id: ${item.id})",
       switch (item.state) {
@@ -276,7 +293,11 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
               block.waitsOnSesori
                   ? "A wait ended in a refusal, so it waits for Sesori to decide:"
                   : "It unblocks when all of these resolve:",
-              for (final link in links) "- ${_linkText.status(link: link)}",
+              for (final link in links) ...[
+                "- ${_linkText.status(link: link)}",
+                if (link case WorkLinkQuestionPage(:final pageId))
+                  if (pages[pageId] case final page?) ?_pageAnswers(page: page),
+              ],
             ].join("\n"),
           },
         ].join("\n"),

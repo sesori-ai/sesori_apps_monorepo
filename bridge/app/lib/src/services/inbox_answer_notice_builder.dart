@@ -7,8 +7,9 @@ import "page_answer_text_builder.dart";
 
 /// What a profile's orchestrator is told once the user answered or rejected
 /// question pages or settled To-dos, one notice for everything it has not
-/// heard yet, and once the user sent a To-do back to refine. Also the message
-/// the agent a page or To-do was filed for gets with the user's answer.
+/// heard yet, and once the user sent a To-do back to refine. Also the messages
+/// the agent a page or To-do was filed for gets as it is filed and with the
+/// user's answer.
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
       "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
@@ -148,6 +149,18 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       detail: SesoriNotice.todoQuestion(todoId: todo.id, todoTitle: todo.title, question: question.text),
     );
   }
+
+  /// The message for the agent [page] was filed for as Sesori files it.
+  String pageFiled({required QuestionPage page}) =>
+      "Sesori filed the question page ${_text.plainText(text: page.page.title)} (id: ${page.page.id}) for you in "
+      "the user's inbox. The answer reaches you as a message once the user settles it. To wait on it, block your "
+      'item with block_work_item, waiting_on {"kind":"question_page","page_id":"${page.page.id}"}.';
+
+  /// The message for the agent [todo] was filed for as Sesori files it.
+  String todoFiled({required Todo todo}) =>
+      "Sesori filed the To-do ${_text.plainText(text: todo.title)} (id: ${todo.id}) for you in the user's inbox. "
+      "The outcome reaches you as a message once the user settles it. To wait on it, block your item with "
+      'block_work_item, waiting_on {"kind":"todo","todo_id":"${todo.id}"}.';
 
   /// The message for the agent [page] was filed for once the user answered
   /// or rejected it; null in any other state.

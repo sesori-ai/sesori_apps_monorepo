@@ -219,6 +219,12 @@ class InboxService({
     }
     Log.i("Sesori filed question page ${page.page.id}");
     await _announce(profileId: page.profileId, priority: priority, itemId: page.page.id, title: draft.title);
+    await _tellFiled(
+      id: page.page.id,
+      profileId: page.profileId,
+      forAgentId: forAgentId,
+      text: _answerNotices.pageFiled(page: page),
+    );
     return InboxPageWritten(page: page);
   }
 
@@ -445,6 +451,12 @@ class InboxService({
     );
     Log.i("Sesori filed To-do ${todo.id}");
     await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: title);
+    await _tellFiled(
+      id: todo.id,
+      profileId: todo.profileId,
+      forAgentId: forAgentId,
+      text: _answerNotices.todoFiled(todo: todo),
+    );
     return todo;
   }
 
@@ -949,7 +961,7 @@ class InboxService({
   }) async {
     if ((forAgentId, text) case (final agentId?, final text?)) {
       try {
-        if (await _messages.relayAnswer(profileId: profileId, agentId: agentId, text: text)) {
+        if (await _messages.relayToAgent(profileId: profileId, agentId: agentId, text: text)) {
           await _relays.markRelayed(id: id);
           Log.i("Sent the answer on $id to agent $agentId");
         } else {
@@ -958,6 +970,25 @@ class InboxService({
       } on Object catch (error, stackTrace) {
         Log.w("Could not send the answer on $id to agent $agentId", error, stackTrace);
       }
+    }
+  }
+
+  /// Tells the agent [forAgentId] that Sesori filed the page or To-do [id]
+  /// for it, in [text], so it can wait on it. Never throws: the filing
+  /// already happened.
+  Future<void> _tellFiled({
+    required String id,
+    required String profileId,
+    required String? forAgentId,
+    required String text,
+  }) async {
+    if (forAgentId == null) return;
+    try {
+      if (await _messages.relayToAgent(profileId: profileId, agentId: forAgentId, text: text)) {
+        Log.i("Told agent $forAgentId that $id was filed for it");
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not tell agent $forAgentId that $id was filed for it", error, stackTrace);
     }
   }
 

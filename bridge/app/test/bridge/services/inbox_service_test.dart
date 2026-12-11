@@ -1423,9 +1423,9 @@ void main() {
           "without doing it; take it as cancelled. Their note: “No pen / at home”",
         ),
       );
-      // One notice to Sesori; the two answers sent to SEO wait for its opening notice.
+      // One notice to Sesori; the two filed notes and two answers sent to SEO wait for its opening notice.
       expect(notices.outcomes.where((outcome) => outcome == SessionNoticeOutcome.sent), hasLength(1));
-      expect(await messages.unsent(agentSessionId: "seo", direction: SesoriMessageDirection.toAgent), hasLength(2));
+      expect(await messages.unsent(agentSessionId: "seo", direction: SesoriMessageDirection.toAgent), hasLength(4));
 
       // Told items are not told again.
       final later = await fileTodo(title: "Renew the domain");
@@ -1848,9 +1848,34 @@ void main() {
     Future<WorkItem> seoItem({required String itemId}) async =>
         (await work.getItem(caller: _orchestrator, agentId: seo.id, itemId: itemId)).item;
 
-    Future<List<String>> relayed() async => [
+    Future<List<String>> toSeo() async => [
       for (final message in await messages.messagesOf(agentSessionId: "seo")) message.text,
     ];
+
+    /// The answers sent to SEO, without the notes that something was filed for it.
+    Future<List<String>> relayed() async => [
+      for (final text in await toSeo())
+        if (!text.startsWith("Sesori filed ")) text,
+    ];
+
+    test("filing a page or To-do for an agent tells it the id to wait on, and an untagged one tells no one", () async {
+      final page = await filePage(
+        questions: [_question(id: "q1", isRequired: true)],
+        forAgentId: seo.id,
+      );
+      final todo = await fileTodo(title: "Set up the service account", forAgentId: seo.id);
+      await filePage(questions: [_question(id: "q1", isRequired: true)]);
+      await fileTodo(title: "Renew the domain", forAgentId: null);
+
+      expect(await toSeo(), [
+        "Sesori filed the question page “Launch” (id: $page) for you in the user's inbox. The answer reaches you as a "
+            "message once the user settles it. To wait on it, block your item with block_work_item, waiting_on "
+            '{"kind":"question_page","page_id":"$page"}.',
+        "Sesori filed the To-do “Set up the service account” (id: $todo) for you in the user's inbox. The outcome "
+            "reaches you as a message once the user settles it. To wait on it, block your item with block_work_item, "
+            'waiting_on {"kind":"todo","todo_id":"$todo"}.',
+      ]);
+    });
 
     test("a page filed for an agent sends it the full answers, and an untagged page sends nothing", () async {
       final tagged = await filePage(
