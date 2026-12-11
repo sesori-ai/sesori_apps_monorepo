@@ -83,6 +83,24 @@ class SesoriMessageService({
     await _store(agent: agent, direction: SesoriMessageDirection.toSesori, text: text);
   }
 
+  /// Sends [text], the bridge's account of the user's answer to a page or
+  /// To-do filed for the agent [agentId], to that agent as a message from
+  /// Sesori. False, with nothing sent, when the agent is no longer an active
+  /// agent of [profileId], such as one that moved or retired.
+  Future<bool> relayAnswer({required String profileId, required String agentId, required String text}) async {
+    final agent = (await _agents.membersOfProfile(
+      profileId: profileId,
+    )).where((member) => member.id == agentId && member.role == SesoriAgentRole.agent).firstOrNull;
+    if (agent == null) return false;
+    // Bridge text, so the limits on what Sesori writes do not apply, but it
+    // quotes the user and Sesori, so a notice marker in it loses its brackets
+    // and cannot break the frame.
+    final unframed = containsSessionNoticeMarker(text: text) ? text.replaceAll("[", "(").replaceAll("]", ")") : text;
+    await _messages.add(agentSessionId: agent.sessionId, direction: SesoriMessageDirection.toAgent, text: unframed);
+    unawaited(_deliver(agent: agent, direction: SesoriMessageDirection.toAgent));
+    return true;
+  }
+
   /// Delivers what waits in the outbox: the conversation of [agentId] when
   /// given, such as an agent just resumed, otherwise every conversation, as
   /// at startup. Completes once each delivery ends; never throws.

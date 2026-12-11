@@ -129,17 +129,23 @@ enum WorkTool({
           "type": "array",
           "description":
               'Each of {"kind":"work_item","agent_id":ID,"item_id":ID}, another open item (agent_id: whose list, '
-              'left out for the same list), or {"kind":"time","at":DATE_TIME}, an ISO 8601 date-time with its '
-              "UTC offset in the future, such as 2026-12-14T09:00:00+02:00. The item unblocks when all resolved.",
+              'left out for the same list); {"kind":"todo","todo_id":ID}, an open To-do; '
+              '{"kind":"question_page","page_id":ID}, a waiting question page; or {"kind":"time","at":DATE_TIME}, '
+              "an ISO 8601 date-time with its UTC offset in the future, such as 2026-12-14T09:00:00+02:00. An agent's "
+              "item may wait only on a To-do or page filed for that agent. The item unblocks when all resolved; a "
+              "rejected page or a To-do the user can't do keeps it blocked until Sesori decides. A withdrawn page or "
+              "To-do resolves nothing: relink the item to what replaced it.",
           "items": {
             "type": "object",
             "properties": {
               "kind": {
                 "type": "string",
-                "enum": ["work_item", "time"],
+                "enum": ["work_item", "todo", "question_page", "time"],
               },
               "agent_id": {"type": "string", "description": "work_item: whose list it is on."},
               "item_id": {"type": "string", "description": "work_item: the item."},
+              "todo_id": {"type": "string", "description": "todo: the To-do."},
+              "page_id": {"type": "string", "description": "question_page: the page."},
               "at": {"type": "string", "description": "time: when the wait ends."},
             },
             "required": ["kind"],

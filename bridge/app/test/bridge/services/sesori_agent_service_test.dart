@@ -13,6 +13,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
+import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -190,9 +191,19 @@ void main() {
       agents: agents,
       catalogImport: imports,
     );
+    pages = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: db),
+      clock: clock,
+    );
+    final todos = TodoRepository(
+      dao: SesoriTodoDao(database: db),
+      clock: clock,
+    );
     work = WorkListService(
       agents: agents,
       work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
+      pages: pages,
+      todos: todos,
       notices: notices,
       clock: clock,
     );
@@ -201,22 +212,21 @@ void main() {
     wakeUps = _WakeUps();
     continuations = _Continuations();
     sends = _Sends();
-    pages = QuestionPageRepository(
-      dao: SesoriQuestionPageDao(database: db),
-      clock: clock,
-    );
     inbox = InboxService(
       agents: agents,
       profiles: profiles,
       pages: pages,
-      todos: TodoRepository(
-        dao: SesoriTodoDao(database: db),
-        clock: clock,
-      ),
+      todos: todos,
       pageDrafts: buildTestPageDraftService(imagesRoot: p.join(learningRoot.path, "images")),
       validator: const PageSubmissionValidator(),
       notices: notices,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+      work: work,
+      messages: messages,
+      relays: InboxRelayRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: clock,
+      ),
     );
     addTearDown(inbox.dispose);
     dutyStates = DutyStateRepository(
@@ -1827,6 +1837,12 @@ void main() {
         validator: const PageSubmissionValidator(),
         notices: notices,
         answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+        work: work,
+        messages: messages,
+        relays: InboxRelayRepository(
+          dao: SesoriToolRecordDao(database: db),
+          clock: clock,
+        ),
       );
       addTearDown(restarted.dispose);
       await pages.answer(

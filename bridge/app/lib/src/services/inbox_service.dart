@@ -4,11 +4,13 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../repositories/inbox_relay_repository.dart";
 import "../repositories/mappers/inbox_mapper.dart";
 import "../repositories/models/inbox_settled_cursor.dart";
 import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/todo.dart";
+import "../repositories/models/work_item.dart";
 import "../repositories/question_page_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
@@ -16,7 +18,9 @@ import "../repositories/todo_repository.dart";
 import "inbox_answer_notice_builder.dart";
 import "page_draft_service.dart";
 import "page_submission_validator.dart";
+import "sesori_message_service.dart";
 import "session_notice_service.dart";
+import "work_list_service.dart";
 
 /// Why [InboxService] refused a call.
 enum InboxRefusal() {
@@ -139,6 +143,9 @@ class InboxService({
   required final PageSubmissionValidator _validator,
   required final SessionNoticeService _notices,
   required final InboxAnswerNoticeBuilder _answerNotices,
+  required final WorkListService _work,
+  required final SesoriMessageService _messages,
+  required final InboxRelayRepository _relays,
 }) {
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
   static const int maxTodoDetailsLength = 16000;
@@ -386,8 +393,9 @@ class InboxService({
   }
 
   /// Withdraws the calling orchestrator's page [pageId] for [reason], before
-  /// the user answers it. Refused once the page settled.
-  Future<QuestionPage> withdrawPage({
+  /// the user answers it, with the work items still waiting on it, since a
+  /// withdrawal ends no wait. Refused once the page settled.
+  Future<({QuestionPage page, List<WorkWaiter> waiters})> withdrawPage({
     required SesoriToolCaller caller,
     required String pageId,
     required String reason,
@@ -399,7 +407,13 @@ class InboxService({
         (throw const InboxRefusedException(reason: InboxRefusal.pageSettled));
     Log.i("Sesori withdrew question page $pageId");
     await _emitCounts(profileId: withdrawn.profileId);
-    return withdrawn;
+    return (
+      page: withdrawn,
+      waiters: await _work.waitersOf(
+        profileId: withdrawn.profileId,
+        target: WorkLinkTarget.questionPage(pageId: pageId),
+      ),
+    );
   }
 
   /// Files a To-do from the calling orchestrator.
@@ -481,8 +495,9 @@ class InboxService({
   }
 
   /// Withdraws the calling orchestrator's open To-do [todoId] for [reason],
-  /// before the user settles it. Refused once the To-do settled.
-  Future<Todo> withdrawTodo({
+  /// before the user settles it, with the work items still waiting on it,
+  /// since a withdrawal ends no wait. Refused once the To-do settled.
+  Future<({Todo todo, List<WorkWaiter> waiters})> withdrawTodo({
     required SesoriToolCaller caller,
     required String todoId,
     required String reason,
@@ -494,7 +509,13 @@ class InboxService({
         (throw const InboxRefusedException(reason: InboxRefusal.todoSettled));
     Log.i("Sesori withdrew To-do $todoId");
     await _emitCounts(profileId: withdrawn.profileId);
-    return withdrawn;
+    return (
+      todo: withdrawn,
+      waiters: await _work.waitersOf(
+        profileId: withdrawn.profileId,
+        target: WorkLinkTarget.todo(todoId: todoId),
+      ),
+    );
   }
 
   /// `GET /inbox`: [profileId]'s waiting items, then its [settledLimit] most
@@ -611,6 +632,7 @@ class InboxService({
     }
     Log.i("Question page $pageId was answered");
     await _emitCounts(profileId: answered.profileId);
+    await _pageResolved(page: answered);
     _settled(page: answered);
     return const PageSubmitAccepted();
   }
@@ -630,6 +652,7 @@ class InboxService({
     if (rejected == null) return const PageSubmitAlreadySettled();
     Log.i("Question page $pageId was rejected");
     await _emitCounts(profileId: rejected.profileId);
+    await _pageResolved(page: rejected);
     _settled(page: rejected);
     return const PageSubmitAccepted();
   }
@@ -656,6 +679,13 @@ class InboxService({
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
     await _emitCounts(profileId: settled.profileId);
+    await _relay(
+      id: todoId,
+      profileId: settled.profileId,
+      forAgentId: settled.forAgentId,
+      text: _answerNotices.todoRelay(todo: settled),
+    );
+    await _resolveTodoLinks(todo: settled);
     unawaited(deliverAnswers(profileId: settled.profileId));
     return const TodoSettleAccepted();
   }
@@ -735,7 +765,6 @@ class InboxService({
         build: () async {
           // Read on Sesori's lane: another delivery may have told some of
           // these meanwhile, and more may have been answered.
-          final members = await _agents.membersOfProfile(profileId: profileId);
           final List<QuestionPage> unnotified;
           (unnotified, todos) = await (
             _pages.unnotified(profileId: profileId),
@@ -750,7 +779,12 @@ class InboxService({
           return _answerNotices.answered(
             pages: pages,
             todos: todos,
-            agentNames: {for (final member in members) member.id: member.name},
+            agentNames: {
+              for (final member in await _agents.membersOfProfile(profileId: profileId)) member.id: member.name,
+            },
+            relayed: await _relays.relayed(
+              ids: [for (final page in pages) page.page.id, for (final todo in todos) todo.id],
+            ),
           );
         },
         onSent: () async {
@@ -765,10 +799,21 @@ class InboxService({
   }
 
   /// Delivers the answers that waited across a restart, in every profile,
-  /// and decides again each action page no one claimed. Completes once each
-  /// delivery ends; never throws.
+  /// decides again each action page no one claimed, and ends the waits on
+  /// pages and To-dos the user settled before a restart cut the settle short.
+  /// Completes once each delivery ends; never throws.
   Future<void> resumePending() async {
     try {
+      for (final target in await _work.waitedOn()) {
+        switch (target) {
+          case WorkLinkTargetQuestionPage(:final pageId):
+            if (await _pages.find(id: pageId) case final page?) await _resolvePageLinks(page: page);
+          case WorkLinkTargetTodo(:final todoId):
+            if (await _todos.find(id: todoId) case final todo?) await _resolveTodoLinks(todo: todo);
+          case WorkLinkTargetPullRequest() || WorkLinkTargetWorkItem():
+            break;
+        }
+      }
       final (pageProfiles, todoProfiles, questionProfiles) = await (
         _pages.profileIdsWithUnnotified(),
         _todos.profileIdsWithUnnotified(),
@@ -792,6 +837,79 @@ class InboxService({
     await _countChanges.close();
     await _urgentItems.close();
     await _actionDecisions.close();
+  }
+
+  /// Sends [page]'s answer to the agent it was filed for, then ends the
+  /// waits on it. The bridge runs an action page's action and tells whom it
+  /// concerns, so an action page relays nothing.
+  Future<void> _pageResolved({required QuestionPage page}) async {
+    if (page.action == null) {
+      await _relay(
+        id: page.page.id,
+        profileId: page.profileId,
+        forAgentId: page.forAgentId,
+        text: _answerNotices.pageRelay(page: page),
+      );
+    }
+    await _resolvePageLinks(page: page);
+  }
+
+  /// Ends the work-item waits on [page] once the user answered or rejected
+  /// it. A withdrawal ends no wait. Repeats change nothing. Only the outcome
+  /// goes on the waits: a waiter may have moved to another profile, so the
+  /// user's note reaches the agent only through the profile-checked relay.
+  Future<void> _resolvePageLinks({required QuestionPage page}) async {
+    final outcome = switch (page.state) {
+      QuestionPageAnswered() => WorkLinkOutcome.answered,
+      QuestionPageRejected() => WorkLinkOutcome.rejected,
+      QuestionPagePending() || QuestionPageWithdrawn() => null,
+    };
+    if (outcome == null) return;
+    await _work.resolveLinks(
+      target: WorkLinkTarget.questionPage(pageId: page.page.id),
+      outcome: outcome,
+      detail: null,
+    );
+  }
+
+  /// Ends the work-item waits on [todo] once the user did it or could not,
+  /// with the outcome only, as for a page. A withdrawal or a refine request
+  /// ends no wait. Repeats change nothing.
+  Future<void> _resolveTodoLinks({required Todo todo}) async {
+    final outcome = switch (todo.state) {
+      TodoDone() => WorkLinkOutcome.done,
+      TodoCantDo() => WorkLinkOutcome.cantDo,
+      TodoOpen() || TodoWithdrawn() => null,
+    };
+    if (outcome == null) return;
+    await _work.resolveLinks(
+      target: WorkLinkTarget.todo(todoId: todo.id),
+      outcome: outcome,
+      detail: null,
+    );
+  }
+
+  /// Sends [text], the user's answer on the page or To-do [id], to the agent
+  /// [forAgentId] it was filed for, and stores that it did, so Sesori's
+  /// notice says so. Never throws: the settle already happened.
+  Future<void> _relay({
+    required String id,
+    required String profileId,
+    required String? forAgentId,
+    required String? text,
+  }) async {
+    if ((forAgentId, text) case (final agentId?, final text?)) {
+      try {
+        if (await _messages.relayAnswer(profileId: profileId, agentId: agentId, text: text)) {
+          await _relays.markRelayed(id: id);
+          Log.i("Sent the answer on $id to agent $agentId");
+        } else {
+          Log.i("Agent $agentId left; Sesori relays $id");
+        }
+      } on Object catch (error, stackTrace) {
+        Log.w("Could not send the answer on $id to agent $agentId", error, stackTrace);
+      }
+    }
   }
 
   /// Tells Sesori how [page] settled, or for an action page hands the

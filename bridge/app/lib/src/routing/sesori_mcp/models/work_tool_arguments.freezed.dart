@@ -493,6 +493,14 @@ WorkLinkArgument _$WorkLinkArgumentFromJson(
           return WorkItemLinkArgument.fromJson(
             json
           );
+                case 'todo':
+          return TodoLinkArgument.fromJson(
+            json
+          );
+                case 'question_page':
+          return QuestionPageLinkArgument.fromJson(
+            json
+          );
                 case 'time':
           return TimeLinkArgument.fromJson(
             json
@@ -552,6 +560,64 @@ final String $type;
 @override
 String toString() {
     return 'WorkLinkArgument.workItem(agentId: $agentId, itemId: $itemId)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class TodoLinkArgument implements WorkLinkArgument {
+  const TodoLinkArgument({@JsonKey(name: "todo_id") required this.todoId,  String? $type}): $type = $type ?? 'todo';
+  factory TodoLinkArgument.fromJson(Map<String, dynamic> json) => _$TodoLinkArgumentFromJson(json);
+
+@JsonKey(name: "todo_id") final  String todoId;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'WorkLinkArgument.todo(todoId: $todoId)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class QuestionPageLinkArgument implements WorkLinkArgument {
+  const QuestionPageLinkArgument({@JsonKey(name: "page_id") required this.pageId,  String? $type}): $type = $type ?? 'question_page';
+  factory QuestionPageLinkArgument.fromJson(Map<String, dynamic> json) => _$QuestionPageLinkArgumentFromJson(json);
+
+@JsonKey(name: "page_id") final  String pageId;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'WorkLinkArgument.questionPage(pageId: $pageId)';
 }
 
 

@@ -138,6 +138,11 @@ sealed class WorkLinkArgument with _$WorkLinkArgument {
     @JsonKey(name: "item_id") required String itemId,
   }) = WorkItemLinkArgument;
 
+  const factory todo({@JsonKey(name: "todo_id") required String todoId}) = TodoLinkArgument;
+
+  @FreezedUnionValue("question_page")
+  const factory questionPage({@JsonKey(name: "page_id") required String pageId}) = QuestionPageLinkArgument;
+
   /// An ISO 8601 date-time.
   const factory time({required String at}) = TimeLinkArgument;
 

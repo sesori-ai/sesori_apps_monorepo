@@ -185,6 +185,16 @@ WorkItemLinkArgument _$WorkItemLinkArgumentFromJson(Map json) => WorkItemLinkArg
   $type: json['kind'] as String?,
 );
 
+TodoLinkArgument _$TodoLinkArgumentFromJson(Map json) => TodoLinkArgument(
+  todoId: json['todo_id'] as String,
+  $type: json['kind'] as String?,
+);
+
+QuestionPageLinkArgument _$QuestionPageLinkArgumentFromJson(Map json) => QuestionPageLinkArgument(
+  pageId: json['page_id'] as String,
+  $type: json['kind'] as String?,
+);
+
 TimeLinkArgument _$TimeLinkArgumentFromJson(Map json) =>
     TimeLinkArgument(at: json['at'] as String, $type: json['kind'] as String?);
 

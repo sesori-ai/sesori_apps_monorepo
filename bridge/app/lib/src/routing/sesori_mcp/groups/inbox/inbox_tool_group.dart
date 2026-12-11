@@ -7,6 +7,7 @@ import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/todo.dart";
 import "../../../../services/inbox_service.dart";
 import "../../../../services/page_answer_text_builder.dart";
+import "../../../../services/work_list_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../pages/page_draft_arguments_mapper.dart";
 import "inbox_tool.dart";
@@ -115,13 +116,15 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
         );
       case InboxTool.dismissQuestionPage:
         final args = _arguments.parse(json: arguments, fromJson: DismissQuestionPageArguments.fromJson);
-        final page = await _inbox.withdrawPage(
+        final (:page, :waiters) = await _inbox.withdrawPage(
           caller: caller,
           pageId: args.pageId,
           reason: requiredToolText(value: args.reason, field: "reason"),
         );
         return SesoriToolSuccess(
-          text: "Withdrew question page ${page.page.id} (“${page.page.title}”). The user sees it as withdrawn.",
+          text:
+              "Withdrew question page ${page.page.id} (“${page.page.title}”). The user sees it as withdrawn."
+              "${_waiters(waiters: waiters)}",
         );
       case InboxTool.fileTodo:
         final args = _arguments.parse(json: arguments, fromJson: FileTodoArguments.fromJson);
@@ -166,15 +169,33 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
         );
       case InboxTool.withdrawTodo:
         final args = _arguments.parse(json: arguments, fromJson: WithdrawTodoArguments.fromJson);
-        final todo = await _inbox.withdrawTodo(
+        final (:todo, :waiters) = await _inbox.withdrawTodo(
           caller: caller,
           todoId: args.todoId,
           reason: requiredToolText(value: args.reason, field: "reason"),
         );
         return SesoriToolSuccess(
-          text: "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn.",
+          text:
+              "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn."
+              "${_waiters(waiters: waiters)}",
         );
     }
+  }
+
+  static const String _relink =
+      "Tell each agent what replaced it with message_agent, and relink each item with block_work_item, or lift its "
+      "block with unblock_work_item.";
+
+  /// The work items that still wait on a withdrawn page or To-do, since a
+  /// withdrawal ends no wait; empty when none does.
+  static String _waiters({required List<WorkWaiter> waiters}) {
+    if (waiters.isEmpty) return "";
+    return [
+      " These work items still wait on it:",
+      for (final (:owner, :item) in waiters)
+        "- “${item.name}” (item id: ${item.id}) of ${owner.name} (agent id: ${owner.id})",
+      _relink,
+    ].join("\n");
   }
 
   static SesoriInboxPriority _priority({required SesoriInboxPriority value}) {

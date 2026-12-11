@@ -262,21 +262,23 @@ Bridge only, not on the wire: the mapper sends a blocked item as open until step
   - `unblockItem`.
   - `completeItem` moves the item to `completed`, which drops the block.
   - New constructor dependencies: `QuestionPageRepository` and `TodoRepository`.
-  - Resolution runs through one method, `resolveLinks({required String profileId, required WorkLinkTarget target,
-    required WorkLinkOutcome outcome})`:
-    1. scans the lists of the profile's members (`SesoriAgentRepository.membersOfProfile`; a profile has few) for
-       unresolved links that match;
+  - Resolution runs through one method, `resolveLinks({required WorkLinkTarget target,
+    required WorkLinkOutcome outcome, required String? detail})`:
+    1. scans every blocked item (`WorkListRepository.blockedItems`), across profiles, so a wait survives its owner's
+       move, for unresolved links that match;
     2. marks them resolved;
     3. stores a `WorkChange` for the owner when the block clears ("unblocked “X”: <each outcome>") or when the outcome
        is `rejected` / `cantDo` ("“X” stays blocked: <outcome>; Sesori decides");
     4. delivers.
 
     It runs in its own `_work.transaction` with `addChange` and `_deliver`, not through `_edit`, which tells only
-    agents that Sesori edited. It is idempotent, so a repeated event changes nothing.
-  - `waitersOf({required String profileId, required WorkLinkTarget target})` returns the items with an unresolved link
+    agents that Sesori edited; `completeItem` and `deleteItem` run it inside their own transaction. It is idempotent, so a repeated event changes nothing.
+  - `waitersOf({required String profileId, required WorkLinkTarget target})` returns the profile members' items with an unresolved link
     to the target. The withdraw results (rule 3) use it.
   - Callers of `resolveLinks`:
-    - `completeItem` and `deleteItem`, after their own transaction, for `workItem` links;
+    - `completeItem` and `deleteItem`, in their own transaction, for `workItem` links;
+  - A merge (`WorkListService.carryOver`) copies items under new ids and, in the same transaction, points every
+    `workItem` link on a carried item at its copy.
     - `InboxService` after `submitPage`, `rejectPage` and `settleTodo`; never after `withdrawPage`, `withdrawTodo` or
       `askTodo` (rule 3);
     - a new `resolveDueTimes()` for `time` links, called from the `CheckInTimerListener` pass.

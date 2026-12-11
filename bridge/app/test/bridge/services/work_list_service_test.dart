@@ -1,11 +1,15 @@
 import "dart:convert";
 
 import "package:clock/clock.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agent_work_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/work/work_tool_group.dart";
@@ -26,6 +30,8 @@ void main() {
   late SesoriToolRecordDao dao;
   late _FlakyWorkList repository;
   late ScriptedSessionNotices notices;
+  late QuestionPageRepository pages;
+  late TodoRepository todos;
   late WorkListService service;
   late WorkToolGroup tools;
   late SesoriAgent orchestrator;
@@ -123,7 +129,22 @@ void main() {
     dao = SesoriToolRecordDao(database: db);
     repository = _FlakyWorkList(dao: dao);
     notices = ScriptedSessionNotices();
-    service = WorkListService(agents: agents, work: repository, notices: notices, clock: ticking);
+    pages = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: db),
+      clock: ticking,
+    );
+    todos = TodoRepository(
+      dao: SesoriTodoDao(database: db),
+      clock: ticking,
+    );
+    service = WorkListService(
+      agents: agents,
+      work: repository,
+      pages: pages,
+      todos: todos,
+      notices: notices,
+      clock: ticking,
+    );
     tools = WorkToolGroup(work: service);
 
     for (final (name, sessionId, agentName, agentSessionId) in [
@@ -606,7 +627,7 @@ void main() {
             ],
           },
         ),
-        "waiting_on.kind must be one of work_item, time.",
+        "waiting_on.kind must be one of work_item, todo, question_page, time.",
       );
       expect(
         await refused(

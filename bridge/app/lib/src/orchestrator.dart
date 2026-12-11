@@ -96,6 +96,7 @@ import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/health_repository.dart";
+import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
 import "repositories/mappers/plugin_message_mapper.dart";
@@ -997,10 +998,20 @@ class Orchestrator({
       notices: sessionNoticeService,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     );
+    final questionPageRepository = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: _database),
+      clock: clock,
+    );
+    final todoRepository = TodoRepository(
+      dao: SesoriTodoDao(database: _database),
+      clock: clock,
+    );
     final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final workListService = WorkListService(
       agents: _sesoriAgents,
       work: workListRepository,
+      pages: questionPageRepository,
+      todos: todoRepository,
       notices: sessionNoticeService,
       clock: clock,
     );
@@ -1087,14 +1098,6 @@ class Orchestrator({
       calculator: scheduledTaskOccurrenceCalculator,
       clock: clock,
     );
-    final questionPageRepository = QuestionPageRepository(
-      dao: SesoriQuestionPageDao(database: _database),
-      clock: clock,
-    );
-    final todoRepository = TodoRepository(
-      dao: SesoriTodoDao(database: _database),
-      clock: clock,
-    );
     final learningRepository = LearningRepository(
       files: const FilesystemApi(),
       directoryOf: sesoriProfileLearningDirectory,
@@ -1179,6 +1182,9 @@ class Orchestrator({
       validator: const PageSubmissionValidator(),
       notices: sessionNoticeService,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+      work: workListService,
+      messages: sesoriMessageService,
+      relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
     );
     final inboxPushListener = InboxPushListener(
       source: inboxService.urgentItems.map(

@@ -1,3 +1,5 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
+
 import "../repositories/models/work_item.dart";
 
 /// Words for the links a blocked work item waits on, the same in tool
@@ -7,8 +9,8 @@ class const WorkLinkTextBuilder() {
   String label({required WorkLink link}) => switch (link) {
     WorkLinkPullRequest(:final repo, :final number) => "PR $repo#$number",
     WorkLinkWorkItem(:final itemName, :final itemId) => "work item “$itemName” ($itemId)",
-    WorkLinkTodo(:final title) => "To-do “$title”",
-    WorkLinkQuestionPage(:final title) => "question page “$title”",
+    WorkLinkTodo(:final title) => "To-do “${_unframed(text: title)}”",
+    WorkLinkQuestionPage(:final title) => "question page “${_unframed(text: title)}”",
     WorkLinkTime(:final at) => "the time ${at.toIso8601String()}",
   };
 
@@ -23,6 +25,12 @@ class const WorkLinkTextBuilder() {
 
   /// [links]' statuses in one line.
   String statuses({required Iterable<WorkLink> links}) => [for (final link in links) status(link: link)].join("; ");
+
+  /// [text] with its brackets turned to parentheses when it holds a notice
+  /// marker, as in relayed answers: Sesori's titles land in work-list
+  /// notices.
+  static String _unframed({required String text}) =>
+      containsSessionNoticeMarker(text: text) ? text.replaceAll("[", "(").replaceAll("]", ")") : text;
 
   String _outcome({required WorkLinkOutcome outcome}) => switch (outcome) {
     WorkLinkOutcome.approved => "approved",

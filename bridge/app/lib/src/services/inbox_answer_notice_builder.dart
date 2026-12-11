@@ -7,20 +7,26 @@ import "page_answer_text_builder.dart";
 
 /// What a profile's orchestrator is told once the user answered or rejected
 /// question pages or settled To-dos, one notice for everything it has not
-/// heard yet, and once the user sent a To-do back to refine.
+/// heard yet, and once the user sent a To-do back to refine. Also the message
+/// the agent a page or To-do was filed for gets with the user's answer.
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
       "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
-      "for that agent: pass on what it needs with message_agent, because text you only write in your reply reaches "
-      "no agent.";
+      "for that agent. When the tag says “already sent to it”, the bridge sent it the user's answer: never relay "
+      "that again, only add context the agent lacks. When it says “not sent to it”, forward the answer yourself. "
+      "Handle effects on other agents and any To-dos the answer creates too. Use message_agent for all of it, "
+      "because text you only write in your reply reaches no agent.";
 
   /// [pages] the user answered or rejected and [todos] the user settled, each oldest
-  /// first. [agentNames] maps the ids of the profile's agents to their names,
-  /// for the `for` tags; a tag whose agent is gone is left out.
+  /// first. [agentNames] maps the ids of the profile's members to their
+  /// names, for the `for` tags; an item whose agent left has none and is
+  /// Sesori's alone. [relayed] holds the ids of the items whose answer the
+  /// bridge stored for their agent; Sesori forwards the others.
   SessionNotice answered({
     required List<QuestionPage> pages,
     required List<Todo> todos,
     required Map<String, String> agentNames,
+    required Set<String> relayed,
   }) {
     final answeredPages = [
       for (final page in pages)
@@ -39,13 +45,14 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         if (todo.state case TodoCantDo(:final note)) (todo: todo, note: note),
     ];
 
-    /// `Kind “Title” (id: …), for “Agent” (agent id: …)`.
+    /// `Kind “Title” (id: …), for “Agent” (agent id: …), already sent to it`.
     String item({required String kind, required String title, required String id, required String? agentId}) {
-      final name = switch (agentId) {
-        final agentId? => agentNames[agentId],
-        null => null,
+      final tag = switch (agentNames[agentId]) {
+        final name? =>
+          ", for ${_text.plainText(text: name)} (agent id: $agentId), "
+              "${relayed.contains(id) ? "already sent to it" : "not sent to it"}",
+        null => "",
       };
-      final tag = name == null ? "" : ", for ${_text.plainText(text: name)} (agent id: $agentId)";
       return "$kind ${_text.plainText(text: title)} (id: $id)$tag";
     }
 
@@ -141,6 +148,54 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       detail: SesoriNotice.todoQuestion(todoId: todo.id, todoTitle: todo.title, question: question.text),
     );
   }
+
+  /// The message for the agent [page] was filed for once the user answered
+  /// or rejected it; null in any other state.
+  String? pageRelay({required QuestionPage page}) {
+    final item = "the question page ${_text.plainText(text: page.page.title)} (id: ${page.page.id})";
+    final lines = switch (page.state) {
+      QuestionPageAnswered(:final answers) => [
+        "The user answered $item that Sesori filed for you.",
+        PageAnswerTextBuilder.answerFormat,
+        ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note),
+      ],
+      QuestionPageRejected(:final note) => [
+        "The user rejected the whole of $item that Sesori filed for you: act on none of its questions.",
+        if (note != null) "Their note: ${_text.userText(text: note)}",
+      ],
+      QuestionPagePending() || QuestionPageWithdrawn() => null,
+    };
+    return lines == null ? null : [...lines, _relayGuidance(filedAt: page.createdAt)].join("\n");
+  }
+
+  /// The message for the agent [todo] was filed for once the user did it or
+  /// rejected it; null in any other state. It repeats what the To-do asked,
+  /// so the agent need not ask Sesori.
+  String? todoRelay({required Todo todo}) {
+    final item = "the To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})";
+    final (outcome, note) = switch (todo.state) {
+      TodoDone(:final note) => ("The user did $item that Sesori filed for you.", note),
+      TodoCantDo(:final note) => ("The user rejected $item that Sesori filed for you: they can't do it.", note),
+      TodoOpen() || TodoWithdrawn() => (null, null),
+    };
+    if (outcome == null) return null;
+    return [
+      outcome,
+      if (todo.details.trim().isNotEmpty) "What it asked:\n${todo.details.trim()}",
+      if (note case final note? when note.trim().isNotEmpty) "Their note: ${_text.userText(text: note)}",
+      _relayGuidance(filedAt: todo.createdAt),
+    ].join("\n");
+  }
+
+  /// How an agent acts on an answer relayed to it.
+  static String _relayGuidance({required DateTime filedAt}) =>
+      "Sesori has this answer too. Act only on your own questions: a note or answer that reaches beyond your work, "
+      "such as telling another agent, is Sesori's. Act only on what was answered; if a question you need was left "
+      "unanswered, block your item on Sesori with block_work_item. After a rejection or a can't do, act on none of "
+      "it and leave your item blocked for Sesori, unless the note clearly says to go ahead another way; then lift "
+      "it with unblock_work_item. It was filed at ${filedAt.toUtc().toIso8601String()}: re-check the current state "
+      "before acting, and if the answer no longer fits, tell Sesori with message_sesori instead of acting. A later "
+      "message from Sesori wins over your reading of this.";
 
   /// `a`, `a and b`, or `a, b and c`.
   static String _listing({required List<String> items}) => switch (items) {

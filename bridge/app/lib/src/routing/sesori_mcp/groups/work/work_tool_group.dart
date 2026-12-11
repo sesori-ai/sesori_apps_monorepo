@@ -16,6 +16,8 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     kindFields: {
       "waiting_on": {
         "work_item": ["item_id"],
+        "todo": ["todo_id"],
+        "question_page": ["page_id"],
         "time": ["at"],
       },
     },
@@ -207,6 +209,12 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
       agentId: optionalToolText(value: agentId),
       itemId: requiredToolText(value: itemId, field: "waiting_on.item_id"),
     ),
+    TodoLinkArgument(:final todoId) => WorkLinkRequestTodo(
+      todoId: requiredToolText(value: todoId, field: "waiting_on.todo_id"),
+    ),
+    QuestionPageLinkArgument(:final pageId) => WorkLinkRequestQuestionPage(
+      pageId: requiredToolText(value: pageId, field: "waiting_on.page_id"),
+    ),
     TimeLinkArgument(:final at) => WorkLinkRequestTime(
       at:
           DateTime.tryParse(at) ??
@@ -299,6 +307,26 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
       WorkListRefusal.linkedItemCompleted =>
         "waiting_on names a work item that is already completed, so there is nothing to wait for; go ahead.",
       WorkListRefusal.timeNotInFuture => "waiting_on names a time that already passed.",
+      WorkListRefusal.unknownLinkedTodo => "waiting_on names a To-do your profile does not have.",
+      WorkListRefusal.unknownLinkedPage => "waiting_on names a question page your profile does not have.",
+      WorkListRefusal.linkNotForAgent =>
+        "An agent's item can wait only on a To-do or question page filed for that agent (for_agent). Sesori relays "
+            "the answers to anything else, so block the item on Sesori instead: leave waiting_on out.",
+      WorkListRefusal.linkedTodoDone =>
+        "waiting_on names a To-do the user already did, so there is nothing to wait for; go ahead.",
+      WorkListRefusal.linkedTodoCantDo =>
+        "waiting_on names a To-do the user already rejected as can't do; it will not be done, so decide what "
+            "happens instead.",
+      WorkListRefusal.linkedTodoWithdrawn =>
+        "waiting_on names a withdrawn To-do; link the To-do that replaced it, if any.",
+      WorkListRefusal.linkedPageAnswered =>
+        "waiting_on names a question page the user already answered, so there is nothing to wait for; act on "
+            "its answers.",
+      WorkListRefusal.linkedPageRejected =>
+        "waiting_on names a question page the user already rejected; act on none of its questions and decide "
+            "what happens instead.",
+      WorkListRefusal.linkedPageWithdrawn =>
+        "waiting_on names a withdrawn question page; link the page that replaced it, if any.",
     };
   }
 }
