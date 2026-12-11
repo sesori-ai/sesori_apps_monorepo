@@ -1129,9 +1129,11 @@ void main() {
       results.last.text,
       "That session is already Sesori's: an orchestrator's or an agent's, of this profile or another.",
     );
+    // Sesori and Docs can share a creation millisecond, which leaves their
+    // order to their random ids.
     expect(
       (await agents.membersOfProfile(profileId: profileA)).map((member) => member.name),
-      ["Sesori", "Docs"],
+      unorderedEquals(["Sesori", "Docs"]),
     );
     // The opening notice finishes before the database closes.
     await pumpEventQueue();
