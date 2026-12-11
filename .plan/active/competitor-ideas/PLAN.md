@@ -264,7 +264,8 @@ standard architecture review. All six findings are applied above:
   - An auth route that lists the account's app clients (platform, name, added, last active, and "this device"),
     with a device name sent at push registration.
   - A section on the Computers page.
-  - A "sign out of all other devices" action through `tokenVersion`.
+  - A "sign out of all other devices" action through `tokenVersion`. Bumping it also voids this device's refresh
+    token, so the same call must hand the current client fresh tokens; otherwise label it "sign out everywhere".
   - Why: users can see where their account is signed in. Signing out one device would need per-device refresh
     sessions, so it's not in phase 2.
 - **Phase 3: change an agent's or Sesori's harness through a compressed handoff,** as the sesori-pivot plan describes
