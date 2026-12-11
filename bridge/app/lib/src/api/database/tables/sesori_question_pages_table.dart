@@ -61,6 +61,11 @@ class SesoriQuestionPagesTable() extends Table {
   /// revision the user saw and settles only while it is still current.
   IntColumn get revision => integer().withDefault(const Constant(0))();
 
+  /// What the bridge does once the user decides the page, as JSON, for a
+  /// page the bridge filed itself rather than Sesori; null for Sesori's
+  /// pages. Sesori cannot change or withdraw a page that has one.
+  TextColumn get actionJson => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 

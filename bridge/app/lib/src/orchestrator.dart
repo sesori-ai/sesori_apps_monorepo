@@ -1142,11 +1142,15 @@ class Orchestrator({
       commands: scheduledCommandService,
       clock: clock,
     );
+    final dutyStateRepository = DutyStateRepository(
+      files: const FilesystemApi(),
+      directoryOf: sesoriDutyStateDirectory,
+    );
     final dutyScriptService = DutyScriptService(
       duties: dutyService,
       agents: _sesoriAgents,
       sessions: sessionRepository,
-      states: DutyStateRepository(files: const FilesystemApi(), directoryOf: sesoriDutyStateDirectory),
+      states: dutyStateRepository,
       commands: scheduledCommandService,
       notices: sessionNoticeService,
       autoApproval: permissionAutoApprovalService,
@@ -1195,6 +1199,9 @@ class Orchestrator({
       sessionMutations: sessionMutationDispatcher,
       autoApproval: permissionAutoApprovalService,
       duties: dutyRepository,
+      dutyStates: dutyStateRepository,
+      profiles: _sesoriProfiles,
+      inbox: inboxService,
       continuations: sessionContinuationService,
       wakeUps: sessionWakeUpService,
       abort: sessionAbortService,
@@ -1723,6 +1730,11 @@ class OrchestratorSession._({
         .addTo(_subscriptions);
     Rx.merge([_scheduledTaskService.changes, _scheduledTaskRunService.changes])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.scheduledTasksChanged()))
+        .addTo(_subscriptions);
+    // A decided bridge page runs its action; resumePending emits the ones a
+    // restart left undecided, after this subscribes.
+    _inboxService.actionDecisions
+        .listen((decision) => unawaited(_sesoriAgentService.decideMove(decision: decision)))
         .addTo(_subscriptions);
     _inboxService.countChanges
         .listen(

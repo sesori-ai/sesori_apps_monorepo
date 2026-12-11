@@ -145,11 +145,85 @@ summary in a normal turn (up to 15 minutes), its transcript is saved, and the ta
   - the tools_list golden.
 - Analyze and test `bridge/app` and `bridge/sesori_plugin_interface`.
 
+## Step 3: Sesori can move an agent to another profile, after the user approves
+
+### Current behavior
+
+An agent belongs to one profile for good: `sesori_agents.profileId` never changes. Sesori cannot see other profiles
+either, because no tool lists them. Approval exists only as permission cards, which Sesori's always-approve mode
+auto-allows and which live only in memory, or as question pages, whose answers the bridge relays to Sesori without
+acting on them.
+
+### Behavior
+
+- New Sesori-only tool `list_profiles`: every profile on this computer with its id, name and whether it is archived.
+- New Sesori-only tool `move_agent` (`agent_id`, `to_profile_id`), for an agent of the caller's profile.
+  - Refused at once:
+    - an unknown or retired agent;
+    - an unknown or archived profile;
+    - the caller's own profile;
+    - a name the target profile already uses.
+  - Otherwise nothing moves yet. The bridge files a page it owns in the source profile's inbox, tagged for the agent,
+    with one question: "Move <agent> from <profile> to <profile>?", and the options Approve and Reject. The pending
+    move (agent id, target profile id) is stored on the page row, so it survives restarts. The tool replies with the
+    page id.
+  - Sesori cannot update, extend or dismiss that page.
+- On Approve the bridge re-checks everything, then moves the agent in one transaction plus the skills under the
+  learning lock:
+  - the roster row and the duties the agent owns get the target profile; the duties' state folders and the agent's
+    instructions file move to the target profile's folder;
+  - skills only this agent loads move with it, with a fresh id when the id is taken in the target;
+  - the agent leaves the audience of every other skill (shared, everyone or Sesori-only skills stay behind and are
+    not copied);
+  - work list, wake-ups, PR watches and messages follow the agent's session and need nothing.
+  - The source Sesori is told the outcome (moved, or why not). The target Sesori and the agent get a notice, so the
+    agent re-reads its brief.
+- On Reject nothing moves and the source Sesori is told.
+- A paused agent can move; a running turn is not stopped. Pages and To-dos already tagged for the agent stay in the
+  source inbox.
+- The move itself takes no approval, so a later profile merge can run it once per agent.
+
+### Changes
+
+- A nullable pending-action column on `sesori_question_pages` (migration, DAO, model), set only by the bridge.
+- `InboxService`: file an action page; refuse Sesori's edits and dismissal of it; on submit or reject of an action
+  page, run or drop the action and tell Sesori.
+- `SesoriAgentService.moveAgent` (request and apply), roster and duty DAO updates, `LearningRepository` moves for the
+  instructions file, duty state folders and skills.
+- `list_profiles` and `move_agent` in `AgentTool`, group texts, `sesoriToolNames`, the tools_list golden, the Sesori
+  playbook line and the regression docs.
+- No wire change and no app change: the agent drops off the source roster on its next reload.
+
+### Complexity budget
+
+- One new persisted column; the action is a typed model with one kind.
+- Deliberately not added:
+  - copying shared skills;
+  - moving pages and To-dos tagged for the agent;
+  - a "moved to" marker in the source roster;
+  - renaming on a name clash (refused instead);
+  - stopping a running turn.
+- Accepted risks (rare):
+  - a file move that fails after the database moved is logged and named in the notice, and the database stays moved;
+  - a message the agent sent before the move reaches the target's Sesori.
+
+### Verification
+
+- Bridge unit tests:
+  - `list_profiles` output;
+  - `move_agent` refusals;
+  - the filed page and its stored action;
+  - Sesori's edits and dismissal of it refused;
+  - Approve moves the roster row, duties, files and skills (an id clash included);
+  - Approve that fails a re-check moves nothing;
+  - Reject moves nothing;
+  - the notices;
+  - the migration;
+  - the tools_list golden.
+- Analyze and test `bridge/app` and `bridge/sesori_plugin_interface`.
+
 ## Later work (rough; each gets detail when it starts)
 
-- **move_agent (to another profile).** Why: the user asked that an agent, with its duties and work, can move between
-  profiles. What: re-home the roster row, its duties and its skills, only after the user approves on a question page.
-  Must not assume a profile merge never happens.
 - **Each computer's waiting count in the computer menu (#2924).** Why: audit item 18 adapts the Computers entry. What:
   the menu shows how many pages and To-dos wait on each computer, from data the bridges already serve.
 

@@ -64,7 +64,20 @@ class AgentToolGroup({
       );
     } on OutsideSessionRefusedException catch (error) {
       return SesoriToolFailure(text: _outsideSessionRefusal(reason: error.reason));
+    } on SesoriAgentMoveRefusedException catch (error) {
+      return SesoriToolFailure(text: _moveRefusal(reason: error.reason));
     }
+  }
+
+  String _moveRefusal({required SesoriAgentMoveRefusal reason}) {
+    return switch (reason) {
+      SesoriAgentMoveRefusal.agentGone => "Your profile has no such agent. Find ids with list_agents.",
+      SesoriAgentMoveRefusal.unknownProfile => "No profile has that id. Find ids with list_profiles.",
+      SesoriAgentMoveRefusal.profileArchived => "That profile is archived, so it takes no agents.",
+      SesoriAgentMoveRefusal.sameProfile => "That agent is in that profile already.",
+      SesoriAgentMoveRefusal.nameTaken =>
+        "A member of that profile has the agent's name already. Agents of one profile need distinct names.",
+    };
   }
 
   Future<String> _call({
@@ -116,6 +129,21 @@ class AgentToolGroup({
         final merge = await _agents.mergeAgent(caller: caller, agentId: args.agentId, intoAgentId: args.intoAgentId);
         return "Merging ${merge.source.name} into ${merge.target.name}: ${merge.source.name} is writing its handoff "
             "summary. You get a notice once ${merge.target.name} has it, or if the merge fails.";
+      case AgentTool.listProfiles:
+        final (:profiles, :ownProfileId) = await _agents.listProfiles(caller: caller);
+        return [
+          for (final profile in profiles)
+            [
+              "- ${profile.name} (id: ${profile.id})",
+              if (profile.id == ownProfileId) ", yours",
+              if (profile.archivedAt != null) ", archived",
+            ].join(),
+        ].join("\n");
+      case AgentTool.moveAgent:
+        final args = _arguments.parse(json: arguments, fromJson: MoveAgentArguments.fromJson);
+        final request = await _agents.moveAgent(caller: caller, agentId: args.agentId, toProfileId: args.toProfileId);
+        return "Asked the user to approve moving ${request.agent.name} to ${request.target.name} on the page "
+            "${request.page.page.id}. Nothing moves until they decide; you get a notice with the outcome.";
       case AgentTool.listOutsideSessions:
         final args = _arguments.parse(json: arguments, fromJson: ListOutsideSessionsArguments.fromJson);
         final list = await _outsideSessions.list(

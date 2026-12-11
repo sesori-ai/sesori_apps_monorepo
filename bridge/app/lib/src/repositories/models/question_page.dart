@@ -27,7 +27,29 @@ final class const QuestionPage({
   /// current one.
   required final int revision,
   required final QuestionPageState state,
+
+  /// What the bridge does once the user decides the page, for a page the
+  /// bridge filed itself; null for Sesori's pages.
+  required final QuestionPageAction? action,
 });
+
+/// What the bridge does once the user decides a page it filed, stored as
+/// JSON. Its page asks one question, answered with a
+/// [QuestionPageActionOption].
+@Freezed(fromJson: true, toJson: true, copyWith: false)
+sealed class QuestionPageAction with _$QuestionPageAction {
+  /// Move the agent [agentId] to the profile [toProfileId].
+  const factory moveAgent({required String agentId, required String toProfileId}) = QuestionPageMoveAgent;
+
+  factory fromJson(Map<String, dynamic> json) => _$QuestionPageActionFromJson(json);
+}
+
+/// The options of an action page's one question; each option's id is its
+/// name.
+enum QuestionPageActionOption({required final String label}) {
+  approve(label: "Approve"),
+  reject(label: "Reject"),
+}
 
 sealed class const QuestionPageState();
 

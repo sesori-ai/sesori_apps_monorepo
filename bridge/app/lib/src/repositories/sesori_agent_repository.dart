@@ -111,6 +111,10 @@ class SesoriAgentRepository._({
   Future<void> retire({required String agentId}) =>
       _dao.retire(id: agentId, retiredAt: _clock.now().millisecondsSinceEpoch);
 
+  /// Moves the agent [agentId] to the profile [toProfileId].
+  Future<void> moveToProfile({required String agentId, required String toProfileId}) =>
+      _dao.updateProfile(id: agentId, profileId: toProfileId);
+
   /// The orchestrator of [profileId], or null while it has none.
   Future<SesoriAgent?> orchestratorOf({required String profileId}) async {
     final members = await membersOfProfile(profileId: profileId);

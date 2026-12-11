@@ -6,6 +6,19 @@ part of 'question_page.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+QuestionPageMoveAgent _$QuestionPageMoveAgentFromJson(Map json) =>
+    QuestionPageMoveAgent(
+      agentId: json['agentId'] as String,
+      toProfileId: json['toProfileId'] as String,
+    );
+
+Map<String, dynamic> _$QuestionPageMoveAgentToJson(
+  QuestionPageMoveAgent instance,
+) => <String, dynamic>{
+  'agentId': instance.agentId,
+  'toProfileId': instance.toProfileId,
+};
+
 _QuestionPageAnswers _$QuestionPageAnswersFromJson(Map json) =>
     _QuestionPageAnswers(
       answers: (json['answers'] as List<dynamic>)

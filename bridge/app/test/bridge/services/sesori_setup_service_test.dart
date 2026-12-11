@@ -473,6 +473,7 @@ void main() {
         sections: const [],
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
+        action: null,
       );
       final todo = await todos.add(
         profileId: work.id,

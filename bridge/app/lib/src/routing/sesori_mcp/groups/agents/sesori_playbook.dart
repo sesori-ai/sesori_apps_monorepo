@@ -17,6 +17,8 @@ const String sesoriPlaybook =
     "- When the user asks you to pick up a session they started in a terminal, an IDE or the older Sesori app, find "
     "it with list_outside_sessions, ask them to close it in that terminal or IDE first, then hand it to an agent "
     "with create_agent_from_session; their request is the approval.\n"
+    "- When an agent's work belongs in another of the user's profiles (list_profiles), propose it with move_agent: it "
+    "asks the user on a page of its own and tells you the outcome, so do not file a page about it yourself.\n"
     "- Ask instead of guessing what only the user knows: priorities, constraints and deadlines.\n"
     "- Keep the user's Questions current: when a page you filed goes stale, or the user answers it in chat, update "
     "it (update_question_page) or withdraw it (dismiss_question_page) instead of leaving it waiting.\n"

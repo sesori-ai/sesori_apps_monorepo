@@ -28,7 +28,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   static final Random _secureRandom = Random.secure();
 
   /// Stores a new pending page that the orchestrator session [sessionId]
-  /// filed in [profileId].
+  /// filed in [profileId], or that the bridge filed for it with [action].
   Future<QuestionPage> add({
     required String profileId,
     required String sessionId,
@@ -37,6 +37,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     required List<PageSection> sections,
     required SesoriInboxPriority priority,
     required String? forAgentId,
+    required QuestionPageAction? action,
   }) async {
     final id = generateRandomHexId(secureRandom: _secureRandom, prefix: "question-page-", byteLength: 16);
     final row = SesoriQuestionPageDto(
@@ -60,6 +61,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       notifiedAt: null,
       updatedAt: null,
       revision: 0,
+      actionJson: action == null ? null : jsonEncode(action.toJson()),
     );
     await _dao.insertPage(row: row);
     return _fromRow(row: row);
@@ -170,10 +172,11 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   /// The profiles whose orchestrator has a settled page to hear about.
   Future<Set<String>> profileIdsWithUnnotified() async => {...await _dao.listUnnotifiedProfileIds()};
 
-  /// Records that the orchestrator was told about the settled pages [ids].
-  Future<void> markNotified({required List<String> ids}) async {
-    if (ids.isEmpty) return;
-    await _dao.markNotified(ids: ids, notifiedAt: _clock.now().millisecondsSinceEpoch);
+  /// Records that the orchestrator was told about the settled pages [ids],
+  /// and returns how many were not recorded told before.
+  Future<int> markNotified({required List<String> ids}) async {
+    if (ids.isEmpty) return 0;
+    return await _dao.markNotified(ids: ids, notifiedAt: _clock.now().millisecondsSinceEpoch);
   }
 
   /// Appends [sections] to page [id] while it is pending, unopened and still
@@ -321,6 +324,10 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       },
       revision: row.revision,
       state: _state(row: row),
+      action: switch (row.actionJson) {
+        final actionJson? => QuestionPageAction.fromJson(jsonDecodeMap(actionJson)),
+        null => null,
+      },
     );
   }
 

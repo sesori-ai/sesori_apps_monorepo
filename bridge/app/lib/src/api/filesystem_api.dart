@@ -161,6 +161,9 @@ class const FilesystemApi() {
   /// Moves the file at [from] to [to], replacing any file there in one step.
   Future<void> renameFile({required String from, required String to}) => File(from).rename(to);
 
+  /// Moves the directory at [from] to [to], which must not exist yet.
+  Future<void> renameDirectory({required String from, required String to}) => Directory(from).rename(to);
+
   List<int> readFilePrefix({required String path, required int maxBytes}) {
     final file = File(path).openSync();
     try {

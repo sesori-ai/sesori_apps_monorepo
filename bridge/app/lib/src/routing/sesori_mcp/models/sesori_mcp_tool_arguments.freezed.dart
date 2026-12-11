@@ -1194,6 +1194,55 @@ String toString() {
 
 
 /// @nodoc
+mixin _$MoveAgentArguments {
+
+@JsonKey(name: "agent_id") String get agentId;@JsonKey(name: "to_profile_id") String get toProfileId;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as MoveAgentArguments;
+  return 'MoveAgentArguments(agentId: ${_this.agentId}, toProfileId: ${_this.toProfileId})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _MoveAgentArguments implements MoveAgentArguments {
+  const _MoveAgentArguments({@JsonKey(name: "agent_id") required this.agentId, @JsonKey(name: "to_profile_id") required this.toProfileId});
+  factory _MoveAgentArguments.fromJson(Map<String, dynamic> json) => _$MoveAgentArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String agentId;
+@override@JsonKey(name: "to_profile_id") final  String toProfileId;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'MoveAgentArguments(agentId: $agentId, toProfileId: $toProfileId)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$PauseSelfArguments {
 
  String get reason;

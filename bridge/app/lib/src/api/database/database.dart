@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 43;
+  int get schemaVersion => 44;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -518,6 +518,10 @@ class AppDatabase(super.e) extends _$AppDatabase {
         // No agent was retired before this version, so every row stays on the
         // roster.
         await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.retiredAt);
+      },
+      from43To44: (m, schema) async {
+        // The bridge filed no page of its own before this version.
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.actionJson);
       },
     ),
     beforeOpen: (details) async {

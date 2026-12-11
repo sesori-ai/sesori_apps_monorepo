@@ -263,6 +263,69 @@ class LearningService({
     );
   }
 
+  /// Moves the skills of [agent], as it was in its old profile, to
+  /// [toProfileId], and returns them as they are there now: the ones only it
+  /// loads go along, under a fresh id where the target profile uses theirs.
+  /// Every other skill stays behind, and the agent leaves the agent list of
+  /// each one it is on.
+  Future<List<SesoriSkill>> moveAgentSkills({required SesoriAgent agent, required String toProfileId}) {
+    return _lock.use(
+      operation: () async {
+        final from = agent.profileId;
+        final moved = <SesoriSkill>[];
+        for (final skill in await _learning.skillsOfProfile(profileId: from)) {
+          switch (skill.audience) {
+            case SesoriSkillAudienceAgents(:final agentIds) when agentIds.contains(agent.id):
+              final others = [
+                for (final agentId in agentIds)
+                  if (agentId != agent.id) agentId,
+              ];
+              if (others.isNotEmpty) {
+                await _learning.writeSkill(
+                  profileId: from,
+                  skill: skill.copyWith(audience: SesoriSkillAudience.agents(agentIds: others)),
+                );
+                continue;
+              }
+              final id = _learning.skillIdTaken(profileId: toProfileId, skillId: skill.id)
+                  ? _learning.newSkillId(profileId: toProfileId, name: skill.name)
+                  : skill.id;
+              final copy = skill.copyWith(id: id);
+              // Written before the original goes, so a failure leaves a copy
+              // rather than nothing.
+              await _learning.writeSkill(profileId: toProfileId, skill: copy);
+              await _learning.deleteSkill(profileId: from, skillId: skill.id);
+              moved.add(copy);
+            case SesoriSkillAudienceEveryone(:final returnToAgentIds) when returnToAgentIds.contains(agent.id):
+              await _learning.writeSkill(
+                profileId: from,
+                skill: skill.copyWith(
+                  audience: SesoriSkillAudience.everyone(
+                    returnToAgentIds: [
+                      for (final agentId in returnToAgentIds)
+                        if (agentId != agent.id) agentId,
+                    ],
+                  ),
+                ),
+              );
+            case SesoriSkillAudienceAgents() ||
+                SesoriSkillAudienceEveryone() ||
+                SesoriSkillAudienceSesori() ||
+                SesoriSkillAudienceUnknown():
+              break;
+          }
+        }
+        Log.i("Moved ${moved.length} skills of agent ${agent.id} from profile $from to $toProfileId");
+        return moved;
+      },
+    );
+  }
+
+  /// Moves [agent]'s instructions, as it was in its old profile, to
+  /// [toProfileId].
+  Future<void> moveInstructions({required SesoriAgent agent, required String toProfileId}) =>
+      _learning.moveInstructions(agent: agent, toProfileId: toProfileId);
+
   /// The user's Undo of a share: the skill [skillId] of [profileId] goes back
   /// to the agents it is attached to, or to the orchestrator alone when it
   /// has none. A skill that is not shared stays as it is, with

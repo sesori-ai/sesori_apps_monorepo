@@ -52,6 +52,13 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     );
   }
 
+  /// Moves the agent [id] to the profile [profileId].
+  Future<void> updateProfile({required String id, required String profileId}) async {
+    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
+      SesoriAgentsTableCompanion(profileId: Value(profileId)),
+    );
+  }
+
   /// Sets or, with both null, clears the pause of the agent [id].
   Future<void> updatePause({required String id, required int? pausedAt, required String? pauseReason}) async {
     await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(

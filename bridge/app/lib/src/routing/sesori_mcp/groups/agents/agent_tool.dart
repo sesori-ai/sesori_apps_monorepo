@@ -122,6 +122,33 @@ enum AgentTool({
       "additionalProperties": false,
     },
   ),
+  listProfiles(
+    wireName: "list_profiles",
+    readOnly: true,
+    description:
+        "List every Sesori profile on this computer, oldest first, archived ones too: its id, name and whether "
+        "archived, marking yours. Pass an id to move_agent. Sesori only.",
+    inputSchema: _noArguments,
+  ),
+  moveAgent(
+    wireName: "move_agent",
+    readOnly: false,
+    description:
+        "Ask the user to move an agent of your profile to another profile. This files a page in your inbox and "
+        "moves nothing yet; you get a notice once they approve or reject it, and you cannot change or dismiss that "
+        "page. On approval the agent leaves your roster with its conversation, work, duties, instructions and the "
+        "skills only it loads; skills it shares stay here, without it. Find ids with list_agents and list_profiles. "
+        "Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": {"type": "string"},
+        "to_profile_id": {"type": "string", "description": "The profile to move it to, from list_profiles."},
+      },
+      "required": ["agent_id", "to_profile_id"],
+      "additionalProperties": false,
+    },
+  ),
   listOutsideSessions(
     wireName: "list_outside_sessions",
     readOnly: true,
