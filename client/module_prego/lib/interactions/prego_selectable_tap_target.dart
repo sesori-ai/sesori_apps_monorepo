@@ -20,11 +20,12 @@ class const PregoSelectableTapTarget({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    if (!tappable) return child;
     return switch (PregoInteractionScope.of(context)) {
       PregoInteractionMode.pointer => PregoReadableSelectionArea(
-        child: tappable ? DefaultSelectionStyle.merge(mouseCursor: SystemMouseCursors.click, child: child) : child,
+        child: DefaultSelectionStyle.merge(mouseCursor: SystemMouseCursors.click, child: child),
       ),
-      PregoInteractionMode.touch => tappable ? SelectionContainer.disabled(child: child) : child,
+      PregoInteractionMode.touch => SelectionContainer.disabled(child: child),
     };
   }
 }

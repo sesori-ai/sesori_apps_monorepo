@@ -209,6 +209,7 @@ Widget _withPageFade({required BuildContext context, required Widget child}) {
 }
 
 /// A desktop page's transition: a fade, and the page's text selectable.
+@visibleForTesting
 class const DesktopPageFade({@override required final Duration transitionDuration}) extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(
@@ -222,36 +223,8 @@ class const DesktopPageFade({@override required final Duration transitionDuratio
     // A desktop page's text is selectable, as in desktop apps; its controls
     // keep their clicks and stay out of the selection. One area per page, so
     // Select All and Copy never reach a page hidden under it.
-    child: _SelectableWhileUncovered(
-      secondaryAnimation: secondaryAnimation,
-      child: PregoRouteSelectionArea(route: route, child: child),
-    ),
+    child: PregoRouteSelectionArea(route: route, child: child),
   );
-}
-
-/// A page another page covers joins no selection. Under a nested navigator,
-/// as the side panel's, a page's area joins the window page's, and a covered
-/// page's text, still laid out under the shown one, would take a drag there.
-class const _SelectableWhileUncovered({
-  required final Animation<double> secondaryAnimation,
-  required final Widget child,
-}) extends StatefulWidget {
-  @override
-  State<_SelectableWhileUncovered> createState() => _SelectableWhileUncoveredState();
-}
-
-class _SelectableWhileUncoveredState() extends State<_SelectableWhileUncovered> {
-  final _child = GlobalKey();
-
-  @override
-  Widget build(BuildContext context) {
-    final child = KeyedSubtree(key: _child, child: widget.child);
-    return AnimatedBuilder(
-      animation: widget.secondaryAnimation,
-      builder: (context, _) =>
-          widget.secondaryAnimation.isDismissed ? child : SelectionContainer.disabled(child: child),
-    );
-  }
 }
 
 AppRouteSessionDetail _decodeSessionDetailRoute({required GoRouterState state}) {

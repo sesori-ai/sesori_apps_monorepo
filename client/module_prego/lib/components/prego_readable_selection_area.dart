@@ -248,6 +248,11 @@ class _FieldVerticalCaretMoveAction() extends Action<DirectionalCaretMovementInt
 /// builds it, is never laid out until it shows, and a selection cannot order
 /// text that has no layout. Such a page joins no selection until the first
 /// time it is [route]'s current page; [child] keeps its state across that.
+///
+/// A page another page covers joins no selection either. Under a nested
+/// navigator, as the desktop side panel's, a page's area joins the window
+/// page's, and a covered page's text, still laid out under the shown one,
+/// would take a drag there.
 class const PregoRouteSelectionArea({super.key, required final ModalRoute<Object?> route, required final Widget child})
     extends StatefulWidget {
   @override
@@ -256,13 +261,25 @@ class const PregoRouteSelectionArea({super.key, required final ModalRoute<Object
 
 class _PregoRouteSelectionAreaState() extends State<PregoRouteSelectionArea> {
   final _child = GlobalKey();
+  final _area = GlobalKey();
   var _shown = false;
 
   @override
   Widget build(BuildContext context) {
+    final covering = widget.route.secondaryAnimation;
+    if (covering == null) return _build(covered: false);
+    return AnimatedBuilder(
+      animation: covering,
+      builder: (context, _) => _build(covered: !covering.isDismissed),
+    );
+  }
+
+  Widget _build({required bool covered}) {
     _shown = _shown || widget.route.isCurrent;
     final child = KeyedSubtree(key: _child, child: widget.child);
-    return _shown ? PregoReadableSelectionArea(page: true, child: child) : SelectionContainer.disabled(child: child);
+    if (!_shown) return SelectionContainer.disabled(child: child);
+    final area = PregoReadableSelectionArea(key: _area, page: true, child: child);
+    return covered ? SelectionContainer.disabled(child: area) : area;
   }
 }
 
