@@ -12,6 +12,7 @@
           "nodes": [
             {
               "commit": {
+                "committedDate": "2026-11-20T09:55:00Z",
                 "statusCheckRollup": {
                   "contexts": {
                     "pageInfo": { "hasNextPage": true, "endCursor": "checks-1" },

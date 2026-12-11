@@ -40,6 +40,7 @@ void main() {
     replyLogins: const ["sesori-bot[bot]"],
     requiredReviewers: requiredReviewers,
     ignoredChecks: ignoredChecks,
+    polledAt: DateTime.utc(2026, 11, 20, 13),
   );
 
   group("a full poll", () {
@@ -695,7 +696,7 @@ String _pullRequestJson({
           "commits": {
             "nodes": [
               {
-                "commit": {"statusCheckRollup": statusCheckRollup},
+                "commit": {"committedDate": "2026-11-20T09:55:00Z", "statusCheckRollup": statusCheckRollup},
               },
             ],
           },

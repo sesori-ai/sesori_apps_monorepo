@@ -26,7 +26,7 @@ const PullRequestEffectiveAutoMerge autoMergeOn = PullRequestOwnAutoMerge(
 );
 
 /// An open, mergeable PR with no CI, reviews, comments or labels.
-const PullRequestSnapshot emptySnapshot = PullRequestSnapshot(
+final PullRequestSnapshot emptySnapshot = PullRequestSnapshot(
   title: "test PR",
   url: "https://github.com/sesori/example/pull/42",
   state: PullRequestState.open,
@@ -43,6 +43,8 @@ const PullRequestSnapshot emptySnapshot = PullRequestSnapshot(
   issueCommentsTotal: 0,
   issueComments: [],
   labels: [],
+  codexReview: null,
+  polledAt: DateTime.utc(2026, 11, 20, 12),
 );
 
 /// A human comment from someone other than the local account.

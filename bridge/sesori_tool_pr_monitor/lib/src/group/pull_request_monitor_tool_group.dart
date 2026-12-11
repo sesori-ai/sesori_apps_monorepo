@@ -390,6 +390,9 @@ class PullRequestMonitorToolGroup({
     PullRequestReadyHeldByWork(:final linkedWork) =>
       "Not marked ready, and not merged: ${target.displayKey}'s merge waits for "
           "${[for (final work in linkedWork) _reports.linkedWorkText(target: target, work: work)].join("; ")}.",
+    PullRequestReadyHeldByCodex(:final blocker) =>
+      "Not marked ready, and not merged: ${target.displayKey} is $blocker. Call "
+          '`mark_pr_ready(pr: "${target.displayKey}")` again then.',
   };
 
   String _autoMergeText({

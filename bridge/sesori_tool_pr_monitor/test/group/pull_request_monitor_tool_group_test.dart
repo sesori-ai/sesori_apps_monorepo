@@ -287,6 +287,7 @@ void main() {
   test("mark, unmark and set_pr_auto_merge answer with what changed", () async {
     Future<String> text(String tool, {Map<String, Object?> extra = const {}}) async =>
         (await call(tool: tool, session: "root", pr: "sesori/example#42", extra: extra)).text;
+    snapshots.enqueue(emptySnapshot);
 
     expect(await text("mark_pr_ready"), 'Marked sesori/example#42 as ready: label "agent-ready" added.');
     expect(

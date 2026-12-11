@@ -1224,7 +1224,8 @@ void main() {
       expect(h.storedStatus(sessionId: "s1"), containsPair("autoMerged", false));
     });
 
-    test("mark_pr_ready on a PR nobody watches only changes the label", () async {
+    test("mark_pr_ready on a PR nobody watches only reads Codex's state and changes the label", () async {
+      h.snapshots.enqueue(emptySnapshot);
       expect(
         await h.service.setReady(sessionId: "s1", target: target, ready: true),
         isA<PullRequestMarkedReady>().having((change) => change.mergeAttempt, "mergeAttempt", isNull),
@@ -1235,7 +1236,7 @@ void main() {
         isA<PullRequestUnmarkedReady>().having((change) => change.wasCarried, "wasCarried", isFalse),
       );
       expect(h.actions.calls, ["add label", "remove label"]);
-      expect(h.snapshots.fetches, isEmpty);
+      expect(h.snapshots.fetches, [target]);
     });
 
     test("unmarking a PR that still qualifies holds readiness until a new head", () async {

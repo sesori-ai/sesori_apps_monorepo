@@ -72,6 +72,7 @@ _GhCommitNodeDto _$GhCommitNodeDtoFromJson(Map json) => _GhCommitNodeDto(
 );
 
 _GhCommitDto _$GhCommitDtoFromJson(Map json) => _GhCommitDto(
+  committedDate: DateTime.parse(json['committedDate'] as String),
   statusCheckRollup: json['statusCheckRollup'] == null
       ? null
       : GhStatusCheckRollupDto.fromJson(
@@ -277,6 +278,7 @@ _GhCommentDto _$GhCommentDtoFromJson(Map json) => _GhCommentDto(
   author: json['author'] == null ? null : GhActorDto.fromJson(Map<String, dynamic>.from(json['author'] as Map)),
   body: json['body'] as String,
   createdAt: DateTime.parse(json['createdAt'] as String),
+  lastEditedAt: json['lastEditedAt'] == null ? null : DateTime.parse(json['lastEditedAt'] as String),
   pullRequestReview: json['pullRequestReview'] == null
       ? null
       : GhCommentReviewDto.fromJson(

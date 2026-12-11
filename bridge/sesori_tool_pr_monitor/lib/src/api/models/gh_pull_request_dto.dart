@@ -120,7 +120,7 @@ sealed class GhCommitNodeDto with _$GhCommitNodeDto {
 @Freezed(fromJson: true, toJson: false)
 sealed class GhCommitDto with _$GhCommitDto {
   /// [statusCheckRollup] is null when the commit has no checks at all.
-  const factory({required GhStatusCheckRollupDto? statusCheckRollup}) = _GhCommitDto;
+  const factory({required DateTime committedDate, required GhStatusCheckRollupDto? statusCheckRollup}) = _GhCommitDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GhCommitDtoFromJson(json);
 }
@@ -264,7 +264,8 @@ sealed class GhIssueCommentConnectionDto with _$GhIssueCommentConnectionDto {
 }
 
 /// An issue comment or a review-thread comment. Only thread comments carry
-/// [pullRequestReview].
+/// [pullRequestReview], and only issue comments are asked for [lastEditedAt],
+/// which is null until the comment is edited.
 @Freezed(fromJson: true, toJson: false)
 sealed class GhCommentDto with _$GhCommentDto {
   const factory({
@@ -272,6 +273,7 @@ sealed class GhCommentDto with _$GhCommentDto {
     required GhActorDto? author,
     required String body,
     required DateTime createdAt,
+    required DateTime? lastEditedAt,
     required GhCommentReviewDto? pullRequestReview,
   }) = _GhCommentDto;
 

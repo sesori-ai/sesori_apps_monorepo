@@ -146,6 +146,7 @@ class PullRequestWatchService({
             selfLogin: selfLogin,
             replyLogins: _config.replyLogins,
             ignoredChecks: _config.ignoredChecks,
+            polledAt: _clock.now(),
             requiredReviewers: _requiredReviewersOf(
               watchLists: [
                 for (final watch in runtime.watches.values) watch.stored.requiredReviewers,
@@ -407,6 +408,7 @@ class PullRequestWatchService({
             selfLogin: await _actions.selfLogin(),
             replyLogins: _config.replyLogins,
             ignoredChecks: _config.ignoredChecks,
+            polledAt: _clock.now(),
             requiredReviewers: _requiredReviewers(runtime: runtime),
           );
         } on Exception catch (error) {
@@ -439,8 +441,8 @@ class PullRequestWatchService({
   /// `mark_pr_ready` or `unmark_pr_ready`. On a watched PR it also settles
   /// readiness, and with auto-merge on a mark makes the one merge attempt; on
   /// any other PR it only changes the label. An open work item linked to the
-  /// PR refuses a mark and changes nothing. Throws when the label change
-  /// fails.
+  /// PR, or Codex still reviewing its head, refuses a mark and changes
+  /// nothing. Throws when reading the PR or the label change fails.
   Future<PullRequestReadyChange> setReady({
     required String sessionId,
     required PullRequestTarget target,
@@ -449,6 +451,7 @@ class PullRequestWatchService({
     if (ready) {
       final linkedWork = await _linkedWork.openWorkLinking(target: target);
       if (linkedWork.isNotEmpty) return PullRequestReadyHeldByWork(linkedWork: linkedWork);
+      if (await _codexBlocker(target: target) case final blocker?) return PullRequestReadyHeldByCodex(blocker: blocker);
     }
     final runtime = _runtimes[target.registryKey];
     if (runtime == null) return await _merges.setStandaloneReady(target: target, ready: ready);
@@ -479,6 +482,20 @@ class PullRequestWatchService({
         return result.change;
       },
     );
+  }
+
+  /// Why Codex holds [target]'s readiness now, read fresh from GitHub, or
+  /// null when it does not.
+  Future<String?> _codexBlocker({required PullRequestTarget target}) async {
+    final snapshot = await _snapshots.fetchSnapshot(
+      target: target,
+      selfLogin: await _actions.selfLogin(),
+      replyLogins: _config.replyLogins,
+      ignoredChecks: _config.ignoredChecks,
+      requiredReviewers: const [],
+      polledAt: _clock.now(),
+    );
+    return _readiness.codexBlocker(snapshot: snapshot, at: snapshot.polledAt);
   }
 
   /// Removes the label and holds readiness at the head GitHub shows now, not
@@ -778,6 +795,7 @@ class PullRequestWatchService({
       selfLogin: await _actions.selfLogin(),
       replyLogins: _config.replyLogins,
       ignoredChecks: _config.ignoredChecks,
+      polledAt: _clock.now(),
       requiredReviewers: _requiredReviewersOf(
         watchLists: [
           for (final watch in _runtimes[target.registryKey]?.watches.values ?? const <_Watch>[])
@@ -842,6 +860,7 @@ class PullRequestWatchService({
         selfLogin: await _actions.selfLogin(),
         replyLogins: _config.replyLogins,
         ignoredChecks: _config.ignoredChecks,
+        polledAt: _clock.now(),
         requiredReviewers: _requiredReviewers(runtime: runtime),
       );
     } on GhCliNotFoundException catch (error) {
@@ -889,6 +908,7 @@ class PullRequestWatchService({
     selfLogin: await _actions.selfLogin(),
     replyLogins: _config.replyLogins,
     ignoredChecks: _config.ignoredChecks,
+    polledAt: _clock.now(),
     requiredReviewers: _requiredReviewers(runtime: runtime),
   );
 
