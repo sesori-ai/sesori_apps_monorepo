@@ -291,7 +291,9 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
   String _refusal({required InboxRefusal reason}) {
     return switch (reason) {
       InboxRefusal.notSesori || InboxRefusal.orchestratorOnly => "Only Sesori, the orchestrator, uses the inbox.",
-      InboxRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
+      InboxRefusal.unknownAgent =>
+        "Your profile has no agent of that id. Leave for_agent out when the item is for no agent; never create "
+            "an agent just to file it. Find ids with list_agents.",
       InboxRefusal.unknownPage => "Your profile has no question page of that id. Find ids with list_question_pages.",
       InboxRefusal.pageOpened =>
         "The user has opened that page, so it takes no more added questions. Change it with update_question_page, "
@@ -302,6 +304,9 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxRefusal.pageChanged =>
         "That page changed while your questions were added, so none were. Check it with list_question_pages and "
             "add them again.",
+      InboxRefusal.noQuestions =>
+        "A question page needs at least one question. Give its questions in sections with the page; "
+            "add_to_question_page only adds to a page that already asks something.",
       InboxRefusal.titleTooLong => "title is longer than ${InboxService.maxTodoTitleLength} characters.",
       InboxRefusal.detailsTooLong => "details is longer than ${InboxService.maxTodoDetailsLength} characters.",
       InboxRefusal.reasonTooLong => "reason is longer than ${InboxService.maxWithdrawReasonLength} characters.",

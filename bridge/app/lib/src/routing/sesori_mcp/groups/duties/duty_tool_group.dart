@@ -113,7 +113,9 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
               everyMinutes: everyMinutes ?? (throw const InvalidToolArguments(reason: "script needs every_minutes.")),
             ),
             _ => throw const InvalidToolArguments(
-              reason: "Give either schedule with time_zone, or script with every_minutes, not both.",
+              reason:
+                  "Give either schedule with time_zone, or script with every_minutes, not both. Leave the other "
+                  "pair out entirely: an empty script or any every_minutes counts as given.",
             ),
           },
           template: WorkTemplate(
@@ -156,7 +158,9 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
                 everyMinutes: everyMinutes,
               ),
               _ => throw const InvalidToolArguments(
-                reason: "Give either schedule and time_zone, or script and every_minutes, not both.",
+                reason:
+                    "Give either schedule and time_zone, or script and every_minutes, not both. Leave the other "
+                    "pair out entirely: an empty script or any every_minutes counts as given.",
               ),
             },
             itemName: optionalToolText(value: args.itemName),

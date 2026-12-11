@@ -1761,7 +1761,7 @@
           },
           "for_agent": {
             "type": "string",
-            "description": "The id of the agent this is for, shown as a tag. Answers still come to you. Find ids with list_agents."
+            "description": "The id of one of your agents this is for, shown as a tag. Answers still come to you. Leave it out when the item is for no agent, such as your own questions. Find ids with list_agents."
           }
         },
         "required": [
@@ -2181,7 +2181,7 @@
           },
           "for_agent": {
             "type": "string",
-            "description": "The id of the agent this is for, shown as a tag. Answers still come to you. Find ids with list_agents."
+            "description": "The id of one of your agents this is for, shown as a tag. Answers still come to you. Leave it out when the item is for no agent, such as your own questions. Find ids with list_agents."
           }
         },
         "required": [
@@ -2674,7 +2674,7 @@
     },
     {
       "name": "update_instructions",
-      "description": "Replace your own instructions, which get_brief returns, with new text. Keep them to who you are and how you work; put anything else you learn in a skill. Sesori and its agents only.",
+      "description": "Replace your own instructions, which get_brief returns, with new text. It only ever changes the caller's own instructions, never another agent's: to change an agent's instructions, Sesori asks that agent with message_agent. Keep them to who you are and how you work; put anything else you learn in a skill. Sesori and its agents only.",
       "inputSchema": {
         "type": "object",
         "properties": {

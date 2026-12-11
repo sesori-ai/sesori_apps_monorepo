@@ -15,8 +15,10 @@ enum LearningTool({
     wireName: "update_instructions",
     readOnly: false,
     description:
-        "Replace your own instructions, which get_brief returns, with new text. Keep them to who you are and how "
-        "you work; put anything else you learn in a skill. Sesori and its agents only.",
+        "Replace your own instructions, which get_brief returns, with new text. It only ever changes the caller's "
+        "own instructions, never another agent's: to change an agent's instructions, Sesori asks that agent "
+        "with message_agent. Keep them to who you are and how you work; put anything else you learn in a skill. "
+        "Sesori and its agents only.",
     inputSchema: {
       "type": "object",
       "properties": {

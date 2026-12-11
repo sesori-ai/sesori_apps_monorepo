@@ -237,6 +237,23 @@ void main() {
     );
   });
 
+  test("a page with no questions is refused, sections or not", () async {
+    for (final sections in [
+      const <PageSectionDraft>[],
+      [_section(questions: const [])],
+    ]) {
+      await expectLater(
+        service.filePage(
+          caller: _orchestrator,
+          draft: PageDraft(title: "Launch", intro: null, sections: sections),
+          priority: SesoriInboxPriority.normal,
+          forAgentId: null,
+        ),
+        throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.noQuestions)),
+      );
+    }
+  });
+
   test("a filed page leaves the orchestrator promptable and shows in its profile's inbox", () async {
     final pageId = await filePage(
       questions: [_question(id: "q1", isRequired: true)],
@@ -335,6 +352,34 @@ void main() {
           for (final question in section.questions) question.id,
       ],
       ["q1", "q2"],
+    );
+  });
+
+  test("an update that would leave a page with no questions is refused and keeps them", () async {
+    final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+
+    await expectLater(
+      service.updatePage(
+        caller: _orchestrator,
+        pageId: pageId,
+        draft: PageDraft(
+          title: "Launch",
+          intro: null,
+          sections: [_section(questions: const [])],
+        ),
+      ),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.noQuestions)),
+    );
+    final page = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
+    expect(
+      [
+        for (final section in page.page.sections)
+          for (final question in section.questions) question.id,
+      ],
+      ["q1"],
     );
   });
 
@@ -623,8 +668,14 @@ void main() {
   });
 
   test("only urgent items push, naming their profile", () async {
-    await filePage(questions: const [], priority: SesoriInboxPriority.high);
-    final urgentPage = await filePage(questions: const [], priority: SesoriInboxPriority.urgent);
+    await filePage(
+      questions: [_question(id: "q1", isRequired: false)],
+      priority: SesoriInboxPriority.high,
+    );
+    final urgentPage = await filePage(
+      questions: [_question(id: "q1", isRequired: false)],
+      priority: SesoriInboxPriority.urgent,
+    );
     final urgentTodo = await service.fileTodo(
       caller: _orchestrator,
       title: "Renew the domain",
@@ -1083,9 +1134,9 @@ void main() {
   });
 
   test("the inbox pages its settled items with older cursors and counts", () async {
-    final waiting = await filePage(questions: const []);
+    final waiting = await filePage(questions: [_question(id: "q1", isRequired: false)]);
     final pageIds = [
-      for (var i = 0; i < 3; i++) await filePage(questions: const []),
+      for (var i = 0; i < 3; i++) await filePage(questions: [_question(id: "q1", isRequired: false)]),
     ];
     for (final id in pageIds) {
       await service.withdrawPage(caller: _orchestrator, pageId: id, reason: "Done");
