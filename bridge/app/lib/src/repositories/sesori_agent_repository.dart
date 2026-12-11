@@ -127,6 +127,12 @@ class SesoriAgentRepository._({
       id: agentId,
       pausedAt: pause?.pausedAt.millisecondsSinceEpoch,
       pauseReason: pause?.reason,
+      pausedBy: switch (pause?.pausedBy) {
+        SesoriAgentPauser.user => SesoriAgentPauserKind.user,
+        SesoriAgentPauser.sesori => SesoriAgentPauserKind.sesori,
+        SesoriAgentPauser.self => SesoriAgentPauserKind.self,
+        null => null,
+      },
     );
   }
 
@@ -244,6 +250,7 @@ class SesoriAgentRepository._({
         pluginId: pluginId,
         pausedAt: null,
         pauseReason: null,
+        pausedBy: null,
         createdAt: agent.createdAt.millisecondsSinceEpoch,
         pendingOpeningNotice: openingNotice,
         retiredAt: null,
@@ -260,11 +267,16 @@ class SesoriAgentRepository._({
     label: row.label,
     sessionId: row.sessionId,
     pluginId: row.pluginId,
-    // The table holds both or neither.
-    pause: switch ((row.pausedAt, row.pauseReason)) {
-      (final int pausedAt, final String reason) => SesoriAgentPause(
+    // The table holds all three or none.
+    pause: switch ((row.pausedAt, row.pauseReason, row.pausedBy)) {
+      (final int pausedAt, final String reason, final SesoriAgentPauserKind pausedBy) => SesoriAgentPause(
         pausedAt: DateTime.fromMillisecondsSinceEpoch(pausedAt, isUtc: true),
         reason: reason,
+        pausedBy: switch (pausedBy) {
+          SesoriAgentPauserKind.user => SesoriAgentPauser.user,
+          SesoriAgentPauserKind.sesori => SesoriAgentPauser.sesori,
+          SesoriAgentPauserKind.self => SesoriAgentPauser.self,
+        },
       ),
       _ => null,
     },

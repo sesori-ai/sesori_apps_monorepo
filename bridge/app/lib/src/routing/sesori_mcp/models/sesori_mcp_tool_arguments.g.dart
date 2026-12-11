@@ -493,6 +493,16 @@ _PauseSelfArguments _$PauseSelfArgumentsFromJson(Map json) =>
       return val;
     });
 
+_PauseAgentArguments _$PauseAgentArgumentsFromJson(Map json) =>
+    $checkedCreate('_PauseAgentArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['agent_id', 'reason']);
+      final val = _PauseAgentArguments(
+        agentId: $checkedConvert('agent_id', (v) => v as String),
+        reason: $checkedConvert('reason', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'agentId': 'agent_id'});
+
 _MessageAgentArguments _$MessageAgentArgumentsFromJson(Map json) =>
     $checkedCreate('_MessageAgentArguments', json, ($checkedConvert) {
       $checkKeys(json, allowedKeys: const ['agent_id', 'text', 'work_item']);

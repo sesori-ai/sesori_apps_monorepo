@@ -3,6 +3,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 
+import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
 import "../../../../services/sesori_message_service.dart";
@@ -66,7 +67,24 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
       return SesoriToolFailure(text: _refusal(reason: error.reason));
     } on WorkListRefusedException catch (error) {
       return SesoriToolFailure(text: _workRefusals.format(reason: error.reason));
+    } on SesoriAgentPausedException catch (error) {
+      return SesoriToolFailure(
+        text: _pausedRefusal(agent: error.agent, pause: error.pause),
+      );
     }
+  }
+
+  /// Why a paused agent takes no message, naming who paused it and how it
+  /// goes on.
+  static String _pausedRefusal({required SesoriAgent agent, required SesoriAgentPause pause}) {
+    const resume = "so it takes no messages. Resume it with resume_agent first, then send the message.";
+    return switch (pause.pausedBy) {
+      SesoriAgentPauser.user =>
+        "${agent.name} is paused by the user, so it takes no messages. Only the user can resume it, from the app; "
+            "ask them in your chat if it should go on.",
+      SesoriAgentPauser.sesori => "${agent.name} is paused by you (${pause.reason}), $resume",
+      SesoriAgentPauser.self => "${agent.name} paused itself (${pause.reason}), $resume",
+    };
   }
 
   Future<String> _call({
@@ -101,12 +119,7 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
           agentName: agent.name,
           preview: String.fromCharCodes(text.trim().runes.take(_previewLength)),
         );
-        final sending = switch (agent.pause) {
-          final pause? =>
-            "${agent.name} is paused (${pause.reason}), so your message waits until you resume it with "
-                "resume_agent.",
-          null => "Your message to ${agent.name} is on its way.",
-        };
+        final sending = "Your message to ${agent.name} is on its way.";
         return detail.leading(
           text: switch (sent.item) {
             final item? => "$sending Added “${item.name}” (id: ${item.id}) to ${agent.name}'s work list.",

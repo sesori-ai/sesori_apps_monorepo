@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriAgentPauseSummary, SesoriAgentSummary;
+import "package:sesori_shared/sesori_shared.dart" show SesoriAgentPauseSummary, SesoriAgentPausedBy, SesoriAgentSummary;
 
 import "../models/sesori_agent.dart";
 
@@ -12,9 +12,14 @@ extension SesoriAgentMapper on SesoriAgent {
     sessionId: sessionId,
     pause: switch (pause) {
       null => null,
-      SesoriAgentPause(:final pausedAt, :final reason) => SesoriAgentPauseSummary(
+      SesoriAgentPause(:final pausedAt, :final reason, :final pausedBy) => SesoriAgentPauseSummary(
         pausedAt: pausedAt.millisecondsSinceEpoch,
         reason: reason,
+        pausedBy: switch (pausedBy) {
+          SesoriAgentPauser.user => SesoriAgentPausedBy.user,
+          SesoriAgentPauser.sesori => SesoriAgentPausedBy.sesori,
+          SesoriAgentPauser.self => SesoriAgentPausedBy.self,
+        },
       ),
     },
     retiredAt: retiredAt?.millisecondsSinceEpoch,

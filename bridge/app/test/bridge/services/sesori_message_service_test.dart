@@ -376,7 +376,11 @@ void main() {
   test("a paused agent's messages wait, then arrive together once it is resumed", () async {
     await agents.setPause(
       agentId: seo.id,
-      pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 8, 9), reason: "Blocked on review"),
+      pause: SesoriAgentPause(
+        pausedAt: DateTime.utc(2026, 12, 8, 9),
+        reason: "Blocked on review",
+        pausedBy: SesoriAgentPauser.self,
+      ),
     );
 
     expect(

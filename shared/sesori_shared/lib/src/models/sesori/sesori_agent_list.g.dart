@@ -49,6 +49,13 @@ _SesoriAgentPauseSummary _$SesoriAgentPauseSummaryFromJson(Map json) =>
     _SesoriAgentPauseSummary(
       pausedAt: (json['pausedAt'] as num).toInt(),
       reason: json['reason'] as String,
+      pausedBy:
+          $enumDecodeNullable(
+            _$SesoriAgentPausedByEnumMap,
+            json['pausedBy'],
+            unknownValue: SesoriAgentPausedBy.unknown,
+          ) ??
+          SesoriAgentPausedBy.self,
     );
 
 Map<String, dynamic> _$SesoriAgentPauseSummaryToJson(
@@ -56,4 +63,12 @@ Map<String, dynamic> _$SesoriAgentPauseSummaryToJson(
 ) => <String, dynamic>{
   'pausedAt': instance.pausedAt,
   'reason': instance.reason,
+  'pausedBy': _$SesoriAgentPausedByEnumMap[instance.pausedBy]!,
+};
+
+const _$SesoriAgentPausedByEnumMap = {
+  SesoriAgentPausedBy.user: 'user',
+  SesoriAgentPausedBy.sesori: 'sesori',
+  SesoriAgentPausedBy.self: 'self',
+  SesoriAgentPausedBy.unknown: 'unknown',
 };

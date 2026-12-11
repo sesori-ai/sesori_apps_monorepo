@@ -75,6 +75,9 @@ enum SesoriAgentRefusal() {
   unknownAgent,
   notPaused,
 
+  /// The user paused the agent, and only the user resumes it, from the app.
+  pausedByUser,
+
   /// An agent cannot be merged into itself.
   sameAgent,
 
@@ -528,18 +531,97 @@ class SesoriAgentService({
       if (member.role == SesoriAgentRole.agent) member,
   ];
 
-  /// Resumes the paused agent [agentId] of the caller's profile and delivers
-  /// its opening notice when one waits, the messages that waited for it, and
-  /// the changes to its work list made while it was paused.
+  /// Resumes the paused agent [agentId] of the caller's profile. One the user
+  /// paused stays paused: only the user resumes it, from the app.
   Future<SesoriAgent> resumeAgent({required SesoriToolCaller caller, required String agentId}) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
-    if (agent.pause == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.notPaused);
+    final pause = agent.pause;
+    if (pause == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.notPaused);
+    if (pause.pausedBy == SesoriAgentPauser.user) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.pausedByUser);
+    }
+    await _resume(agent: agent);
+    return agent;
+  }
+
+  /// Pauses the agent [agentId] of the caller's profile with [reason] and
+  /// stops its running turn. An agent already paused keeps its first pause,
+  /// which this returns with the agent.
+  Future<({SesoriAgent agent, SesoriAgentPause pause})> pauseAgent({
+    required SesoriToolCaller caller,
+    required String agentId,
+    required String reason,
+  }) async {
+    final agent = await _agentOfCaller(caller: caller, agentId: agentId);
+    return (agent: agent, pause: await _pauseAndStop(agent: agent, reason: reason, pausedBy: SesoriAgentPauser.sesori));
+  }
+
+  /// Pauses the agent [agentId] for the user, from the app, and stops its
+  /// running turn; an agent already paused keeps its pause. Null when no agent
+  /// on a roster has that id.
+  Future<SesoriAgentSummary?> pauseForUser({required String agentId}) async {
+    final agent = await _rosterAgent(agentId: agentId);
+    if (agent == null) return null;
+    await _pauseAndStop(agent: agent, reason: _pausedFromApp, pausedBy: SesoriAgentPauser.user);
+    return (await _rosterAgent(agentId: agentId))?.toSummary();
+  }
+
+  /// Resumes the agent [agentId] for the user, from the app, whoever paused
+  /// it; one that runs stays as it is. Null when no agent on a roster has
+  /// that id.
+  Future<SesoriAgentSummary?> resumeForUser({required String agentId}) async {
+    final agent = await _rosterAgent(agentId: agentId);
+    if (agent == null) return null;
+    if (agent.pause != null) await _resume(agent: agent);
+    return (await _rosterAgent(agentId: agentId))?.toSummary();
+  }
+
+  /// The reason a pause from the app carries, since the user gives none.
+  static const _pausedFromApp = "Paused from the app";
+
+  Future<SesoriAgent?> _rosterAgent({required String agentId}) async => switch (await _agents.agentById(
+    agentId: agentId,
+  )) {
+    final agent? when agent.role == SesoriAgentRole.agent => agent,
+    _ => null,
+  };
+
+  /// Pauses [agent] by [pausedBy] and stops its running turn, unless it is
+  /// paused already, which keeps its first pause.
+  Future<SesoriAgentPause> _pauseAndStop({
+    required SesoriAgent agent,
+    required String reason,
+    required SesoriAgentPauser pausedBy,
+  }) async {
+    if (agent.pause case final pause?) return pause;
+    final pause = await _pause(agent: agent, reason: reason, pausedBy: pausedBy);
+    await _stopTurn(agent: agent);
+    return pause;
+  }
+
+  Future<SesoriAgentPause> _pause({
+    required SesoriAgent agent,
+    required String reason,
+    required SesoriAgentPauser pausedBy,
+  }) async {
+    final pause = SesoriAgentPause(
+      pausedAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
+      reason: reason,
+      pausedBy: pausedBy,
+    );
+    await _agents.setPause(agentId: agent.id, pause: pause);
+    return pause;
+  }
+
+  /// Resumes [agent] and delivers its opening notice when one waits, the
+  /// messages that waited for it, and the changes to its work list made while
+  /// it was paused.
+  Future<void> _resume({required SesoriAgent agent}) async {
     await _agents.setPause(agentId: agent.id, pause: null);
     // Its messages wait while its opening notice does.
     unawaited(resumeOpeningNotices(agentId: agent.id));
     unawaited(_messages.resumePending(agentId: agent.id));
     unawaited(_work.resumePending(agentId: agent.id));
-    return agent;
   }
 
   /// Retires the agent [agentId] of the caller's profile for good. It leaves
@@ -715,22 +797,29 @@ class SesoriAgentService({
     );
   }
 
-  /// Stops [agent]'s running turn the way Stop does, sub-agents included,
-  /// lets go of its harness process and turns off its auto-continuation, so
-  /// no quota reset sends it "Continue.". It is retired either way,
-  /// so a failure is only logged.
-  Future<void> _stopRetired({required SesoriAgent agent}) async {
+  /// Stops [agent]'s running turn the way Stop does, sub-agents included. A
+  /// failure is only logged: the agent is paused or retired either way, so it
+  /// gets nothing new.
+  Future<void> _stopTurn({required SesoriAgent agent}) async {
     try {
-      if (await _sessions.sessionHasWork(sessionId: agent.sessionId)) {
-        final result = await _abort.abortSession(
-          sessionId: agent.sessionId,
-          subAgents: SessionAbortSubAgentPolicy.stop,
-          useAtomicStop: true,
-        );
-        if (result is! SessionAborted || result.workKept) {
-          Log.w("Retired agent ${agent.id} did not fully stop");
-        }
-      }
+      if (!await _sessions.sessionHasWork(sessionId: agent.sessionId)) return;
+      final result = await _abort.abortSession(
+        sessionId: agent.sessionId,
+        subAgents: SessionAbortSubAgentPolicy.stop,
+        useAtomicStop: true,
+      );
+      if (result is! SessionAborted || result.workKept) Log.w("Agent ${agent.id} did not fully stop");
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not stop the turn of agent ${agent.id}", error, stackTrace);
+    }
+  }
+
+  /// Stops [agent]'s running turn, lets go of its harness process and turns
+  /// off its auto-continuation, so no quota reset sends it "Continue.". It is
+  /// retired either way, so a failure is only logged.
+  Future<void> _stopRetired({required SesoriAgent agent}) async {
+    await _stopTurn(agent: agent);
+    try {
       final release = await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
       Log.i("Harness process of retired agent ${agent.id}: ${release.name}");
       await _continuations.setEnabled(sessionId: agent.sessionId, enabled: false);
@@ -1047,20 +1136,15 @@ class SesoriAgentService({
 
   static String _names(Iterable<String> names) => names.join(", ");
 
-  /// Pauses the calling agent with [reason]. An agent already paused keeps
-  /// its first pause.
+  /// Pauses the calling agent with [reason]; it ends its own turn. An agent
+  /// already paused keeps its first pause.
   Future<SesoriAgentPause> pauseSelf({required SesoriToolCaller caller, required String reason}) async {
     final agent = await _member(caller: caller);
     if (agent.role != SesoriAgentRole.agent) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.agentOnly);
     }
     if (agent.pause case final pause?) return pause;
-    final pause = SesoriAgentPause(
-      pausedAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
-      reason: reason,
-    );
-    await _agents.setPause(agentId: agent.id, pause: pause);
-    return pause;
+    return await _pause(agent: agent, reason: reason, pausedBy: SesoriAgentPauser.self);
   }
 
   /// Who the caller is, with its instructions, the skills it loads and its

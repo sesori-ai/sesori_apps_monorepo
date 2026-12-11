@@ -18,6 +18,18 @@ enum SesoriOpeningNoticeKind() {
   takenOver,
 }
 
+/// Who paused an agent.
+enum SesoriAgentPauserKind() {
+  /// The user, from the app.
+  user,
+
+  /// Its orchestrator, through `pause_agent`.
+  sesori,
+
+  /// The agent itself, through `pause_self`.
+  self,
+}
+
 /// The orchestrator and agents of each profile. Each has exactly one session,
 /// and the row goes with its profile or its session. A retired agent keeps
 /// its row and session, off the roster, so its history stays readable.
@@ -45,6 +57,14 @@ class SesoriAgentsTable() extends Table {
   /// UTC milliseconds; set exactly when [pauseReason] is.
   IntColumn get pausedAt => integer().nullable()();
   TextColumn get pauseReason => text().nullable()();
+
+  /// Who paused the agent; set with every pause. A column check, since a
+  /// migration can add one with the column: it can only keep the column empty
+  /// while the agent runs, because rows paused before it existed get theirs
+  /// right after it is added.
+  TextColumn get pausedBy => textEnum<SesoriAgentPauserKind>().nullable().customConstraint(
+    "NULL CHECK (paused_by IS NULL OR paused_at IS NOT NULL)",
+  )();
 
   /// UTC milliseconds.
   IntColumn get createdAt => integer()();

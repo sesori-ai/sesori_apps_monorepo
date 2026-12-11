@@ -115,6 +115,18 @@ class AgentToolGroup({
         final agents = await _agents.listAgents(caller: caller);
         if (agents.isEmpty) return "Your profile has no agents yet. Start one with create_agent.";
         return [for (final agent in agents) _agentLine(agent: agent)].join("\n");
+      case AgentTool.pauseAgent:
+        final args = _arguments.parse(json: arguments, fromJson: PauseAgentArguments.fromJson);
+        final (:agent, :pause) = await _agents.pauseAgent(
+          caller: caller,
+          agentId: args.agentId,
+          reason: requiredToolText(value: args.reason, field: "reason"),
+        );
+        // The agent as it was before the call: paused already, it keeps that pause.
+        return switch (agent.pause) {
+          null => "Paused ${agent.name}. Resume it with resume_agent.",
+          _ => "${agent.name} was already ${_pausedText(pause: pause)}; that pause stays.",
+        };
       case AgentTool.resumeAgent:
         final args = _arguments.parse(json: arguments, fromJson: AgentIdArguments.fromJson);
         final agent = await _agents.resumeAgent(caller: caller, agentId: args.agentId);
@@ -187,7 +199,12 @@ class AgentToolGroup({
               "agents. Sesori, the user's orchestrator, gives you your work.",
       },
       if (member.role == SesoriAgentRole.orchestrator) sesoriPlaybook,
-      if (member.pause case final pause?) "You are paused (${pause.reason}). Do nothing until Sesori resumes you.",
+      if (member.pause case final pause?)
+        switch (pause.pausedBy) {
+          SesoriAgentPauser.user => "The user paused you. Do nothing until you are resumed.",
+          SesoriAgentPauser.sesori => "Sesori paused you (${pause.reason}). Do nothing until you are resumed.",
+          SesoriAgentPauser.self => "You paused yourself (${pause.reason}). Do nothing until you are resumed.",
+        },
       if (instructions == null) "You have no instructions yet." else "Your instructions:\n\n$instructions",
       if (brief.openWork.isNotEmpty)
         ["Your open work:", for (final item in brief.openWork) _openWorkLine(item: item)].join("\n"),
@@ -225,9 +242,16 @@ class AgentToolGroup({
       "- ${agent.name} (id: ${agent.id})",
       if (agent.label case final label?) "  label: $label",
       "  harness: ${agent.pluginId}",
-      if (agent.pause case final pause?) "  paused: ${pause.reason}" else "  running",
+      if (agent.pause case final pause?) "  ${_pausedText(pause: pause)}" else "  running",
     ].join("\n");
   }
+
+  /// Who paused an agent, and why when Sesori or the agent gave a reason.
+  static String _pausedText({required SesoriAgentPause pause}) => switch (pause.pausedBy) {
+    SesoriAgentPauser.user => "paused by the user",
+    SesoriAgentPauser.sesori => "paused by Sesori (${pause.reason})",
+    SesoriAgentPauser.self => "paused by itself (${pause.reason})",
+  };
 
   String _outsideSessionsText({required OutsideSessionList list}) {
     final stillImporting = list.importStillRunning
@@ -290,6 +314,9 @@ class AgentToolGroup({
       SesoriAgentRefusal.folderNotDirectory => "folder is not a directory.",
       SesoriAgentRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
       SesoriAgentRefusal.notPaused => "That agent is not paused.",
+      SesoriAgentRefusal.pausedByUser =>
+        "The user paused that agent, so only they can resume it, from the app. Ask them in your chat if it should go "
+            "on.",
       SesoriAgentRefusal.sameAgent => "An agent cannot be merged into itself.",
       SesoriAgentRefusal.targetPaused => "The agent to merge into is paused; resume it with resume_agent first.",
     };

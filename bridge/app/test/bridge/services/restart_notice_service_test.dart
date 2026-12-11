@@ -105,7 +105,11 @@ void main() {
     await addWork(agent: paused);
     await agents.setPause(
       agentId: paused.id,
-      pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 11), reason: "Waiting on the user"),
+      pause: SesoriAgentPause(
+        pausedAt: DateTime.utc(2026, 12, 11),
+        reason: "Waiting on the user",
+        pausedBy: SesoriAgentPauser.self,
+      ),
     );
     final retired = await addMember(sessionId: "retired", role: SesoriAgentRole.agent);
     await addWork(agent: retired);
@@ -146,7 +150,11 @@ void main() {
       if (sessionId != agent.sessionId) return;
       await agents.setPause(
         agentId: agent.id,
-        pause: SesoriAgentPause(pausedAt: DateTime.utc(2026, 12, 11), reason: "Paused itself"),
+        pause: SesoriAgentPause(
+          pausedAt: DateTime.utc(2026, 12, 11),
+          reason: "Paused itself",
+          pausedBy: SesoriAgentPauser.self,
+        ),
       );
     };
 

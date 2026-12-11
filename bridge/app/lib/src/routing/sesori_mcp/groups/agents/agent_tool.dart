@@ -74,10 +74,29 @@ enum AgentTool({
         "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
     inputSchema: _noArguments,
   ),
+  pauseAgent(
+    wireName: "pause_agent",
+    readOnly: false,
+    description:
+        "Pause an agent in your profile: its running turn stops, and it takes no messages and starts no turn until "
+        "it is resumed. Work you add to its list and waiting wake-ups reach it once it resumes. Find ids with "
+        "list_agents. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": {"type": "string"},
+        "reason": {"type": "string", "description": "Why, for the agent and the user."},
+      },
+      "required": ["agent_id", "reason"],
+      "additionalProperties": false,
+    },
+  ),
   resumeAgent(
     wireName: "resume_agent",
     readOnly: false,
-    description: "Resume an agent in your profile that paused itself. Find ids with list_agents. Sesori only.",
+    description:
+        "Resume an agent in your profile that you or the agent itself paused; one the user paused only they can "
+        "resume, from the app. Find ids with list_agents. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {

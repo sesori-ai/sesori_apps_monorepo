@@ -9260,6 +9260,12 @@ mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
   int? get pausedAt;
   String? get pauseReason;
 
+  /// Who paused the agent; set with every pause. A column check, since a
+  /// migration can add one with the column: it can only keep the column empty
+  /// while the agent runs, because rows paused before it existed get theirs
+  /// right after it is added.
+  SesoriAgentPauserKind? get pausedBy;
+
   /// UTC milliseconds.
   int get createdAt;
 
@@ -9292,6 +9298,11 @@ mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
     }
     if (!nullToAbsent || pauseReason != null) {
       map['pause_reason'] = Variable<String>(pauseReason);
+    }
+    if (!nullToAbsent || pausedBy != null) {
+      map['paused_by'] = Variable<String>(
+        $SesoriAgentsTableTable.$converterpausedByn.toSql(pausedBy),
+      );
     }
     map['created_at'] = Variable<int>(createdAt);
     if (!nullToAbsent || pendingOpeningNotice != null) {
@@ -9411,6 +9422,20 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<SesoriAgentPauserKind?, String>
+  pausedBy =
+      GeneratedColumn<String>(
+        'paused_by',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        $customConstraints:
+            'NULL CHECK (paused_by IS NULL OR paused_at IS NOT NULL)',
+      ).withConverter<SesoriAgentPauserKind?>(
+        $SesoriAgentsTableTable.$converterpausedByn,
+      );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -9459,6 +9484,7 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
     pluginId,
     pausedAt,
     pauseReason,
+    pausedBy,
     createdAt,
     pendingOpeningNotice,
     retiredAt,
@@ -9594,6 +9620,12 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
         DriftSqlType.string,
         data['${effectivePrefix}pause_reason'],
       ),
+      pausedBy: $SesoriAgentsTableTable.$converterpausedByn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}paused_by'],
+        ),
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -9620,6 +9652,12 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
 
   static JsonTypeConverter2<SesoriAgentKind, String, String> $converterkind =
       const EnumNameConverter<SesoriAgentKind>(SesoriAgentKind.values);
+  static JsonTypeConverter2<SesoriAgentPauserKind, String, String>
+  $converterpausedBy = const EnumNameConverter<SesoriAgentPauserKind>(
+    SesoriAgentPauserKind.values,
+  );
+  static JsonTypeConverter2<SesoriAgentPauserKind?, String?, String?>
+  $converterpausedByn = JsonTypeConverter2.asNullable($converterpausedBy);
   static JsonTypeConverter2<SesoriOpeningNoticeKind, String, String>
   $converterpendingOpeningNotice =
       const EnumNameConverter<SesoriOpeningNoticeKind>(
@@ -9659,6 +9697,13 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
   @override
   final String? pauseReason;
 
+  /// Who paused the agent; set with every pause. A column check, since a
+  /// migration can add one with the column: it can only keep the column empty
+  /// while the agent runs, because rows paused before it existed get theirs
+  /// right after it is added.
+  @override
+  final SesoriAgentPauserKind? pausedBy;
+
   /// UTC milliseconds.
   @override
   final int createdAt;
@@ -9683,6 +9728,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     required this.pluginId,
     this.pausedAt,
     this.pauseReason,
+    this.pausedBy,
     required this.createdAt,
     this.pendingOpeningNotice,
     this.retiredAt,
@@ -9704,6 +9750,9 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       pauseReason: pauseReason == null && nullToAbsent
           ? const Value.absent()
           : Value(pauseReason),
+      pausedBy: pausedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedBy),
       createdAt: Value(createdAt),
       pendingOpeningNotice: pendingOpeningNotice == null && nullToAbsent
           ? const Value.absent()
@@ -9731,6 +9780,9 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       pluginId: serializer.fromJson<String>(json['pluginId']),
       pausedAt: serializer.fromJson<int?>(json['pausedAt']),
       pauseReason: serializer.fromJson<String?>(json['pauseReason']),
+      pausedBy: $SesoriAgentsTableTable.$converterpausedByn.fromJson(
+        serializer.fromJson<String?>(json['pausedBy']),
+      ),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       pendingOpeningNotice: $SesoriAgentsTableTable
           .$converterpendingOpeningNoticen
@@ -9753,6 +9805,9 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       'pluginId': serializer.toJson<String>(pluginId),
       'pausedAt': serializer.toJson<int?>(pausedAt),
       'pauseReason': serializer.toJson<String?>(pauseReason),
+      'pausedBy': serializer.toJson<String?>(
+        $SesoriAgentsTableTable.$converterpausedByn.toJson(pausedBy),
+      ),
       'createdAt': serializer.toJson<int>(createdAt),
       'pendingOpeningNotice': serializer.toJson<String?>(
         $SesoriAgentsTableTable.$converterpendingOpeningNoticen.toJson(
@@ -9773,6 +9828,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     String? pluginId,
     Value<int?> pausedAt = const Value.absent(),
     Value<String?> pauseReason = const Value.absent(),
+    Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
     int? createdAt,
     Value<SesoriOpeningNoticeKind?> pendingOpeningNotice = const Value.absent(),
     Value<int?> retiredAt = const Value.absent(),
@@ -9786,6 +9842,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     pluginId: pluginId ?? this.pluginId,
     pausedAt: pausedAt.present ? pausedAt.value : this.pausedAt,
     pauseReason: pauseReason.present ? pauseReason.value : this.pauseReason,
+    pausedBy: pausedBy.present ? pausedBy.value : this.pausedBy,
     createdAt: createdAt ?? this.createdAt,
     pendingOpeningNotice: pendingOpeningNotice.present
         ? pendingOpeningNotice.value
@@ -9805,6 +9862,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
       pauseReason: data.pauseReason.present
           ? data.pauseReason.value
           : this.pauseReason,
+      pausedBy: data.pausedBy.present ? data.pausedBy.value : this.pausedBy,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       pendingOpeningNotice: data.pendingOpeningNotice.present
           ? data.pendingOpeningNotice.value
@@ -9825,6 +9883,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
           ..write('pluginId: $pluginId, ')
           ..write('pausedAt: $pausedAt, ')
           ..write('pauseReason: $pauseReason, ')
+          ..write('pausedBy: $pausedBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('pendingOpeningNotice: $pendingOpeningNotice, ')
           ..write('retiredAt: $retiredAt')
@@ -9843,6 +9902,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
     pluginId,
     pausedAt,
     pauseReason,
+    pausedBy,
     createdAt,
     pendingOpeningNotice,
     retiredAt,
@@ -9860,6 +9920,7 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
           other.pluginId == this.pluginId &&
           other.pausedAt == this.pausedAt &&
           other.pauseReason == this.pauseReason &&
+          other.pausedBy == this.pausedBy &&
           other.createdAt == this.createdAt &&
           other.pendingOpeningNotice == this.pendingOpeningNotice &&
           other.retiredAt == this.retiredAt);
@@ -9875,6 +9936,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
   final Value<String> pluginId;
   final Value<int?> pausedAt;
   final Value<String?> pauseReason;
+  final Value<SesoriAgentPauserKind?> pausedBy;
   final Value<int> createdAt;
   final Value<SesoriOpeningNoticeKind?> pendingOpeningNotice;
   final Value<int?> retiredAt;
@@ -9888,6 +9950,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     this.pluginId = const Value.absent(),
     this.pausedAt = const Value.absent(),
     this.pauseReason = const Value.absent(),
+    this.pausedBy = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.pendingOpeningNotice = const Value.absent(),
     this.retiredAt = const Value.absent(),
@@ -9902,6 +9965,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     required String pluginId,
     this.pausedAt = const Value.absent(),
     this.pauseReason = const Value.absent(),
+    this.pausedBy = const Value.absent(),
     required int createdAt,
     this.pendingOpeningNotice = const Value.absent(),
     this.retiredAt = const Value.absent(),
@@ -9922,6 +9986,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     Expression<String>? pluginId,
     Expression<int>? pausedAt,
     Expression<String>? pauseReason,
+    Expression<String>? pausedBy,
     Expression<int>? createdAt,
     Expression<String>? pendingOpeningNotice,
     Expression<int>? retiredAt,
@@ -9936,6 +10001,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
       if (pluginId != null) 'plugin_id': pluginId,
       if (pausedAt != null) 'paused_at': pausedAt,
       if (pauseReason != null) 'pause_reason': pauseReason,
+      if (pausedBy != null) 'paused_by': pausedBy,
       if (createdAt != null) 'created_at': createdAt,
       if (pendingOpeningNotice != null)
         'pending_opening_notice': pendingOpeningNotice,
@@ -9953,6 +10019,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     Value<String>? pluginId,
     Value<int?>? pausedAt,
     Value<String?>? pauseReason,
+    Value<SesoriAgentPauserKind?>? pausedBy,
     Value<int>? createdAt,
     Value<SesoriOpeningNoticeKind?>? pendingOpeningNotice,
     Value<int?>? retiredAt,
@@ -9967,6 +10034,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
       pluginId: pluginId ?? this.pluginId,
       pausedAt: pausedAt ?? this.pausedAt,
       pauseReason: pauseReason ?? this.pauseReason,
+      pausedBy: pausedBy ?? this.pausedBy,
       createdAt: createdAt ?? this.createdAt,
       pendingOpeningNotice: pendingOpeningNotice ?? this.pendingOpeningNotice,
       retiredAt: retiredAt ?? this.retiredAt,
@@ -10005,6 +10073,11 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
     if (pauseReason.present) {
       map['pause_reason'] = Variable<String>(pauseReason.value);
     }
+    if (pausedBy.present) {
+      map['paused_by'] = Variable<String>(
+        $SesoriAgentsTableTable.$converterpausedByn.toSql(pausedBy.value),
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -10033,6 +10106,7 @@ class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
           ..write('pluginId: $pluginId, ')
           ..write('pausedAt: $pausedAt, ')
           ..write('pauseReason: $pauseReason, ')
+          ..write('pausedBy: $pausedBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('pendingOpeningNotice: $pendingOpeningNotice, ')
           ..write('retiredAt: $retiredAt')
@@ -21753,6 +21827,7 @@ typedef $$SesoriAgentsTableTableCreateCompanionBuilder =
       required String pluginId,
       Value<int?> pausedAt,
       Value<String?> pauseReason,
+      Value<SesoriAgentPauserKind?> pausedBy,
       required int createdAt,
       Value<SesoriOpeningNoticeKind?> pendingOpeningNotice,
       Value<int?> retiredAt,
@@ -21768,6 +21843,7 @@ typedef $$SesoriAgentsTableTableUpdateCompanionBuilder =
       Value<String> pluginId,
       Value<int?> pausedAt,
       Value<String?> pauseReason,
+      Value<SesoriAgentPauserKind?> pausedBy,
       Value<int> createdAt,
       Value<SesoriOpeningNoticeKind?> pendingOpeningNotice,
       Value<int?> retiredAt,
@@ -21927,6 +22003,16 @@ class $$SesoriAgentsTableTableFilterComposer
   ColumnFilters<String> get pauseReason => $composableBuilder(
     column: $table.pauseReason,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    SesoriAgentPauserKind?,
+    SesoriAgentPauserKind,
+    String
+  >
+  get pausedBy => $composableBuilder(
+    column: $table.pausedBy,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<int> get createdAt => $composableBuilder(
@@ -22117,6 +22203,11 @@ class $$SesoriAgentsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get pausedBy => $composableBuilder(
+    column: $table.pausedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -22211,6 +22302,10 @@ class $$SesoriAgentsTableTableAnnotationComposer
     column: $table.pauseReason,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<SesoriAgentPauserKind?, String>
+  get pausedBy =>
+      $composableBuilder(column: $table.pausedBy, builder: (column) => column);
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -22398,6 +22493,7 @@ class $$SesoriAgentsTableTableTableManager
                 Value<String> pluginId = const Value.absent(),
                 Value<int?> pausedAt = const Value.absent(),
                 Value<String?> pauseReason = const Value.absent(),
+                Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<SesoriOpeningNoticeKind?> pendingOpeningNotice =
                     const Value.absent(),
@@ -22412,6 +22508,7 @@ class $$SesoriAgentsTableTableTableManager
                 pluginId: pluginId,
                 pausedAt: pausedAt,
                 pauseReason: pauseReason,
+                pausedBy: pausedBy,
                 createdAt: createdAt,
                 pendingOpeningNotice: pendingOpeningNotice,
                 retiredAt: retiredAt,
@@ -22427,6 +22524,7 @@ class $$SesoriAgentsTableTableTableManager
                 required String pluginId,
                 Value<int?> pausedAt = const Value.absent(),
                 Value<String?> pauseReason = const Value.absent(),
+                Value<SesoriAgentPauserKind?> pausedBy = const Value.absent(),
                 required int createdAt,
                 Value<SesoriOpeningNoticeKind?> pendingOpeningNotice =
                     const Value.absent(),
@@ -22441,6 +22539,7 @@ class $$SesoriAgentsTableTableTableManager
                 pluginId: pluginId,
                 pausedAt: pausedAt,
                 pauseReason: pauseReason,
+                pausedBy: pausedBy,
                 createdAt: createdAt,
                 pendingOpeningNotice: pendingOpeningNotice,
                 retiredAt: retiredAt,
