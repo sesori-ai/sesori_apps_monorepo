@@ -54,7 +54,7 @@ void main() {
 
   Future<WorkItem> addWork({required SesoriAgent agent}) => work.add(
     sessionId: agent.sessionId,
-    draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
+    draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
     now: DateTime.utc(2026, 12, 11),
   );
 

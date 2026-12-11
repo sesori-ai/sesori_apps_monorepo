@@ -104,6 +104,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
             subtasks: [
               for (final text in args.subtasks ?? const <String>[]) requiredToolText(value: text, field: "subtasks"),
             ],
+            dutyId: null,
           ),
         );
         return "Added “${added.item.name}” (id: ${added.item.id}) to ${_whose(caller: caller, owner: added.owner)} "

@@ -109,6 +109,7 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
                 for (final text in item.subtasks ?? const <String>[])
                   requiredToolText(value: text, field: "work_item.subtasks"),
               ],
+              dutyId: null,
             ),
             null => null,
           },

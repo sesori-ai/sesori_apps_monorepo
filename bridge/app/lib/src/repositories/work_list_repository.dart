@@ -42,6 +42,7 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
       createdAt: now,
       updatedAt: now,
       state: const WorkItemState.open(),
+      dutyId: draft.dutyId,
     );
     await _putItem(sessionId: sessionId, item: item);
     return item;

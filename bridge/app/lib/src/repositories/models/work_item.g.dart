@@ -19,6 +19,7 @@ _WorkItem _$WorkItemFromJson(Map json) => _WorkItem(
   state: WorkItemState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
+  dutyId: json['dutyId'] as String?,
 );
 
 Map<String, dynamic> _$WorkItemToJson(_WorkItem instance) => <String, dynamic>{
@@ -30,6 +31,7 @@ Map<String, dynamic> _$WorkItemToJson(_WorkItem instance) => <String, dynamic>{
   'createdAt': instance.createdAt.toIso8601String(),
   'updatedAt': instance.updatedAt.toIso8601String(),
   'state': instance.state.toJson(),
+  'dutyId': ?instance.dutyId,
 };
 
 WorkItemOpen _$WorkItemOpenFromJson(Map json) => WorkItemOpen($type: json['kind'] as String?);

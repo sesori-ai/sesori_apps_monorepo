@@ -66,7 +66,7 @@ void main() {
 
   Future<WorkItem> addWork({required SesoriAgent agent, String name = "Ship the fix"}) => work.add(
     sessionId: agent.sessionId,
-    draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+    draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
     now: now,
   );
 

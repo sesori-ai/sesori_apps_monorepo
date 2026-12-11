@@ -73,6 +73,19 @@ enum DutyRefusal() {
 /// A script duty whose script is to run now for [owner], in its folder.
 typedef DueScript = ({SesoriDuty duty, SesoriAgent owner, String script});
 
+/// What a fire did to its owner's list.
+enum DutyItemChange() {
+  /// Added a new item.
+  added,
+
+  /// Added a script's new output to the item it added before, which is not
+  /// completed yet.
+  appended,
+}
+
+/// A fire whose [owner] is to be told what it did to [item].
+typedef _DutyFired = ({SesoriAgent owner, SesoriDuty duty, WorkItem item, DutyItemChange change});
+
 class const DutyRefusedException({required final DutyRefusal reason}) implements Exception {
   @override
   String toString() => "DutyRefusedException: ${reason.name}";
@@ -98,7 +111,9 @@ class const UnknownDutyProjectException({required final String project, required
 /// may carry a command, which each fire runs first; its result joins the
 /// item's details. A script duty fires when its script reports something,
 /// which `DutyScriptService` runs: this service only hands it the due ones
-/// and adds the item.
+/// and adds the item. While the item a script duty added is not completed,
+/// blocked or not, its next fires add their output to that item rather than
+/// stacking new ones.
 class DutyService({
   required final SesoriAgentRepository _agents,
   required final SessionRepository _sessions,
@@ -318,12 +333,8 @@ class DutyService({
         continue;
       }
       try {
-        if (await _fire(dutyId: listed.id, now: now, commandResult: null) case (
-          :final owner,
-          :final duty,
-          :final item,
-        )) {
-          unawaited(_tell(owner: owner, duty: duty, item: item));
+        if (await _fire(dutyId: listed.id, now: now, commandResult: null) case final fired?) {
+          unawaited(_tell(fired: fired));
         }
       } on Object catch (error, stackTrace) {
         Log.w("Duty ${listed.id} of profile ${listed.profileId} could not fire", error, stackTrace);
@@ -369,10 +380,12 @@ class DutyService({
   }
 
   /// Fires the script duty [dutyId] because its script printed [output]:
-  /// adds its item, with [output] after its details, to its owner's list and
-  /// tells the owner after its turn without waiting for it. Taking its run
-  /// already moved it on. Does nothing when the duty was deleted, turned off
-  /// or given a schedule meanwhile, or its profile lost its orchestrator.
+  /// adds [output], in a section stamped with the time, to the item the duty
+  /// added to its owner's list when that is not completed yet, otherwise
+  /// adds a new item with [output] after its details. Then tells the owner
+  /// after its turn without waiting for it. Taking its run already moved it
+  /// on. Does nothing when the duty was deleted, turned off or given a
+  /// schedule meanwhile, or its profile lost its orchestrator.
   Future<void> fire({required String dutyId, required String output}) async {
     final fired = await _duties.transaction(
       action: () async {
@@ -380,12 +393,19 @@ class DutyService({
         if (duty == null || !duty.enabled || duty.cadence is! DutyCadenceScript) return null;
         final owner = await _owner(duty: duty);
         if (owner == null) return null;
-        return await _addItem(duty: duty, owner: owner, appended: "Its script printed:\n$output");
+        final section = "$_scriptSectionLead (${_stamp(at: _now())}):\n$output";
+        final open = await _workList.openDutyItem(owner: owner, dutyId: duty.id);
+        if (open == null) return await _addItem(duty: duty, owner: owner, appended: section);
+        final item = await _workList.replaceDutyDetails(
+          owner: owner,
+          item: open,
+          details: _withOutput(details: open.details, head: duty.template.details, section: section),
+        );
+        Log.i("Duty ${duty.id} added its script's output to work item ${item.id} of ${owner.id}");
+        return await _toTell(owner: owner, duty: duty, item: item, change: DutyItemChange.appended);
       },
     );
-    if (fired case (:final owner, :final duty, :final item)) {
-      unawaited(_tell(owner: owner, duty: duty, item: item));
-    }
+    if (fired != null) unawaited(_tell(fired: fired));
   }
 
   /// Waits for the running commands, which the command service's own
@@ -414,9 +434,7 @@ class DutyService({
       );
       // The notice waits for the owner's turn to end, which neither the
       // duty's next command nor shutdown waits for.
-      if (fired case (:final owner, :final duty, :final item)) {
-        unawaited(_tell(owner: owner, duty: duty, item: item));
-      }
+      if (fired != null) unawaited(_tell(fired: fired));
     } on Object catch (error, stackTrace) {
       Log.w("Duty ${duty.id} of profile ${duty.profileId} could not run its command and fire", error, stackTrace);
     }
@@ -440,6 +458,31 @@ class DutyService({
     return "${joined.substring(0, WorkListService.maxDetailsLength - 1)}…";
   }
 
+  /// How each section of a script's output starts.
+  static const String _scriptSectionLead = "Its script printed";
+
+  /// [section] after an item's [details]. When that passes the work list's
+  /// limit, the oldest output goes: the duty's own details, [head], stay
+  /// first, then a line saying output was trimmed, then the newest whole
+  /// sections that fit.
+  static String _withOutput({required String? details, required String? head, required String section}) {
+    final joined = details == null ? section : "$details\n\n$section";
+    if (joined.length <= WorkListService.maxDetailsLength) return joined;
+    final kept = "${head == null ? "" : "$head\n\n"}(Older output was trimmed.)\n\n";
+    final room = WorkListService.maxDetailsLength - kept.length;
+    // Details so long that the newest output alone does not fit are cut as a
+    // new item's would be.
+    if (room < section.length) return _appended(details: head, text: section);
+    return "$kept${joined.substring(joined.indexOf(_scriptSectionLead, joined.length - room))}";
+  }
+
+  /// [at] in UTC to the minute, such as `2026-12-08 06:00 UTC`.
+  static String _stamp({required DateTime at}) {
+    final utc = at.toUtc();
+    String two(int value) => value.toString().padLeft(2, "0");
+    return "${utc.year}-${two(utc.month)}-${two(utc.day)} ${two(utc.hour)}:${two(utc.minute)} UTC";
+  }
+
   /// Fires the duty [dutyId] when it is still due at [now]: moves it on to
   /// its next time and adds its work item to its owner's list, in one
   /// transaction, so an edit lands wholly before or after the fire and a
@@ -448,7 +491,7 @@ class DutyService({
   /// duty is no longer due, the owner is paused (the addition is held for
   /// its resume), or the profile has no orchestrator to take the work, in
   /// which case the duty stays due for a later pass.
-  Future<({SesoriAgent owner, SesoriDuty duty, WorkItem item})?> _fire({
+  Future<_DutyFired?> _fire({
     required String dutyId,
     required DateTime now,
     required String? commandResult,
@@ -478,7 +521,7 @@ class DutyService({
   /// Adds [duty]'s work item, with [appended] after its details, to
   /// [owner]'s list. Returns what the owner is to be told; null when the
   /// owner is paused, which holds the addition for its resume.
-  Future<({SesoriAgent owner, SesoriDuty duty, WorkItem item})?> _addItem({
+  Future<_DutyFired?> _addItem({
     required SesoriDuty duty,
     required SesoriAgent owner,
     required String? appended,
@@ -494,15 +537,38 @@ class DutyService({
           null => template.details,
         },
         subtasks: template.subtasks,
+        dutyId: duty.id,
       ),
     );
     Log.i("Duty ${duty.id} added work item ${item.id} to the list of ${owner.id}");
+    return await _toTell(owner: owner, duty: duty, item: item, change: DutyItemChange.added);
+  }
+
+  /// What [owner] is to be told about the [change] [duty] made to [item];
+  /// null when the owner is paused, which holds the change for its resume.
+  Future<_DutyFired?> _toTell({
+    required SesoriAgent owner,
+    required SesoriDuty duty,
+    required WorkItem item,
+    required DutyItemChange change,
+  }) async {
     if (owner.pause != null) {
-      await _workList.holdDutyAddition(agent: owner, item: item, dutyName: duty.name);
+      await _workList.holdDutyChange(
+        agent: owner,
+        item: item,
+        text: _heldChange(duty: duty, item: item, change: change),
+      );
       return null;
     }
-    return (owner: owner, duty: duty, item: item);
+    return (owner: owner, duty: duty, item: item, change: change);
   }
+
+  /// How a paused owner's resume notice tells [change].
+  static String _heldChange({required SesoriDuty duty, required WorkItem item, required DutyItemChange change}) =>
+      switch (change) {
+        DutyItemChange.added => "duty “${duty.name}” added “${item.name}”",
+        DutyItemChange.appended => "duty “${duty.name}” added new output to “${item.name}”",
+      };
 
   /// Who takes [duty]'s work now: its agent, or the profile's orchestrator
   /// when it has none, which a deleted owner also leaves.
@@ -511,9 +577,11 @@ class DutyService({
     null => await _agents.orchestratorOf(profileId: duty.profileId),
   };
 
-  /// Tells [owner] after its turn that [duty] added [item]. An owner that
-  /// paused while the notice waited gets the addition held for its resume.
-  Future<void> _tell({required SesoriAgent owner, required SesoriDuty duty, required WorkItem item}) async {
+  /// Tells the fire's owner after its turn what its duty did to its item.
+  /// An owner that paused while the notice waited gets the change held for
+  /// its resume.
+  Future<void> _tell({required _DutyFired fired}) async {
+    final (:owner, :duty, :item, :change) = fired;
     final outcome = await _notices.deliver(
       sessionId: owner.sessionId,
       timing: SessionNoticeTiming.afterTurn,
@@ -521,12 +589,17 @@ class DutyService({
         final current = await _agents.agentById(agentId: owner.id);
         if (current == null) return null;
         if (current.pause != null) {
-          await _workList.holdDutyAddition(agent: current, item: item, dutyName: duty.name);
+          await _workList.holdDutyChange(
+            agent: current,
+            item: item,
+            text: _heldChange(duty: duty, item: item, change: change),
+          );
           return null;
         }
         return _firedNotice(
           duty: duty,
           item: item,
+          change: change,
           skillIndex: await _learning.skillIndex(member: current),
         );
       },
@@ -537,17 +610,32 @@ class DutyService({
 
   /// [skillIndex] lists the skills the owner loads, so it can read the ones
   /// the work needs.
-  static SessionNotice _firedNotice({required SesoriDuty duty, required WorkItem item, required String? skillIndex}) {
+  static SessionNotice _firedNotice({
+    required SesoriDuty duty,
+    required WorkItem item,
+    required DutyItemChange change,
+    required String? skillIndex,
+  }) {
     final subtasks = switch (item.subtasks.length) {
       0 => "",
       1 => " (1 subtask)",
       final count => " ($count subtasks)",
     };
+    final (summary, what) = switch (change) {
+      DutyItemChange.added => (
+        "Duty “${duty.name}” added “${item.name}”$subtasks to the work list.",
+        "added the work item “${item.name}” (id: ${item.id}) to your work list. Read it with get_work_item",
+      ),
+      DutyItemChange.appended => (
+        "Duty “${duty.name}” added new output to “${item.name}”.",
+        "added its script's new output to the end of the details of the work item “${item.name}” "
+            "(id: ${item.id}), which you have not completed yet. Read it with get_work_item",
+      ),
+    };
     return SessionNotice(
-      summary: "Duty “${duty.name}” added “${item.name}”$subtasks to the work list.",
+      summary: summary,
       guidance:
-          "Your duty “${duty.name}” (id: ${duty.id}) came due and added the work item “${item.name}” "
-          "(id: ${item.id}) to your work list. Read it with get_work_item, do it, and complete it with "
+          "Your duty “${duty.name}” (id: ${duty.id}) came due and $what, do it, and complete it with "
           "complete_work_item.${skillIndex == null ? "" : "\n\n$skillIndex"}",
       reference: null,
       detail: SesoriNotice.dutyFired(dutyName: duty.name, itemName: item.name, subtaskCount: item.subtasks.length),

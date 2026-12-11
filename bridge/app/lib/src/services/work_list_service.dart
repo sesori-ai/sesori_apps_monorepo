@@ -217,6 +217,7 @@ class WorkListService({
                 for (final subtask in item.subtasks)
                   if (subtask.completedAt == null) subtask.text,
               ],
+              dutyId: item.dutyId,
             );
             copies[item.id] = await add(owner: into, draft: draft);
           } on WorkListRefusedException catch (error) {
@@ -293,20 +294,37 @@ class WorkListService({
         summary: _optional(text: draft.summary, max: maxSummaryLength, refusal: WorkListRefusal.summaryTooLong),
         details: _optional(text: draft.details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong),
         subtasks: [for (final text in draft.subtasks) _subtaskText(text: text)],
+        dutyId: draft.dutyId,
       ),
       now: _now(),
     );
   }
 
-  /// Stores that the duty [dutyName] added [item] to the list of [agent],
-  /// which is paused and so was not told; the notice that follows its resume
-  /// says so with Sesori's changes.
-  Future<void> holdDutyAddition({required SesoriAgent agent, required WorkItem item, required String dutyName}) {
+  /// The item the duty [dutyId] added to [owner]'s list that is not
+  /// completed yet, blocked or not; null when there is none.
+  Future<WorkItem?> openDutyItem({required SesoriAgent owner, required String dutyId}) async => [
+    for (final item in await _work.itemsOf(sessionId: owner.sessionId))
+      if (item.dutyId == dutyId && !item.isCompleted) item,
+  ].lastOrNull;
+
+  /// Gives [item] of [owner]'s list [details] without telling anyone, as a
+  /// duty that tells its owner itself does. [details] must fit
+  /// [maxDetailsLength].
+  Future<WorkItem> replaceDutyDetails({required SesoriAgent owner, required WorkItem item, required String details}) =>
+      _save(
+        owner: owner,
+        item: item.copyWith(details: details),
+      );
+
+  /// Stores [text], what a duty did to [item] on the list of [agent], which
+  /// is paused and so was not told; the notice that follows its resume says
+  /// so with Sesori's changes.
+  Future<void> holdDutyChange({required SesoriAgent agent, required WorkItem item, required String text}) {
     return _work.addChange(
       sessionId: agent.sessionId,
       itemId: item.id,
       itemName: item.name,
-      text: "duty “$dutyName” added “${item.name}”",
+      text: text,
       waitEnded: false,
       now: _now(),
     );

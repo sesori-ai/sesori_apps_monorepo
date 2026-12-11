@@ -18,6 +18,10 @@ sealed class const WorkItem._() with _$WorkItem {
     required DateTime createdAt,
     required DateTime updatedAt,
     required WorkItemState state,
+
+    /// The duty that added it; null for one added by hand, or by a duty
+    /// before items kept it.
+    required String? dutyId,
   }) = _WorkItem;
 
   factory fromJson(Map<String, dynamic> json) => _$WorkItemFromJson(json);
@@ -212,11 +216,12 @@ sealed class WorkChange with _$WorkChange {
   factory fromJson(Map<String, dynamic> json) => _$WorkChangeFromJson(json);
 }
 
-/// A new item before it is stored: what an orchestrator, an agent or, later,
-/// a duty asks to add.
+/// A new item before it is stored: what an orchestrator, an agent or a duty
+/// asks to add. [dutyId] names the duty that adds it.
 final class const WorkItemDraft({
   required final String name,
   required final String? summary,
   required final String? details,
   required final List<String> subtasks,
+  required final String? dutyId,
 });
