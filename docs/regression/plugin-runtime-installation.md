@@ -78,7 +78,8 @@ from the app or management API, or at bridge start when Sesori manages an older 
   larger budget never skips traversal or symlink checks; command timeouts remain observable failures with rejected
   staging cleanup.
 - The command is accepted immediately because an install can outlast a request budget;
-  progress reports phases with an optional download percentage. Completion re-inspects setup;
+  progress reports phases, with bytes downloaded, the total when known, and a percentage while downloading.
+  Completion re-inspects setup;
   a setup snapshot alone is not evidence of a historical installation failure.
 - Success then implies enable: the harness is persisted enabled, setup is re-inspected,
   and the post-install enable phase starts it when ready. Authentication-required after successful provisioning reports
@@ -117,9 +118,15 @@ from the app or management API, or at bridge start when Sesori manages an older 
   but waiting for sign-in) stays silent: no progress events and no in-progress row, so the
   harness keeps its state while the replacement downloads. An explicit Install that joins
   it makes it visible from then on.
+- The row also carries the install's latest phase and download bytes, republished about
+  once per downloaded megabyte, so a client that joined mid-download shows the same
+  "Downloading 20 / 164 MB" and bar as the one that started it. A progress event this
+  connection saw is never replaced by the slower snapshot.
 
 - The client marks a requested installation busy immediately, before its command response or
-  first progress event. Only reported download percentage is determinate; verification,
+  first progress event. Only a download with a reported total (or, from an older bridge, its
+  percentage) is determinate; the label shows decimal megabytes, or megabytes alone when the
+  total is unknown. Verification,
   extraction, finalization and unknown phases remain indeterminate rather than claiming
   total-install completion. No install pause/stop menu or stopped outcome is invented.
 - Harness detail Back returns to overview without recreating its flow-owned cubit. Settings-opened
