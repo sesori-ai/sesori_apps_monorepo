@@ -88,6 +88,10 @@ sealed class SesoriNotice with _$SesoriNotice {
   const factory todoQuestion({required String todoId, required String todoTitle, required String question}) =
       SesoriNoticeTodoQuestion;
 
+  /// The bridge restarted, which stopped whatever the session had running in
+  /// the background; it relaunches that work and continues.
+  const factory bridgeRestarted() = SesoriNoticeBridgeRestarted;
+
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;
 

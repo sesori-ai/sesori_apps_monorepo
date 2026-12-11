@@ -638,6 +638,17 @@ reconnect or restart.
   the same way, so it shows once. Opening the session, or the bridge accepting
   a prompt for it, acknowledges the interruption with one session update; an
   acknowledged one stays stored. Sessions from a bridge without this report no interruption.
+- After every bridge restart, Sesori and its agents pick their work up again by
+  themselves. Once a plugin's left running turns are resolved, at its first
+  readiness in the run, each orchestrator on it and each of its agents that is
+  not paused or retired and has open work items or a turn the restart cut off
+  gets one Sesori notice (`bridgeRestarted`, summary "Sesori restarted") after
+  its turn: "Sesori restarted. Any sub-agents or background tasks you had
+  running were stopped; relaunch them from their worktrees and continue. Don't
+  ask Sesori first." For a cut-off turn that notice is the continuation, so the
+  session gets no second message and the bridge accepting it acknowledges the
+  interruption. An agent paused while the notice waits gets nothing. Ordinary
+  sessions keep the interruption and the manual Continue.
 
 ## Regression Levels
 
@@ -811,6 +822,11 @@ rules where supported.
   the row the cut-off turn ended on shows next to its replayed copy, or opening
   or sending to the session leaves it unacknowledged or announces it more than
   once.
+- After a restart, an active agent with open work or a cut-off turn, or Sesori,
+  gets no restart notice; one session gets it twice in a run; a paused or
+  retired agent, an agent with no open work and no cut-off turn, or an
+  ordinary session gets it; or a cut-off agent turn still shows Continue after
+  the notice went out.
 
 ## Known Limitations
 
@@ -820,6 +836,11 @@ rules where supported.
   name.
 - OMP omits a reply whose model call failed from its replay, so a later forced
   re-import drops those failed replies stored before the previous import.
+- A running row records only the session's own busy status, so an orchestrator
+  or agent that ended its turn while harness sub-agents or background commands
+  kept working is not recorded as cut off. The restart notice covers it through
+  its open work items instead; such a session with an empty work list is not
+  told.
 - A turn that finished while the bridge was down, which only OpenCode 2 on its
   shared background server can do, reads idle at restart and shows Interrupted
   with Continue although it completed. A harness process that dies mid-turn
@@ -892,9 +913,9 @@ pagination cursor; client detail load service and cubit. Claude's active-branch 
 `bridge/sesori_plugin_claude/test/fixtures/transcripts/`.
 
 Interrupted turns: `RunningTurnListener` and `InterruptedTurnListener` in `bridge/app/lib/src/listeners/`,
-`InterruptedTurnService` in `bridge/app/lib/src/services/` and `SessionInterruptionRepository` in
-`bridge/app/lib/src/repositories/`,
-with `running_turn_listener_test.dart`, `interrupted_turn_service_test.dart`,
+`InterruptedTurnService` and `RestartNoticeService` in `bridge/app/lib/src/services/` and
+`SessionInterruptionRepository` in `bridge/app/lib/src/repositories/`,
+with `running_turn_listener_test.dart`, `interrupted_turn_service_test.dart`, `restart_notice_service_test.dart`,
 `session_interruption_repository_test.dart`, the anchor group in
 `chat_history_capture_test.dart` and `session_interruptions_migration_test.dart`.
 OpenCode v2: `bridge/sesori_plugin_opencode/lib/src/v2/repositories/v2_message_mapper.dart`,

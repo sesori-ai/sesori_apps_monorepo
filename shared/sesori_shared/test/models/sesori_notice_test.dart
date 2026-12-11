@@ -82,6 +82,14 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a bridgeRestarted notice", () {
+      const notice = SesoriNotice.bridgeRestarted();
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {"kind": "bridgeRestarted"});
+      expect(SesoriNotice.fromJson(json), notice);
+    });
+
     test("round-trips a pagesAnswered notice", () {
       const notice = SesoriNotice.pagesAnswered(pageIds: ["question-page-a"], todoIds: ["todo-a", "todo-b"]);
 

@@ -562,7 +562,7 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     7. Models: the picker in Sesori's composer, `update_agent` and the agent-page picker (22).
     8. Agent tools: `retire_agent` (10), `merge_agent` and `move_agent` (12).
     9. MCP sign-in as a To-do completed in the app (31).
-    10. After "restart now", agents that were mid-turn continue (51).
+    10. After "restart now", agents that were mid-turn continue (51). Done (2026-12-11), widened to every bridge restart: Sesori and every active agent with open work or a cut-off turn get one restart notice; Sesori's notice does not name the resumed agents.
     11. Small adaptations: wake-ups on the Work tab (28), the MCP inventory under Settings › Harnesses (35), each computer's waiting count (18), command palette indexing (48), always warming the harness (57), the keep-awake switch (59), the push labels (64, 65) and hiding the command picker (23).
     12. Direct agent-to-agent messages, then the PR format as a shared skill.
 - **First phase-2 step: merge one profile into another.**

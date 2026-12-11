@@ -64,6 +64,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeTodoQuestion.fromJson(
             json
           );
+                case 'bridgeRestarted':
+          return SesoriNoticeBridgeRestarted.fromJson(
+            json
+          );
         
           default:
             return SesoriNoticeUnknown.fromJson(
@@ -1001,6 +1005,45 @@ as String,
 
 
 }
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeBridgeRestarted implements SesoriNotice {
+  const SesoriNoticeBridgeRestarted({ String? $type}): $type = $type ?? 'bridgeRestarted';
+  factory SesoriNoticeBridgeRestarted.fromJson(Map<String, dynamic> json) => _$SesoriNoticeBridgeRestartedFromJson(json);
+
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeBridgeRestartedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeBridgeRestarted);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriNotice.bridgeRestarted()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 @JsonSerializable()

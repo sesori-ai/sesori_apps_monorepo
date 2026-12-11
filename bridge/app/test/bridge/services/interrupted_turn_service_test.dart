@@ -71,8 +71,10 @@ void main() {
       },
     );
 
-    await service(sessions: sessions).resolve(pluginId: "codex");
+    final cutOff = await service(sessions: sessions).resolve(pluginId: "codex");
 
+    // "empty" has no message to anchor an interruption, yet its turn was cut.
+    expect(cutOff, {"idle", "missing", "empty"});
     final recorded = await interruptions.readMany(sessionIds: {"idle", "missing", "busy", "empty"});
     expect(
       {for (final MapEntry(:key, :value) in recorded.entries) key: (value.afterMessageId, value.acknowledged)},
@@ -89,7 +91,7 @@ void main() {
   });
 
   test("keeps every row when the plugin's statuses cannot be read", () async {
-    await service(sessions: _Statuses(statuses: null)).resolve(pluginId: "codex");
+    expect(await service(sessions: _Statuses(statuses: null)).resolve(pluginId: "codex"), isEmpty);
 
     expect(await interruptions.readMany(sessionIds: {"idle", "missing", "busy", "empty"}), isEmpty);
     expect(await interruptions.readLeftovers(pluginId: "codex", startedBefore: thisRun), hasLength(4));
