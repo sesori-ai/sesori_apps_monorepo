@@ -114,7 +114,8 @@ SesoriSkill _skill({required String id, required SesoriSkillAudience audience}) 
   audience: audience,
   learnedByAgentId: null,
   createdAt: 0,
-  text: "How to $id",
+  // Far more than the three lines a collapsed fold shows.
+  text: [for (var step = 1; step <= 8; step++) "Step $step of $id"].join("\n\n"),
 );
 
 final _page = AgentDetailState.loaded(
@@ -632,6 +633,25 @@ void main() {
     final shared = tester.getTopLeft(find.byKey(const Key("sesori-agent-skill-tone"))).dy;
     expect(instructions, lessThan(own));
     expect(own, lessThan(shared));
+  });
+
+  testWidgets("tapping a skill opens its sheet with the whole skill shown, without a Show all fold", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Skills"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-agent-skill-tone")));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(PregoBottomSheet);
+    expect(find.descendant(of: sheet, matching: find.text("Show all")), findsNothing);
+    expect(find.descendant(of: sheet, matching: find.text("Step 8 of tone")).hitTestable(), findsOneWidget);
   });
 
   testWidgets("Calendar groups fires by day, lists checks apart, tags duties and filters them", (tester) async {
