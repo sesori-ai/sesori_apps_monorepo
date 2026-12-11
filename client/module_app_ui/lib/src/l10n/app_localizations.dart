@@ -670,6 +670,12 @@ abstract class AppLocalizations {
   /// **'Offline'**
   String get computerMenuOffline;
 
+  /// Screen reader label of the badge on another computer's row in the computer menu, counting the questions and To-dos that wait for the user on that computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} waiting'**
+  String computerMenuWaiting(int count);
+
   /// State line under a computer's name in the computer menu when that computer's bridge is not connected, e.g. 'Offline · last seen 5h ago'. The placeholder is already-formatted text from the app's shared relative-time vocabulary.
   ///
   /// In en, this message translates to:

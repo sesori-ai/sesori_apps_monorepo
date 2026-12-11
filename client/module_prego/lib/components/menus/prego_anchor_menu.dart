@@ -112,6 +112,9 @@ class const PregoMenuStatusItem({
   required final IconData leadingIcon,
   required final bool isSelected,
   required final VoidCallback onTap,
+
+  /// Shown at the row's end, before the selection check, such as a count.
+  required final Widget? trailing,
 }) extends PregoMenuEntry;
 
 /// A thin separator line between entries.
@@ -575,6 +578,7 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
         :final leadingIcon,
         :final isSelected,
         :final onTap,
+        :final trailing,
       ):
         return _FlatMenuTile(
           key: key,
@@ -585,6 +589,7 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
           compact: compact,
           shortcutLabel: null,
           leadingIcon: leadingIcon,
+          trailing: trailing,
           isEnabled: true,
           looksUnavailable: false,
           isDestructive: false,

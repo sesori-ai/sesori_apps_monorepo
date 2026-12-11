@@ -13,7 +13,10 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/menus/anchored_flat_panel.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit {
+  @override
+  Future<void> refreshWaitingCounts() async {}
+}
 
 class _MockComputersCubit() extends MockCubit<ComputersState> implements ComputersCubit;
 
@@ -90,6 +93,7 @@ void main() {
         computers: [_studio, _workLaptop, _buildBox],
         targetId: targetId,
         localId: "a",
+        waitingCounts: const {},
       ),
     );
     final router = GoRouter(
@@ -345,6 +349,7 @@ void main() {
         ],
         targetId: "b",
         localId: "a",
+        waitingCounts: const {},
       ),
     );
     await tester.tap(find.byKey(const Key("computers-remove-confirm")));

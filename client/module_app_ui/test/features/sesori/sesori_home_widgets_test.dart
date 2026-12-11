@@ -23,7 +23,10 @@ class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> im
 
 class _MockBridgeIdentityCubit() extends MockCubit<BridgeIdentityState> implements BridgeIdentityCubit;
 
-class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit {
+  @override
+  Future<void> refreshWaitingCounts() async {}
+}
 
 class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState> implements DesktopRestartOfferCubit;
 
@@ -41,7 +44,8 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
   final identity = _MockBridgeIdentityCubit();
   when(() => identity.state).thenReturn(const BridgeIdentityState.pending());
   final switcher = _MockComputerSwitcherCubit();
-  when(() => switcher.state).thenReturn(const ComputerSwitcherState(computers: [], targetId: null, localId: null));
+  when(() => switcher.state)
+      .thenReturn(const ComputerSwitcherState(computers: [], targetId: null, localId: null, waitingCounts: {}));
   final restartOffer = _MockDesktopRestartOfferCubit();
   when(() => restartOffer.state).thenReturn(const DesktopRestartOfferState.hidden());
   return MultiBlocProvider(

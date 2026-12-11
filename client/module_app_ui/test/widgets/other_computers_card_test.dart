@@ -7,7 +7,10 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit {
+  @override
+  Future<void> refreshWaitingCounts() async {}
+}
 
 BridgeSummary _computer({required String id, required BridgeRegistrationStatus status}) => BridgeSummary(
   id: id,
@@ -40,6 +43,7 @@ void main() {
         computers: [_offline("target"), ...computers],
         targetId: "target",
         localId: null,
+        waitingCounts: const {},
       ),
     );
     await tester.pumpWidget(

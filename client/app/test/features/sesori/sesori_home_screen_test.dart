@@ -26,7 +26,10 @@ class _MockBridgeIdentityCubit() extends MockCubit<BridgeIdentityState> implemen
 
 class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
 
-class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit {
+  @override
+  Future<void> refreshWaitingCounts() async {}
+}
 
 class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;
 
@@ -131,7 +134,7 @@ void main() {
     whenListen(
       computers,
       const Stream<ComputerSwitcherState>.empty(),
-      initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
+      initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null, waitingCounts: {}),
     );
     final router = GoRouter(
       routes: [

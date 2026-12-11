@@ -329,6 +329,7 @@ void main() {
             leadingIcon: TablerRegular.brand_apple,
             isSelected: false,
             onTap: () {},
+            trailing: null,
           ),
         ], flat: true),
       );

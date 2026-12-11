@@ -5,7 +5,37 @@ import "package:test/test.dart";
 
 class _MockSesoriApi() extends Mock implements SesoriApi;
 
+SesoriProfileSummary _profile({required String id, required int openCount}) => SesoriProfileSummary(
+  id: id,
+  name: id,
+  pluginId: "claude",
+  openCount: openCount,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: null,
+);
+
 void main() {
+  test("a computer's waiting count sums its profiles, and is null when it cannot be read", () async {
+    final api = _MockSesoriApi();
+    final repository = SesoriRepository(api: api);
+    when(() => api.getStateOn(bridgeId: "studio")).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriState(
+          profiles: [
+            _profile(id: "work", openCount: 2),
+            _profile(id: "home", openCount: 3),
+          ],
+          eligibleHarnesses: const [],
+        ),
+      ),
+    );
+    when(() => api.getStateOn(bridgeId: "offline")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+
+    expect(await repository.waitingCountOn(bridgeId: "studio"), 5);
+    expect(await repository.waitingCountOn(bridgeId: "offline"), isNull);
+  });
+
   test("an Undo of a share says what came of it", () async {
     final api = _MockSesoriApi();
     final repository = SesoriRepository(api: api);

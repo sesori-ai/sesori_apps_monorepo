@@ -336,6 +336,7 @@ List<RouteBase> _buildAppRoutes({required GlobalKey<NavigatorState> signedInNavi
                   connectionService: getIt<ConnectionService>(),
                   selectedComputerService: getIt<SelectedComputerService>(),
                   activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+                  sesoriRepository: getIt<SesoriRepository>(),
                 ),
               ),
             ],

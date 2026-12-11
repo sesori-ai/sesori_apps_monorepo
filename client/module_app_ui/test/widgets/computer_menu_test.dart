@@ -1,7 +1,10 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -35,11 +38,14 @@ void main() {
     required VoidCallback? onManageComputers,
     String targetId = "a",
     bool currentFirst = false,
+    Stream<ComputerSwitcherState> states = const Stream<ComputerSwitcherState>.empty(),
+    _MockComputerSwitcherCubit? switcher,
   }) async {
-    final cubit = _MockComputerSwitcherCubit();
+    final cubit = switcher ?? _MockComputerSwitcherCubit();
+    when(cubit.refreshWaitingCounts).thenAnswer((_) async {});
     whenListen(
       cubit,
-      const Stream<ComputerSwitcherState>.empty(),
+      states,
       initialState: ComputerSwitcherState(
         computers: [
           _computer(id: "a", name: "studio-mac", status: BridgeRegistrationStatus.active, lastSeenAt: null),
@@ -53,6 +59,7 @@ void main() {
         ],
         targetId: targetId,
         localId: null,
+        waitingCounts: const {},
       ),
     );
     await tester.pumpWidget(
@@ -178,5 +185,31 @@ void main() {
       find.descendant(of: find.byKey(const ValueKey("computer-menu-b")), matching: find.byIcon(TablerRegular.check)),
       findsOneWidget,
     );
+  });
+
+  testWidgets("opening reads what waits on the others, and a count arriving shows on its row", (tester) async {
+    final cubit = _MockComputerSwitcherCubit();
+    final states = StreamController<ComputerSwitcherState>();
+    addTearDown(states.close);
+    await pumpMenu(tester, onManageComputers: null, targetId: "b", switcher: cubit, states: states.stream);
+    verify(cubit.refreshWaitingCounts).called(1);
+    expect(find.text("3"), findsNothing);
+
+    states.add(
+      ComputerSwitcherState(
+        computers: cubit.state.computers,
+        targetId: "b",
+        localId: null,
+        // The current computer and an offline one show no badge.
+        waitingCounts: const {"a": 3, "b": 4, "c": 2},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final badge = find.descendant(of: find.byKey(const ValueKey("computer-menu-a")), matching: find.text("3"));
+    expect(badge, findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp("3 waiting")), findsOneWidget);
+    expect(find.text("4"), findsNothing);
+    expect(find.text("2"), findsNothing);
   });
 }

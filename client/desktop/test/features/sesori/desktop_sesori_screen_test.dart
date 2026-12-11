@@ -132,7 +132,7 @@ void main() {
     whenListen(
       computers,
       const Stream<ComputerSwitcherState>.empty(),
-      initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
+      initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null, waitingCounts: {}),
     );
   });
 
@@ -887,7 +887,10 @@ class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> 
 
 class _MockBridgeIdentityCubit() extends MockCubit<BridgeIdentityState> implements BridgeIdentityCubit;
 
-class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit {
+  @override
+  Future<void> refreshWaitingCounts() async {}
+}
 
 const BridgeControlState _bridgeControlState = BridgeControlState(
   trayAvailability: SystemTrayAvailability.available,

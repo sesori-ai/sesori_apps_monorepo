@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -5,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../extensions/build_context_x.dart";
+import "../features/sesori/sesori_home_chrome.dart";
 
 /// Switches the app to another computer, reporting where the switch started.
 typedef ComputerSwitchCallback = void Function({required String bridgeId, required ComputerSwitchSource source});
@@ -13,7 +16,9 @@ typedef ComputerSwitchCallback = void Function({required String bridgeId, requir
 ///
 /// Each row shows the computer's platform, name, and whether its bridge is
 /// online, led by a green or red dot, with a check on the one the app is
-/// pointed at. Picking another computer calls [onSelect]; picking the current
+/// pointed at. Another online computer with questions or To-dos waiting shows
+/// how many, read from it when the menu opens. Picking another computer calls
+/// [onSelect]; picking the current
 /// one only closes the menu. Reads [ComputerSwitcherCubit], which the product
 /// shell provides.
 class const ComputerMenu({
@@ -37,6 +42,7 @@ class const ComputerMenu({
       // and from the phone home's glass button.
       flat: true,
       menuWidth: 280,
+      onOpenChanged: (open) => refreshWaitingCountsOnOpen(context: context, open: open),
       triggerBuilder: triggerBuilder,
       entriesBuilder: () => entries(
         context: context,
@@ -57,6 +63,8 @@ class const ComputerMenu({
     required bool currentFirst,
   }) {
     final currentId = state.currentId;
+    // The menu opens on a route of its own, above where the cubit is provided.
+    final cubit = context.read<ComputerSwitcherCubit>();
     return [
       for (final computer in [
         if (currentFirst) ...state.computers.where((computer) => computer.id == currentId),
@@ -69,6 +77,10 @@ class const ComputerMenu({
           statusText: presenceLabel(context: context, computer: computer),
           leadingIcon: platformIcon(platform: computer.platform),
           isSelected: computer.id == currentId,
+          trailing: BlocProvider.value(
+            value: cubit,
+            child: _WaitingBadge(bridgeId: computer.id),
+          ),
           onTap: () {
             if (computer.id != currentId) onSelect(bridgeId: computer.id);
           },
@@ -86,6 +98,12 @@ class const ComputerMenu({
         ),
       ],
     ];
+  }
+
+  /// Reads what waits on the other computers each time a menu showing
+  /// [entries] opens, so their badges fill in while it is open.
+  static void refreshWaitingCountsOnOpen({required BuildContext context, required bool open}) {
+    if (open) unawaited(context.read<ComputerSwitcherCubit>().refreshWaitingCounts());
   }
 
   /// "Online", or "Offline" with the last-seen time when one is known.
@@ -110,4 +128,27 @@ class const ComputerMenu({
     BridgePlatform.linux => TablerRegular.terminal_2,
     BridgePlatform.unknown => TablerRegular.device_desktop,
   };
+}
+
+/// How many questions and To-dos wait on another computer, scaling in as its
+/// count arrives. Nothing for the current computer or one with none waiting.
+class const _WaitingBadge({required final String bridgeId}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final count = context.select((ComputerSwitcherCubit cubit) => cubit.state.waitingCount(bridgeId: bridgeId));
+    return AnimatedSwitcher(
+      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(scale: animation, child: child),
+      ),
+      child: count > 0
+          ? Semantics(
+              key: ValueKey(count),
+              label: context.loc.computerMenuWaiting(count),
+              child: ExcludeSemantics(child: SesoriCountBadge(count: count)),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
 }

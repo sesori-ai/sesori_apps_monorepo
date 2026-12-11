@@ -45,6 +45,7 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
             connectionService: getIt<ConnectionService>(),
             selectedComputerService: getIt<SelectedComputerService>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+            sesoriRepository: getIt<SesoriRepository>(),
           ),
         ),
         BlocProvider(

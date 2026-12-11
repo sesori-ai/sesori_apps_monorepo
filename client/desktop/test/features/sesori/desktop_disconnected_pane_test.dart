@@ -103,6 +103,7 @@ void main() {
                 connectionService: getIt<ConnectionService>(),
                 selectedComputerService: getIt<SelectedComputerService>(),
                 activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+                sesoriRepository: _NoCountsSesoriRepository(),
               ),
             ),
           ],
@@ -692,6 +693,12 @@ class _ConnectionTargetSelection({required final BehaviorSubject<ConnectionStatu
     extends FakeSelectedComputerService {
   @override
   Future<String?> targetBridgeId() async => _statuses.value.targetBridgeId;
+}
+
+/// Reads no waiting counts, as if every other computer were unreachable.
+class _NoCountsSesoriRepository() extends Fake implements SesoriRepository {
+  @override
+  Future<int?> waitingCountOn({required String bridgeId}) async => null;
 }
 
 class _MockComputerSwitchDispatcher() extends Mock implements ComputerSwitchDispatcher;

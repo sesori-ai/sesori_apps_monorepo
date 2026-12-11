@@ -72,7 +72,7 @@ void main() {
     whenListen(
       computerSwitcher,
       const Stream<ComputerSwitcherState>.empty(),
-      initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
+      initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null, waitingCounts: {}),
     );
   });
 
@@ -83,7 +83,12 @@ void main() {
   }) => whenListen(
     computerSwitcher,
     const Stream<ComputerSwitcherState>.empty(),
-    initialState: ComputerSwitcherState(computers: computers, targetId: targetId, localId: localId),
+    initialState: ComputerSwitcherState(
+      computers: computers,
+      targetId: targetId,
+      localId: localId,
+      waitingCounts: const {},
+    ),
   );
 
   Widget shell({
@@ -219,7 +224,12 @@ void main() {
       whenListen(
         computerSwitcher,
         states.stream,
-        initialState: ComputerSwitcherState(computers: [local, studio], targetId: local.id, localId: local.id),
+        initialState: ComputerSwitcherState(
+          computers: [local, studio],
+          targetId: local.id,
+          localId: local.id,
+          waitingCounts: const {},
+        ),
       );
       await tester.pumpWidget(
         app(
@@ -230,13 +240,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(computerName).data, "This computer");
 
-      states.add(ComputerSwitcherState(computers: [local, studio], targetId: studio.id, localId: local.id));
+      states.add(
+        ComputerSwitcherState(
+          computers: [local, studio],
+          targetId: studio.id,
+          localId: local.id,
+          waitingCounts: const {},
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(computerName).data, "Studio Mac");
       final shortClearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
 
       final renamed = _computer(id: "studio", name: "Studio Mac 2", status: BridgeRegistrationStatus.active);
-      states.add(ComputerSwitcherState(computers: [local, renamed], targetId: studio.id, localId: local.id));
+      states.add(
+        ComputerSwitcherState(
+          computers: [local, renamed],
+          targetId: studio.id,
+          localId: local.id,
+          waitingCounts: const {},
+        ),
+      );
       // The rebuild starts the slide, and its first frame is still at the start.
       await tester.pump();
       await tester.pump();
@@ -294,7 +318,12 @@ void main() {
       whenListen(
         computerSwitcher,
         states.stream,
-        initialState: ComputerSwitcherState(computers: [local, studio], targetId: studio.id, localId: local.id),
+        initialState: ComputerSwitcherState(
+          computers: [local, studio],
+          targetId: studio.id,
+          localId: local.id,
+          waitingCounts: const {},
+        ),
       );
       await tester.pumpWidget(
         app(
@@ -306,7 +335,14 @@ void main() {
       final before = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
 
       final renamed = _computer(id: "studio", name: "Studio Mac 2", status: BridgeRegistrationStatus.active);
-      states.add(ComputerSwitcherState(computers: [local, renamed], targetId: studio.id, localId: local.id));
+      states.add(
+        ComputerSwitcherState(
+          computers: [local, renamed],
+          targetId: studio.id,
+          localId: local.id,
+          waitingCounts: const {},
+        ),
+      );
       await tester.pump();
       await tester.pump();
       final after = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
@@ -419,14 +455,21 @@ void main() {
       whenListen(
         computerSwitcher,
         states.stream,
-        initialState: ComputerSwitcherState(computers: [local, gpu], targetId: local.id, localId: local.id),
+        initialState: ComputerSwitcherState(
+          computers: [local, gpu],
+          targetId: local.id,
+          localId: local.id,
+          waitingCounts: const {},
+        ),
       );
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
       expect(statusDots, findsOneWidget);
       final dotRect = tester.getRect(statusDots);
 
-      states.add(ComputerSwitcherState(computers: [local, gpu], targetId: gpu.id, localId: local.id));
+      states.add(
+        ComputerSwitcherState(computers: [local, gpu], targetId: gpu.id, localId: local.id, waitingCounts: const {}),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 110));
       expect(statusDots, findsNWidgets(2));
@@ -448,12 +491,19 @@ void main() {
       whenListen(
         computerSwitcher,
         states.stream,
-        initialState: ComputerSwitcherState(computers: [local, gpu], targetId: local.id, localId: local.id),
+        initialState: ComputerSwitcherState(
+          computers: [local, gpu],
+          targetId: local.id,
+          localId: local.id,
+          waitingCounts: const {},
+        ),
       );
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
 
-      states.add(ComputerSwitcherState(computers: [local, gpu], targetId: gpu.id, localId: local.id));
+      states.add(
+        ComputerSwitcherState(computers: [local, gpu], targetId: gpu.id, localId: local.id, waitingCounts: const {}),
+      );
       await tester.pump();
       await tester.pump();
       expect(statusDots, findsOneWidget);
@@ -1171,7 +1221,12 @@ void _noOp() {}
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
 class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
-class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit {
+  @override
+  Future<void> refreshWaitingCounts() async {}
+}
+
 class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
 
 class _MockWindowHost() extends Mock implements WindowHost;

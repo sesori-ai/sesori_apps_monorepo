@@ -25,6 +25,12 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+/// Reads no waiting counts, as if every other computer were unreachable.
+class _NoCountsSesoriRepository() extends Fake implements SesoriRepository {
+  @override
+  Future<int?> waitingCountOn({required String bridgeId}) async => null;
+}
+
 class _MockAuthGateCubit() extends MockCubit<AuthGateState> implements AuthGateCubit;
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
 class _MockFileAccessCubit() extends MockCubit<FileAccessState> implements FileAccessCubit;
@@ -262,6 +268,7 @@ void main() {
     getIt.registerSingleton<RegisteredBridgesService>(registeredBridges);
     getIt.registerSingleton<SelectedComputerService>(FakeSelectedComputerService());
     getIt.registerSingleton<ActiveBridgeLocality>(const FakeActiveBridgeLocality());
+    getIt.registerSingleton<SesoriRepository>(_NoCountsSesoriRepository());
     computerSwitchDispatcher = _MockComputerSwitchDispatcher();
     when(
       () => computerSwitchDispatcher.switchTo(

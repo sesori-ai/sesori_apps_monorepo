@@ -335,6 +335,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get computerMenuOffline => 'Offline';
 
   @override
+  String computerMenuWaiting(int count) {
+    return '$count waiting';
+  }
+
+  @override
   String computerMenuOfflineLastSeen(String lastSeen) {
     return 'Offline · last seen $lastSeen';
   }
