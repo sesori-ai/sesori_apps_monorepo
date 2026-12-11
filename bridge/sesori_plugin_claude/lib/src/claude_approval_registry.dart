@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "api/models/claude_stream_message.dart";
 import "claude_form_schema.dart";
 import "models/claude_permission_mode.dart";
+import "models/claude_subagent_session_id.dart";
 
 typedef ClaudeApprovalResponder = bool Function({
   required String sessionId,
@@ -11,16 +12,21 @@ typedef ClaudeApprovalResponder = bool Function({
   required Map<String, Object?> payload,
 });
 
+/// [sessionId] is the root session whose Claude process asked and receives
+/// the reply; [ownerSessionId] is the session the request belongs to, a
+/// sub-agent's child session when Claude names its `agent_id`, else the root.
 sealed class const _PendingApproval({
   required final String id,
   required final String requestId,
   required final String sessionId,
+  required final String ownerSessionId,
 });
 
 final class const _PendingPermission({
   required super.id,
   required super.requestId,
   required super.sessionId,
+  required super.ownerSessionId,
   required final String tool,
   required final String description,
   required final Map<String, Object?> input,
@@ -57,6 +63,7 @@ final class const _PendingExternalAction({
   required super.id,
   required super.requestId,
   required super.sessionId,
+  required super.ownerSessionId,
   required final String title,
   required final String message,
   required final String authorizationUrl,
@@ -66,6 +73,7 @@ final class const _PendingForm({
   required super.id,
   required super.requestId,
   required super.sessionId,
+  required super.ownerSessionId,
   required final String title,
   required final String message,
   required final ClaudeFormSchema schema,
@@ -95,6 +103,7 @@ sealed class const _PendingQuestion({
   required super.id,
   required super.requestId,
   required super.sessionId,
+  required super.ownerSessionId,
   required final Map<String, Object?> input,
   required final List<PluginQuestionInfo> questions,
 }) extends _PendingApproval {
@@ -105,6 +114,7 @@ final class const _AskUserQuestion({
   required super.id,
   required super.requestId,
   required super.sessionId,
+  required super.ownerSessionId,
   required super.input,
   required super.questions,
 }) extends _PendingQuestion {
@@ -122,6 +132,7 @@ final class const _ExitPlanMode({
   required super.id,
   required super.requestId,
   required super.sessionId,
+  required super.ownerSessionId,
   required super.input,
   required super.questions,
 }) extends _PendingQuestion {
@@ -133,6 +144,7 @@ final class const _UnknownInteraction({
   required super.id,
   required super.requestId,
   required super.sessionId,
+  required super.ownerSessionId,
   required super.input,
   required super.questions,
 }) extends _PendingQuestion {
@@ -168,6 +180,10 @@ final class ClaudeApprovalRegistry({
     }
 
     final request = message.request;
+    final ownerSessionId = switch (_nonEmptyString(request["agent_id"])) {
+      final agentId? => ClaudeSubagentSessionId.fromAgentId(agentId),
+      null => attributedSessionId,
+    };
     final tool = _nonEmptyString(request["tool_name"]) ?? "tool";
     final input = _map(request["input"]);
     final id = "br-${++_sequence}";
@@ -177,6 +193,7 @@ final class ClaudeApprovalRegistry({
           id: id,
           requestId: requestId,
           sessionId: attributedSessionId,
+          ownerSessionId: ownerSessionId,
           input: input,
           questions: _askUserQuestions(input: input),
         ),
@@ -184,6 +201,7 @@ final class ClaudeApprovalRegistry({
           id: id,
           requestId: requestId,
           sessionId: attributedSessionId,
+          ownerSessionId: ownerSessionId,
           input: input,
           questions: _planApprovalQuestions(input: input),
         ),
@@ -191,6 +209,7 @@ final class ClaudeApprovalRegistry({
           id: id,
           requestId: requestId,
           sessionId: attributedSessionId,
+          ownerSessionId: ownerSessionId,
           input: input,
           questions: _interactionQuestions(tool: tool, request: request),
         ),
@@ -200,7 +219,7 @@ final class ClaudeApprovalRegistry({
         event: BridgeSseQuestionAsked(
           interactionKind: PluginQuestionInteractionKind.question,
           id: id,
-          sessionID: attributedSessionId,
+          sessionID: ownerSessionId,
           displaySessionId: attributedSessionId,
           questions: pending.questions,
         ),
@@ -212,6 +231,7 @@ final class ClaudeApprovalRegistry({
       id: id,
       requestId: requestId,
       sessionId: attributedSessionId,
+      ownerSessionId: ownerSessionId,
       tool: tool,
       description: _description(request),
       input: input,
@@ -223,7 +243,7 @@ final class ClaudeApprovalRegistry({
     _emitActivity(
       event: BridgeSsePermissionAsked(
         requestID: id,
-        sessionID: attributedSessionId,
+        sessionID: ownerSessionId,
         displaySessionId: attributedSessionId,
         tool: pending.tool,
         description: pending.description,
@@ -245,6 +265,7 @@ final class ClaudeApprovalRegistry({
           id: id,
           requestId: requestId,
           sessionId: sessionId,
+          ownerSessionId: sessionId,
           title: _nonEmptyString(request["mcp_server_name"]) ?? "MCP form",
           message: _nonEmptyString(request["message"]) ?? "Complete this native request.",
           schema: schema,
@@ -280,6 +301,7 @@ final class ClaudeApprovalRegistry({
       id: id,
       requestId: requestId,
       sessionId: sessionId,
+      ownerSessionId: sessionId,
       title: _nonEmptyString(request["mcp_server_name"]) ?? "MCP authorization",
       message: _nonEmptyString(request["message"]) ?? "Continue in the browser, then respond to this request.",
       authorizationUrl: url,
@@ -400,7 +422,7 @@ final class ClaudeApprovalRegistry({
       if (entry case final _PendingPermission permission when permission.sessionId == sessionId)
         PluginPendingPermission(
           id: permission.id,
-          sessionID: sessionId,
+          sessionID: permission.ownerSessionId,
           displaySessionId: sessionId,
           tool: permission.tool,
           description: permission.description,
@@ -415,7 +437,7 @@ final class ClaudeApprovalRegistry({
           PluginPendingQuestion(
             interactionKind: PluginQuestionInteractionKind.question,
             id: question.id,
-            sessionID: sessionId,
+            sessionID: question.ownerSessionId,
             displaySessionId: sessionId,
             questions: question.questions,
           )
@@ -505,7 +527,7 @@ final class ClaudeApprovalRegistry({
     _emitActivity(
       event: BridgeSsePermissionReplied(
         requestID: id,
-        sessionID: entry.sessionId,
+        sessionID: entry.ownerSessionId,
         displaySessionId: entry.sessionId,
         reply: reply.name,
       ),
@@ -528,7 +550,11 @@ final class ClaudeApprovalRegistry({
     }
     _pending.remove(id);
     _emitActivity(
-      event: BridgeSseQuestionReplied(requestID: id, sessionID: entry.sessionId, displaySessionId: entry.sessionId),
+      event: BridgeSseQuestionReplied(
+        requestID: id,
+        sessionID: entry.ownerSessionId,
+        displaySessionId: entry.sessionId,
+      ),
     );
     return true;
   }
@@ -539,7 +565,11 @@ final class ClaudeApprovalRegistry({
     if (!_deny(entry: entry, message: "User rejected the request.")) return false;
     _pending.remove(id);
     _emitActivity(
-      event: BridgeSseQuestionRejected(requestID: id, sessionID: entry.sessionId, displaySessionId: entry.sessionId),
+      event: BridgeSseQuestionRejected(
+        requestID: id,
+        sessionID: entry.ownerSessionId,
+        displaySessionId: entry.sessionId,
+      ),
     );
     return true;
   }
@@ -615,7 +645,7 @@ final class ClaudeApprovalRegistry({
         _emitActivity(
           event: BridgeSsePermissionReplied(
             requestID: entry.id,
-            sessionID: entry.sessionId,
+            sessionID: entry.ownerSessionId,
             displaySessionId: entry.sessionId,
             reply: PluginPermissionReply.reject.name,
           ),
@@ -624,7 +654,7 @@ final class ClaudeApprovalRegistry({
         _emitActivity(
           event: BridgeSseQuestionRejected(
             requestID: entry.id,
-            sessionID: entry.sessionId,
+            sessionID: entry.ownerSessionId,
             displaySessionId: entry.sessionId,
           ),
         );
