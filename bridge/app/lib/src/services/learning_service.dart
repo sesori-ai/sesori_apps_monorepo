@@ -127,13 +127,19 @@ class LearningService({
 
   /// Replaces the caller's own instructions with [text].
   Future<void> updateInstructions({required SesoriToolCaller caller, required String text}) async {
-    final member = await _member(caller: caller);
     final trimmed = text.trim();
     if (trimmed.isEmpty) throw const LearningRefusedException(reason: LearningRefusal.blankInstructions);
     if (!LearningRepository.instructionsFit(text: trimmed)) {
       throw const LearningRefusedException(reason: LearningRefusal.instructionsTooLong);
     }
-    await _learning.writeInstructions(member: member, text: trimmed);
+    // Under the lock, and the member read inside it, so a move of the agent
+    // to another profile does not leave this write in the old folder.
+    await _lock.use(
+      operation: () async {
+        final member = await _member(caller: caller);
+        await _learning.writeInstructions(member: member, text: trimmed);
+      },
+    );
   }
 
   /// The skill [skillId] when the caller loads it.
@@ -323,8 +329,9 @@ class LearningService({
 
   /// Moves [agent]'s instructions, as it was in its old profile, to
   /// [toProfileId].
-  Future<void> moveInstructions({required SesoriAgent agent, required String toProfileId}) =>
-      _learning.moveInstructions(agent: agent, toProfileId: toProfileId);
+  Future<void> moveInstructions({required SesoriAgent agent, required String toProfileId}) => _lock.use(
+    operation: () => _learning.moveInstructions(agent: agent, toProfileId: toProfileId),
+  );
 
   /// The user's Undo of a share: the skill [skillId] of [profileId] goes back
   /// to the agents it is attached to, or to the orchestrator alone when it

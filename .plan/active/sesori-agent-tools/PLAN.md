@@ -189,7 +189,7 @@ acting on them.
 - `InboxService`: file an action page; refuse Sesori's edits and dismissal of it; on submit or reject of an action
   page, run or drop the action and tell Sesori.
 - `SesoriAgentService.moveAgent` (request and apply), roster and duty DAO updates, `LearningRepository` moves for the
-  instructions file, duty state folders and skills.
+  instructions file and skills, and `DutyStateRepository` moves for the duty state folders.
 - `list_profiles` and `move_agent` in `AgentTool`, group texts, `sesoriToolNames`, the tools_list golden, the Sesori
   playbook line and the regression docs.
 - No wire change and no app change: the agent drops off the source roster on its next reload.
@@ -205,7 +205,10 @@ acting on them.
   - stopping a running turn.
 - Accepted risks (rare):
   - a file move that fails after the database moved is logged and named in the notice, and the database stays moved;
-  - a message the agent sent before the move reaches the target's Sesori.
+  - a message the agent sent before the move reaches the target's Sesori;
+  - a crash between claiming the decision and the move leaves nothing moved and Sesori untold;
+  - a second pending move for the same agent fails its re-check, and Sesori is told;
+  - a paused agent moves without a notice of its own; the target's Sesori is told to have it read get_brief.
 
 ### Verification
 

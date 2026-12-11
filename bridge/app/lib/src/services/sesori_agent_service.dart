@@ -818,10 +818,9 @@ class SesoriAgentService({
     required String agentName,
     required String toName,
   }) async {
+    final SesoriAgentMove move;
     try {
-      final move = await moveToProfile(agentId: agentId, fromProfileId: fromProfileId, toProfileId: toProfileId);
-      await _tellMoved(move: move);
-      return _movedNotice(move: move);
+      move = await moveToProfile(agentId: agentId, fromProfileId: fromProfileId, toProfileId: toProfileId);
     } on SesoriAgentMoveRefusedException catch (error) {
       Log.i("Did not move agent $agentId to profile $toProfileId the user approved: ${error.reason.name}");
       return SessionNotice(
@@ -830,7 +829,22 @@ class SesoriAgentService({
         reference: null,
         detail: null,
       );
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not move agent $agentId to profile $toProfileId the user approved", error, stackTrace);
+      return SessionNotice(
+        summary: "The user approved moving $agentName to $toName, but the move failed.",
+        guidance: "Check with list_agents whether $agentName is still in your profile; the bridge log has the error.",
+        reference: null,
+        detail: null,
+      );
     }
+    final notice = _movedNotice(move: move);
+    try {
+      await _tellMoved(move: move);
+    } on Object catch (error, stackTrace) {
+      Log.e("Could not tell profile $toProfileId and agent $agentId about the move", error, stackTrace);
+    }
+    return notice;
   }
 
   /// Moves the agent [agentId] from the profile [fromProfileId] to

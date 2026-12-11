@@ -1633,6 +1633,19 @@ void main() {
       expect(sent.notice.guidance, "B has a member named SEO now. Nothing moved.");
     });
 
+    test("an approval whose move throws still tells Sesori it failed", () async {
+      final seo = await createAgent(name: "SEO");
+      final page = await requestMove(agent: seo);
+      duties.beforeTransaction = () async => throw StateError("disk full");
+
+      await decide(page: page, option: QuestionPageActionOption.approve);
+
+      expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
+      final sent = notices.delivered.single;
+      expect(sent.sessionId, "orchestrator-a");
+      expect(sent.notice.summary, "The user approved moving SEO to B, but the move failed.");
+    });
+
     test("a rejection moves nothing and tells Sesori", () async {
       final seo = await createAgent(name: "SEO");
 
