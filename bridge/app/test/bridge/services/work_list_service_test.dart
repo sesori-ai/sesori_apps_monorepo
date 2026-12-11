@@ -24,7 +24,7 @@ void main() {
   late AppDatabase db;
   late SesoriAgentRepository agents;
   late SesoriToolRecordDao dao;
-  late WorkListRepository repository;
+  late _FlakyWorkList repository;
   late ScriptedSessionNotices notices;
   late WorkListService service;
   late WorkToolGroup tools;
@@ -80,6 +80,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+      block: null,
     );
     await pumpEventQueue();
     return added.item.id;
@@ -121,7 +122,7 @@ void main() {
     final profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
     dao = SesoriToolRecordDao(database: db);
-    repository = WorkListRepository(dao: dao);
+    repository = _FlakyWorkList(dao: dao);
     notices = ScriptedSessionNotices();
     service = WorkListService(agents: agents, work: repository, notices: notices, clock: ticking);
     tools = WorkToolGroup(work: service);
@@ -460,6 +461,7 @@ void main() {
         caller: caller,
         agentId: null,
         draft: WorkItemDraft(name: "Done $index", summary: null, details: null, subtasks: const []),
+        block: null,
       );
       await service.completeItem(caller: caller, agentId: null, itemId: added.item.id, note: null);
     }
@@ -467,6 +469,7 @@ void main() {
       caller: caller,
       agentId: null,
       draft: const WorkItemDraft(name: "Open", summary: null, details: null, subtasks: []),
+      block: null,
     );
 
     final items = await workOf(agentId: seo.id);
@@ -476,15 +479,32 @@ void main() {
     expect(items.last.name, "Done 2");
   });
 
+  test("a work item stored before items had a state is left unread", () async {
+    await dao.upsertSessionRecord(
+      row: SesoriToolSessionRecordDto(
+        groupId: "work",
+        sessionId: "seo",
+        recordKey: "old",
+        valueJson: jsonEncode({"id": "old", "name": "Old", "completion": null}),
+        updatedAt: 1,
+      ),
+    );
+    final id = await sesoriAdds(name: "Audit pricing");
+
+    expect(await succeeded(tool: "list_work", sessionId: "seo"), "- Audit pricing (id: $id)");
+    await succeeded(tool: "complete_work_item", sessionId: "seo", arguments: {"item_id": id});
+    expect(await succeeded(tool: "list_work", sessionId: "seo"), "Nothing is open on your work list.");
+  });
+
   test("a list and its waiting changes go with their session", () async {
     notices.mode = ScriptedNoticeMode.drop;
     await sesoriAdds(name: "Audit pricing");
-    expect(await dao.listRecordsOfSession(groupId: "work", sessionId: "seo"), hasLength(1));
+    expect(await dao.listRecordsOfSession(groupId: "work_items", sessionId: "seo"), hasLength(1));
     expect(await repository.sessionsWithChanges(), {"seo"});
 
     await db.sessionDao.deleteSession(sessionId: "seo");
 
-    expect(await dao.listRecordsOfSession(groupId: "work", sessionId: "seo"), isEmpty);
+    expect(await dao.listRecordsOfSession(groupId: "work_items", sessionId: "seo"), isEmpty);
     expect(await repository.sessionsWithChanges(), isEmpty);
   });
 
@@ -505,6 +525,7 @@ void main() {
         caller: SesoriToolCaller(sessionId: sessionId),
         agentId: null,
         draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+        block: null,
       );
       return added.item.id;
     }
@@ -759,7 +780,6 @@ void main() {
 
       for (var repeat = 0; repeat < 2; repeat++) {
         await service.resolveLinks(
-          profileId: seo.profileId,
           target: const WorkLinkTarget.todo(todoId: "todo-1"),
           outcome: WorkLinkOutcome.cantDo,
           detail: "No admin access",
@@ -802,5 +822,66 @@ void main() {
       await succeeded(tool: "complete_work_item", sessionId: "seo", arguments: {"item_id": itemId});
       expect((await stored(sessionId: "seo", itemId: itemId)).state, isA<WorkItemCompleted>());
     });
+
+    /// SEO blocks [name] on Sesori's item [waitedOn]; returns SEO's item id.
+    Future<String> waitsOnSesori({required String name, required String waitedOn}) async {
+      final itemId = await adds(sessionId: "seo", name: name);
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "seo",
+        arguments: {
+          "item_id": itemId,
+          "reason": "Needs the review",
+          "waiting_on": [
+            {"kind": "work_item", "agent_id": orchestrator.id, "item_id": waitedOn},
+          ],
+        },
+      );
+      return itemId;
+    }
+
+    test("a wait resolves in the completion's transaction, so a failure rolls both back", () async {
+      final waitedOn = await adds(sessionId: "orchestrator-a", name: "Review the draft");
+      final itemId = await waitsOnSesori(name: "Publish the post", waitedOn: waitedOn);
+
+      repository.failBlockedItems = true;
+      await expectLater(
+        service.completeItem(
+          caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+          agentId: null,
+          itemId: waitedOn,
+          note: null,
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect((await stored(sessionId: "orchestrator-a", itemId: waitedOn)).isCompleted, isFalse);
+
+      repository.failBlockedItems = false;
+      await succeeded(tool: "complete_work_item", sessionId: "orchestrator-a", arguments: {"item_id": waitedOn});
+      expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
+    });
+
+    test("a wait still resolves after its owner moved to another profile", () async {
+      final waitedOn = await adds(sessionId: "orchestrator-a", name: "Review the draft");
+      final itemId = await waitsOnSesori(name: "Publish the post", waitedOn: waitedOn);
+
+      await agents.moveToProfile(agentId: seo.id, toProfileId: otherAgent.profileId);
+      await succeeded(tool: "delete_work_item", sessionId: "orchestrator-a", arguments: {"item_id": waitedOn});
+
+      expect((await stored(sessionId: "seo", itemId: itemId)).isActionable, isTrue);
+    });
   });
+}
+
+/// A work list whose blocked-items scan fails on demand.
+class _FlakyWorkList extends WorkListRepository {
+  _FlakyWorkList({required super.dao});
+
+  bool failBlockedItems = false;
+
+  @override
+  Future<List<({String sessionId, WorkItem item})>> blockedItems() async {
+    if (failBlockedItems) throw StateError("The scan failed");
+    return super.blockedItems();
+  }
 }

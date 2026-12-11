@@ -565,6 +565,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
+      block: null,
     );
     await pumpEventQueue();
     // Only the opening notice reached it.
@@ -642,6 +643,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Ship the fix", summary: "Small", details: null, subtasks: ["One", "Two"]),
+      block: null,
     );
     final item = (await work.openItemsOf(member: seo)).single;
     await work.completeSubtask(
@@ -687,6 +689,36 @@ void main() {
       "Docs has SEO's handoff summary and transcript, and SEO is retired. Its duties are Docs's now: Audit pages. "
       "Its open work is on Docs's list now: Ship the fix.",
     );
+  });
+
+  test("merge_agent carries a blocked item over with its block and waits", () async {
+    const sesori = SesoriToolCaller(sessionId: "orchestrator-a");
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final added = await work.addItem(
+      caller: sesori,
+      agentId: seo.id,
+      draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: []),
+      block: null,
+    );
+    final blocked = await work.blockItem(
+      caller: sesori,
+      agentId: seo.id,
+      itemId: added.item.id,
+      reason: "After the launch",
+      waitingOn: [WorkLinkRequestTime(at: clock.now().add(const Duration(days: 1)))],
+    );
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+    );
+    await pumpEventQueue();
+
+    final carried = (await work.openItemsOf(member: docs)).single;
+    expect(carried.name, "Publish the post");
+    expect(carried.state, blocked.item.state);
   });
 
   test("a failed merge changes nothing and tells Sesori why", () async {
@@ -862,6 +894,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
+      block: null,
     );
     final item = (await work.openItemsOf(member: seo)).single;
 
@@ -938,6 +971,7 @@ void main() {
       caller: sesori,
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: ["Test", "Merge"]),
+      block: null,
     );
     await work.completeSubtask(
       caller: sesori,
@@ -949,17 +983,20 @@ void main() {
       caller: sesori,
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Audit links", summary: null, details: null, subtasks: []),
+      block: null,
     );
     final done = await work.addItem(
       caller: sesori,
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Old step", summary: null, details: null, subtasks: []),
+      block: null,
     );
     await work.completeItem(caller: sesori, agentId: seo.id, itemId: done.item.id, note: null);
     await work.addItem(
       caller: sesori,
       agentId: null,
       draft: const WorkItemDraft(name: "Plan the week", summary: null, details: null, subtasks: []),
+      block: null,
     );
 
     expect(

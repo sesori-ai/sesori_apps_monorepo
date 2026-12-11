@@ -614,6 +614,10 @@ class SesoriAgentService({
                   if (subtask.completedAt == null) subtask.text,
               ],
             ),
+            block: switch (item.state) {
+              WorkItemBlocked(:final block) => block,
+              WorkItemOpen() || WorkItemCompleted() => null,
+            },
           );
         } on WorkListRefusedException catch (error) {
           Log.w("Could not carry item ${item.id} of agent ${source.id} into ${target.id}: ${error.reason.name}");

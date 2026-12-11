@@ -132,17 +132,25 @@ class WorkListService({
     return (owner: target.owner, item: await _item(owner: target.owner, itemId: itemId));
   }
 
+  /// Adds [draft] to the list, blocked by [block] when given, such as an
+  /// item a merge carries over with its waits.
   Future<({SesoriAgent owner, WorkItem item})> addItem({
     required SesoriToolCaller caller,
     required String? agentId,
     required WorkItemDraft draft,
+    required WorkBlock? block,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
     final item = await _edit(
       target: target,
       edit: () async {
-        final item = await add(owner: target.owner, draft: draft);
-        return (item: item, change: "added “${item.name}”");
+        final added = await add(owner: target.owner, draft: draft);
+        if (block == null) return (item: added, change: "added “${added.name}”");
+        final item = await _save(
+          owner: target.owner,
+          item: added.copyWith(state: WorkItemState.blocked(block: block)),
+        );
+        return (item: item, change: "added “${item.name}”, blocked: ${block.reason}");
       },
     );
     return (owner: target.owner, item: item);
@@ -217,6 +225,7 @@ class WorkListService({
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
     final checkedNote = _optional(text: note, max: maxNoteLength, refusal: WorkListRefusal.noteTooLong);
+    final waiters = <SesoriAgent>[];
     final item = await _edit(
       target: target,
       edit: () async {
@@ -230,15 +239,18 @@ class WorkListService({
             ),
           ),
         );
+        // In the same transaction, so a wait never outlives what it waits on.
+        waiters.addAll(
+          await _resolveLinks(
+            target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
+            outcome: WorkLinkOutcome.completed,
+            detail: null,
+          ),
+        );
         return (item: item, change: "completed “${item.name}”");
       },
     );
-    await resolveLinks(
-      profileId: target.owner.profileId,
-      target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
-      outcome: WorkLinkOutcome.completed,
-      detail: null,
-    );
+    _deliverAll(owners: waiters);
     return (owner: target.owner, item: item);
   }
 
@@ -249,20 +261,23 @@ class WorkListService({
     required String itemId,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
+    final waiters = <SesoriAgent>[];
     final item = await _edit(
       target: target,
       edit: () async {
         final item = await _item(owner: target.owner, itemId: itemId);
         await _work.delete(sessionId: target.owner.sessionId, itemId: item.id);
+        waiters.addAll(
+          await _resolveLinks(
+            target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
+            outcome: WorkLinkOutcome.deleted,
+            detail: null,
+          ),
+        );
         return (item: item, change: "removed “${item.name}”");
       },
     );
-    await resolveLinks(
-      profileId: target.owner.profileId,
-      target: WorkLinkTarget.workItem(agentId: target.owner.id, itemId: item.id),
-      outcome: WorkLinkOutcome.deleted,
-      detail: null,
-    );
+    _deliverAll(owners: waiters);
     return (owner: target.owner, item: item);
   }
 
@@ -330,21 +345,23 @@ class WorkListService({
     return (owner: target.owner, item: item);
   }
 
-  /// Resolves every unresolved link on the lists of [profileId]'s members
-  /// that waits on [target] as [outcome], and tells each owner whose item it
-  /// unblocks, or keeps blocked on a refusal. A repeated event changes
-  /// nothing. Never throws: the event that resolves it already happened.
+  /// Resolves every unresolved link, on any member's list, that waits on
+  /// [target] as [outcome], and tells each owner whose item it unblocks, or
+  /// keeps blocked on a refusal. A target's ids are unique, so a wait still
+  /// resolves after either side moved to another profile. A repeated event
+  /// changes nothing. Never throws: the event that resolves it already
+  /// happened.
   Future<void> resolveLinks({
-    required String profileId,
     required WorkLinkTarget target,
     required WorkLinkOutcome outcome,
     required String? detail,
   }) async {
     try {
-      final resolution = WorkLinkResolution(outcome: outcome, resolvedAt: _now(), detail: detail);
-      for (final member in await _agents.membersOfProfile(profileId: profileId)) {
-        await _resolve(owner: member, resolve: (link) => link.target == target ? resolution : null);
-      }
+      _deliverAll(
+        owners: await _work.transaction(
+          action: () => _resolveLinks(target: target, outcome: outcome, detail: detail),
+        ),
+      );
     } on Object catch (error, stackTrace) {
       Log.w("Could not resolve the work-item links to $target as ${outcome.name}", error, stackTrace);
     }
@@ -355,15 +372,13 @@ class WorkListService({
   Future<void> resolveDueTimes() async {
     final now = _now();
     final resolution = WorkLinkResolution(outcome: WorkLinkOutcome.reached, resolvedAt: now, detail: null);
-    WorkLinkResolution? due(WorkLink link) => link is WorkLinkTime && !link.at.isAfter(now) ? resolution : null;
-    final sessionIds = {
-      for (final blocked in await _work.blockedItems())
-        if (_links(item: blocked.item).any((link) => link.resolution == null && due(link) != null)) blocked.sessionId,
-    };
-    for (final sessionId in sessionIds) {
-      final owner = await _agents.agentForSession(sessionId: sessionId);
-      if (owner != null) await _resolve(owner: owner, resolve: due);
-    }
+    _deliverAll(
+      owners: await _work.transaction(
+        action: () => _resolve(
+          resolve: (link) => link is WorkLinkTime && !link.at.isAfter(now) ? resolution : null,
+        ),
+      ),
+    );
   }
 
   /// Adds an open subtask at the end of the item's subtasks.
@@ -512,36 +527,57 @@ class WorkListService({
     );
   }
 
-  /// Resolves the unresolved links of [owner]'s blocked items that [resolve]
-  /// gives a resolution, in one transaction, and stores a change for each
-  /// item whose block cleared or that a refusal keeps blocked. Then starts
-  /// telling the owner.
-  Future<void> _resolve({
-    required SesoriAgent owner,
-    required WorkLinkResolution? Function(WorkLink link) resolve,
-  }) async {
-    final told = await _work.transaction(
-      action: () async {
-        var told = false;
-        for (final item in await _work.itemsOf(sessionId: owner.sessionId)) {
-          if (item.state case WorkItemBlocked(:final block) when block.until is WorkUnblockLinks) {
-            final change = await _resolveItem(owner: owner, item: item, block: block, resolve: resolve);
-            if (change == null) continue;
-            await _work.addChange(
-              sessionId: owner.sessionId,
-              itemId: item.id,
-              itemName: item.name,
-              text: change,
-              now: _now(),
-            );
-            told = true;
-          }
+  /// [_resolve] for the links that wait on [target], as [outcome].
+  Future<List<SesoriAgent>> _resolveLinks({
+    required WorkLinkTarget target,
+    required WorkLinkOutcome outcome,
+    required String? detail,
+  }) {
+    final resolution = WorkLinkResolution(outcome: outcome, resolvedAt: _now(), detail: detail);
+    return _resolve(resolve: (link) => link.target == target ? resolution : null);
+  }
+
+  /// Resolves the unresolved links of every blocked item that [resolve]
+  /// gives a resolution, and stores a change for each item whose block
+  /// cleared or that a refusal keeps blocked. Runs in the caller's
+  /// transaction; returns the owners to tell once it commits.
+  Future<List<SesoriAgent>> _resolve({required WorkLinkResolution? Function(WorkLink link) resolve}) async {
+    final owners = <SesoriAgent>[];
+    final waiting = <String, List<WorkItem>>{};
+    for (final blocked in await _work.blockedItems()) {
+      if (_links(item: blocked.item).any((link) => link.resolution == null && resolve(link) != null)) {
+        (waiting[blocked.sessionId] ??= []).add(blocked.item);
+      }
+    }
+    for (final MapEntry(key: sessionId, value: items) in waiting.entries) {
+      final owner = await _agents.agentForSession(sessionId: sessionId);
+      if (owner == null) continue;
+      var told = false;
+      for (final item in items) {
+        if (item.state case WorkItemBlocked(:final block)) {
+          final change = await _resolveItem(owner: owner, item: item, block: block, resolve: resolve);
+          if (change == null) continue;
+          await _work.addChange(
+            sessionId: owner.sessionId,
+            itemId: item.id,
+            itemName: item.name,
+            text: change,
+            now: _now(),
+          );
+          told = true;
         }
-        return told;
-      },
-    );
-    // The notice may wait for the owner's turn to end; the event does not.
-    if (told) unawaited(_deliver(agent: owner));
+      }
+      if (told) owners.add(owner);
+    }
+    return owners;
+  }
+
+  /// Starts telling each of [owners] about its changes. The notices may wait
+  /// for each owner's turn to end; the event does not.
+  void _deliverAll({required List<SesoriAgent> owners}) {
+    for (final owner in owners) {
+      unawaited(_deliver(agent: owner));
+    }
   }
 
   /// Stores [item] with the links [resolve] resolves, and returns the change

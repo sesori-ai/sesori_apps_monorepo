@@ -16,11 +16,13 @@ import "random_hex_id.dart";
 class WorkListRepository({required final SesoriToolRecordDao _dao}) {
   static const int maxCompletedItems = 50;
 
-  /// The items' group in `sesori_tool_session_records`: the tools'.
-  static final String _itemsGroupId = SesoriToolGroupIds.work.value;
+  /// The items' group in `sesori_tool_session_records`. Items moved here
+  /// from the tools' group when they gained a state; rows of the old format
+  /// stay behind unread, as no published build stored any.
+  static final String _itemsGroupId = "${SesoriToolGroupIds.work.value}_items";
 
   /// The waiting changes' group, beside the items.
-  static final String _changesGroupId = "${SesoriToolGroupIds.work.value}_changes";
+  static final String _changesGroupId = "${SesoriToolGroupIds.work.value}_item_changes";
 
   static final Random _secureRandom = Random.secure();
 
