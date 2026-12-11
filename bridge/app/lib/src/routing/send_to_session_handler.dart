@@ -23,7 +23,11 @@ class SendToSessionHandler({required final SessionSendService _sessionSendServic
     requireNonEmpty(request: request, value: body.sourceSessionId, label: "source session id");
     requireNonEmpty(request: request, value: body.targetSessionId, label: "target session id");
     try {
-      await _sessionSendService.send(sourceSessionId: body.sourceSessionId, targetSessionId: body.targetSessionId);
+      await _sessionSendService.send(
+        sourceSessionId: body.sourceSessionId,
+        targetSessionId: body.targetSessionId,
+        targetRefusal: null,
+      );
     } on SessionSendRejectedException catch (error) {
       final description = "Did not send session ${body.sourceSessionId} to ${body.targetSessionId}: ${error.code.name}";
       if (error.cause case final cause?) {

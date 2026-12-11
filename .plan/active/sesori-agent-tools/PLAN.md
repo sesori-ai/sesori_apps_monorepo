@@ -128,8 +128,8 @@ summary in a normal turn (up to 15 minutes), its transcript is saved, and the ta
   - moving the source's own skills (they stay readable on its page);
   - user approval (retire needs none either).
 - Accepted risks (rare):
-  - a source retired or paused while its merge runs is still merged (a target retired meanwhile hands the duties to
-    Sesori);
+  - a source retired or paused while its merge runs is still merged (a target paused or retired before the handoff
+    prompt fails the merge; one retired right after it hands the duties to Sesori);
   - a failed merge leaves the source's opening notice dropped;
   - a work item the target's list refuses (too long) is named in the notice and stays on the source's list as
     history.

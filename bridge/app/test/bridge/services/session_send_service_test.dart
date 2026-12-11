@@ -112,7 +112,7 @@ void main() {
     fail("the send succeeded");
   }
 
-  Future<void> send() => service.send(sourceSessionId: _source, targetSessionId: _target);
+  Future<void> send() => service.send(sourceSessionId: _source, targetSessionId: _target, targetRefusal: null);
 
   /// The source queues the send announces, as (prompt id, handoff) pairs.
   List<List<(String, MessageHandoff?)>> watchQueues() {
@@ -569,7 +569,10 @@ void main() {
         arrange(sessions, questions);
         final target = code == SendToSessionErrorCode.sameSession ? _source : _target;
 
-        expect(await refusalOf(service.send(sourceSessionId: _source, targetSessionId: target)), code);
+        expect(
+          await refusalOf(service.send(sourceSessionId: _source, targetSessionId: target, targetRefusal: null)),
+          code,
+        );
         expect(prompts.sends, isEmpty);
         expect(transcripts.saved, isEmpty);
       });
@@ -858,6 +861,20 @@ void main() {
       expect(error.cause, isA<SessionPromptRefusedException>());
     }
     expect(transcripts.deleted, [transcripts.pathFor(transcripts.saved.single)]);
+  });
+
+  test("a caller's refusal after the summary prompts no target and saves no transcript", () async {
+    finishSummaryTurn();
+
+    try {
+      await service.send(sourceSessionId: _source, targetSessionId: _target, targetRefusal: () async => "it is paused");
+      fail("the send succeeded");
+    } on SessionSendRejectedException catch (error) {
+      expect(error.code, SendToSessionErrorCode.targetRefused);
+      expect(error.userFacingReason, "it is paused");
+    }
+    expect(prompts.sends.where((send) => send.sessionId == _target), isEmpty);
+    expect(transcripts.saved, isEmpty);
   });
 
   test("a target whose saved options its harness no longer offers says so", () async {

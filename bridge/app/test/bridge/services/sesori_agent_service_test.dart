@@ -635,6 +635,42 @@ void main() {
     expect(notices.delivered.last.notice.summary, "Could not merge SEO into Docs: sourceBusy.");
   });
 
+  test("a target paused while the summary is written gets no handoff, and the source stays", () async {
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final handedOff = Completer<void>();
+    sends.next = handedOff.future;
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+    );
+    await succeeded(tool: "pause_self", sessionId: docs.sessionId, arguments: {"reason": "Blocked"});
+    handedOff.complete();
+    await pumpEventQueue();
+
+    expect(await agents.agentById(agentId: seo.id), isNotNull);
+    expect(notices.delivered.last.notice.summary, "Could not merge SEO into Docs: Docs was paused meanwhile.");
+  });
+
+  test("duties of a target retired right after its handoff go to Sesori, and the notice says so", () async {
+    final seo = await createAgent(name: "SEO");
+    final docs = await createAgent(name: "Docs");
+    final duty = await dutyOf(owner: seo, name: "Audit pages");
+    sends.afterTargetCheck = () => agents.retire(agentId: docs.id);
+
+    await succeeded(
+      tool: "merge_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"agent_id": seo.id, "into_agent_id": docs.id},
+    );
+    await pumpEventQueue();
+
+    expect((await duties.get(dutyId: duty.id))?.ownerAgentId, isNull);
+    expect(notices.delivered.last.notice.guidance, contains("Its duties are yours now: Audit pages."));
+  });
+
   test("merge_agent drops the source's waiting opening notice", () async {
     final turnEnds = Completer<void>();
     notices.hold = turnEnds.future;
@@ -1409,11 +1445,27 @@ class _Sends() implements SessionSendService {
   /// When set, every send fails with it.
   SessionSendRejectedException? failure;
 
+  /// When set, runs once the caller's target check let the handoff through.
+  Future<void> Function()? afterTargetCheck;
+
   @override
-  Future<void> send({required String sourceSessionId, required String targetSessionId}) async {
+  Future<void> send({
+    required String sourceSessionId,
+    required String targetSessionId,
+    required Future<String?> Function()? targetRefusal,
+  }) async {
     calls.add((sourceSessionId, targetSessionId));
     if (failure case final failure?) throw failure;
     if (next case final next?) await next;
+    if (await targetRefusal?.call() case final reason?) {
+      throw SessionSendRejectedException(
+        code: SendToSessionErrorCode.targetRefused,
+        userFacingReason: reason,
+        cause: null,
+        causeStackTrace: null,
+      );
+    }
+    await afterTargetCheck?.call();
   }
 
   @override

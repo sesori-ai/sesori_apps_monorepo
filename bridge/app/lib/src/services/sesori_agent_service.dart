@@ -517,12 +517,19 @@ class SesoriAgentService({
   }) async {
     SessionNotice notice;
     try {
-      await _sends.send(sourceSessionId: source.sessionId, targetSessionId: target.sessionId);
-      // A target retired meanwhile leaves the duties with the orchestrator.
-      final retirement = await _retire(
-        agent: source,
-        dutiesTo: await _agents.agentById(agentId: target.id),
+      await _sends.send(
+        sourceSessionId: source.sessionId,
+        targetSessionId: target.sessionId,
+        targetRefusal: () async => switch (await _agents.agentById(agentId: target.id)) {
+          null => "${target.name} was retired meanwhile",
+          SesoriAgent(pause: _?) => "${target.name} was paused meanwhile",
+          SesoriAgent() => null,
+        },
       );
+      // A target retired since that check leaves the duties with the
+      // orchestrator.
+      final dutiesOwner = await _agents.agentById(agentId: target.id);
+      final retirement = await _retire(agent: source, dutiesTo: dutiesOwner);
       final refused = <WorkItem>[];
       for (final item in retirement.openWork) {
         try {
@@ -544,9 +551,14 @@ class SesoriAgentService({
           refused.add(item);
         }
       }
-      notice = _mergedNotice(retirement: retirement, target: target, refused: refused);
+      notice = _mergedNotice(retirement: retirement, target: target, dutiesOwner: dutiesOwner, refused: refused);
     } on SessionSendRejectedException catch (error) {
-      Log.w("Could not merge agent ${source.id} into ${target.id}: ${error.code.name}");
+      final description = "Could not merge agent ${source.id} into ${target.id}: ${error.code.name}";
+      if (error.cause case final cause?) {
+        Log.w(description, cause, error.causeStackTrace);
+      } else {
+        Log.w(description);
+      }
       notice = SessionNotice(
         summary: "Could not merge ${source.name} into ${target.name}: ${error.userFacingReason ?? error.code.name}.",
         guidance:
@@ -578,6 +590,7 @@ class SesoriAgentService({
   SessionNotice _mergedNotice({
     required SesoriAgentRetirement retirement,
     required SesoriAgent target,
+    required SesoriAgent? dutiesOwner,
     required List<WorkItem> refused,
   }) {
     final source = retirement.agent;
@@ -585,13 +598,14 @@ class SesoriAgentService({
       for (final item in retirement.openWork)
         if (!refused.contains(item)) item,
     ];
+    final dutiesOwnerName = dutiesOwner == null ? "yours" : "${dutiesOwner.name}'s";
     final refusedNames = [for (final item in refused) "${item.name} (id: ${item.id})"].join(", ");
     return SessionNotice(
       summary: "Merged ${source.name} into ${target.name}.",
       guidance: [
         "${target.name} has ${source.name}'s handoff summary and transcript, and ${source.name} is retired.",
         if (retirement.duties.isNotEmpty)
-          "Its duties are ${target.name}'s now: ${[for (final duty in retirement.duties) duty.name].join(", ")}.",
+          "Its duties are $dutiesOwnerName now: ${[for (final duty in retirement.duties) duty.name].join(", ")}.",
         if (carried.isNotEmpty)
           "Its open work is on ${target.name}'s list now: ${[for (final item in carried) item.name].join(", ")}.",
         if (refused.isNotEmpty)
