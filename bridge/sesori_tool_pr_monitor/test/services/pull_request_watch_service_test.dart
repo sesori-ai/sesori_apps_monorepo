@@ -1651,6 +1651,25 @@ void main() {
       );
     });
 
+    test("emits the same head's approval again after it was withdrawn", () async {
+      final settled = <PullRequestSettled>[];
+      h.service.settled.listen(settled.add);
+      await h.watch(sessionId: "s1");
+
+      for (final snapshot in [approved, emptySnapshot, approved]) {
+        h.snapshots.enqueue(snapshot);
+        await h.poll();
+      }
+
+      expect(
+        [for (final event in settled) event.outcome],
+        [
+          PullRequestSettlement.approved,
+          PullRequestSettlement.approved,
+        ],
+      );
+    });
+
     test("emits a close, and an open PR without an approval emits nothing", () async {
       final settled = <PullRequestSettled>[];
       h.service.settled.listen(settled.add);

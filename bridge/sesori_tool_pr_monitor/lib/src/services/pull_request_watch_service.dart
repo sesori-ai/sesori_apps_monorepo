@@ -967,10 +967,13 @@ class PullRequestWatchService({
   }
 
   /// Tells [settled] the first time [runtime] sees [snapshot]'s settlement:
-  /// an approval once per head.
+  /// an approval once per head, and again after it was withdrawn.
   void _emitSettled({required _PullRequestRuntime runtime, required PullRequestSnapshot snapshot}) {
     final outcome = _settlementOf(snapshot: snapshot);
-    if (outcome == null) return;
+    if (outcome == null) {
+      runtime.settledAs = null;
+      return;
+    }
     final settledAs = (outcome: outcome, headSha: snapshot.headSha);
     if (runtime.settledAs == settledAs) return;
     runtime.settledAs = settledAs;
