@@ -182,7 +182,9 @@ class WorkListService({
     final item = await _work.transaction(
       action: () async {
         final current = await _item(owner: target.owner, itemId: itemId);
-        if (!current.hasUnreadOutput) return current;
+        // Only the owner's own read counts: Sesori looking at an agent's item
+        // does not show the agent the output.
+        if (target.owner.id != target.editor.id || !current.hasUnreadOutput) return current;
         // A read, not an edit: the item keeps its updatedAt.
         final read = current.copyWith(lastReadAt: _now());
         await _work.put(sessionId: target.owner.sessionId, item: read);
@@ -393,7 +395,10 @@ class WorkListService({
       edit: () async {
         final current = await _item(owner: target.owner, itemId: itemId);
         if (current.isCompleted) return (item: current, change: null);
-        if (current.hasUnreadOutput) throw const WorkListRefusedException(reason: WorkListRefusal.unreadOutput);
+        // Sesori completing an agent's item decides for it, read or not.
+        if (current.hasUnreadOutput && target.owner.id == target.editor.id) {
+          throw const WorkListRefusedException(reason: WorkListRefusal.unreadOutput);
+        }
         final item = await _save(
           owner: target.owner,
           item: current.copyWith(

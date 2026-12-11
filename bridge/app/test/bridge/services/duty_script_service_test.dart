@@ -350,6 +350,8 @@ void main() {
     final itemId = (await work.itemsOf(sessionId: "seo")).single.id;
     await workList.getItem(caller: owner, agentId: null, itemId: itemId);
     await fire(output: "Team: 40");
+    // Sesori checking on the item shows the owner nothing.
+    await workList.getItem(caller: _sesori, agentId: seo.id, itemId: itemId);
 
     await expectLater(
       complete(itemId: itemId),

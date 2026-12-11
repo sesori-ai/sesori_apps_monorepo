@@ -20,8 +20,8 @@ mixin _$WorkItem {
  List<WorkSubtask> get subtasks; DateTime get createdAt; DateTime get updatedAt; WorkItemState get state;/// The duty that added it; null for one added by hand, or by a duty
 /// before items kept it.
  String? get dutyId;/// When a script duty last added output to it; null when none did.
- DateTime? get outputAddedAt;/// When get_work_item last showed it in full after output was added;
-/// null when never.
+ DateTime? get outputAddedAt;/// When get_work_item last showed it in full to its owner after output
+/// was added; null when never.
  DateTime? get lastReadAt;
 /// Create a copy of WorkItem
 /// with the given fields replaced by the non-null parameter values.
@@ -126,8 +126,8 @@ class _WorkItem extends WorkItem {
 @override final  String? dutyId;
 /// When a script duty last added output to it; null when none did.
 @override final  DateTime? outputAddedAt;
-/// When get_work_item last showed it in full after output was added;
-/// null when never.
+/// When get_work_item last showed it in full to its owner after output
+/// was added; null when never.
 @override final  DateTime? lastReadAt;
 
 /// Create a copy of WorkItem

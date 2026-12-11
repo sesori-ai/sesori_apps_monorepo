@@ -59,6 +59,7 @@ void main() {
         summary: null,
         details: null,
         subtasks: [for (var i = 0; i < subtasksDone.length; i++) "step $i"],
+        dutyId: null,
       ),
       now: now,
     );

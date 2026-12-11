@@ -26,8 +26,8 @@ sealed class const WorkItem._() with _$WorkItem {
     /// When a script duty last added output to it; null when none did.
     required DateTime? outputAddedAt,
 
-    /// When get_work_item last showed it in full after output was added;
-    /// null when never.
+    /// When get_work_item last showed it in full to its owner after output
+    /// was added; null when never.
     required DateTime? lastReadAt,
   }) = _WorkItem;
 
@@ -44,7 +44,8 @@ sealed class const WorkItem._() with _$WorkItem {
     _ => const [],
   };
 
-  /// Whether a duty added output no one has read with get_work_item since.
+  /// Whether a duty added output its owner has not read with get_work_item
+  /// since.
   bool get hasUnreadOutput => switch ((outputAddedAt, lastReadAt)) {
     (null, _) => false,
     (_, null) => true,
