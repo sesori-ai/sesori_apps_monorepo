@@ -1016,6 +1016,103 @@ void main() {
       );
     });
 
+    test("get_work_item shows the answers of a settled page it waits on, and list_work does not", () async {
+      Future<String> addPage({required String title}) async => (await pages.add(
+        profileId: seo.profileId,
+        sessionId: "orchestrator-a",
+        title: title,
+        intro: null,
+        sections: const [
+          PageSection(
+            heading: null,
+            body: null,
+            images: [],
+            questions: [
+              PageQuestion(
+                id: "db",
+                title: "Which database?",
+                body: null,
+                images: [],
+                kind: PageQuestionKind.single(
+                  options: [
+                    PageOption(id: "pg", label: "Postgres", description: null, image: null, recommended: false),
+                    PageOption(id: "my", label: "MySQL", description: null, image: null, recommended: false),
+                  ],
+                ),
+                isRequired: true,
+              ),
+              PageQuestion(
+                id: "why",
+                title: "Why?",
+                body: null,
+                images: [],
+                kind: PageQuestionKind.text(),
+                isRequired: false,
+              ),
+            ],
+          ),
+        ],
+        priority: SesoriInboxPriority.normal,
+        forAgentId: seo.id,
+        action: null,
+      )).page.id;
+      final answered = await addPage(title: "Database");
+      final rejected = await addPage(title: "Hosting");
+      final itemId = await adds(sessionId: "seo", name: "Set up storage");
+      await succeeded(
+        tool: "block_work_item",
+        sessionId: "seo",
+        arguments: {
+          "item_id": itemId,
+          "reason": "Needs the user's picks",
+          "waiting_on": [
+            {"kind": "question_page", "page_id": answered},
+            {"kind": "question_page", "page_id": rejected},
+            {"kind": "time", "at": "2026-12-20T09:00:00Z"},
+          ],
+        },
+      );
+      await pages.answer(
+        id: answered,
+        revision: 0,
+        answers: const [
+          PageAnswer(
+            questionId: "db",
+            value: PageAnswerValue.choice(optionId: "pg"),
+            note: null,
+          ),
+          PageAnswer(
+            questionId: "why",
+            value: PageAnswerValue.text(text: "We know it"),
+            note: "Keep it small",
+          ),
+        ],
+        note: "Ship soon",
+      );
+      await pages.reject(id: rejected, note: "Not now");
+      for (final (pageId, outcome) in [(answered, WorkLinkOutcome.answered), (rejected, WorkLinkOutcome.rejected)]) {
+        await service.resolveLinks(
+          target: WorkLinkTarget.questionPage(pageId: pageId),
+          outcome: outcome,
+          detail: null,
+        );
+      }
+
+      expect(
+        await succeeded(tool: "get_work_item", sessionId: "seo", arguments: {"item_id": itemId}),
+        contains(
+          "- question page “Database”: answered\n"
+          "  - db “Which database?”: pg “Postgres”\n"
+          "  - why “Why?”: “We know it”; note: “Keep it small”\n"
+          "  Anything else: “Ship soon”\n"
+          "- question page “Hosting”: rejected\n"
+          "  Their note: “Not now”\n"
+          "- the time 2026-12-20T09:00:00.000Z: waiting",
+        ),
+      );
+      expect(await succeeded(tool: "list_work", sessionId: "seo"), isNot(contains("Postgres")));
+    });
+
     test("a refusal keeps the block on Sesori and still tells the owner, once", () async {
       final itemId = await adds(sessionId: "seo", name: "Set up analytics");
       final item = await stored(sessionId: "seo", itemId: itemId);

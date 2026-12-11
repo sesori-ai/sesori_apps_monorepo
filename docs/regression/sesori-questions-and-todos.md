@@ -133,6 +133,9 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - Each accepted answer, reject or To-do outcome reaches Sesori's chat as one `pagesAnswered` notice, steered into a
   running turn where the harness can, delivered at least once; a Refine reaches it as a `todoQuestion` notice. The
   bridge side is in [Sesori MCP](sesori-mcp.md).
+- Filing a page or To-do for one agent (`for_agent`) tells that agent at once, as a message from Sesori, its title and
+  id and how to block an item on it (`block_work_item` with `waiting_on` `question_page` / `todo`). An untagged item,
+  and a bridge action page, tells no agent.
 - A page or To-do filed for one agent (`for_agent`) that the user answers, rejects, does or can't do also goes to that
   agent as a message from Sesori in its conversation: a page's full answers, or a To-do's title, details, outcome and
   note, with the filed time and how to act on it. Once that message is stored, Sesori's notice marks the item "already
@@ -186,6 +189,7 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   profile.
 - A chat card opening the wrong page or To-do, or doing nothing when the item is no longer listed.
 - An answer or outcome never reaching Sesori, or reaching it twice without a crash in between.
+- An agent never told the id of a page or To-do filed for it, or told of an untagged one.
 - An answer for an agent not sent to it, sent to an agent that left the profile, or sent without the "already sent"
   mark in Sesori's notice (or with the mark and no message).
 
