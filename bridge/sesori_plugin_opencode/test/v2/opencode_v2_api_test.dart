@@ -53,6 +53,21 @@ void main() {
     expect((await api.listLoadedLocations()).single.directory, "/fixture/project");
   });
 
+  test("sends no location on folder-less requests to an attached server", () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, "/api/project");
+      expect(request.url.queryParameters, isEmpty);
+      return http.Response("[]", 200);
+    });
+    addTearDown(client.close);
+    final api = OpenCodeV2Api(
+      client: OpenCodeRawHttpClient(serverURL: "http://localhost:4096", password: "fixture", client: client),
+      defaultDirectory: null,
+    );
+
+    expect(await api.listProjects(), isEmpty);
+  });
+
   test("follows session cursors while retaining filters and ordering", () async {
     var calls = 0;
     final api = makeApi(

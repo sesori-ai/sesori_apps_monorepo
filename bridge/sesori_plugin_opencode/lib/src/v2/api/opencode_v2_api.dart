@@ -48,7 +48,9 @@ class OpenCodeV2Api({
   /// OpenCode opens its own working directory and records it as a project,
   /// so the user's home or "/" showed up in the project list. The bridge
   /// already filters this folder out, and it must exist before the request.
-  required final String _defaultDirectory,
+  /// Null for an attached server, which may not have this folder: those
+  /// requests then name no folder, as before.
+  required final String? _defaultDirectory,
 }) {
   static const _jsonHeaders = {"content-type": "application/json"};
 
@@ -572,7 +574,7 @@ class OpenCodeV2Api({
   }
 
   Map<String, String> _location({required String? directory}) => {
-    "location[directory]": directory ?? _defaultDirectory,
+    "location[directory]": ?(directory ?? _defaultDirectory),
   };
 
   String _sessionPath({required String sessionId}) => "/api/session/${Uri.encodeComponent(sessionId)}";

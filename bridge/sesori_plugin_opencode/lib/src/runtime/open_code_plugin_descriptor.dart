@@ -54,6 +54,10 @@ typedef OpenCodeManagedApiFactory = OpenCodeManagedApi Function({
   required String serverUrl,
   required String? password,
 
+  /// The folder sent with requests that name none. Null for an attached
+  /// server, which may run on another machine where this folder is missing.
+  required String? scratchRoot,
+
   /// Null when the server cannot carry Sesori's tools.
   required SesoriMcpAccess? sesoriMcp,
   required void Function() onConnected,
@@ -70,6 +74,7 @@ OpenCodeManagedApi _buildProductionApi({
   required OpenCodeProtocol protocol,
   required String serverUrl,
   required String? password,
+  required String? scratchRoot,
   required SesoriMcpAccess? sesoriMcp,
   required void Function() onConnected,
   required void Function() onDisconnected,
@@ -83,7 +88,7 @@ OpenCodeManagedApi _buildProductionApi({
   OpenCodeProtocolV2() => OpenCodeV2Plugin(
     serverUrl: serverUrl,
     password: password,
-    scratchRoot: sesoriScratchDirectory(),
+    scratchRoot: scratchRoot,
     sesoriMcp: sesoriMcp,
     onConnected: onConnected,
     onDisconnected: onDisconnected,
@@ -1006,6 +1011,10 @@ class const OpenCodePluginDescriptor({
       protocol: protocol,
       serverUrl: serverUrl,
       password: apiPassword,
+      scratchRoot: switch (mode) {
+        _OpenCodeServerMode.attached => null,
+        _OpenCodeServerMode.shared || _OpenCodeServerMode.managed => sesoriScratchDirectory(),
+      },
       sesoriMcp: switch (protocol) {
         OpenCodeProtocolV2(:final version) when version.version.compareTo(openCodeClientMcpMinimumVersion) >= 0 =>
           host.sesoriMcp,

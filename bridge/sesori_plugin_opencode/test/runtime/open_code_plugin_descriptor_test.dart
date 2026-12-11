@@ -13,6 +13,7 @@ import "package:opencode_plugin/src/runtime/open_code_runtime_manifest.dart";
 import "package:opencode_plugin/src/runtime/open_code_runtime_policy.dart";
 import "package:opencode_plugin/src/v2/opencode_v2_plugin.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show sesoriScratchDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show RuntimeRecordDraft;
 import "package:test/test.dart";
@@ -655,6 +656,7 @@ void main() {
       expect(plugin.currentStatus, isA<PluginReady>());
       expect(host.processes.commands, equals(["--version"]));
       expect((apiRecorder.last ?? fail("expected an OpenCode API")).password, isNull);
+      expect(apiRecorder.scratchRoot, equals(sesoriScratchDirectory()));
       expect(host.processes.spawnedProcesses, hasLength(1));
       final environment = host.processes.spawnEnvironments.single ?? fail("expected a spawn environment");
       expect(environment.containsKey("OPENCODE_SERVER_PASSWORD"), isFalse);
@@ -988,6 +990,8 @@ void main() {
       expect(plugin.currentStatus, isA<PluginReady>());
       expect(int.parse(plugin.describe().details["port"] ?? fail("expected a port detail")), equals(4096));
       expect(plugin.describe().details["mode"], equals("attached"));
+      // The attached server may be remote, where the bridge's scratch root is missing.
+      expect(apiRecorder.scratchRoot, isNull);
       expect(host.ownershipRecord("owner-current"), isNull);
       expect(host.processes.spawnedProcesses, isEmpty);
 
@@ -1469,6 +1473,7 @@ class _FakeApiRecorder() {
   final List<_FakeManagedApi> built = <_FakeManagedApi>[];
   OpenCodeProtocol? protocol;
   SesoriMcpAccess? sesoriMcp;
+  String? scratchRoot;
 
   _FakeManagedApi? get last => built.isEmpty ? null : built.last;
 
@@ -1476,12 +1481,14 @@ class _FakeApiRecorder() {
     required OpenCodeProtocol protocol,
     required String serverUrl,
     required String? password,
+    required String? scratchRoot,
     required SesoriMcpAccess? sesoriMcp,
     required void Function() onConnected,
     required void Function() onDisconnected,
   }) {
     this.protocol = protocol;
     this.sesoriMcp = sesoriMcp;
+    this.scratchRoot = scratchRoot;
     final api = _FakeManagedApi(
       initializeError: initializeError,
       onInitialize: onInitialize,
