@@ -2213,14 +2213,14 @@ void main() {
     expect(repository.inspectCalls, 1);
     expect(repository.startCalls, 1);
     expect(settingsRepository.settings.plugins.isDisabled(pluginId: "one"), isFalse);
-    expect(progress.map((update) => update.phase).toList(), const [
+    expect(progress.map((update) => update.progress.phase).toList(), const [
       PluginInstallPhase.downloading,
       PluginInstallPhase.verifying,
       PluginInstallPhase.extracting,
       PluginInstallPhase.finalizing,
       PluginInstallPhase.completed,
     ]);
-    expect(progress.first.percent, 10);
+    expect(progress.first.progress.percent, 10);
   });
 
   test("a failed install reports a terminal failure without enabling the plugin", () async {
@@ -2255,7 +2255,7 @@ void main() {
     await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
     await installSettled(progress: progress);
 
-    expect(progress.last.phase, PluginInstallPhase.failed);
+    expect(progress.last.progress.phase, PluginInstallPhase.failed);
     // The descriptor's failure text never reaches the wire.
     expect(progress.last.message, isNot(contains("checksum")));
     expect(repository.inspectCalls, isZero);
@@ -2285,7 +2285,7 @@ void main() {
     await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
     await installSettled(progress: progress);
 
-    expect(progress.map((update) => update.phase).toList(), const [
+    expect(progress.map((update) => update.progress.phase).toList(), const [
       PluginInstallPhase.finalizing,
       PluginInstallPhase.completed,
     ]);
@@ -2327,7 +2327,7 @@ void main() {
     installGate.complete();
     await disposal;
     expect(disposed, isTrue);
-    expect(progress.single.phase, PluginInstallPhase.failed);
+    expect(progress.single.progress.phase, PluginInstallPhase.failed);
   });
 
   test("dispose waits for an active lifecycle command before closing owned streams", () async {
@@ -2453,7 +2453,7 @@ void main() {
     installGate.complete();
     await installSettled(progress: progress);
     expect(repository.startCalls, isZero, reason: "a startup upgrade never spawns a process");
-    expect(progress.last.phase, PluginInstallPhase.completed);
+    expect(progress.last.progress.phase, PluginInstallPhase.completed);
   });
 
   test("startup does not admit an upgrade after disposal begins during its PATH probe", () async {
@@ -2638,6 +2638,58 @@ void main() {
     final settled = service.managementSnapshot.plugins.single;
     expect(settled.installActivity, PluginInstallActivity.idle);
     expect(settled.setup.state, PluginSetupState.ready);
+  });
+
+  test("a snapshot taken mid-download carries the bytes downloaded and the total", () async {
+    final download = StreamController<RuntimeProvisionProgress>();
+    final repository = _CommandLifecycleRepository(
+      inspectionResult: const PluginSetupReady(),
+      inspectionGate: null,
+      startFailureMessage: null,
+    )..installController = download;
+    addTearDown(repository.dispose);
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: installCapableManagementCapabilities,
+      disabledPluginIds: const {},
+      setupById: const {"one": PluginSetupRuntimeMissing(actionHint: "Install")},
+    );
+    addTearDown(service.dispose);
+    final progress = <PluginInstallProgressUpdate>[];
+    final progressSubscription = service.installProgress.listen(progress.add);
+    addTearDown(progressSubscription.cancel);
+    final tokens = <String>[];
+    final tokenSubscription = service.managementSnapshotTokens.listen(tokens.add);
+    addTearDown(tokenSubscription.cancel);
+
+    await service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.install());
+    download.add(const ProvisionDownloading(receivedBytes: 20000000, totalBytes: 164000000));
+    await pumpEventQueue();
+
+    const downloading = PluginInstallProgress(
+      phase: PluginInstallPhase.downloading,
+      percent: 12,
+      receivedBytes: 20000000,
+      totalBytes: 164000000,
+    );
+    expect(service.managementSnapshot.plugins.single.installProgress, downloading);
+    expect(progress.single.progress, downloading);
+    final publishedTokens = tokens.length;
+
+    // Past the event throttle, a chunk under a megabyte still reaches the live
+    // event but not the snapshot.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    download.add(const ProvisionDownloading(receivedBytes: 20500000, totalBytes: 164000000));
+    await pumpEventQueue();
+    expect(progress.last.progress.receivedBytes, 20500000);
+    expect(service.managementSnapshot.plugins.single.installProgress, downloading);
+    expect(tokens, hasLength(publishedTokens));
+
+    download.add(const ProvisionReady(binaryPath: "/managed/one"));
+    await installSettled(progress: progress);
+    expect(service.managementSnapshot.plugins.single.installProgress, isNull);
+    await download.close();
   });
 
   test("a startup upgrade of a ready harness stays silent and keeps it ready", () async {
@@ -3583,7 +3635,7 @@ const installCapableManagementCapabilities = <PluginControlCapability>{
 /// subscribe its collector before issuing the install command.
 Future<void> installSettled({required List<PluginInstallProgressUpdate> progress}) async {
   while (!progress.any(
-    (update) => update.phase == PluginInstallPhase.completed || update.phase == PluginInstallPhase.failed,
+    (update) => update.progress.phase == PluginInstallPhase.completed || update.progress.phase == PluginInstallPhase.failed,
   )) {
     await Future<void>.delayed(Duration.zero);
   }
@@ -3892,6 +3944,9 @@ class _CommandLifecycleRepository({
   int prepareDisableCalls = 0;
   int installCalls = 0;
   List<RuntimeProvisionProgress> installEvents = const [];
+
+  /// Replaces [installEvents] for a test that feeds the install step by step.
+  StreamController<RuntimeProvisionProgress>? installController;
   Completer<void>? installGate;
   bool needsUpgrade = false;
   Completer<void>? upgradeGate;
@@ -3946,7 +4001,7 @@ class _CommandLifecycleRepository({
   Stream<RuntimeProvisionProgress> installRuntime({required String pluginId}) async* {
     installCalls++;
     await installGate?.future;
-    yield* Stream.fromIterable(installEvents);
+    yield* installController?.stream ?? Stream.fromIterable(installEvents);
   }
 
   @override

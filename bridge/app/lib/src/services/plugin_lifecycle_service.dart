@@ -51,8 +51,7 @@ typedef PluginStartupPolicy = ({
 /// One producer-coalesced install progress update, ready for wire mapping.
 typedef PluginInstallProgressUpdate = ({
   String pluginId,
-  PluginInstallPhase phase,
-  int? percent,
+  PluginInstallProgress progress,
   String? message,
 });
 
@@ -714,14 +713,12 @@ class PluginLifecycleService({
       // and the phone should not wait on that housekeeping.
       await for (final event in _lifecycleRepository.installRuntime(pluginId: pluginId)) {
         switch (event) {
-          case ProvisionDownloading(:final receivedBytes, :final totalBytes):
+          case ProvisionDownloading():
             _emitInstallProgress(
               command: command,
               pluginId: pluginId,
               phase: PluginInstallPhase.downloading,
-              percent: (totalBytes != null && totalBytes > 0)
-                  ? (receivedBytes * 100 ~/ totalBytes).clamp(0, 100)
-                  : null,
+              download: event,
               message: null,
             );
           case ProvisionVerifying():
@@ -729,7 +726,7 @@ class PluginLifecycleService({
               command: command,
               pluginId: pluginId,
               phase: PluginInstallPhase.verifying,
-              percent: null,
+              download: null,
               message: null,
             );
           case ProvisionExtracting():
@@ -737,7 +734,7 @@ class PluginLifecycleService({
               command: command,
               pluginId: pluginId,
               phase: PluginInstallPhase.extracting,
-              percent: null,
+              download: null,
               message: null,
             );
           case ProvisionResolving() || ProvisionNotice():
@@ -755,7 +752,7 @@ class PluginLifecycleService({
             command: command,
             pluginId: pluginId,
             phase: PluginInstallPhase.finalizing,
-            percent: null,
+            download: null,
             message: null,
           );
           // Read now, not at admission: an explicit Install may have joined a
@@ -786,7 +783,7 @@ class PluginLifecycleService({
             command: command,
             pluginId: pluginId,
             phase: installed ? PluginInstallPhase.completed : PluginInstallPhase.failed,
-            percent: null,
+            download: null,
             message: installed ? null : "The runtime installed, but the harness still needs setup. Check its status.",
           );
         case ProvisionFailed():
@@ -797,7 +794,7 @@ class PluginLifecycleService({
             command: command,
             pluginId: pluginId,
             phase: PluginInstallPhase.failed,
-            percent: null,
+            download: null,
             message: "The runtime could not be installed. Check the bridge logs for details.",
           );
         case null ||
@@ -810,7 +807,7 @@ class PluginLifecycleService({
             command: command,
             pluginId: pluginId,
             phase: PluginInstallPhase.failed,
-            percent: null,
+            download: null,
             message: "The install ended without a result.",
           );
       }
@@ -820,7 +817,7 @@ class PluginLifecycleService({
         command: command,
         pluginId: pluginId,
         phase: PluginInstallPhase.failed,
-        percent: null,
+        download: null,
         message: "The install was interrupted by a bridge shutdown.",
       );
     } on Object catch (error, stackTrace) {
@@ -831,7 +828,7 @@ class PluginLifecycleService({
         command: command,
         pluginId: pluginId,
         phase: PluginInstallPhase.failed,
-        percent: null,
+        download: null,
         message: "The runtime installed state could not be completed. Check the bridge logs.",
       );
     } finally {
@@ -848,14 +845,19 @@ class PluginLifecycleService({
 
   static const Duration _installPercentMinInterval = Duration(milliseconds: 250);
 
+  /// How far a download moves before the management snapshot shows it, so a
+  /// long download republishes the snapshot about once per megabyte instead of
+  /// with every progress event.
+  static const int _installSnapshotByteStep = 1000000;
+
   void _emitInstallProgress({
     required _ActiveRuntimeProvisionCommand command,
     required String pluginId,
     required PluginInstallPhase phase,
-    required int? percent,
+    required ProvisionDownloading? download,
     required String? message,
   }) {
-    if (_installProgressController.isClosed || !command.announced) return;
+    if (_installProgressController.isClosed) return;
     // Producer-side coalescing: repeated downloading-percent updates are
     // rate-limited; phase changes and terminal events always emit.
     if (phase == PluginInstallPhase.downloading) {
@@ -866,7 +868,38 @@ class PluginLifecycleService({
     } else {
       _lastInstallDownloadEmit.remove(pluginId);
     }
-    _installProgressController.add((pluginId: pluginId, phase: phase, percent: percent, message: message));
+    final progress = PluginInstallProgress(
+      phase: phase,
+      percent: switch (download) {
+        ProvisionDownloading(:final receivedBytes, totalBytes: final totalBytes?) when totalBytes > 0 =>
+          (receivedBytes * 100 ~/ totalBytes).clamp(0, 100),
+        _ => null,
+      },
+      receivedBytes: download?.receivedBytes,
+      totalBytes: download?.totalBytes,
+    );
+    _recordSnapshotInstallProgress(command: command, progress: progress);
+    if (!command.announced) return;
+    _installProgressController.add((pluginId: pluginId, progress: progress, message: message));
+  }
+
+  /// Keeps [progress] on [command] for the management snapshot. A new phase
+  /// publishes right away; a download publishes once per
+  /// [_installSnapshotByteStep]. Terminal phases are left out, because the
+  /// command's removal ends the snapshot's install.
+  void _recordSnapshotInstallProgress({
+    required _ActiveRuntimeProvisionCommand command,
+    required PluginInstallProgress progress,
+  }) {
+    if (progress.phase == PluginInstallPhase.completed || progress.phase == PluginInstallPhase.failed) return;
+    final previous = command.progress;
+    if (previous != null &&
+        previous.phase == progress.phase &&
+        (progress.receivedBytes ?? 0) - (previous.receivedBytes ?? 0) < _installSnapshotByteStep) {
+      return;
+    }
+    command.progress = progress;
+    _publishManagementIfChanged();
   }
 
   Future<PluginManagementResponse> updateIdleTimeout({required PluginIdleTimeoutUpdateRequest request}) {
@@ -1371,6 +1404,10 @@ class PluginLifecycleService({
         _ActiveRuntimeProvisionCommand(announced: true) => PluginInstallActivity.inProgress,
         _ActiveRuntimeProvisionCommand() || _ActiveResponseCommand() || null => PluginInstallActivity.idle,
       },
+      installProgress: switch (_activePluginCommands[plugin.id]) {
+        _ActiveRuntimeProvisionCommand(announced: true, :final progress) => progress,
+        _ActiveRuntimeProvisionCommand() || _ActiveResponseCommand() || null => null,
+      },
       idleTimeoutMins: _effectiveIdleTimeoutMins(plugin.id),
       hasIdleTimeoutOverride: settings.plugins.settingsByPluginId[plugin.id]?.idleTimeoutMins != null,
       managementCapabilities: {
@@ -1826,6 +1863,10 @@ final class _ActiveRuntimeProvisionCommand({
   /// silent, so it keeps reading as installed while its replacement downloads;
   /// an explicit Install that joins it announces it from then on.
   bool get announced => installCompletion == InstallCompletion.enableAndStart || !startedOnWorkingRuntime;
+
+  /// The latest progress the management snapshot shows; see
+  /// [PluginLifecycleService._recordSnapshotInstallProgress].
+  PluginInstallProgress? progress;
 }
 
 class _ActivePluginAuthentication({required final PluginRuntimeAuthenticationOperation operation}) {

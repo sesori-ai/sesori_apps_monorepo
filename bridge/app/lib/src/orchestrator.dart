@@ -1835,8 +1835,10 @@ class OrchestratorSession._({
           _enqueueWireEvent(
             SesoriSseEvent.pluginInstallProgress(
               pluginId: update.pluginId,
-              phase: update.phase,
-              percent: update.percent,
+              phase: update.progress.phase,
+              percent: update.progress.percent,
+              receivedBytes: update.progress.receivedBytes,
+              totalBytes: update.progress.totalBytes,
               message: update.message,
             ),
           );
