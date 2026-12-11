@@ -754,6 +754,18 @@ void main() {
 
     expect((await copy(name: "Publish the post")).state, const WorkItemState.open());
     expect((await work.openItemsOf(member: ops)).single.state, const WorkItemState.open());
+    // The retired SEO's own rows are left as they were.
+    final original = (await work.openItemsOf(member: seo)).firstWhere((item) => item.name == "Publish the post");
+    expect(
+      original.state,
+      isA<WorkItemBlocked>().having(
+        (state) => state.block.until,
+        "until",
+        WorkUnblock.links(
+          links: [WorkLinkWorkItem(agentId: seo.id, itemId: draft.id, itemName: "Draft the post", resolution: null)],
+        ),
+      ),
+    );
   });
 
   test("a failed merge changes nothing and tells Sesori why", () async {

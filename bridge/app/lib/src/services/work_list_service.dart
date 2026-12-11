@@ -216,8 +216,10 @@ class WorkListService({
           );
         }
         // Every other wait on a carried item, across profiles as resolving
-        // matches; the copies already point at each other.
+        // matches; the copies already point at each other, and the retired
+        // source's own rows stay as they were.
         for (final blocked in await _work.blockedItems()) {
+          if (blocked.sessionId == from.sessionId) continue;
           if (blocked.item.state case WorkItemBlocked(:final block)) {
             final kept = movedBlock(block);
             if (kept == block) continue;
