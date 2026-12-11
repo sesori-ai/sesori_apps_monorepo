@@ -724,6 +724,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String harnessManagementInstallDownloadingMegabytesOfTotal(int received, int total) {
+    return 'Downloading $received / $total MB';
+  }
+
+  @override
+  String harnessManagementInstallDownloadingMegabytes(int received) {
+    return 'Downloading $received MB';
+  }
+
+  @override
   String get harnessManagementInstallVerifying => 'Verifying download…';
 
   @override

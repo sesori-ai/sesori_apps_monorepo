@@ -684,6 +684,25 @@
       }
     }
   },
+  "harnessManagementInstallDownloadingMegabytesOfTotal": "Downloading {received} / {total} MB",
+  "@harnessManagementInstallDownloadingMegabytesOfTotal": {
+    "placeholders": {
+      "received": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "harnessManagementInstallDownloadingMegabytes": "Downloading {received} MB",
+  "@harnessManagementInstallDownloadingMegabytes": {
+    "placeholders": {
+      "received": {
+        "type": "int"
+      }
+    }
+  },
   "harnessManagementInstallVerifying": "Verifying download…",
   "harnessManagementInstallExtracting": "Extracting…",
   "harnessManagementInstallFinishing": "Finishing up…",

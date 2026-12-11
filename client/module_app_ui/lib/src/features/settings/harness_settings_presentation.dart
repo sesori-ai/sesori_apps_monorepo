@@ -217,6 +217,15 @@ class const _HarnessSwitch({
 }
 
 String _installPhase({required BuildContext context, required PluginInstallProgress progress}) => switch (progress) {
+  PluginInstallProgress(phase: PluginInstallPhase.downloading, :final receivedBytes?, totalBytes: final totalBytes?)
+      when totalBytes > 0 =>
+    context.loc.harnessManagementInstallDownloadingMegabytesOfTotal(
+      _megabytes(bytes: receivedBytes),
+      _megabytes(bytes: totalBytes),
+    ),
+  PluginInstallProgress(phase: PluginInstallPhase.downloading, :final receivedBytes?) =>
+    context.loc.harnessManagementInstallDownloadingMegabytes(_megabytes(bytes: receivedBytes)),
+  // An older bridge reports only the percent.
   PluginInstallProgress(phase: PluginInstallPhase.downloading, :final percent?) =>
     context.loc.harnessManagementInstallDownloadingPercent(percent),
   PluginInstallProgress(phase: PluginInstallPhase.downloading) => context.loc.harnessManagementInstallDownloading,
@@ -226,7 +235,13 @@ String _installPhase({required BuildContext context, required PluginInstallProgr
   PluginInstallProgress() => context.loc.harnessManagementInstallInProgress,
 };
 
+/// Decimal megabytes, rounded to whole numbers, as download sizes are shown.
+int _megabytes({required int bytes}) => (bytes / 1000000).round();
+
 double? _downloadFraction({required PluginInstallProgress progress}) => switch (progress) {
+  PluginInstallProgress(phase: PluginInstallPhase.downloading, :final receivedBytes?, totalBytes: final totalBytes?)
+      when totalBytes > 0 =>
+    (receivedBytes / totalBytes).clamp(0.0, 1.0),
   PluginInstallProgress(phase: PluginInstallPhase.downloading, :final percent?) => percent / 100,
   PluginInstallProgress() => null,
 };

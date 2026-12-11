@@ -809,7 +809,12 @@ void main() {
 
       installStates.add(const {
         "one": PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.downloading, percent: 42),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.downloading,
+            percent: 42,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       });
       await _settle();
@@ -817,7 +822,12 @@ void main() {
         (cubit.state as PluginManagementReady).installs,
         const {
           "one": PluginInstallState.inProgress(
-            progress: PluginInstallProgress(phase: PluginInstallPhase.downloading, percent: 42),
+            progress: PluginInstallProgress(
+              phase: PluginInstallPhase.downloading,
+              percent: 42,
+              receivedBytes: null,
+              totalBytes: null,
+            ),
           ),
         },
       );
@@ -830,7 +840,12 @@ void main() {
     test("a cubit created mid-install seeds progress from the service", () async {
       installStates.add(const {
         "one": PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.verifying, percent: null),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.verifying,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       });
       await _settle();
@@ -846,7 +861,12 @@ void main() {
         (reopened.state as PluginManagementReady).installs,
         const {
           "one": PluginInstallState.inProgress(
-            progress: PluginInstallProgress(phase: PluginInstallPhase.verifying, percent: null),
+            progress: PluginInstallProgress(
+              phase: PluginInstallPhase.verifying,
+              percent: null,
+              receivedBytes: null,
+              totalBytes: null,
+            ),
           ),
         },
       );
@@ -891,7 +911,12 @@ void main() {
     test("a loading transition mid-install restores progress with the next snapshot", () async {
       installStates.add(const {
         "one": PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.downloading, percent: 10),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.downloading,
+            percent: 10,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       });
       await _settle();
@@ -907,7 +932,12 @@ void main() {
         (cubit.state as PluginManagementReady).installs,
         const {
           "one": PluginInstallState.inProgress(
-            progress: PluginInstallProgress(phase: PluginInstallPhase.downloading, percent: 10),
+            progress: PluginInstallProgress(
+              phase: PluginInstallPhase.downloading,
+              percent: 10,
+              receivedBytes: null,
+              totalBytes: null,
+            ),
           ),
         },
       );
@@ -916,7 +946,12 @@ void main() {
     test("an equivalent progress map does not emit a new state", () async {
       installStates.add(const {
         "one": PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.extracting,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       });
       await _settle();
@@ -926,7 +961,12 @@ void main() {
 
       installStates.add(const {
         "one": PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.extracting,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       });
       await _settle();
@@ -937,7 +977,12 @@ void main() {
     test("install progress survives a refreshed snapshot", () async {
       installStates.add(const {
         "one": PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.extracting,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       });
       await _settle();
@@ -949,7 +994,12 @@ void main() {
         (cubit.state as PluginManagementReady).installs,
         const {
           "one": PluginInstallState.inProgress(
-            progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+            progress: PluginInstallProgress(
+              phase: PluginInstallPhase.extracting,
+              percent: null,
+              receivedBytes: null,
+              totalBytes: null,
+            ),
           ),
         },
       );
@@ -1489,7 +1539,12 @@ void main() {
       await starting;
       installStates.add(const {
         "one": PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.unknown,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       });
       await _settle();

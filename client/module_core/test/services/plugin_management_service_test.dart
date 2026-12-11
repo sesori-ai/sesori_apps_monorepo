@@ -2461,7 +2461,12 @@ void main() {
         service.installStates.value,
         const {
           "codex": PluginInstallState.inProgress(
-            progress: PluginInstallProgress(phase: PluginInstallPhase.downloading, percent: 30),
+            progress: PluginInstallProgress(
+              phase: PluginInstallPhase.downloading,
+              percent: 30,
+              receivedBytes: null,
+              totalBytes: null,
+            ),
           ),
         },
       );
@@ -2472,7 +2477,12 @@ void main() {
         service.installStates.value,
         const {
           "codex": PluginInstallState.inProgress(
-            progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+            progress: PluginInstallProgress(
+              phase: PluginInstallPhase.extracting,
+              percent: null,
+              receivedBytes: null,
+              totalBytes: null,
+            ),
           ),
         },
       );
@@ -2545,7 +2555,12 @@ void main() {
       expect(
         service.installStates.value["one"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.unknown, percent: null),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.unknown,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       );
 
@@ -2556,7 +2571,12 @@ void main() {
       expect(
         service.installStates.value["one"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.extracting,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
         reason: "the row never replaces progress this connection saw",
       );
@@ -2566,6 +2586,57 @@ void main() {
       await _pump();
       expect(service.installStates.value, isEmpty);
       expect(reportedEvents, isEmpty);
+    });
+
+    test("a client that joined mid-download takes the bytes from the snapshot", () async {
+      const snapshotProgress = PluginInstallProgress(
+        phase: PluginInstallPhase.downloading,
+        percent: 12,
+        receivedBytes: 20000000,
+        totalBytes: 164000000,
+      );
+      final missing = _conflict([]).current
+          .copyWith(setup: _conflict([]).current.setup.copyWith(state: PluginSetupState.runtimeMissing));
+      final installing = missing.copyWith(
+        installActivity: PluginInstallActivity.inProgress,
+        installProgress: snapshotProgress,
+      );
+      final repository = _FakePluginRepository()
+        ..queueLoad(_supported(_response(token: "one").copyWith(plugins: [installing])))
+        ..queueLoad(_supported(_response(token: "two").copyWith(plugins: [installing])));
+      final connection = _FakeConnectionService(initialStatus: _connected);
+      final service = _pluginManagementService(
+        pluginRepository: repository,
+        connectionService: connection,
+        productAnalyticsService: analytics,
+      );
+      addTearDown(() async {
+        await service.onDispose();
+        await connection.dispose();
+      });
+      await _waitFor(() => service.snapshots.hasValue);
+      await _pump();
+      expect(
+        service.installStates.value["one"],
+        const PluginInstallState.inProgress(progress: snapshotProgress),
+      );
+
+      connection.emitInstallProgress(pluginId: "one", phase: PluginInstallPhase.verifying);
+      await _pump();
+      await service.refresh();
+      await _pump();
+      expect(
+        service.installStates.value["one"],
+        const PluginInstallState.inProgress(
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.verifying,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
+        ),
+        reason: "the throttled snapshot never replaces a progress event",
+      );
     });
 
     test("an install this app started ends on an idle row when its terminal event is missed", () async {
@@ -2636,7 +2707,12 @@ void main() {
       expect(
         service.installStates.value["one"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.extracting, percent: null),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.extracting,
+            percent: null,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       );
     });
@@ -2846,7 +2922,12 @@ void main() {
       expect(
         service.installStates.value["codex"],
         const PluginInstallState.inProgress(
-          progress: PluginInstallProgress(phase: PluginInstallPhase.downloading, percent: 5),
+          progress: PluginInstallProgress(
+            phase: PluginInstallPhase.downloading,
+            percent: 5,
+            receivedBytes: null,
+            totalBytes: null,
+          ),
         ),
       );
 
@@ -3230,6 +3311,8 @@ class _FakeConnectionService({required ConnectionStatus initialStatus}) implemen
           pluginId: pluginId,
           phase: phase,
           percent: percent,
+          receivedBytes: null,
+          totalBytes: null,
           message: null,
         ),
       ),
