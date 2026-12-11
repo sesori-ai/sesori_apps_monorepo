@@ -787,6 +787,8 @@ retained-history behavior. Implemented marks here do not claim completed authent
 Muse Code is installed as one of six pinned raw executables from Meta's `muse-stable` channel at
 `lookaside.facebook.com`, each verified against its pinned sha256; `1.4.28` is the minimum.
 Verified live on 2026-12-11 on macOS arm64 in an isolated HOME; other native targets have not been run.
+Over ACP, Muse 1.4.28 advertises image prompts, which Sesori sends as attachments, and `session/load`, `list` and
+`resume`, which Sesori uses for history and import. A signed-in run has not checked either yet.
 
 Claude, Hermes, and Grok have no Sesori-managed runtime at all: they resolve a
 user-installed CLI from PATH or an explicit binary option, so the managed

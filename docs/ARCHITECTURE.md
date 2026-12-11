@@ -57,6 +57,7 @@ graph TD
   bridge_app --> sesori_plugin_grok[bridge/sesori_plugin_grok]
   bridge_app --> sesori_plugin_deepseek[bridge/sesori_plugin_deepseek]
   bridge_app --> sesori_plugin_omp[bridge/sesori_plugin_omp]
+  bridge_app --> sesori_plugin_muse
   bridge_app --> sesori_plugin_claude[bridge/sesori_plugin_claude]
   bridge_app --> sesori_plugin_hermes[bridge/sesori_plugin_hermes]
   bridge_app --> sesori_plugin_pi[bridge/sesori_plugin_pi]
@@ -90,7 +91,9 @@ graph TD
   sesori_plugin_copilot --> sesori_plugin_acp
   sesori_plugin_copilot --> sesori_plugin_runtime
   sesori_plugin_muse[bridge/sesori_plugin_muse] --> sesori_plugin_interface
+  sesori_plugin_muse --> sesori_bridge_foundation
   sesori_plugin_muse --> sesori_plugin_acp
+  sesori_plugin_muse --> sesori_plugin_runtime
   sesori_plugin_grok --> sesori_plugin_interface
   sesori_plugin_grok --> sesori_bridge_foundation
   sesori_plugin_grok --> sesori_plugin_acp
