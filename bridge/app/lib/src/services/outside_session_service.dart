@@ -2,7 +2,6 @@ import "package:path/path.dart" as p;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
-import "../foundation/folder_match.dart";
 import "../repositories/filesystem_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_page_cursor.dart";
@@ -131,7 +130,7 @@ class OutsideSessionService({
           for (final directory in unseen) _filesystem.canonicalFolder(path: directory),
         ]);
         for (final (index, directory) in unseen.indexed) {
-          inWanted[directory] = folderHolds(folder: wanted, directory: canonical[index]);
+          inWanted[directory] = _folderHolds(folder: wanted, directory: canonical[index]);
         }
       }
       for (final session in page.items) {
@@ -177,4 +176,9 @@ class OutsideSessionService({
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.orchestratorOnly);
     }
   }
+
+  /// Whether [directory] is [folder] or lies under it, by path segments, so
+  /// `/a/proj2` is not under `/a/proj`.
+  bool _folderHolds({required String folder, required String directory}) =>
+      p.equals(folder, directory) || p.isWithin(folder, directory);
 }

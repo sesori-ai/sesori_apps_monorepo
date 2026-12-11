@@ -87,8 +87,9 @@ class FilesystemRepository({
   /// mount cannot hold up a folder comparison.
   static const _folderResolveTimeout = Duration(seconds: 2);
 
-  /// `ENOENT` on macOS and Linux.
-  static const _noSuchFileOrDirectory = 2;
+  /// The OS errors of a missing path: `ENOENT` on macOS and Linux, and
+  /// `ERROR_FILE_NOT_FOUND` and `ERROR_PATH_NOT_FOUND` on Windows.
+  static const _missingPathErrors = {2, 3};
 
   static const _binaryExtensions = <String>{
     "png",
@@ -178,7 +179,7 @@ class FilesystemRepository({
     try {
       return await _filesystemApi.resolveDirectoryPathAsync(path: path).timeout(_folderResolveTimeout);
     } on FileSystemException catch (error, stackTrace) {
-      if (error.osError?.errorCode != _noSuchFileOrDirectory) {
+      if (!_missingPathErrors.contains(error.osError?.errorCode)) {
         Log.w("FilesystemRepository: could not resolve links in $path; comparing it as given", error, stackTrace);
         return path;
       }

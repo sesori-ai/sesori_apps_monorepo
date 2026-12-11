@@ -1293,6 +1293,8 @@ void main() {
     final inParent = await listed(arguments: {"folder": "/worktrees/"});
     expect(inParent, contains("session_id: worktree"));
     expect(inParent, isNot(contains("session_id: plain")));
+    // A sibling sharing a name prefix is not a parent.
+    expect(await listed(arguments: {"folder": "/worktrees/repo"}), "No sessions started outside Sesori match.");
     expect(await listed(arguments: {"folder": "/else"}), "No sessions started outside Sesori match.");
     expect(
       await refused(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "repo"}),

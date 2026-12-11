@@ -547,25 +547,38 @@ void main() {
 
     test("canonicalFolder keeps a folder whose links fail or stall to resolve as given", () {
       final denied = repositoryOver(
-        _ResolveFilesystemApi(resolve: Future.error(const FileSystemException("denied", "/x", OSError("denied", 13)))),
+        _ResolveFilesystemApi(
+          resolve: (_) => Future.error(const FileSystemException("denied", "/x", OSError("denied", 13))),
+        ),
       );
       expect(denied.canonicalFolder(path: "/x"), completion("/x"));
 
       fakeAsync((async) {
-        final stalled = repositoryOver(_ResolveFilesystemApi(resolve: Completer<String>().future));
+        final stalled = repositoryOver(_ResolveFilesystemApi(resolve: (_) => Completer<String>().future));
         String? result;
         unawaited(stalled.canonicalFolder(path: "/stalled").then((value) => result = value));
         async.elapse(const Duration(seconds: 2));
         expect(result, "/stalled");
       });
     });
+
+    test("canonicalFolder treats Windows' path-not-found as a missing folder", () {
+      final repository = repositoryOver(
+        _ResolveFilesystemApi(
+          resolve: (path) => path == "/base"
+              ? Future.value("/real")
+              : Future.error(FileSystemException("missing", path, const OSError("path not found", 3))),
+        ),
+      );
+      expect(repository.canonicalFolder(path: "/base/gone"), completion("/real/gone"));
+    });
   });
 }
 
 /// Fake whose link resolution answers with [resolve].
-class _ResolveFilesystemApi({required final Future<String> resolve}) implements FilesystemApi {
+class _ResolveFilesystemApi({required final Future<String> Function(String path) resolve}) implements FilesystemApi {
   @override
-  Future<String> resolveDirectoryPathAsync({required String path}) => resolve;
+  Future<String> resolveDirectoryPathAsync({required String path}) => resolve(path);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
