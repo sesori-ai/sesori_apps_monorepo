@@ -7,6 +7,8 @@ import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../core/widgets/desktop_restart_locked_reason.dart";
+
 /// Renders [DesktopUpdateCubit]. "Restart to update" exits through
 /// [BridgeControlCubit], which owns every quit.
 class const DesktopUpdateSection({super.key}) extends StatelessWidget {
@@ -151,20 +153,38 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
   }
 }
 
-class const _RestartToUpdateRow({super.key, required final DesktopUpdateReady ready}) extends StatelessWidget {
+/// While another action locks the controls, a tap shows why instead of
+/// restarting, as the title line's button does.
+class const _RestartToUpdateRow({super.key, required final DesktopUpdateReady ready}) extends StatefulWidget {
+  @override
+  State<_RestartToUpdateRow> createState() => _RestartToUpdateRowState();
+}
+
+class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
+  final _tooltip = GlobalKey<TooltipState>();
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final exitLocked = context.select((BridgeControlCubit control) => control.state.activity.locksCommands);
+    final activity = context.select((BridgeControlCubit control) => control.state.activity);
+    final lockedReason = desktopRestartLockedReason(loc: loc, activity: activity);
+    final ready = widget.ready;
     final String version = switch (ready.internalBuildNumber) {
       final int build => loc.desktopUpdatesInternalBuildVersion(ready.version, build),
       null => ready.version,
     };
-    return PregoGroupedRow(
-      icon: TablerRegular.rotate_clockwise,
-      title: Text(loc.desktopUpdatesRestart),
-      subtitle: Text(loc.desktopUpdatesRestartDescription(version)),
-      onTap: exitLocked ? null : () => unawaited(context.read<BridgeControlCubit>().restartToUpdate()),
+    return Tooltip(
+      key: _tooltip,
+      // An empty message shows no tooltip while the restart can run.
+      message: lockedReason ?? "",
+      child: PregoGroupedRow(
+        icon: TablerRegular.rotate_clockwise,
+        title: Text(loc.desktopUpdatesRestart),
+        subtitle: Text(loc.desktopUpdatesRestartDescription(version)),
+        onTap: lockedReason == null
+            ? () => unawaited(context.read<BridgeControlCubit>().restartToUpdate())
+            : () => _tooltip.currentState?.ensureTooltipVisible(),
+      ),
     );
   }
 }

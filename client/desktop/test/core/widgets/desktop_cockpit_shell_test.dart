@@ -558,6 +558,114 @@ void main() {
     expect((bridgeOpens, settingsOpens), (1, 0));
   });
 
+  group("the title line's Restart to update", () {
+    final restartButton = find.byKey(const Key("desktop-title-restart-to-update"));
+    const ready = DesktopUpdateReady(version: "1.10.0", internalBuildNumber: 1341);
+    final staged = _state(processState: const BridgeProcessRunning(pid: 42), updateState: ready);
+
+    setUp(() => when(bridgeControlCubit.restartToUpdate).thenAnswer((_) async {}));
+
+    testWidgets("shows only once an update is staged", (tester) async {
+      for (final update in const <DesktopUpdateState>[
+        DesktopUpdateIdle(),
+        DesktopUpdateManagedBySystem(),
+        DesktopUpdateUnavailable(reason: DesktopUpdateUnavailableReason.developmentBuild),
+      ]) {
+        await tester.pumpWidget(
+          app(
+            state: _state(processState: const BridgeProcessRunning(pid: 42), updateState: update),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(restartButton, findsNothing, reason: "$update");
+      }
+
+      await tester.pumpWidget(app(state: staged));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: restartButton, matching: find.text("Restart to update")), findsOneWidget);
+      expect(
+        tester.widget<Tooltip>(find.ancestor(of: restartButton, matching: find.byType(Tooltip)).first).message,
+        "Version 1.10.0 (build 1341) is ready. Restart Sesori to start using it.",
+      );
+    });
+
+    testWidgets("a tap restarts into the update, and the page keeps clear of it", (tester) async {
+      await tester.pumpWidget(
+        app(
+          state: staged,
+          child: shell(child: toolbarPage),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final button = tester.getRect(restartButton);
+      expect(button.left, greaterThan(tester.getRect(settingsButton).right));
+      expect(button.center.dy, DesktopTitleLineInset.titleLineCentre);
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(button.right));
+      expect(
+        tester.getTopLeft(toolbarTitle).dx,
+        greaterThanOrEqualTo(DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle))),
+      );
+      // The label is drawn whole in the width the clearance counts.
+      final label = find.descendant(of: restartButton, matching: find.byType(Text));
+      expect(
+        tester.getRect(label).width,
+        tester.renderObject<RenderParagraph>(label).getMaxIntrinsicWidth(double.infinity).ceilToDouble(),
+      );
+
+      await tester.tap(restartButton);
+      await tester.pump();
+      verify(bridgeControlCubit.restartToUpdate).called(1);
+    });
+
+    testWidgets("an update arriving on an open page slides in with the page's clearance", (tester) async {
+      final states = StreamController<BridgeControlState>();
+      addTearDown(states.close);
+      final widget = app(
+        state: running,
+        child: shell(child: toolbarPage),
+      );
+      whenListen(bridgeControlCubit, states.stream, initialState: running);
+      await tester.pumpWidget(widget);
+      await tester.pumpAndSettle();
+      final before = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+
+      states.add(staged);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(DesktopTitleLineScope.resize ~/ 2);
+      // Mid-slide, the button and the page's toolbar move together.
+      final mid = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(mid, greaterThan(before));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(mid));
+
+      await tester.pumpAndSettle();
+      final settled = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(settled, greaterThan(mid));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(tester.getRect(restartButton).right));
+    });
+
+    testWidgets("while the controls are locked, a tap says why instead of restarting", (tester) async {
+      await tester.pumpWidget(
+        app(
+          state: _state(
+            processState: const BridgeProcessRunning(pid: 42),
+            activity: BridgeControlActivity.signingOut,
+            updateState: ready,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const reason = "Wait for sign-out to finish, then restart.";
+      expect(find.text(reason), findsNothing);
+
+      await tester.tap(restartButton);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(reason), findsOneWidget);
+      verifyNever(bridgeControlCubit.restartToUpdate);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    });
+  });
+
   testWidgets("the Settings button opens settings and names its shortcut", (tester) async {
     var settingsOpens = 0;
     await tester.pumpWidget(
@@ -1014,9 +1122,11 @@ Future<void> _pressShortcut({required WidgetTester tester, required LogicalKeybo
 BridgeControlState _state({
   required BridgeProcessState processState,
   ControlRelayConnectionState relay = ControlRelayConnectionState.disconnected,
+  BridgeControlActivity activity = BridgeControlActivity.idle,
+  DesktopUpdateState updateState = const DesktopUpdateManagedBySystem(),
 }) => BridgeControlState(
   trayAvailability: SystemTrayAvailability.available,
-  activity: BridgeControlActivity.idle,
+  activity: activity,
   statusLabel: "Bridge status",
   statusDetail: null,
   processState: processState,
@@ -1031,7 +1141,7 @@ BridgeControlState _state({
     unhealthyPlugins: [],
     activeSessionCount: 0,
   ),
-  updateState: const DesktopUpdateManagedBySystem(),
+  updateState: updateState,
 );
 
 const _bundleRepairMessage =
