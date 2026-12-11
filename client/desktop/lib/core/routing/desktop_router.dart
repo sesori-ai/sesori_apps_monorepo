@@ -60,6 +60,7 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
             onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
             onGoBack: () => _goBack(context: context),
+            onOpenSesori: () => _goRoute(context: context, route: const AppRoute.sesori()),
             // A route over the page, such as a file preview, keeps its top bar
             // clear of the title line's controls, as pages do.
             child: TopBarLeadingClearance(

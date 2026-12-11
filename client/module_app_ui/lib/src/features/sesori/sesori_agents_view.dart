@@ -26,11 +26,14 @@ class const SesoriAgentsView({
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => createCubit(),
-    child: _AgentsPage(onOpenAgent: onOpenAgent, onOpenSesori: onOpenSesori),
+    child: SesoriAgentsPage(onOpenAgent: onOpenAgent, onOpenSesori: onOpenSesori),
   );
 }
 
-class const _AgentsPage({
+/// [SesoriAgentsView] over an [AgentsCubit] its caller provides, such as one
+/// the page shares with other readers of the roster.
+class const SesoriAgentsPage({
+  super.key,
   required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
   required final VoidCallback onOpenSesori,
 }) extends StatelessWidget {

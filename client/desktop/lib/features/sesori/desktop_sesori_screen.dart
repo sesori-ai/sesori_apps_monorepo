@@ -14,6 +14,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
+import "../../core/widgets/desktop_command_palette.dart";
 import "../../core/widgets/desktop_connection_pill_slot.dart";
 import "../../core/widgets/desktop_expansion.dart";
 import "../../core/widgets/desktop_page_toolbar.dart";
@@ -83,6 +84,17 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
         ),
       ),
+      // The panel's Agents tab, and the command palette's agents. Not lazy, so
+      // the palette has them before the tab first opens.
+      BlocProvider(
+        lazy: false,
+        create: (_) => AgentsCubit(
+          profileService: getIt<SesoriProfileService>(),
+          agentsService: getIt<SesoriAgentsService>(),
+          sseEventTracker: getIt<SseEventTracker>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+      ),
     ],
     child: DesktopSesoriView(
       chatBuilder: chatBuilder,
@@ -97,12 +109,6 @@ class const DesktopSesoriScreen({
         connectionService: getIt<ConnectionService>(),
       ),
       panelContent: DesktopSesoriPanelContent(
-        createAgentsCubit: () => AgentsCubit(
-          profileService: getIt<SesoriProfileService>(),
-          agentsService: getIt<SesoriAgentsService>(),
-          sseEventTracker: getIt<SseEventTracker>(),
-          connectionService: getIt<ConnectionService>(),
-        ),
         createAgentCubit: ({required agentId}) => AgentDetailCubit(
           agentId: agentId,
           profileService: getIt<SesoriProfileService>(),
@@ -122,8 +128,8 @@ class const DesktopSesoriScreen({
 }
 
 /// Sesori's home under [SesoriHomeCubit], [ProfileSwitcherCubit],
-/// [InboxCubit], [SesoriPullRequestsCubit] and the cockpit's
-/// [DesktopSidePanelCubit].
+/// [InboxCubit], [SesoriPullRequestsCubit], [AgentsCubit] and the cockpit's
+/// [DesktopSidePanelCubit] and [DesktopPageCommands].
 @visibleForTesting
 class const DesktopSesoriView({
   super.key,
@@ -337,10 +343,81 @@ class _SesoriChatState() extends State<_SesoriChat> {
   /// Whether the page was last laid out too narrow for the panel.
   bool _panelAutoHidden = false;
 
+  /// Held, as the chat clears its commands while it is torn down.
+  late final DesktopPageCommands _pageCommands;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageCommands = context.read()..provide(by: this, commands: _paletteCommands);
+  }
+
   @override
   void dispose() {
+    _pageCommands.release(by: this);
     _chatFocus.dispose();
     super.dispose();
+  }
+
+  /// What the command palette jumps to: the panel's tabs, the agents on the
+  /// roster and the other profiles.
+  List<DesktopCommand> _paletteCommands() {
+    final loc = context.loc;
+    final showsPullRequests = context.read<SesoriPullRequestsCubit>().state.showsTab;
+    final agents = switch (context.read<AgentsCubit>().state) {
+      AgentsLoaded(:final agents) => agents,
+      AgentsLoading() || AgentsLoadFailed() => const <AgentsRow>[],
+    };
+    final otherProfiles = switch (context.read<ProfileSwitcherCubit>().state) {
+      ProfileSwitcherReady(:final profiles, :final openProfileId) => [
+        for (final profile in profiles)
+          if (profile.id != openProfileId) profile,
+      ],
+      ProfileSwitcherUnavailable() => const <SesoriProfileSummary>[],
+    };
+    return [
+      for (final tab in DesktopSidePanelTab.values)
+        // Only Questions and To-dos show over the chat while the page is too
+        // narrow for the panel.
+        if ((tab != DesktopSidePanelTab.pullRequests || showsPullRequests) &&
+            (!_panelAutoHidden || tab == DesktopSidePanelTab.questions || tab == DesktopSidePanelTab.todos))
+          DesktopCommand(
+            section: DesktopCommandSection.panel,
+            label: desktopSidePanelTabLabel(loc: loc, tab: tab),
+            icon: switch (tab) {
+              DesktopSidePanelTab.questions => TablerRegular.help,
+              DesktopSidePanelTab.todos => TablerRegular.checklist,
+              DesktopSidePanelTab.calendar => TablerRegular.calendar,
+              DesktopSidePanelTab.agents => TablerRegular.users,
+              DesktopSidePanelTab.pullRequests => TablerRegular.git_pull_request,
+            },
+            shortcut: null,
+            run: () => switch (tab) {
+              DesktopSidePanelTab.questions => _showQuestions(),
+              DesktopSidePanelTab.todos => _showTodos(),
+              DesktopSidePanelTab.calendar ||
+              DesktopSidePanelTab.agents ||
+              DesktopSidePanelTab.pullRequests => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
+            },
+          ),
+      for (final AgentsRow(:agent) in agents)
+        DesktopCommand(
+          section: DesktopCommandSection.agents,
+          label: agent.name,
+          detail: agent.label,
+          icon: TablerRegular.robot,
+          shortcut: null,
+          run: () => _openAgentMessages(agentId: agent.id, agentName: agent.name),
+        ),
+      for (final profile in otherProfiles)
+        DesktopCommand(
+          section: DesktopCommandSection.profiles,
+          label: profile.name,
+          icon: TablerRegular.user_circle,
+          shortcut: null,
+          run: () => unawaited(context.read<ProfileSwitcherCubit>().select(profileId: profile.id)),
+        ),
+    ];
   }
 
   /// Opens one of the profile's question pages, and loads the lists again once

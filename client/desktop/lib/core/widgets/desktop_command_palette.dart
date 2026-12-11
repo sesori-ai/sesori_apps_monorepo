@@ -7,9 +7,19 @@ import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
-/// One app-wide command: the palette lists it and the cockpit binds its
-/// shortcut, when it has one.
+/// Where the palette lists a command, under its heading. With no query, the
+/// headings follow this order.
+enum DesktopCommandSection() {
+  commands,
+  panel,
+  agents,
+  profiles,
+}
+
+/// One palette entry: an app-wide command, whose shortcut the cockpit binds
+/// when it has one, or a place on the page to jump to.
 class const DesktopCommand({
+  required final DesktopCommandSection section,
   required final String label,
 
   /// Quiet words after the label, which the palette does not search.
@@ -18,6 +28,30 @@ class const DesktopCommand({
   required final SingleActivator? shortcut,
   required final VoidCallback run,
 });
+
+/// The commands of the page under the cockpit, such as Sesori's agents,
+/// profiles and panel tabs, which the palette lists after the shell's own.
+/// The page provides them while it is up, and they are read as the palette
+/// opens.
+class DesktopPageCommands() {
+  /// Who provided [_commands], so another page's leaving keeps them.
+  Object? _providedBy;
+  List<DesktopCommand> Function()? _commands;
+
+  List<DesktopCommand> get current => _commands?.call() ?? const [];
+
+  void provide({required Object by, required List<DesktopCommand> Function() commands}) {
+    _providedBy = by;
+    _commands = commands;
+  }
+
+  /// Clears the commands when [by] provided them last.
+  void release({required Object by}) {
+    if (_providedBy != by) return;
+    _providedBy = null;
+    _commands = null;
+  }
+}
 
 /// A cockpit shortcut: Cmd+[key] on macOS, Ctrl+[key] elsewhere, with Shift
 /// held too when [shift] is set.
@@ -88,7 +122,7 @@ class _CommandPaletteState() extends State<_CommandPalette> {
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
-    final commands = matchTitles(items: widget.commands, titleOf: (command) => command.label, query: _query);
+    final sections = _rankedSections(commands: widget.commands, query: _query);
     return Align(
       alignment: AlignmentDirectional.topCenter,
       child: Padding(
@@ -116,22 +150,31 @@ class _CommandPaletteState() extends State<_CommandPalette> {
                 searchHint: loc.desktopCommandPaletteHint,
                 onQueryChanged: (query) => setState(() => _query = query),
                 rows: [
-                  if (commands.isNotEmpty) PregoPickerSearchHeading(text: loc.desktopCommandPaletteCommands),
-                  for (final command in commands)
-                    PregoPickerSearchOption(
-                      isSelected: false,
-                      onPick: () => widget.onPickCommand(command),
-                      child: _PaletteRow(
-                        icon: command.icon,
-                        title: command.label,
-                        detail: command.detail,
-                        trailing: switch (command.shortcut) {
-                          final shortcut? => desktopShortcutLabel(shortcut: shortcut),
-                          null => null,
-                        },
-                        query: _query,
-                      ),
+                  for (final MapEntry(key: section, value: commands) in sections.entries) ...[
+                    PregoPickerSearchHeading(
+                      text: switch (section) {
+                        DesktopCommandSection.commands => loc.desktopCommandPaletteCommands,
+                        DesktopCommandSection.panel => loc.desktopCommandPalettePanel,
+                        DesktopCommandSection.agents => loc.sesoriAgents,
+                        DesktopCommandSection.profiles => loc.sesoriProfilesTitle,
+                      },
                     ),
+                    for (final command in commands)
+                      PregoPickerSearchOption(
+                        isSelected: false,
+                        onPick: () => widget.onPickCommand(command),
+                        child: _PaletteRow(
+                          icon: command.icon,
+                          title: command.label,
+                          detail: command.detail,
+                          trailing: switch (command.shortcut) {
+                            final shortcut? => desktopShortcutLabel(shortcut: shortcut),
+                            null => null,
+                          },
+                          query: _query,
+                        ),
+                      ),
+                  ],
                 ],
                 emptyText: loc.listSearchNoMatches,
                 onClose: widget.onClose,
@@ -142,6 +185,34 @@ class _CommandPaletteState() extends State<_CommandPalette> {
       ),
     );
   }
+}
+
+/// The [commands] matching [query] by section, best match first: a label that
+/// starts with the query, then one with a word starting with it, then the
+/// rest, each in the order given. A section shows where its best match falls,
+/// so with no query the sections keep the given order.
+Map<DesktopCommandSection, List<DesktopCommand>> _rankedSections({
+  required List<DesktopCommand> commands,
+  required String query,
+}) {
+  final words = searchWords(query: query);
+  final phrase = words.join(" ");
+  int rankOf({required DesktopCommand command}) {
+    final label = command.label.toLowerCase();
+    // Every label starts with a blank query's empty phrase.
+    if (label.startsWith(phrase)) return 0;
+    if (label.split(RegExp(r"\s+")).any((word) => word.startsWith(words.first))) return 1;
+    return 2;
+  }
+
+  final matches = matchTitles(items: commands, titleOf: (command) => command.label, query: query);
+  final ranked = [for (final (index, command) in matches.indexed) (command, rankOf(command: command), index)]
+    ..sort((a, b) => a.$2 != b.$2 ? a.$2.compareTo(b.$2) : a.$3.compareTo(b.$3));
+  final sections = <DesktopCommandSection, List<DesktopCommand>>{};
+  for (final (command, _, _) in ranked) {
+    (sections[command.section] ??= []).add(command);
+  }
+  return sections;
 }
 
 class const _PaletteRow({

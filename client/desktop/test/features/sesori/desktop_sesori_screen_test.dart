@@ -10,6 +10,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
 import "package:sesori_desktop/core/widgets/desktop_connection_pill_slot.dart";
 import "package:sesori_desktop/core/widgets/desktop_title_line.dart";
 import "package:sesori_desktop/features/sesori/desktop_disconnected_pane.dart";
@@ -25,6 +26,7 @@ void main() {
   late _MockProfileSwitcherCubit switcher;
   late _MockInboxCubit inbox;
   late DesktopTrailingPanelCover cover;
+  late DesktopPageCommands pageCommands;
   late _MockAgentsCubit agents;
   late _MockAgentDetailCubit agent;
   late _MockSesoriPullRequestsCubit pullRequests;
@@ -83,6 +85,7 @@ void main() {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
     // Not disposed: the page releases it as the test tears the tree down.
     cover = DesktopTrailingPanelCover();
+    pageCommands = DesktopPageCommands();
     agents = _MockAgentsCubit();
     whenListen(
       agents,
@@ -164,6 +167,8 @@ void main() {
             BlocProvider<FileAccessCubit>.value(value: fileAccess),
             BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
             BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+            BlocProvider<AgentsCubit>.value(value: agents),
+            RepositoryProvider.value(value: pageCommands),
             ...extraProviders,
           ],
           // As in the cockpit, which measures the title line for its pages and
@@ -237,7 +242,6 @@ void main() {
                   onNewProfile: () {},
                   createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
                   panelContent: DesktopSesoriPanelContent(
-                    createAgentsCubit: () => agents,
                     createAgentCubit: ({required agentId}) => agent,
                     createCalendarCubit: () => calendar,
                   ),
@@ -419,6 +423,95 @@ void main() {
     ).called(1);
   });
 
+  group("the command palette's page commands", () {
+    const side = SesoriProfileSummary(
+      id: "side",
+      name: "Side",
+      pluginId: "codex",
+      openCount: 3,
+      agentCount: 0,
+      skillCount: 0,
+      orchestrator: SesoriOrchestratorSummary(projectId: "project-2", sessionId: "side-orchestrator"),
+    );
+    List<(DesktopCommandSection, String)> listed() => [
+      for (final command in pageCommands.current) (command.section, command.label),
+    ];
+    void run(String label) => pageCommands.current.singleWhere((command) => command.label == label).run();
+
+    setUp(
+      () => whenListen(
+        switcher,
+        const Stream<ProfileSwitcherState>.empty(),
+        initialState: const ProfileSwitcherState.ready(profiles: [profile, side], openProfileId: "main"),
+      ),
+    );
+
+    testWidgets("list the panel's tabs, the roster's agents and the other profiles", (tester) async {
+      await pumpPage(tester);
+      expect(listed(), [
+        (DesktopCommandSection.panel, "Questions"),
+        (DesktopCommandSection.panel, "To-dos"),
+        (DesktopCommandSection.panel, "Calendar"),
+        (DesktopCommandSection.panel, "Agents"),
+        (DesktopCommandSection.agents, "SEO"),
+        (DesktopCommandSection.profiles, "Side"),
+      ]);
+    });
+
+    testWidgets("list the PRs tab only while the profile has pull requests", (tester) async {
+      whenListen(
+        pullRequests,
+        const Stream<SesoriPullRequestsState>.empty(),
+        initialState: const SesoriPullRequestsState.loaded(pullRequests: [_pullRequest]),
+      );
+      await pumpPage(tester);
+      expect(listed(), contains((DesktopCommandSection.panel, "PRs")));
+    });
+
+    testWidgets("open a tab, an agent's page in the panel and another profile", (tester) async {
+      when(() => switcher.select(profileId: "side")).thenAnswer((_) async {});
+      await pumpPage(tester);
+
+      run("Calendar");
+      await tester.pumpAndSettle();
+      expect(find.byType(SesoriCalendarView).hitTestable(), findsOneWidget);
+
+      run("SEO");
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: panel, matching: find.byType(SesoriAgentView)), findsOneWidget);
+
+      run("Side");
+      verify(() => switcher.select(profileId: "side")).called(1);
+    });
+
+    testWidgets("reveal a hidden panel at the picked tab", (tester) async {
+      await pumpPage(tester);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(panel.hitTestable(), findsNothing);
+
+      run("Calendar");
+      await tester.pumpAndSettle();
+      expect(find.byType(SesoriCalendarView).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets("keep only the tabs that show over the chat on a page too narrow for the panel", (tester) async {
+      await pumpPage(tester, width: 600);
+      expect(listed().where((entry) => entry.$1 == DesktopCommandSection.panel), [
+        (DesktopCommandSection.panel, "Questions"),
+        (DesktopCommandSection.panel, "To-dos"),
+      ]);
+    });
+
+    testWidgets("go once the chat leaves", (tester) async {
+      await pumpPage(tester);
+      expect(pageCommands.current, isNotEmpty);
+      homeStates.add(const SesoriHomeState.loadFailed());
+      await tester.pumpAndSettle();
+      expect(pageCommands.current, isEmpty);
+    });
+  });
+
   testWidgets("a page too narrow for the chat and the panel hides it without changing the saved choice", (
     tester,
   ) async {
@@ -564,7 +657,7 @@ void main() {
     await tester.tap(find.byKey(const Key("talk-with-seo")));
     await tester.pumpAndSettle();
     expect(find.byType(SesoriAgentView, skipOffstage: false), findsOneWidget);
-    expect(find.byType(SesoriAgentsView, skipOffstage: false), findsOneWidget);
+    expect(find.byType(SesoriAgentsPage, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets("a To-do opens within the To-dos tab, from its row or from a card in the chat", (tester) async {

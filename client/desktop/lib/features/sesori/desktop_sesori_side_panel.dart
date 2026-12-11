@@ -10,9 +10,10 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/external_link.dart";
 
-/// Makes the cubits of the panel's Calendar and Agents tabs.
+/// Makes the cubits of the panel's Calendar tab and agent pages. The Agents
+/// tab reads the [AgentsCubit] above it, which the page shares with the
+/// command palette.
 class const DesktopSesoriPanelContent({
-  required final AgentsCubit Function() createAgentsCubit,
   required final AgentDetailCubit Function({required String agentId}) createAgentCubit,
   required final CalendarCubit Function() createCalendarCubit,
 });
@@ -171,8 +172,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
           _firstAgentRoute = null;
           return [
             MaterialPageRoute<void>(
-              builder: (_) => SesoriAgentsView(
-                createCubit: content.createAgentsCubit,
+              builder: (_) => SesoriAgentsPage(
                 onOpenAgent: ({required agent}) =>
                     _agentsNavigator.currentState?.push(_agentRoute(agentId: agent.id, name: agent.name)),
                 onOpenSesori: widget.onOpenSesori,
@@ -308,13 +308,7 @@ class const _TabStrip({
     final counts = this.counts;
     Widget button({required DesktopSidePanelTab tab}) => _TabButton(
       key: Key("desktop-sesori-tab-${tab.name}"),
-      label: switch (tab) {
-        DesktopSidePanelTab.questions => loc.sesoriTabQuestions,
-        DesktopSidePanelTab.todos => loc.sesoriTabTodos,
-        DesktopSidePanelTab.calendar => loc.sesoriCalendar,
-        DesktopSidePanelTab.agents => loc.sesoriAgents,
-        DesktopSidePanelTab.pullRequests => loc.sesoriTabPullRequests,
-      },
+      label: desktopSidePanelTabLabel(loc: loc, tab: tab),
       icon: switch (tab) {
         DesktopSidePanelTab.questions || DesktopSidePanelTab.todos => null,
         DesktopSidePanelTab.calendar => TablerLight.calendar,
@@ -428,3 +422,12 @@ class const _TabButton({
     return icon == null ? button : Tooltip(message: label, child: button);
   }
 }
+
+/// [tab]'s name, as its button and the command palette show it.
+String desktopSidePanelTabLabel({required AppLocalizations loc, required DesktopSidePanelTab tab}) => switch (tab) {
+  DesktopSidePanelTab.questions => loc.sesoriTabQuestions,
+  DesktopSidePanelTab.todos => loc.sesoriTabTodos,
+  DesktopSidePanelTab.calendar => loc.sesoriCalendar,
+  DesktopSidePanelTab.agents => loc.sesoriAgents,
+  DesktopSidePanelTab.pullRequests => loc.sesoriTabPullRequests,
+};
