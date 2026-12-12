@@ -82,6 +82,13 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     _focusNode.keeps = keep;
   }
 
+  /// Clears the selection, the outer area's in a nested area, as before the
+  /// text it holds is hidden, such as a tab the user switches away from.
+  void clearSelection() {
+    if (_outer case final outer?) return outer.clearSelection();
+    _clearSelection();
+  }
+
   /// Selects all of the area's text, and only it in a nested area, and shows
   /// the selection's handles and toolbar, taking the focus as a long-press
   /// selection does, so tapping elsewhere clears it.
