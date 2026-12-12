@@ -465,9 +465,15 @@ class PullRequestWatchService({
       operation: () async {
         if (runtime.watches.isEmpty) return await _merges.setStandaloneReady(target: target, ready: ready);
         if (!ready) return await _unmark(runtime: runtime, sessionId: sessionId);
+        // The mark and its merge use the last poll, which may differ from the
+        // fresh read checked above.
+        final current = await _currentSnapshot(runtime: runtime);
+        if (_readiness.stackedBlocker(snapshot: current) case final blocker?) {
+          return PullRequestReadyHeldByStackedBase(blocker: blocker);
+        }
         final result = await _merges.markReady(
           target: target,
-          snapshot: await _currentSnapshot(runtime: runtime),
+          snapshot: current,
           autoMerge: _autoMerge(runtime: runtime),
           state: runtime.merge,
         );

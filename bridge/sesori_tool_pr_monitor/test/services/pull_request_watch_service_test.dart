@@ -1370,6 +1370,19 @@ void main() {
         );
         expect(h.actions.calls, isEmpty);
       });
+
+      test("refuses mark_pr_ready when the last poll saw it stacked, even if a fresh read does not", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        h.snapshots.enqueue(stacked);
+        await h.poll();
+        h.snapshots.enqueue(passing);
+
+        expect(
+          await h.service.setReady(sessionId: "s1", target: target, ready: true),
+          isA<PullRequestReadyHeldByStackedBase>().having((change) => change.blocker, "blocker", blocker),
+        );
+        expect(h.actions.calls, isEmpty, reason: "the merge would use the polled, stacked base");
+      });
     });
 
     test("a merge made by mark_pr_ready is stored as auto-merged", () async {
