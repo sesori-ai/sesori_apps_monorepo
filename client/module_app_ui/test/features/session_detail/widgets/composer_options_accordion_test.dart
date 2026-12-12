@@ -163,23 +163,29 @@ void main() {
     });
   }
 
-  testWidgets("a composer without commands, as Sesori's chat, shows no slash action", (tester) async {
-    await _pumpAccordion(
+  testWidgets("a lone plus, as in Sesori's chat, shows in the chevron's place and stays after a pick", (
+    tester,
+  ) async {
+    var attachmentPicks = 0;
+    Future<void> pump({required bool isTyping}) => _pumpAccordion(
       tester: tester,
       brightness: Brightness.light,
       alwaysOpen: false,
+      isTyping: isTyping,
       actionsEnabled: true,
       showAttachImage: true,
       attachSources: const [ComposerPickSource.photos],
-      onAttach: (_) {},
+      onAttach: (_) => attachmentPicks++,
       onSlashCommandsTap: null,
     );
-    await tester.tap(_tooltip("More actions"));
-    await tester.pumpAndSettle();
-    expect(_tooltip("Attach image"), findsOneWidget);
+    await pump(isTyping: false);
+    final accordion = find.byType(ComposerOptionsAccordion);
+    expect(_tooltip("More actions"), findsNothing);
+    expect(find.byIcon(TablerRegular.chevron_right), findsNothing);
     expect(find.byIcon(TablerRegular.slash), findsNothing);
+    expect(tester.getSize(accordion), const Size(44, 44));
     expect(
-      tester.getSize(find.byType(ComposerOptionsAccordion)).width,
+      tester.getSize(accordion).width,
       ComposerOptionsAccordion.openWidth(
         showAttachImage: true,
         showCommands: false,
@@ -187,9 +193,20 @@ void main() {
         pointer: false,
       ),
     );
+    expect(tester.getCenter(find.byIcon(TablerRegular.plus)), tester.getCenter(accordion));
+
+    await tester.tap(_tooltip("Attach image"));
+    await tester.pumpAndSettle();
+    expect(attachmentPicks, 1);
+    expect(_tooltip("Attach image"), findsOneWidget);
+
+    // Typing folds nothing away: there is nothing to fold into.
+    await pump(isTyping: true);
+    expect(_tooltip("Attach image"), findsOneWidget);
+    expect(_tooltip("More actions"), findsNothing);
   });
 
-  testWidgets("command-only harnesses show one centred action without a collapse arrow", (tester) async {
+  testWidgets("command-only harnesses show the slash action directly, without a chevron", (tester) async {
     var commandPicks = 0;
     await _pumpAccordion(
       tester: tester,
@@ -201,8 +218,7 @@ void main() {
       onAttach: (_) => fail("Unsupported attachment action was invoked"),
       onSlashCommandsTap: () => commandPicks++,
     );
-    await tester.tap(_tooltip("More actions"));
-    await tester.pumpAndSettle();
+    expect(_tooltip("More actions"), findsNothing);
     expect(_tooltip("Attach image"), findsNothing);
     expect(find.byIcon(TablerRegular.chevron_right), findsNothing);
     final accordion = find.byType(ComposerOptionsAccordion);
@@ -211,7 +227,44 @@ void main() {
     await tester.tap(find.byIcon(TablerRegular.slash));
     await tester.pumpAndSettle();
     expect(commandPicks, 1);
-    expect(_tooltip("More actions"), findsOneWidget);
+    expect(find.byIcon(TablerRegular.slash), findsOneWidget);
+    expect(_tooltip("More actions"), findsNothing);
+  });
+
+  testWidgets("a lone action shown directly stays inert while actions are disabled", (tester) async {
+    await _pumpAccordion(
+      tester: tester,
+      brightness: Brightness.light,
+      alwaysOpen: false,
+      actionsEnabled: false,
+      showAttachImage: true,
+      attachSources: const [ComposerPickSource.photos],
+      onAttach: (_) => fail("Disabled attachment action was invoked"),
+      onSlashCommandsTap: null,
+    );
+    expect(_tooltip("More actions"), findsNothing);
+    await tester.tap(_tooltip("Attach image"));
+    await tester.pumpAndSettle();
+    expect(_tooltip("Attach image"), findsOneWidget);
+  });
+
+  testWidgets("a lone blocked side question shown directly still says why", (tester) async {
+    await _pumpAccordion(
+      tester: tester,
+      brightness: Brightness.light,
+      alwaysOpen: false,
+      actionsEnabled: true,
+      showAttachImage: false,
+      attachSources: const [],
+      onAttach: (_) => fail("Unsupported attachment action was invoked"),
+      onSlashCommandsTap: null,
+      sideQuestion: const ComposerSideQuestionBlocked(reason: "Side questions are not available here"),
+    );
+    expect(_tooltip("More actions"), findsNothing);
+    await tester.tap(find.byKey(ComposerOptionsAccordion.sideQuestionButtonKey));
+    await tester.pump();
+    expect(find.text("Side questions are not available here"), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 10));
   });
 
   testWidgets("an always-open pill shows its actions without an opener and keeps them after a pick", (tester) async {

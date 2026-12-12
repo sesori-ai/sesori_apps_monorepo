@@ -9,7 +9,8 @@ import "../../../extensions/build_context_x.dart";
 /// the image-attach action, the slash-commands picker (where the composer
 /// offers one) and the side-question action. Choosing an action or
 /// starting to type collapses the pill; the open state has no manual collapse
-/// control.
+/// control. With only one action there is no chevron: that action shows in
+/// its place and stays.
 ///
 /// Matches Figma `View options actions left` (4602:14568): a flat bordered
 /// 44pt pill with 32pt icon buttons separated by 8pt.
@@ -69,9 +70,26 @@ class const ComposerOptionsAccordion({
     required bool showSideQuestion,
     required bool pointer,
   }) {
-    final count = (showAttachImage ? 1 : 0) + (showCommands ? 1 : 0) + (showSideQuestion ? 1 : 0);
-    final start = pointer ? 0 : (showAttachImage ? _joinedStartInset : PregoSpacing.sm);
+    final count = _actionCount(
+      showAttachImage: showAttachImage,
+      showCommands: showCommands,
+      showSideQuestion: showSideQuestion,
+    );
+    final start = _startInset(pointer: pointer, showAttachImage: showAttachImage, actionCount: count);
     return start + count * _iconButtonSize + (count - 1) * PregoSpacing.md + PregoSpacing.sm;
+  }
+
+  static int _actionCount({
+    required bool showAttachImage,
+    required bool showCommands,
+    required bool showSideQuestion,
+  }) => (showAttachImage ? 1 : 0) + (showCommands ? 1 : 0) + (showSideQuestion ? 1 : 0);
+
+  /// Under a pointer the first action takes the composer's own corner inset. A
+  /// lone action sits centred in a 44pt circle, as the chevron does.
+  static double _startInset({required bool pointer, required bool showAttachImage, required int actionCount}) {
+    if (pointer) return 0;
+    return showAttachImage && actionCount > 1 ? _joinedStartInset : PregoSpacing.sm;
   }
 
   @override
@@ -203,7 +221,14 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
     final loc = context.loc;
     final sideQuestion = widget.sideQuestion;
     final onSlashCommandsTap = widget.onSlashCommandsTap;
-    final isOpen = _isOpen || _isOpenByDefault;
+    final actionCount = ComposerOptionsAccordion._actionCount(
+      showAttachImage: widget.showAttachImage,
+      showCommands: onSlashCommandsTap != null,
+      showSideQuestion: sideQuestion != null,
+    );
+    // A lone action shows in the chevron's place: a chevron that only reveals
+    // one button is a wasted tap.
+    final isOpen = _isOpen || _isOpenByDefault || actionCount == 1;
     _reportOpen(isOpen: isOpen);
 
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
@@ -227,12 +252,11 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
               // command-only harnesses. Expansion remains anchored to the
               // trailing edge.
               padding: EdgeInsetsDirectional.only(
-                // Under a pointer the first action takes the composer's own corner inset.
-                start: pointer
-                    ? 0
-                    : isOpen && widget.showAttachImage
-                    ? ComposerOptionsAccordion._joinedStartInset
-                    : PregoSpacing.sm,
+                start: ComposerOptionsAccordion._startInset(
+                  pointer: pointer,
+                  showAttachImage: widget.showAttachImage,
+                  actionCount: isOpen ? actionCount : 1,
+                ),
                 end: PregoSpacing.sm,
               ),
               child: Row(

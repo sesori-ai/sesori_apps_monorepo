@@ -503,8 +503,8 @@ void main() {
         onSend: null,
       );
       await tester.pumpAndSettle();
-      await tester.tap(_tooltip("More actions"));
-      await tester.pumpAndSettle();
+      // Only the slash action is left, so it shows without a chevron.
+      expect(_tooltip("More actions"), findsNothing);
       expect(_tooltip("Slash commands"), findsOneWidget);
       expect(_tooltip("Attach files"), findsNothing);
     });
