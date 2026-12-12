@@ -1196,6 +1196,8 @@ void main() {
       itemId: ship.item.id,
       subtaskId: ship.item.subtasks.first.id,
     );
+    // Items added in the same millisecond list in id order, which is random.
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     final audit = await work.addItem(
       caller: sesori,
       agentId: seo.id,
