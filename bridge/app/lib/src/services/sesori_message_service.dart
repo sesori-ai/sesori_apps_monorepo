@@ -240,6 +240,9 @@ class SesoriMessageService({
         final current = await _agents.agentById(agentId: agent.id);
         if (current == null) return null;
         if (direction == SesoriMessageDirection.toAgent) {
+          // Queued before the agent moved to another session: the new
+          // session's own delivery sends these there.
+          if (current.sessionId != recipientSessionId) return null;
           if (current.pause != null) return null;
           // The agent learns who it is first; its opening notice's delivery
           // sends these once it is sent.
