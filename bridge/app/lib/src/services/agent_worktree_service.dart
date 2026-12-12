@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
 import "../repositories/agent_worktree_repository.dart";
+import "../repositories/mappers/agent_worktree_mapper.dart";
 import "../repositories/models/agent_worktree.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
@@ -159,6 +160,46 @@ class AgentWorktreeService({
       }
       members = [agent];
     }
+    return await _listingsOf(members: members, askingSessionId: caller.sessionId);
+  }
+
+  /// The tracked worktrees of [agentId], for the user's app, as
+  /// [listWorktrees] lists them to an orchestrator; null when no member has
+  /// that id.
+  Future<SesoriAgentWorktreeList?> listForUser({required String agentId}) async {
+    final agent = await _agents.agentIncludingRetired(agentId: agentId);
+    if (agent == null) return null;
+    return SesoriAgentWorktreeList(
+      worktrees: [
+        for (final AgentWorktreeListing(:worktree, :verdict) in await _listingsOf(
+          members: [agent],
+          askingSessionId: null,
+        ))
+          worktree.toShared(verdict: verdict),
+      ],
+    );
+  }
+
+  /// Removes [agentId]'s worktree [worktreeId] for the user now, under the
+  /// full rule of the cleanup pass, its "agent is still working" check
+  /// included, and never forced. Returns what happened, or null when
+  /// [agentId] made no tracked worktree of that id. It lists nothing else, so
+  /// GitHub lookups for other worktrees never delay the answer.
+  Future<SesoriAgentWorktreeRemoval?> removeForUser({required String agentId, required String worktreeId}) async {
+    final agent = await _agents.agentIncludingRetired(agentId: agentId);
+    if (agent == null) return null;
+    final worktree = (await _agentWorktrees.ofAgents(agentIds: [agent.id]))
+        .where((it) => it.id == worktreeId)
+        .firstOrNull;
+    if (worktree == null) return null;
+    final verdict = await cleanUp(worktree: worktree, agent: agent, checkLiveness: true);
+    return SesoriAgentWorktreeRemoval(verdict: verdict.toShared());
+  }
+
+  Future<List<AgentWorktreeListing>> _listingsOf({
+    required List<SesoriAgent> members,
+    required String? askingSessionId,
+  }) async {
     final membersById = {for (final member in members) member.id: member};
     return [
       for (final worktree in await _agentWorktrees.ofAgents(agentIds: membersById.keys.toList()))
@@ -170,7 +211,7 @@ class AgentWorktreeService({
               worktree: worktree,
               agent: agent,
               checkLiveness: true,
-              askingSessionId: caller.sessionId,
+              askingSessionId: askingSessionId,
             ),
           ),
     ];

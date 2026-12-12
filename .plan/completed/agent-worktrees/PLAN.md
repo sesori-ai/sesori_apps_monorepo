@@ -223,8 +223,8 @@ branches were deleted afterwards.
 
 - **Adopt stray worktrees.** Sweep worktrees that were made outside `create_worktree`: in-repo `.worktrees/` or
   `.claude/worktrees`, other sessions' worktrees, `~/.claude-worktrees`. Remove them when merged and clean, or when
-  older than 7 days. This is where most of today's clutter is, but deleting worktrees the bridge didn't make needs the
-  user's opt-in.
+  older than 7 days. This is where most of today's clutter is. Decided (2026-12-12): the user is asked once, on a
+  question page that lists the candidates, rather than through a settings toggle.
 - **Start an agent inside its worktree.** Let `create_agent` take a worktree, so the harness's working directory is
   the worktree itself. Removal would then also wait for the session to end.
 - **Coding users' own sessions.** Offer `create_worktree` to outside sessions that have the agents tools, so
@@ -234,15 +234,11 @@ branches were deleted afterwards.
 - **Harness-native worktrees.** Point a harness's own worktree feature, such as Claude Code subagents'
   `isolation: worktree`, at the bridge root.
 
-## Needs a UI/placement decision from Sesori
+## UI and placement decisions (2026-12-12)
 
-- **Worktree root setting.** Some users want worktrees under their own root, such as `~/.claude-worktrees`. The
-  proposal is one path field, "Agent worktree folder", with a reset to default. It would sit in the bridge settings'
-  agent-tools section (mobile Settings and the desktop settings screen). The bridge would apply it to new worktrees
-  only.
-- **Seeing and cleaning an agent's worktrees.** The proposal is a "Worktrees" row on the agent's detail page. It
-  would list each worktree with its branch and its verdict, the same data as `list_worktrees`, with a "Remove now"
-  action that applies the same safety rule.
-- **Opt-in for stray worktrees (later phase).** The proposal is a toggle, "Also clean up worktrees Sesori didn't
-  create", in the same settings section. The alternative is a question page that lists the candidates the first time
-  any are found.
+- **Worktree root setting: none.** The folder stays fixed under the bridge root; the user wants as few configuration
+  choices as possible.
+- **Agent page: a "Worktrees" section on the agent's Work tab, shown only while the agent has worktrees,** with no
+  empty state. Each row has the branch, the `list_worktrees` verdict and the folder, and a Remove button that applies
+  the cleanup pass's full rule and never forces; a refused remove says why. Built after this plan, as its own PR.
+- **Stray worktrees: a later phase** (above), asked once with a list of candidates.

@@ -150,6 +150,7 @@ import "repositories/trackers/session_event_tracker.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
 import "routing/abort_session_handler.dart";
+import "routing/agent_worktree_handlers.dart";
 import "routing/ask_side_question_handler.dart";
 import "routing/ask_todo_handler.dart";
 import "routing/cancel_catalog_import_handler.dart";
@@ -1479,6 +1480,8 @@ class Orchestrator({
         GetAgentWorkHandler(work: workListService),
         GetCalendarHandler(duties: dutyService),
         GetAgentSkillsHandler(learning: learningService),
+        GetAgentWorktreesHandler(worktrees: agentWorktreeService),
+        PostAgentWorktreeRemoveHandler(worktrees: agentWorktreeService),
         GetSkillsHandler(learning: learningService),
         UnshareSkillHandler(learning: learningService),
         GetInboxHandler(inbox: inboxService),

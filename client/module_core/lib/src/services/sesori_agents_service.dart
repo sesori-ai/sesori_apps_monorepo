@@ -184,6 +184,18 @@ class SesoriAgentsService({
   Future<ApiResponse<List<SesoriWorkItem>>> loadWork({required String agentId}) =>
       _agentsRepository.loadWork(agentId: agentId);
 
+  /// The worktrees [agentId] made, oldest first, each with what the bridge's
+  /// cleanup would do with it now.
+  Future<ApiResponse<List<SesoriAgentWorktree>>> loadWorktrees({required String agentId}) =>
+      _agentsRepository.loadWorktrees(agentId: agentId);
+
+  /// Removes [agentId]'s worktree [worktreeId] when the bridge's cleanup rule
+  /// lets it go, and answers with what happened and its worktrees after it.
+  Future<ApiResponse<SesoriAgentWorktreeRemoval>> removeWorktree({
+    required String agentId,
+    required String worktreeId,
+  }) => _agentsRepository.removeWorktree(agentId: agentId, worktreeId: worktreeId);
+
   /// The pull requests [profileId]'s orchestrator and agents watch, each
   /// with who watches it.
   Future<ApiResponse<List<SesoriPullRequest>>> loadPullRequests({required String profileId}) async {

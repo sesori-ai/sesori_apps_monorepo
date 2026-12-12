@@ -115,6 +115,7 @@ void main() {
         pullRequests: [],
         recurring: [],
         skills: SesoriAgentSkills(instructions: null, own: [], shared: []),
+        worktrees: [],
       ),
     );
     pullRequests = _MockSesoriPullRequestsCubit();
@@ -980,6 +981,7 @@ void main() {
         pullRequests: [_pullRequest],
         recurring: [],
         skills: SesoriAgentSkills(instructions: null, own: [], shared: []),
+        worktrees: [],
       ),
     );
     whenListen(

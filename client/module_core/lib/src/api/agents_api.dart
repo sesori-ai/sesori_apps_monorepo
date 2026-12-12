@@ -20,6 +20,18 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<SesoriAgentSkills>> getSkills({required String agentId}) =>
       _client.get("${_agentPath(agentId: agentId)}/skills", fromJson: SesoriAgentSkills.fromJson);
 
+  Future<ApiResponse<SesoriAgentWorktreeList>> getWorktrees({required String agentId}) =>
+      _client.get("${_agentPath(agentId: agentId)}/worktrees", fromJson: SesoriAgentWorktreeList.fromJson);
+
+  Future<ApiResponse<SesoriAgentWorktreeRemoval>> removeWorktree({
+    required String agentId,
+    required String worktreeId,
+  }) => _client.post(
+    "${_agentPath(agentId: agentId)}/worktrees/remove",
+    fromJson: SesoriAgentWorktreeRemoval.fromJson,
+    body: RemoveAgentWorktreeRequest(worktreeId: worktreeId),
+  );
+
   Future<ApiResponse<SesoriSkillList>> listSkills({required String profileId}) =>
       _client.get("/skills", fromJson: SesoriSkillList.fromJson, queryParameters: {"profile": profileId});
 

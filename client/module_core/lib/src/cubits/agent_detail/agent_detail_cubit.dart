@@ -74,6 +74,10 @@ class AgentDetailCubit({
   /// model before the pick never undoes it.
   int _modelLoads = 0;
 
+  /// Bumped by every load of the worktrees and every remove, so an older
+  /// list never replaces a newer one.
+  int _worktreeLoads = 0;
+
   /// The session activity last seen, to tell when a turn ends.
   late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
 
@@ -102,9 +106,44 @@ class AgentDetailCubit({
 
   /// Loads the page again, such as after a failed first load. A failed first
   /// load shows as [AgentDetailLoadFailed], so it refreshes without a word.
-  Future<AgentDetailRefresh> refresh() {
+  /// The worktrees load again too, which a page's first showing does itself.
+  Future<AgentDetailRefresh> refresh() async {
     if (state is AgentDetailLoadFailed) emit(const AgentDetailState.loading());
-    return _load();
+    final wasLoaded = state is AgentDetailLoaded;
+    final refreshed = await _load();
+    if (wasLoaded) unawaited(_loadWorktrees());
+    return refreshed;
+  }
+
+  /// Removes the agent's worktree [worktreeId] when the bridge's cleanup rule
+  /// lets it go, never forced, and says what the bridge did. The answer is
+  /// applied to the latest list by id, so removals answered out of order
+  /// never bring a removed row back.
+  Future<AgentWorktreeRemoveOutcome> removeWorktree({required String worktreeId}) async {
+    switch (await _agentsService.removeWorktree(agentId: _agentId, worktreeId: worktreeId)) {
+      case SuccessResponse(data: SesoriAgentWorktreeRemoval(:final verdict)):
+        // A list asked for before the removal may still show the row.
+        _worktreeLoads++;
+        final gone =
+            verdict == SesoriAgentWorktreeVerdict.removable || verdict == SesoriAgentWorktreeVerdict.folderGone;
+        final latest = state;
+        if (!isClosed && latest is AgentDetailLoaded) {
+          emit(
+            latest.copyWith(
+              worktrees: [
+                for (final worktree in latest.worktrees)
+                  if (worktree.id != worktreeId) worktree else if (!gone) worktree.copyWith(verdict: verdict),
+              ],
+            ),
+          );
+        }
+        return AgentWorktreeRemoveAnswered(verdict: verdict);
+      case ErrorResponse(:final error):
+        logw("Could not remove worktree $worktreeId of Sesori's agent $_agentId", error);
+        // The pass may have removed it already; the list says so.
+        if (!isClosed) unawaited(_loadWorktrees());
+        return const AgentWorktreeRemoveFailed();
+    }
   }
 
   /// Cancels the agent's wake-up [wakeUpId], and says whether that took. The
@@ -323,8 +362,15 @@ class AgentDetailCubit({
             },
             recurring: recurring,
             skills: skills,
+            worktrees: switch (current) {
+              AgentDetailLoaded(:final worktrees) => worktrees,
+              _ => const [],
+            },
           ),
         );
+        // The worktrees ask GitHub about their branches, so they load apart,
+        // when the page first shows, rather than with every turn that ends.
+        if (current is! AgentDetailLoaded) unawaited(_loadWorktrees());
         if (_workChangedWhileLoading) unawaited(_loadWork());
         if (_pullRequestsChangedWhileLoading) unawaited(_loadPullRequests());
         return switch ((pullRequests, current)) {
@@ -365,6 +411,19 @@ class AgentDetailCubit({
         );
       case ErrorResponse(:final error):
         logw("Could not load the pull requests of Sesori's agent $_agentId", error);
+    }
+  }
+
+  Future<void> _loadWorktrees() async {
+    final load = ++_worktreeLoads;
+    final response = await _agentsService.loadWorktrees(agentId: _agentId);
+    final current = state;
+    if (isClosed || load != _worktreeLoads || current is! AgentDetailLoaded) return;
+    switch (response) {
+      case SuccessResponse(data: final worktrees):
+        emit(current.copyWith(worktrees: worktrees));
+      case ErrorResponse(:final error):
+        logw("Could not load the worktrees of Sesori's agent $_agentId", error);
     }
   }
 
