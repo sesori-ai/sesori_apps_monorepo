@@ -1233,6 +1233,23 @@ void main() {
     expect(heading, lessThan(body));
     expect(body, lessThan(top(find.byKey(const Key("question-page-body-plan")))));
     expect(body, lessThan(top(find.byKey(const Key("question-page-option-canary")))));
+
+    // The inline context joins the question's selection, so one drag runs from
+    // the title through the context; the shared context keeps its own.
+    Finder areas(Finder text) => find.ancestor(of: text, matching: find.byType(PregoReadableSelectionArea));
+    PregoReadableSelectionArea nestedAreaOf(Finder text) => tester.widget(areas(text).first);
+    final questionTitle = find.byKey(const Key("question-page-question-title-plan"));
+    for (final text in [
+      find.byKey(const Key("question-page-section-heading-1")),
+      find.byKey(const Key("question-page-section-body-1")),
+    ]) {
+      expect(areas(text), findsNWidgets(2), reason: "no area of its own between the page's and the question's");
+      expect(nestedAreaOf(text), same(nestedAreaOf(questionTitle)));
+    }
+    expect(
+      nestedAreaOf(find.byKey(const Key("question-page-section-heading-0"))),
+      isNot(same(nestedAreaOf(find.byKey(const Key("question-page-question-title-checks"))))),
+    );
   });
 
   testWidgets("the left pill turns into a check mark once all is answered, and Submit stays put", (tester) async {

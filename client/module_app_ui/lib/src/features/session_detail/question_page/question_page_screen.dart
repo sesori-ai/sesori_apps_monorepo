@@ -842,7 +842,7 @@ class const _PageBody({
                                 // A section's context sits under its only question's title, so the
                                 // question leads; several questions share it at the section's top.
                                 if (section.questions.length != 1)
-                                  _SectionContext(section: section, sectionIndex: sectionIndex),
+                                  _SectionContext(section: section, sectionIndex: sectionIndex, ownSelection: true),
                                 for (final (questionIndex, question) in section.questions.indexed) ...[
                                   const SizedBox(height: PregoSpacing.lg),
                                   QuestionPageQuestion(
@@ -862,7 +862,11 @@ class const _PageBody({
                                     noteController: noteField(question.id),
                                     showsNote: !readOnly || draft.answers[question.id]?.note != null,
                                     sectionContext: section.questions.length == 1 && _hasContext(section: section)
-                                        ? _SectionContext(section: section, sectionIndex: sectionIndex)
+                                        ? _SectionContext(
+                                            section: section,
+                                            sectionIndex: sectionIndex,
+                                            ownSelection: false,
+                                          )
                                         : null,
                                   ),
                                 ],
@@ -914,38 +918,43 @@ bool _hasContext({required PageSection section}) =>
     section.heading != null || section.body != null || section.images.isNotEmpty;
 
 /// A section's heading, body and images: the context its questions share.
-class const _SectionContext({required final PageSection section, required final int sectionIndex})
-    extends StatelessWidget {
+class const _SectionContext({
+  required final PageSection section,
+  required final int sectionIndex,
+
+  /// Whether the heading and body get their own selection: true at the
+  /// section's top, false under a question's title, where they join its.
+  required final bool ownSelection,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (section.heading case final heading?) ...[
+          Text(
+            heading,
+            key: Key("question-page-section-heading-$sectionIndex"),
+            style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textTertiary),
+          ),
+          const SizedBox(height: PregoSpacing.sm),
+        ],
+        if (section.body case final body?) ...[
+          QuestionPageMarkdown(
+            key: Key("question-page-section-body-$sectionIndex"),
+            data: body,
+            textStyle: questionPageBodyStyle(prego: prego),
+          ),
+          const SizedBox(height: PregoSpacing.md),
+        ],
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (section.heading != null || section.body != null)
-          PregoReadableSelectionArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (section.heading case final heading?) ...[
-                  Text(
-                    heading,
-                    key: Key("question-page-section-heading-$sectionIndex"),
-                    style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textTertiary),
-                  ),
-                  const SizedBox(height: PregoSpacing.sm),
-                ],
-                if (section.body case final body?) ...[
-                  QuestionPageMarkdown(
-                    key: Key("question-page-section-body-$sectionIndex"),
-                    data: body,
-                    textStyle: questionPageBodyStyle(prego: prego),
-                  ),
-                  const SizedBox(height: PregoSpacing.md),
-                ],
-              ],
-            ),
-          ),
+          ownSelection ? PregoReadableSelectionArea(child: text) : text,
         for (final image in section.images) ...[
           QuestionPageImage(image: image, maxHeight: questionPageImageMaxHeight),
           const SizedBox(height: PregoSpacing.md),
