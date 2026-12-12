@@ -832,6 +832,21 @@ void main() {
       expect(page.replayedPromptDefaults?.model, stored);
     });
 
+    test("keeps an agent session's stored model when history names an agent but no model", () async {
+      final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
+        ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: stored)
+        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: null);
+      final history = createTestChatHistory(
+        sessionRepository: repository,
+        sessionOptions: catalogOffering(),
+        sesoriAgents: const FakeSesoriAgents(roles: {"ses_a": SesoriAgentRole.agent}),
+      );
+
+      await history.service.getSessionMessages(sessionId: "ses_a");
+
+      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: stored)]);
+    });
+
     test("keeps a stored model history records alike with the one it names", () async {
       // Claude reports both `opus` and `opus[1m]` as `claude-opus-5-5`.
       const opus1m = AgentModel(providerID: "anthropic", modelID: "opus[1m]", variant: "high");

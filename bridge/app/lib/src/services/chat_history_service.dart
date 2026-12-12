@@ -1458,14 +1458,16 @@ class ChatHistoryService({
     required String sessionId,
     required SessionPromptDefaults? imported,
   }) async {
-    final importedModel = imported?.model;
-    if (imported == null || importedModel == null) return imported;
+    if (imported == null) return null;
+    final importedModel = imported.model;
     try {
       final session = await _sessionRepository.getCatalogSession(sessionId: sessionId);
       final storedModel = session?.promptDefaults?.model;
       if (session == null || storedModel == null || storedModel == importedModel) return imported;
-      // Sesori sets the model and effort of its orchestrator and agents.
+      // Sesori sets the model and effort of its orchestrator and agents, also
+      // when history names no model.
       if (_sesoriAgents.isPivotSession(sessionId: sessionId)) return imported.copyWith(model: storedModel);
+      if (importedModel == null) return imported;
       final catalog = await _sessionOptions.loadCacheOnly(pluginId: session.pluginId, projectId: session.projectID);
       if (catalog is! SessionOptionsAvailable) {
         Log.i("Kept the stored model of session $sessionId: no cached catalog can confirm the one its history names");
