@@ -1,6 +1,5 @@
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../repositories/models/agent_worktree.dart";
 import "../services/agent_worktree_service.dart";
 import "request_handler.dart";
 
@@ -17,12 +16,9 @@ class GetAgentWorktreesHandler({required final AgentWorktreeService _worktrees})
   }) async {
     final agentId = targetParams.pathParams["id"];
     if (agentId == null) return buildErrorResponse(request: request, status: 400, message: "agent id is required");
-    final listings = await _worktrees.listForUser(agentId: agentId);
-    if (listings == null) return buildErrorResponse(request: request, status: 404, message: "agent not found");
-    return buildOkJsonResponse(
-      request: request,
-      body: SesoriAgentWorktreeList(worktrees: _wireListings(listings: listings)),
-    );
+    final worktrees = await _worktrees.listForUser(agentId: agentId);
+    if (worktrees == null) return buildErrorResponse(request: request, status: 404, message: "agent not found");
+    return buildOkJsonResponse(request: request, body: worktrees);
   }
 }
 
@@ -46,42 +42,7 @@ class PostAgentWorktreeRemoveHandler({required final AgentWorktreeService _workt
   }) async {
     final agentId = pathParams["id"];
     if (agentId == null) throw buildErrorResponse(request: request, status: 400, message: "agent id is required");
-    final verdict =
-        await _worktrees.removeForUser(agentId: agentId, worktreeId: body.worktreeId) ??
+    return await _worktrees.removeForUser(agentId: agentId, worktreeId: body.worktreeId) ??
         (throw buildErrorResponse(request: request, status: 404, message: "worktree not found"));
-    final listings = await _worktrees.listForUser(agentId: agentId) ?? const [];
-    return SesoriAgentWorktreeRemoval(
-      verdict: _wireVerdict(verdict: verdict),
-      worktrees: _wireListings(listings: listings),
-    );
   }
 }
-
-List<SesoriAgentWorktree> _wireListings({required List<AgentWorktreeListing> listings}) => [
-  for (final AgentWorktreeListing(:worktree, :verdict) in listings)
-    SesoriAgentWorktree(
-      id: worktree.id,
-      path: worktree.path,
-      branch: worktree.branch,
-      verdict: _wireVerdict(verdict: verdict),
-    ),
-];
-
-SesoriAgentWorktreeVerdict _wireVerdict({required AgentWorktreeVerdict verdict}) => switch (verdict) {
-  AgentWorktreeRemovable() => SesoriAgentWorktreeVerdict.removable,
-  AgentWorktreeFolderGone() => SesoriAgentWorktreeVerdict.folderGone,
-  AgentWorktreeKept(:final reason) => switch (reason) {
-    AgentWorktreeKeepReason.outsideRoot => SesoriAgentWorktreeVerdict.outsideRoot,
-    AgentWorktreeKeepReason.agentPaused => SesoriAgentWorktreeVerdict.agentPaused,
-    AgentWorktreeKeepReason.agentRunning => SesoriAgentWorktreeVerdict.agentRunning,
-    AgentWorktreeKeepReason.agentHasOpenWork => SesoriAgentWorktreeVerdict.agentHasOpenWork,
-    AgentWorktreeKeepReason.uncommittedChanges => SesoriAgentWorktreeVerdict.uncommittedChanges,
-    AgentWorktreeKeepReason.commitsOnNoBranch => SesoriAgentWorktreeVerdict.commitsOnNoBranch,
-    AgentWorktreeKeepReason.noPullRequest => SesoriAgentWorktreeVerdict.noPullRequest,
-    AgentWorktreeKeepReason.pullRequestOpen => SesoriAgentWorktreeVerdict.pullRequestOpen,
-    AgentWorktreeKeepReason.pullRequestClosed => SesoriAgentWorktreeVerdict.pullRequestClosed,
-    AgentWorktreeKeepReason.commitsAfterMerge => SesoriAgentWorktreeVerdict.commitsAfterMerge,
-    AgentWorktreeKeepReason.pullRequestUnchecked => SesoriAgentWorktreeVerdict.pullRequestUnchecked,
-    AgentWorktreeKeepReason.removalFailed => SesoriAgentWorktreeVerdict.removalFailed,
-  },
-};
