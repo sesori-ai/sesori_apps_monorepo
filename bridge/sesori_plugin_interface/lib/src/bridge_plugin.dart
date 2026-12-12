@@ -274,18 +274,6 @@ sealed class BridgePluginApi() {
   /// process per session.
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async => PluginSessionRelease.notHeld;
 
-  /// Starts the harness process or connection that holds [sessionId] without
-  /// running a turn, so reads that need a live session, such as its MCP
-  /// servers, can answer. The bridge calls it when the user asks to start an
-  /// idle session, as before an MCP sign-in. A session already held stays as
-  /// it is. The started process ends when idle like any other. Throws when it
-  /// cannot start; a [PluginSessionUnrestorableException] carries a reason
-  /// for the user.
-  ///
-  /// The default does nothing: the plugin holds no process per session, so
-  /// its sessions need no start.
-  Future<void> startSessionProcess({required String sessionId}) async {}
-
   /// Stops the session's in-progress work. [subAgents] scopes the stop for
   /// plugins whose sessions run sub-agents; every other plugin ignores it and
   /// answers [PluginAbortAccepted].

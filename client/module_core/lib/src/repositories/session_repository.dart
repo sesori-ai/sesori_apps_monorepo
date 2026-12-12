@@ -183,11 +183,6 @@ class SessionRepository({
       SuccessResponse(data: StartSessionProcessStarted() || StartSessionProcessUnknown()) =>
         const SessionProcessStartReady(),
       SuccessResponse(data: StartSessionProcessRefused(:final message)) => SessionProcessStartRefused(message: message),
-      // COMPATIBILITY 2026-12-12 (v2.0.0): a bridge without the
-      // /session/process/start route answers with the router's
-      // route-not-found 404, and its session reads ask for a started session
-      // as before. Remove once no supported bridge predates the route.
-      ErrorResponse(:final error) when _isMissingRoute(error: error) => const SessionProcessStartReady(),
       ErrorResponse(:final error) => SessionProcessStartFailure(error: error),
     };
   }

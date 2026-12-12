@@ -819,27 +819,17 @@ void main() {
       return SessionRepository(api: api).startSessionProcess(sessionId: "s1");
     }
 
-    test("a started session is ready, and a refusal keeps its reason", () async {
+    test("a started session is ready, a refusal keeps its reason, and an error fails", () async {
       final started = await startFor(response: ApiResponse.success(const StartSessionProcessResponse.started()));
       final refused = await startFor(
         response: ApiResponse.success(const StartSessionProcessResponse.refused(message: "Folder gone.")),
-      );
-
-      expect(started, isA<SessionProcessStartReady>());
-      expect(refused, isA<SessionProcessStartRefused>().having((value) => value.message, "message", "Folder gone."));
-    });
-
-    test("reads only the router's 404 as a bridge that predates the route", () async {
-      final older = await startFor(
-        response: ApiResponse.error(
-          ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "no handler found for POST /session/process/start"),
-        ),
       );
       final failed = await startFor(
         response: ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "session not found")),
       );
 
-      expect(older, isA<SessionProcessStartReady>());
+      expect(started, isA<SessionProcessStartReady>());
+      expect(refused, isA<SessionProcessStartRefused>().having((value) => value.message, "message", "Folder gone."));
       expect(failed, isA<SessionProcessStartFailure>());
     });
   });

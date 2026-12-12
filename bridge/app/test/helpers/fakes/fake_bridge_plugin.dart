@@ -40,18 +40,6 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
     return releaseOutcomes.isEmpty ? PluginSessionRelease.released : releaseOutcomes.removeAt(0);
   }
 
-  /// The sessions [startSessionProcess] was called for, in order.
-  final List<String> startedSessions = [];
-
-  /// What [startSessionProcess] throws, if anything.
-  Object? startSessionProcessError;
-
-  @override
-  Future<void> startSessionProcess({required String sessionId}) async {
-    startedSessions.add(sessionId);
-    if (startSessionProcessError case final error?) throw error;
-  }
-
   @override
   Future<Duration?> getPromptCacheLife({required String sessionId}) async => promptCacheLife;
 

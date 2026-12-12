@@ -11,4 +11,12 @@ abstract interface class McpManagementPluginApi() {
     required PluginMcpServerTarget target,
     required PluginMcpServerAction action,
   });
+
+  /// Starts the harness process or connection that holds [sessionId] without
+  /// running a turn, so the session's MCP inventory can answer. The bridge
+  /// calls it only when the user asks for it, before an MCP sign-in. A session
+  /// already held stays as it is. The started process ends when idle like any
+  /// other. Throws when it cannot start; a `PluginSessionUnrestorableException`
+  /// carries a reason for the user.
+  Future<void> startSessionProcess({required String sessionId});
 }

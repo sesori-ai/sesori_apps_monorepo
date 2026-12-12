@@ -420,7 +420,11 @@ class FakeSessionRepository({
       _plugin.releaseSession(sessionId: sessionId);
 
   @override
-  Future<void> startSessionProcess({required String sessionId}) => _plugin.startSessionProcess(sessionId: sessionId);
+  Future<void> startSessionProcess({required String sessionId}) async {
+    if (_plugin case final McpManagementPluginApi management) {
+      await management.startSessionProcess(sessionId: sessionId);
+    }
+  }
 
   @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {

@@ -8,6 +8,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeDerivedProjectsPluginApi,
         BridgePluginApi,
         Log,
+        McpManagementPluginApi,
         NativeProjectsPluginApi,
         PersistedSessionCleanupApi,
         PluginAbortAccepted,
@@ -1079,15 +1080,20 @@ class SessionRepository({
   }
 
   /// Starts the harness process that holds [sessionId] without running a
-  /// turn, starting its plugin first when it is not running. Throws when the
-  /// session is unknown or the process cannot start.
+  /// turn, starting its plugin first when it is not running. A plugin without
+  /// MCP management has no session read that needs a live process, so nothing
+  /// starts. Throws when the session is unknown or the process cannot start.
   Future<void> startSessionProcess({required String sessionId}) async {
     const operation = SessionOperation.startSessionProcess;
     final binding = await _requireBinding(sessionId: sessionId, operation: operation);
     await _useBoundSessionPlugin(
       binding: binding,
       operation: operation,
-      body: (plugin) => plugin.startSessionProcess(sessionId: binding.backendSessionId),
+      body: (plugin) async {
+        if (plugin case final McpManagementPluginApi management) {
+          await management.startSessionProcess(sessionId: binding.backendSessionId);
+        }
+      },
     );
   }
 

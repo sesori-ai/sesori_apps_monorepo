@@ -7,13 +7,33 @@ import "package:test/test.dart";
 import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
 
+class _McpPlugin() extends FakeBridgePlugin implements McpManagementPluginApi {
+  final List<String> startedSessions = [];
+  Object? startSessionProcessError;
+
+  @override
+  Future<void> startSessionProcess({required String sessionId}) async {
+    startedSessions.add(sessionId);
+    if (startSessionProcessError case final error?) throw error;
+  }
+
+  @override
+  Future<PluginMcpInventoryResult> getMcpInventory({required PluginMcpScope scope}) => throw UnimplementedError();
+
+  @override
+  Future<PluginMcpActionResult> executeMcpServerAction({
+    required PluginMcpServerTarget target,
+    required PluginMcpServerAction action,
+  }) => throw UnimplementedError();
+}
+
 void main() {
   group("StartSessionProcessHandler", () {
-    late FakeBridgePlugin plugin;
+    late _McpPlugin plugin;
     late StartSessionProcessHandler handler;
 
     setUp(() async {
-      plugin = FakeBridgePlugin();
+      plugin = _McpPlugin();
       final db = createTestDatabase();
       addTearDown(db.close);
       await recordSessionBinding(
@@ -52,7 +72,7 @@ void main() {
     });
 
     test("answers the plugin's reason when it cannot restore the session", () async {
-      plugin.startSessionProcessError = PluginWorkingDirectoryMissingException(
+      plugin.startSessionProcessError = const PluginWorkingDirectoryMissingException(
         operation: "startSessionProcess",
         path: "/gone",
         cause: null,

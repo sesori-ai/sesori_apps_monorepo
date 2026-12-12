@@ -517,9 +517,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   stopped while idle lists its servers instead of asking to be started. The button shows a spinner while it starts;
   a refusal (`StartSessionProcessResponse.refused`, such as a deleted session folder) or a failed request shows an
   error alert with the reason and opens nothing. Claude Code resumes the process with no selection and Codex loads the
-  thread; either ends again after the harness's idle timeout like any idle session. Other harnesses hold no process
-  per session and answer started at once. An older bridge without the route (the router's 404) opens the inventory
-  as before.
+  thread; either ends again after the harness's idle timeout like any idle session. OpenCode holds every session in
+  its server and answers started at once, as does a harness without MCP management
+  (`McpManagementPluginApi.startSessionProcess` is where a harness starts the process).
 - The To-do detail shows one multi-line Note (optional) field above Done, Reject and Refine; each button sends the
   note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps
   the To-do open with a Refining tag and clears the note; Done and Reject close it.
