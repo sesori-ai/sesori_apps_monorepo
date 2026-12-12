@@ -76,6 +76,10 @@ class SessionWakeUpRepository({required final SessionWakeUpDao _dao}) {
 
   Future<bool> exists({required String id}) => _dao.exists(id: id);
 
+  /// True when wake-up [id] exists and still belongs to [sessionId].
+  Future<bool> existsInSession({required String id, required String sessionId}) =>
+      _dao.existsInSession(id: id, sessionId: sessionId);
+
   /// Removes wake-up [id]; true when it existed, so of concurrent removals
   /// only one wins.
   Future<bool> remove({required String id}) => _dao.deleteWakeUp(id: id);

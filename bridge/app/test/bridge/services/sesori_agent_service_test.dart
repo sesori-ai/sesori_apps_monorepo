@@ -730,6 +730,50 @@ void main() {
       expect(notice.notice.guidance, contains("Call get_brief now"));
     });
 
+    test("when its page images cannot move, a moved agent's pages keep naming them where they are", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final imagePath = await pageImages.save(sessionId: agent.sessionId, bytes: [1, 2, 3], filename: "shot.png");
+      final pageJson = jsonEncode(
+        PendingPage(
+          id: "page-1",
+          sessionId: agent.sessionId,
+          displaySessionId: null,
+          title: "Pick a launch day",
+          intro: null,
+          sections: [
+            PageSection(
+              heading: null,
+              body: null,
+              images: [PageImage(path: imagePath, width: 1, height: 1, caption: null)],
+              questions: const [],
+            ),
+          ],
+        ).toJson(),
+      );
+      await db.customStatement(
+        "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
+        "VALUES ('page-1', ?, ?, ?, 'pending', 1)",
+        [agent.sessionId, agent.sessionId, pageJson],
+      );
+      // A folder nothing can be renamed in.
+      await Process.run("chmod", ["555", pageImagesRoot]);
+      addTearDown(() => Process.run("chmod", ["755", pageImagesRoot]));
+
+      await succeeded(
+        tool: "set_agent_model",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": agent.id, "harness": "other"},
+      );
+
+      final moved = await agents.agentById(agentId: agent.id);
+      expect(moved?.pluginId, "other");
+      final stored = await db.customSelect("SELECT page_json FROM agent_pages").getSingle();
+      final page = PendingPage.fromJson(jsonDecode(stored.read<String>("page_json")) as Map<String, dynamic>);
+      final path = page.sections.single.images.single.path;
+      expect(path, imagePath);
+      expect(File(path).readAsBytesSync(), [1, 2, 3]);
+    });
+
     test("POST /agents/:id/harness moves the agent, 404 for an unknown agent, 400 for its own harness", () async {
       final agent = await createAgent(name: "Reviewer");
       final handler = PostAgentHarnessHandler(agents: service);
