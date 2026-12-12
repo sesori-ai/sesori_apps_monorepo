@@ -15,6 +15,11 @@ abstract final class MuseBinary() {
   static const String acpEnvironmentKey = "MUSE_EXPERIMENTAL_ACP";
   static const String acpEnvironmentValue = "on";
 
+  /// Muse 1.4.28 admits a session's own MCP servers (`session/start`
+  /// `config.admitSessionMcpServers`) only behind this experimental switch.
+  static const String sessionMcpAdmissionEnvironmentKey = "MUSE_EXPERIMENTAL_SESSION_MCP_ADMISSION";
+  static const String sessionMcpAdmissionEnvironmentValue = "on";
+
   static const String loginActionHint = "Run `muse login` on the bridge machine, then retry Muse Code.";
 
   /// Muse refuses `session/new` with ACP `auth_required` while logged out.
@@ -46,6 +51,24 @@ abstract final class MuseBinary() {
       args: const ["acp"],
       cwd: cwd,
       environment: {...environment, acpEnvironmentKey: acpEnvironmentValue},
+    );
+  }
+
+  /// `muse serve`: Muse's own protocol (MSP) over stdio.
+  static AcpLaunchSpec serveLaunchSpec({
+    required String binary,
+    required String cwd,
+    required Map<String, String> environment,
+  }) {
+    return AcpLaunchSpec(
+      includeParentEnvironment: true,
+      command: binary,
+      // Never `--trust-workspace`: it would let a checkout's own hooks and MCP
+      // servers (`.muse/hooks.json`, `.mcp.json`) run unsandboxed. Sesori's
+      // server is admitted per session instead (`MuseServeClient`).
+      args: const ["serve"],
+      cwd: cwd,
+      environment: {...environment, sessionMcpAdmissionEnvironmentKey: sessionMcpAdmissionEnvironmentValue},
     );
   }
 }
