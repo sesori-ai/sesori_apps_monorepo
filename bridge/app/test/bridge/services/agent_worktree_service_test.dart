@@ -49,6 +49,7 @@ void main() {
   late WorkListRepository work;
   late Map<String, CommandResult> ghResults;
   late _HeldCommandExecutor gh;
+  late FakeCommandExecutor ghCommands;
   late Map<String, String> sessionProjects;
   late AgentWorktreeRepository agentWorktrees;
   late AgentWorktreeService service;
@@ -125,7 +126,7 @@ void main() {
     agentWorktrees = AgentWorktreeRepository(
       dao: SesoriAgentWorktreeDao(database: db),
       gh: GhCliApi(
-        commandExecutor: gh = _HeldCommandExecutor(inner: FakeCommandExecutor(results: ghResults)),
+        commandExecutor: gh = _HeldCommandExecutor(inner: ghCommands = FakeCommandExecutor(results: ghResults)),
         network: FakeNetworkReachability(),
       ),
     );
@@ -648,7 +649,6 @@ void main() {
           response: await remove(agentId: builder.id, worktreeId: worktree.id),
         );
         expect(refused.verdict, SesoriAgentWorktreeVerdict.agentHasOpenWork);
-        expect(refused.worktrees.single.verdict, SesoriAgentWorktreeVerdict.agentHasOpenWork);
         expect(Directory(worktree.path).existsSync(), isTrue);
 
         await work.delete(sessionId: builder.sessionId, itemId: "item-1");
@@ -665,11 +665,23 @@ void main() {
           response: await remove(agentId: builder.id, worktreeId: worktree.id),
         );
         expect(removed.verdict, SesoriAgentWorktreeVerdict.removable);
-        expect(removed.worktrees, isEmpty);
         expect(Directory(worktree.path).existsSync(), isFalse);
 
         expect((await remove(agentId: builder.id, worktreeId: worktree.id)).status, 404);
         expect((await remove(agentId: orchestrator.id, worktreeId: worktree.id)).status, 404);
+      });
+
+      test("POST remove asks GitHub only about the removed worktree, never the others", () async {
+        final worktree = await merged(branch: "done");
+        await service.createWorktree(caller: callerOf(builder), folder: null, branch: "open", base: null);
+        ghCommands.commands.clear();
+
+        final removed = removal(
+          response: await remove(agentId: builder.id, worktreeId: worktree.id),
+        );
+
+        expect(removed.verdict, SesoriAgentWorktreeVerdict.removable);
+        expect(ghCommands.commands, everyElement(isNot(contains("open"))));
       });
     });
   });

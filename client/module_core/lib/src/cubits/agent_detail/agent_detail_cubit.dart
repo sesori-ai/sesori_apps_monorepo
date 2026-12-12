@@ -116,14 +116,27 @@ class AgentDetailCubit({
   }
 
   /// Removes the agent's worktree [worktreeId] when the bridge's cleanup rule
-  /// lets it go, never forced, and says what the bridge did. The page then
-  /// shows the worktrees the bridge has left.
+  /// lets it go, never forced, and says what the bridge did. The answer is
+  /// applied to the latest list by id, so removals answered out of order
+  /// never bring a removed row back.
   Future<AgentWorktreeRemoveOutcome> removeWorktree({required String worktreeId}) async {
     switch (await _agentsService.removeWorktree(agentId: _agentId, worktreeId: worktreeId)) {
-      case SuccessResponse(data: SesoriAgentWorktreeRemoval(:final verdict, :final worktrees)):
+      case SuccessResponse(data: SesoriAgentWorktreeRemoval(:final verdict)):
+        // A list asked for before the removal may still show the row.
         _worktreeLoads++;
+        final gone =
+            verdict == SesoriAgentWorktreeVerdict.removable || verdict == SesoriAgentWorktreeVerdict.folderGone;
         final latest = state;
-        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(worktrees: worktrees));
+        if (!isClosed && latest is AgentDetailLoaded) {
+          emit(
+            latest.copyWith(
+              worktrees: [
+                for (final worktree in latest.worktrees)
+                  if (worktree.id != worktreeId) worktree else if (!gone) worktree.copyWith(verdict: verdict),
+              ],
+            ),
+          );
+        }
         return AgentWorktreeRemoveAnswered(verdict: verdict);
       case ErrorResponse(:final error):
         logw("Could not remove worktree $worktreeId of Sesori's agent $_agentId", error);

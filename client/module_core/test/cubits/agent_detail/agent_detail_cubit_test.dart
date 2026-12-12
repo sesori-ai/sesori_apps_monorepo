@@ -231,15 +231,12 @@ void main() {
   test("a removed worktree leaves the list, a kept one says why, and a failed remove reloads the list", () async {
     when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-dirty")).thenAnswer(
       (_) async => ApiResponse.success(
-        const SesoriAgentWorktreeRemoval(
-          verdict: SesoriAgentWorktreeVerdict.uncommittedChanges,
-          worktrees: [_merged, _dirty],
-        ),
+        const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.uncommittedChanges),
       ),
     );
     when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-merged")).thenAnswer(
       (_) async => ApiResponse.success(
-        const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.removable, worktrees: [_dirty]),
+        const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.removable),
       ),
     );
     final cubit = createCubit();
@@ -271,6 +268,27 @@ void main() {
     when(() => agentsRepository.loadWorktrees(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(const []));
     expect(await cubit.removeWorktree(worktreeId: "wt-dirty"), isA<AgentWorktreeRemoveFailed>());
     await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).worktrees, isEmpty);
+  });
+
+  test("two removals answered in reverse order leave both rows gone", () async {
+    final first = Completer<ApiResponse<SesoriAgentWorktreeRemoval>>();
+    when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-merged"))
+        .thenAnswer((_) => first.future);
+    when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-dirty")).thenAnswer(
+      (_) async => ApiResponse.success(const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.removable)),
+    );
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    final slow = cubit.removeWorktree(worktreeId: "wt-merged");
+    await cubit.removeWorktree(worktreeId: "wt-dirty");
+    expect((cubit.state as AgentDetailLoaded).worktrees, const [_merged]);
+    first.complete(
+      ApiResponse.success(const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.removable)),
+    );
+    await slow;
+
     expect((cubit.state as AgentDetailLoaded).worktrees, isEmpty);
   });
 

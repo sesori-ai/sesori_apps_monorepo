@@ -76,18 +76,10 @@ _SesoriAgentWorktreeRemoval _$SesoriAgentWorktreeRemovalFromJson(Map json) =>
         json['verdict'],
         unknownValue: SesoriAgentWorktreeVerdict.unknown,
       ),
-      worktrees: (json['worktrees'] as List<dynamic>)
-          .map(
-            (e) => SesoriAgentWorktree.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-          )
-          .toList(),
     );
 
 Map<String, dynamic> _$SesoriAgentWorktreeRemovalToJson(
   _SesoriAgentWorktreeRemoval instance,
 ) => <String, dynamic>{
   'verdict': _$SesoriAgentWorktreeVerdictEnumMap[instance.verdict]!,
-  'worktrees': instance.worktrees.map((e) => e.toJson()).toList(),
 };

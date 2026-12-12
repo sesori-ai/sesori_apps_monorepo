@@ -78,12 +78,12 @@ sealed class RemoveAgentWorktreeRequest with _$RemoveAgentWorktreeRequest {
 
 /// What a removal did, as a [SesoriAgentWorktreeVerdict]: [SesoriAgentWorktreeVerdict.removable]
 /// means removed, [SesoriAgentWorktreeVerdict.folderGone] forgotten, and any
-/// other kept for that reason. [worktrees] are the agent's worktrees after it.
+/// other kept for that reason. It carries no list: listing asks GitHub about
+/// every other worktree, which must not hold up the answer.
 @Freezed(fromJson: true, toJson: true)
 sealed class SesoriAgentWorktreeRemoval with _$SesoriAgentWorktreeRemoval {
   const factory({
     @JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) required SesoriAgentWorktreeVerdict verdict,
-    required List<SesoriAgentWorktree> worktrees,
   }) = _SesoriAgentWorktreeRemoval;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentWorktreeRemovalFromJson(json);

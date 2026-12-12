@@ -169,14 +169,22 @@ class AgentWorktreeService({
   Future<SesoriAgentWorktreeList?> listForUser({required String agentId}) async {
     final agent = await _agents.agentIncludingRetired(agentId: agentId);
     if (agent == null) return null;
-    return SesoriAgentWorktreeList(worktrees: await _sharedListingsOf(agent: agent));
+    return SesoriAgentWorktreeList(
+      worktrees: [
+        for (final AgentWorktreeListing(:worktree, :verdict) in await _listingsOf(
+          members: [agent],
+          askingSessionId: null,
+        ))
+          worktree.toShared(verdict: verdict),
+      ],
+    );
   }
 
   /// Removes [agentId]'s worktree [worktreeId] for the user now, under the
   /// full rule of the cleanup pass, its "agent is still working" check
-  /// included, and never forced. Returns what happened with the agent's
-  /// worktrees after it, or null when [agentId] made no tracked worktree of
-  /// that id.
+  /// included, and never forced. Returns what happened, or null when
+  /// [agentId] made no tracked worktree of that id. It lists nothing else, so
+  /// GitHub lookups for other worktrees never delay the answer.
   Future<SesoriAgentWorktreeRemoval?> removeForUser({required String agentId, required String worktreeId}) async {
     final agent = await _agents.agentIncludingRetired(agentId: agentId);
     if (agent == null) return null;
@@ -185,16 +193,8 @@ class AgentWorktreeService({
         .firstOrNull;
     if (worktree == null) return null;
     final verdict = await cleanUp(worktree: worktree, agent: agent, checkLiveness: true);
-    return SesoriAgentWorktreeRemoval(
-      verdict: verdict.toShared(),
-      worktrees: await _sharedListingsOf(agent: agent),
-    );
+    return SesoriAgentWorktreeRemoval(verdict: verdict.toShared());
   }
-
-  Future<List<SesoriAgentWorktree>> _sharedListingsOf({required SesoriAgent agent}) async => [
-    for (final AgentWorktreeListing(:worktree, :verdict) in await _listingsOf(members: [agent], askingSessionId: null))
-      worktree.toShared(verdict: verdict),
-  ];
 
   Future<List<AgentWorktreeListing>> _listingsOf({
     required List<SesoriAgent> members,

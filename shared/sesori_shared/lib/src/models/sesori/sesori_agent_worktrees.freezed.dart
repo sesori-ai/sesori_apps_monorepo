@@ -454,7 +454,7 @@ as String,
 /// @nodoc
 mixin _$SesoriAgentWorktreeRemoval {
 
-@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) SesoriAgentWorktreeVerdict get verdict; List<SesoriAgentWorktree> get worktrees;
+@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) SesoriAgentWorktreeVerdict get verdict;
 /// Create a copy of SesoriAgentWorktreeRemoval
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -468,20 +468,20 @@ $SesoriAgentWorktreeRemovalCopyWith<SesoriAgentWorktreeRemoval> get copyWith => 
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentWorktreeRemoval;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentWorktreeRemoval&&(identical(other.verdict, _this.verdict) || other.verdict == _this.verdict)&&const DeepCollectionEquality().equals(other.worktrees, _this.worktrees));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentWorktreeRemoval&&(identical(other.verdict, _this.verdict) || other.verdict == _this.verdict));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriAgentWorktreeRemoval;
-  return Object.hash(runtimeType,_this.verdict,const DeepCollectionEquality().hash(_this.worktrees));
+  return Object.hash(runtimeType,_this.verdict);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentWorktreeRemoval;
-  return 'SesoriAgentWorktreeRemoval(verdict: ${_this.verdict}, worktrees: ${_this.worktrees})';
+  return 'SesoriAgentWorktreeRemoval(verdict: ${_this.verdict})';
 }
 
 
@@ -492,7 +492,7 @@ abstract mixin class $SesoriAgentWorktreeRemovalCopyWith<$Res>  {
   factory $SesoriAgentWorktreeRemovalCopyWith(SesoriAgentWorktreeRemoval value, $Res Function(SesoriAgentWorktreeRemoval) _then) = _$SesoriAgentWorktreeRemovalCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) SesoriAgentWorktreeVerdict verdict, List<SesoriAgentWorktree> worktrees
+@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) SesoriAgentWorktreeVerdict verdict
 });
 
 
@@ -509,11 +509,10 @@ class _$SesoriAgentWorktreeRemovalCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentWorktreeRemoval
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? verdict = null,Object? worktrees = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? verdict = null,}) {
   return _then(SesoriAgentWorktreeRemoval(
 verdict: null == verdict ? _self.verdict : verdict // ignore: cast_nullable_to_non_nullable
-as SesoriAgentWorktreeVerdict,worktrees: null == worktrees ? _self.worktrees : worktrees // ignore: cast_nullable_to_non_nullable
-as List<SesoriAgentWorktree>,
+as SesoriAgentWorktreeVerdict,
   ));
 }
 
@@ -525,17 +524,10 @@ as List<SesoriAgentWorktree>,
 @JsonSerializable()
 
 class _SesoriAgentWorktreeRemoval implements SesoriAgentWorktreeRemoval {
-  const _SesoriAgentWorktreeRemoval({@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) required this.verdict, required  List<SesoriAgentWorktree> worktrees}): _worktrees = worktrees;
+  const _SesoriAgentWorktreeRemoval({@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) required this.verdict});
   factory _SesoriAgentWorktreeRemoval.fromJson(Map<String, dynamic> json) => _$SesoriAgentWorktreeRemovalFromJson(json);
 
 @override@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) final  SesoriAgentWorktreeVerdict verdict;
- final  List<SesoriAgentWorktree> _worktrees;
-@override List<SesoriAgentWorktree> get worktrees {
-  if (_worktrees is EqualUnmodifiableListView) return _worktrees;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_worktrees);
-}
-
 
 /// Create a copy of SesoriAgentWorktreeRemoval
 /// with the given fields replaced by the non-null parameter values.
@@ -550,18 +542,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentWorktreeRemoval&&(identical(other.verdict, verdict) || other.verdict == verdict)&&const DeepCollectionEquality().equals(other.worktrees, _worktrees));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentWorktreeRemoval&&(identical(other.verdict, verdict) || other.verdict == verdict));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,verdict,const DeepCollectionEquality().hash(_worktrees));
+    return Object.hash(runtimeType,verdict);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentWorktreeRemoval(verdict: $verdict, worktrees: $worktrees)';
+    return 'SesoriAgentWorktreeRemoval(verdict: $verdict)';
 }
 
 
@@ -572,7 +564,7 @@ abstract mixin class _$SesoriAgentWorktreeRemovalCopyWith<$Res> implements $Seso
   factory _$SesoriAgentWorktreeRemovalCopyWith(_SesoriAgentWorktreeRemoval value, $Res Function(_SesoriAgentWorktreeRemoval) _then) = __$SesoriAgentWorktreeRemovalCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) SesoriAgentWorktreeVerdict verdict, List<SesoriAgentWorktree> worktrees
+@JsonKey(unknownEnumValue: SesoriAgentWorktreeVerdict.unknown) SesoriAgentWorktreeVerdict verdict
 });
 
 
@@ -589,11 +581,10 @@ class __$SesoriAgentWorktreeRemovalCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentWorktreeRemoval
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? verdict = null,Object? worktrees = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? verdict = null,}) {
   return _then(_SesoriAgentWorktreeRemoval(
 verdict: null == verdict ? _self.verdict : verdict // ignore: cast_nullable_to_non_nullable
-as SesoriAgentWorktreeVerdict,worktrees: null == worktrees ? _self._worktrees : worktrees // ignore: cast_nullable_to_non_nullable
-as List<SesoriAgentWorktree>,
+as SesoriAgentWorktreeVerdict,
   ));
 }
 
