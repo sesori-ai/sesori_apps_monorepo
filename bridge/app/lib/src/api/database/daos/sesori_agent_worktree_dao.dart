@@ -17,6 +17,17 @@ class SesoriAgentWorktreeDao({required AppDatabase database})
     await into(sesoriAgentWorktreesTable).insert(row, mode: InsertMode.insertOrReplace);
   }
 
+  /// Every tracked worktree, oldest first.
+  Future<List<SesoriAgentWorktreeDto>> listAll() {
+    return (select(
+      sesoriAgentWorktreesTable,
+    )..orderBy([(row) => OrderingTerm.asc(row.createdAt), (row) => OrderingTerm.asc(row.id)])).get();
+  }
+
+  Future<void> deleteById({required String id}) async {
+    await (delete(sesoriAgentWorktreesTable)..where((row) => row.id.equals(id))).go();
+  }
+
   /// The worktrees of [agentIds], oldest first.
   Future<List<SesoriAgentWorktreeDto>> listOfAgents({required List<String> agentIds}) {
     return (select(sesoriAgentWorktreesTable)

@@ -274,6 +274,14 @@ class WorktreeRepository({
     return removed;
   }
 
+  /// Removes the agent worktree at [worktreePath] without force, so git
+  /// refuses a dirty one. A worktree whose folder is gone loses only its own
+  /// registration: unlike [removeWorktree], this never runs a repo-wide
+  /// `git worktree prune`, which would also drop unrelated worktrees, such as
+  /// one on an unmounted drive.
+  Future<bool> removeAgentWorktree({required String projectPath, required String worktreePath}) =>
+      _gitApi.removeWorktree(projectPath: projectPath, worktreePath: worktreePath, force: false);
+
   /// Where the worktree named [slug] for [projectPath] lives:
   /// `<worktrees root>/<project folder>-<path hash>/<slug>`. The folder name
   /// keeps paths readable; the hash keeps same-named projects apart.

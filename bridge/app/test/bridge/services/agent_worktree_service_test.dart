@@ -20,6 +20,7 @@ import "package:sesori_bridge/src/repositories/session_interruption_repository.d
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/agent_worktree_cleanup_calculator.dart";
+import "package:sesori_bridge/src/services/agent_worktree_cleanup_service.dart";
 import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandResult;
@@ -42,6 +43,7 @@ void main() {
   late WorkListRepository work;
   late Map<String, CommandResult> ghResults;
   late Map<String, String> sessionProjects;
+  late AgentWorktreeRepository agentWorktrees;
   late AgentWorktreeService service;
   late SesoriAgent orchestrator;
   late SesoriAgent builder;
@@ -113,6 +115,10 @@ void main() {
     );
     builder = await member(profileId: profile.id, role: SesoriAgentRole.agent, name: "builder", projectId: repo);
 
+    agentWorktrees = AgentWorktreeRepository(
+      dao: SesoriAgentWorktreeDao(database: db),
+      gh: GhCliApi(commandExecutor: FakeCommandExecutor(results: ghResults)),
+    );
     service = AgentWorktreeService(
       agents: agents,
       sessions: _Sessions(projects: sessionProjects),
@@ -135,10 +141,7 @@ void main() {
         ),
         plugin: const _Plugin(),
       ),
-      agentWorktrees: AgentWorktreeRepository(
-        dao: SesoriAgentWorktreeDao(database: db),
-        gh: GhCliApi(commandExecutor: FakeCommandExecutor(results: ghResults)),
-      ),
+      agentWorktrees: agentWorktrees,
       calculator: const AgentWorktreeCleanupCalculator(),
       clock: clock,
     );
@@ -359,6 +362,168 @@ void main() {
         (await service.listWorktrees(caller: callerOf(orchestrator), agentId: builder.id)).single.verdict,
         isA<AgentWorktreeFolderGone>(),
       );
+    });
+  });
+
+  group("removal", () {
+    Matcher kept(AgentWorktreeKeepReason reason) =>
+        isA<AgentWorktreeKept>().having((verdict) => verdict.reason, "reason", reason);
+
+    Future<AgentWorktree> merged({required String branch}) async {
+      final worktree = await service.createWorktree(
+        caller: callerOf(builder),
+        folder: null,
+        branch: branch,
+        base: null,
+      );
+      answerPullRequest(
+        branch: branch,
+        state: "MERGED",
+        head: await git(["rev-parse", "HEAD"], directory: worktree.path),
+      );
+      return worktree;
+    }
+
+    Future<String> registrations() => git(["worktree", "list", "--porcelain"], directory: repo);
+
+    Future<List<String>> tracked() async => [
+      for (final listing in await service.listWorktrees(caller: callerOf(orchestrator), agentId: null))
+        listing.worktree.path,
+    ];
+
+    Future<void> addOpenWork() => work.put(
+      sessionId: builder.sessionId,
+      item: WorkItem(
+        id: "item-1",
+        name: "Ship",
+        summary: null,
+        details: null,
+        subtasks: const [],
+        dutyId: null,
+        lastReadAt: null,
+        outputAddedAt: null,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+        state: const WorkItemState.open(),
+      ),
+    );
+
+    test("removes a merged, clean worktree of an idle agent and keeps its branch", () async {
+      final worktree = await merged(branch: "done");
+
+      expect(
+        await service.cleanUp(worktree: worktree, agent: builder, checkLiveness: true),
+        isA<AgentWorktreeRemovable>(),
+      );
+
+      expect(Directory(worktree.path).existsSync(), isFalse);
+      expect(await registrations(), isNot(contains(worktree.path)));
+      expect(await tracked(), isEmpty);
+      expect(await git(["branch", "--list", "done"], directory: repo), contains("done"));
+    });
+
+    test("each rule keeps the worktree, its folder and its row", () async {
+      final worktree = await merged(branch: "kept");
+      Future<void> expectKept(AgentWorktreeKeepReason reason) async {
+        expect(await service.cleanUp(worktree: worktree, agent: builder, checkLiveness: true), kept(reason));
+        expect(Directory(worktree.path).existsSync(), isTrue);
+        expect(await tracked(), [worktree.path]);
+      }
+
+      answerPullRequest(branch: "kept", state: "OPEN", head: "x");
+      await expectKept(AgentWorktreeKeepReason.pullRequestOpen);
+      ghResults.clear();
+      await expectKept(AgentWorktreeKeepReason.pullRequestUnchecked);
+      answerPullRequest(branch: "kept", state: "MERGED", head: "older");
+      await expectKept(AgentWorktreeKeepReason.commitsAfterMerge);
+
+      answerPullRequest(
+        branch: "kept",
+        state: "MERGED",
+        head: await git(["rev-parse", "HEAD"], directory: worktree.path),
+      );
+      File(p.join(worktree.path, "notes.txt")).writeAsStringSync("draft\n");
+      await expectKept(AgentWorktreeKeepReason.uncommittedChanges);
+      File(p.join(worktree.path, "notes.txt")).deleteSync();
+      await addOpenWork();
+      await expectKept(AgentWorktreeKeepReason.agentHasOpenWork);
+    });
+
+    test("a failed git removal keeps the row", () async {
+      final worktree = await merged(branch: "locked");
+      await git(["worktree", "lock", worktree.path], directory: repo);
+
+      expect(
+        await service.cleanUp(worktree: worktree, agent: builder, checkLiveness: true),
+        kept(AgentWorktreeKeepReason.removalFailed),
+      );
+      expect(Directory(worktree.path).existsSync(), isTrue);
+      expect(await tracked(), [worktree.path]);
+    });
+
+    test("a gone folder drops only its own registration, never another missing worktree's", () async {
+      final worktree = await merged(branch: "gone");
+      final unmanaged = p.join(temp.resolveSymbolicLinksSync(), "unmanaged");
+      await git(["worktree", "add", "-b", "manual", unmanaged], directory: repo);
+      Directory(worktree.path).deleteSync(recursive: true);
+      Directory(unmanaged).deleteSync(recursive: true);
+
+      expect(
+        await service.cleanUp(worktree: worktree, agent: builder, checkLiveness: true),
+        isA<AgentWorktreeFolderGone>(),
+      );
+
+      expect(await tracked(), isEmpty);
+      final listed = await registrations();
+      expect(listed, isNot(contains(worktree.path)));
+      expect(listed, contains(unmanaged));
+    });
+
+    test("remove_worktree drops the caller's own worktree while it still works, and only its own", () async {
+      final worktree = await merged(branch: "early");
+      await addOpenWork();
+
+      expect(
+        await refusalOf(() => service.removeWorktree(caller: callerOf(orchestrator), path: worktree.path)),
+        AgentWorktreeRefusal.unknownWorktree,
+      );
+      expect(
+        await service.removeWorktree(caller: callerOf(builder), path: worktree.path),
+        isA<AgentWorktreeRemovable>(),
+      );
+      expect(Directory(worktree.path).existsSync(), isFalse);
+
+      final open = await service.createWorktree(caller: callerOf(builder), folder: null, branch: "open", base: null);
+      answerPullRequest(branch: "open", state: "OPEN", head: "x");
+      expect(
+        await service.removeWorktree(caller: callerOf(builder), path: open.path),
+        kept(AgentWorktreeKeepReason.pullRequestOpen),
+      );
+    });
+
+    test("the cleanup pass runs at once, then at most once an hour", () async {
+      var now = DateTime.utc(2026, 12, 12, 9);
+      final cleanup = AgentWorktreeCleanupService(
+        agentWorktrees: agentWorktrees,
+        agents: agents,
+        worktrees: service,
+        clock: Clock(() => now),
+      );
+      final first = await merged(branch: "first");
+
+      await cleanup.runDue();
+      expect(Directory(first.path).existsSync(), isFalse);
+
+      final second = await merged(branch: "second");
+      now = now.add(const Duration(minutes: 59));
+      await cleanup.runDue();
+      expect(Directory(second.path).existsSync(), isTrue);
+
+      now = now.add(const Duration(minutes: 1));
+      await cleanup.runDue();
+      expect(Directory(second.path).existsSync(), isFalse);
+      expect(await tracked(), isEmpty);
+      await cleanup.dispose();
     });
   });
 }

@@ -476,6 +476,15 @@ _ListWorktreesArguments _$ListWorktreesArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'agentId': 'agent_id'});
 
+_RemoveWorktreeArguments _$RemoveWorktreeArgumentsFromJson(Map json) =>
+    $checkedCreate('_RemoveWorktreeArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['path']);
+      final val = _RemoveWorktreeArguments(
+        path: $checkedConvert('path', (v) => v as String),
+      );
+      return val;
+    });
+
 _MergeAgentArguments _$MergeAgentArgumentsFromJson(Map json) => $checkedCreate(
   '_MergeAgentArguments',
   json,

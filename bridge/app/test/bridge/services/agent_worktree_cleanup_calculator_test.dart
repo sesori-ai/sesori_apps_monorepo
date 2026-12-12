@@ -42,6 +42,7 @@ AgentWorktreeVerdict? _local({
   bool runningTurn = false,
   List<WorkItem> items = const [],
   WorktreeSafetyResult? safety,
+  bool checkLiveness = true,
 }) => _calculator.localVerdict(
   underRoot: underRoot,
   folderExists: folderExists,
@@ -49,6 +50,7 @@ AgentWorktreeVerdict? _local({
   runningTurn: runningTurn,
   items: items,
   safety: safety ?? WorktreeSafe(),
+  checkLiveness: checkLiveness,
 );
 
 Matcher _kept(AgentWorktreeKeepReason reason) =>
@@ -107,6 +109,23 @@ void main() {
           items: [_item(state: const WorkItemState.open())],
         ),
         isNull,
+      );
+    });
+
+    test("skips the liveness checks when asked, as for the agent's own removal", () {
+      final pause = SesoriAgentPause(pausedAt: _at, reason: "waits", pausedBy: SesoriAgentPauser.self);
+      expect(
+        _local(
+          agent: _agent(pause: pause),
+          runningTurn: true,
+          items: [_item(state: const WorkItemState.open())],
+          checkLiveness: false,
+        ),
+        isNull,
+      );
+      expect(
+        _local(safety: WorktreeUnsafe(issues: [UnstagedChanges()]), checkLiveness: false),
+        _kept(AgentWorktreeKeepReason.uncommittedChanges),
       );
     });
 

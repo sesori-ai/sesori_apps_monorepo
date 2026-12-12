@@ -271,6 +271,22 @@ enum AgentTool({
       "additionalProperties": false,
     },
   ),
+  removeWorktree(
+    wireName: "remove_worktree",
+    readOnly: false,
+    description:
+        "Remove a worktree you made with create_worktree now, instead of waiting for Sesori's hourly cleanup. It "
+        "is removed only when it is clean and its branch's pull request merged at its HEAD; otherwise it is kept and "
+        "the reply says why. Its branch stays. Sesori and its agents only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "description": "The worktree's path, as create_worktree or list_worktrees gave it."},
+      },
+      "required": ["path"],
+      "additionalProperties": false,
+    },
+  ),
   pauseSelf(
     wireName: "pause_self",
     readOnly: false,

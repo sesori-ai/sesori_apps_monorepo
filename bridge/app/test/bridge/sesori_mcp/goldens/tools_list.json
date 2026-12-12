@@ -1363,6 +1363,26 @@
       }
     },
     {
+      "name": "remove_worktree",
+      "description": "Remove a worktree you made with create_worktree now, instead of waiting for Sesori's hourly cleanup. It is removed only when it is clean and its branch's pull request merged at its HEAD; otherwise it is kept and the reply says why. Its branch stays. Sesori and its agents only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The worktree's path, as create_worktree or list_worktrees gave it."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "pause_self",
       "description": "Pause yourself until Sesori resumes you, for example when you are blocked or your work is done for now. Agents only.",
       "inputSchema": {

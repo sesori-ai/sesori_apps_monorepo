@@ -1243,6 +1243,54 @@ String toString() {
 
 
 /// @nodoc
+mixin _$RemoveWorktreeArguments {
+
+ String get path;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as RemoveWorktreeArguments;
+  return 'RemoveWorktreeArguments(path: ${_this.path})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _RemoveWorktreeArguments implements RemoveWorktreeArguments {
+  const _RemoveWorktreeArguments({required this.path});
+  factory _RemoveWorktreeArguments.fromJson(Map<String, dynamic> json) => _$RemoveWorktreeArgumentsFromJson(json);
+
+@override final  String path;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'RemoveWorktreeArguments(path: $path)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$MergeAgentArguments {
 
 @JsonKey(name: "agent_id") String get agentId;@JsonKey(name: "into_agent_id") String get intoAgentId;

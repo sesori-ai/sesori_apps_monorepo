@@ -13,7 +13,8 @@ import "../repositories/models/worktree_types.dart";
 class const AgentWorktreeCleanupCalculator() {
   /// The verdict the worktree's local state settles, or null when only its
   /// branch's pull request can. [items] is its agent's work list; [safety]
-  /// is what the worktree's folder holds.
+  /// is what the worktree's folder holds. Without [checkLiveness], whether
+  /// its agent is still working counts for nothing.
   AgentWorktreeVerdict? localVerdict({
     required bool underRoot,
     required bool folderExists,
@@ -21,11 +22,12 @@ class const AgentWorktreeCleanupCalculator() {
     required bool runningTurn,
     required List<WorkItem> items,
     required WorktreeSafetyResult safety,
+    required bool checkLiveness,
   }) {
     if (!underRoot) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.outsideRoot);
     if (!folderExists) return const AgentWorktreeFolderGone();
     // A retired agent is done for good, whatever it left behind.
-    if (agent.retiredAt == null) {
+    if (checkLiveness && agent.retiredAt == null) {
       if (agent.pause != null) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.agentPaused);
       if (runningTurn) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.agentRunning);
       // A series keeps open or blocked items until its last step.
