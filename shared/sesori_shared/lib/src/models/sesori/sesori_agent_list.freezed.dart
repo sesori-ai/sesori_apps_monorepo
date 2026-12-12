@@ -19,7 +19,9 @@ mixin _$SesoriAgentList {
 /// Oldest first.
  List<SesoriAgentSummary> get agents;/// Whether the bridge has `POST /agents/:id/model`, which sets the model
 /// and effort an agent runs on.
- bool get supportsSetModel;
+ bool get supportsSetModel;/// The harnesses an agent can move to with `POST /agents/:id/harness`,
+/// the ones `GET /sesori` lists.
+ List<SesoriEligibleHarness> get harnesses;
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,20 +35,20 @@ $SesoriAgentListCopyWith<SesoriAgentList> get copyWith => _$SesoriAgentListCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentList;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&(identical(other.supportsSetModel, _this.supportsSetModel) || other.supportsSetModel == _this.supportsSetModel));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&(identical(other.supportsSetModel, _this.supportsSetModel) || other.supportsSetModel == _this.supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _this.harnesses));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriAgentList;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),_this.supportsSetModel);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),_this.supportsSetModel,const DeepCollectionEquality().hash(_this.harnesses));
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentList;
-  return 'SesoriAgentList(agents: ${_this.agents}, supportsSetModel: ${_this.supportsSetModel})';
+  return 'SesoriAgentList(agents: ${_this.agents}, supportsSetModel: ${_this.supportsSetModel}, harnesses: ${_this.harnesses})';
 }
 
 
@@ -57,7 +59,7 @@ abstract mixin class $SesoriAgentListCopyWith<$Res>  {
   factory $SesoriAgentListCopyWith(SesoriAgentList value, $Res Function(SesoriAgentList) _then) = _$SesoriAgentListCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriAgentSummary> agents, bool supportsSetModel
+ List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses
 });
 
 
@@ -74,11 +76,12 @@ class _$SesoriAgentListCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? supportsSetModel = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,}) {
   return _then(SesoriAgentList(
 agents: null == agents ? _self.agents : agents // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,supportsSetModel: null == supportsSetModel ? _self.supportsSetModel : supportsSetModel // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,harnesses: null == harnesses ? _self.harnesses : harnesses // ignore: cast_nullable_to_non_nullable
+as List<SesoriEligibleHarness>,
   ));
 }
 
@@ -90,7 +93,7 @@ as bool,
 @JsonSerializable()
 
 class _SesoriAgentList implements SesoriAgentList {
-  const _SesoriAgentList({required  List<SesoriAgentSummary> agents, this.supportsSetModel = false}): _agents = agents;
+  const _SesoriAgentList({required  List<SesoriAgentSummary> agents, this.supportsSetModel = false,  List<SesoriEligibleHarness> harnesses = const <SesoriEligibleHarness>[]}): _agents = agents,_harnesses = harnesses;
   factory _SesoriAgentList.fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
 
 /// Oldest first.
@@ -105,6 +108,17 @@ class _SesoriAgentList implements SesoriAgentList {
 /// Whether the bridge has `POST /agents/:id/model`, which sets the model
 /// and effort an agent runs on.
 @override@JsonKey() final  bool supportsSetModel;
+/// The harnesses an agent can move to with `POST /agents/:id/harness`,
+/// the ones `GET /sesori` lists.
+ final  List<SesoriEligibleHarness> _harnesses;
+/// The harnesses an agent can move to with `POST /agents/:id/harness`,
+/// the ones `GET /sesori` lists.
+@override@JsonKey() List<SesoriEligibleHarness> get harnesses {
+  if (_harnesses is EqualUnmodifiableListView) return _harnesses;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_harnesses);
+}
+
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
@@ -119,18 +133,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents)&&(identical(other.supportsSetModel, supportsSetModel) || other.supportsSetModel == supportsSetModel));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents)&&(identical(other.supportsSetModel, supportsSetModel) || other.supportsSetModel == supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),supportsSetModel);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),supportsSetModel,const DeepCollectionEquality().hash(_harnesses));
 }
 
 @override
 String toString() {
-    return 'SesoriAgentList(agents: $agents, supportsSetModel: $supportsSetModel)';
+    return 'SesoriAgentList(agents: $agents, supportsSetModel: $supportsSetModel, harnesses: $harnesses)';
 }
 
 
@@ -141,7 +155,7 @@ abstract mixin class _$SesoriAgentListCopyWith<$Res> implements $SesoriAgentList
   factory _$SesoriAgentListCopyWith(_SesoriAgentList value, $Res Function(_SesoriAgentList) _then) = __$SesoriAgentListCopyWithImpl;
 @override @useResult
 $Res call({
- List<SesoriAgentSummary> agents, bool supportsSetModel
+ List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses
 });
 
 
@@ -158,11 +172,12 @@ class __$SesoriAgentListCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? supportsSetModel = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,}) {
   return _then(_SesoriAgentList(
 agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,supportsSetModel: null == supportsSetModel ? _self.supportsSetModel : supportsSetModel // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
+as List<SesoriEligibleHarness>,
   ));
 }
 
@@ -667,6 +682,174 @@ as AgentModel,
 $AgentModelCopyWith<$Res> get model {
   
   return $AgentModelCopyWith<$Res>(_self.model, (value) {
+    return _then(_self.copyWith(model: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$SetAgentHarnessRequest {
+
+ String get pluginId; AgentModel? get model;
+/// Create a copy of SetAgentHarnessRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SetAgentHarnessRequestCopyWith<SetAgentHarnessRequest> get copyWith => _$SetAgentHarnessRequestCopyWithImpl<SetAgentHarnessRequest>(this as SetAgentHarnessRequest, _$identity);
+
+  /// Serializes this SetAgentHarnessRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SetAgentHarnessRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetAgentHarnessRequest&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.model, _this.model) || other.model == _this.model));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SetAgentHarnessRequest;
+  return Object.hash(runtimeType,_this.pluginId,_this.model);
+}
+
+@override
+String toString() {
+  final _this = this as SetAgentHarnessRequest;
+  return 'SetAgentHarnessRequest(pluginId: ${_this.pluginId}, model: ${_this.model})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SetAgentHarnessRequestCopyWith<$Res>  {
+  factory $SetAgentHarnessRequestCopyWith(SetAgentHarnessRequest value, $Res Function(SetAgentHarnessRequest) _then) = _$SetAgentHarnessRequestCopyWithImpl;
+@useResult
+$Res call({
+ String pluginId, AgentModel? model
+});
+
+
+$AgentModelCopyWith<$Res>? get model;
+
+}
+/// @nodoc
+class _$SetAgentHarnessRequestCopyWithImpl<$Res>
+    implements $SetAgentHarnessRequestCopyWith<$Res> {
+  _$SetAgentHarnessRequestCopyWithImpl(this._self, this._then);
+
+  final SetAgentHarnessRequest _self;
+  final $Res Function(SetAgentHarnessRequest) _then;
+
+/// Create a copy of SetAgentHarnessRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? pluginId = null,Object? model = freezed,}) {
+  return _then(SetAgentHarnessRequest(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as AgentModel?,
+  ));
+}
+/// Create a copy of SetAgentHarnessRequest
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AgentModelCopyWith<$Res>? get model {
+    if (_self.model == null) {
+    return null;
+  }
+
+  return $AgentModelCopyWith<$Res>(_self.model!, (value) {
+    return _then(_self.copyWith(model: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SetAgentHarnessRequest implements SetAgentHarnessRequest {
+  const _SetAgentHarnessRequest({required this.pluginId, required this.model});
+  factory _SetAgentHarnessRequest.fromJson(Map<String, dynamic> json) => _$SetAgentHarnessRequestFromJson(json);
+
+@override final  String pluginId;
+@override final  AgentModel? model;
+
+/// Create a copy of SetAgentHarnessRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SetAgentHarnessRequestCopyWith<_SetAgentHarnessRequest> get copyWith => __$SetAgentHarnessRequestCopyWithImpl<_SetAgentHarnessRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SetAgentHarnessRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetAgentHarnessRequest&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.model, model) || other.model == model));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pluginId,model);
+}
+
+@override
+String toString() {
+    return 'SetAgentHarnessRequest(pluginId: $pluginId, model: $model)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SetAgentHarnessRequestCopyWith<$Res> implements $SetAgentHarnessRequestCopyWith<$Res> {
+  factory _$SetAgentHarnessRequestCopyWith(_SetAgentHarnessRequest value, $Res Function(_SetAgentHarnessRequest) _then) = __$SetAgentHarnessRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String pluginId, AgentModel? model
+});
+
+
+@override $AgentModelCopyWith<$Res>? get model;
+
+}
+/// @nodoc
+class __$SetAgentHarnessRequestCopyWithImpl<$Res>
+    implements _$SetAgentHarnessRequestCopyWith<$Res> {
+  __$SetAgentHarnessRequestCopyWithImpl(this._self, this._then);
+
+  final _SetAgentHarnessRequest _self;
+  final $Res Function(_SetAgentHarnessRequest) _then;
+
+/// Create a copy of SetAgentHarnessRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? model = freezed,}) {
+  return _then(_SetAgentHarnessRequest(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as AgentModel?,
+  ));
+}
+
+/// Create a copy of SetAgentHarnessRequest
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AgentModelCopyWith<$Res>? get model {
+    if (_self.model == null) {
+    return null;
+  }
+
+  return $AgentModelCopyWith<$Res>(_self.model!, (value) {
     return _then(_self.copyWith(model: value));
   });
 }

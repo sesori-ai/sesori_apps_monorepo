@@ -43,6 +43,9 @@ class BridgeSesoriToolHostImpl({
       .map((toggle) => toggle.now);
 
   @override
+  Stream<({String from, String to})> get sessionMoves => _agents.sessionMoves;
+
+  @override
   Future<SesoriToolNoticeOutcome> deliverNotice({
     required String sessionId,
     required String summary,

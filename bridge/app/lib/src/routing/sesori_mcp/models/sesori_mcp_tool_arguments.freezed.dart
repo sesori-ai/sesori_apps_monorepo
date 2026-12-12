@@ -997,7 +997,7 @@ String toString() {
 /// @nodoc
 mixin _$SetAgentModelArguments {
 
-@JsonKey(name: "agent_id") String get agentId; String get model; String? get effort;
+@JsonKey(name: "agent_id") String get agentId; String? get model; String? get effort; String? get harness;
 
 
 
@@ -1006,7 +1006,7 @@ mixin _$SetAgentModelArguments {
 @override
 String toString() {
   final _this = this as SetAgentModelArguments;
-  return 'SetAgentModelArguments(agentId: ${_this.agentId}, model: ${_this.model}, effort: ${_this.effort})';
+  return 'SetAgentModelArguments(agentId: ${_this.agentId}, model: ${_this.model}, effort: ${_this.effort}, harness: ${_this.harness})';
 }
 
 
@@ -1020,12 +1020,13 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _SetAgentModelArguments implements SetAgentModelArguments {
-  const _SetAgentModelArguments({@JsonKey(name: "agent_id") required this.agentId, required this.model, required this.effort});
+  const _SetAgentModelArguments({@JsonKey(name: "agent_id") required this.agentId, required this.model, required this.effort, required this.harness});
   factory _SetAgentModelArguments.fromJson(Map<String, dynamic> json) => _$SetAgentModelArgumentsFromJson(json);
 
 @override@JsonKey(name: "agent_id") final  String agentId;
-@override final  String model;
+@override final  String? model;
 @override final  String? effort;
+@override final  String? harness;
 
 
 
@@ -1034,7 +1035,7 @@ class _SetAgentModelArguments implements SetAgentModelArguments {
 
 @override
 String toString() {
-    return 'SetAgentModelArguments(agentId: $agentId, model: $model, effort: $effort)';
+    return 'SetAgentModelArguments(agentId: $agentId, model: $model, effort: $effort, harness: $harness)';
 }
 
 

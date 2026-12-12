@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "agent_info.dart";
+import "sesori_state.dart";
 
 part "sesori_agent_list.freezed.dart";
 part "sesori_agent_list.g.dart";
@@ -18,6 +19,12 @@ sealed class SesoriAgentList with _$SesoriAgentList {
     // COMPATIBILITY 2026-12-12 (v2.0.0): Older bridges omit this capability because they have no model route.
     // Remove @Default and require the field once all supported production bridges send it.
     @Default(false) bool supportsSetModel,
+
+    /// The harnesses an agent can move to with `POST /agents/:id/harness`,
+    /// the ones `GET /sesori` lists.
+    // COMPATIBILITY 2026-12-12 (v2.0.0): Older bridges omit it because they have no harness route; empty means the
+    // app offers no harness change. Remove @Default and require the field once all supported bridges send it.
+    @Default(<SesoriEligibleHarness>[]) List<SesoriEligibleHarness> harnesses,
   }) = _SesoriAgentList;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
@@ -91,4 +98,18 @@ sealed class SetAgentModelRequest with _$SetAgentModelRequest {
   const factory({required AgentModel model}) = _SetAgentModelRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$SetAgentModelRequestFromJson(json);
+}
+
+/// Request body for `POST /agents/:id/harness`: moves the agent to a new
+/// session on the harness [pluginId], on [model] with its effort as
+/// [AgentModel.variant], or on the harness's default model when [model] is
+/// null. Its running turn stops first. The bridge answers with the agent's
+/// `SesoriAgentSummary` on its new session, 404 for an unknown agent, and 400
+/// when the harness cannot run it, is the agent's own, or does not offer the
+/// model or the effort.
+@Freezed(fromJson: true, toJson: true)
+sealed class SetAgentHarnessRequest with _$SetAgentHarnessRequest {
+  const factory({required String pluginId, required AgentModel? model}) = _SetAgentHarnessRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$SetAgentHarnessRequestFromJson(json);
 }

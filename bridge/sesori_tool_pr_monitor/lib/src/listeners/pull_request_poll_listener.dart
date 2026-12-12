@@ -21,10 +21,12 @@ class PullRequestPollListener({
   Timer? _timer;
   Future<void>? _tick;
   StreamSubscription<bool>? _enabledChanges;
+  StreamSubscription<({String from, String to})>? _sessionMoves;
   bool _disposed = false;
 
   void start() {
     _enabledChanges = _host.enabledChanges.listen(_onEnabledChanged);
+    _sessionMoves = _host.sessionMoves.listen((move) => _service.moveSession(from: move.from, to: move.to));
     _tick = _run();
   }
 
@@ -65,6 +67,7 @@ class PullRequestPollListener({
   Future<void> dispose() async {
     _disposed = true;
     await _enabledChanges?.cancel();
+    await _sessionMoves?.cancel();
     _timer?.cancel();
     await _tick;
   }

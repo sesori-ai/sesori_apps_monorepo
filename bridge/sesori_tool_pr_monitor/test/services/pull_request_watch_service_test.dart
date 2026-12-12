@@ -524,6 +524,31 @@ void main() {
     expect(h.snapshots.fetches, hasLength(fetches + 1));
   });
 
+  test("a watch follows its session when the host moves it, and its reports go to the new session", () async {
+    await h.watch(sessionId: "s1");
+    final listener = PullRequestPollListener(service: h.service, host: h.host)..start();
+    addTearDown(listener.dispose);
+    await pumpEventQueue();
+    final changed = <Set<String>>[];
+    final subscription = h.service.watchesChanged.listen(changed.add);
+    addTearDown(subscription.cancel);
+    h.host.addSession(sessionId: "s3");
+    // The host moves the stored watch along with the session.
+    h.store.sessionRecords["s3"] = h.store.sessionRecords.remove("s1") ?? {};
+
+    h.host.sessionMovesController.add((from: "s1", to: "s3"));
+    await pumpEventQueue();
+    expect(changed, [
+      {"s1", "s3"},
+    ]);
+
+    h.snapshots.enqueue(_withComment);
+    await h.poll();
+    await h.poll(after: const Duration(minutes: 2));
+    expect(h.sentTo, ["s3"]);
+    expect(h.store.sessionRecords.containsKey("s1"), isFalse);
+  });
+
   test("while the group is off, a PR still polls for a session the host always serves", () async {
     await h.watch(sessionId: "s1");
     h

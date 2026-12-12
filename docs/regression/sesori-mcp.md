@@ -38,7 +38,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`). |
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
-| `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. |
+| `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. With another `harness`, moves the agent to a new session there first (the `model` is then optional: the harness's default). |
 | `pause_agent` | Orchestrator: pauses one of its profile's agents by `agent_id` with a `reason` and stops its running turn; a paused agent keeps its first pause. |
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`, unless the user paused it. |
 | `retire_agent` | Orchestrator: retires one of its profile's agents for good by `agent_id`; its duties come back to Sesori and the reply lists them and its open work. |
@@ -201,6 +201,17 @@ active Hermes profile has no MCP servers of its own, because a session given one
   failure, or 400). Without an effort they store the model's default effort by name, since Pi keeps its last effort
   when a turn names none. The route answers 404 for an unknown or retired agent, and the tool refuses an agent caller
   and another profile's agent. A model the harness reports itself does not replace it (#3263).
+- `set_agent_model` with another `harness`, and the app's `POST /agents/:id/harness` (body `SetAgentHarnessRequest`,
+  answering the moved `SesoriAgentSummary`; `GET /agents` lists the eligible `harnesses`, empty from an older bridge),
+  move an agent to a new session on that harness, in its old session's project, as YOLO. Its running turn stops
+  first. Its roster row, work list, wake-ups, pending pages and PR watches move to the new session in one
+  transaction (the PR monitor re-keys its in-memory watches on `SesoriToolHost.sessionMoves`); name, instructions,
+  skills, duties and worktrees are agent-keyed and stay. The old session becomes a plain session: no YOLO, no
+  auto-continuation, its harness process released. A given model is checked against the new harness before
+  anything changes and stored on the new session; without one the harness default runs. The agent then gets the
+  `harnessChanged` opening notice (read `get_brief`, go on with open work), kept until delivered like the others. The
+  same harness, an ineligible one, a missing model with no harness, or a model or effort the harness lacks are
+  refused (tool failure, or 400; 404 for an unknown agent).
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused, and one the user paused. `pause_agent` stores `sesori` as the
   pauser and stops the running turn with its sub-agents, and drops a "Continue." waiting on a quota reset; a pause never replaces another, a second pause retries the stop, and `pause_agent` says when the turn could not be stopped. Notices to a paused agent (pull request updates and the like) wait until it is resumed; `POST /agents/:id/pause` and `/resume` are the app's Pause

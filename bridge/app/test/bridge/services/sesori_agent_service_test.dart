@@ -35,6 +35,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
+import "package:sesori_bridge/src/routing/post_agent_harness_handler.dart";
 import "package:sesori_bridge/src/routing/post_agent_model_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/sesori_playbook.dart";
@@ -92,6 +93,7 @@ void main() {
   late AppDatabase db;
   late TestPluginRuntime runtime;
   late FakeBridgePlugin plugin;
+  late _OtherPlugin other;
   late SesoriAgentRepository agents;
   late LearningRepository learning;
   late _SessionCreation creation;
@@ -160,9 +162,10 @@ void main() {
     db = createTestDatabase();
     addTearDown(db.close);
     plugin = FakeBridgePlugin();
-    final lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
+    other = _OtherPlugin();
+    final lifecycle = await createPluginLifecycleService(plugins: [plugin, other]);
     runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
-    runtime.sesoriToolsPluginIds.add(plugin.id);
+    runtime.sesoriToolsPluginIds.addAll([plugin.id, other.id]);
     final sessions = singlePluginSessionRepository(
       plugin: plugin,
       sessionDao: db.sessionDao,
@@ -371,7 +374,10 @@ void main() {
   });
 
   test("create_agent starts a project-less agent in YOLO, with its role as its instructions", () async {
-    expect(await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"), "- fake (harness: fake)");
+    expect(
+      await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"),
+      "- fake (harness: fake)\n- other (harness: other)",
+    );
 
     final created = await succeeded(
       tool: "create_agent",
@@ -624,6 +630,115 @@ void main() {
         throwsA(isA<InvalidToolArguments>()),
       );
     });
+
+    test("with another harness, moves the agent to a new session there, its work and waits along", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final oldSessionId = agent.sessionId;
+      await work.addItem(
+        caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+        agentId: agent.id,
+        draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
+      );
+      await db.customStatement(
+        "INSERT INTO session_wake_ups (id, session_id, label, prompt, schedule_json, next_due_at, created_at) "
+        "VALUES ('wake-1', ?, 'Check CI', 'Check CI.', '{}', 1, 1)",
+        [oldSessionId],
+      );
+      await db.customStatement(
+        "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
+        "VALUES ('page-1', ?, ?, '{}', 'pending', 1)",
+        [oldSessionId, oldSessionId],
+      );
+      final moves = <({String from, String to})>[];
+      final subscription = agents.sessionMoves.listen(moves.add);
+      addTearDown(subscription.cancel);
+
+      expect(
+        await succeeded(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "harness": "other", "model": "provider/model/large", "effort": "high"},
+        ),
+        "Reviewer moved to other in a new conversation and runs on provider/model/large at high effort. "
+        "It was told to read its brief and go on with its open work.",
+      );
+
+      final moved = await agents.agentById(agentId: agent.id);
+      if (moved == null) fail("the agent left the roster");
+      final newSessionId = moved.sessionId;
+      expect(moved.pluginId, "other");
+      expect(newSessionId, isNot(oldSessionId));
+      expect(creation.created.last.pluginId, "other");
+      expect(agents.isPivotSession(sessionId: oldSessionId), isFalse);
+      expect(agents.isPivotSession(sessionId: newSessionId), isTrue);
+      expect(
+        (await sessionRepository.getCatalogSession(sessionId: newSessionId))?.promptDefaults?.model,
+        const AgentModel(providerID: "provider", modelID: "model/large", variant: "high"),
+      );
+      expect((await db.sessionDao.getSession(sessionId: newSessionId))?.approvalOverride, SessionApprovalMode.yolo);
+      // The old session stays as a plain one.
+      expect((await db.sessionDao.getSession(sessionId: oldSessionId))?.approvalOverride, isNull);
+      expect(plugin.releasedSessions, ["backend-$oldSessionId"]);
+      expect(continuations.disabledSessions, [oldSessionId]);
+      expect((await work.openItemsOf(member: moved)).single.name, "Ship the fix");
+      Future<String> column({required String table, required String name}) async =>
+          (await db.customSelect("SELECT $name FROM $table").getSingle()).read<String>(name);
+      expect(await column(table: "session_wake_ups", name: "session_id"), newSessionId);
+      expect(await column(table: "agent_pages", name: "session_id"), newSessionId);
+      expect(await column(table: "agent_pages", name: "root_session_id"), newSessionId);
+      expect(moves, [(from: oldSessionId, to: newSessionId)]);
+      final notice = notices.delivered.last;
+      expect(notice.sessionId, newSessionId);
+      expect(notice.notice.summary, "Sesori moved Reviewer to a new conversation");
+      expect(notice.notice.guidance, contains("Call get_brief now"));
+    });
+
+    test("POST /agents/:id/harness moves the agent, 404 for an unknown agent, 400 for its own harness", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final handler = PostAgentHarnessHandler(agents: service);
+      Future<RelayResponse> post({required String agentId, required String pluginId}) async {
+        final path = "/agents/$agentId/harness";
+        final request = makeRequest(
+          "POST",
+          path,
+          body: jsonEncode(SetAgentHarnessRequest(pluginId: pluginId, model: null).toJson()),
+        );
+        expect(handler.canHandle(request), isTrue);
+        try {
+          return await handler.handleInternal(
+            request: request,
+            targetParams: handler.extractTargetParams(target: Uri.parse(path)),
+          );
+        } on RelayResponse catch (error) {
+          return error;
+        }
+      }
+
+      expect((await post(agentId: agent.id, pluginId: "fake")).status, 400);
+      expect((await post(agentId: agent.id, pluginId: "missing")).status, 400);
+      expect((await post(agentId: "missing", pluginId: "other")).status, 404);
+      final response = await post(agentId: agent.id, pluginId: "other");
+      expect(response.status, 200);
+      final summary = SesoriAgentSummary.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+      expect(summary.pluginId, "other");
+      expect(summary.sessionId, isNot(agent.sessionId));
+      // Without a model, the harness runs its default.
+      expect(creation.created.last.model, isNull);
+    });
+
+    test("refuses a call with neither a model nor another harness", () async {
+      final agent = await createAgent(name: "Reviewer");
+      for (final arguments in [
+        {"agent_id": agent.id},
+        {"agent_id": agent.id, "harness": "fake"},
+      ]) {
+        expect(
+          await refused(tool: "set_agent_model", sessionId: "orchestrator-a", arguments: arguments),
+          "Give a model, a harness, or both.",
+        );
+      }
+      expect(creation.created, hasLength(1));
+    });
   });
 
   test("create_agent refuses a taken name, a harness that cannot run it, and a role over 4 KB", () async {
@@ -710,7 +825,7 @@ void main() {
 
       expect(
         await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"),
-        "- fake (harness: fake), cannot start now: $reason",
+        "- fake (harness: fake), cannot start now: $reason\n- other (harness: other)",
       );
       expect(
         await refused(
@@ -1469,10 +1584,14 @@ void main() {
           ),
         ],
         supportsSetModel: true,
+        harnesses: const [
+          SesoriEligibleHarness(pluginId: "fake", name: "fake", available: true, unavailableReason: null),
+          SesoriEligibleHarness(pluginId: "other", name: "other", available: true, unavailableReason: null),
+        ],
       ),
     );
     final other = await get("/agents?profile=$profileB");
-    expect(jsonDecode(other.body ?? ""), {"agents": <Object?>[], "supportsSetModel": true});
+    expect(SesoriAgentList.fromJson(jsonDecode(other.body ?? "") as Map<String, dynamic>).agents, isEmpty);
     expect((await get("/agents")).status, 400);
   });
 
@@ -2321,6 +2440,12 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A second harness an agent can move to.
+class _OtherPlugin() extends FakeBridgePlugin {
+  @override
+  String get id => "other";
 }
 
 class _Projects() implements ProjectMutationService {

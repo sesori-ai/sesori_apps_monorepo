@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:math";
 
 import "package:clock/clock.dart";
@@ -30,6 +31,11 @@ class SesoriAgentRepository._({
   static final Random _secureRandom = Random.secure();
 
   final Map<String, SesoriAgentRole> _rolesBySession = rolesBySession;
+
+  final StreamController<({String from, String to})> _sessionMoves = StreamController.broadcast();
+
+  /// Each agent [moveSession] moved to a new session, once it moved.
+  Stream<({String from, String to})> get sessionMoves => _sessionMoves.stream;
 
   /// Completes once the roles reflect the latest deletion seen.
   Future<void> _pruning = Future<void>.value();
@@ -114,6 +120,23 @@ class SesoriAgentRepository._({
   /// notice it still waited for is never sent.
   Future<void> retire({required String agentId}) =>
       _dao.retire(id: agentId, retiredAt: _clock.now().millisecondsSinceEpoch);
+
+  /// Moves [agent] to the new session [sessionId] on [pluginId], with its
+  /// wake-ups, work list, pull request watches and pages, and has its next
+  /// notice tell it so. Its old session is no longer Sesori's.
+  Future<void> moveSession({required SesoriAgent agent, required String sessionId, required String pluginId}) async {
+    await _dao.moveSession(
+      id: agent.id,
+      from: agent.sessionId,
+      to: sessionId,
+      pluginId: pluginId,
+      notice: SesoriOpeningNoticeKind.harnessChanged,
+    );
+    _rolesBySession
+      ..remove(agent.sessionId)
+      ..[sessionId] = SesoriAgentRole.agent;
+    _sessionMoves.add((from: agent.sessionId, to: sessionId));
+  }
 
   /// Moves the agent [agentId] to the profile [toProfileId].
   Future<void> moveToProfile({required String agentId, required String toProfileId}) =>
@@ -296,6 +319,7 @@ class SesoriAgentRepository._({
   static SesoriOpeningNotice _openingNoticeOf({required SesoriOpeningNoticeKind kind}) => switch (kind) {
     SesoriOpeningNoticeKind.started => SesoriOpeningNotice.started,
     SesoriOpeningNoticeKind.takenOver => SesoriOpeningNotice.takenOver,
+    SesoriOpeningNoticeKind.harnessChanged => SesoriOpeningNotice.harnessChanged,
   };
 
   static SesoriAgentRole _roleOf({required SesoriAgentKind kind}) => switch (kind) {

@@ -1,11 +1,14 @@
 import "package:drift/drift.dart";
 
 import "../database.dart";
+import "../tables/agent_pages_table.dart";
 import "../tables/sesori_agents_table.dart";
+import "../tables/sesori_tool_session_records_table.dart";
+import "../tables/session_wake_ups_table.dart";
 
 part "sesori_agent_dao.g.dart";
 
-@DriftAccessor(tables: [SesoriAgentsTable])
+@DriftAccessor(tables: [SesoriAgentsTable, SessionWakeUpsTable, SesoriToolSessionRecordsTable, AgentPagesTable])
 class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<AppDatabase> with _$SesoriAgentDaoMixin {
   this : super(database);
 
@@ -51,6 +54,34 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
       SesoriAgentsTableCompanion(retiredAt: Value(retiredAt), pendingOpeningNotice: const Value(null)),
     );
   }
+
+  /// Moves the agent [id] from session [from] to session [to] on [pluginId],
+  /// with what is kept per session for it: its wake-ups, its tool groups'
+  /// records (work list, pull request watches) and its pages. One
+  /// transaction, and it asks Sesori's next notice to tell it so.
+  Future<void> moveSession({
+    required String id,
+    required String from,
+    required String to,
+    required String pluginId,
+    required SesoriOpeningNoticeKind notice,
+  }) => transaction(() async {
+    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
+      SesoriAgentsTableCompanion(sessionId: Value(to), pluginId: Value(pluginId), pendingOpeningNotice: Value(notice)),
+    );
+    await (update(
+      sessionWakeUpsTable,
+    )..where((row) => row.sessionId.equals(from))).write(SessionWakeUpsTableCompanion(sessionId: Value(to)));
+    await (update(sesoriToolSessionRecordsTable)..where((row) => row.sessionId.equals(from))).write(
+      SesoriToolSessionRecordsTableCompanion(sessionId: Value(to)),
+    );
+    await (update(
+      agentPagesTable,
+    )..where((row) => row.sessionId.equals(from))).write(AgentPagesTableCompanion(sessionId: Value(to)));
+    await (update(
+      agentPagesTable,
+    )..where((row) => row.rootSessionId.equals(from))).write(AgentPagesTableCompanion(rootSessionId: Value(to)));
+  });
 
   /// Moves the agent [id] to the profile [profileId].
   Future<void> updateProfile({required String id, required String profileId}) async {

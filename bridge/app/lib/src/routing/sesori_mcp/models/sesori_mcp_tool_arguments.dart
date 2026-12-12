@@ -244,8 +244,9 @@ sealed class SetAgentModelArguments with _$SetAgentModelArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({
     @JsonKey(name: "agent_id") required String agentId,
-    required String model,
+    required String? model,
     required String? effort,
+    required String? harness,
   }) = _SetAgentModelArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$SetAgentModelArgumentsFromJson(json);

@@ -1418,6 +1418,20 @@ class PullRequestWatchService({
 
   /// Announces every session with a stored watch, merged ones included, so
   /// the app's views follow the group being turned on or off.
+  /// Hands the watches of session [from] to [to], whose agent moved there;
+  /// their stored records moved with it.
+  void moveSession({required String from, required String to}) {
+    var moved = false;
+    for (final runtime in _runtimes.values) {
+      final watch = runtime.watches.remove(from);
+      if (watch == null) continue;
+      watch.sessionId = to;
+      runtime.watches[to] = watch;
+      moved = true;
+    }
+    if (moved) _watchesChanged.add({from, to});
+  }
+
   Future<void> announceAll() async =>
       _announce(sessionIds: {for (final (:sessionId, watch: _) in await _watches.loadAll()) sessionId});
 
@@ -1579,7 +1593,8 @@ typedef _ShownAutoMerge = ({_Watch watch, int choices});
 /// [resumed] is true until the first report after a restart, which says it
 /// covers the downtime.
 class _Watch({
-  required final String sessionId,
+  /// Changes when the session's agent moves to a new session.
+  required var String sessionId,
   required var StoredPullRequestWatch stored,
   required var bool resumed,
 }) {
