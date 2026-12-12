@@ -300,6 +300,7 @@ export "src/repositories/models/pull_request_watch_auto_merge_result.dart";
 export "src/repositories/models/session_abort_not_accepted_exception.dart";
 export "src/repositories/models/session_abort_rejected_exception.dart";
 export "src/repositories/models/session_messages_through_result.dart";
+export "src/repositories/models/session_process_start_result.dart";
 export "src/repositories/models/session_prompt_index_result.dart";
 export "src/repositories/models/session_prompt_search_result.dart";
 export "src/repositories/models/session_rewind_result.dart";

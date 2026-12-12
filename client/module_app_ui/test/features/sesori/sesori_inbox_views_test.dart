@@ -8,6 +8,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
@@ -704,9 +705,8 @@ void main() {
     expect(find.byKey(const Key("sesori-todo-note")), findsNothing);
   });
 
-  testWidgets("an open MCP sign-in To-do opens its server's MCP list, and a closed one does not offer it", (
-    tester,
-  ) async {
+  testWidgets("an open MCP sign-in To-do starts the session, then opens its server's MCP list; a closed one does not "
+      "offer it", (tester) async {
     const signIn = SesoriInboxTodoMcpSignIn(
       inventory: McpInventoryRequest(
         pluginId: "claude",
@@ -716,6 +716,44 @@ void main() {
     );
     final mcp = _dns.copyWith(mcpSignIn: signIn);
     when(() => cubit.state).thenReturn(loaded(open: [mcp], settled: const []));
+    final started = Completer<SessionProcessStartResult>();
+    when(() => cubit.prepareMcpSignIn(inventory: signIn.inventory)).thenAnswer((_) => started.future);
+    final opened = <McpInventoryRequest>[];
+    await pumpDetail(
+      tester,
+      todo: mcp,
+      openMcpInventory: ({required context, required request}) async => opened.add(request),
+    );
+    bool signInLoading() =>
+        tester.widget<PregoButtonsSolid>(find.byKey(const Key("sesori-todo-mcp-sign-in"))).isLoading;
+
+    await tester.tap(find.text("Sign in to linear"));
+    await tester.pump();
+    expect(signInLoading(), isTrue);
+    expect(opened, isEmpty);
+
+    started.complete(const SessionProcessStartReady());
+    await tester.pump();
+    expect(opened, [signIn.inventory]);
+    expect(signInLoading(), isFalse);
+
+    await pumpDetail(tester, todo: mcp, knownClosed: true);
+    expect(find.byKey(const Key("sesori-todo-mcp-sign-in")), findsNothing);
+  });
+
+  testWidgets("an MCP sign-in whose session does not start says why and opens nothing", (tester) async {
+    const signIn = SesoriInboxTodoMcpSignIn(
+      inventory: McpInventoryRequest(
+        pluginId: "claude",
+        scope: McpSessionScope(sessionId: "seo"),
+      ),
+      serverKey: "linear",
+    );
+    final mcp = _dns.copyWith(mcpSignIn: signIn);
+    when(() => cubit.state).thenReturn(loaded(open: [mcp], settled: const []));
+    when(
+      () => cubit.prepareMcpSignIn(inventory: signIn.inventory),
+    ).thenAnswer((_) async => const SessionProcessStartRefused(message: "This session's folder no longer exists."));
     final opened = <McpInventoryRequest>[];
     await pumpDetail(
       tester,
@@ -724,10 +762,22 @@ void main() {
     );
 
     await tester.tap(find.text("Sign in to linear"));
-    expect(opened, [signIn.inventory]);
+    await tester.pump();
+    expect(find.text("Couldn't start the session"), findsOneWidget);
+    expect(find.text("This session's folder no longer exists."), findsOneWidget);
+    expect(opened, isEmpty);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
 
-    await pumpDetail(tester, todo: mcp, knownClosed: true);
-    expect(find.byKey(const Key("sesori-todo-mcp-sign-in")), findsNothing);
+    when(
+      () => cubit.prepareMcpSignIn(inventory: signIn.inventory),
+    ).thenAnswer(
+      (_) async => SessionProcessStartFailure(error: ApiError.nonSuccessCode(errorCode: 502, rawErrorString: null)),
+    );
+    await tester.tap(find.text("Sign in to linear"));
+    await tester.pump();
+    expect(find.text("Your computer didn't start it. Check that it's online and try again."), findsOneWidget);
+    expect(opened, isEmpty);
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
   testWidgets("Done closes the To-do once the bridge takes it", (tester) async {

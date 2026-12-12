@@ -621,6 +621,10 @@ class OpenCodePlugin._({
   @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async => PluginSessionRelease.notHeld;
 
+  /// The OpenCode server holds every session, so none needs a start.
+  @override
+  Future<void> startSessionProcess({required String sessionId}) async {}
+
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;
 

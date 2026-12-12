@@ -812,7 +812,7 @@ final class ClaudeSessionService({
     state.idleGeneration++;
     try {
       if (!_processes.isResident(sessionId: sessionId)) {
-        await _resumeForSideQuestion(sessionId: sessionId, directory: directory, state: state);
+        await _resumeWithoutTurn(sessionId: sessionId, directory: directory, state: state);
       }
       return await _processes.sendSideQuestion(sessionId: sessionId, question: question, history: history);
     } finally {
@@ -822,7 +822,25 @@ final class ClaudeSessionService({
     }
   }
 
-  Future<void> _resumeForSideQuestion({
+  /// Makes [sessionId]'s process resident without a turn, resumed with no
+  /// selection as for a side question, and arms the idle reap afresh, so the
+  /// process stays up for one idle timeout from now and then ends like any
+  /// idle process.
+  Future<void> startProcess({required String sessionId, required String directory}) async {
+    if (_disposed) throw StateError("Claude session service is disposed");
+    final state = _turns.putIfAbsent(sessionId, _SessionTurnState.new);
+    try {
+      if (!_processes.isResident(sessionId: sessionId)) {
+        await _resumeWithoutTurn(sessionId: sessionId, directory: directory, state: state);
+      }
+    } finally {
+      if (identical(_turns[sessionId], state) && !state.keepsProcess && _processes.isResident(sessionId: sessionId)) {
+        _scheduleIdleReap(sessionId: sessionId, state: state);
+      }
+    }
+  }
+
+  Future<void> _resumeWithoutTurn({
     required String sessionId,
     required String directory,
     required _SessionTurnState state,
@@ -833,7 +851,7 @@ final class ClaudeSessionService({
       final aborting = state.aborting?.future;
       if (aborting != null) await aborting;
       if (_disposed || !identical(_turns[sessionId], state)) {
-        throw StateError("Claude session $sessionId closed before the side question could resume it");
+        throw StateError("Claude session $sessionId closed before it could be resumed");
       }
       if (_processes.isResident(sessionId: sessionId)) return;
       await _processes.ensureResident(

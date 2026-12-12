@@ -14,6 +14,7 @@ import "models/session_abort_not_accepted_exception.dart";
 import "models/session_abort_rejected_exception.dart";
 import "models/session_messages_through_result.dart";
 import "models/session_options_repository_result.dart";
+import "models/session_process_start_result.dart";
 import "models/session_prompt_index_result.dart";
 import "models/session_prompt_search_result.dart";
 import "models/session_rewind_result.dart";
@@ -171,6 +172,18 @@ class SessionRepository({
       // bridge predates the route.
       ErrorResponse(:final error) when _isMissingRoute(error: error) => const SessionPromptIndexUnsupported(),
       ErrorResponse(:final error) => SessionPromptIndexFailure(error: error),
+    };
+  }
+
+  /// Starts [sessionId]'s harness process without running a turn, so reads
+  /// that need the session live, such as its MCP servers, answer.
+  Future<SessionProcessStartResult> startSessionProcess({required String sessionId}) async {
+    final response = await _api.startSessionProcess(sessionId: sessionId);
+    return switch (response) {
+      SuccessResponse(data: StartSessionProcessStarted() || StartSessionProcessUnknown()) =>
+        const SessionProcessStartReady(),
+      SuccessResponse(data: StartSessionProcessRefused(:final message)) => SessionProcessStartRefused(message: message),
+      ErrorResponse(:final error) => SessionProcessStartFailure(error: error),
     };
   }
 

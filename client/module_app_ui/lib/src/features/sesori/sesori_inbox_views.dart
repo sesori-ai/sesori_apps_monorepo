@@ -864,6 +864,10 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   final _formKey = GlobalKey<FormState>();
   final _note = TextEditingController();
 
+  /// Whether Sign in is starting the agent's session before the MCP list
+  /// opens.
+  bool _startingSignIn = false;
+
   @override
   void dispose() {
     _note.dispose();
@@ -933,7 +937,8 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                 label: loc.sesoriTodoMcpSignIn(signIn.serverKey),
                 hierarchy: PregoButtonsSolidHierarchy.primary,
                 size: PregoButtonsSolidSize.md,
-                onPressed: () => unawaited(widget.openMcpInventory(context: context, request: signIn.inventory)),
+                isLoading: _startingSignIn,
+                onPressed: () => unawaited(_signIn(inventory: signIn.inventory)),
               ),
             ],
             if (question
@@ -1092,6 +1097,33 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   /// way.
   static void _closeRoute({required ModalRoute<Object?>? route}) {
     if (route != null && route.isActive) route.navigator?.removeRoute(route);
+  }
+
+  /// Starts the agent's session, which may have stopped while idle, so the
+  /// MCP list can show its servers, then opens that list; or says why the
+  /// session did not start.
+  Future<void> _signIn({required McpInventoryRequest inventory}) async {
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    setState(() => _startingSignIn = true);
+    final result = await context.read<InboxCubit>().prepareMcpSignIn(inventory: inventory);
+    if (!mounted) return;
+    setState(() => _startingSignIn = false);
+    final String? reason;
+    switch (result) {
+      case SessionProcessStartReady():
+        await widget.openMcpInventory(context: context, request: inventory);
+        return;
+      case SessionProcessStartRefused(:final message):
+        reason = message;
+      case SessionProcessStartFailure():
+        reason = null;
+    }
+    alerts.show(
+      title: loc.sesoriTodoMcpSignInStartFailed,
+      content: PregoPopupAlertContent(message: reason ?? loc.sesoriTodoMcpSignInStartFailedReason),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
   }
 
   /// The note to send, or null when it is too long: the field says why.

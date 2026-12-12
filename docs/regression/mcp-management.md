@@ -19,7 +19,8 @@ Eligibility, cancellation, host and native-version limitations are detailed
 below and in [harness capabilities](../HARNESS_CAPABILITIES.md#mcp-management-native-evidence).
 Existing servers and offered connectors are managed; arbitrary server creation,
 removal or configuration editing is outside this feature. Reads do not start a
-session, run a tool or consent to setup. Read-only archived/sub-agent surfaces
+session, run a tool or consent to setup; only an MCP sign-in To-do's Sign in
+starts its session first, explicitly ([Sesori MCP for agents](sesori-mcp.md)). Read-only archived/sub-agent surfaces
 retain inspection when native data is available and grant no session mutation.
 
 ## Required Behavior

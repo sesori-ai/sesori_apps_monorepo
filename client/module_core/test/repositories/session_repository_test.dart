@@ -10,6 +10,7 @@ import "package:sesori_dart_core/src/repositories/models/pull_request_watch_auto
 import "package:sesori_dart_core/src/repositories/models/session_abort_not_accepted_exception.dart";
 import "package:sesori_dart_core/src/repositories/models/session_messages_through_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_options_repository_result.dart";
+import "package:sesori_dart_core/src/repositories/models/session_process_start_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_prompt_index_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_prompt_search_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_rewind_result.dart";
@@ -808,6 +809,28 @@ void main() {
 
       expect(unsupported, isA<SessionPromptIndexUnsupported>());
       expect(failed, isA<SessionPromptIndexFailure>());
+    });
+  });
+
+  group("startSessionProcess", () {
+    Future<SessionProcessStartResult> startFor({required ApiResponse<StartSessionProcessResponse> response}) {
+      final api = MockSessionApi();
+      when(() => api.startSessionProcess(sessionId: "s1")).thenAnswer((_) async => response);
+      return SessionRepository(api: api).startSessionProcess(sessionId: "s1");
+    }
+
+    test("a started session is ready, a refusal keeps its reason, and an error fails", () async {
+      final started = await startFor(response: ApiResponse.success(const StartSessionProcessResponse.started()));
+      final refused = await startFor(
+        response: ApiResponse.success(const StartSessionProcessResponse.refused(message: "Folder gone.")),
+      );
+      final failed = await startFor(
+        response: ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "session not found")),
+      );
+
+      expect(started, isA<SessionProcessStartReady>());
+      expect(refused, isA<SessionProcessStartRefused>().having((value) => value.message, "message", "Folder gone."));
+      expect(failed, isA<SessionProcessStartFailure>());
     });
   });
 

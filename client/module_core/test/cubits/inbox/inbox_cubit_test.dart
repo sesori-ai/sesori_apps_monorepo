@@ -15,6 +15,8 @@ class _MockInboxRepository() extends Mock implements InboxRepository;
 
 class _MockInboxSectionsStore() extends Mock implements InboxSectionsStore;
 
+class _MockSessionRepository() extends Mock implements SessionRepository;
+
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",
@@ -114,6 +116,7 @@ void main() {
   late Map<String, SesoriInbox> inboxes;
   late MockProductAnalyticsService analytics;
   late _MockInboxSectionsStore sectionsStore;
+  late _MockSessionRepository sessionRepository;
 
   InboxCubit createCubit() {
     final cubit = InboxCubit(
@@ -122,6 +125,7 @@ void main() {
       connectionService: connectionService,
       productAnalyticsService: analytics,
       sectionsStore: sectionsStore,
+      sessionRepository: sessionRepository,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -152,6 +156,7 @@ void main() {
     profileService = _MockSesoriProfileService();
     inboxRepository = _MockInboxRepository();
     sectionsStore = _MockInboxSectionsStore();
+    sessionRepository = _MockSessionRepository();
     when(
       () => sectionsStore.readExpanded(
         bridgeId: any(named: "bridgeId"),
@@ -911,6 +916,35 @@ void main() {
       await pumpEventQueue();
 
       expect((cubit.state as InboxLoaded).answeredPages, isEmpty);
+    });
+  });
+
+  group("prepareMcpSignIn", () {
+    test("starts the session a session inventory reads", () async {
+      when(
+        () => sessionRepository.startSessionProcess(sessionId: "agent-session"),
+      ).thenAnswer((_) async => const SessionProcessStartRefused(message: "Gone."));
+      final cubit = createCubit();
+
+      final result = await cubit.prepareMcpSignIn(
+        inventory: const McpInventoryRequest(
+          pluginId: "claude",
+          scope: McpScope.session(sessionId: "agent-session"),
+        ),
+      );
+
+      expect(result, isA<SessionProcessStartRefused>().having((refused) => refused.message, "message", "Gone."));
+    });
+
+    test("a harness inventory needs no session", () async {
+      final cubit = createCubit();
+
+      final result = await cubit.prepareMcpSignIn(
+        inventory: const McpInventoryRequest(pluginId: "claude", scope: McpScope.harness()),
+      );
+
+      expect(result, isA<SessionProcessStartReady>());
+      verifyNever(() => sessionRepository.startSessionProcess(sessionId: any(named: "sessionId")));
     });
   });
 }

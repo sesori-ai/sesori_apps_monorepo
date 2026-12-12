@@ -8,6 +8,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeDerivedProjectsPluginApi,
         BridgePluginApi,
         Log,
+        McpManagementPluginApi,
         NativeProjectsPluginApi,
         PersistedSessionCleanupApi,
         PluginAbortAccepted,
@@ -1076,6 +1077,24 @@ class SessionRepository({
       Log.w("Could not release the harness process of session $sessionId", error, stackTrace);
       return PluginSessionRelease.kept;
     }
+  }
+
+  /// Starts the harness process that holds [sessionId] without running a
+  /// turn, starting its plugin first when it is not running. A plugin without
+  /// MCP management has no session read that needs a live process, so nothing
+  /// starts. Throws when the session is unknown or the process cannot start.
+  Future<void> startSessionProcess({required String sessionId}) async {
+    const operation = SessionOperation.startSessionProcess;
+    final binding = await _requireBinding(sessionId: sessionId, operation: operation);
+    await _useBoundSessionPlugin(
+      binding: binding,
+      operation: operation,
+      body: (plugin) async {
+        if (plugin case final McpManagementPluginApi management) {
+          await management.startSessionProcess(sessionId: binding.backendSessionId);
+        }
+      },
+    );
   }
 
   /// The agent and model [sessionId]'s backend has selected, with a check that

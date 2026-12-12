@@ -260,6 +260,7 @@ import "routing/set_session_auto_continuation_handler.dart";
 import "routing/set_session_pinned_handler.dart";
 import "routing/settle_todo_handler.dart";
 import "routing/start_catalog_import_handler.dart";
+import "routing/start_session_process_handler.dart";
 import "routing/stop_accepting_edits_handler.dart";
 import "routing/stop_background_command_handler.dart";
 import "routing/stop_pull_request_watch_handler.dart";
@@ -1408,6 +1409,7 @@ class Orchestrator({
         GetQueuedPromptsHandler(sessionRepository: sessionRepository),
         CancelQueuedPromptHandler(sessionPromptService: sessionPromptService),
         AbortSessionHandler(sessionAbortService: sessionAbortService),
+        StartSessionProcessHandler(sessionRepository: sessionRepository),
         GetSideChatsHandler(sideChatRepository: sideChatRepository),
         AskSideQuestionHandler(sideQuestionService: sideQuestionService),
         MergeSideChatHandler(sideChatMergeService: sideChatMergeService),

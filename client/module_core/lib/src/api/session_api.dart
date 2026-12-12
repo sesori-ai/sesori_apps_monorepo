@@ -476,6 +476,15 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     );
   }
 
+  /// Starts the session's harness process without running a turn.
+  Future<ApiResponse<StartSessionProcessResponse>> startSessionProcess({required String sessionId}) {
+    return _client.post(
+      "/session/process/start",
+      fromJson: StartSessionProcessResponse.fromJson,
+      body: SessionIdRequest(sessionId: sessionId),
+    );
+  }
+
   /// Every prompt in the session's history, oldest first. A bridge that
   /// predates the route answers 404.
   Future<ApiResponse<SessionPromptIndexResponse>> getPromptIndex({required String sessionId}) {
