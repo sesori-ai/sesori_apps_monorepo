@@ -205,6 +205,11 @@ class AgentWorktreeService({
         Log.i("Forgot worktree ${worktree.path} of ${agent.id}: its folder is gone");
         return verdict;
       case AgentWorktreeRemovable():
+        // The agent may have resumed while GitHub was asked; non-forced
+        // removal only checks git state, so its liveness is checked again.
+        final current = await _agents.agentIncludingRetired(agentId: agent.id) ?? agent;
+        final recheck = await _localVerdict(worktree: worktree, agent: current, checkLiveness: checkLiveness);
+        if (recheck != null) return recheck;
         final removed = await _worktrees.removeAgentWorktree(
           projectPath: await _worktrees.resolveProjectPath(projectId: worktree.projectId),
           worktreePath: worktree.path,
@@ -227,15 +232,7 @@ class AgentWorktreeService({
     required SesoriAgent agent,
     required bool checkLiveness,
   }) async {
-    final local = _calculator.localVerdict(
-      underRoot: _worktrees.isUnderWorktreesRoot(path: worktree.path),
-      folderExists: _worktrees.worktreePathExists(worktreePath: worktree.path),
-      agent: agent,
-      runningTurn: await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
-      items: await _work.itemsOf(sessionId: agent.sessionId),
-      safety: await _worktrees.checkWorktreeSafety(worktreePath: worktree.path, baseCommit: null),
-      checkLiveness: checkLiveness,
-    );
+    final local = await _localVerdict(worktree: worktree, agent: agent, checkLiveness: checkLiveness);
     if (local != null) return local;
     final BranchPullRequest? pullRequest;
     try {
@@ -248,6 +245,22 @@ class AgentWorktreeService({
       head: await _worktrees.headCommit(worktreePath: worktree.path),
     );
   }
+
+  /// The verdict [worktree]'s local state settles now, or null when only
+  /// its branch's pull request can.
+  Future<AgentWorktreeVerdict?> _localVerdict({
+    required AgentWorktree worktree,
+    required SesoriAgent agent,
+    required bool checkLiveness,
+  }) async => _calculator.localVerdict(
+    underRoot: _worktrees.isUnderWorktreesRoot(path: worktree.path),
+    folderExists: _worktrees.worktreePathExists(worktreePath: worktree.path),
+    agent: agent,
+    runningTurn: await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
+    items: await _work.itemsOf(sessionId: agent.sessionId),
+    safety: await _worktrees.checkWorktreeSafety(worktreePath: worktree.path, baseCommit: null),
+    checkLiveness: checkLiveness,
+  );
 
   Future<SesoriAgent> _member({required SesoriToolCaller caller}) async =>
       await _agents.agentForSession(sessionId: caller.sessionId) ??

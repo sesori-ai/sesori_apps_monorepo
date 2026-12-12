@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io";
 
 import "package:clock/clock.dart";
@@ -23,7 +24,7 @@ import "package:sesori_bridge/src/services/agent_worktree_cleanup_calculator.dar
 import "package:sesori_bridge/src/services/agent_worktree_cleanup_service.dart";
 import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandResult;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandExecutor, CommandResult;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show NativeProjectsPluginApi;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -42,6 +43,7 @@ void main() {
   late SesoriAgentRepository agents;
   late WorkListRepository work;
   late Map<String, CommandResult> ghResults;
+  late _HeldCommandExecutor gh;
   late Map<String, String> sessionProjects;
   late AgentWorktreeRepository agentWorktrees;
   late AgentWorktreeService service;
@@ -117,7 +119,9 @@ void main() {
 
     agentWorktrees = AgentWorktreeRepository(
       dao: SesoriAgentWorktreeDao(database: db),
-      gh: GhCliApi(commandExecutor: FakeCommandExecutor(results: ghResults)),
+      gh: GhCliApi(
+        commandExecutor: gh = _HeldCommandExecutor(inner: FakeCommandExecutor(results: ghResults)),
+      ),
     );
     service = AgentWorktreeService(
       agents: agents,
@@ -449,6 +453,21 @@ void main() {
       await expectKept(AgentWorktreeKeepReason.agentHasOpenWork);
     });
 
+    test("an agent that resumes while GitHub is asked keeps its worktree", () async {
+      final worktree = await merged(branch: "resumed");
+      final release = Completer<void>();
+      gh.hold = release.future;
+
+      final cleanup = service.cleanUp(worktree: worktree, agent: builder, checkLiveness: true);
+      await gh.reached.future;
+      await addOpenWork();
+      release.complete();
+
+      expect(await cleanup, kept(AgentWorktreeKeepReason.agentHasOpenWork));
+      expect(Directory(worktree.path).existsSync(), isTrue);
+      expect(await tracked(), [worktree.path]);
+    });
+
     test("a failed git removal keeps the row", () async {
       final worktree = await merged(branch: "locked");
       await git(["worktree", "lock", worktree.path], directory: repo);
@@ -575,4 +594,30 @@ class const _Plugin() implements NativeProjectsPluginApi {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Answers through [inner], first waiting on [hold] when set; [reached]
+/// completes once a command is waiting.
+class _HeldCommandExecutor({required final CommandExecutor inner}) implements CommandExecutor {
+  Future<void>? hold;
+  final Completer<void> reached = Completer<void>();
+
+  @override
+  Future<CommandResult> run({
+    required String executable,
+    required List<String> arguments,
+    required String? workingDirectory,
+    required Map<String, String>? environment,
+    required Duration? timeout,
+  }) async {
+    if (!reached.isCompleted) reached.complete();
+    await hold;
+    return await inner.run(
+      executable: executable,
+      arguments: arguments,
+      workingDirectory: workingDirectory,
+      environment: environment,
+      timeout: timeout,
+    );
+  }
 }
