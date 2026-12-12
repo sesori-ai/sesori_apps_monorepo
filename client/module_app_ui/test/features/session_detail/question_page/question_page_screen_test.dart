@@ -1204,6 +1204,54 @@ void main() {
     );
   });
 
+  testWidgets("a one-question section shows its context under the title; a shared section keeps it on top", (
+    tester,
+  ) async {
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final page = _page(
+      sections: const [
+        PageSection(heading: "Rollout", body: "Shared context", images: [], questions: [_checks, _why]),
+        PageSection(heading: "Wording", body: "- Only context", images: [], questions: [_plan]),
+      ],
+    );
+    await pumpScreen(
+      tester,
+      state: PageEditing(page: page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+    );
+
+    // Shared: heading, body, then each question's title.
+    final sharedHeading = top(find.byKey(const Key("question-page-section-heading-0")));
+    final sharedBody = top(find.byKey(const Key("question-page-section-body-0")));
+    expect(sharedHeading, lessThan(sharedBody));
+    expect(sharedBody, lessThan(top(find.byKey(const Key("question-page-question-title-checks")))));
+
+    // One question: its title, then the context, then its body and options.
+    final title = top(find.byKey(const Key("question-page-question-title-plan")));
+    final heading = top(find.byKey(const Key("question-page-section-heading-1")));
+    final body = top(find.byKey(const Key("question-page-section-body-1")));
+    expect(title, lessThan(heading));
+    expect(heading, lessThan(body));
+    expect(body, lessThan(top(find.byKey(const Key("question-page-body-plan")))));
+    expect(body, lessThan(top(find.byKey(const Key("question-page-option-canary")))));
+
+    // The inline context joins the question's selection, so one drag runs from
+    // the title through the context; the shared context keeps its own.
+    Finder areas(Finder text) => find.ancestor(of: text, matching: find.byType(PregoReadableSelectionArea));
+    PregoReadableSelectionArea nestedAreaOf(Finder text) => tester.widget(areas(text).first);
+    final questionTitle = find.byKey(const Key("question-page-question-title-plan"));
+    for (final text in [
+      find.byKey(const Key("question-page-section-heading-1")),
+      find.byKey(const Key("question-page-section-body-1")),
+    ]) {
+      expect(areas(text), findsNWidgets(2), reason: "no area of its own between the page's and the question's");
+      expect(nestedAreaOf(text), same(nestedAreaOf(questionTitle)));
+    }
+    expect(
+      nestedAreaOf(find.byKey(const Key("question-page-section-heading-0"))),
+      isNot(same(nestedAreaOf(find.byKey(const Key("question-page-question-title-checks"))))),
+    );
+  });
+
   testWidgets("the left pill turns into a check mark once all is answered, and Submit stays put", (tester) async {
     final answered = PageDraft.empty
         .withChoice(questionId: "plan", optionId: "canary")
