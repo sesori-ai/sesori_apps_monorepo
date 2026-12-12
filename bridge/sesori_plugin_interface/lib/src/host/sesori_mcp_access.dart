@@ -70,6 +70,7 @@ const Set<String> sesoriToolNames = {
   "save_skill",
   "schedule_wakeup",
   "send_page",
+  "set_agent_model",
   "set_pr_auto_merge",
   "share_skill",
   "unblock_work_item",

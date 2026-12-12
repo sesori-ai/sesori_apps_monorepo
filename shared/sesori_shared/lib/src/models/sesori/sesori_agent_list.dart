@@ -1,5 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "agent_info.dart";
+
 part "sesori_agent_list.freezed.dart";
 part "sesori_agent_list.g.dart";
 
@@ -10,6 +12,12 @@ sealed class SesoriAgentList with _$SesoriAgentList {
   const factory({
     /// Oldest first.
     required List<SesoriAgentSummary> agents,
+
+    /// Whether the bridge has `POST /agents/:id/model`, which sets the model
+    /// and effort an agent runs on.
+    // COMPATIBILITY 2026-12-12 (v2.0.0): Older bridges omit this capability because they have no model route.
+    // Remove @Default and require the field once all supported production bridges send it.
+    @Default(false) bool supportsSetModel,
   }) = _SesoriAgentList;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
@@ -71,4 +79,16 @@ sealed class SesoriAgentPauseSummary with _$SesoriAgentPauseSummary {
   }) = _SesoriAgentPauseSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentPauseSummaryFromJson(json);
+}
+
+/// Request body for `POST /agents/:id/model`: the model, with its effort as
+/// [AgentModel.variant], that the agent runs its next turns on. A null variant
+/// runs the model at its default effort. The bridge answers with the agent
+/// session's stored `SessionPromptDefaults`, 404 for an unknown agent, and 400
+/// when the agent's harness does not offer the model or the effort.
+@Freezed(fromJson: true, toJson: true)
+sealed class SetAgentModelRequest with _$SetAgentModelRequest {
+  const factory({required AgentModel model}) = _SetAgentModelRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$SetAgentModelRequestFromJson(json);
 }

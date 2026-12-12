@@ -749,6 +749,24 @@ class SessionPromptService({
     }
   }
 
+  /// Stores [model], with its effort, as the model [sessionId]'s next turns
+  /// run on, keeping the stored agent and fast mode, and publishes the
+  /// defaults. It is the same remembered selection a prompt from the composer
+  /// writes, so the later of the two wins. Returns the stored defaults.
+  Future<SessionPromptDefaults> selectModel({required String sessionId, required AgentModel model}) async {
+    final stored = (await _sessionRepository.getCatalogSession(sessionId: sessionId))?.promptDefaults;
+    final fastMode = stored?.fastMode ?? false;
+    await _sessionRepository.updateRequestedPromptDefaults(
+      sessionId: sessionId,
+      agent: stored?.agent,
+      agentModel: model,
+      fastMode: fastMode,
+    );
+    final defaults = SessionPromptDefaults(agent: stored?.agent, model: model, fastMode: fastMode);
+    _promptDefaultsChangesController.add(SessionPromptDefaultsChange(sessionId: sessionId, promptDefaults: defaults));
+    return defaults;
+  }
+
   /// Records the agent and model the backend reports for [sessionId] and
   /// publishes the stored prompt defaults, which keep the session's fast mode.
   /// A report matching the stored defaults writes and publishes nothing, since

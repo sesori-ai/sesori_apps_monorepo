@@ -5,6 +5,8 @@ import "dart:io";
 import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
@@ -12,6 +14,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
+import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
@@ -23,18 +26,22 @@ import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
+import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
+import "package:sesori_bridge/src/routing/post_agent_model_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/sesori_playbook.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart" show PluginRuntimeBlocked, PluginRuntimeFailed;
 import "package:sesori_bridge/src/services/agent_worktree_service.dart";
+import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
@@ -55,6 +62,7 @@ import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_options_service.dart";
+import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/session_send_rejected_exception.dart";
 import "package:sesori_bridge/src/services/session_send_service.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
@@ -73,7 +81,9 @@ import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
+import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
 import "../../helpers/test_drive_roots_api.dart";
 import "../routing/routing_test_helpers.dart";
@@ -102,6 +112,7 @@ void main() {
   late QuestionPageRepository pages;
   late InboxService inbox;
   late DutyStateRepository dutyStates;
+  late SessionRepository sessionRepository;
   late String profileA;
   late String profileB;
 
@@ -158,6 +169,23 @@ void main() {
       unseenCalculator: const SessionUnseenCalculator(),
       runtime: runtime,
     );
+    sessionRepository = sessions;
+    final operations = SessionOperationDispatcher(sessionRepository: sessions);
+    addTearDown(operations.dispose);
+    final prompts = SessionPromptService(
+      continuations: RecordingSessionContinuations(),
+      mutations: const UnusedContinuationMutations(),
+      views: const PassThroughSessionViews(),
+      sessionRepository: sessions,
+      acceptedPromptsRepository: AcceptedPromptsRepository(dao: AcceptedPromptsDao(database: db)),
+      dispatcher: operations,
+      archivedSessionValidator: ArchivedSessionValidator(sessionRepository: sessions),
+      sessionOptionsService: FakeSessionOptionsService(),
+      promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
+      chatHistory: createTestChatHistory().service,
+      scheduledTasks: ScheduledTaskRepository(dao: ScheduledTaskDao(database: db)),
+    );
+    addTearDown(prompts.dispose);
     profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
     final learningRoot = Directory.systemTemp.createTempSync("sesori_agent_service_test_");
@@ -289,6 +317,7 @@ void main() {
       outsideSessions: outsideSessions,
       sessionMutations: mutations,
       autoApproval: approvals,
+      prompts: prompts,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
     tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
@@ -421,6 +450,146 @@ void main() {
     expect(creation.created.single.projectId, "/work/site-id");
   });
 
+  group("set_agent_model", () {
+    Future<SessionPromptDefaults?> storedDefaults({required SesoriAgent agent}) async =>
+        (await sessionRepository.getCatalogSession(sessionId: agent.sessionId))?.promptDefaults;
+
+    test("stores the model and effort every later turn of the agent sends with", () async {
+      final agent = await createAgent(name: "Reviewer");
+
+      expect(
+        await succeeded(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "model": "provider/model/large", "effort": "high"},
+        ),
+        "Reviewer runs on provider/model/large at high effort from its next turn.",
+      );
+      final stored = await storedDefaults(agent: agent);
+      expect(stored?.model, const AgentModel(providerID: "provider", modelID: "model/large", variant: "high"));
+      // Notices, duties, wake-ups and messages all send with the stored defaults, read at send time.
+      final settings = SessionPromptService.settingsFrom(defaults: stored);
+      expect(settings.model, const PromptModel(providerID: "provider", modelID: "model/large"));
+      expect(settings.variant, const SessionVariant(id: "high"));
+
+      // Left out, the effort goes back to the model's default.
+      expect(
+        await succeeded(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "model": "provider/model/large"},
+        ),
+        "Reviewer runs on provider/model/large at the model's default effort from its next turn.",
+      );
+      expect(
+        (await storedDefaults(agent: agent))?.model,
+        const AgentModel(providerID: "provider", modelID: "model/large", variant: null),
+      );
+    });
+
+    test("the app's route writes the same stored value", () async {
+      final agent = await createAgent(name: "Reviewer");
+
+      final defaults = await service.setModelForUser(
+        agentId: agent.id,
+        model: const PromptModel(providerID: "provider", modelID: "model/large"),
+        variant: const SessionVariant(id: "low"),
+      );
+
+      const expected = AgentModel(providerID: "provider", modelID: "model/large", variant: "low");
+      expect(defaults?.model, expected);
+      expect((await storedDefaults(agent: agent))?.model, expected);
+      expect(
+        await service.setModelForUser(
+          agentId: "missing",
+          model: const PromptModel(providerID: "provider", modelID: "model/large"),
+          variant: null,
+        ),
+        isNull,
+      );
+    });
+
+    test("POST /agents/:id/model answers the stored defaults, 404 for an unknown agent, 400 for a refusal", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final handler = PostAgentModelHandler(agents: service);
+      Future<RelayResponse> post({required String agentId, required AgentModel model}) async {
+        final path = "/agents/$agentId/model";
+        final request = makeRequest("POST", path, body: jsonEncode(SetAgentModelRequest(model: model).toJson()));
+        expect(handler.canHandle(request), isTrue);
+        try {
+          return await handler.handleInternal(
+            request: request,
+            targetParams: handler.extractTargetParams(target: Uri.parse(path)),
+          );
+        } on RelayResponse catch (error) {
+          // The router answers with an error response the handler throws.
+          return error;
+        }
+      }
+
+      const large = AgentModel(providerID: "provider", modelID: "model/large", variant: "high");
+      final response = await post(agentId: agent.id, model: large);
+      expect(response.status, 200);
+      expect(SessionPromptDefaults.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>).model, large);
+      expect((await storedDefaults(agent: agent))?.model, large);
+
+      expect((await post(agentId: "missing", model: large)).status, 404);
+      final small = await post(
+        agentId: agent.id,
+        model: large.copyWith(modelID: "model/small"),
+      );
+      expect(small.status, 400);
+      expect(small.body, contains("does not offer that model"));
+      expect(
+        (await post(
+          agentId: agent.id,
+          model: large.copyWith(variant: "max"),
+        )).status,
+        400,
+      );
+      expect((await storedDefaults(agent: agent))?.model, large);
+    });
+
+    test("refuses a model or effort the harness lacks, an agent caller and another profile's agent", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final before = await storedDefaults(agent: agent);
+
+      for (final (sessionId, arguments, text) in [
+        (
+          "orchestrator-a",
+          {"agent_id": agent.id, "model": "provider/model/small"},
+          "That harness does not offer that model.",
+        ),
+        (
+          "orchestrator-a",
+          {"agent_id": agent.id, "model": "provider/model/large", "effort": "max"},
+          "That model does not offer that effort. Leave effort out for the model's default.",
+        ),
+        (
+          agent.sessionId,
+          {"agent_id": agent.id, "model": "provider/model/large"},
+          "Only Sesori, the orchestrator, can do this.",
+        ),
+        (
+          "orchestrator-b",
+          {"agent_id": agent.id, "model": "provider/model/large"},
+          "Your profile has no agent of that id. Find ids with list_agents.",
+        ),
+      ]) {
+        expect(
+          await refused(tool: "set_agent_model", sessionId: sessionId, arguments: arguments),
+          text,
+          reason: "$sessionId $arguments",
+        );
+      }
+      expect(await storedDefaults(agent: agent), before);
+      expect(
+        call(tool: "set_agent_model", sessionId: "orchestrator-a", arguments: {"agent_id": agent.id, "model": "large"}),
+        throwsA(isA<InvalidToolArguments>()),
+      );
+    });
+  });
+
   test("create_agent refuses a taken name, a harness that cannot run it, and a role over 4 KB", () async {
     await createAgent(name: "SEO");
     Map<String, Object?> agent({String name = "Billing", String role = "Bill.", String harness = "fake"}) => {
@@ -438,7 +607,7 @@ void main() {
       ({...agent(), "label": "y" * 41}, "label is longer than 40 characters."),
       (
         {...agent(), "model": "provider/model/small"},
-        "That harness does not offer that model. Leave model out for its default.",
+        "That harness does not offer that model.",
       ),
     ]) {
       final result = await call(tool: "create_agent", sessionId: "orchestrator-a", arguments: arguments);
@@ -1261,10 +1430,11 @@ void main() {
             retiredAt: null,
           ),
         ],
+        supportsSetModel: true,
       ),
     );
     final other = await get("/agents?profile=$profileB");
-    expect(jsonDecode(other.body ?? ""), {"agents": <Object?>[]});
+    expect(jsonDecode(other.body ?? ""), {"agents": <Object?>[], "supportsSetModel": true});
     expect((await get("/agents")).status, 400);
   });
 
@@ -2144,7 +2314,7 @@ const _offering = SessionOptionsAvailable(
               id: "model/large",
               providerID: "provider",
               name: "Large",
-              variants: [],
+              variants: ["low", "high"],
               defaultVariant: null,
               family: null,
               fastMode: null,

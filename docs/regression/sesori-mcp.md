@@ -38,6 +38,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`). |
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
+| `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. |
 | `pause_agent` | Orchestrator: pauses one of its profile's agents by `agent_id` with a `reason` and stops its running turn; a paused agent keeps its first pause. |
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`, unless the user paused it. |
 | `retire_agent` | Orchestrator: retires one of its profile's agents for good by `agent_id`; its duties come back to Sesori and the reply lists them and its open work. |
@@ -109,7 +110,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   non-pivot session
   never reaches them; they are not in the settings list, the `toolGroups` wire or `sesori-bridge config tool-group`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor an
-  agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `resume_agent`, `retire_agent`, `merge_agent`,
+  agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `set_agent_model`, `resume_agent`, `retire_agent`, `merge_agent`,
   `list_profiles` and `move_agent` refuse an agent, and `pause_self` refuses the orchestrator. The orchestrator reaches
   only its own profile's agents; another profile's agent id reads as unknown.
 - `create_agent` refuses a blank or over-40-character name, a name its profile already uses (case-insensitive,
@@ -191,6 +192,15 @@ active Hermes profile has no MCP servers of its own, because a session given one
   same repository (one on an unmounted drive, say) keeps its registration. `remove_worktree` applies the same rule
   at once to one of the caller's own worktrees, without the "agent is still working" checks, and refuses a path the
   caller did not make.
+- `set_agent_model` and the app's `POST /agents/:id/model` (body `SetAgentModelRequest`, answering the stored
+  `SessionPromptDefaults`; `GET /agents` sends `supportsSetModel`) write one value: the agent session's remembered
+  model and effort, the same one a prompt from the agent's composer writes, so the later of the three wins. Every
+  later turn the bridge starts (notices, duties, wake-ups, messages) reads it at send time; a running turn keeps its
+  model. Both check the model against the agent's harness list (a stale cached list is refreshed once; an unreadable
+  one lets it through) and refuse a model it lacks or an effort the model lacks (tool failure, or 400); the route
+  answers 404 for an unknown or retired agent, and the tool refuses an agent caller and another profile's agent. On
+  OpenCode the harness's own selection still wins when it reports one: at the next step of a running turn, or when
+  the agent's chat is opened before its next turn.
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused, and one the user paused. `pause_agent` stores `sesori` as the
   pauser and stops the running turn with its sub-agents, and drops a "Continue." waiting on a quota reset; a pause never replaces another, a second pause retries the stop, and `pause_agent` says when the turn could not be stopped. Notices to a paused agent (pull request updates and the like) wait until it is resumed; `POST /agents/:id/pause` and `/resume` are the app's Pause

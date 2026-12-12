@@ -873,28 +873,54 @@ extension SessionOptionsModelOffer on SessionOptionsService {
     required String projectId,
     required PromptModel model,
     required String context,
+  }) async =>
+      await checkModelOffer(pluginId: pluginId, projectId: projectId, model: model, variant: null, context: context) !=
+      ModelOfferCheck.modelNotOffered;
+
+  /// Whether the harness's current option list still offers [model], and
+  /// [variant] for it when given. A list that cannot be read counts as
+  /// offering both, as [offersModel] does.
+  Future<ModelOfferCheck> checkModelOffer({
+    required String pluginId,
+    required String projectId,
+    required PromptModel model,
+    required SessionVariant? variant,
+    required String context,
   }) async {
     try {
       var outcome = await loadDynamic(pluginId: pluginId, projectId: projectId);
       if (outcome case SessionOptionsAvailable(:final response)
-          when response.stale && !_offers(response: response, model: model)) {
+          when response.stale && _offered(response: response, model: model) == null) {
         // An old snapshot can predate the model, so ask the harness once.
         outcome = await refreshExplicit(pluginId: pluginId, projectId: projectId);
       }
-      return switch (outcome) {
-        SessionOptionsAvailable(:final response) => _offers(response: response, model: model),
-        _ => true,
-      };
+      if (outcome is! SessionOptionsAvailable) return ModelOfferCheck.offered;
+      final offered = _offered(response: outcome.response, model: model);
+      if (offered == null) return ModelOfferCheck.modelNotOffered;
+      if (variant != null && !offered.variants.contains(variant.id)) return ModelOfferCheck.effortNotOffered;
+      return ModelOfferCheck.offered;
     } on Object catch (error, stackTrace) {
       Log.w("$context could not read the harness's models; assuming it offers the model", error, stackTrace);
-      return true;
+      return ModelOfferCheck.offered;
     }
   }
 
-  static bool _offers({required SessionOptionsResponse response, required PromptModel model}) =>
-      response.providers.items.any(
-        (provider) =>
-            provider.id == model.providerID &&
-            provider.models.values.any((offered) => offered.id == model.modelID && offered.isAvailable),
-      );
+  static ProviderModel? _offered({required SessionOptionsResponse response, required PromptModel model}) {
+    for (final provider in response.providers.items) {
+      if (provider.id != model.providerID) continue;
+      for (final offered in provider.models.values) {
+        if (offered.id == model.modelID && offered.isAvailable) return offered;
+      }
+    }
+    return null;
+  }
+}
+
+/// What [SessionOptionsModelOffer.checkModelOffer] found.
+enum ModelOfferCheck() {
+  offered,
+  modelNotOffered,
+
+  /// The model is offered, without the effort asked for.
+  effortNotOffered,
 }

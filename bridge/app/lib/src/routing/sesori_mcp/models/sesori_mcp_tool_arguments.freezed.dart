@@ -995,6 +995,56 @@ String toString() {
 
 
 /// @nodoc
+mixin _$SetAgentModelArguments {
+
+@JsonKey(name: "agent_id") String get agentId; String get model; String? get effort;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as SetAgentModelArguments;
+  return 'SetAgentModelArguments(agentId: ${_this.agentId}, model: ${_this.model}, effort: ${_this.effort})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _SetAgentModelArguments implements SetAgentModelArguments {
+  const _SetAgentModelArguments({@JsonKey(name: "agent_id") required this.agentId, required this.model, required this.effort});
+  factory _SetAgentModelArguments.fromJson(Map<String, dynamic> json) => _$SetAgentModelArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String agentId;
+@override final  String model;
+@override final  String? effort;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'SetAgentModelArguments(agentId: $agentId, model: $model, effort: $effort)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$ListOutsideSessionsArguments {
 
  String? get harness; String? get folder; int? get limit; bool? get rescan;

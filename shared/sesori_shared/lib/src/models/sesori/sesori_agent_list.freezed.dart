@@ -17,7 +17,9 @@ T _$identity<T>(T value) => value;
 mixin _$SesoriAgentList {
 
 /// Oldest first.
- List<SesoriAgentSummary> get agents;
+ List<SesoriAgentSummary> get agents;/// Whether the bridge has `POST /agents/:id/model`, which sets the model
+/// and effort an agent runs on.
+ bool get supportsSetModel;
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -31,20 +33,20 @@ $SesoriAgentListCopyWith<SesoriAgentList> get copyWith => _$SesoriAgentListCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentList;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&(identical(other.supportsSetModel, _this.supportsSetModel) || other.supportsSetModel == _this.supportsSetModel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriAgentList;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents));
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),_this.supportsSetModel);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentList;
-  return 'SesoriAgentList(agents: ${_this.agents})';
+  return 'SesoriAgentList(agents: ${_this.agents}, supportsSetModel: ${_this.supportsSetModel})';
 }
 
 
@@ -55,7 +57,7 @@ abstract mixin class $SesoriAgentListCopyWith<$Res>  {
   factory $SesoriAgentListCopyWith(SesoriAgentList value, $Res Function(SesoriAgentList) _then) = _$SesoriAgentListCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriAgentSummary> agents
+ List<SesoriAgentSummary> agents, bool supportsSetModel
 });
 
 
@@ -72,10 +74,11 @@ class _$SesoriAgentListCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? supportsSetModel = null,}) {
   return _then(SesoriAgentList(
 agents: null == agents ? _self.agents : agents // ignore: cast_nullable_to_non_nullable
-as List<SesoriAgentSummary>,
+as List<SesoriAgentSummary>,supportsSetModel: null == supportsSetModel ? _self.supportsSetModel : supportsSetModel // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -87,7 +90,7 @@ as List<SesoriAgentSummary>,
 @JsonSerializable()
 
 class _SesoriAgentList implements SesoriAgentList {
-  const _SesoriAgentList({required  List<SesoriAgentSummary> agents}): _agents = agents;
+  const _SesoriAgentList({required  List<SesoriAgentSummary> agents, this.supportsSetModel = false}): _agents = agents;
   factory _SesoriAgentList.fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
 
 /// Oldest first.
@@ -99,6 +102,9 @@ class _SesoriAgentList implements SesoriAgentList {
   return EqualUnmodifiableListView(_agents);
 }
 
+/// Whether the bridge has `POST /agents/:id/model`, which sets the model
+/// and effort an agent runs on.
+@override@JsonKey() final  bool supportsSetModel;
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
@@ -113,18 +119,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents)&&(identical(other.supportsSetModel, supportsSetModel) || other.supportsSetModel == supportsSetModel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),supportsSetModel);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentList(agents: $agents)';
+    return 'SesoriAgentList(agents: $agents, supportsSetModel: $supportsSetModel)';
 }
 
 
@@ -135,7 +141,7 @@ abstract mixin class _$SesoriAgentListCopyWith<$Res> implements $SesoriAgentList
   factory _$SesoriAgentListCopyWith(_SesoriAgentList value, $Res Function(_SesoriAgentList) _then) = __$SesoriAgentListCopyWithImpl;
 @override @useResult
 $Res call({
- List<SesoriAgentSummary> agents
+ List<SesoriAgentSummary> agents, bool supportsSetModel
 });
 
 
@@ -152,10 +158,11 @@ class __$SesoriAgentListCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? supportsSetModel = null,}) {
   return _then(_SesoriAgentList(
 agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
-as List<SesoriAgentSummary>,
+as List<SesoriAgentSummary>,supportsSetModel: null == supportsSetModel ? _self.supportsSetModel : supportsSetModel // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -504,6 +511,165 @@ as SesoriAgentPausedBy,
 }
 
 
+}
+
+
+/// @nodoc
+mixin _$SetAgentModelRequest {
+
+ AgentModel get model;
+/// Create a copy of SetAgentModelRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SetAgentModelRequestCopyWith<SetAgentModelRequest> get copyWith => _$SetAgentModelRequestCopyWithImpl<SetAgentModelRequest>(this as SetAgentModelRequest, _$identity);
+
+  /// Serializes this SetAgentModelRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SetAgentModelRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetAgentModelRequest&&(identical(other.model, _this.model) || other.model == _this.model));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SetAgentModelRequest;
+  return Object.hash(runtimeType,_this.model);
+}
+
+@override
+String toString() {
+  final _this = this as SetAgentModelRequest;
+  return 'SetAgentModelRequest(model: ${_this.model})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SetAgentModelRequestCopyWith<$Res>  {
+  factory $SetAgentModelRequestCopyWith(SetAgentModelRequest value, $Res Function(SetAgentModelRequest) _then) = _$SetAgentModelRequestCopyWithImpl;
+@useResult
+$Res call({
+ AgentModel model
+});
+
+
+$AgentModelCopyWith<$Res> get model;
+
+}
+/// @nodoc
+class _$SetAgentModelRequestCopyWithImpl<$Res>
+    implements $SetAgentModelRequestCopyWith<$Res> {
+  _$SetAgentModelRequestCopyWithImpl(this._self, this._then);
+
+  final SetAgentModelRequest _self;
+  final $Res Function(SetAgentModelRequest) _then;
+
+/// Create a copy of SetAgentModelRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? model = null,}) {
+  return _then(SetAgentModelRequest(
+model: null == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as AgentModel,
+  ));
+}
+/// Create a copy of SetAgentModelRequest
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AgentModelCopyWith<$Res> get model {
+  
+  return $AgentModelCopyWith<$Res>(_self.model, (value) {
+    return _then(_self.copyWith(model: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SetAgentModelRequest implements SetAgentModelRequest {
+  const _SetAgentModelRequest({required this.model});
+  factory _SetAgentModelRequest.fromJson(Map<String, dynamic> json) => _$SetAgentModelRequestFromJson(json);
+
+@override final  AgentModel model;
+
+/// Create a copy of SetAgentModelRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SetAgentModelRequestCopyWith<_SetAgentModelRequest> get copyWith => __$SetAgentModelRequestCopyWithImpl<_SetAgentModelRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SetAgentModelRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetAgentModelRequest&&(identical(other.model, model) || other.model == model));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,model);
+}
+
+@override
+String toString() {
+    return 'SetAgentModelRequest(model: $model)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SetAgentModelRequestCopyWith<$Res> implements $SetAgentModelRequestCopyWith<$Res> {
+  factory _$SetAgentModelRequestCopyWith(_SetAgentModelRequest value, $Res Function(_SetAgentModelRequest) _then) = __$SetAgentModelRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ AgentModel model
+});
+
+
+@override $AgentModelCopyWith<$Res> get model;
+
+}
+/// @nodoc
+class __$SetAgentModelRequestCopyWithImpl<$Res>
+    implements _$SetAgentModelRequestCopyWith<$Res> {
+  __$SetAgentModelRequestCopyWithImpl(this._self, this._then);
+
+  final _SetAgentModelRequest _self;
+  final $Res Function(_SetAgentModelRequest) _then;
+
+/// Create a copy of SetAgentModelRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? model = null,}) {
+  return _then(_SetAgentModelRequest(
+model: null == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as AgentModel,
+  ));
+}
+
+/// Create a copy of SetAgentModelRequest
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AgentModelCopyWith<$Res> get model {
+  
+  return $AgentModelCopyWith<$Res>(_self.model, (value) {
+    return _then(_self.copyWith(model: value));
+  });
+}
 }
 
 // dart format on
