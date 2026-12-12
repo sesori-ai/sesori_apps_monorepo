@@ -866,6 +866,9 @@ task to its start and compare it with the app's view of the session. Use fixture
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, waits for the turn
   to end after that question or permission is answered on a harness that steers, reaches an archived session, shows
   as the user's own message, or moves the session's last user message time.
+- The worktree cleanup removes a worktree with uncommitted changes, commits on no branch or an unmerged PR, one whose
+  agent is working, paused or has open work, or one `create_worktree` did not make; deletes a branch; runs a repo-wide
+  `git worktree prune`; or forces a removal git refused.
 
 ## Known Limitations
 
@@ -940,6 +943,10 @@ task to its start and compare it with the app's view of the session. Use fixture
 - The opening notice is delivered at least once: a bridge crash after the harness accepted it but before
   `pending_opening_notice` is cleared sends it again at startup. The window is one database write wide and the repeat
   is harmless, so no delivery id is stored to deduplicate it.
+- Agent worktree cleanup removes only worktrees made with `create_worktree`, and only after their PR merged. A worktree
+  whose PR closed without merging, or that never got one, stays until a later phase adopts those, as do worktrees made
+  any other way. Merged branches stay too. An agent handed new work within the hour after its list emptied can lose
+  a merged worktree it no longer needs; it makes a new one or checks the branch out again.
 
 ## Harness Scope
 
@@ -994,6 +1001,10 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   `GetAgentSkillsHandler`, `GetSkillsHandler` and `UnshareSkillHandler`, with `learning_service_test.dart` (scope and
   profile filtering, edit rights, attach, share and Undo, the caps, the notice, the index and all three routes) and
   `learning_repository_test.dart` (round trip, a hand-written and a broken file, no path traversal, the 8 KB cap).
+  Agent worktrees: `AgentWorktreeService`, `AgentWorktreeCleanupCalculator`, `AgentWorktreeCleanupService` (started
+  by `ScheduledTaskTimerListener`), `AgentWorktreeRepository`, `WorktreeRepository.removeAgentWorktree` and the PR
+  monitor's `GhCliApi.pullRequestForBranch`, with the tests named in the L2 row; plan in
+  [.plan/active/agent-worktrees/PLAN.md](../../.plan/active/agent-worktrees/PLAN.md).
 - Plan: [.plan/completed/sesori-mcp/PLAN.md](../../.plan/completed/sesori-mcp/PLAN.md); agents in
   [.plan/completed/sesori-pivot/PLAN.md](../../.plan/completed/sesori-pivot/PLAN.md).
 
