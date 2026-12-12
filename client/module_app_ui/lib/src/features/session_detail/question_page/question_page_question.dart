@@ -141,8 +141,9 @@ class const QuestionPageTextField({
   }
 }
 
-/// One question: its number and title, text and images, then the control its
-/// kind needs, and for a choice question a note.
+/// One question: its number and title, its section's context when it is the
+/// section's only question, its text and images, then the control its kind
+/// needs, and for a choice question a note.
 class const QuestionPageQuestion({
   super.key,
   required final PageQuestion question,
@@ -162,6 +163,10 @@ class const QuestionPageQuestion({
   /// Whether the choice question shows its note row. A read-only page hides
   /// an empty note; a submitting page keeps it so nothing below moves.
   required final bool showsNote,
+
+  /// The section's heading, body and images, shown under the title when this
+  /// is the section's only question; null when the section shows them above.
+  required final Widget? sectionContext,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -239,6 +244,10 @@ class const QuestionPageQuestion({
                   null => const SizedBox(width: double.infinity),
                 },
               ),
+              if (sectionContext case final sectionContext?) ...[
+                const SizedBox(height: PregoSpacing.md),
+                sectionContext,
+              ],
               if (body != null) ...[
                 const SizedBox(height: PregoSpacing.sm),
                 QuestionPageMarkdown(
