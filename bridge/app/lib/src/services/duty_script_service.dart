@@ -72,7 +72,9 @@ class DutyScriptService({
           if (_output(stdout: stdout) case final output?) {
             await _duties.fire(dutyId: duty.id, output: output);
           }
-        case ScheduledCommandStopped():
+        // A run cut by sleep says nothing about the script: it runs again
+        // when next due, and the streak stays as it was.
+        case ScheduledCommandStopped() || ScheduledCommandInterruptedBySleep():
           return;
         case _:
           final failures = (_failures[duty.id] ?? 0) + 1;
@@ -145,10 +147,14 @@ class DutyScriptService({
         ...tail(stdout: stdout, stderr: stderr),
       ],
       ScheduledCommandTimedOut(:final stdout, :final stderr) => [
-        "Stopped after ${timeout.inSeconds} seconds.",
+        "Timed out after ${timeout.inSeconds} seconds.",
         ...tail(stdout: stdout, stderr: stderr),
       ],
-      ScheduledCommandStopped(:final stdout, :final stderr) => ["Stopped.", ...tail(stdout: stdout, stderr: stderr)],
+      ScheduledCommandStopped(:final stdout, :final stderr) ||
+      ScheduledCommandInterruptedBySleep(:final stdout, :final stderr) => [
+        "Stopped.",
+        ...tail(stdout: stdout, stderr: stderr),
+      ],
       ScheduledCommandCouldNotStart(:final error) => ["Could not start: $error"],
     };
     return [for (final line in lines) _unframed(text: line)];

@@ -527,6 +527,7 @@ class Orchestrator({
         shell: ShellCommandApi.forPlatform(
           platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
           runner: const StreamingProcessRunner(),
+          clock: clock,
           tools: _processRunner,
           environment: Platform.environment,
         ),

@@ -26,6 +26,11 @@ class const ScheduledCommandResultFormatter() {
         _stream(name: "stdout", output: stdout),
         _stream(name: "stderr", output: stderr),
       ].join("\n\n"),
+      ScheduledCommandInterruptedBySleep(:final stdout, :final stderr) => [
+        "stopped because the computer slept while it ran",
+        _stream(name: "stdout", output: stdout),
+        _stream(name: "stderr", output: stderr),
+      ].join("\n\n"),
       ScheduledCommandCouldNotStart(:final error) => "could not start: $error",
     };
   }
