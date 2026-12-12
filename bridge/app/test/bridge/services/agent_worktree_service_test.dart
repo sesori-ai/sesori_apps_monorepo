@@ -367,6 +367,30 @@ void main() {
         isA<AgentWorktreeFolderGone>(),
       );
     });
+
+    test("an agent's own running turn, the one asking, does not keep its worktree in its own list", () async {
+      final worktree = await service.createWorktree(
+        caller: callerOf(builder),
+        folder: null,
+        branch: "mine",
+        base: null,
+      );
+      answerPullRequest(
+        branch: "mine",
+        state: "MERGED",
+        head: await git(["rev-parse", "HEAD"], directory: worktree.path),
+      );
+      await SessionInterruptionDao(database: db).upsertRunning(sessionId: builder.sessionId, startedAt: 1);
+
+      expect(
+        (await service.listWorktrees(caller: callerOf(builder), agentId: null)).single.verdict,
+        isA<AgentWorktreeRemovable>(),
+      );
+      expect(
+        (await service.listWorktrees(caller: callerOf(orchestrator), agentId: builder.id)).single.verdict,
+        isA<AgentWorktreeKept>().having((verdict) => verdict.reason, "reason", AgentWorktreeKeepReason.agentRunning),
+      );
+    });
   });
 
   group("removal", () {

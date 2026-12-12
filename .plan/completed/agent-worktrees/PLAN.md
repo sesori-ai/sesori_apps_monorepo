@@ -189,6 +189,36 @@
     never listed or touched.
   - There is no UI, so no simulator run is needed.
 
+### L3 results (step 5, 2026-12-12)
+
+Run on main `474b583655` plus this step's fix, on slot 1 with a test bridge under `env -i` and an `l3-sandbox.sh`
+HOME (`check` all PASS, deleted afterwards). Claude Code 2.1.345 ran on 9router `test-oai`. The orchestrator and the
+two agents, WT Alpha and WT Beta, called the tools, and the test runner did the git pushes and PRs through the
+sandbox `gh` shim, which held only the scratch-repository token. Scratch PRs #26-#28 were squash-merged, and their
+branches were deleted afterwards.
+
+| Check | Result |
+| --- | --- |
+| `create_worktree`, new branch, under `~/.sesori/worktrees/<repo>-<hash>/` | PASS |
+| `create_worktree`, branch only on origin: checked out at its tip, tracking `origin/<branch>` | PASS |
+| Orchestrator `list_worktrees`: "kept: no PR for its branch", then "kept: PR not merged" | PASS |
+| After the merge: "kept: its agent has open work"; with the list empty: "would remove" | PASS |
+| Dirty worktree: "kept: uncommitted changes"; deleted folder: "would forget: its folder is gone" | PASS |
+| An agent's own list is not held by its own running turn | RED, then fixed in this step and PASS on rerun |
+| Pass at bridge start: removes the merged clean worktree and keeps its branch; forgets the gone folder | PASS |
+| Pass keeps the dirty worktree and the one whose agent has open work | PASS |
+| A missing worktree made with plain `git worktree add` keeps its registration; no `git worktree prune` | PASS |
+| `remove_worktree` refuses another agent's path | PASS |
+| `remove_worktree`: own merged worktree removed while its caller has open work; own dirty one kept | PASS |
+| ACP harness | Not run: the tools do not depend on the harness, and ACP injection is covered by the `sesori-mcp` L3 row |
+
+- **Red, fixed:** an agent's own `list_worktrees` read "kept: its agent is working" for every worktree, because
+  the turn asking was counted as the agent working. `AgentWorktreeService.verdictOf` now ignores the asking
+  session's own turn, and `agent_worktree_service_test.dart` covers it. The orchestrator still sees the agent as
+  working.
+- **Setup note:** under a sandbox HOME, Xcode git's built-in `osxkeychain` credential helper hangs. Runs must set
+  `GIT_CONFIG_NOSYSTEM=1` and use `gh auth git-credential` from the shim.
+
 ## Later phases (rough)
 
 - **Adopt stray worktrees.** Sweep worktrees that were made outside `create_worktree`: in-repo `.worktrees/` or
