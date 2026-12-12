@@ -385,6 +385,10 @@ class OpenCodeV2Plugin._({
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _service.releaseSession(sessionId: sessionId);
 
+  /// The OpenCode server holds every session, so none needs a start.
+  @override
+  Future<void> startSessionProcess({required String sessionId}) async {}
+
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
       PluginSessionReadiness.unavailable;

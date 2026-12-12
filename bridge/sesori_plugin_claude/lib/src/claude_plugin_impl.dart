@@ -464,6 +464,20 @@ final class ClaudePlugin({
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _sessions.releaseProcess(sessionId: sessionId);
 
+  /// Resumes the session's process with no turn, so its MCP servers can be
+  /// read and signed in to.
+  @override
+  Future<void> startSessionProcess({required String sessionId}) async {
+    // A session created here has no transcript until its first turn starts,
+    // so there is nothing to resume; its first prompt starts the process.
+    if (_unstartedSessions.contains(sessionId)) return;
+    final directory = await _directoryForSession(sessionId);
+    if (directory == null) {
+      throw const PluginOperationException.notFound(operation: "startSessionProcess", message: "session not found");
+    }
+    await _sessions.startProcess(sessionId: sessionId, directory: directory);
+  }
+
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
       _sessions.getSessionReadiness(

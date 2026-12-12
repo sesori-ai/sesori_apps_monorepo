@@ -54,6 +54,16 @@ void main() {
     expect(server.sampleParams?["expectedTurnId"], "turn-resumed");
     expect((await server.plugin.getSessionStatuses())["t-1"], isA<PluginSessionStatusBusy>());
   });
+
+  test("starting an idle session's process loads its thread once, without a turn", () async {
+    final server = await _AppServer.start(resumedTurnStatus: "completed");
+
+    await server.plugin.startSessionProcess(sessionId: "t-1");
+    await server.plugin.startSessionProcess(sessionId: "t-1");
+
+    expect(server.methods.where((method) => method == "thread/resume"), hasLength(1));
+    expect(server.methods, isNot(contains("turn/start")));
+  });
 }
 
 /// A loopback app-server that answers what a side question needs.

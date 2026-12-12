@@ -1078,6 +1078,19 @@ class SessionRepository({
     }
   }
 
+  /// Starts the harness process that holds [sessionId] without running a
+  /// turn, starting its plugin first when it is not running. Throws when the
+  /// session is unknown or the process cannot start.
+  Future<void> startSessionProcess({required String sessionId}) async {
+    const operation = SessionOperation.startSessionProcess;
+    final binding = await _requireBinding(sessionId: sessionId, operation: operation);
+    await _useBoundSessionPlugin(
+      binding: binding,
+      operation: operation,
+      body: (plugin) => plugin.startSessionProcess(sessionId: binding.backendSessionId),
+    );
+  }
+
   /// The agent and model [sessionId]'s backend has selected, with a check that
   /// the plugin generation that read them is still current. Null when the
   /// plugin is not running or cannot tell. Never starts a stopped backend.

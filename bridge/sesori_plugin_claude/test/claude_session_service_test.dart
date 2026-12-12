@@ -1568,6 +1568,43 @@ void main() {
       });
     });
 
+    group("start process", () {
+      test("resumes an idle session with no selection and no turn, then reaps it", () async {
+        await harness.start();
+        final process = await harness.firstProcess;
+        final spec = harness.specs.single;
+        expect(spec.launch, isA<ClaudeResumedSession>());
+        expect(spec.purpose, ClaudeProcessPurpose.session);
+        expect([spec.model, spec.effort, spec.permissionMode], [null, null, null]);
+        expect(_userFrames(process), isEmpty);
+        expect(harness.repository.isResident(sessionId: testSessionId), isTrue);
+        expect(harness.service.currentWorkState, PluginWorkState.idle);
+        expect(harness.clock.delays, [const Duration(minutes: 5)]);
+
+        harness.clock.elapse();
+        await _waitForStdinClose(process);
+        expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
+      });
+
+      test("keeps a resident process and rearms its idle reap", () async {
+        unawaited(harness.enqueue("first"));
+        final process = await harness.firstProcess;
+        await waitForFrame(process, "user");
+        process.emit(_result());
+        await harness.waitForIdle();
+
+        await harness.start();
+        expect(harness.processes, hasLength(1));
+        expect(harness.clock.delays, [const Duration(minutes: 5), const Duration(minutes: 5)]);
+        // The reap armed when the turn ended no longer ends the process.
+        harness.clock.elapseAt(index: 0);
+        await pump();
+        expect(process.stdinClosed, isFalse);
+        harness.clock.elapseAt(index: 1);
+        await _waitForStdinClose(process);
+      });
+    });
+
     group("rewind", () {
       setUp(() => harness.writeTranscript());
 
@@ -1924,6 +1961,8 @@ final class _ServiceHarness({
     question: "Why?",
     history: const [],
   );
+
+  Future<void> start() => service.startProcess(sessionId: testSessionId, directory: "/tmp/project");
 
   Future<FakeClaudeProcess> processAt(int index) async {
     for (var attempt = 0; attempt < 100; attempt++) {

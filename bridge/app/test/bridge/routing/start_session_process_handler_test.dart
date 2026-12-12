@@ -1,0 +1,87 @@
+import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
+import "package:sesori_bridge/src/routing/start_session_process_handler.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../../helpers/test_database.dart";
+import "routing_test_helpers.dart";
+
+void main() {
+  group("StartSessionProcessHandler", () {
+    late FakeBridgePlugin plugin;
+    late StartSessionProcessHandler handler;
+
+    setUp(() async {
+      plugin = FakeBridgePlugin();
+      final db = createTestDatabase();
+      addTearDown(db.close);
+      await recordSessionBinding(
+        database: db,
+        sessionId: "s-1",
+        backendSessionId: "backend-s-1",
+        pluginId: plugin.id,
+        projectId: "/repo",
+        parentSessionId: null,
+      );
+      handler = StartSessionProcessHandler(
+        sessionRepository: singlePluginSessionRepository(
+          plugin: plugin,
+          sessionDao: db.sessionDao,
+          projectsDao: db.projectsDao,
+          unseenCalculator: const SessionUnseenCalculator(),
+        ),
+      );
+    });
+
+    tearDown(() => plugin.close());
+
+    test("canHandle POST /session/process/start and rejects GET", () {
+      expect(handler.canHandle(makeRequest("POST", "/session/process/start")), isTrue);
+      expect(handler.canHandle(makeRequest("GET", "/session/process/start")), isFalse);
+    });
+
+    test("starts the backend session's process and answers started", () async {
+      final response = await handler.handle(
+        request: makeRequest("POST", "/session/process/start"),
+        body: const SessionIdRequest(sessionId: "s-1"),
+      );
+
+      expect(response, isA<StartSessionProcessStarted>());
+      expect(plugin.startedSessions, ["backend-s-1"]);
+    });
+
+    test("answers the plugin's reason when it cannot restore the session", () async {
+      plugin.startSessionProcessError = PluginWorkingDirectoryMissingException(
+        operation: "startSessionProcess",
+        path: "/gone",
+        cause: null,
+      );
+
+      final response = await handler.handle(
+        request: makeRequest("POST", "/session/process/start"),
+        body: const SessionIdRequest(sessionId: "s-1"),
+      );
+
+      expect(
+        response,
+        isA<StartSessionProcessRefused>().having(
+          (refused) => refused.message,
+          "message",
+          "This session's folder no longer exists, so it cannot be continued.",
+        ),
+      );
+    });
+
+    test("an unknown session fails as not found", () async {
+      await expectLater(
+        () => handler.handle(
+          request: makeRequest("POST", "/session/process/start"),
+          body: const SessionIdRequest(sessionId: "missing"),
+        ),
+        throwsA(isA<PluginOperationException>().having((error) => error.statusCode, "statusCode", 404)),
+      );
+      expect(plugin.startedSessions, isEmpty);
+    });
+  });
+}

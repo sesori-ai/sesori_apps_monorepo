@@ -1225,6 +1225,18 @@ class CodexPlugin._({
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _idleThreads.releaseNow(threadId: sessionId, holdsWork: _threadTreeHoldsWork);
 
+  /// Loads the thread with no turn, so its MCP servers can be read and signed
+  /// in to. The idle release unloads it again like any idle thread.
+  @override
+  Future<void> startSessionProcess({required String sessionId}) async {
+    await _connectedClient();
+    // A resume can reveal a turn still running, which becomes the active turn.
+    final evidenceRevision = _turnEvidenceRevisionByThread[sessionId] ?? 0;
+    final resumed = await _sessionService.resumeThreadIfNeeded(threadId: sessionId, force: false);
+    _applyResumedThread(threadId: sessionId, resumed: resumed, evidenceRevision: evidenceRevision);
+    _idleThreads.noteActivity(threadId: sessionId);
+  }
+
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;
 

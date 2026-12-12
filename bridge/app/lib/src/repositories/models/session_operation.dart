@@ -53,6 +53,7 @@ enum SessionOperation() {
   sendPage,
   deliverNotice,
   releaseSession,
+  startSessionProcess,
   manageWakeUps,
   lookUpToolSessions,
   requestToolApproval,

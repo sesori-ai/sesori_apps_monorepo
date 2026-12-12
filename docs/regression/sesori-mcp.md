@@ -512,6 +512,14 @@ active Hermes profile has no MCP servers of its own, because a session given one
   session runs on the same harness and is covered by the sign-in's effect scope (any session for a harness-wide
   sign-in, only that session for a session one, none for a project-wide sign-in made from a project) settles as done with the note "Signed in from the app.", and Sesori hears it like
   a user's Done. `list_todos` names the server.
+- The To-do's Sign in button first starts the agent's session without running a turn (`POST /session/process/start`
+  with a `SessionIdRequest`), then opens the session's MCP inventory, so a Claude Code or Codex session whose process
+  stopped while idle lists its servers instead of asking to be started. The button shows a spinner while it starts;
+  a refusal (`StartSessionProcessResponse.refused`, such as a deleted session folder) or a failed request shows an
+  error alert with the reason and opens nothing. Claude Code resumes the process with no selection and Codex loads the
+  thread; either ends again after the harness's idle timeout like any idle session. Other harnesses hold no process
+  per session and answer started at once. An older bridge without the route (the router's 404) opens the inventory
+  as before.
 - The To-do detail shows one multi-line Note (optional) field above Done, Reject and Refine; each button sends the
   note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps
   the To-do open with a Refining tag and clears the note; Done and Reject close it.
