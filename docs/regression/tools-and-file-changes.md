@@ -442,6 +442,15 @@ sub-agent parts.
   Verified live through a name-joining proxy: `list_tasks` succeeded. Muse 1.4.28
   ignores the Responses `namespace` field, so this relies on the model endpoint
   returning joined names, as Meta's endpoint is assumed to.
+  Live check without a Meta account: in an isolated `env -i` HOME, point Muse's
+  `settings.json` `endpoint_transport.base_url` at a local proxy that joins each
+  `namespace` + tool name before forwarding to an OpenAI-compatible test model,
+  set `META_API_KEY` to that model's key, plant marker-writing `.mcp.json`,
+  `.muse/settings.json` and `.muse/hooks.json` in the project, then ask for
+  `list_tasks`. Expect it to succeed, Muse's `session/start` to admit only
+  `sesori_bridge`, and no marker files. If it fails against Meta's endpoint, set
+  `injectsSesoriTools => false` in `muse_plugin_descriptor.dart` and drop `muse`
+  from `carryingBeforeProbes` in `plugin_registry_test.dart`.
 - Grok uses that standard ACP lifecycle with exact live permission linkage.
   Root history replaces only metadata-identified `spawn_subagent` tools with one
   deterministic child-linked subtask tile, using the exact child's persisted

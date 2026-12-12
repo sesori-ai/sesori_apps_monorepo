@@ -151,7 +151,7 @@ Your laptop and phone perform an ephemeral X25519 key exchange, then encrypt eve
 | [Oh My Pi](https://github.com/can1357/oh-my-pi) | ACP-based integration. |
 | [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) | ACP-based integration through Sesori's managed adapter. |
 | [Grok Build](https://x.ai/cli) | ACP-based integration with xAI's user-installed CLI. |
-| [Muse Code](https://dev.meta.ai/docs/muse-code) | ACP-based integration with managed installation of Meta's pinned release. |
+| [Muse Code](https://dev.meta.ai/docs/muse-code) | Integration over Muse's own `muse serve` protocol with managed installation of Meta's pinned release. |
 
 Every integration ships enabled by default — pick your assistant when you start a session, and run several at once on the same Bridge.
 
@@ -314,10 +314,11 @@ Every integration ships enabled by default — pick your assistant when you star
   the Bridge's environment. There is no phone-driven login.
 - **Model:** pick a Muse model, from the models your account can use, per
   session in Sesori. New sessions start on the model Muse's own settings name.
-- **Workspace trust:** Sesori starts Muse untrusted (no `--trust-workspace`),
-  so a checkout's own Muse rules, skills, hooks and MCP servers never load.
-  Muse 1.4.28 then also withholds the MCP server Sesori passes in, so Muse
-  sessions don't get Sesori's tools.
+- **Workspace trust:** Sesori runs `muse serve` untrusted (no `--trust-workspace`),
+  so a checkout's own Muse rules, skills, hooks and MCP servers never load. Each
+  session admits only Sesori's own MCP server, so Muse sessions get Sesori's tools.
+- **Commands:** `/compact` is the one Muse command Sesori offers. Reasoning effort
+  is set per session from the model's own levels.
 
 </details>
 
