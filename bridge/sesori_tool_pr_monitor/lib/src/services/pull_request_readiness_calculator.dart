@@ -84,11 +84,12 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
   /// a PR Codex is active on is held: until Codex finished reviewing the head
   /// and then stayed quiet for [codexQuiet]. A Codex that has not finished
   /// the head [codexReviewWindow] after its commit, still running or done
-  /// only with an older head, holds no longer. Its inline comments need
+  /// only with an older head, holds no longer. A review that failed on the
+  /// head holds nothing: no findings will come. Its inline comments need
   /// replies like any review thread's.
   String? codexBlocker({required PullRequestSnapshot snapshot, required DateTime at}) {
     final codex = snapshot.codexReview;
-    if (codex == null) return null;
+    if (codex == null || codex.failedSha == snapshot.headSha) return null;
     if (codex.completedSha != snapshot.headSha) {
       final liftsAt = codex.headCommittedAt.add(codexReviewWindow);
       if (!at.isBefore(liftsAt)) return null;

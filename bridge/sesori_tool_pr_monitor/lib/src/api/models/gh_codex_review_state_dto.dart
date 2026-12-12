@@ -9,6 +9,7 @@ part "gh_codex_review_state_dto.g.dart";
 
 enum GhCodexReviewStatusDto() {
   completed,
+  failed,
   unknown,
 }
 

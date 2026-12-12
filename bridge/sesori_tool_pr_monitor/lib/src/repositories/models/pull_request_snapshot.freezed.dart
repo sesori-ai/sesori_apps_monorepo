@@ -316,7 +316,9 @@ mixin _$PullRequestCodexReview {
 
 /// The commit Codex's latest finished review covers; null while a
 /// review runs or after one ended any other way.
- String? get completedSha;/// Codex's latest activity on the PR: the summary comment's last edit, or
+ String? get completedSha;/// The commit Codex's latest review failed on, such as on hitting its
+/// usage limits; null unless that review failed. No review will follow.
+ String? get failedSha;/// Codex's latest activity on the PR: the summary comment's last edit, or
 /// its latest review or inline comment.
  DateTime get lastActivityAt;/// When the head commit was made, which starts the head's review window.
  DateTime get headCommittedAt;
@@ -331,20 +333,20 @@ $PullRequestCodexReviewCopyWith<PullRequestCodexReview> get copyWith => _$PullRe
 @override
 bool operator ==(Object other) {
   final _this = this as PullRequestCodexReview;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestCodexReview&&(identical(other.completedSha, _this.completedSha) || other.completedSha == _this.completedSha)&&(identical(other.lastActivityAt, _this.lastActivityAt) || other.lastActivityAt == _this.lastActivityAt)&&(identical(other.headCommittedAt, _this.headCommittedAt) || other.headCommittedAt == _this.headCommittedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestCodexReview&&(identical(other.completedSha, _this.completedSha) || other.completedSha == _this.completedSha)&&(identical(other.failedSha, _this.failedSha) || other.failedSha == _this.failedSha)&&(identical(other.lastActivityAt, _this.lastActivityAt) || other.lastActivityAt == _this.lastActivityAt)&&(identical(other.headCommittedAt, _this.headCommittedAt) || other.headCommittedAt == _this.headCommittedAt));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PullRequestCodexReview;
-  return Object.hash(runtimeType,_this.completedSha,_this.lastActivityAt,_this.headCommittedAt);
+  return Object.hash(runtimeType,_this.completedSha,_this.failedSha,_this.lastActivityAt,_this.headCommittedAt);
 }
 
 @override
 String toString() {
   final _this = this as PullRequestCodexReview;
-  return 'PullRequestCodexReview(completedSha: ${_this.completedSha}, lastActivityAt: ${_this.lastActivityAt}, headCommittedAt: ${_this.headCommittedAt})';
+  return 'PullRequestCodexReview(completedSha: ${_this.completedSha}, failedSha: ${_this.failedSha}, lastActivityAt: ${_this.lastActivityAt}, headCommittedAt: ${_this.headCommittedAt})';
 }
 
 
@@ -355,7 +357,7 @@ abstract mixin class $PullRequestCodexReviewCopyWith<$Res>  {
   factory $PullRequestCodexReviewCopyWith(PullRequestCodexReview value, $Res Function(PullRequestCodexReview) _then) = _$PullRequestCodexReviewCopyWithImpl;
 @useResult
 $Res call({
- String? completedSha, DateTime lastActivityAt, DateTime headCommittedAt
+ String? completedSha, String? failedSha, DateTime lastActivityAt, DateTime headCommittedAt
 });
 
 
@@ -372,9 +374,10 @@ class _$PullRequestCodexReviewCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestCodexReview
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? completedSha = freezed,Object? lastActivityAt = null,Object? headCommittedAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? completedSha = freezed,Object? failedSha = freezed,Object? lastActivityAt = null,Object? headCommittedAt = null,}) {
   return _then(PullRequestCodexReview(
 completedSha: freezed == completedSha ? _self.completedSha : completedSha // ignore: cast_nullable_to_non_nullable
+as String?,failedSha: freezed == failedSha ? _self.failedSha : failedSha // ignore: cast_nullable_to_non_nullable
 as String?,lastActivityAt: null == lastActivityAt ? _self.lastActivityAt : lastActivityAt // ignore: cast_nullable_to_non_nullable
 as DateTime,headCommittedAt: null == headCommittedAt ? _self.headCommittedAt : headCommittedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
@@ -389,12 +392,15 @@ as DateTime,
 
 
 class _PullRequestCodexReview implements PullRequestCodexReview {
-  const _PullRequestCodexReview({required this.completedSha, required this.lastActivityAt, required this.headCommittedAt});
+  const _PullRequestCodexReview({required this.completedSha, required this.failedSha, required this.lastActivityAt, required this.headCommittedAt});
   
 
 /// The commit Codex's latest finished review covers; null while a
 /// review runs or after one ended any other way.
 @override final  String? completedSha;
+/// The commit Codex's latest review failed on, such as on hitting its
+/// usage limits; null unless that review failed. No review will follow.
+@override final  String? failedSha;
 /// Codex's latest activity on the PR: the summary comment's last edit, or
 /// its latest review or inline comment.
 @override final  DateTime lastActivityAt;
@@ -411,18 +417,18 @@ _$PullRequestCodexReviewCopyWith<_PullRequestCodexReview> get copyWith => __$Pul
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestCodexReview&&(identical(other.completedSha, completedSha) || other.completedSha == completedSha)&&(identical(other.lastActivityAt, lastActivityAt) || other.lastActivityAt == lastActivityAt)&&(identical(other.headCommittedAt, headCommittedAt) || other.headCommittedAt == headCommittedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestCodexReview&&(identical(other.completedSha, completedSha) || other.completedSha == completedSha)&&(identical(other.failedSha, failedSha) || other.failedSha == failedSha)&&(identical(other.lastActivityAt, lastActivityAt) || other.lastActivityAt == lastActivityAt)&&(identical(other.headCommittedAt, headCommittedAt) || other.headCommittedAt == headCommittedAt));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,completedSha,lastActivityAt,headCommittedAt);
+    return Object.hash(runtimeType,completedSha,failedSha,lastActivityAt,headCommittedAt);
 }
 
 @override
 String toString() {
-    return 'PullRequestCodexReview(completedSha: $completedSha, lastActivityAt: $lastActivityAt, headCommittedAt: $headCommittedAt)';
+    return 'PullRequestCodexReview(completedSha: $completedSha, failedSha: $failedSha, lastActivityAt: $lastActivityAt, headCommittedAt: $headCommittedAt)';
 }
 
 
@@ -433,7 +439,7 @@ abstract mixin class _$PullRequestCodexReviewCopyWith<$Res> implements $PullRequ
   factory _$PullRequestCodexReviewCopyWith(_PullRequestCodexReview value, $Res Function(_PullRequestCodexReview) _then) = __$PullRequestCodexReviewCopyWithImpl;
 @override @useResult
 $Res call({
- String? completedSha, DateTime lastActivityAt, DateTime headCommittedAt
+ String? completedSha, String? failedSha, DateTime lastActivityAt, DateTime headCommittedAt
 });
 
 
@@ -450,9 +456,10 @@ class __$PullRequestCodexReviewCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestCodexReview
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? completedSha = freezed,Object? lastActivityAt = null,Object? headCommittedAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? completedSha = freezed,Object? failedSha = freezed,Object? lastActivityAt = null,Object? headCommittedAt = null,}) {
   return _then(_PullRequestCodexReview(
 completedSha: freezed == completedSha ? _self.completedSha : completedSha // ignore: cast_nullable_to_non_nullable
+as String?,failedSha: freezed == failedSha ? _self.failedSha : failedSha // ignore: cast_nullable_to_non_nullable
 as String?,lastActivityAt: null == lastActivityAt ? _self.lastActivityAt : lastActivityAt // ignore: cast_nullable_to_non_nullable
 as DateTime,headCommittedAt: null == headCommittedAt ? _self.headCommittedAt : headCommittedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,

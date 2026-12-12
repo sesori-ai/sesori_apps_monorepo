@@ -25,5 +25,6 @@ _GhCodexCodeReviewDto _$GhCodexCodeReviewDtoFromJson(Map json) => _GhCodexCodeRe
 
 const _$GhCodexReviewStatusDtoEnumMap = {
   GhCodexReviewStatusDto.completed: 'completed',
+  GhCodexReviewStatusDto.failed: 'failed',
   GhCodexReviewStatusDto.unknown: 'unknown',
 };

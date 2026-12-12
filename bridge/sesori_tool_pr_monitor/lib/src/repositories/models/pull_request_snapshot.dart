@@ -110,6 +110,10 @@ sealed class PullRequestCodexReview with _$PullRequestCodexReview {
     /// review runs or after one ended any other way.
     required String? completedSha,
 
+    /// The commit Codex's latest review failed on, such as on hitting its
+    /// usage limits; null unless that review failed. No review will follow.
+    required String? failedSha,
+
     /// Codex's latest activity on the PR: the summary comment's last edit, or
     /// its latest review or inline comment.
     required DateTime lastActivityAt,

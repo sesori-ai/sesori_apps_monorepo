@@ -301,6 +301,10 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
         GhCodexCodeReviewDto(status: GhCodexReviewStatusDto.completed, :final commitSha) => commitSha,
         _ => null,
       },
+      failedSha: switch (latest.review) {
+        GhCodexCodeReviewDto(status: GhCodexReviewStatusDto.failed, :final commitSha) => commitSha,
+        _ => null,
+      },
       lastActivityAt: activity.reduce((a, b) => a.isAfter(b) ? a : b),
       headCommittedAt: headCommittedAt,
     );

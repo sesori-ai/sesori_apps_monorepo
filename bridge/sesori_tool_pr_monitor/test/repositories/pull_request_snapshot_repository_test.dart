@@ -316,6 +316,7 @@ void main() {
         review,
         PullRequestCodexReview(
           completedSha: "abc",
+          failedSha: null,
           lastActivityAt: DateTime.utc(2026, 11, 20, 11, 45),
           headCommittedAt: DateTime.utc(2026, 11, 20, 9, 55),
         ),
@@ -326,8 +327,18 @@ void main() {
       for (final state in [codeReview(status: "running"), codeReview(status: "something-new"), "{not json"]) {
         final review = await fetchWith(comments: [summary(state: state, editedAt: null)]);
         expect(review?.completedSha, isNull, reason: state);
+        expect(review?.failedSha, isNull, reason: state);
         expect(review?.lastActivityAt, DateTime.utc(2026, 11, 20, 11), reason: "unedited, so its creation counts");
       }
+    });
+
+    test("a failed review names the commit it failed on", () async {
+      final review = await fetchWith(
+        comments: [summary(state: codeReview(status: "failed"), editedAt: null)],
+      );
+
+      expect(review?.completedSha, isNull);
+      expect(review?.failedSha, "abc");
     });
   });
 
