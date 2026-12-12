@@ -443,14 +443,18 @@ sub-agent parts.
   ignores the Responses `namespace` field, so this relies on the model endpoint
   returning joined names, as Meta's endpoint is assumed to.
   Live check without a Meta account: in an isolated `env -i` HOME, point Muse's
-  `settings.json` `endpoint_transport.base_url` at a local proxy that joins each
-  `namespace` + tool name before forwarding to an OpenAI-compatible test model,
-  set `META_API_KEY` to that model's key, plant marker-writing `.mcp.json`,
-  `.muse/settings.json` and `.muse/hooks.json` in the project, then ask for
-  `list_tasks`. Expect it to succeed, Muse's `session/start` to admit only
+  `settings.json` `endpoint_transport.base_url` at a local proxy in front of an
+  OpenAI-compatible test model. The proxy forwards Muse's requests, tool
+  definitions included, unchanged; on the model's reply it rewrites each function
+  call's separate `"namespace": "mcp__sesori_bridge", "name": "list_tasks"` into
+  `"name": "mcp__sesori_bridge.list_tasks"` (the qualified name the passing run
+  used) before Muse reads it. Set `META_API_KEY` to the test model's key, plant
+  marker-writing `.mcp.json`, `.muse/settings.json` and `.muse/hooks.json` in
+  the project, then ask for `list_tasks`. Expect it to succeed, Muse's `session/start` to admit only
   `sesori_bridge`, and no marker files. If it fails against Meta's endpoint, set
-  `injectsSesoriTools => false` in `muse_plugin_descriptor.dart` and drop `muse`
-  from `carryingBeforeProbes` in `plugin_registry_test.dart`.
+  `injectsSesoriTools => false` in `muse_plugin_descriptor.dart`, expect it
+  `isFalse` in `muse_plugin_descriptor_test.dart`, and drop `muse` from
+  `carryingBeforeProbes` in `plugin_registry_test.dart`.
 - Grok uses that standard ACP lifecycle with exact live permission linkage.
   Root history replaces only metadata-identified `spawn_subagent` tools with one
   deterministic child-linked subtask tile, using the exact child's persisted
