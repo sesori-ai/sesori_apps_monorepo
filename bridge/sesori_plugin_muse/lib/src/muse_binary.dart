@@ -15,6 +15,11 @@ abstract final class MuseBinary() {
   static const String acpEnvironmentKey = "MUSE_EXPERIMENTAL_ACP";
   static const String acpEnvironmentValue = "on";
 
+  /// Muse withholds every MCP server, Sesori's included, and skips the
+  /// project's rules and skills in an untrusted workspace. Sesori sessions run
+  /// in projects the user opened, so each session's workspace is trusted.
+  static const String trustWorkspaceFlag = "--trust-workspace";
+
   static const String loginActionHint = "Run `muse login` on the bridge machine, then retry Muse Code.";
 
   /// Muse refuses `session/new` with ACP `auth_required` while logged out.
@@ -39,7 +44,7 @@ abstract final class MuseBinary() {
     return AcpLaunchSpec(
       includeParentEnvironment: true,
       command: binary,
-      args: const ["acp"],
+      args: const ["acp", trustWorkspaceFlag],
       cwd: cwd,
       environment: {...environment, acpEnvironmentKey: acpEnvironmentValue},
     );

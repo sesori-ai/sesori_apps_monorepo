@@ -78,14 +78,18 @@ void main() {
       });
     }
 
-    test("launches `muse acp` with the registry's experimental switch", () {
+    test("launches `muse acp` with the registry's experimental switch in a trusted workspace", () {
       expect(MusePluginIdentity.id, "muse");
       expect(MusePluginIdentity.displayName, "Muse Code");
       expect(plugin.id, MusePluginIdentity.id);
       expect(plugin.launchSpec.command, "/opt/muse");
-      expect(plugin.launchSpec.args, ["acp"]);
+      expect(plugin.launchSpec.args, ["acp", "--trust-workspace"]);
       expect(plugin.launchSpec.cwd, "/repo");
       expect(plugin.launchSpec.environment, const {"HOME": "/home/user", "MUSE_EXPERIMENTAL_ACP": "on"});
+    });
+
+    test("replays a session's history on the process that holds it", () {
+      expect(plugin.replaysResidentHistoryOnLiveProcess, isTrue);
     });
 
     test("logged out: connects without authenticate, and discovery asks for a local `muse login`", () async {

@@ -7,7 +7,7 @@
 <h1 align="center">Run your AI coding agents from your phone.</h1>
 
 <p align="center">
-  Sesori is the mobile cockpit for your AI coding sessions — <a href="https://opencode.ai" target="_blank" rel="noopener">OpenCode</a>, <a href="https://github.com/openai/codex" target="_blank" rel="noopener">OpenAI Codex CLI</a>, <a href="https://github.com/github/copilot-cli" target="_blank" rel="noopener">GitHub Copilot CLI</a>, <a href="https://antigravity.google" target="_blank" rel="noopener">Google Antigravity</a>, <a href="https://cursor.com" target="_blank" rel="noopener">Cursor</a>, <a href="https://claude.com" target="_blank" rel="noopener">Claude Code</a>, <a href="https://github.com/NousResearch/hermes-agent" target="_blank" rel="noopener">Hermes Agent</a>, <a href="https://github.com/badlogic/pi-mono" target="_blank" rel="noopener">Pi</a>, and <a href="https://github.com/can1357/oh-my-pi" target="_blank" rel="noopener">Oh My Pi</a>.<br/>
+  Sesori is the mobile cockpit for your AI coding sessions — <a href="https://opencode.ai" target="_blank" rel="noopener">OpenCode</a>, <a href="https://github.com/openai/codex" target="_blank" rel="noopener">OpenAI Codex CLI</a>, <a href="https://github.com/github/copilot-cli" target="_blank" rel="noopener">GitHub Copilot CLI</a>, <a href="https://antigravity.google" target="_blank" rel="noopener">Google Antigravity</a>, <a href="https://cursor.com" target="_blank" rel="noopener">Cursor</a>, <a href="https://claude.com" target="_blank" rel="noopener">Claude Code</a>, <a href="https://github.com/NousResearch/hermes-agent" target="_blank" rel="noopener">Hermes Agent</a>, <a href="https://github.com/badlogic/pi-mono" target="_blank" rel="noopener">Pi</a>, <a href="https://github.com/can1357/oh-my-pi" target="_blank" rel="noopener">Oh My Pi</a>, and <a href="https://dev.meta.ai/docs/muse-code" target="_blank" rel="noopener">Muse Code</a>.<br/>
   Leave your laptop. Take the session.
 </p>
 
@@ -151,6 +151,7 @@ Your laptop and phone perform an ephemeral X25519 key exchange, then encrypt eve
 | [Oh My Pi](https://github.com/can1357/oh-my-pi) | ACP-based integration. |
 | [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) | ACP-based integration through Sesori's managed adapter. |
 | [Grok Build](https://x.ai/cli) | ACP-based integration with xAI's user-installed CLI. |
+| [Muse Code](https://dev.meta.ai/docs/muse-code) | ACP-based integration with managed installation of Meta's pinned release. |
 
 Every integration ships enabled by default — pick your assistant when you start a session, and run several at once on the same Bridge.
 
@@ -299,6 +300,22 @@ Every integration ships enabled by default — pick your assistant when you star
   sessions are not discovered automatically.
 - **Deletion:** deleting a Hermes session removes Sesori's copy of it; Hermes
   keeps its own record until upstream offers a delete API.
+
+</details>
+
+<details>
+<summary><strong>Muse Code notes</strong></summary>
+
+- **Version:** requires Muse Code 1.4.28 or later.
+- **Install:** the Bridge can install the pinned Muse Code 1.4.28 release, or it
+  uses a suitable `muse` from your PATH. Point `--muse-bin <path>` at a specific
+  binary to make it authoritative (managed install is then disabled).
+- **Login:** run `muse login` on the Bridge machine, or set `META_API_KEY` in
+  the Bridge's environment. There is no phone-driven login.
+- **Model:** pick a Muse model, from the models your account can use, per
+  session in Sesori. New sessions start on the model Muse's own settings name.
+- **Workspace trust:** Sesori starts Muse with `--trust-workspace`, so each
+  project's Muse rules, skills and MCP servers load, as do Sesori's tools.
 
 </details>
 
