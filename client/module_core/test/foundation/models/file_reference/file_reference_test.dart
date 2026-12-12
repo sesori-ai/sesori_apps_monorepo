@@ -125,5 +125,20 @@ void main() {
       expect(parseAbsoluteFileReference(raw: "prototypes/calm.mp4"), isNull);
       expect(parseAbsoluteFileReference(raw: "https://example.com/a.mp4"), isNull);
     });
+
+    test("decodes the percent escapes Markdown puts in a link's path", () {
+      expect(
+        parseAbsoluteFileReference(raw: "/Users/me/My%20Demo.mp4"),
+        const FileReference(absolutePath: "/Users/me/My Demo.mp4", line: null),
+      );
+      expect(
+        parseAbsoluteFileReference(raw: "/Users/me/caf%C3%A9.png"),
+        const FileReference(absolutePath: "/Users/me/café.png", line: null),
+      );
+      expect(
+        parseAbsoluteFileReference(raw: "/Users/me/100%.txt"),
+        const FileReference(absolutePath: "/Users/me/100%.txt", line: null),
+      );
+    });
   });
 }

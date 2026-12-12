@@ -105,16 +105,33 @@ bool _isSchemelessUrl({required String path}) {
 /// against a session's directory.
 bool looksLikeFileReference({required String raw}) => recognizeFilePath(raw: raw) != null;
 
-/// Parses [raw] as a [FileReference] when it names an absolute path, for text
-/// with no session directory to resolve a relative path against. Returns
+/// Parses [raw] as a [FileReference] when it names an absolute path, for a
+/// Markdown link with no session directory to resolve a relative path
+/// against. Markdown percent-encodes a link's spaces and non-ASCII letters,
+/// so a plain path is decoded first; a `file://` URI decodes itself. Returns
 /// `null` when [raw] is not a file reference or is relative.
 FileReference? parseAbsoluteFileReference({required String raw}) {
   final recognized = recognizeFilePath(raw: raw);
   if (recognized == null) return null;
-  final context = _pathContextFor(path: recognized.path);
-  if (!context.isAbsolute(recognized.path)) return null;
-  return FileReference(absolutePath: context.normalize(recognized.path), line: recognized.line);
+  final path = raw.trim().toLowerCase().startsWith("file://") ? recognized.path : _decodePercents(raw: recognized.path);
+  final context = _pathContextFor(path: path);
+  if (!context.isAbsolute(path)) return null;
+  return FileReference(absolutePath: context.normalize(path), line: recognized.line);
 }
+
+/// [raw] with its percent escapes decoded, or as it is when one is malformed,
+/// as in a file literally named `100%.txt`.
+String _decodePercents({required String raw}) {
+  if (_malformedPercent.hasMatch(raw)) return raw;
+  try {
+    return Uri.decodeFull(raw);
+  } on FormatException {
+    // Escapes that are not UTF-8.
+    return raw;
+  }
+}
+
+final _malformedPercent = RegExp("%(?![0-9A-Fa-f]{2})");
 
 /// Parses [raw] as a [FileReference], resolving a relative path against
 /// [sessionDirectory], with the path semantics of that directory's host.

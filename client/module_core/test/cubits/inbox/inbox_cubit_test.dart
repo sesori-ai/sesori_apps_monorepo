@@ -117,6 +117,7 @@ void main() {
   late MockProductAnalyticsService analytics;
   late _MockInboxSectionsStore sectionsStore;
   late _MockSessionRepository sessionRepository;
+  late MockFileReferenceOpenService fileOpener;
 
   InboxCubit createCubit() {
     final cubit = InboxCubit(
@@ -126,6 +127,7 @@ void main() {
       productAnalyticsService: analytics,
       sectionsStore: sectionsStore,
       sessionRepository: sessionRepository,
+      fileReferenceOpener: fileOpener,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -157,6 +159,7 @@ void main() {
     inboxRepository = _MockInboxRepository();
     sectionsStore = _MockInboxSectionsStore();
     sessionRepository = _MockSessionRepository();
+    fileOpener = MockFileReferenceOpenService();
     when(
       () => sectionsStore.readExpanded(
         bridgeId: any(named: "bridgeId"),
@@ -945,6 +948,18 @@ void main() {
 
       expect(result, isA<SessionProcessStartReady>());
       verifyNever(() => sessionRepository.startSessionProcess(sessionId: any(named: "sessionId")));
+    });
+  });
+
+  group("openFileReference", () {
+    test("opens an absolute path and ignores a relative one", () async {
+      const reference = FileReference(absolutePath: "/Users/me/proto/calm.mp4", line: null);
+      when(() => fileOpener.open(reference: reference)).thenAnswer((_) async => const FileReferenceOpenedLocally());
+      final cubit = createCubit();
+
+      expect(await cubit.openFileReference(raw: "/Users/me/proto/calm.mp4"), isA<FileReferenceOpenedLocally>());
+      expect(await cubit.openFileReference(raw: "proto/calm.mp4"), isNull);
+      verify(() => fileOpener.open(reference: reference)).called(1);
     });
   });
 }

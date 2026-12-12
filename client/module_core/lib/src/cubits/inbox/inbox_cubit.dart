@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../foundation/models/file_reference/file_reference.dart";
 import "../../foundation/models/inbox_settled_section.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../logging/logging.dart";
@@ -15,6 +16,8 @@ import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
 import "../../repositories/models/session_process_start_result.dart";
 import "../../repositories/session_repository.dart";
+import "../../services/file_reference_open_service.dart";
+import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
@@ -31,6 +34,7 @@ class InboxCubit({
   required final ProductAnalyticsService _productAnalyticsService,
   required final InboxSectionsStore _sectionsStore,
   required final SessionRepository _sessionRepository,
+  required final FileReferenceOpenService _fileReferenceOpener,
 }) extends Cubit<InboxState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
@@ -516,6 +520,16 @@ class InboxCubit({
             logw("Failed to report ${event.wireName} analytics event", error, stackTrace);
           }),
     );
+  }
+
+  /// Opens the file [raw] names in a Question's or To-do's Markdown, which
+  /// must be an absolute path: the lists have no directory to resolve a
+  /// relative one against. Returns how it opened, or `null` when [raw] is not
+  /// an absolute file path.
+  Future<FileReferenceOpenOutcome?> openFileReference({required String raw}) async {
+    final reference = parseAbsoluteFileReference(raw: raw);
+    if (reference == null) return null;
+    return await _fileReferenceOpener.open(reference: reference);
   }
 
   @override

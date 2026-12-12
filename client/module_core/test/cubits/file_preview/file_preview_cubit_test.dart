@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io";
 import "dart:typed_data";
 
@@ -64,6 +65,23 @@ void main() {
       isA<FilePreviewShowsVideo>().having((s) => s.pagePath, "pagePath", "/tmp/v/index.html"),
     );
     await cubit.close();
+    verify(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).called(1);
+  });
+
+  test("deletes a video whose write finishes after the preview closed", () async {
+    const reference = FileReference(absolutePath: "/a/demo.mp4", line: null);
+    final bytes = Uint8List.fromList([0, 0, 0, 24]);
+    final written = Completer<String>();
+    when(() => repository.load(path: "/a/demo.mp4")).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
+    when(() => videoFiles.write(bytes: bytes, extension: ".mp4")).thenAnswer((_) => written.future);
+    when(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
+    final cubit = FilePreviewCubit(repository: repository, videoFiles: videoFiles, reference: reference);
+    await untilCalled(() => videoFiles.write(bytes: bytes, extension: ".mp4"));
+
+    await cubit.close();
+    written.complete("/tmp/v/index.html");
+    await untilCalled(() => videoFiles.delete(pagePath: "/tmp/v/index.html"));
+
     verify(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).called(1);
   });
 

@@ -112,9 +112,10 @@ Future<void> showInboxQuestionPage({
     // show over the page.
     child: Builder(
       builder: (context) => QuestionPageLinks(
-        onTapLink: _buildInboxPageLinkTapHandler(
+        onTapLink: buildPageLinkTapHandler(
           context: context,
           openExternalLink: openExternalLink,
+          openFile: ({required raw}) => context.read<PendingPageCubit>().openFileReference(raw: raw),
           createFilePreviewCubit: createFilePreviewCubit,
         ),
         child: QuestionPageScreen(title: title, source: source, onClose: close, onSettledHere: leave),
@@ -123,11 +124,13 @@ Future<void> showInboxQuestionPage({
   ),
 );
 
-/// Web and mail links open through [openExternalLink]; a file link opens
-/// through the page's cubit, which needs its full path.
-MarkdownTapLinkCallback _buildInboxPageLinkTapHandler({
+/// Web and mail links open through [openExternalLink]; a file link, which
+/// needs its full path, opens through [openFile], as a page's or the inbox
+/// lists' cubit opens it.
+MarkdownTapLinkCallback buildPageLinkTapHandler({
   required BuildContext context,
   required ExternalLinkOpener openExternalLink,
+  required Future<FileReferenceOpenOutcome?> Function({required String raw}) openFile,
   required FilePreviewCubitFactory createFilePreviewCubit,
 }) {
   final openLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink);
@@ -140,7 +143,7 @@ MarkdownTapLinkCallback _buildInboxPageLinkTapHandler({
     unawaited(
       openFileLink(
         context: context,
-        open: () => context.read<PendingPageCubit>().openFileReference(raw: href),
+        open: () => openFile(raw: href),
         showPreview: ({required reference}) => showPageFilePreview(
           context: context,
           reference: reference,

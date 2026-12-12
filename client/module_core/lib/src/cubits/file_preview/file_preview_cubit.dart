@@ -38,15 +38,31 @@ class FilePreviewCubit({
   }
 
   Future<FilePreviewState> _writeVideo({required Uint8List bytes}) async {
+    // Closed while the video downloaded: nothing will show it.
+    if (isClosed) return state;
     try {
-      final pagePath = _videoPagePath = await _videoFiles.write(
+      final pagePath = await _videoFiles.write(
         bytes: bytes,
         // The bridge sends only videos whose extension the web views play.
         extension: path.extension(reference.absolutePath).toLowerCase(),
       );
+      // Closed while it was written: close() saw no files to delete.
+      if (isClosed) {
+        await _deleteVideo(pagePath: pagePath);
+        return state;
+      }
+      _videoPagePath = pagePath;
       return FilePreviewShowsVideo(pagePath: pagePath);
     } on Object catch (error, stackTrace) {
       return _failed(error: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _deleteVideo({required String pagePath}) async {
+    try {
+      await _videoFiles.delete(pagePath: pagePath);
+    } on Object catch (error, stackTrace) {
+      logw("Failed to delete the video preview at $pagePath", error, stackTrace);
     }
   }
 
@@ -60,13 +76,7 @@ class FilePreviewCubit({
 
   @override
   Future<void> close() async {
-    if (_videoPagePath case final pagePath?) {
-      try {
-        await _videoFiles.delete(pagePath: pagePath);
-      } on Object catch (error, stackTrace) {
-        logw("Failed to delete the video preview at $pagePath", error, stackTrace);
-      }
-    }
+    if (_videoPagePath case final pagePath?) await _deleteVideo(pagePath: pagePath);
     await super.close();
   }
 }

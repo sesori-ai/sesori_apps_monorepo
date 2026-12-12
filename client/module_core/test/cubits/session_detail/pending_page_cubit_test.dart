@@ -758,6 +758,14 @@ void main() {
       verify(() => launcher.launch(Uri.file(video), mode: UrlLaunchMode.externalApp)).called(1);
     });
 
+    test("opens a percent-encoded Markdown link at the decoded path", () async {
+      when(() => launcher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => true);
+
+      await create().openFileReference(raw: "/Users/me/My%20Demo.mp4");
+
+      verify(() => launcher.launch(Uri.file("/Users/me/My Demo.mp4"), mode: UrlLaunchMode.externalApp)).called(1);
+    });
+
     test("asks for the bridge preview when the bridge runs on another computer", () async {
       fileOpener = FileReferenceOpenService(
         connectionService: connection,

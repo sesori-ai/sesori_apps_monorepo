@@ -77,6 +77,7 @@ class const DesktopSesoriScreen({
           productAnalyticsService: getIt<ProductAnalyticsService>(),
           sectionsStore: getIt<InboxSectionsStore>(),
           sessionRepository: getIt<SessionRepository>(),
+          fileReferenceOpener: getIt<FileReferenceOpenService>(),
         ),
       ),
       // The panel's Pull requests tab, and whether the profile has any for it
@@ -114,12 +115,12 @@ class const DesktopSesoriScreen({
         connectionService: getIt<ConnectionService>(),
         fileReferenceOpener: getIt<FileReferenceOpenService>(),
       ),
-      createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
-        repository: getIt<FilePreviewRepository>(),
-        videoFiles: getIt<VideoPreviewFileStorage>(),
-        reference: reference,
-      ),
       panelContent: DesktopSesoriPanelContent(
+        createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+          repository: getIt<FilePreviewRepository>(),
+          videoFiles: getIt<VideoPreviewFileStorage>(),
+          reference: reference,
+        ),
         createAgentCubit: ({required agentId}) => AgentDetailCubit(
           agentId: agentId,
           profileService: getIt<SesoriProfileService>(),
@@ -159,7 +160,6 @@ class const DesktopSesoriView({
   required final Future<void> Function() onOpenHarnessSettings,
   required final VoidCallback onNewProfile,
   required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
-  required final FilePreviewCubitFactory createFilePreviewCubit,
   required final DesktopSesoriPanelContent panelContent,
 }) extends StatelessWidget {
   @override
@@ -237,7 +237,6 @@ class const DesktopSesoriView({
         chatBuilder: chatBuilder,
         onNewProfile: onNewProfile,
         createPendingPageCubit: createPendingPageCubit,
-        createFilePreviewCubit: createFilePreviewCubit,
         panelContent: panelContent,
       ),
     };
@@ -350,7 +349,6 @@ class const _SesoriChat({
   required final DesktopSesoriChatBuilder chatBuilder,
   required final VoidCallback onNewProfile,
   required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
-  required final FilePreviewCubitFactory createFilePreviewCubit,
   required final DesktopSesoriPanelContent panelContent,
 }) extends StatefulWidget {
   @override
@@ -450,7 +448,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
       showInboxQuestionPage(
         context: context,
         createCubit: () => widget.createPendingPageCubit(profileId: profileId, pageId: page.page.id),
-        createFilePreviewCubit: widget.createFilePreviewCubit,
+        createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
         title: page.page.title,
         source: page.forAgent?.name,
         openExternalLink: openDesktopExternalLink,
@@ -474,7 +472,14 @@ class _SesoriChatState() extends State<_SesoriChat> {
       unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions));
       return;
     }
-    unawaited(showSesoriQuestions(context: context, onOpenPage: _openPage, openExternalLink: openDesktopExternalLink));
+    unawaited(
+      showSesoriQuestions(
+        context: context,
+        onOpenPage: _openPage,
+        openExternalLink: openDesktopExternalLink,
+        createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
+      ),
+    );
   }
 
   /// Shows the To-dos with Closed unfolded, for a card whose To-do is in the
@@ -517,6 +522,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
         context: context,
         todo: todo,
         openExternalLink: openDesktopExternalLink,
+        createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
         knownClosed: knownClosed,
         openMcpInventory: openDesktopMcpInventory,
       ),
@@ -539,6 +545,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
             context: context,
             todo: todo,
             openExternalLink: openDesktopExternalLink,
+            createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
             knownClosed: false,
             openMcpInventory: openDesktopMcpInventory,
           ),

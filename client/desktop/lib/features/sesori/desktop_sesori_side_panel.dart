@@ -15,6 +15,9 @@ import "desktop_mcp_inventory.dart";
 /// work list. The Agents tab reads the [AgentsCubit] above it, which the page
 /// shares with the command palette.
 class const DesktopSesoriPanelContent({
+  /// Makes the preview a file link in a page, Question or To-do opens in
+  /// when the bridge runs on another computer.
+  required final FilePreviewCubitFactory createFilePreviewCubit,
   required final AgentDetailCubit Function({required String agentId}) createAgentCubit,
   required final CalendarCubit Function() createCalendarCubit,
   required final SesoriWorkCubit Function() createSesoriWorkCubit,
@@ -119,6 +122,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     builder: (_) => SesoriTodoPage(
       todo: todo,
       openExternalLink: openDesktopExternalLink,
+      createFilePreviewCubit: widget.content.createFilePreviewCubit,
       knownClosed: knownClosed,
       openMcpInventory: openDesktopMcpInventory,
     ),
@@ -150,6 +154,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
       DesktopSidePanelTab.questions => SesoriQuestionsView(
         onOpenPage: widget.onOpenPage,
         openExternalLink: openDesktopExternalLink,
+        createFilePreviewCubit: content.createFilePreviewCubit,
         // The tab strip names the tab and counts what waits in it.
         showsHeading: false,
       ),

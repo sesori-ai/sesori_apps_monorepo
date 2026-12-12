@@ -968,7 +968,6 @@ class _VideoPreviewState() extends State<_VideoPreview> {
   void initState() {
     super.initState();
     if (!_hasWebView) return;
-    unawaited(_controller.setBackgroundColor(Colors.black));
     unawaited(_controller.loadFile(widget.pagePath));
   }
 

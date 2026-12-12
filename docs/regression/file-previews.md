@@ -7,8 +7,9 @@ The bridge serves a read-only preview of a file on its host through
 bridge owns this route, and no plugin takes part in it.
 
 In a session transcript, a link or inline code that reads as a file path opens
-that file. On the bridge's own computer the client opens it in the system's
-default app; otherwise it shows a read-only preview.
+that file, and so does a Markdown link to a file's absolute path on a question
+page, a Questions card or a To-do. On the bridge's own computer the client
+opens it in the system's default app; otherwise it shows a read-only preview.
 
 ## Required Behavior
 
@@ -24,6 +25,9 @@ default app; otherwise it shows a read-only preview.
   - `pdf`: base64 bytes of a `.pdf` file up to 20 MiB, only when the request
     sets `acceptsPdf`. Without it, as from an app that predates PDF previews
     and cannot read this outcome, a PDF is `unsupported`.
+  - `video`: base64 bytes of an `mp4`, `m4v` or `mov` file up to 20 MiB,
+    only when the request sets `acceptsVideo`; otherwise, as from an app
+    that predates video previews, a video is `unsupported`.
   - `too_large`: over the cap for its kind.
   - `missing`: no file, including a link whose target is gone.
   - `unsupported`: a directory, a pipe, socket, or other non-regular file
@@ -64,6 +68,12 @@ default app; otherwise it shows a read-only preview.
     touches a link copies its full URL or path, never the short label.
 - A relative path resolves against the session's directory, with Windows path
   rules when that directory is on a drive.
+- Question pages, Questions cards and To-dos have no session directory, so
+  only a link to an absolute path (or a `file://` URI) opens; its Markdown
+  percent-escapes, such as `%20`, are decoded first. A relative file link
+  there answers with "This link can't be opened" and "A file link here needs
+  the file's full path." The bridge route and its trust rule are the same as
+  for a transcript link.
 - Claude Code and Codex agents are told so through their native system prompt
   or developer instructions, and asked to write a file outside the session's
   directory as an absolute path. The note never appears in the transcript;
@@ -108,6 +118,10 @@ default app; otherwise it shows a read-only preview.
     predates PDF previews answers `unsupported`, which shows "This file can’t
     be previewed". A PDF that PDFium cannot open, such as a broken or
     password-protected one, shows "Couldn’t load this file".
+  - A video plays with native controls in a web view on iOS, Android and
+    macOS, from a temporary copy the app deletes when the preview closes.
+    The app always sets `acceptsVideo`; Windows and Linux show "This file
+    can’t be previewed".
   - Every other outcome is a one-line message. A `404` from an older bridge
     shows "Update the bridge to preview files".
 
@@ -115,9 +129,9 @@ default app; otherwise it shows a read-only preview.
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated: repository outcomes for text, image, PDF with and without `acceptsPdf`, cap edges, missing, dangling link, binary, NUL, invalid UTF-8, directory, FIFO and device left unopened, followed link, denied read, and denied lookup; handler `400` and passthrough, including `acceptsPdf`; wire tags and a request without `acceptsPdf`. Client: path recognition, the open-locally or preview decision, repository `404` mapping, cubit states, the preview page for each state, and a Mermaid block drawn as a diagram or, when it does not parse, shown as its source. Bridge: the Sesori note in Claude launch arguments and Codex `thread/start`/`thread/resume`, after the user's developer instructions, and absent from mapped Codex history. |
+| L1 Smoke | Automated: repository outcomes for text, image, PDF with and without `acceptsPdf`, cap edges, missing, dangling link, binary, NUL, invalid UTF-8, directory, FIFO and device left unopened, followed link, denied read, and denied lookup; handler `400` and passthrough, including `acceptsPdf` and `acceptsVideo`; video with and without `acceptsVideo` and over the cap; wire tags and a request without `acceptsPdf` or `acceptsVideo`. Client: path recognition, the open-locally or preview decision, repository `404` mapping, cubit states, a video's temporary copy deleted on close, also when its write finishes after the close, the preview page for each state, a file link on a question page, Questions card and To-do opened locally, previewed, or refused when relative, and a Mermaid block drawn as a diagram or, when it does not parse, shown as its source. Bridge: the Sesori note in Claude launch arguments and Codex `thread/start`/`thread/resume`, after the user's developer instructions, and absent from mapped Codex history. |
 | L2 Routine | Headless bridge: request a text file, an image, and a missing path, and confirm each outcome. |
-| L3 Release | Phone on a remote bridge: tap a `path:line` in a reply and confirm the preview slides up scrolled to that line; tap a Markdown file and toggle its source, and confirm its Mermaid blocks draw as diagrams; tap an image path; tap a sent PDF's path from its `Attached file` note and confirm its pages render, zoom by pinching and by double tap, scroll, and that the last page clears the home indicator. HTML on iOS, Android and macOS (desktop on a remote bridge): the page renders with its scripts run, a page with its own background fills to the bottom edge with no app-coloured strip above the home indicator, and scrolled to its end a page that ends flush with no bottom margin, and one that sets `html,body{height:100%}`, keeps its last line clear of the indicator, scrolls, keeps its place across the source toggle, and a web link opens outside the app while the page stays. A self-contained HTML page of 10+ MiB with inline images renders, and its source opens within about half a second and scrolls sideways smoothly; Markdown of several MiB opens on its source with no toggle. Desktop on the same computer: confirm the file opens in its default app. A Claude Code session repeats the Sesori note when asked, a Codex session's rollout records it as a developer message, and neither transcript shows it, new or resumed. |
+| L3 Release | Phone on a remote bridge: tap a `path:line` in a reply and confirm the preview slides up scrolled to that line; tap a Markdown file and toggle its source, and confirm its Mermaid blocks draw as diagrams; tap an image path; tap a sent PDF's path from its `Attached file` note and confirm its pages render, zoom by pinching and by double tap, scroll, and that the last page clears the home indicator. HTML on iOS, Android and macOS (desktop on a remote bridge): the page renders with its scripts run, a page with its own background fills to the bottom edge with no app-coloured strip above the home indicator, and scrolled to its end a page that ends flush with no bottom margin, and one that sets `html,body{height:100%}`, keeps its last line clear of the indicator, scrolls, keeps its place across the source toggle, and a web link opens outside the app while the page stays. A self-contained HTML page of 10+ MiB with inline images renders, and its source opens within about half a second and scrolls sideways smoothly; Markdown of several MiB opens on its source with no toggle. Desktop on the same computer: confirm the file opens in its default app. Phone on a remote bridge: on a question page, a Questions card and a To-do, tap a Markdown link to an absolute `.mp4` path and confirm the video plays, then tap a link to an image, a PDF and a Markdown file. A Claude Code session repeats the Sesori note when asked, a Codex session's rollout records it as a developer message, and neither transcript shows it, new or resumed. |
 | L4 Extended | A client against a bridge older than this route shows "Update the bridge to preview files", and a PDF against a bridge that predates PDF previews shows "This file can’t be previewed". Headless bridge: on macOS, request a file under a Full Disk Access-protected folder without access and confirm `denied`. |
 | L5 Full | No additional coverage. |
 
@@ -132,7 +146,12 @@ default app; otherwise it shows a read-only preview.
   letter, word or line spacing in the system's accessibility settings, or an
   ASCII file's source that scrolls sideways far past its longest line.
 - A directory listing, a write, or binary bytes returned as text.
-- A `pdf` outcome sent to a request without `acceptsPdf`.
+- A `pdf` outcome sent to a request without `acceptsPdf`, or a `video` one to
+  a request without `acceptsVideo`.
+- A video preview that stays black or never plays on iOS, Android or macOS,
+  or a temporary video copy left behind after its preview closed.
+- A file link on a question page, Questions card or To-do that shows "This
+  link can't be opened" for an absolute path, or opens a relative one.
 - A PDF preview that stays blank, stays loading, or crashes the app instead
   of showing its pages or "Couldn’t load this file".
 - A `500` without a bridge log line naming the path.
@@ -164,6 +183,8 @@ default app; otherwise it shows a read-only preview.
 - `client/module_core/lib/src/services/file_reference_open_service.dart`
 - `bridge/sesori_bridge_foundation/lib/src/sesori_agent_instructions.dart`
 - `client/module_core/lib/src/cubits/file_preview/file_preview_cubit.dart`
+- `client/module_core/lib/src/foundation/io/video_preview_file_storage.dart`
+- `client/module_app_ui/lib/src/features/session_detail/question_page/question_page_screen.dart`
 - `client/module_app_ui/lib/src/features/session_detail/file_preview/`
 - `client/module_app_ui/lib/src/features/session_detail/session_detail_markdown_link_handler.dart`
 - `client/module_core/lib/src/foundation/models/chat_link/chat_link_presentation.dart`
