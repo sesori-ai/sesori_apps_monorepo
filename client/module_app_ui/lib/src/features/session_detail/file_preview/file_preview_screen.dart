@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:io";
 import "dart:math" as math;
 import "dart:typed_data";
 
@@ -10,8 +9,6 @@ import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:markdown/markdown.dart" as md;
 import "package:material_ui/material_ui.dart";
 import "package:mermaid_flutter/mermaid_flutter.dart";
-import "package:path/path.dart" as p;
-import "package:path_provider/path_provider.dart";
 import "package:pdfrx/pdfrx.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
@@ -300,7 +297,7 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       fileName: widget.reference.fileName,
     ),
     FilePreviewShowsPdf(:final bytes) => _PdfPreview(bytes: bytes, path: widget.reference.absolutePath),
-    FilePreviewShowsVideo(:final bytes) => _VideoPreview(bytes: bytes, fileName: widget.reference.fileName),
+    FilePreviewShowsVideo(:final pagePath) => _VideoPreview(pagePath: pagePath),
     FilePreviewUnavailable(:final reason) => _UnavailableMessage(reason: reason),
   };
 
@@ -951,12 +948,10 @@ class const _PdfPreview({required final Uint8List bytes, required final String p
   );
 }
 
-/// A video in a web view, which plays it with the platform's own controls.
-/// The bytes go to a temporary folder beside a page holding the video, as a
-/// web view plays a local video only from a file; the folder goes when the
-/// preview closes. Windows and Linux have no web view, so there it is a file
-/// that can't be previewed.
-class const _VideoPreview({required final Uint8List bytes, required final String fileName}) extends StatefulWidget {
+/// A video in a web view, which plays it with the platform's own controls,
+/// from the page at [pagePath] beside it. Windows and Linux have no web view,
+/// so there it is a file that can't be previewed.
+class const _VideoPreview({required final String pagePath}) extends StatefulWidget {
   @override
   State<_VideoPreview> createState() => _VideoPreviewState();
 }
@@ -967,75 +962,24 @@ class _VideoPreviewState() extends State<_VideoPreview> {
     TargetPlatform.windows || TargetPlatform.linux || TargetPlatform.fuchsia => false,
   };
 
-  final _controller = WebViewController();
-  Directory? _folder;
-  bool _failed = false;
+  late final _controller = WebViewController();
 
   @override
   void initState() {
     super.initState();
-    if (_hasWebView) unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    try {
-      final folder = _folder = await (await getTemporaryDirectory()).createTemp("sesori_video_");
-      // Only the extension is taken from the file's name, so the page's
-      // reference to the video needs no escaping.
-      final video = "video${p.extension(widget.fileName).toLowerCase()}";
-      await File(p.join(folder.path, video)).writeAsBytes(widget.bytes, flush: true);
-      final page = File(p.join(folder.path, "index.html"));
-      await page.writeAsString(_videoPage(video: video), flush: true);
-      if (!mounted) return;
-      await _controller.setBackgroundColor(Colors.black);
-      await _controller.loadFile(page.path);
-    } on Object catch (error, stackTrace) {
-      loge("Failed to show the video preview of ${widget.fileName}", error, stackTrace);
-      if (mounted) setState(() => _failed = true);
-    }
+    if (!_hasWebView) return;
+    unawaited(_controller.setBackgroundColor(Colors.black));
+    unawaited(_controller.loadFile(widget.pagePath));
   }
 
   @override
-  void dispose() {
-    final folder = _folder;
-    if (folder != null) {
-      unawaited(
-        folder
-            .delete(recursive: true)
-            .then<void>(
-              (_) {},
-              onError: (Object error, StackTrace stackTrace) =>
-                  logw("Failed to delete ${folder.path}", error, stackTrace),
-            ),
-      );
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_hasWebView) return const _UnavailableMessage(reason: FilePreviewUnavailableReason.unsupported);
-    if (_failed) return const _UnavailableMessage(reason: FilePreviewUnavailableReason.failed);
-    return ColoredBox(
-      color: Colors.black,
-      child: WebViewWidget(controller: _controller),
-    );
-  }
+  Widget build(BuildContext context) => _hasWebView
+      ? ColoredBox(
+          color: Colors.black,
+          child: WebViewWidget(controller: _controller),
+        )
+      : const _UnavailableMessage(reason: FilePreviewUnavailableReason.unsupported);
 }
-
-/// A page that shows [video], a file beside it, fitted to the view, with the
-/// platform's playback controls.
-String _videoPage({required String video}) =>
-    """
-<!doctype html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%;object-fit:contain}</style>
-</head>
-<body><video src="$video" controls playsinline></video></body>
-</html>
-""";
 
 class const _UnavailableMessage({required final FilePreviewUnavailableReason reason}) extends StatelessWidget {
   @override

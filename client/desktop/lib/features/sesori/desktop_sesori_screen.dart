@@ -116,6 +116,7 @@ class const DesktopSesoriScreen({
       ),
       createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
         repository: getIt<FilePreviewRepository>(),
+        videoFiles: getIt<VideoPreviewFileStorage>(),
         reference: reference,
       ),
       panelContent: DesktopSesoriPanelContent(

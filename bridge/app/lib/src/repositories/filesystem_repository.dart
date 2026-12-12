@@ -148,13 +148,9 @@ class FilesystemRepository({
     "webp": "image/webp",
   };
 
-  /// Video extensions a file preview returns as a video, with their MIME
-  /// types: the formats both iOS and Android web views play.
-  static const _previewVideoMimeTypes = <String, String>{
-    "mp4": "video/mp4",
-    "m4v": "video/mp4",
-    "mov": "video/quicktime",
-  };
+  /// Video extensions a file preview returns as a video: formats the iOS and
+  /// Android web views play.
+  static const _previewVideoExtensions = <String>{"mp4", "m4v", "mov"};
 
   bool directoryExists({required String path}) {
     return _guard(path: path, () => _filesystemApi.directoryExists(path: path));
@@ -268,7 +264,6 @@ class FilesystemRepository({
     required bool acceptsVideo,
   }) {
     final extension = _extensionOf(path: absolutePath);
-    final videoMime = acceptsVideo ? _previewVideoMimeTypes[extension] : null;
     if (_previewImageMimeTypes.containsKey(extension)) {
       return switch (readImageFile(absolutePath: absolutePath)) {
         ImageFileContent(:final bytes, :final mime) => FilePreviewResponse.image(
@@ -293,10 +288,10 @@ class FilesystemRepository({
           if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
           return FilePreviewResponse.pdf(base64: base64Encode(bytes));
         }
-        if (videoMime != null) {
+        if (acceptsVideo && _previewVideoExtensions.contains(extension)) {
           final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
           if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
-          return FilePreviewResponse.video(mime: videoMime, base64: base64Encode(bytes));
+          return FilePreviewResponse.video(base64: base64Encode(bytes));
         }
         if (_binaryExtensions.contains(extension)) return const FilePreviewResponse.unsupported();
 

@@ -8,8 +8,8 @@ void main() {
       expect(const FilePreviewResponse.text(content: "a").toJson(), {"type": "text", "content": "a"});
       expect(const FilePreviewResponse.pdf(base64: "AA==").toJson(), {"type": "pdf", "base64": "AA=="});
       expect(
-        const FilePreviewResponse.video(mime: "video/mp4", base64: "AA==").toJson(),
-        {"type": "video", "mime": "video/mp4", "base64": "AA=="},
+        const FilePreviewResponse.video(base64: "AA==").toJson(),
+        {"type": "video", "base64": "AA=="},
       );
     });
 

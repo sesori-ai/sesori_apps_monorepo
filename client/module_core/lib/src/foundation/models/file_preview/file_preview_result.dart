@@ -16,10 +16,7 @@ final class const FilePreviewImageContent({
 final class const FilePreviewPdfContent({required final Uint8List bytes}) extends FilePreviewResult;
 
 /// A video, decoded from the bridge's base64.
-final class const FilePreviewVideoContent({
-  required final Uint8List bytes,
-  required final String mime,
-}) extends FilePreviewResult;
+final class const FilePreviewVideoContent({required final Uint8List bytes}) extends FilePreviewResult;
 
 /// The bridge answered but has nothing to show, for [reason].
 final class const FilePreviewContentUnavailable({required final FilePreviewUnavailableReason reason})

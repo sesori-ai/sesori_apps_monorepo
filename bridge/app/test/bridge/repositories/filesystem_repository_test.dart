@@ -380,8 +380,8 @@ void main() {
       FilePreviewResponse video(String name) =>
           repository.readPreviewFile(absolutePath: "${tempDir.path}/$name", acceptsPdf: false, acceptsVideo: true);
 
-      expect(video("clip.MP4"), FilePreviewResponse.video(mime: "video/mp4", base64: base64Encode(bytes)));
-      expect(video("clip.mov"), FilePreviewResponse.video(mime: "video/quicktime", base64: base64Encode(bytes)));
+      expect(video("clip.MP4"), FilePreviewResponse.video(base64: base64Encode(bytes)));
+      expect(video("clip.mov"), FilePreviewResponse.video(base64: base64Encode(bytes)));
       expect(preview("clip.MP4"), const FilePreviewResponse.unsupported());
     });
 

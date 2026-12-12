@@ -89,6 +89,8 @@ import 'package:sesori_dart_core/src/foundation/io/plugin_authentication_loopbac
     as _i456;
 import 'package:sesori_dart_core/src/foundation/io/temporary_directory_client.dart'
     as _i682;
+import 'package:sesori_dart_core/src/foundation/io/video_preview_file_storage.dart'
+    as _i318;
 import 'package:sesori_dart_core/src/foundation/models/product_analytics/analytics_runtime_capability.dart'
     as _i684;
 import 'package:sesori_dart_core/src/foundation/platform/active_bridge_locality.dart'
@@ -582,6 +584,11 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i471.NotificationRepository(
         api: gh<_i400.NotificationApi>(),
         deviceIdStorage: gh<_i407.NotificationPreferencesDeviceIdStorage>(),
+      ),
+    );
+    gh.lazySingleton<_i318.VideoPreviewFileStorage>(
+      () => _i318.VideoPreviewFileStorage(
+        temporaryDirectoryClient: gh<_i682.TemporaryDirectoryClient>(),
       ),
     );
     gh.lazySingleton<_i107.VoiceRepository>(

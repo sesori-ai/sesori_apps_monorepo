@@ -473,10 +473,9 @@ as String,
 @JsonSerializable()
 
 class FilePreviewVideo implements FilePreviewResponse {
-  const FilePreviewVideo({required this.mime, required this.base64,  String? $type}): $type = $type ?? 'video';
+  const FilePreviewVideo({required this.base64,  String? $type}): $type = $type ?? 'video';
   factory FilePreviewVideo.fromJson(Map<String, dynamic> json) => _$FilePreviewVideoFromJson(json);
 
- final  String mime;
  final  String base64;
 
 @JsonKey(name: 'type')
@@ -496,18 +495,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePreviewVideo&&(identical(other.mime, mime) || other.mime == mime)&&(identical(other.base64, base64) || other.base64 == base64));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePreviewVideo&&(identical(other.base64, base64) || other.base64 == base64));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,mime,base64);
+    return Object.hash(runtimeType,base64);
 }
 
 @override
 String toString() {
-    return 'FilePreviewResponse.video(mime: $mime, base64: $base64)';
+    return 'FilePreviewResponse.video(base64: $base64)';
 }
 
 
@@ -518,7 +517,7 @@ abstract mixin class $FilePreviewVideoCopyWith<$Res> implements $FilePreviewResp
   factory $FilePreviewVideoCopyWith(FilePreviewVideo value, $Res Function(FilePreviewVideo) _then) = _$FilePreviewVideoCopyWithImpl;
 @useResult
 $Res call({
- String mime, String base64
+ String base64
 });
 
 
@@ -535,10 +534,9 @@ class _$FilePreviewVideoCopyWithImpl<$Res>
 
 /// Create a copy of FilePreviewResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? mime = null,Object? base64 = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? base64 = null,}) {
   return _then(FilePreviewVideo(
-mime: null == mime ? _self.mime : mime // ignore: cast_nullable_to_non_nullable
-as String,base64: null == base64 ? _self.base64 : base64 // ignore: cast_nullable_to_non_nullable
+base64: null == base64 ? _self.base64 : base64 // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

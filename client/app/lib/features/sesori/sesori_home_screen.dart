@@ -368,6 +368,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         ),
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: getIt<FilePreviewRepository>(),
+          videoFiles: getIt<VideoPreviewFileStorage>(),
           reference: reference,
         ),
         title: page.page.title,

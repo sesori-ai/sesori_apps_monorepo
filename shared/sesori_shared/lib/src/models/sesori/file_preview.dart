@@ -62,7 +62,6 @@ sealed class FilePreviewResponse with _$FilePreviewResponse {
   /// request accepts videos.
   @FreezedUnionValue("video")
   const factory video({
-    required String mime,
     required String base64,
   }) = FilePreviewVideo;
 

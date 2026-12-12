@@ -21,6 +21,8 @@ class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
+class _MockVideoPreviewFileStorage() extends Mock implements VideoPreviewFileStorage;
+
 /// Stubs an agent's page cubit: answers [PendingPageCubit.unanswered] with
 /// the draft's real rule, and requires answers and allows dismissing as an
 /// agent's page does.
@@ -1757,7 +1759,11 @@ void main() {
                     createCubit: () => cubit,
                     createFilePreviewCubit: ({required reference}) {
                       previewed.add(reference);
-                      return FilePreviewCubit(repository: previews, reference: reference);
+                      return FilePreviewCubit(
+                        repository: previews,
+                        videoFiles: _MockVideoPreviewFileStorage(),
+                        reference: reference,
+                      );
                     },
                     title: "Release plan",
                     source: null,
