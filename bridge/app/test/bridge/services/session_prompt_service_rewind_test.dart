@@ -21,6 +21,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
@@ -57,6 +58,7 @@ void main() {
     dispatcher = SessionOperationDispatcher(sessionRepository: sessionRepository);
     history = createTestChatHistory(sessionRepository: sessionRepository);
     return SessionPromptService(
+      sesoriAgents: const FakeSesoriAgents(),
       continuations: continuations = RecordingSessionContinuations(),
       mutations: mutations = _RecordingRewindMutations(),
       views: const PassThroughSessionViews(),

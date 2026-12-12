@@ -14,6 +14,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -181,6 +182,7 @@ void main() {
   test("serializes original reads for thumbnail generation across sessions", () async {
     final repository = _TrackingChatHistoryRepository();
     final service = ChatHistoryService(
+      sesoriAgents: const FakeSesoriAgents(),
       chatHistoryRepository: repository,
       sessionRepository: _PresentSessionRepository(),
       attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),

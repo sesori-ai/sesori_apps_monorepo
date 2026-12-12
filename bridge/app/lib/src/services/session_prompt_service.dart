@@ -17,6 +17,7 @@ import "../repositories/models/session_operation.dart";
 import "../repositories/models/stored_session.dart";
 import "../repositories/random_hex_id.dart";
 import "../repositories/scheduled_task_repository.dart";
+import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_continuation_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/trackers/prompt_stamp.dart";
@@ -70,6 +71,7 @@ class SessionPromptService({
   required final PromptPartDeliveryService _promptPartDelivery,
   required final ChatHistoryService _chatHistory,
   required final ScheduledTaskRepository _scheduledTasks,
+  required final SesoriAgentRepository _sesoriAgents,
 }) {
   final StreamController<SessionPromptDefaultsChange> _promptDefaultsChangesController =
       StreamController<SessionPromptDefaultsChange>.broadcast(sync: true);
@@ -769,6 +771,7 @@ class SessionPromptService({
 
   /// Records the agent and model the backend reports for [sessionId] and
   /// publishes the stored prompt defaults, which keep the session's fast mode.
+  /// The stored model of Sesori's orchestrator and agents stays.
   /// A report matching the stored defaults writes and publishes nothing, since
   /// a backend can repeat its selection at every step of a turn.
   ///
@@ -785,11 +788,14 @@ class SessionPromptService({
     final SessionPromptDefaults? stored;
     try {
       final current = (await _sessionRepository.getCatalogSession(sessionId: sessionId))?.promptDefaults;
-      if (current != null && current.agent == agent && current.model == agentModel) return null;
+      // Sesori sets the model and effort of its orchestrator and agents, and
+      // sends them with every turn; the harness reporting its own keeps none.
+      final model = _sesoriAgents.isPivotSession(sessionId: sessionId) ? current?.model ?? agentModel : agentModel;
+      if (current != null && current.agent == agent && current.model == model) return null;
       stored = await _sessionRepository.updatePromptDefaults(
         sessionId: sessionId,
         agent: agent,
-        agentModel: agentModel,
+        agentModel: model,
       );
     } on Object catch (error, stackTrace) {
       Log.w("Failed to persist backend-originated prompt defaults for session $sessionId", error, stackTrace);

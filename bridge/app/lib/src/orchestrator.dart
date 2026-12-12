@@ -779,6 +779,7 @@ class Orchestrator({
       interruptions: sessionInterruptions,
       mutations: sessionMutationDispatcher,
       sessionOptions: sessionOptionsService,
+      sesoriAgents: _sesoriAgents,
     );
     final sessionPromptService = SessionPromptService(
       continuations: sessionContinuations,
@@ -794,6 +795,7 @@ class Orchestrator({
       promptPartDelivery: promptPartDeliveryService,
       chatHistory: chatHistoryService,
       scheduledTasks: scheduledTaskRepository,
+      sesoriAgents: _sesoriAgents,
     );
     final sessionForkService = SessionForkService(
       sessionRepository: sessionRepository,

@@ -7,6 +7,7 @@ import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/foundation/session_archived_read_only_exception.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
@@ -31,6 +32,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -52,9 +54,11 @@ void main() {
     late FakeSessionOptionsService optionsService;
     late SessionPromptService service;
     late RecordingSessionContinuations continuations;
+    late Map<String, SesoriAgentRole> agentRoles;
 
     setUp(() async {
       db = createTestDatabase();
+      agentRoles = {};
       plugin = FakeBridgePlugin();
       sessionRepository = singlePluginSessionRepository(
         plugin: plugin,
@@ -65,6 +69,7 @@ void main() {
       dispatcher = SessionOperationDispatcher(sessionRepository: sessionRepository);
       optionsService = FakeSessionOptionsService();
       service = SessionPromptService(
+        sesoriAgents: FakeSesoriAgents(roles: agentRoles),
         continuations: continuations = RecordingSessionContinuations(),
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),
@@ -267,6 +272,54 @@ void main() {
         await sendBridgeTurn();
         expect(plugin.lastSendPromptModel, (providerID: "openai", modelID: "gpt-6.3-astra"));
         expect(plugin.lastSendPromptVariant, "high");
+      });
+    });
+
+    group("on a Sesori agent's session", () {
+      const storedModel = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "high");
+      const reportedModel = AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null);
+
+      setUp(() async {
+        agentRoles["s1"] = SesoriAgentRole.agent;
+        await sessionRepository.updatePromptDefaults(sessionId: "s1", agent: "Build", agentModel: storedModel);
+      });
+
+      test("a model the harness reports during a turn does not replace the stored one", () async {
+        await service.recordBackendPromptDefaults(
+          sessionId: "s1",
+          agent: "Build",
+          agentModel: reportedModel,
+          isCurrentSource: () => true,
+        );
+
+        final stored = (await sessionRepository.getCatalogSession(sessionId: "s1"))?.promptDefaults;
+        expect(stored?.model, storedModel);
+      });
+
+      test("a model the harness selected does not replace the stored one when its chat opens", () async {
+        plugin.sessionSelection = const PluginSessionSelection(
+          agent: "Build",
+          model: PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null),
+        );
+
+        expect(await service.reconcileBackendPromptDefaults(sessionId: "s1"), isNull);
+
+        final stored = (await sessionRepository.getCatalogSession(sessionId: "s1"))?.promptDefaults;
+        expect(stored?.model, storedModel);
+      });
+
+      test("a plain session still takes the model the harness reports", () async {
+        agentRoles.clear();
+
+        await service.recordBackendPromptDefaults(
+          sessionId: "s1",
+          agent: "Build",
+          agentModel: reportedModel,
+          isCurrentSource: () => true,
+        );
+
+        final stored = (await sessionRepository.getCatalogSession(sessionId: "s1"))?.promptDefaults;
+        expect(stored?.model, reportedModel);
       });
     });
 
@@ -707,6 +760,7 @@ void main() {
     test("an accepted send acknowledges the session's interruption; a rejected one does not", () async {
       final mutations = RecordingInterruptionMutations();
       final acknowledging = SessionPromptService(
+        sesoriAgents: const FakeSesoriAgents(),
         continuations: RecordingSessionContinuations(),
         mutations: mutations,
         views: const PassThroughSessionViews(),
@@ -998,6 +1052,7 @@ void main() {
       );
       dispatcher = SessionOperationDispatcher(sessionRepository: sessionRepository);
       service = SessionPromptService(
+        sesoriAgents: const FakeSesoriAgents(),
         continuations: RecordingSessionContinuations(),
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),

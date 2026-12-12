@@ -27,6 +27,7 @@ import "package:test/test.dart";
 import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
@@ -122,6 +123,7 @@ void main() {
 
   SessionPromptService promptService() {
     final prompts = SessionPromptService(
+      sesoriAgents: const FakeSesoriAgents(),
       continuations: RecordingSessionContinuations(),
       mutations: const UnusedContinuationMutations(),
       views: const PassThroughSessionViews(),
