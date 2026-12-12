@@ -46,14 +46,25 @@ extension AgentPageMapper on PendingPage {
     );
   }
 
-  /// This page with the session ids it names inside moved from [from] to [to],
-  /// and each image path as [movedImagePath] maps it.
-  PendingPage movedSession({
-    required String from,
-    required String to,
-    required String Function({required String path}) movedImagePath,
-  }) {
-    String moved({required String sessionId}) => sessionId == from ? to : sessionId;
+  /// The paths of every image on this page.
+  Set<String> get imagePaths => {
+    for (final section in sections) ...[
+      for (final image in section.images) image.path,
+      for (final question in section.questions) ...[
+        for (final image in question.images) image.path,
+        ...switch (question.kind) {
+          PageSingleChoice(:final options) || PageMultipleChoice(:final options) => [
+            for (final option in options) ?option.image?.path,
+          ],
+          PageTextInput() || PageQuestionKindUnknown() => const <String>[],
+        },
+      ],
+    ],
+  };
+
+  /// This page moved to session [to] with the agent whose family wrote it,
+  /// sub-agents' pages included, and each image path as [movedImagePath] maps it.
+  PendingPage movedSession({required String to, required String Function({required String path}) movedImagePath}) {
     PageImage image({required PageImage image}) => PageImage(
       path: movedImagePath(path: image.path),
       width: image.width,
@@ -78,11 +89,10 @@ extension AgentPageMapper on PendingPage {
       PageMultipleChoice(options: final choices) => PageMultipleChoice(options: options(options: choices)),
       PageTextInput() || PageQuestionKindUnknown() => kind,
     };
-    final displaySessionId = this.displaySessionId;
     return PendingPage(
       id: id,
-      sessionId: moved(sessionId: sessionId),
-      displaySessionId: displaySessionId == null ? null : moved(sessionId: displaySessionId),
+      sessionId: to,
+      displaySessionId: displaySessionId == null ? null : to,
       title: title,
       intro: intro,
       sections: [

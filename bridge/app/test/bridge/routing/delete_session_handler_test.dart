@@ -786,11 +786,11 @@ class _RecordingPromptUploadRepository({required final PromptUploadRepository _d
       _delegate.deleteFileFoldersDatedBefore(cutoff: cutoff);
 
   @override
-  Future<void> moveSession({required String from, required String to}) => _delegate.moveSession(from: from, to: to);
+  Future<Map<String, String>> moveFiles({required Set<String> paths, required String to}) =>
+      _delegate.moveFiles(paths: paths, to: to);
 
   @override
-  String movedPath({required String path, required String from, required String to}) =>
-      _delegate.movedPath(path: path, from: from, to: to);
+  Future<void> moveBack({required Map<String, String> moved}) => _delegate.moveBack(moved: moved);
 }
 
 class _TrackingFakeBridgePlugin({required final List<String> operationLog}) extends FakeBridgePlugin {

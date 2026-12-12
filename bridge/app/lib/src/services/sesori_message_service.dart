@@ -228,6 +228,9 @@ class SesoriMessageService({
         recipientSessionId = orchestrator.sessionId;
     }
     var batch = const <SesoriMessage>[];
+    // The session the batch was read from: the agent may have moved to
+    // another one while the delivery waited.
+    var batchSessionId = agent.sessionId;
     final outcome = await _notices.deliver(
       sessionId: recipientSessionId,
       timing: SessionNoticeTiming.derived,
@@ -242,10 +245,11 @@ class SesoriMessageService({
           // sends these once it is sent.
           if (await _agents.pendingOpeningNotice(agentId: current.id) != null) return null;
         }
-        batch = await _messages.unsent(agentSessionId: current.sessionId, direction: direction);
+        batchSessionId = current.sessionId;
+        batch = await _messages.unsent(agentSessionId: batchSessionId, direction: direction);
         return batch.isEmpty ? null : _notice(agent: current, direction: direction, messages: batch);
       },
-      onSent: () => _messages.markSent(agentSessionId: agent.sessionId, messages: batch),
+      onSent: () => _messages.markSent(agentSessionId: batchSessionId, messages: batch),
     );
     Log.i("Messages ${direction.name} of agent ${agent.id}: ${outcome.name}");
   }

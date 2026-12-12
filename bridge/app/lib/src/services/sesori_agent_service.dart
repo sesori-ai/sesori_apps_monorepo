@@ -709,18 +709,22 @@ class SesoriAgentService({
       ),
       register: ({required sessionId}) async {
         await _sessions.setApprovalOverride(sessionId: sessionId, approvalOverride: SessionApprovalMode.yolo);
-        // The files move first, so the pages never name images that are not there.
-        final imagesMoved = await _movePageImages(from: agent.sessionId, to: sessionId);
+        // The images move first, so the pages never name images that are not
+        // there. One that cannot move refuses the move, which would leave it
+        // in the old conversation, to go when that is deleted.
+        final images = await _pageImages.moveFiles(
+          paths: await _agents.familyPageImagePaths(agent: agent),
+          to: sessionId,
+        );
         try {
           await _agents.moveSession(
             agent: agent,
             sessionId: sessionId,
             pluginId: pluginId,
-            movedImagePath: ({required path}) =>
-                imagesMoved ? _pageImages.movedPath(path: path, from: agent.sessionId, to: sessionId) : path,
+            movedImagePath: ({required path}) => images[path] ?? path,
           );
         } on Object {
-          if (imagesMoved) await _movePageImages(from: sessionId, to: agent.sessionId);
+          await _pageImages.moveBack(moved: images);
           rethrow;
         }
       },
@@ -733,21 +737,9 @@ class SesoriAgentService({
     Log.i(
       "Moved agent ${agent.id} from ${agent.pluginId} session ${agent.sessionId} to $pluginId session ${session.id}",
     );
-    await _deliverOpeningNotice(agent: moved);
+    // A paused agent's notice waits for its resume, which sends it.
+    if (moved.pause == null) unawaited(_deliverOpeningNotice(agent: moved));
     return moved;
-  }
-
-  /// Moves the page images of session [from] to session [to], so deleting
-  /// [from] keeps them; false when they could not move. A failure is only
-  /// logged: the pages then keep naming the images where they still are.
-  Future<bool> _movePageImages({required String from, required String to}) async {
-    try {
-      await _pageImages.moveSession(from: from, to: to);
-      return true;
-    } on Object catch (error, stackTrace) {
-      Log.w("Could not move the page images of session $from to session $to", error, stackTrace);
-      return false;
-    }
   }
 
   /// Lets go of the harness process of [agent]'s session it just left, which

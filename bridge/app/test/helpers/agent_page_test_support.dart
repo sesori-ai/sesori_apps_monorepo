@@ -37,6 +37,10 @@ class RecordingSessionNotices() implements SessionNoticeService {
   /// Sessions whose deliveries never complete, as one waiting on the user.
   final Set<String> stuckSessionIds = {};
 
+  /// When set, a delivery waits for it before building its notice, as a
+  /// real one waits while its session's agent is paused.
+  Future<void>? holdBeforeBuild;
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -44,6 +48,7 @@ class RecordingSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
   }) async {
+    if (holdBeforeBuild case final held?) await held;
     // A plain notice is recorded before the first await, as callers that
     // do not await the delivery expect.
     final built = build();
@@ -83,6 +88,7 @@ class RecordingSessionNotices() implements SessionNoticeService {
       dropNext--;
       return SessionNoticeOutcome.dropped;
     }
+    if (holdBeforeBuild case final held?) await held;
     while (true) {
       switch (await build()) {
         case SessionNoticeSend(:final notice):

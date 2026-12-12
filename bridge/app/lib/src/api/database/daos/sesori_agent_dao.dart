@@ -58,8 +58,8 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
 
   /// Moves the agent [id] from session [from] to session [to] on [pluginId],
   /// with what is kept per session for it: its wake-ups, its tool groups'
-  /// records (work list, pull request watches) and its pages, each page's
-  /// JSON rewritten by [movePage]. One transaction, and it asks Sesori's next
+  /// records (work list, pull request watches) and its family's pages, each
+  /// page's JSON rewritten by [movePage]. One transaction, and it asks Sesori's next
   /// notice to tell it so.
   Future<void> moveSession({
     required String id,
@@ -78,19 +78,26 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     await (update(sesoriToolSessionRecordsTable)..where((row) => row.sessionId.equals(from))).write(
       SesoriToolSessionRecordsTableCompanion(sessionId: Value(to)),
     );
-    final pages = await (select(
-      agentPagesTable,
-    )..where((row) => row.sessionId.equals(from) | row.rootSessionId.equals(from))).get();
-    for (final page in pages) {
+    // Its sub-agents' pages too: deleting the old family would delete them.
+    for (final page in await _familyPages(rootSessionId: from)) {
       await (update(agentPagesTable)..where((row) => row.id.equals(page.id))).write(
         AgentPagesTableCompanion(
-          sessionId: Value(page.sessionId == from ? to : page.sessionId),
-          rootSessionId: Value(page.rootSessionId == from ? to : page.rootSessionId),
+          sessionId: Value(to),
+          rootSessionId: Value(to),
           pageJson: Value(movePage(page: page.pageJson)),
         ),
       );
     }
   });
+
+  /// The pages the agent in session [rootSessionId] and its sub-agents wrote.
+  Future<List<PendingPage>> familyPages({required String rootSessionId}) async => [
+    for (final page in await _familyPages(rootSessionId: rootSessionId)) page.pageJson,
+  ];
+
+  Future<List<AgentPageDto>> _familyPages({required String rootSessionId}) => (select(
+    agentPagesTable,
+  )..where((row) => row.sessionId.equals(rootSessionId) | row.rootSessionId.equals(rootSessionId))).get();
 
   /// Moves the agent [id] to the profile [profileId].
   Future<void> updateProfile({required String id, required String profileId}) async {

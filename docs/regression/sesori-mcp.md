@@ -206,12 +206,16 @@ active Hermes profile has no MCP servers of its own, because a session given one
   move an agent to a new session on that harness, in its old session's project and folder (its dedicated worktree or
   scratch folder, shared the way a fork shares it), as YOLO. Its running turn stops
   first; when it does not stop, the move is refused (tool failure, or 409) and the agent stays. A second move of
-  the same agent while one runs is refused the same way. Its roster row, work list, wake-ups, pending pages and PR watches move to the new session in one
-  transaction, pages with the session ids inside their JSON (the PR monitor re-keys its in-memory watches on `SesoriToolHost.sessionMoves`); name, instructions,
+  the same agent while one runs is refused the same way. Its roster row, work list, wake-ups, PR watches and the pages
+  it and its sub-agents wrote move to the new session in one transaction, pages with the session ids inside their JSON;
+  their images move to the new session's page-image folder first, and an image that cannot move refuses the move, so
+  deleting the old conversation keeps them. Deliveries queued for the old session (wake-ups, PR reports, messages) are
+  sent to the new one (the PR monitor re-keys its in-memory watches on `SesoriToolHost.sessionMoves`); name, instructions,
   skills, duties and worktrees are agent-keyed and stay. The old session becomes a plain session: no YOLO, no
   auto-continuation, its harness process released. A given model is checked against the new harness before
   anything changes and stored on the new session; without one the harness default runs. The agent then gets the
-  `harnessChanged` opening notice (read `get_brief`, go on with open work), kept until delivered like the others. The
+  `harnessChanged` opening notice (read `get_brief`, go on with open work), kept until delivered like the others; the
+  move answers without waiting for it, and a paused agent's waits for its resume. The
   same harness, an ineligible one, a missing model with no harness, or a model or effort the harness lacks are
   refused (tool failure, or 400; 404 for an unknown agent).
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.

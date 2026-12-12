@@ -139,14 +139,18 @@ class SesoriAgentRepository._({
       pluginId: pluginId,
       notice: SesoriOpeningNoticeKind.harnessChanged,
       // A page names its sessions inside its JSON too, which its lookups check.
-      movePage: ({required page}) =>
-          page.movedSession(from: agent.sessionId, to: sessionId, movedImagePath: movedImagePath),
+      movePage: ({required page}) => page.movedSession(to: sessionId, movedImagePath: movedImagePath),
     );
     _rolesBySession
       ..remove(agent.sessionId)
       ..[sessionId] = SesoriAgentRole.agent;
     _sessionMoves.add((from: agent.sessionId, to: sessionId));
   }
+
+  /// The paths of the images on the pages [agent] and its sub-agents wrote.
+  Future<Set<String>> familyPageImagePaths({required SesoriAgent agent}) async => {
+    for (final page in await _dao.familyPages(rootSessionId: agent.sessionId)) ...page.imagePaths,
+  };
 
   /// Moves the agent [agentId] to the profile [toProfileId].
   Future<void> moveToProfile({required String agentId, required String toProfileId}) =>

@@ -674,6 +674,45 @@ void main() {
         "VALUES ('page-1', ?, ?, ?, 'pending', 1)",
         [oldSessionId, oldSessionId, pageJson],
       );
+      // A page one of its sub-agents wrote, with an image saved under it.
+      await db.sessionDao.insertObservedChild(
+        sessionId: "sub-1",
+        backendSessionId: "backend-sub-1",
+        projectId: "/repo",
+        parentSessionId: oldSessionId,
+        directory: "/repo",
+        catalogTitle: null,
+        archivedAt: null,
+        createdAt: 2,
+        updatedAt: 2,
+        projectionUpdatedAt: 2,
+        pluginId: "fake",
+      );
+      final subImagePath = await pageImages.save(sessionId: "sub-1", bytes: [4, 5], filename: "sub.png");
+      await db.customStatement(
+        "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
+        "VALUES ('page-2', 'sub-1', ?, ?, 'pending', 2)",
+        [
+          oldSessionId,
+          jsonEncode(
+            PendingPage(
+              id: "page-2",
+              sessionId: "sub-1",
+              displaySessionId: "sub-1",
+              title: "Pick a color",
+              intro: null,
+              sections: [
+                PageSection(
+                  heading: null,
+                  body: null,
+                  images: [PageImage(path: subImagePath, width: 1, height: 1, caption: null)],
+                  questions: const [],
+                ),
+              ],
+            ).toJson(),
+          ),
+        ],
+      );
       final moves = <({String from, String to})>[];
       final subscription = agents.sessionMoves.listen(moves.add);
       addTearDown(subscription.cancel);
@@ -709,7 +748,9 @@ void main() {
       expect(continuations.disabledSessions, [oldSessionId]);
       expect((await work.openItemsOf(member: moved)).single.name, "Ship the fix");
       Future<String> column({required String table, required String name}) async =>
-          (await db.customSelect("SELECT $name FROM $table").getSingle()).read<String>(name);
+          (await db.customSelect("SELECT $name FROM $table ORDER BY created_at LIMIT 1").getSingle()).read<String>(
+            name,
+          );
       expect(await column(table: "session_wake_ups", name: "session_id"), newSessionId);
       expect(await column(table: "agent_pages", name: "session_id"), newSessionId);
       expect(await column(table: "agent_pages", name: "root_session_id"), newSessionId);
@@ -718,11 +759,21 @@ void main() {
         jsonDecode(await column(table: "agent_pages", name: "page_json")) as Map<String, dynamic>,
       );
       expect((page.sessionId, page.displaySessionId), (newSessionId, newSessionId));
-      // Its images moved to the new session's folder, so deleting the old one keeps them.
+      // Its sub-agent's page moved too, so deleting the old family keeps it.
+      final subPage = await db.customSelect("SELECT * FROM agent_pages WHERE id = 'page-2'").getSingle();
+      expect(
+        (subPage.read<String>("session_id"), subPage.read<String>("root_session_id")),
+        (newSessionId, newSessionId),
+      );
+      final movedSubPage = PendingPage.fromJson(jsonDecode(subPage.read<String>("page_json")) as Map<String, dynamic>);
+      expect((movedSubPage.sessionId, movedSubPage.displaySessionId), (newSessionId, newSessionId));
+      // The images moved to the new session's folder, so deleting the old family keeps them.
+      await pageImages.deleteSessions(sessionIds: [oldSessionId, "sub-1"]);
       final movedImage = page.sections.single.images.single.path;
+      final movedSubImage = movedSubPage.sections.single.images.single.path;
       expect(p.isWithin(p.join(pageImagesRoot, newSessionId), movedImage), isTrue);
       expect(File(movedImage).readAsBytesSync(), [1, 2, 3]);
-      expect(Directory(p.join(pageImagesRoot, oldSessionId)).existsSync(), isFalse);
+      expect(File(movedSubImage).readAsBytesSync(), [4, 5]);
       expect(moves, [(from: oldSessionId, to: newSessionId)]);
       final notice = notices.delivered.last;
       expect(notice.sessionId, newSessionId);
@@ -730,49 +781,99 @@ void main() {
       expect(notice.notice.guidance, contains("Call get_brief now"));
     });
 
-    test("when its page images cannot move, a moved agent's pages keep naming them where they are", () async {
+    test("a paused agent moves at once, and its opening notice waits for its resume", () async {
       final agent = await createAgent(name: "Reviewer");
-      final imagePath = await pageImages.save(sessionId: agent.sessionId, bytes: [1, 2, 3], filename: "shot.png");
-      final pageJson = jsonEncode(
-        PendingPage(
-          id: "page-1",
-          sessionId: agent.sessionId,
-          displaySessionId: null,
-          title: "Pick a launch day",
-          intro: null,
-          sections: [
-            PageSection(
-              heading: null,
-              body: null,
-              images: [PageImage(path: imagePath, width: 1, height: 1, caption: null)],
-              questions: const [],
-            ),
-          ],
-        ).toJson(),
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": agent.id, "reason": "Other"},
       );
-      await db.customStatement(
-        "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
-        "VALUES ('page-1', ?, ?, ?, 'pending', 1)",
-        [agent.sessionId, agent.sessionId, pageJson],
-      );
-      // A folder nothing can be renamed in.
-      await Process.run("chmod", ["555", pageImagesRoot]);
-      addTearDown(() => Process.run("chmod", ["755", pageImagesRoot]));
+      await pumpEventQueue();
+      final delivered = notices.delivered.length;
+      // Deliveries to a paused agent wait until it resumes.
+      final paused = Completer<void>();
+      notices.holdBeforeBuild = paused.future;
 
       await succeeded(
         tool: "set_agent_model",
         sessionId: "orchestrator-a",
         arguments: {"agent_id": agent.id, "harness": "other"},
-      );
-
+      ).timeout(const Duration(seconds: 5));
+      await pumpEventQueue();
       final moved = await agents.agentById(agentId: agent.id);
-      expect(moved?.pluginId, "other");
-      final stored = await db.customSelect("SELECT page_json FROM agent_pages").getSingle();
-      final page = PendingPage.fromJson(jsonDecode(stored.read<String>("page_json")) as Map<String, dynamic>);
-      final path = page.sections.single.images.single.path;
-      expect(path, imagePath);
-      expect(File(path).readAsBytesSync(), [1, 2, 3]);
+      if (moved == null) fail("the agent left the roster");
+      expect(moved.pluginId, "other");
+      expect(notices.delivered, hasLength(delivered));
+      expect(await agents.pendingOpeningNotice(agentId: agent.id), isNotNull);
+
+      notices.holdBeforeBuild = null;
+      paused.complete();
+      await succeeded(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": agent.id});
+      await pumpEventQueue();
+      expect(notices.delivered.last.sessionId, moved.sessionId);
+      expect(notices.delivered.last.notice.summary, "Sesori moved Reviewer to a new conversation");
     });
+
+    test(
+      "a move whose page images cannot move is refused, and its images survive the old session's deletion",
+      () async {
+        final agent = await createAgent(name: "Reviewer");
+        final imagePath = await pageImages.save(sessionId: agent.sessionId, bytes: [1, 2, 3], filename: "shot.png");
+        final pageJson = jsonEncode(
+          PendingPage(
+            id: "page-1",
+            sessionId: agent.sessionId,
+            displaySessionId: null,
+            title: "Pick a launch day",
+            intro: null,
+            sections: [
+              PageSection(
+                heading: null,
+                body: null,
+                images: [PageImage(path: imagePath, width: 1, height: 1, caption: null)],
+                questions: const [],
+              ),
+            ],
+          ).toJson(),
+        );
+        await db.customStatement(
+          "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
+          "VALUES ('page-1', ?, ?, ?, 'pending', 1)",
+          [agent.sessionId, agent.sessionId, pageJson],
+        );
+        // A folder nothing can be moved out of.
+        final oldFolder = p.join(pageImagesRoot, agent.sessionId);
+        await Process.run("chmod", ["555", oldFolder]);
+        addTearDown(() => Process.run("chmod", ["755", oldFolder]));
+        Future<String> storedImagePath() async {
+          final stored = await db.customSelect("SELECT page_json FROM agent_pages").getSingle();
+          final page = PendingPage.fromJson(jsonDecode(stored.read<String>("page_json")) as Map<String, dynamic>);
+          return page.sections.single.images.single.path;
+        }
+
+        await expectLater(
+          call(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "harness": "other"},
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect((await agents.agentById(agentId: agent.id))?.sessionId, agent.sessionId);
+        expect(await storedImagePath(), imagePath);
+        expect(File(imagePath).readAsBytesSync(), [1, 2, 3]);
+
+        // Once the images can move, the move goes through and they outlive the old session.
+        await Process.run("chmod", ["755", oldFolder]);
+        await succeeded(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "harness": "other"},
+        );
+        await pageImages.deleteSessions(sessionIds: [agent.sessionId]);
+        expect(File(await storedImagePath()).readAsBytesSync(), [1, 2, 3]);
+      },
+    );
 
     test("POST /agents/:id/harness moves the agent, 404 for an unknown agent, 400 for its own harness", () async {
       final agent = await createAgent(name: "Reviewer");
