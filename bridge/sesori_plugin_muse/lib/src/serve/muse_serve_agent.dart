@@ -235,10 +235,13 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
       _attach(sessionId: sessionId, roster: roster, admitted: resumed.admittedSessionMcpServers);
       (session, history) = (resumed.session, resumed.history);
     }
-    if (history.mode != MuseHistoryMode.inline) {
-      Log.w("[muse-serve] $sessionId history came back as ${history.mode.name}; replaying what it holds");
+    // An unavailable or snapshot-only transcript fails the load, so the
+    // plugin's replay failure path can offer a retry.
+    final items = history.items;
+    if (history.mode != MuseHistoryMode.inline || items == null) {
+      throw _AcpError(code: _internalError, message: "Muse returned no history for $sessionId (${history.mode.name})");
     }
-    for (final item in history.items ?? const <MuseItem>[]) {
+    for (final item in items) {
       _replay(sessionId: sessionId, item: item);
     }
     return (
@@ -275,10 +278,13 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
     }
     _awaitingAck.add(sessionId);
     final MuseTurnStartResult ack;
+    final bool stopped;
     try {
       ack = await _muse.startTurn(sessionId: sessionId, input: input);
     } finally {
       _awaitingAck.remove(sessionId);
+      // A Stop sent before the ack belongs to this start only, even if it failed.
+      stopped = _cancelOnAck.remove(sessionId);
     }
     final completion = Completer<MuseTurnCompletedParams>();
     if (_earlyCompletions.remove(ack.turnId) case final done?) {
@@ -287,7 +293,7 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
       _turns[ack.turnId] = (sessionId: sessionId, completion: completion);
     }
     _earlyCompletions.removeWhere((_, done) => done.sessionId == sessionId);
-    if (_cancelOnAck.remove(sessionId)) unawaited(_interrupt(sessionId: sessionId, turnId: ack.turnId));
+    if (stopped) unawaited(_interrupt(sessionId: sessionId, turnId: ack.turnId));
     final done = await completion.future;
     return switch (done.terminal) {
       MuseTurnTerminal.completed => const MuseAcpPromptResult(stopReason: MuseAcpStopReason.endTurn),

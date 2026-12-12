@@ -109,8 +109,8 @@ project, folder, session-list and import routes so v1.16 apps keep working (comp
 - GitHub Copilot: standard ACP `session/list` pages up to the bounded limit, attributed to `copilot`; a first-page
   failure or a cancel leaves the catalog intact, a later-page failure is logged and commits the pages gathered.
 - Muse Code: the same shared ACP `session/list` import, attributed to `muse`, with bridge-derived projects. Muse's
-  catalog probe sessions are unprompted, and a later process does not list them. Not verified with a signed-in
-  account; pending the step 7 live run.
+  catalog probe sessions are unprompted, and a later process does not list them. Its `muse serve` adapter titles each
+  session with Muse's generated name. Not verified with a signed-in account.
 - Grok: ACP `session/list` roots, enriched from `~/.grok/sessions/<encoded cwd>/<session id>/` summary and update
   records, with persisted and live sub-agents as children. A root outside the launch directory resolves after a
   restart even when `session/list` omits `cwd`, and a bare fallback never overwrites existing attribution. It never

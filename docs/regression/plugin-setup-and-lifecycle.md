@@ -351,16 +351,17 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   leaves setup ready, because supported releases predate that flag and a
   working older install must not regress. A listing that cannot be run at all
   is unknown.
-- Muse Code is an ACP harness with six-platform managed direct-binary installs. An
+- Muse Code runs on `muse serve` behind an in-process ACP adapter, with six-platform managed direct-binary installs. An
   explicit `--muse-bin` path is authoritative and removes Install; otherwise setup
   uses a managed or PATH `muse` of `1.4.28` or newer. Setup inspection follows the
   version probe with a bounded `muse usage --json`, which starts no session. Output
   containing "not logged in" is authentication-required with the hint to run
   `muse login` on the bridge machine; any other answer leaves setup ready, and a
-  probe that cannot run is unknown. The ACP handshake never calls Muse's
-  `muse-login` device-code method, and a `session/new` refused with `auth_required`
-  becomes the local-login failure. Phone login is not implemented. Not verified with
-  a signed-in account; pending the step 7 live run.
+  probe that cannot run is unknown. Logged out, `muse serve` still starts sessions
+  and lists models, so session creation and discovery succeed; the first turn fails
+  with the `muse login` hint (ACP `auth_required`) and a "Muse Code needs a login"
+  toast. Sesori never runs a Muse login flow. Phone login is not implemented. Checked
+  live logged out with a custom endpoint, not with a signed-in account.
 - Backend `tui.toast.show` SSE events render through the backend-neutral toast
   surface, presented with the design-system popup alert on the root navigator's
   overlay. Session-attributed events appear only while that session's detail

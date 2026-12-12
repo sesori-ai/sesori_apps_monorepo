@@ -286,6 +286,36 @@ void main() {
       expect(await prompting, {"stopReason": "cancelled"});
     });
 
+    test("a Stop before a failed start does not stop the next prompt", () async {
+      await newSession();
+      Future<Object?> send() => acp.request(
+        method: "session/prompt",
+        params: {
+          "sessionId": fixtureSessionId,
+          "prompt": [
+            {"type": "text", "text": "hi"},
+          ],
+        },
+      );
+      final failing = send();
+      final failedStart = await muse.next(method: "turn/start");
+      acp.notify(method: "session/cancel", params: {"sessionId": fixtureSessionId});
+      await pumpEventQueue();
+      muse.process.emit({
+        "jsonrpc": "2.0",
+        "id": failedStart["id"],
+        "error": {"code": -32603, "message": "busy"},
+      });
+      await expectLater(failing, throwsA(isA<AcpRpcException>()));
+
+      final retry = send();
+      await muse.answer(method: "turn/start", result: turnStartResult());
+      await pumpEventQueue();
+      expect(muse.methods, isNot(contains("turn/interrupt")));
+      completeTurn(terminal: "completed");
+      expect(await retry, {"stopReason": "end_turn"});
+    });
+
     test("/compact runs session/compact, and a no-op says why", () async {
       await newSession();
       await pumpEventQueue();
@@ -442,6 +472,21 @@ void main() {
 
   group("read-only", () {
     setUp(() => start(readOnly: true));
+
+    test("history Muse can't return inline fails the load", () async {
+      final loading = acp.request(
+        method: "session/load",
+        params: {"sessionId": fixtureSessionId, "cwd": "/work/repo", "mcpServers": <Object?>[]},
+      );
+      await muse.answer(
+        method: "session/read",
+        result: {
+          ...sessionReadResult(),
+          "history": {"mode": "none", "noneReason": "projectionUnavailable", "snapshot": null, "items": null},
+        },
+      );
+      await expectLater(loading, throwsA(isA<AcpRpcException>()));
+    });
 
     test("loading reads the session and never resumes it", () async {
       final loading = acp.request(

@@ -150,10 +150,10 @@ gives the agent their path.
   loopback fake endpoint, Grok forwarded each one to the model as an image part
   and replayed it in order on `session/load`; it drops an image under 8×8
   pixels and tells the model so.
-- Muse Code's descriptor advertises prompt attachments, because Muse 1.4.28's
-  `initialize` advertises image prompts, and the shared ACP mapper sends bounded
-  inline image parts. Not verified with a signed-in account; pending the step 7
-  live run.
+- Muse Code's descriptor advertises prompt attachments. Its `muse serve` adapter
+  advertises image prompts over ACP and passes the shared ACP mapper's bounded
+  inline image parts to Muse as `turn/start` image input. Not verified with a
+  signed-in account.
 - The submitting surface keeps its staged previews, with
   file tiles for files, through local sending, acceptance, bridge queuing, and dispatch,
   including fast handoffs that skip intermediate UI frames and scrolling away
@@ -451,9 +451,9 @@ older than file uploads).
   loopback fake endpoint (see `docs/HARNESS_CAPABILITIES.md`, "Saved prompt
   files"). A real xAI model's handling and releases 1.0.5 to 1.0.29 are
   unverified, and the descriptor does not gate the capability by version.
-- Muse Code's image prompts reached a model in the step 7 live run on 1.4.28,
-  through a custom OpenAI-compatible endpoint. A Meta-served Muse model is
-  unverified.
+- Muse Code's image prompts reached a model on 1.4.28 over both `muse acp` and
+  `muse serve`, through a custom OpenAI-compatible endpoint. A Meta-served Muse
+  model is unverified.
 - Cursor path-only generated images are read locally inside its plugin and
   delivered as bounded attachments; the host path still never crosses the wire.
 - Older apps continue to request inline delivery by default, and newer apps
