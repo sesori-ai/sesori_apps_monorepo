@@ -79,9 +79,15 @@
   - Commands: only `compact`, sent after every `session/new` and `session/load`. A `/compact` prompt maps to
     `session/compact`; MSP sends any other slash text to the model as plain text (checked live). Muse's ACP-only
     `import`, `manage-settings` and `resume-codex` go away; real model and effort options replace `manage-settings`.
-- **D3a: the history-replay process reads, it doesn't resume.** `MusePlugin` overrides the replay process factory with
-  the endpoint in read-only mode, where `session/load` maps to `session/read`. A resume would take Muse's writer lease
-  and write a durable resume record from a short-lived process.
+- **D3a: reading history never resumes.** A resume takes Muse's writer lease, writes a durable resume record and
+  re-admits the roster, so it is kept for when the session really has to attach. Two paths read history:
+  - The replay process for a session the live process doesn't hold: `MusePlugin` overrides the replay process factory
+    with the endpoint in read-only mode, where `session/load` maps to `session/read`.
+  - The live process for a resident session (`replaysResidentHistoryOnLiveProcess` stays true, so `AcpPlugin` sends
+    `session/load` on the live client): the endpoint remembers each session it has attached and its roster. A
+    `session/load` for an attached session with the same roster maps to `session/read`, which works on the connection
+    that holds the writer (checked live after a turn). A changed roster, the tool-token refresh, maps to
+    `session/resume`.
 - **D3b: the catalog probe asks MSP directly.** The Muse-owned probe calls `model/list` without starting a session.
   MSP lists unprompted sessions (checked live), so probing through `session/start` would leave ghost sessions.
 - **D3c: process lifecycle.** The endpoint's `stdin` is a real `IOSink` split into lines; closing it shuts the `muse
@@ -131,8 +137,9 @@ unverified. Step 4 records the docs and retires the plan.
   switch go away.
 - `MusePluginDescriptor.injectsSesoriTools` becomes true.
 - Tests: an in-memory MSP peer drives the endpoint through `AcpPlugin` for a text turn, an image prompt, replay after a
-  restart (read-only process), cancel before and after the ack, a queued turn, model and effort changes, an approval,
-  `/compact`, a re-resume that replaces the roster (the tool-token reload path), and the admission roster (only
+  restart (read-only process), reopening a resident session after a turn (`session/read` on the live process, no
+  resume), a tool-token refresh (`session/resume`), cancel before and after the ack, a queued turn, model and effort changes, an approval,
+  `/compact`, and the admission roster (only
   Sesori's server, flag always set, no trust flag in the launch). The plugin registry tests in `bridge/app` cover the
   descriptor flip.
 - Before it merges: the verification matrix below, run live.
