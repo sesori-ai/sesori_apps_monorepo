@@ -619,6 +619,7 @@ class SesoriAgentService({
     required SessionVariant? variant,
   }) async {
     final session = await _sessions.getCatalogSession(sessionId: agent.sessionId);
+    final String? defaultVariant;
     switch (await _options.checkModelOffer(
       pluginId: agent.pluginId,
       projectId: session?.projectID ?? _projectIdentity.scratchRoot,
@@ -626,16 +627,22 @@ class SesoriAgentService({
       variant: variant,
       context: "set_agent_model",
     )) {
-      case ModelOfferCheck.offered:
-        break;
-      case ModelOfferCheck.modelNotOffered:
+      case ModelOffered(defaultVariant: final offeredDefault):
+        defaultVariant = offeredDefault;
+      case ModelNotOffered():
         throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelNotOffered);
-      case ModelOfferCheck.effortNotOffered:
+      case EffortNotOffered():
         throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.effortNotOffered);
     }
+    // The default is stored by name: a harness such as Pi keeps the effort it
+    // last ran at when a turn names none.
     return await _prompts.selectModel(
       sessionId: agent.sessionId,
-      model: AgentModel(providerID: model.providerID, modelID: model.modelID, variant: variant?.id),
+      model: AgentModel(
+        providerID: model.providerID,
+        modelID: model.modelID,
+        variant: variant?.id ?? defaultVariant,
+      ),
     );
   }
 

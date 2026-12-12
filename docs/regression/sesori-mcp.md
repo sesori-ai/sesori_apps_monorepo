@@ -196,11 +196,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   `SessionPromptDefaults`; `GET /agents` sends `supportsSetModel`) write one value: the agent session's remembered
   model and effort, the same one a prompt from the agent's composer writes, so the later of the three wins. Every
   later turn the bridge starts (notices, duties, wake-ups, messages) reads it at send time; a running turn keeps its
-  model. Both check the model against the agent's harness list (a stale cached list is refreshed once; an unreadable
-  one lets it through) and refuse a model it lacks or an effort the model lacks (tool failure, or 400); the route
-  answers 404 for an unknown or retired agent, and the tool refuses an agent caller and another profile's agent. On
-  OpenCode the harness's own selection still wins when it reports one: at the next step of a running turn, or when
-  the agent's chat is opened before its next turn.
+  model. Both check the model against the agent's harness list (a stale cached list lacking the model or the effort
+  is refreshed once; an unreadable one lets it through) and refuse a model it lacks or an effort the model lacks (tool
+  failure, or 400). Without an effort they store the model's default effort by name, since Pi keeps its last effort
+  when a turn names none. The route answers 404 for an unknown or retired agent, and the tool refuses an agent caller
+  and another profile's agent. A model the harness reports itself does not replace it (#3263).
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused, and one the user paused. `pause_agent` stores `sesori` as the
   pauser and stops the running turn with its sub-agents, and drops a "Continue." waiting on a quota reset; a pause never replaces another, a second pause retries the stop, and `pause_agent` says when the turn could not be stopped. Notices to a paused agent (pull request updates and the like) wait until it is resumed; `POST /agents/:id/pause` and `/resume` are the app's Pause

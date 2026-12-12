@@ -100,6 +100,7 @@ void main() {
   late SesoriMessageService messages;
   late WorkListService work;
   late SesoriAgentService service;
+  late FakeSessionOptionsService optionsService;
   late _RecordingImports imports;
   late _RecordingApprovals approvals;
   late _Duties duties;
@@ -304,7 +305,7 @@ void main() {
       ),
       sessionCreation: creation,
       sessions: sessions,
-      options: FakeSessionOptionsService()..dynamicOutcome = _offering,
+      options: optionsService = FakeSessionOptionsService()..dynamicOutcome = _offering,
       projectIdentity: ProjectCatalogIdentityCalculator(
         scratchRoot: "/scratch",
         scratchRootRealPath: "/scratch",
@@ -472,7 +473,8 @@ void main() {
       expect(settings.model, const PromptModel(providerID: "provider", modelID: "model/large"));
       expect(settings.variant, const SessionVariant(id: "high"));
 
-      // Left out, the effort goes back to the model's default.
+      // Left out, the effort goes back to the model's default, stored by name
+      // since a harness such as Pi keeps its last effort when a turn names none.
       expect(
         await succeeded(
           tool: "set_agent_model",
@@ -483,7 +485,7 @@ void main() {
       );
       expect(
         (await storedDefaults(agent: agent))?.model,
-        const AgentModel(providerID: "provider", modelID: "model/large", variant: null),
+        const AgentModel(providerID: "provider", modelID: "model/large", variant: "low"),
       );
     });
 
@@ -548,6 +550,39 @@ void main() {
         400,
       );
       expect((await storedDefaults(agent: agent))?.model, large);
+    });
+
+    test("asks the harness again when an old list lacks the effort", () async {
+      final agent = await createAgent(name: "Reviewer");
+      optionsService
+        ..dynamicOutcome = SessionOptionsAvailable(response: _offering.response.copyWith(stale: true))
+        ..refreshOutcome = SessionOptionsAvailable(
+          response: _offering.response.copyWith(
+            providers: ProviderListResponse(
+              items: [
+                for (final provider in _offering.response.providers.items)
+                  provider.copyWith(
+                    models: {
+                      for (final MapEntry(:key, :value) in provider.models.entries)
+                        key: value.copyWith(variants: [...value.variants, "max"]),
+                    },
+                  ),
+              ],
+              connectedOnly: true,
+            ),
+          ),
+        );
+
+      await service.setModelForUser(
+        agentId: agent.id,
+        model: const PromptModel(providerID: "provider", modelID: "model/large"),
+        variant: const SessionVariant(id: "max"),
+      );
+
+      expect(
+        (await storedDefaults(agent: agent))?.model,
+        const AgentModel(providerID: "provider", modelID: "model/large", variant: "max"),
+      );
     });
 
     test("refuses a model or effort the harness lacks, an agent caller and another profile's agent", () async {
@@ -2300,7 +2335,7 @@ class _Projects() implements ProjectMutationService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// A harness whose list offers `provider/model/large` only.
+/// A harness whose list offers `provider/model/large` only, at low effort by default.
 const _offering = SessionOptionsAvailable(
   response: SessionOptionsResponse(
     agents: Agents(agents: []),
@@ -2315,7 +2350,7 @@ const _offering = SessionOptionsAvailable(
               providerID: "provider",
               name: "Large",
               variants: ["low", "high"],
-              defaultVariant: null,
+              defaultVariant: "low",
               family: null,
               fastMode: null,
               releaseDate: null,

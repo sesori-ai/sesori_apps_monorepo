@@ -874,8 +874,8 @@ extension SessionOptionsModelOffer on SessionOptionsService {
     required PromptModel model,
     required String context,
   }) async =>
-      await checkModelOffer(pluginId: pluginId, projectId: projectId, model: model, variant: null, context: context) !=
-      ModelOfferCheck.modelNotOffered;
+      await checkModelOffer(pluginId: pluginId, projectId: projectId, model: model, variant: null, context: context)
+          is! ModelNotOffered;
 
   /// Whether the harness's current option list still offers [model], and
   /// [variant] for it when given. A list that cannot be read counts as
@@ -890,19 +890,27 @@ extension SessionOptionsModelOffer on SessionOptionsService {
     try {
       var outcome = await loadDynamic(pluginId: pluginId, projectId: projectId);
       if (outcome case SessionOptionsAvailable(:final response)
-          when response.stale && _offered(response: response, model: model) == null) {
-        // An old snapshot can predate the model, so ask the harness once.
+          when response.stale && _check(response: response, model: model, variant: variant) is! ModelOffered) {
+        // An old snapshot can predate the model or its effort, so ask the harness once.
         outcome = await refreshExplicit(pluginId: pluginId, projectId: projectId);
       }
-      if (outcome is! SessionOptionsAvailable) return ModelOfferCheck.offered;
-      final offered = _offered(response: outcome.response, model: model);
-      if (offered == null) return ModelOfferCheck.modelNotOffered;
-      if (variant != null && !offered.variants.contains(variant.id)) return ModelOfferCheck.effortNotOffered;
-      return ModelOfferCheck.offered;
+      if (outcome is! SessionOptionsAvailable) return const ModelOffered(defaultVariant: null);
+      return _check(response: outcome.response, model: model, variant: variant);
     } on Object catch (error, stackTrace) {
       Log.w("$context could not read the harness's models; assuming it offers the model", error, stackTrace);
-      return ModelOfferCheck.offered;
+      return const ModelOffered(defaultVariant: null);
     }
+  }
+
+  static ModelOfferCheck _check({
+    required SessionOptionsResponse response,
+    required PromptModel model,
+    required SessionVariant? variant,
+  }) {
+    final offered = _offered(response: response, model: model);
+    if (offered == null) return const ModelNotOffered();
+    if (variant != null && !offered.variants.contains(variant.id)) return const EffortNotOffered();
+    return ModelOffered(defaultVariant: offered.defaultVariant);
   }
 
   static ProviderModel? _offered({required SessionOptionsResponse response, required PromptModel model}) {
@@ -917,10 +925,16 @@ extension SessionOptionsModelOffer on SessionOptionsService {
 }
 
 /// What [SessionOptionsModelOffer.checkModelOffer] found.
-enum ModelOfferCheck() {
-  offered,
-  modelNotOffered,
+sealed class const ModelOfferCheck();
 
-  /// The model is offered, without the effort asked for.
-  effortNotOffered,
-}
+/// The model is offered, with the effort asked for when one was.
+final class const ModelOffered({
+  /// The model's default effort, or null when it has none or the list could
+  /// not be read.
+  required final String? defaultVariant,
+}) extends ModelOfferCheck;
+
+final class const ModelNotOffered() extends ModelOfferCheck;
+
+/// The model is offered, without the effort asked for.
+final class const EffortNotOffered() extends ModelOfferCheck;
