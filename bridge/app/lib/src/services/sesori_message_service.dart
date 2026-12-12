@@ -125,11 +125,12 @@ class SesoriMessageService({
     );
   }
 
-  /// Sends [text], the bridge's account of the user's answer to a page or
-  /// To-do filed for the agent [agentId], to that agent as a message from
-  /// Sesori. False, with nothing sent, when the agent is no longer an active
-  /// agent of [profileId], such as one that moved or retired.
-  Future<bool> relayAnswer({required String profileId, required String agentId, required String text}) async {
+  /// Sends [text], the bridge's own word on a page or To-do filed for the
+  /// agent [agentId], such as that it was filed or the user's answer, to that
+  /// agent as a message from Sesori. False, with nothing sent, when the agent
+  /// is no longer an active agent of [profileId], such as one that moved or
+  /// retired.
+  Future<bool> relayToAgent({required String profileId, required String agentId, required String text}) async {
     final agent = (await _agents.membersOfProfile(
       profileId: profileId,
     )).where((member) => member.id == agentId && member.role == SesoriAgentRole.agent).firstOrNull;

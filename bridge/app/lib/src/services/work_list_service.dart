@@ -182,7 +182,10 @@ class WorkListService({
     );
   }
 
-  Future<({SesoriAgent owner, WorkItem item})> getItem({
+  /// The item [itemId] of [agentId]'s list, or of the caller's when null,
+  /// with the settled question pages its block waits on, so their answers
+  /// can be shown: only those of the owner's profile, as for the relay.
+  Future<({SesoriAgent owner, WorkItem item, List<QuestionPage> settledPages})> getItem({
     required SesoriToolCaller caller,
     required String? agentId,
     required String itemId,
@@ -200,7 +203,15 @@ class WorkListService({
         return read;
       },
     );
-    return (owner: target.owner, item: item);
+    return (
+      owner: target.owner,
+      item: item,
+      settledPages: [
+        for (final link in item.links)
+          if (link case WorkLinkQuestionPage(:final pageId, resolution: _?))
+            if (await _pages.find(id: pageId) case final page? when page.profileId == target.owner.profileId) page,
+      ],
+    );
   }
 
   Future<({SesoriAgent owner, WorkItem item})> addItem({
