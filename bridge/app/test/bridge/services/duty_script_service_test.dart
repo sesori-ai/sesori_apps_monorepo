@@ -21,6 +21,7 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/network_reachability_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -96,7 +97,7 @@ void main() {
         commands: commands,
         notices: notices,
         autoApproval: autoApproval,
-        network: network,
+        network: NetworkReachabilityRepository(api: network),
       );
 
   Future<SesoriDuty> createScript({required String script, required int everyMinutes}) => dutyService.createDuty(

@@ -8,16 +8,19 @@ import "package:sesori_tool_pr_monitor/src/models/pull_request_target.dart";
 import "package:test/test.dart";
 
 import "../support/fake_command_executor.dart";
+import "../support/fake_network_reachability.dart";
 
 const _target = PullRequestTarget(owner: "octo-org", repo: "widget", number: 42);
 
 void main() {
   late FakeCommandExecutor executor;
   late GhCliApi api;
+  late FakeNetworkReachability network;
 
   setUp(() {
     executor = FakeCommandExecutor();
-    api = GhCliApi(commandExecutor: executor);
+    network = FakeNetworkReachability();
+    api = GhCliApi(commandExecutor: executor, network: network);
   });
 
   group("fetchAuthenticatedLogin", () {
@@ -243,6 +246,37 @@ void main() {
         api.fetchPullRequest(target: _target),
         throwsA(isA<GhCliCommandFailedException>().having((e) => e.detail, "detail", "exit code 3")),
       );
+    });
+
+    test("a failure or timeout while offline is offline and keeps the failure", () async {
+      network.online = false;
+      executor.enqueueFailure(exitCode: 1, stderr: "error connecting to api.github.com");
+
+      await expectLater(
+        api.fetchPullRequest(target: _target),
+        throwsA(
+          isA<GhCliOfflineException>().having((e) => e.failure, "failure", isA<GhCliCommandFailedException>()),
+        ),
+      );
+
+      executor.enqueueError(error: TimeoutException("gh timed out"));
+      await expectLater(
+        api.fetchPullRequest(target: _target),
+        throwsA(isA<GhCliOfflineException>().having((e) => e.failure, "failure", isA<GhCliTimedOutException>())),
+      );
+    });
+
+    test("only a failure checks the network, and offline never hides a missing PR or a sign-in", () async {
+      executor.enqueueFailure(exitCode: 1, stderr: "gh: Server Error (HTTP 502)");
+      await expectLater(api.fetchPullRequest(target: _target), throwsA(isA<GhCliCommandFailedException>()));
+      expect(network.checks, 1, reason: "online, the failure stays as it was");
+
+      network.online = false;
+      executor.enqueueFailure(exitCode: 1, stderr: "gh: Not Found (HTTP 404)");
+      await expectLater(api.fetchPullRequest(target: _target), throwsA(isA<GhCliNotFoundException>()));
+      executor.enqueueFailure(exitCode: 4, stderr: "gh auth login");
+      await expectLater(api.fetchAuthenticatedLogin(), throwsA(isA<GhCliUnauthenticatedException>()));
+      expect(network.checks, 1);
     });
   });
 }

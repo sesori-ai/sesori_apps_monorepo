@@ -32,6 +32,7 @@ import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart" show GhCliAp
 import "package:test/test.dart";
 
 import "../../helpers/fake_command_executor.dart";
+import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
@@ -121,6 +122,7 @@ void main() {
       dao: SesoriAgentWorktreeDao(database: db),
       gh: GhCliApi(
         commandExecutor: gh = _HeldCommandExecutor(inner: FakeCommandExecutor(results: ghResults)),
+        network: FakeNetworkReachability(),
       ),
     );
     service = AgentWorktreeService(

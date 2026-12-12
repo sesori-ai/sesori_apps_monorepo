@@ -1,7 +1,6 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show NetworkReachabilityApi;
 import "package:sesori_shared/sesori_shared.dart"
     show PullRequestMergeFailureReason, PullRequestWatchStatus, PullRequestWatchStatusMerged;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -57,7 +56,6 @@ class PullRequestWatchService({
   required final PullRequestFeedbackBuilder _feedback,
   required final PullRequestMergeService _merges,
   required final PullRequestConfigDescriptionBuilder _configDescriptions,
-  required final NetworkReachabilityApi _network,
   required final Clock _clock,
 }) {
   static const Duration pollInterval = Duration(seconds: 60);
@@ -876,14 +874,13 @@ class PullRequestWatchService({
         reason: "Monitor stopped: PR not found (deleted or inaccessible). Last error: ${error.message}",
       );
       return;
-    } on Exception catch (error, stackTrace) {
+    } on GhCliOfflineException {
       // Offline, no poll can work: it is no failure, and polling goes on as
-      // before. Asked only after a failure, so a working poll costs nothing.
-      if (!await _network.isOnline()) {
-        if (!_offline) Log.i("PR monitor: offline; failed polls do not count until it is back online");
-        _offline = true;
-        return;
-      }
+      // before.
+      if (!_offline) Log.i("PR monitor: offline; failed polls do not count until it is back online");
+      _offline = true;
+      return;
+    } on Exception catch (error, stackTrace) {
       _offline = false;
       // Anything but not found may pass, such as a GitHub server error or a
       // rate limit, so the watches go on. The log holds a streak's first

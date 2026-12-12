@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_continuation_record.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/network_reachability_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_continuation_repository.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
@@ -130,7 +131,7 @@ void main() {
         clock: clock,
       ),
       notices: notices,
-      network: network,
+      network: NetworkReachabilityRepository(api: network),
       clock: clock,
     );
     profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake")).id;

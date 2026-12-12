@@ -1,7 +1,6 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show NetworkReachabilityApi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice, SesoriWorkItemRef;
 
@@ -9,6 +8,7 @@ import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_continuation_record.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/work_item.dart";
+import "../repositories/network_reachability_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_continuation_repository.dart";
@@ -36,7 +36,7 @@ class AgentWorkLoopService({
   required final SessionContinuationRepository _continuations,
   required final CheckInService _checkIns,
   required final SessionNoticeService _notices,
-  required final NetworkReachabilityApi _network,
+  required final NetworkReachabilityRepository _network,
   required final Clock _clock,
 }) {
   static const Duration idleGrace = Duration(minutes: 10);

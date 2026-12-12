@@ -1,8 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show NetworkReachabilityApi, containsSessionNoticeMarker;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice;
 
@@ -10,6 +9,7 @@ import "../repositories/duty_state_repository.dart";
 import "../repositories/models/scheduled_command_result.dart";
 import "../repositories/models/sesori_duty.dart";
 import "../repositories/models/session_notice.dart";
+import "../repositories/network_reachability_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "duty_service.dart";
@@ -32,7 +32,7 @@ class DutyScriptService({
   required final ScheduledCommandService _commands,
   required final SessionNoticeService _notices,
   required final PermissionAutoApprovalService _autoApproval,
-  required final NetworkReachabilityApi _network,
+  required final NetworkReachabilityRepository _network,
 }) {
   static const Duration timeout = Duration(seconds: 60);
 

@@ -112,6 +112,7 @@ import "repositories/models/agent_page.dart";
 import "repositories/models/normalized_bridge_event.dart";
 import "repositories/models/sesori_agent.dart";
 import "repositories/models/sesori_tool_group_ids.dart";
+import "repositories/network_reachability_repository.dart";
 import "repositories/new_session_defaults_repository.dart";
 import "repositories/pending_interaction_support.dart";
 import "repositories/permission_repository.dart";
@@ -1037,7 +1038,10 @@ class Orchestrator({
       approvals: toolGroupApprovalService,
       agents: _sesoriAgents,
     );
-    final ghCliApi = GhCliApi(commandExecutor: ProcessRunnerCommandExecutor(processRunner: _processRunner));
+    final ghCliApi = GhCliApi(
+      commandExecutor: ProcessRunnerCommandExecutor(processRunner: _processRunner),
+      network: const NetworkReachabilityApi(),
+    );
     const pullRequestActivity = PullRequestActivityCalculator();
     const pullRequestReadiness = PullRequestReadinessCalculator(activity: pullRequestActivity);
     final pullRequestActions = PullRequestActionRepository(api: ghCliApi);
@@ -1055,7 +1059,6 @@ class Orchestrator({
       feedback: const PullRequestFeedbackBuilder(readiness: pullRequestReadiness),
       merges: PullRequestMergeService(actions: pullRequestActions, readiness: pullRequestReadiness),
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
-      network: const NetworkReachabilityApi(),
       clock: clock,
     );
     final workListService = WorkListService(
@@ -1105,6 +1108,7 @@ class Orchestrator({
       toolGroupApprovals: toolGroupApprovalService,
     );
     final sessionWakeUpTimer = SessionWakeUpTimerListener(service: sessionWakeUpService);
+    final networkReachability = NetworkReachabilityRepository(api: const NetworkReachabilityApi());
     final checkInTimer = CheckInTimerListener(
       service: checkInService,
       work: workListService,
@@ -1116,7 +1120,7 @@ class Orchestrator({
         continuations: sessionContinuations,
         checkIns: checkInService,
         notices: sessionNoticeService,
-        network: const NetworkReachabilityApi(),
+        network: networkReachability,
         clock: clock,
       ),
     );
@@ -1203,7 +1207,7 @@ class Orchestrator({
       commands: scheduledCommandService,
       notices: sessionNoticeService,
       autoApproval: permissionAutoApprovalService,
-      network: const NetworkReachabilityApi(),
+      network: networkReachability,
     );
     final agentWorktreeRepository = AgentWorktreeRepository(
       dao: SesoriAgentWorktreeDao(database: _database),

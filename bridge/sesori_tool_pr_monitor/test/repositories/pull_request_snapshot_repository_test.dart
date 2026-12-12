@@ -8,6 +8,7 @@ import "package:sesori_tool_pr_monitor/src/repositories/pull_request_snapshot_re
 import "package:test/test.dart";
 
 import "../support/fake_command_executor.dart";
+import "../support/fake_network_reachability.dart";
 import "../support/pull_request_builders.dart" show activity, readiness;
 
 const _target = PullRequestTarget(owner: "octo-org", repo: "widget", number: 42);
@@ -18,7 +19,9 @@ void main() {
 
   setUp(() {
     executor = FakeCommandExecutor();
-    repository = PullRequestSnapshotRepository(api: GhCliApi(commandExecutor: executor));
+    repository = PullRequestSnapshotRepository(
+      api: GhCliApi(commandExecutor: executor, network: FakeNetworkReachability()),
+    );
   });
 
   void enqueueFullPoll() {

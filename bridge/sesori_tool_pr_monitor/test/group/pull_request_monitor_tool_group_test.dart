@@ -44,7 +44,6 @@ void main() {
       feedback: feedback,
       merges: PullRequestMergeService(actions: actions, readiness: readiness),
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
-      network: FakeNetworkReachability(),
       clock: Clock.fixed(DateTime.utc(2026, 11, 25, 12)),
     );
     group = PullRequestMonitorToolGroup(
