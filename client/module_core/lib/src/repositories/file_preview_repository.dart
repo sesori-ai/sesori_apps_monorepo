@@ -1,17 +1,24 @@
 import "dart:convert";
 import "dart:isolate";
+import "dart:typed_data";
 
 import "package:injectable/injectable.dart";
+import "package:path/path.dart" as path_;
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/filesystem_api.dart";
+import "../foundation/io/video_preview_file_storage.dart";
 import "../foundation/models/file_preview/file_preview_result.dart";
 
 /// Loads read-only file previews from the connected bridge. Nothing is cached:
-/// each preview reads the file as it is now.
+/// each preview reads the file as it is now. A loaded video is staged on disk
+/// for the web view that plays it, until its preview discards it.
 @lazySingleton
-class FilePreviewRepository({required final FilesystemApi _api}) {
+class FilePreviewRepository({
+  required final FilesystemApi _api,
+  required final VideoPreviewFileStorage _videoFiles,
+}) {
   Future<FilePreviewResult> load({required String path}) async {
     return switch (await _api.readFilePreview(path: path)) {
       SuccessResponse(:final data) => await _resultFor(response: data),
@@ -25,6 +32,17 @@ class FilePreviewRepository({required final FilesystemApi _api}) {
       ),
     };
   }
+
+  /// Stages the video [bytes] of the file at [path] beside a page that plays
+  /// it, and returns that page's path.
+  Future<String> stageVideo({required String path, required Uint8List bytes}) => _videoFiles.write(
+    bytes: bytes,
+    // The bridge sends only videos whose extension the web views play.
+    extension: path_.extension(path).toLowerCase(),
+  );
+
+  /// Deletes a video [stageVideo] staged, with its page.
+  Future<void> discardVideo({required String pagePath}) => _videoFiles.delete(pagePath: pagePath);
 
   Future<FilePreviewResult> _resultFor({required FilePreviewResponse response}) async {
     switch (response) {

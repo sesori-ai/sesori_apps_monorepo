@@ -2,9 +2,7 @@ import "dart:async";
 import "dart:typed_data";
 
 import "package:bloc/bloc.dart";
-import "package:path/path.dart" as path;
 
-import "../../foundation/io/video_preview_file_storage.dart";
 import "../../foundation/models/file_preview/file_preview_result.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
 import "../../logging/logging.dart";
@@ -15,7 +13,6 @@ import "file_preview_state.dart";
 /// A video's files live as long as the cubit.
 class FilePreviewCubit({
   required final FilePreviewRepository _repository,
-  required final VideoPreviewFileStorage _videoFiles,
   required final FileReference reference,
 }) extends Cubit<FilePreviewState> {
   this : super(const FilePreviewLoading()) {
@@ -41,11 +38,7 @@ class FilePreviewCubit({
     // Closed while the video downloaded: nothing will show it.
     if (isClosed) return state;
     try {
-      final pagePath = await _videoFiles.write(
-        bytes: bytes,
-        // The bridge sends only videos whose extension the web views play.
-        extension: path.extension(reference.absolutePath).toLowerCase(),
-      );
+      final pagePath = await _repository.stageVideo(path: reference.absolutePath, bytes: bytes);
       // Closed while it was written: close() saw no files to delete.
       if (isClosed) {
         await _deleteVideo(pagePath: pagePath);
@@ -60,7 +53,7 @@ class FilePreviewCubit({
 
   Future<void> _deleteVideo({required String pagePath}) async {
     try {
-      await _videoFiles.delete(pagePath: pagePath);
+      await _repository.discardVideo(pagePath: pagePath);
     } on Object catch (error, stackTrace) {
       logw("Failed to delete the video preview at $pagePath", error, stackTrace);
     }

@@ -104,7 +104,6 @@ class const DesktopSessionDetailScreen({
               ),
               createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
                 repository: getIt<FilePreviewRepository>(),
-                videoFiles: getIt<VideoPreviewFileStorage>(),
                 reference: reference,
               ),
               createSideChatCubit:

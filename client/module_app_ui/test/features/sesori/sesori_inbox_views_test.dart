@@ -16,8 +16,6 @@ class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
-class _MockVideoPreviewFileStorage() extends Mock implements VideoPreviewFileStorage;
-
 PageQuestion _question({required String id, required PageQuestionKind kind}) =>
     PageQuestion(id: id, title: id, body: null, images: const [], kind: kind, isRequired: true);
 
@@ -1134,7 +1132,7 @@ void main() {
       todo: _dns,
       createFilePreviewCubit: ({required reference}) {
         previewed.add(reference);
-        return FilePreviewCubit(repository: previews, videoFiles: _MockVideoPreviewFileStorage(), reference: reference);
+        return FilePreviewCubit(repository: previews, reference: reference);
       },
     );
 

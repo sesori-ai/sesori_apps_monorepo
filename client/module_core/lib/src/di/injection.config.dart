@@ -766,6 +766,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i334.SideChatRepository>(
       () => _i334.SideChatRepository(api: gh<_i617.SideChatApi>()),
     );
+    gh.lazySingleton<_i703.FilePreviewRepository>(
+      () => _i703.FilePreviewRepository(
+        api: gh<_i1068.FilesystemApi>(),
+        videoFiles: gh<_i318.VideoPreviewFileStorage>(),
+      ),
+    );
     gh.lazySingleton<_i888.AnalyticsRouteListener>(
       () => _i888.AnalyticsRouteListener(
         routeSource: gh<_i366.RouteSource>(),
@@ -775,9 +781,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i10.CalendarRepository>(
       () => _i10.CalendarRepository(api: gh<_i256.CalendarApi>()),
-    );
-    gh.lazySingleton<_i703.FilePreviewRepository>(
-      () => _i703.FilePreviewRepository(api: gh<_i1068.FilesystemApi>()),
     );
     gh.lazySingleton<_i285.InstallationAnalyticsService>(
       () => _i285.InstallationAnalyticsService(

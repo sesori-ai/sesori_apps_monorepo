@@ -620,6 +620,5 @@ class const _TabPage({required final bool isSelected, required final Widget chil
 /// bridge runs on another computer.
 FilePreviewCubit _createFilePreviewCubit({required FileReference reference}) => FilePreviewCubit(
   repository: getIt<FilePreviewRepository>(),
-  videoFiles: getIt<VideoPreviewFileStorage>(),
   reference: reference,
 );

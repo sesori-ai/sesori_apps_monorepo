@@ -8,22 +8,18 @@ import "package:test/test.dart";
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
-class _MockVideoPreviewFileStorage() extends Mock implements VideoPreviewFileStorage;
-
 const _reference = FileReference(absolutePath: "/a/notes.md", line: null);
 
 void main() {
   late _MockFilePreviewRepository repository;
-  late _MockVideoPreviewFileStorage videoFiles;
 
   setUp(() {
     repository = _MockFilePreviewRepository();
-    videoFiles = _MockVideoPreviewFileStorage();
   });
 
   Future<FilePreviewState> settledState({required FilePreviewResult result}) async {
     when(() => repository.load(path: "/a/notes.md")).thenAnswer((_) async => result);
-    final cubit = FilePreviewCubit(repository: repository, videoFiles: videoFiles, reference: _reference);
+    final cubit = FilePreviewCubit(repository: repository, reference: _reference);
     expect(cubit.state, isA<FilePreviewLoading>());
     final state = await cubit.stream.first;
     await cubit.close();
@@ -52,20 +48,20 @@ void main() {
     expect(state, isA<FilePreviewShowsPdf>().having((s) => s.bytes, "bytes", [37, 80, 68, 70]));
   });
 
-  test("writes a video beside the page that plays it, and deletes them on close", () async {
+  test("stages a video through the repository, and discards it on close", () async {
     const reference = FileReference(absolutePath: "/a/Demo.MP4", line: null);
     final bytes = Uint8List.fromList([0, 0, 0, 24]);
     when(() => repository.load(path: "/a/Demo.MP4")).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
-    when(() => videoFiles.write(bytes: bytes, extension: ".mp4")).thenAnswer((_) async => "/tmp/v/index.html");
-    when(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
-    final cubit = FilePreviewCubit(repository: repository, videoFiles: videoFiles, reference: reference);
+    when(() => repository.stageVideo(path: "/a/Demo.MP4", bytes: bytes)).thenAnswer((_) async => "/tmp/v/index.html");
+    when(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
+    final cubit = FilePreviewCubit(repository: repository, reference: reference);
 
     expect(
       await cubit.stream.first,
       isA<FilePreviewShowsVideo>().having((s) => s.pagePath, "pagePath", "/tmp/v/index.html"),
     );
     await cubit.close();
-    verify(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).called(1);
+    verify(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).called(1);
   });
 
   test("deletes a video whose write finishes after the preview closed", () async {
@@ -73,35 +69,32 @@ void main() {
     final bytes = Uint8List.fromList([0, 0, 0, 24]);
     final written = Completer<String>();
     when(() => repository.load(path: "/a/demo.mp4")).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
-    when(() => videoFiles.write(bytes: bytes, extension: ".mp4")).thenAnswer((_) => written.future);
-    when(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
-    final cubit = FilePreviewCubit(repository: repository, videoFiles: videoFiles, reference: reference);
-    await untilCalled(() => videoFiles.write(bytes: bytes, extension: ".mp4"));
+    when(() => repository.stageVideo(path: "/a/demo.mp4", bytes: bytes)).thenAnswer((_) => written.future);
+    when(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
+    final cubit = FilePreviewCubit(repository: repository, reference: reference);
+    await untilCalled(() => repository.stageVideo(path: "/a/demo.mp4", bytes: bytes));
 
     await cubit.close();
     written.complete("/tmp/v/index.html");
-    await untilCalled(() => videoFiles.delete(pagePath: "/tmp/v/index.html"));
+    await untilCalled(() => repository.discardVideo(pagePath: "/tmp/v/index.html"));
 
-    verify(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).called(1);
+    verify(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).called(1);
   });
 
   test("explains a video it could not write as failed", () async {
     final bytes = Uint8List.fromList([0]);
     when(() => repository.load(path: "/a/notes.md")).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
     when(
-      () => videoFiles.write(
-        bytes: bytes,
-        extension: any(named: "extension"),
-      ),
+      () => repository.stageVideo(path: "/a/notes.md", bytes: bytes),
     ).thenThrow(const FileSystemException("full"));
-    final cubit = FilePreviewCubit(repository: repository, videoFiles: videoFiles, reference: _reference);
+    final cubit = FilePreviewCubit(repository: repository, reference: _reference);
 
     expect(
       await cubit.stream.first,
       isA<FilePreviewUnavailable>().having((s) => s.reason, "reason", FilePreviewUnavailableReason.failed),
     );
     await cubit.close();
-    verifyNever(() => videoFiles.delete(pagePath: any(named: "pagePath")));
+    verifyNever(() => repository.discardVideo(pagePath: any(named: "pagePath")));
   });
 
   final unavailable = <FilePreviewResult, FilePreviewUnavailableReason>{

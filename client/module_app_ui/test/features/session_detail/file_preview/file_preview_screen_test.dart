@@ -25,8 +25,6 @@ class _MockFilePreviewCubit() extends MockCubit<FilePreviewState> implements Fil
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
-class _MockVideoPreviewFileStorage() extends Mock implements VideoPreviewFileStorage;
-
 class _MockImageSaver() extends Mock implements ImageSaver;
 
 class _MockImageClipboard() extends Mock implements ImageClipboard;
@@ -235,7 +233,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         createFilePreviewCubit: ({required reference}) =>
-            FilePreviewCubit(repository: repository, videoFiles: _MockVideoPreviewFileStorage(), reference: reference),
+            FilePreviewCubit(repository: repository, reference: reference),
         openExternalLink: _ignoreLink,
         child: BlocProvider<SessionDetailCubit>.value(
           value: sessionCubit,
