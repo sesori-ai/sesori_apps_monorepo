@@ -393,6 +393,8 @@ class PullRequestMonitorToolGroup({
     PullRequestReadyHeldByCodex(:final blocker) =>
       "Not marked ready, and not merged: ${target.displayKey} is $blocker. Call "
           '`mark_pr_ready(pr: "${target.displayKey}")` again then.',
+    PullRequestReadyHeldByStackedBase(:final blocker) =>
+      "Not marked ready, and not merged: $blocker. A watch marks it ready by itself after the retarget.",
   };
 
   String _autoMergeText({

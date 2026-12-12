@@ -349,6 +349,19 @@ void main() {
     expect(actions.calls, isEmpty);
   });
 
+  test("mark_pr_ready refuses a PR stacked on another PR's branch", () async {
+    snapshots.enqueue(emptySnapshot.copyWith(baseBranch: "feat/parent"));
+
+    final result = await call(tool: "mark_pr_ready", session: "root", pr: "sesori/example#42");
+
+    expect(
+      result.text,
+      'Not marked ready, and not merged: the PR is stacked on "feat/parent" and can merge once retargeted to '
+      '"main". A watch marks it ready by itself after the retarget.',
+    );
+    expect(actions.calls, isEmpty);
+  });
+
   test("reply_on_pr posts in a thread or on the PR, and get_pr_feedback reads the PR", () async {
     expect(
       (await call(

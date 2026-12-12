@@ -17,6 +17,9 @@ _GhPullRequestDto _$GhPullRequestDtoFromJson(Map json) => _GhPullRequestDto(
   ),
   headRefOid: json['headRefOid'] as String,
   baseRefName: json['baseRefName'] as String,
+  repository: GhRepositoryDto.fromJson(
+    Map<String, dynamic>.from(json['repository'] as Map),
+  ),
   commits: GhCommitConnectionDto.fromJson(
     Map<String, dynamic>.from(json['commits'] as Map),
   ),
@@ -51,6 +54,16 @@ const _$GhMergeableStateDtoEnumMap = {
   GhMergeableStateDto.conflicting: 'CONFLICTING',
   GhMergeableStateDto.unknown: 'UNKNOWN',
 };
+
+_GhRepositoryDto _$GhRepositoryDtoFromJson(Map json) => _GhRepositoryDto(
+  defaultBranchRef: json['defaultBranchRef'] == null
+      ? null
+      : GhRefDto.fromJson(
+          Map<String, dynamic>.from(json['defaultBranchRef'] as Map),
+        ),
+);
+
+_GhRefDto _$GhRefDtoFromJson(Map json) => _GhRefDto(name: json['name'] as String);
 
 _GhPageInfoDto _$GhPageInfoDtoFromJson(Map json) => _GhPageInfoDto(
   hasNextPage: json['hasNextPage'] as bool,

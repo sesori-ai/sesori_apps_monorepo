@@ -209,6 +209,8 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       },
       headSha: pullRequest.headRefOid,
       baseBranch: pullRequest.baseRefName,
+      // Only an empty repository has no default branch, and it has no PRs.
+      defaultBranch: pullRequest.repository.defaultBranchRef?.name ?? pullRequest.baseRefName,
       checks: [
         for (final context in contexts)
           if (_check(context: context) case final PullRequestCheck check

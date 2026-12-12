@@ -63,6 +63,10 @@ sealed class PullRequestSnapshot with _$PullRequestSnapshot {
     /// The branch the PR merges into; a retarget withdraws the ready label.
     required String baseBranch,
 
+    /// The repository's default branch. A PR whose [baseBranch] differs is
+    /// stacked on another PR's branch and is never marked ready.
+    required String defaultBranch,
+
     /// Empty when the head commit has no CI at all.
     required List<PullRequestCheck> checks,
 

@@ -418,6 +418,7 @@ query(\$owner: String!, \$repo: String!, \$number: Int!) {
   repository(owner: \$owner, name: \$repo) {
     pullRequest(number: \$number) {
       title url state mergeable headRefOid baseRefName
+      repository { defaultBranchRef { name } }
       commits(last: 1) { nodes { commit { committedDate statusCheckRollup {
         contexts(first: 100) {
           pageInfo { hasNextPage endCursor }

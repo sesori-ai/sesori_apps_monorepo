@@ -33,6 +33,7 @@ final PullRequestSnapshot emptySnapshot = PullRequestSnapshot(
   mergeable: PullRequestMergeable.mergeable,
   headSha: "head-1",
   baseBranch: "main",
+  defaultBranch: "main",
   checks: [],
   reviews: [],
   reviewSummaries: [],

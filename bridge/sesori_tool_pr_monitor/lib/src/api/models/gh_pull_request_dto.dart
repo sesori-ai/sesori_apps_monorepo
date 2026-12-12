@@ -81,6 +81,7 @@ sealed class GhPullRequestDto with _$GhPullRequestDto {
     @JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required GhMergeableStateDto mergeable,
     required String headRefOid,
     required String baseRefName,
+    required GhRepositoryDto repository,
     required GhCommitConnectionDto commits,
     required GhReviewRequestConnectionDto reviewRequests,
     required GhReviewConnectionDto latestReviews,
@@ -94,6 +95,21 @@ sealed class GhPullRequestDto with _$GhPullRequestDto {
   }) = _GhPullRequestDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GhPullRequestDtoFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false)
+sealed class GhRepositoryDto with _$GhRepositoryDto {
+  /// [defaultBranchRef] is null only in an empty repository.
+  const factory({required GhRefDto? defaultBranchRef}) = _GhRepositoryDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GhRepositoryDtoFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false)
+sealed class GhRefDto with _$GhRefDto {
+  const factory({required String name}) = _GhRefDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GhRefDtoFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: false)

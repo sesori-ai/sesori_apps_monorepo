@@ -1328,6 +1328,34 @@ void main() {
       });
     });
 
+    group("a PR stacked on another PR's branch", () {
+      final stacked = passing.copyWith(baseBranch: "feat/parent");
+      const blocker = 'the PR is stacked on "feat/parent" and can merge once retargeted to "main"';
+
+      test("holds automatic readiness, which lifts once the PR is retargeted to the default branch", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        await settle(snapshot: stacked);
+
+        expect(h.actions.calls, isEmpty, reason: "no label, so no merge into the parent's branch");
+        expect(h.host.sent.single.guidance, contains("- Automatic readiness blocked by: $blocker."));
+
+        await settle(snapshot: passing);
+        expect(h.actions.calls, ["add label", "merge head-1"]);
+        expect(h.host.sent.last.guidance, contains("- Ready: YES"));
+      });
+
+      test("refuses mark_pr_ready and changes nothing", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        h.snapshots.enqueue(stacked);
+
+        expect(
+          await h.service.setReady(sessionId: "s1", target: target, ready: true),
+          isA<PullRequestReadyHeldByStackedBase>().having((change) => change.blocker, "blocker", blocker),
+        );
+        expect(h.actions.calls, isEmpty);
+      });
+    });
+
     test("a merge made by mark_pr_ready is stored as auto-merged", () async {
       await h.watch(sessionId: "s1", autoMerge: true);
       await h.service.setReady(sessionId: "s1", target: target, ready: true);
