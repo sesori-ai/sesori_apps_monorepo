@@ -81,6 +81,7 @@ sealed class ShellCommandApi._({
       // [sleepGap] also reads as a sleep; that run just runs again when due.
       final slept = Completer<ShellCommandEnding>();
       var lastCheck = _clock.now();
+      bool sleptSinceLastCheck() => _clock.now().difference(lastCheck) > sleepGap;
       final sleepChecks = Timer.periodic(sleepCheckInterval, (_) {
         final now = _clock.now();
         if (now.difference(lastCheck) > sleepGap && !slept.isCompleted) {
@@ -92,7 +93,11 @@ sealed class ShellCommandApi._({
       try {
         ending = await Future.any<ShellCommandEnding>([
           process.exitCode.then((exitCode) => ShellCommandExited(exitCode: exitCode)),
-          Future<ShellCommandEnding>.delayed(timeout, () => const ShellCommandTimedOut()),
+          // After a sleep the deadline can be due before the next check.
+          Future<ShellCommandEnding>.delayed(
+            timeout,
+            () => sleptSinceLastCheck() ? const ShellCommandInterruptedBySleep() : const ShellCommandTimedOut(),
+          ),
           stop.then((_) => const ShellCommandStopped()),
           slept.future,
         ]);

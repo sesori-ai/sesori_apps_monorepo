@@ -130,6 +130,34 @@ void main() {
     );
   });
 
+  test("a deadline that comes due on a wake before the next sleep check reads as interrupted by sleep", () async {
+    var readings = 0;
+    // The deadline comes before the first check, a minute after the run began.
+    final sleepy = ScheduledCommandRepository(
+      shell: ShellCommandApi.forPlatform(
+        platform: PlatformOs.linux,
+        runner: const StreamingProcessRunner(),
+        clock: Clock(() => DateTime(2026).add(Duration(minutes: readings++))),
+        tools: ProcessRunner(),
+        environment: const {"SHELL": "/bin/sh"},
+      ),
+      files: const FilesystemApi(),
+    );
+
+    final result = await sleepy
+        .run(
+          folder: await outputs.reserveFolder(sessionId: "s1"),
+          command: "exec sleep 30",
+          workingDirectory: project.path,
+          environment: null,
+          timeout: const Duration(milliseconds: 300),
+          stop: Completer<void>().future,
+        )
+        .timeout(const Duration(seconds: 10));
+
+    expect(result, isA<ScheduledCommandInterruptedBySleep>());
+  });
+
   test("a stop kills a running command", () async {
     final ready = p.join(root.path, "ready");
     final stop = Completer<void>();
