@@ -314,8 +314,10 @@ Every integration ships enabled by default — pick your assistant when you star
   the Bridge's environment. There is no phone-driven login.
 - **Model:** pick a Muse model, from the models your account can use, per
   session in Sesori. New sessions start on the model Muse's own settings name.
-- **Workspace trust:** Sesori starts Muse with `--trust-workspace`, so each
-  project's Muse rules, skills and MCP servers load, as do Sesori's tools.
+- **Workspace trust:** Sesori starts Muse untrusted (no `--trust-workspace`),
+  so a checkout's own Muse rules, skills, hooks and MCP servers never load.
+  Muse 1.4.28 then also withholds the MCP server Sesori passes in, so Muse
+  sessions don't get Sesori's tools.
 
 </details>
 

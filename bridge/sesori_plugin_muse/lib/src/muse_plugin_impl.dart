@@ -32,13 +32,6 @@ class MusePlugin._({
       binary: binaryPath,
       cwd: launchDirectory,
       environment: environment,
-      trustWorkspace: true,
-    );
-    final catalogLaunchSpec = MuseBinary.launchSpec(
-      binary: binaryPath,
-      cwd: launchDirectory,
-      environment: environment,
-      trustWorkspace: false,
     );
     final museSessionOptionsService = MuseSessionOptionsService(
       commandTracker: commandTracker,
@@ -46,7 +39,7 @@ class MusePlugin._({
       repository: MuseCatalogRepository(
         api: MuseCatalogProbeApi(
           client: AcpStdioClient(
-            launchSpec: catalogLaunchSpec,
+            launchSpec: launchSpec,
             processFactory: processFactory,
             logTag: "muse-catalog",
           ),
