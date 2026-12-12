@@ -159,9 +159,23 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     }
   }
 
+  // An area a rebuild drops, as a list's does with a row, stays registered
+  // until the frame ends, after the paint, with its text already out of the
+  // render tree, where the outer area's highlight cannot measure it.
+  @override
+  void deactivate() {
+    _outer?._selectionDelegate.nested.remove(_selectionDelegate);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _outer?._selectionDelegate.nested.add(_selectionDelegate);
+  }
+
   @override
   void dispose() {
-    _outer?._selectionDelegate.nested.remove(_selectionDelegate);
     _selectionDelegate.dispose();
     _focusNode
       ..removeListener(_clearWhenFocusMovesIn)
@@ -598,7 +612,7 @@ class _RenderNestedSelectionHighlight({
     final boxes = <Rect>[];
     for (final selectable in area.selectables) {
       final rects = selectable.value.selectionRects;
-      if (rects.isEmpty) continue;
+      if (rects.isEmpty || !_inTree(selectable: selectable)) continue;
       final transform = selectable.getTransformTo(this);
       for (final rect in rects) {
         final box = MatrixUtils.transformRect(transform, rect);
@@ -607,6 +621,14 @@ class _RenderNestedSelectionHighlight({
     }
     return boxes;
   }
+
+  /// Whether [selectable] lies in this box's render tree. A text a rebuild
+  /// drops, as a streamed message's does, stays registered until the frame
+  /// ends, after this paint, with its render object already out of the tree.
+  bool _inTree({required Selectable selectable}) => switch (selectable) {
+    State(:final Element context) => context.renderObject?.owner == owner,
+    _ => true,
+  };
 
   /// The extent of the topmost or bottommost line among [rects]: every box
   /// beside the outermost one, such as a bullet and its item's text.
