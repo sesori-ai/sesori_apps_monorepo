@@ -639,7 +639,7 @@ class DutyService({
         "added the work item “${item.name}” (id: ${item.id}) to your work list. Read it with get_work_item",
       ),
       DutyItemChange.appended => (
-        "Duty “${duty.name}” added new output to “${item.name}”.",
+        "Duty “${duty.name}” ran · Added new output to “${item.name}”.",
         "added its script's new output to the end of the details of the work item “${item.name}” "
             "(id: ${item.id}), which you have not completed yet. Read it with get_work_item",
       ),

@@ -300,7 +300,7 @@ void main() {
     expect(notices.sent, hasLength(2), reason: "the owner is told of every fire");
     expect(notices.sent.last.sessionId, "seo");
     expect(notices.sent.last.timing, SessionNoticeTiming.afterTurn);
-    expect(notices.sent.last.notice.summary, "Duty “Price watch” added new output to “Check the new prices”.");
+    expect(notices.sent.last.notice.summary, "Duty “Price watch” ran · Added new output to “Check the new prices”.");
     expect(notices.sent.last.notice.guidance, contains("(id: ${first.id})"));
     expect(
       notices.sent.last.notice.detail,
