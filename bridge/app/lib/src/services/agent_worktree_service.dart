@@ -166,7 +166,12 @@ class AgentWorktreeService({
           AgentWorktreeListing(
             worktree: worktree,
             agent: agent,
-            verdict: await verdictOf(worktree: worktree, agent: agent, checkLiveness: true),
+            verdict: await verdictOf(
+              worktree: worktree,
+              agent: agent,
+              checkLiveness: true,
+              askingSessionId: caller.sessionId,
+            ),
           ),
     ];
   }
@@ -190,7 +195,12 @@ class AgentWorktreeService({
     required SesoriAgent agent,
     required bool checkLiveness,
   }) async {
-    final verdict = await verdictOf(worktree: worktree, agent: agent, checkLiveness: checkLiveness);
+    final verdict = await verdictOf(
+      worktree: worktree,
+      agent: agent,
+      checkLiveness: checkLiveness,
+      askingSessionId: null,
+    );
     switch (verdict) {
       case AgentWorktreeKept():
         return verdict;
@@ -208,7 +218,12 @@ class AgentWorktreeService({
         // The agent may have resumed while GitHub was asked; non-forced
         // removal only checks git state, so its liveness is checked again.
         final current = await _agents.agentIncludingRetired(agentId: agent.id) ?? agent;
-        final recheck = await _localVerdict(worktree: worktree, agent: current, checkLiveness: checkLiveness);
+        final recheck = await _localVerdict(
+          worktree: worktree,
+          agent: current,
+          checkLiveness: checkLiveness,
+          askingSessionId: null,
+        );
         if (recheck != null) return recheck;
         final removed = await _worktrees.removeAgentWorktree(
           projectPath: await _worktrees.resolveProjectPath(projectId: worktree.projectId),
@@ -226,13 +241,21 @@ class AgentWorktreeService({
 
   /// What the cleanup pass would do with [worktree], made by [agent], now.
   /// Without [checkLiveness], whether [agent] is still working counts for
-  /// nothing.
+  /// nothing. The turn of [askingSessionId] is the one asking, so it never
+  /// counts as [agent] working: an agent listing its own worktrees sees what
+  /// happens once that turn ends.
   Future<AgentWorktreeVerdict> verdictOf({
     required AgentWorktree worktree,
     required SesoriAgent agent,
     required bool checkLiveness,
+    required String? askingSessionId,
   }) async {
-    final local = await _localVerdict(worktree: worktree, agent: agent, checkLiveness: checkLiveness);
+    final local = await _localVerdict(
+      worktree: worktree,
+      agent: agent,
+      checkLiveness: checkLiveness,
+      askingSessionId: askingSessionId,
+    );
     if (local != null) return local;
     final BranchPullRequest? pullRequest;
     try {
@@ -252,11 +275,12 @@ class AgentWorktreeService({
     required AgentWorktree worktree,
     required SesoriAgent agent,
     required bool checkLiveness,
+    required String? askingSessionId,
   }) async => _calculator.localVerdict(
     underRoot: _worktrees.isUnderWorktreesRoot(path: worktree.path),
     folderExists: _worktrees.worktreePathExists(worktreePath: worktree.path),
     agent: agent,
-    runningTurn: await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
+    runningTurn: agent.sessionId != askingSessionId && await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
     items: await _work.itemsOf(sessionId: agent.sessionId),
     safety: await _worktrees.checkWorktreeSafety(worktreePath: worktree.path, baseCommit: null),
     checkLiveness: checkLiveness,
