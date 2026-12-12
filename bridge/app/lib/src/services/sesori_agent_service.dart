@@ -77,6 +77,12 @@ enum SesoriAgentRefusal() {
 
   /// The agent runs on that harness already.
   sameHarness,
+
+  /// The agent's running turn did not stop, so it stays where it is.
+  turnNotStopped,
+
+  /// Another move of the agent is under way.
+  moveInProgress,
   folderNotAbsolute,
   folderNotFound,
   folderNotDirectory,
@@ -217,6 +223,9 @@ class SesoriAgentService({
 }) {
   static const int maxNameLength = 40;
   static const int maxLabelLength = 40;
+
+  /// The agents moving to another harness now, one move each at a time.
+  final Set<String> _moving = {};
 
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
   /// with why it cannot start a session now, or null when it can.
@@ -658,12 +667,34 @@ class SesoriAgentService({
     required PromptModel? model,
     required SessionVariant? variant,
   }) async {
+    if (!_moving.add(agent.id)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
+    try {
+      // Read again under the lock: a move that just ended changed its session.
+      final current = await _agents.agentById(agentId: agent.id) ?? agent;
+      if (current.pluginId == pluginId) {
+        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.sameHarness);
+      }
+      return await _moveAgent(agent: current, pluginId: pluginId, model: model, variant: variant);
+    } finally {
+      _moving.remove(agent.id);
+    }
+  }
+
+  Future<SesoriAgent> _moveAgent({
+    required SesoriAgent agent,
+    required String pluginId,
+    required PromptModel? model,
+    required SessionVariant? variant,
+  }) async {
     await _requireHarness(pluginId: pluginId);
     final projectId = (await _sessions.getCatalogSession(sessionId: agent.sessionId))?.projectID;
     final selection = model == null
         ? null
         : await _offeredModel(pluginId: pluginId, projectId: projectId, model: model, variant: variant);
-    await _stopTurn(agent: agent);
+    // Two conversations must never work on the same project as one agent.
+    if (!await _stopTurn(agent: agent)) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
+    }
     final session = await _sessionCreation.createSesoriSession(
       pluginId: pluginId,
       projectId: projectId,

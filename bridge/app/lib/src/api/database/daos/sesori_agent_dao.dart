@@ -1,4 +1,5 @@
 import "package:drift/drift.dart";
+import "package:sesori_shared/sesori_shared.dart" show PendingPage;
 
 import "../database.dart";
 import "../tables/agent_pages_table.dart";
@@ -75,12 +76,30 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     await (update(sesoriToolSessionRecordsTable)..where((row) => row.sessionId.equals(from))).write(
       SesoriToolSessionRecordsTableCompanion(sessionId: Value(to)),
     );
-    await (update(
+    // A page names its sessions inside its JSON too, which its lookups check.
+    String moved({required String sessionId}) => sessionId == from ? to : sessionId;
+    final pages = await (select(
       agentPagesTable,
-    )..where((row) => row.sessionId.equals(from))).write(AgentPagesTableCompanion(sessionId: Value(to)));
-    await (update(
-      agentPagesTable,
-    )..where((row) => row.rootSessionId.equals(from))).write(AgentPagesTableCompanion(rootSessionId: Value(to)));
+    )..where((row) => row.sessionId.equals(from) | row.rootSessionId.equals(from))).get();
+    for (final page in pages) {
+      final displaySessionId = page.pageJson.displaySessionId;
+      await (update(agentPagesTable)..where((row) => row.id.equals(page.id))).write(
+        AgentPagesTableCompanion(
+          sessionId: Value(moved(sessionId: page.sessionId)),
+          rootSessionId: Value(moved(sessionId: page.rootSessionId)),
+          pageJson: Value(
+            PendingPage(
+              id: page.pageJson.id,
+              sessionId: moved(sessionId: page.pageJson.sessionId),
+              displaySessionId: displaySessionId == null ? null : moved(sessionId: displaySessionId),
+              title: page.pageJson.title,
+              intro: page.pageJson.intro,
+              sections: page.pageJson.sections,
+            ),
+          ),
+        ),
+      );
+    }
   });
 
   /// Moves the agent [id] to the profile [profileId].

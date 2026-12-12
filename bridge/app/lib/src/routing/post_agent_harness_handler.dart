@@ -32,6 +32,12 @@ class PostAgentHarnessHandler({required final SesoriAgentService _agents})
           (throw buildErrorResponse(request: request, status: 404, message: "agent not found"));
       return agent.toSummary();
     } on SesoriAgentRefusedException catch (error) {
+      final conflict = switch (error.reason) {
+        SesoriAgentRefusal.turnNotStopped => "the agent's running turn did not stop; try again",
+        SesoriAgentRefusal.moveInProgress => "the agent is moving already",
+        _ => null,
+      };
+      if (conflict != null) throw buildErrorResponse(request: request, status: 409, message: conflict);
       final message = switch (error.reason) {
         SesoriAgentRefusal.harnessNotEligible => "that harness cannot run an agent",
         SesoriAgentRefusal.sameHarness => "the agent runs on that harness already",

@@ -644,10 +644,20 @@ void main() {
         "VALUES ('wake-1', ?, 'Check CI', 'Check CI.', '{}', 1, 1)",
         [oldSessionId],
       );
+      final pageJson = jsonEncode(
+        PendingPage(
+          id: "page-1",
+          sessionId: oldSessionId,
+          displaySessionId: oldSessionId,
+          title: "Pick a launch day",
+          intro: null,
+          sections: const [],
+        ).toJson(),
+      );
       await db.customStatement(
         "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
-        "VALUES ('page-1', ?, ?, '{}', 'pending', 1)",
-        [oldSessionId, oldSessionId],
+        "VALUES ('page-1', ?, ?, ?, 'pending', 1)",
+        [oldSessionId, oldSessionId, pageJson],
       );
       final moves = <({String from, String to})>[];
       final subscription = agents.sessionMoves.listen(moves.add);
@@ -686,6 +696,11 @@ void main() {
       expect(await column(table: "session_wake_ups", name: "session_id"), newSessionId);
       expect(await column(table: "agent_pages", name: "session_id"), newSessionId);
       expect(await column(table: "agent_pages", name: "root_session_id"), newSessionId);
+      // The page's own JSON names the new session too, which its lookups check.
+      final page = PendingPage.fromJson(
+        jsonDecode(await column(table: "agent_pages", name: "page_json")) as Map<String, dynamic>,
+      );
+      expect((page.sessionId, page.displaySessionId), (newSessionId, newSessionId));
       expect(moves, [(from: oldSessionId, to: newSessionId)]);
       final notice = notices.delivered.last;
       expect(notice.sessionId, newSessionId);
@@ -724,6 +739,37 @@ void main() {
       expect(summary.sessionId, isNot(agent.sessionId));
       // Without a model, the harness runs its default.
       expect(creation.created.last.model, isNull);
+    });
+
+    test("leaves the agent where it is when its turn does not stop, and refuses a second move meanwhile", () async {
+      final agent = await createAgent(name: "Reviewer");
+      continuations.failCancel = true;
+      expect(
+        await refused(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "harness": "other"},
+        ),
+        "The agent's running turn did not stop, so it stays on its harness. Try again in a moment.",
+      );
+      final stayed = await agents.agentById(agentId: agent.id);
+      expect((stayed?.pluginId, stayed?.sessionId), (agent.pluginId, agent.sessionId));
+      expect(creation.created, hasLength(1));
+
+      continuations.failCancel = false;
+      final first = service.changeHarnessForUser(agentId: agent.id, pluginId: "other", model: null, variant: null);
+      await expectLater(
+        service.changeHarnessForUser(agentId: agent.id, pluginId: "other", model: null, variant: null),
+        throwsA(
+          isA<SesoriAgentRefusedException>().having(
+            (error) => error.reason,
+            "reason",
+            SesoriAgentRefusal.moveInProgress,
+          ),
+        ),
+      );
+      expect((await first)?.pluginId, "other");
+      expect(creation.created, hasLength(2));
     });
 
     test("refuses a call with neither a model nor another harness", () async {
