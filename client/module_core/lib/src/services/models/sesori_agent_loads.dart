@@ -23,6 +23,9 @@ sealed class SesoriAgentPage with _$SesoriAgentPage {
   /// why they could not load), the duties it owns and its skills.
   const factory found({
     required SesoriAgentSummary agent,
+
+    /// The project its session belongs to, which opens the session.
+    required String projectId,
     required List<SesoriWorkItem> work,
 
     /// The wake-ups it set for its session, soonest first.

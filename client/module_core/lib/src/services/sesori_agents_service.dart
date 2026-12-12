@@ -100,6 +100,7 @@ class SesoriAgentsService({
               ]),
               ErrorResponse(:final error) => ApiResponse.error(error),
             },
+            projectId: session.projectID,
             work: work,
             wakeUps: session.wakeUps,
             recurring: [

@@ -18,6 +18,9 @@ class const DesktopSesoriPanelContent({
   required final AgentDetailCubit Function({required String agentId}) createAgentCubit,
   required final CalendarCubit Function() createCalendarCubit,
   required final SesoriWorkCubit Function() createSesoriWorkCubit,
+
+  /// Opens an agent's session, from its page's ⋯ menu.
+  required final SessionDetailSessionOpener openSession,
 });
 
 /// The panel beside Sesori's chat: Questions, To-dos, Calendar, Agents and,
@@ -93,6 +96,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
       createCubit: () => widget.content.createAgentCubit(agentId: agentId),
       name: name,
       openExternalLink: openDesktopExternalLink,
+      openSession: widget.content.openSession,
     ),
   );
 

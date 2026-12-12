@@ -60,6 +60,17 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
       ),
       name: name,
       openExternalLink: openExternalLink,
+      openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) => unawaited(
+        context.pushRoute<void>(
+          AppRoute.sessionDetail(
+            projectId: projectId,
+            projectName: null,
+            sessionId: sessionId,
+            sessionTitle: sessionTitle,
+            readOnly: readOnly,
+          ),
+        ),
+      ),
     ),
   );
 }

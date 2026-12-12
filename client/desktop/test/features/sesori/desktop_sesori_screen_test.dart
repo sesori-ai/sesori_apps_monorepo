@@ -103,6 +103,7 @@ void main() {
       const Stream<AgentDetailState>.empty(),
       initialState: const AgentDetailState.loaded(
         agent: seo,
+        projectId: "project-1",
         activity: SesoriAgentActivity.idle(),
         openItems: [],
         blockedItems: [],
@@ -266,6 +267,12 @@ void main() {
                       createAgentCubit: ({required agentId}) => agent,
                       createCalendarCubit: () => calendar,
                       createSesoriWorkCubit: () => sesoriWork,
+                      openSession: ({
+                        required projectId,
+                        required sessionId,
+                        required sessionTitle,
+                        required readOnly,
+                      }) {},
                     ),
                   ),
                 ),
@@ -912,6 +919,7 @@ void main() {
       const Stream<AgentDetailState>.empty(),
       initialState: const AgentDetailState.loaded(
         agent: seo,
+        projectId: "project-1",
         activity: SesoriAgentActivity.idle(),
         openItems: [],
         blockedItems: [],

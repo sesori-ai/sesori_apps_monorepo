@@ -21,6 +21,9 @@ sealed class AgentDetailState with _$AgentDetailState {
 
   const factory loaded({
     required SesoriAgentSummary agent,
+
+    /// The project its session belongs to, which opens the session.
+    required String projectId,
     required SesoriAgentActivity activity,
 
     /// Its open work items, oldest first.
