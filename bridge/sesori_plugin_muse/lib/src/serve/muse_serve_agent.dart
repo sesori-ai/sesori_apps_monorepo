@@ -54,7 +54,8 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
   final Set<String> _cancelOnAck = {};
   final Map<String, MuseTurnCompletedParams> _earlyCompletions = {};
 
-  final Map<String, Completer<MuseItem>> _compactions = {};
+  /// Running `/compact`s; completed with `null` when the user stops one.
+  final Map<String, Completer<MuseItem?>> _compactions = {};
   final Set<String> _streamedItems = {};
   final Map<String, String> _models = {};
   final Map<String, MuseReasoningEffort> _efforts = {};
@@ -120,19 +121,18 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
       return;
     }
     switch (frame) {
-      case MuseAcpInboundFrame(:final id?, :final method?):
-        unawaited(_onRequest(id: id, method: method, params: frame.params ?? const {}));
-      case MuseAcpInboundFrame(method: AcpMethods.sessionCancel, :final params?):
+      case MuseAcpInboundRequest(:final id, :final method, :final params):
+        unawaited(_onRequest(id: id, method: method, params: params ?? const {}));
+      case MuseAcpInboundNotification(method: AcpMethods.sessionCancel, :final params?):
         unawaited(_cancel(sessionId: MuseAcpSessionRef.fromJson(params).sessionId));
-      case MuseAcpInboundFrame(:final int id, method: null):
-        final pending = _pending.remove(id);
-        if (frame.error case final error?) {
-          pending?.completeError(AcpRpcException(method: "<response>", code: error.code, message: error.message));
-        } else {
-          pending?.complete(frame.result);
-        }
-      default:
-        Log.d("[muse-serve] ignoring ACP frame ${frame.method}");
+      case MuseAcpInboundNotification(:final method):
+        Log.d("[muse-serve] ignoring ACP notification $method");
+      case MuseAcpInboundError(:final id, :final error):
+        _pending
+            .remove(id)
+            ?.completeError(AcpRpcException(method: "<response>", code: error.code, message: error.message));
+      case MuseAcpInboundResult(:final id, :final result):
+        _pending.remove(id)?.complete(result);
     }
   }
 
@@ -305,7 +305,7 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
   /// `/compact` runs as `session/compact`: sent as a turn, Muse would hand
   /// it to the model as plain text.
   Future<MuseAcpPromptResult> _compact({required String sessionId}) async {
-    final outcome = Completer<MuseItem>();
+    final outcome = Completer<MuseItem?>();
     _compactions[sessionId] = outcome;
     try {
       final ack = await _muse.compact(sessionId: sessionId, timeout: MuseServeClient.defaultTimeout);
@@ -314,6 +314,7 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
         return const MuseAcpPromptResult(stopReason: MuseAcpStopReason.endTurn);
       }
       final item = await outcome.future;
+      if (item == null) return const MuseAcpPromptResult(stopReason: MuseAcpStopReason.cancelled);
       return switch (item.outcome) {
         MuseCompactionOutcome.compacted ||
         MuseCompactionOutcome.noop => const MuseAcpPromptResult(stopReason: MuseAcpStopReason.endTurn),
@@ -326,6 +327,12 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
   }
 
   Future<void> _cancel({required String sessionId}) async {
+    // MSP has no compaction cancel: Stop frees the prompt, and Muse may
+    // still finish compacting.
+    if (_compactions[sessionId] case final compaction? when !compaction.isCompleted) {
+      Log.i("[muse-serve] stopped waiting for $sessionId's compaction; Muse may still finish it");
+      compaction.complete(null);
+    }
     final turnIds = [
       for (final MapEntry(key: turnId, :value) in _turns.entries)
         if (value.sessionId == sessionId) turnId,
@@ -449,7 +456,7 @@ class MuseServeAgent._({required final MuseServeClient _muse, required final boo
           update: MuseAcpUpdateMapper.toolCallUpdate(item: item),
         );
       case MuseItemKind.compaction when finished && item.outcome != null:
-        _compactions[sessionId]?.complete(item);
+        if (_compactions[sessionId] case final compaction? when !compaction.isCompleted) compaction.complete(item);
       // The plugin shows its own copy of the user's prompt while live.
       case MuseItemKind.agentMessage ||
           MuseItemKind.reasoning ||

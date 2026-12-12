@@ -359,6 +359,26 @@ void main() {
       );
     });
 
+    test("Stop during a compaction frees the prompt as cancelled", () async {
+      await newSession();
+      final compacting = acp.request(
+        method: "session/prompt",
+        params: {
+          "sessionId": fixtureSessionId,
+          "prompt": [
+            {"type": "text", "text": "/compact"},
+          ],
+        },
+      );
+      await muse.answer(method: "session/compact", result: compactAcceptedResult());
+      acp.notify(method: "session/cancel", params: {"sessionId": fixtureSessionId});
+
+      expect(await compacting, {"stopReason": "cancelled"});
+      // Muse's late outcome lands on nothing.
+      muse.notify(method: "item/completed", params: compactionFailed());
+      await pumpEventQueue();
+    });
+
     test("loading resumes once with the servers, reads after, and resumes again for new servers", () async {
       final resumed = await load(mcpServers: const [_sesoriServer], museMethod: "session/resume");
       await pumpEventQueue();

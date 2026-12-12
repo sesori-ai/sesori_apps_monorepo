@@ -156,84 +156,65 @@ as String,
 
 }
 
+MuseAcpInboundFrame _$MuseAcpInboundFrameFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['runtimeType']) {
+                  case 'request':
+          return MuseAcpInboundRequest.fromJson(
+            json
+          );
+                case 'notification':
+          return MuseAcpInboundNotification.fromJson(
+            json
+          );
+                case 'error':
+          return MuseAcpInboundError.fromJson(
+            json
+          );
+                case 'result':
+          return MuseAcpInboundResult.fromJson(
+            json
+          );
+        
+          default:
+            throw CheckedFromJsonException(
+  json,
+  'runtimeType',
+  'MuseAcpInboundFrame',
+  'Invalid union type "${json['runtimeType']}"!'
+);
+        }
+      
+}
 
 /// @nodoc
 mixin _$MuseAcpInboundFrame {
 
- Object? get id; String? get method; Map<String, dynamic>? get params; Object? get result; MuseAcpRpcError? get error;
-/// Create a copy of MuseAcpInboundFrame
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$MuseAcpInboundFrameCopyWith<MuseAcpInboundFrame> get copyWith => _$MuseAcpInboundFrameCopyWithImpl<MuseAcpInboundFrame>(this as MuseAcpInboundFrame, _$identity);
+
 
 
 
 @override
 bool operator ==(Object other) {
-  final _this = this as MuseAcpInboundFrame;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseAcpInboundFrame&&const DeepCollectionEquality().equals(other.id, _this.id)&&(identical(other.method, _this.method) || other.method == _this.method)&&const DeepCollectionEquality().equals(other.params, _this.params)&&const DeepCollectionEquality().equals(other.result, _this.result)&&(identical(other.error, _this.error) || other.error == _this.error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseAcpInboundFrame);
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode {
-  final _this = this as MuseAcpInboundFrame;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.id),_this.method,const DeepCollectionEquality().hash(_this.params),const DeepCollectionEquality().hash(_this.result),_this.error);
-}
+int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  final _this = this as MuseAcpInboundFrame;
-  return 'MuseAcpInboundFrame(id: ${_this.id}, method: ${_this.method}, params: ${_this.params}, result: ${_this.result}, error: ${_this.error})';
+    return 'MuseAcpInboundFrame()';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $MuseAcpInboundFrameCopyWith<$Res>  {
-  factory $MuseAcpInboundFrameCopyWith(MuseAcpInboundFrame value, $Res Function(MuseAcpInboundFrame) _then) = _$MuseAcpInboundFrameCopyWithImpl;
-@useResult
-$Res call({
- Object? id, String? method, Map<String, dynamic>? params, Object? result, MuseAcpRpcError? error
-});
-
-
-$MuseAcpRpcErrorCopyWith<$Res>? get error;
-
-}
-/// @nodoc
-class _$MuseAcpInboundFrameCopyWithImpl<$Res>
-    implements $MuseAcpInboundFrameCopyWith<$Res> {
-  _$MuseAcpInboundFrameCopyWithImpl(this._self, this._then);
-
-  final MuseAcpInboundFrame _self;
-  final $Res Function(MuseAcpInboundFrame) _then;
-
-/// Create a copy of MuseAcpInboundFrame
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? method = freezed,Object? params = freezed,Object? result = freezed,Object? error = freezed,}) {
-  return _then(MuseAcpInboundFrame(
-id: freezed == id ? _self.id : id ,method: freezed == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as String?,params: freezed == params ? _self.params : params // ignore: cast_nullable_to_non_nullable
-as Map<String, dynamic>?,result: freezed == result ? _self.result : result ,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as MuseAcpRpcError?,
-  ));
-}
-/// Create a copy of MuseAcpInboundFrame
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$MuseAcpRpcErrorCopyWith<$Res>? get error {
-    if (_self.error == null) {
-    return null;
-  }
-
-  return $MuseAcpRpcErrorCopyWith<$Res>(_self.error!, (value) {
-    return _then(_self.copyWith(error: value));
-  });
-}
+class $MuseAcpInboundFrameCopyWith<$Res>  {
+$MuseAcpInboundFrameCopyWith(MuseAcpInboundFrame _, $Res Function(MuseAcpInboundFrame) __);
 }
 
 
@@ -241,14 +222,14 @@ $MuseAcpRpcErrorCopyWith<$Res>? get error {
 /// @nodoc
 @JsonSerializable(createToJson: false)
 
-class _MuseAcpInboundFrame implements MuseAcpInboundFrame {
-  const _MuseAcpInboundFrame({required this.id, required this.method, required  Map<String, dynamic>? params, required this.result, required this.error}): _params = params;
-  factory _MuseAcpInboundFrame.fromJson(Map<String, dynamic> json) => _$MuseAcpInboundFrameFromJson(json);
+class MuseAcpInboundRequest implements MuseAcpInboundFrame {
+  const MuseAcpInboundRequest({required this.id, required this.method, required  Map<String, dynamic>? params,  String? $type}): _params = params,$type = $type ?? 'request';
+  factory MuseAcpInboundRequest.fromJson(Map<String, dynamic> json) => _$MuseAcpInboundRequestFromJson(json);
 
-@override final  Object? id;
-@override final  String? method;
+ final  Object id;
+ final  String method;
  final  Map<String, dynamic>? _params;
-@override Map<String, dynamic>? get params {
+ Map<String, dynamic>? get params {
   final value = _params;
   if (value == null) return null;
   if (_params is EqualUnmodifiableMapView) return _params;
@@ -256,64 +237,221 @@ class _MuseAcpInboundFrame implements MuseAcpInboundFrame {
   return EqualUnmodifiableMapView(value);
 }
 
-@override final  Object? result;
-@override final  MuseAcpRpcError? error;
+
+@JsonKey(name: 'runtimeType')
+final String $type;
+
 
 /// Create a copy of MuseAcpInboundFrame
 /// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
+@JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-_$MuseAcpInboundFrameCopyWith<_MuseAcpInboundFrame> get copyWith => __$MuseAcpInboundFrameCopyWithImpl<_MuseAcpInboundFrame>(this, _$identity);
+$MuseAcpInboundRequestCopyWith<MuseAcpInboundRequest> get copyWith => _$MuseAcpInboundRequestCopyWithImpl<MuseAcpInboundRequest>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MuseAcpInboundFrame&&const DeepCollectionEquality().equals(other.id, id)&&(identical(other.method, method) || other.method == method)&&const DeepCollectionEquality().equals(other.params, _params)&&const DeepCollectionEquality().equals(other.result, result)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseAcpInboundRequest&&const DeepCollectionEquality().equals(other.id, id)&&(identical(other.method, method) || other.method == method)&&const DeepCollectionEquality().equals(other.params, _params));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(id),method,const DeepCollectionEquality().hash(_params),const DeepCollectionEquality().hash(result),error);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(id),method,const DeepCollectionEquality().hash(_params));
 }
 
 @override
 String toString() {
-    return 'MuseAcpInboundFrame(id: $id, method: $method, params: $params, result: $result, error: $error)';
+    return 'MuseAcpInboundFrame.request(id: $id, method: $method, params: $params)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class _$MuseAcpInboundFrameCopyWith<$Res> implements $MuseAcpInboundFrameCopyWith<$Res> {
-  factory _$MuseAcpInboundFrameCopyWith(_MuseAcpInboundFrame value, $Res Function(_MuseAcpInboundFrame) _then) = __$MuseAcpInboundFrameCopyWithImpl;
-@override @useResult
+abstract mixin class $MuseAcpInboundRequestCopyWith<$Res> implements $MuseAcpInboundFrameCopyWith<$Res> {
+  factory $MuseAcpInboundRequestCopyWith(MuseAcpInboundRequest value, $Res Function(MuseAcpInboundRequest) _then) = _$MuseAcpInboundRequestCopyWithImpl;
+@useResult
 $Res call({
- Object? id, String? method, Map<String, dynamic>? params, Object? result, MuseAcpRpcError? error
+ Object id, String method, Map<String, dynamic>? params
 });
 
 
-@override $MuseAcpRpcErrorCopyWith<$Res>? get error;
+
 
 }
 /// @nodoc
-class __$MuseAcpInboundFrameCopyWithImpl<$Res>
-    implements _$MuseAcpInboundFrameCopyWith<$Res> {
-  __$MuseAcpInboundFrameCopyWithImpl(this._self, this._then);
+class _$MuseAcpInboundRequestCopyWithImpl<$Res>
+    implements $MuseAcpInboundRequestCopyWith<$Res> {
+  _$MuseAcpInboundRequestCopyWithImpl(this._self, this._then);
 
-  final _MuseAcpInboundFrame _self;
-  final $Res Function(_MuseAcpInboundFrame) _then;
+  final MuseAcpInboundRequest _self;
+  final $Res Function(MuseAcpInboundRequest) _then;
 
 /// Create a copy of MuseAcpInboundFrame
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? method = freezed,Object? params = freezed,Object? result = freezed,Object? error = freezed,}) {
-  return _then(_MuseAcpInboundFrame(
-id: freezed == id ? _self.id : id ,method: freezed == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as String?,params: freezed == params ? _self._params : params // ignore: cast_nullable_to_non_nullable
-as Map<String, dynamic>?,result: freezed == result ? _self.result : result ,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as MuseAcpRpcError?,
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? method = null,Object? params = freezed,}) {
+  return _then(MuseAcpInboundRequest(
+id: null == id ? _self.id : id ,method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
+as String,params: freezed == params ? _self._params : params // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class MuseAcpInboundNotification implements MuseAcpInboundFrame {
+  const MuseAcpInboundNotification({required this.method, required  Map<String, dynamic>? params,  String? $type}): _params = params,$type = $type ?? 'notification';
+  factory MuseAcpInboundNotification.fromJson(Map<String, dynamic> json) => _$MuseAcpInboundNotificationFromJson(json);
+
+ final  String method;
+ final  Map<String, dynamic>? _params;
+ Map<String, dynamic>? get params {
+  final value = _params;
+  if (value == null) return null;
+  if (_params is EqualUnmodifiableMapView) return _params;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
+}
+
+
+@JsonKey(name: 'runtimeType')
+final String $type;
+
+
+/// Create a copy of MuseAcpInboundFrame
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MuseAcpInboundNotificationCopyWith<MuseAcpInboundNotification> get copyWith => _$MuseAcpInboundNotificationCopyWithImpl<MuseAcpInboundNotification>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseAcpInboundNotification&&(identical(other.method, method) || other.method == method)&&const DeepCollectionEquality().equals(other.params, _params));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,method,const DeepCollectionEquality().hash(_params));
+}
+
+@override
+String toString() {
+    return 'MuseAcpInboundFrame.notification(method: $method, params: $params)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MuseAcpInboundNotificationCopyWith<$Res> implements $MuseAcpInboundFrameCopyWith<$Res> {
+  factory $MuseAcpInboundNotificationCopyWith(MuseAcpInboundNotification value, $Res Function(MuseAcpInboundNotification) _then) = _$MuseAcpInboundNotificationCopyWithImpl;
+@useResult
+$Res call({
+ String method, Map<String, dynamic>? params
+});
+
+
+
+
+}
+/// @nodoc
+class _$MuseAcpInboundNotificationCopyWithImpl<$Res>
+    implements $MuseAcpInboundNotificationCopyWith<$Res> {
+  _$MuseAcpInboundNotificationCopyWithImpl(this._self, this._then);
+
+  final MuseAcpInboundNotification _self;
+  final $Res Function(MuseAcpInboundNotification) _then;
+
+/// Create a copy of MuseAcpInboundFrame
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? method = null,Object? params = freezed,}) {
+  return _then(MuseAcpInboundNotification(
+method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
+as String,params: freezed == params ? _self._params : params // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class MuseAcpInboundError implements MuseAcpInboundFrame {
+  const MuseAcpInboundError({required this.id, required this.error,  String? $type}): $type = $type ?? 'error';
+  factory MuseAcpInboundError.fromJson(Map<String, dynamic> json) => _$MuseAcpInboundErrorFromJson(json);
+
+ final  int id;
+ final  MuseAcpRpcError error;
+
+@JsonKey(name: 'runtimeType')
+final String $type;
+
+
+/// Create a copy of MuseAcpInboundFrame
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MuseAcpInboundErrorCopyWith<MuseAcpInboundError> get copyWith => _$MuseAcpInboundErrorCopyWithImpl<MuseAcpInboundError>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseAcpInboundError&&(identical(other.id, id) || other.id == id)&&(identical(other.error, error) || other.error == error));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,error);
+}
+
+@override
+String toString() {
+    return 'MuseAcpInboundFrame.error(id: $id, error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MuseAcpInboundErrorCopyWith<$Res> implements $MuseAcpInboundFrameCopyWith<$Res> {
+  factory $MuseAcpInboundErrorCopyWith(MuseAcpInboundError value, $Res Function(MuseAcpInboundError) _then) = _$MuseAcpInboundErrorCopyWithImpl;
+@useResult
+$Res call({
+ int id, MuseAcpRpcError error
+});
+
+
+$MuseAcpRpcErrorCopyWith<$Res> get error;
+
+}
+/// @nodoc
+class _$MuseAcpInboundErrorCopyWithImpl<$Res>
+    implements $MuseAcpInboundErrorCopyWith<$Res> {
+  _$MuseAcpInboundErrorCopyWithImpl(this._self, this._then);
+
+  final MuseAcpInboundError _self;
+  final $Res Function(MuseAcpInboundError) _then;
+
+/// Create a copy of MuseAcpInboundFrame
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? error = null,}) {
+  return _then(MuseAcpInboundError(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as int,error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as MuseAcpRpcError,
   ));
 }
 
@@ -321,15 +459,85 @@ as MuseAcpRpcError?,
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$MuseAcpRpcErrorCopyWith<$Res>? get error {
-    if (_self.error == null) {
-    return null;
-  }
-
-  return $MuseAcpRpcErrorCopyWith<$Res>(_self.error!, (value) {
+$MuseAcpRpcErrorCopyWith<$Res> get error {
+  
+  return $MuseAcpRpcErrorCopyWith<$Res>(_self.error, (value) {
     return _then(_self.copyWith(error: value));
   });
 }
+}
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class MuseAcpInboundResult implements MuseAcpInboundFrame {
+  const MuseAcpInboundResult({required this.id, required this.result,  String? $type}): $type = $type ?? 'result';
+  factory MuseAcpInboundResult.fromJson(Map<String, dynamic> json) => _$MuseAcpInboundResultFromJson(json);
+
+ final  int id;
+ final  Object? result;
+
+@JsonKey(name: 'runtimeType')
+final String $type;
+
+
+/// Create a copy of MuseAcpInboundFrame
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MuseAcpInboundResultCopyWith<MuseAcpInboundResult> get copyWith => _$MuseAcpInboundResultCopyWithImpl<MuseAcpInboundResult>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseAcpInboundResult&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other.result, result));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,const DeepCollectionEquality().hash(result));
+}
+
+@override
+String toString() {
+    return 'MuseAcpInboundFrame.result(id: $id, result: $result)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MuseAcpInboundResultCopyWith<$Res> implements $MuseAcpInboundFrameCopyWith<$Res> {
+  factory $MuseAcpInboundResultCopyWith(MuseAcpInboundResult value, $Res Function(MuseAcpInboundResult) _then) = _$MuseAcpInboundResultCopyWithImpl;
+@useResult
+$Res call({
+ int id, Object? result
+});
+
+
+
+
+}
+/// @nodoc
+class _$MuseAcpInboundResultCopyWithImpl<$Res>
+    implements $MuseAcpInboundResultCopyWith<$Res> {
+  _$MuseAcpInboundResultCopyWithImpl(this._self, this._then);
+
+  final MuseAcpInboundResult _self;
+  final $Res Function(MuseAcpInboundResult) _then;
+
+/// Create a copy of MuseAcpInboundFrame
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? result = freezed,}) {
+  return _then(MuseAcpInboundResult(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as int,result: freezed == result ? _self.result : result ,
+  ));
+}
+
+
 }
 
 

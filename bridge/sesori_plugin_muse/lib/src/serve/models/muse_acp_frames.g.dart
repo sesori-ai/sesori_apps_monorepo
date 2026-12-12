@@ -16,16 +16,31 @@ Map<String, dynamic> _$MuseAcpRpcErrorToJson(_MuseAcpRpcError instance) => <Stri
   'message': instance.message,
 };
 
-_MuseAcpInboundFrame _$MuseAcpInboundFrameFromJson(Map json) => _MuseAcpInboundFrame(
-  id: json['id'],
-  method: json['method'] as String?,
+MuseAcpInboundRequest _$MuseAcpInboundRequestFromJson(Map json) => MuseAcpInboundRequest(
+  id: json['id'] as Object,
+  method: json['method'] as String,
   params: (json['params'] as Map?)?.map((k, e) => MapEntry(k as String, e)),
+  $type: json['runtimeType'] as String?,
+);
+
+MuseAcpInboundNotification _$MuseAcpInboundNotificationFromJson(Map json) => MuseAcpInboundNotification(
+  method: json['method'] as String,
+  params: (json['params'] as Map?)?.map((k, e) => MapEntry(k as String, e)),
+  $type: json['runtimeType'] as String?,
+);
+
+MuseAcpInboundError _$MuseAcpInboundErrorFromJson(Map json) => MuseAcpInboundError(
+  id: (json['id'] as num).toInt(),
+  error: MuseAcpRpcError.fromJson(
+    Map<String, dynamic>.from(json['error'] as Map),
+  ),
+  $type: json['runtimeType'] as String?,
+);
+
+MuseAcpInboundResult _$MuseAcpInboundResultFromJson(Map json) => MuseAcpInboundResult(
+  id: (json['id'] as num).toInt(),
   result: json['result'],
-  error: json['error'] == null
-      ? null
-      : MuseAcpRpcError.fromJson(
-          Map<String, dynamic>.from(json['error'] as Map),
-        ),
+  $type: json['runtimeType'] as String?,
 );
 
 _MuseAcpClientInfo _$MuseAcpClientInfoFromJson(Map json) => _MuseAcpClientInfo(version: json['version'] as String?);

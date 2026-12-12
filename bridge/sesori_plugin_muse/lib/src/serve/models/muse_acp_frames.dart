@@ -18,20 +18,24 @@ sealed class MuseAcpRpcError with _$MuseAcpRpcError {
   factory fromJson(Map<String, dynamic> json) => _$MuseAcpRpcErrorFromJson(json);
 }
 
-/// One JSON-RPC frame from the plugin: a request (`id` and `method`), a
-/// notification (`method` only) or the answer to a request the endpoint sent
-/// (`id` with `result` or `error`).
+/// One JSON-RPC frame from the plugin, by its shape: a request (`id` and
+/// `method`), a notification (`method` only), or the answer to a request the
+/// endpoint sent (`id` with `error`, else with `result`).
 @Freezed(fromJson: true, toJson: false)
 sealed class MuseAcpInboundFrame with _$MuseAcpInboundFrame {
-  const factory({
-    required Object? id,
-    required String? method,
-    required Map<String, dynamic>? params,
-    required Object? result,
-    required MuseAcpRpcError? error,
-  }) = _MuseAcpInboundFrame;
+  const factory request({required Object id, required String method, required Map<String, dynamic>? params}) =
+      MuseAcpInboundRequest;
+  const factory notification({required String method, required Map<String, dynamic>? params}) =
+      MuseAcpInboundNotification;
+  const factory error({required int id, required MuseAcpRpcError error}) = MuseAcpInboundError;
+  const factory result({required int id, required Object? result}) = MuseAcpInboundResult;
 
-  factory fromJson(Map<String, dynamic> json) => _$MuseAcpInboundFrameFromJson(json);
+  factory fromJson(Map<String, dynamic> json) => switch (json) {
+    {"method": _, "id": _} => MuseAcpInboundRequest.fromJson(json),
+    {"method": _} => MuseAcpInboundNotification.fromJson(json),
+    {"error": _} => MuseAcpInboundError.fromJson(json),
+    _ => MuseAcpInboundResult.fromJson(json),
+  };
 }
 
 @Freezed(fromJson: true, toJson: false)
