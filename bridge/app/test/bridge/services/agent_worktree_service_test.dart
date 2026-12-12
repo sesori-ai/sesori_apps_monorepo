@@ -1,0 +1,413 @@
+import "dart:io";
+
+import "package:clock/clock.dart";
+import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/sesori_agent_worktree_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/git_cli_api.dart";
+import "package:sesori_bridge/src/foundation/process_runner.dart";
+import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
+import "package:sesori_bridge/src/repositories/agent_worktree_repository.dart";
+import "package:sesori_bridge/src/repositories/models/agent_worktree.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
+import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/services/agent_worktree_cleanup_calculator.dart";
+import "package:sesori_bridge/src/services/agent_worktree_service.dart";
+import "package:sesori_bridge/src/services/project_mutation_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandResult;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show NativeProjectsPluginApi;
+import "package:sesori_shared/sesori_shared.dart";
+import "package:sesori_tool_interface/sesori_tool_interface.dart";
+import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart" show GhCliApi;
+import "package:test/test.dart";
+
+import "../../helpers/fake_command_executor.dart";
+import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/test_database.dart";
+
+void main() {
+  late Directory temp;
+  late String repo;
+  late String root;
+  late AppDatabase db;
+  late SesoriAgentRepository agents;
+  late WorkListRepository work;
+  late Map<String, CommandResult> ghResults;
+  late Map<String, String> sessionProjects;
+  late AgentWorktreeService service;
+  late SesoriAgent orchestrator;
+  late SesoriAgent builder;
+
+  Future<String> git(List<String> arguments, {required String directory}) async {
+    final result = await Process.run("git", arguments, workingDirectory: directory);
+    if (result.exitCode != 0) fail("git ${arguments.join(" ")}: ${result.stderr}");
+    return (result.stdout as String).trim();
+  }
+
+  Future<SesoriAgent> member({
+    required String profileId,
+    required SesoriAgentRole role,
+    required String name,
+    required String projectId,
+  }) async {
+    final sessionId = "session-$name";
+    sessionProjects[sessionId] = projectId;
+    await insertTestSession(
+      db: db,
+      sessionId: sessionId,
+      backendSessionId: sessionId,
+      pluginId: "fake",
+      projectId: projectId,
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+    return await agents.addAgent(
+      profileId: profileId,
+      role: role,
+      name: name,
+      label: null,
+      sessionId: sessionId,
+      pluginId: "fake",
+    );
+  }
+
+  setUp(() async {
+    temp = Directory.systemTemp.createTempSync("agent_worktree_service_test").absolute;
+    final base = temp.resolveSymbolicLinksSync();
+    repo = p.join(base, "repo");
+    root = p.join(base, "worktrees");
+    Directory(repo).createSync();
+    await git(["init", "--initial-branch=main"], directory: repo);
+    await git(["config", "user.email", "test@example.com"], directory: repo);
+    await git(["config", "user.name", "Test"], directory: repo);
+    File(p.join(repo, "README.md")).writeAsStringSync("hello\n");
+    await git(["add", "."], directory: repo);
+    await git(["commit", "-m", "first"], directory: repo);
+
+    db = createTestDatabase();
+    await db.projectsDao.insertProjectsIfMissing(projectIds: [repo]);
+    agents = await loadTestSesoriAgents(database: db);
+    work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
+    ghResults = {};
+    sessionProjects = {};
+    final profiles = await loadTestSesoriProfiles(database: db);
+    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake");
+    orchestrator = await member(
+      profileId: profile.id,
+      role: SesoriAgentRole.orchestrator,
+      name: "sesori",
+      projectId: "/scratch",
+    );
+    builder = await member(profileId: profile.id, role: SesoriAgentRole.agent, name: "builder", projectId: repo);
+
+    service = AgentWorktreeService(
+      agents: agents,
+      sessions: _Sessions(projects: sessionProjects),
+      interruptions: SessionInterruptionRepository(dao: SessionInterruptionDao(database: db)),
+      work: work,
+      projects: _Projects(db: db),
+      projectIdentity: ProjectCatalogIdentityCalculator(
+        scratchRoot: "/scratch",
+        scratchRootRealPath: "/scratch",
+        pathContext: p.context,
+      ),
+      worktrees: singlePluginWorktreeRepository(
+        worktreesDirectory: root,
+        projectsDao: db.projectsDao,
+        gitApi: GitCliApi(
+          streamingProcessRunner: const StreamingProcessRunner(),
+          processRunner: ProcessRunner(),
+          gitPathExists: ({required String gitPath}) =>
+              FileSystemEntity.typeSync(gitPath) != FileSystemEntityType.notFound,
+        ),
+        plugin: const _Plugin(),
+      ),
+      agentWorktrees: AgentWorktreeRepository(
+        dao: SesoriAgentWorktreeDao(database: db),
+        gh: GhCliApi(commandExecutor: FakeCommandExecutor(results: ghResults)),
+      ),
+      calculator: const AgentWorktreeCleanupCalculator(),
+      clock: clock,
+    );
+  });
+
+  tearDown(() async {
+    await db.close();
+    temp.deleteSync(recursive: true);
+  });
+
+  SesoriToolCaller callerOf(SesoriAgent agent) => SesoriToolCaller(sessionId: agent.sessionId);
+
+  Future<AgentWorktreeRefusal?> refusalOf(Future<Object?> Function() call) async {
+    try {
+      await call();
+      return null;
+    } on AgentWorktreeRefusedException catch (error) {
+      return error.reason;
+    }
+  }
+
+  void answerPullRequest({required String branch, required String state, required String head}) {
+    ghResults["gh pr view $branch --json state,headRefOid"] = commandOutput(
+      stdout: '{"state":"$state","headRefOid":"$head"}',
+    );
+  }
+
+  group("createWorktree", () {
+    test("adds a new branch from the default branch in the caller's project and records it", () async {
+      final worktree = await service.createWorktree(
+        caller: callerOf(builder),
+        folder: null,
+        branch: " feature/login ",
+        base: null,
+      );
+
+      expect(worktree.agentId, builder.id);
+      expect(worktree.projectId, repo);
+      expect(worktree.branch, "feature/login");
+      expect(p.isWithin(root, worktree.path), isTrue);
+      expect(p.basename(worktree.path), "feature-login");
+      expect(await git(["rev-parse", "--abbrev-ref", "HEAD"], directory: worktree.path), "feature/login");
+      expect(
+        await git(["rev-parse", "HEAD"], directory: worktree.path),
+        await git(["rev-parse", "main"], directory: repo),
+      );
+      final listings = await service.listWorktrees(caller: callerOf(builder), agentId: null);
+      expect(listings.map((listing) => listing.worktree.path), [worktree.path]);
+    });
+
+    test("checks out an existing branch for a folder a project-less orchestrator names", () async {
+      await git(["branch", "existing"], directory: repo);
+
+      final worktree = await service.createWorktree(
+        caller: callerOf(orchestrator),
+        folder: repo,
+        branch: "existing",
+        base: null,
+      );
+
+      expect(worktree.agentId, orchestrator.id);
+      expect(await git(["rev-parse", "--abbrev-ref", "HEAD"], directory: worktree.path), "existing");
+    });
+
+    test("continues a branch that exists only on origin, even with a base", () async {
+      final origin = p.join(p.dirname(repo), "origin.git");
+      await git(["init", "--bare", origin], directory: repo);
+      await git(["remote", "add", "origin", origin], directory: repo);
+      await git(["checkout", "-b", "pushed"], directory: repo);
+      File(p.join(repo, "README.md")).writeAsStringSync("pushed\n");
+      await git(["commit", "-am", "pushed"], directory: repo);
+      final pushed = await git(["rev-parse", "HEAD"], directory: repo);
+      await git(["push", "origin", "main", "pushed"], directory: repo);
+      await git(["checkout", "main"], directory: repo);
+      await git(["branch", "-D", "pushed"], directory: repo);
+
+      final worktree = await service.createWorktree(
+        caller: callerOf(builder),
+        folder: null,
+        branch: "pushed",
+        base: "main",
+      );
+
+      expect(await git(["rev-parse", "HEAD"], directory: worktree.path), pushed);
+    });
+
+    test("starts a new branch at the given base", () async {
+      final first = await git(["rev-parse", "HEAD"], directory: repo);
+      File(p.join(repo, "README.md")).writeAsStringSync("later\n");
+      await git(["commit", "-am", "second"], directory: repo);
+
+      final worktree = await service.createWorktree(
+        caller: callerOf(builder),
+        folder: null,
+        branch: "old",
+        base: first,
+      );
+
+      expect(await git(["rev-parse", "HEAD"], directory: worktree.path), first);
+    });
+
+    test("refuses what it cannot place", () async {
+      Future<AgentWorktreeRefusal?> create({
+        SesoriAgent? caller,
+        String? folder,
+        String branch = "b",
+      }) => refusalOf(
+        () => service.createWorktree(
+          caller: caller == null ? const SesoriToolCaller(sessionId: "plain") : callerOf(caller),
+          folder: folder,
+          branch: branch,
+          base: null,
+        ),
+      );
+      final file = File(p.join(temp.path, "file"))..writeAsStringSync("");
+      final plain = Directory(p.join(temp.path, "plain"))..createSync();
+
+      expect(await create(), AgentWorktreeRefusal.notSesori);
+      expect(await create(caller: builder, branch: "  "), AgentWorktreeRefusal.blankBranch);
+      expect(await create(caller: orchestrator), AgentWorktreeRefusal.projectless);
+      expect(await create(caller: orchestrator, folder: "relative/repo"), AgentWorktreeRefusal.folderNotAbsolute);
+      expect(
+        await create(caller: orchestrator, folder: p.join(temp.path, "gone")),
+        AgentWorktreeRefusal.folderNotFound,
+      );
+      expect(await create(caller: orchestrator, folder: file.path), AgentWorktreeRefusal.folderNotDirectory);
+      expect(await create(caller: orchestrator, folder: plain.path), AgentWorktreeRefusal.notGitRepository);
+      expect(await create(caller: builder, branch: "bad..name"), AgentWorktreeRefusal.gitFailed);
+
+      await service.createWorktree(caller: callerOf(builder), folder: null, branch: "taken", base: null);
+      expect(await create(caller: builder, branch: "taken"), AgentWorktreeRefusal.pathTaken);
+      expect(await service.listWorktrees(caller: callerOf(orchestrator), agentId: null), hasLength(1));
+    });
+  });
+
+  group("listWorktrees", () {
+    test("an agent sees only its own, and only an orchestrator names another member", () async {
+      await service.createWorktree(caller: callerOf(builder), folder: null, branch: "mine", base: null);
+      await service.createWorktree(caller: callerOf(orchestrator), folder: repo, branch: "sesori", base: null);
+
+      final own = await service.listWorktrees(caller: callerOf(builder), agentId: null);
+      expect(own.map((listing) => listing.worktree.branch), ["mine"]);
+      final all = await service.listWorktrees(caller: callerOf(orchestrator), agentId: null);
+      expect(all.map((listing) => listing.worktree.branch), ["mine", "sesori"]);
+      final named = await service.listWorktrees(caller: callerOf(orchestrator), agentId: builder.id);
+      expect(named.map((listing) => listing.agent.id), [builder.id]);
+
+      expect(
+        await refusalOf(() => service.listWorktrees(caller: callerOf(builder), agentId: orchestrator.id)),
+        AgentWorktreeRefusal.orchestratorOnly,
+      );
+      expect(
+        await refusalOf(() => service.listWorktrees(caller: callerOf(orchestrator), agentId: "agent-missing")),
+        AgentWorktreeRefusal.unknownAgent,
+      );
+    });
+
+    test("says what cleanup would do with each worktree, deleting nothing", () async {
+      final worktree = await service.createWorktree(
+        caller: callerOf(builder),
+        folder: null,
+        branch: "done",
+        base: null,
+      );
+      final head = await git(["rev-parse", "HEAD"], directory: worktree.path);
+      Future<AgentWorktreeVerdict> verdict() async =>
+          (await service.listWorktrees(caller: callerOf(builder), agentId: null)).single.verdict;
+      Matcher kept(AgentWorktreeKeepReason reason) =>
+          isA<AgentWorktreeKept>().having((verdict) => verdict.reason, "reason", reason);
+
+      // No gh answer: the command fails to start.
+      expect(await verdict(), kept(AgentWorktreeKeepReason.pullRequestUnchecked));
+      ghResults["gh pr view done --json state,headRefOid"] = const CommandResult(
+        exitCode: 1,
+        stdout: "",
+        stderr: 'no pull requests found for branch "done"',
+      );
+      expect(await verdict(), kept(AgentWorktreeKeepReason.noPullRequest));
+      answerPullRequest(branch: "done", state: "OPEN", head: head);
+      expect(await verdict(), kept(AgentWorktreeKeepReason.pullRequestOpen));
+      answerPullRequest(branch: "done", state: "MERGED", head: "other");
+      expect(await verdict(), kept(AgentWorktreeKeepReason.commitsAfterMerge));
+      answerPullRequest(branch: "done", state: "MERGED", head: head);
+      expect(await verdict(), isA<AgentWorktreeRemovable>());
+
+      await work.put(
+        sessionId: builder.sessionId,
+        item: WorkItem(
+          id: "item-1",
+          name: "Ship",
+          summary: null,
+          details: null,
+          subtasks: const [],
+          dutyId: null,
+          lastReadAt: null,
+          outputAddedAt: null,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+          state: const WorkItemState.open(),
+        ),
+      );
+      expect(await verdict(), kept(AgentWorktreeKeepReason.agentHasOpenWork));
+      await agents.retire(agentId: builder.id);
+      expect(
+        (await service.listWorktrees(caller: callerOf(orchestrator), agentId: builder.id)).single.verdict,
+        isA<AgentWorktreeRemovable>(),
+      );
+
+      File(p.join(worktree.path, "notes.txt")).writeAsStringSync("draft\n");
+      expect(
+        (await service.listWorktrees(caller: callerOf(orchestrator), agentId: builder.id)).single.verdict,
+        kept(AgentWorktreeKeepReason.uncommittedChanges),
+      );
+      expect(Directory(worktree.path).existsSync(), isTrue);
+
+      Directory(worktree.path).deleteSync(recursive: true);
+      expect(
+        (await service.listWorktrees(caller: callerOf(orchestrator), agentId: builder.id)).single.verdict,
+        isA<AgentWorktreeFolderGone>(),
+      );
+    });
+  });
+}
+
+class _Sessions({required final Map<String, String> projects}) implements SessionRepository {
+  @override
+  Future<StoredSession?> getStoredSession({required String sessionId}) async => switch (projects[sessionId]) {
+    final projectId? => StoredSession(
+      id: sessionId,
+      backendSessionId: sessionId,
+      pluginId: "fake",
+      projectId: projectId,
+      parentSessionId: null,
+      directory: projectId,
+      worktreePath: null,
+      branchName: null,
+      isDedicated: false,
+      archivedAt: null,
+      baseBranch: null,
+      baseCommit: null,
+    ),
+    null => null,
+  };
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Opens any existing directory as a project whose id is its path.
+class _Projects({required final AppDatabase db}) implements ProjectMutationService {
+  @override
+  Future<OpenProjectOutcome> openProject({required String path, required OpenProjectGitAction gitAction}) async {
+    final type = FileSystemEntity.typeSync(path);
+    if (type == FileSystemEntityType.notFound) return const OpenProjectDirectoryNotFound();
+    if (type != FileSystemEntityType.directory) return const OpenProjectPathNotDirectory();
+    await db.projectsDao.insertProjectsIfMissing(projectIds: [path]);
+    return OpenProjectSuccess(
+      project: Project(id: path, name: null, path: path, time: null, voiceGlossaryKey: null),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class const _Plugin() implements NativeProjectsPluginApi {
+  @override
+  String get id => "fake";
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

@@ -1145,6 +1145,104 @@ String toString() {
 
 
 /// @nodoc
+mixin _$CreateWorktreeArguments {
+
+ String? get folder; String get branch; String? get base;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as CreateWorktreeArguments;
+  return 'CreateWorktreeArguments(folder: ${_this.folder}, branch: ${_this.branch}, base: ${_this.base})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _CreateWorktreeArguments implements CreateWorktreeArguments {
+  const _CreateWorktreeArguments({required this.folder, required this.branch, required this.base});
+  factory _CreateWorktreeArguments.fromJson(Map<String, dynamic> json) => _$CreateWorktreeArgumentsFromJson(json);
+
+@override final  String? folder;
+@override final  String branch;
+@override final  String? base;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'CreateWorktreeArguments(folder: $folder, branch: $branch, base: $base)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$ListWorktreesArguments {
+
+@JsonKey(name: "agent_id") String? get agentId;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as ListWorktreesArguments;
+  return 'ListWorktreesArguments(agentId: ${_this.agentId})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _ListWorktreesArguments implements ListWorktreesArguments {
+  const _ListWorktreesArguments({@JsonKey(name: "agent_id") required this.agentId});
+  factory _ListWorktreesArguments.fromJson(Map<String, dynamic> json) => _$ListWorktreesArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String? agentId;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'ListWorktreesArguments(agentId: $agentId)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$MergeAgentArguments {
 
 @JsonKey(name: "agent_id") String get agentId;@JsonKey(name: "into_agent_id") String get intoAgentId;

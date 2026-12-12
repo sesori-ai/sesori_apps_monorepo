@@ -38,6 +38,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/work/work_tool_group
 import "package:sesori_bridge/src/routing/sesori_mcp/sesori_mcp_request_dispatcher.dart";
 import "package:sesori_bridge/src/server/host/bridge_sesori_tool_host_impl.dart";
 import "package:sesori_bridge/src/server/host/bridge_sesori_tool_store_impl.dart";
+import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
@@ -243,7 +244,11 @@ void main() {
             agents: await loadTestSesoriAgents(database: db),
           ),
         ),
-        AgentToolGroup(agents: _UnusedSesoriAgentService(), outsideSessions: _UnusedOutsideSessionService()),
+        AgentToolGroup(
+          agents: _UnusedSesoriAgentService(),
+          outsideSessions: _UnusedOutsideSessionService(),
+          worktrees: _UnusedAgentWorktreeService(),
+        ),
         MessageToolGroup(messages: _UnusedSesoriMessageService()),
         WorkToolGroup(work: _UnusedWorkListService()),
         InboxToolGroup(inbox: _UnusedInboxService()),
@@ -488,6 +493,8 @@ void main() {
           "move_agent",
           "list_outside_sessions",
           "create_agent_from_session",
+          "create_worktree",
+          "list_worktrees",
           "pause_self",
           "message_agent",
           "message_sesori",
@@ -2185,4 +2192,9 @@ class _UnreadableAccess() implements SesoriMcpAccessService {
 
   @override
   void recordConnected({required String token}) {}
+}
+
+class _UnusedAgentWorktreeService() implements AgentWorktreeService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

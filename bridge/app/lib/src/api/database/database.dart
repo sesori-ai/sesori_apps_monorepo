@@ -23,6 +23,7 @@ import "tables/new_session_defaults_table.dart";
 import "tables/projects_table.dart";
 import "tables/scheduled_task_runs_table.dart";
 import "tables/scheduled_tasks_table.dart";
+import "tables/sesori_agent_worktrees_table.dart";
 import "tables/sesori_agents_table.dart";
 import "tables/sesori_duties_table.dart";
 import "tables/sesori_profiles_table.dart";
@@ -67,6 +68,7 @@ part "database.g.dart";
     SesoriQuestionPagesTable,
     SesoriTodosTable,
     SesoriDutiesTable,
+    SesoriAgentWorktreesTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -74,7 +76,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 47;
+  int get schemaVersion => 48;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -554,6 +556,12 @@ class AppDatabase(super.e) extends _$AppDatabase {
       },
       from46To47: (m, schema) async {
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.mcpServerKey);
+      },
+      from47To48: (m, schema) async {
+        // No agent worktree was recorded before v48, so the table starts empty.
+        await m.createTable(schema.sesoriAgentWorktrees);
+        await m.createIndex(schema.idxSesoriAgentWorktreesPath);
+        await m.createIndex(schema.idxSesoriAgentWorktreesAgent);
       },
     ),
     beforeOpen: (details) async {

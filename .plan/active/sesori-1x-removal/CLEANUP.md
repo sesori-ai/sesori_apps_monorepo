@@ -122,6 +122,11 @@ Each entry: what it is, where it lives, and why it is still needed.
   variant (answered with `true`, nothing stored) stay: v1.16 apps show the
   switch and read a missing value as an outdated bridge. No 2.0 client reads
   or sends either. Both go with phase 3.
+- Session worktrees: `WorktreeRepository`'s create methods (`addWorktreeOnBranch`,
+  `addWorktreeOnNewBranch`, `resolveBaseBranchAndCommit`), its safety check
+  (`checkWorktreeSafety`), `removeWorktree` and `worktreePathFor` are shared with
+  agent worktrees (`AgentWorktreeService`, `.plan/active/agent-worktrees/`).
+  Removing 1.x session worktrees must keep them.
 
 ## Client
 

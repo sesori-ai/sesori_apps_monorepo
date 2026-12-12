@@ -13199,6 +13199,438 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
   }
 }
 
+mixin $SesoriAgentWorktreesTableTableToColumns
+    implements Insertable<SesoriAgentWorktreeDto> {
+  String get id;
+  String get agentId;
+
+  /// The catalog project of the repository the worktree belongs to.
+  String get projectId;
+
+  /// The worktree's folder, under the bridge's worktrees root.
+  String get path;
+  String get branch;
+
+  /// UTC milliseconds.
+  int get createdAt;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['agent_id'] = Variable<String>(agentId);
+    map['project_id'] = Variable<String>(projectId);
+    map['path'] = Variable<String>(path);
+    map['branch'] = Variable<String>(branch);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+}
+
+class $SesoriAgentWorktreesTableTable extends SesoriAgentWorktreesTable
+    with TableInfo<$SesoriAgentWorktreesTableTable, SesoriAgentWorktreeDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SesoriAgentWorktreesTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _agentIdMeta = const VerificationMeta(
+    'agentId',
+  );
+  @override
+  late final GeneratedColumn<String> agentId = GeneratedColumn<String>(
+    'agent_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sesori_agents (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _branchMeta = const VerificationMeta('branch');
+  @override
+  late final GeneratedColumn<String> branch = GeneratedColumn<String>(
+    'branch',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    agentId,
+    projectId,
+    path,
+    branch,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sesori_agent_worktrees';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SesoriAgentWorktreeDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('agent_id')) {
+      context.handle(
+        _agentIdMeta,
+        agentId.isAcceptableOrUnknown(data['agent_id']!, _agentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_agentIdMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('branch')) {
+      context.handle(
+        _branchMeta,
+        branch.isAcceptableOrUnknown(data['branch']!, _branchMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_branchMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SesoriAgentWorktreeDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SesoriAgentWorktreeDto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      agentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}agent_id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      branch: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SesoriAgentWorktreesTableTable createAlias(String alias) {
+    return $SesoriAgentWorktreesTableTable(attachedDatabase, alias);
+  }
+
+  @override
+  bool get withoutRowId => true;
+}
+
+class SesoriAgentWorktreeDto extends DataClass
+    with $SesoriAgentWorktreesTableTableToColumns {
+  @override
+  final String id;
+  @override
+  final String agentId;
+
+  /// The catalog project of the repository the worktree belongs to.
+  @override
+  final String projectId;
+
+  /// The worktree's folder, under the bridge's worktrees root.
+  @override
+  final String path;
+  @override
+  final String branch;
+
+  /// UTC milliseconds.
+  @override
+  final int createdAt;
+  const SesoriAgentWorktreeDto({
+    required this.id,
+    required this.agentId,
+    required this.projectId,
+    required this.path,
+    required this.branch,
+    required this.createdAt,
+  });
+  SesoriAgentWorktreesTableCompanion toCompanion(bool nullToAbsent) {
+    return SesoriAgentWorktreesTableCompanion(
+      id: Value(id),
+      agentId: Value(agentId),
+      projectId: Value(projectId),
+      path: Value(path),
+      branch: Value(branch),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SesoriAgentWorktreeDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SesoriAgentWorktreeDto(
+      id: serializer.fromJson<String>(json['id']),
+      agentId: serializer.fromJson<String>(json['agentId']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      path: serializer.fromJson<String>(json['path']),
+      branch: serializer.fromJson<String>(json['branch']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'agentId': serializer.toJson<String>(agentId),
+      'projectId': serializer.toJson<String>(projectId),
+      'path': serializer.toJson<String>(path),
+      'branch': serializer.toJson<String>(branch),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  SesoriAgentWorktreeDto copyWith({
+    String? id,
+    String? agentId,
+    String? projectId,
+    String? path,
+    String? branch,
+    int? createdAt,
+  }) => SesoriAgentWorktreeDto(
+    id: id ?? this.id,
+    agentId: agentId ?? this.agentId,
+    projectId: projectId ?? this.projectId,
+    path: path ?? this.path,
+    branch: branch ?? this.branch,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SesoriAgentWorktreeDto copyWithCompanion(
+    SesoriAgentWorktreesTableCompanion data,
+  ) {
+    return SesoriAgentWorktreeDto(
+      id: data.id.present ? data.id.value : this.id,
+      agentId: data.agentId.present ? data.agentId.value : this.agentId,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      path: data.path.present ? data.path.value : this.path,
+      branch: data.branch.present ? data.branch.value : this.branch,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SesoriAgentWorktreeDto(')
+          ..write('id: $id, ')
+          ..write('agentId: $agentId, ')
+          ..write('projectId: $projectId, ')
+          ..write('path: $path, ')
+          ..write('branch: $branch, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, agentId, projectId, path, branch, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SesoriAgentWorktreeDto &&
+          other.id == this.id &&
+          other.agentId == this.agentId &&
+          other.projectId == this.projectId &&
+          other.path == this.path &&
+          other.branch == this.branch &&
+          other.createdAt == this.createdAt);
+}
+
+class SesoriAgentWorktreesTableCompanion
+    extends UpdateCompanion<SesoriAgentWorktreeDto> {
+  final Value<String> id;
+  final Value<String> agentId;
+  final Value<String> projectId;
+  final Value<String> path;
+  final Value<String> branch;
+  final Value<int> createdAt;
+  const SesoriAgentWorktreesTableCompanion({
+    this.id = const Value.absent(),
+    this.agentId = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.path = const Value.absent(),
+    this.branch = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  SesoriAgentWorktreesTableCompanion.insert({
+    required String id,
+    required String agentId,
+    required String projectId,
+    required String path,
+    required String branch,
+    required int createdAt,
+  }) : id = Value(id),
+       agentId = Value(agentId),
+       projectId = Value(projectId),
+       path = Value(path),
+       branch = Value(branch),
+       createdAt = Value(createdAt);
+  static Insertable<SesoriAgentWorktreeDto> custom({
+    Expression<String>? id,
+    Expression<String>? agentId,
+    Expression<String>? projectId,
+    Expression<String>? path,
+    Expression<String>? branch,
+    Expression<int>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (agentId != null) 'agent_id': agentId,
+      if (projectId != null) 'project_id': projectId,
+      if (path != null) 'path': path,
+      if (branch != null) 'branch': branch,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  SesoriAgentWorktreesTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? agentId,
+    Value<String>? projectId,
+    Value<String>? path,
+    Value<String>? branch,
+    Value<int>? createdAt,
+  }) {
+    return SesoriAgentWorktreesTableCompanion(
+      id: id ?? this.id,
+      agentId: agentId ?? this.agentId,
+      projectId: projectId ?? this.projectId,
+      path: path ?? this.path,
+      branch: branch ?? this.branch,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (agentId.present) {
+      map['agent_id'] = Variable<String>(agentId.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (branch.present) {
+      map['branch'] = Variable<String>(branch.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SesoriAgentWorktreesTableCompanion(')
+          ..write('id: $id, ')
+          ..write('agentId: $agentId, ')
+          ..write('projectId: $projectId, ')
+          ..write('path: $path, ')
+          ..write('branch: $branch, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -13246,6 +13678,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $SesoriDutiesTableTable sesoriDutiesTable =
       $SesoriDutiesTableTable(this);
+  late final $SesoriAgentWorktreesTableTable sesoriAgentWorktreesTable =
+      $SesoriAgentWorktreesTableTable(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -13322,6 +13756,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_sesori_duties_profile',
     'CREATE INDEX idx_sesori_duties_profile ON sesori_duties (profile_id, created_at)',
   );
+  late final Index idxSesoriAgentWorktreesPath = Index(
+    'idx_sesori_agent_worktrees_path',
+    'CREATE UNIQUE INDEX idx_sesori_agent_worktrees_path ON sesori_agent_worktrees (path)',
+  );
+  late final Index idxSesoriAgentWorktreesAgent = Index(
+    'idx_sesori_agent_worktrees_agent',
+    'CREATE INDEX idx_sesori_agent_worktrees_agent ON sesori_agent_worktrees (agent_id, created_at)',
+  );
   late final ProjectsDao projectsDao = ProjectsDao(this as AppDatabase);
   late final SessionDao sessionDao = SessionDao(this as AppDatabase);
   late final CatalogHydrationsDao catalogHydrationsDao = CatalogHydrationsDao(
@@ -13354,6 +13796,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sesoriQuestionPagesTable,
     sesoriTodosTable,
     sesoriDutiesTable,
+    sesoriAgentWorktreesTable,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -13373,6 +13816,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxSesoriTodosProfileStatus,
     idxSesoriDutiesNextDue,
     idxSesoriDutiesProfile,
+    idxSesoriAgentWorktreesPath,
+    idxSesoriAgentWorktreesAgent,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -13531,6 +13976,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('sesori_duties', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_agents',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sesori_agent_worktrees', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -22022,6 +22474,31 @@ final class $$SesoriAgentsTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $SesoriAgentWorktreesTableTable,
+    List<SesoriAgentWorktreeDto>
+  >
+  _sesoriAgentWorktreesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriAgentWorktreesTable,
+        aliasName: 'sesori_agents__id__sesori_agent_worktrees__agent_id',
+      );
+
+  $$SesoriAgentWorktreesTableTableProcessedTableManager
+  get sesoriAgentWorktreesTableRefs {
+    final manager = $$SesoriAgentWorktreesTableTableTableManager(
+      $_db,
+      $_db.sesoriAgentWorktreesTable,
+    ).filter((f) => f.agentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _sesoriAgentWorktreesTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SesoriAgentsTableTableFilterComposer
@@ -22219,6 +22696,33 @@ class $$SesoriAgentsTableTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
+    return f(composer);
+  }
+
+  Expression<bool> sesoriAgentWorktreesTableRefs(
+    Expression<bool> Function($$SesoriAgentWorktreesTableTableFilterComposer f)
+    f,
+  ) {
+    final $$SesoriAgentWorktreesTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriAgentWorktreesTable,
+          getReferencedColumn: (t) => t.agentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentWorktreesTableTableFilterComposer(
+                $db: $db,
+                $table: $db.sesoriAgentWorktreesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -22507,6 +23011,33 @@ class $$SesoriAgentsTableTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> sesoriAgentWorktreesTableRefs<T extends Object>(
+    Expression<T> Function($$SesoriAgentWorktreesTableTableAnnotationComposer a)
+    f,
+  ) {
+    final $$SesoriAgentWorktreesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriAgentWorktreesTable,
+          getReferencedColumn: (t) => t.agentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentWorktreesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentWorktreesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$SesoriAgentsTableTableTableManager
@@ -22528,6 +23059,7 @@ class $$SesoriAgentsTableTableTableManager
             bool sesoriQuestionPagesTableRefs,
             bool sesoriTodosTableRefs,
             bool sesoriDutiesTableRefs,
+            bool sesoriAgentWorktreesTableRefs,
           })
         > {
   $$SesoriAgentsTableTableTableManager(
@@ -22623,6 +23155,7 @@ class $$SesoriAgentsTableTableTableManager
                 sesoriQuestionPagesTableRefs = false,
                 sesoriTodosTableRefs = false,
                 sesoriDutiesTableRefs = false,
+                sesoriAgentWorktreesTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -22631,6 +23164,8 @@ class $$SesoriAgentsTableTableTableManager
                       db.sesoriQuestionPagesTable,
                     if (sesoriTodosTableRefs) db.sesoriTodosTable,
                     if (sesoriDutiesTableRefs) db.sesoriDutiesTable,
+                    if (sesoriAgentWorktreesTableRefs)
+                      db.sesoriAgentWorktreesTable,
                   ],
                   addJoins:
                       <
@@ -22735,6 +23270,26 @@ class $$SesoriAgentsTableTableTableManager
                           referencedColumn: 'owner_agent_id',
                           typedResults: items,
                         ),
+                      if (sesoriAgentWorktreesTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SesoriAgentDto,
+                          $SesoriAgentsTableTable,
+                          SesoriAgentWorktreeDto,
+                          $SesoriAgentWorktreesTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SesoriAgentsTableTableReferences
+                              ._sesoriAgentWorktreesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriAgentsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriAgentWorktreesTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'agent_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -22761,6 +23316,7 @@ typedef $$SesoriAgentsTableTableProcessedTableManager =
         bool sesoriQuestionPagesTableRefs,
         bool sesoriTodosTableRefs,
         bool sesoriDutiesTableRefs,
+        bool sesoriAgentWorktreesTableRefs,
       })
     >;
 typedef $$SesoriQuestionPagesTableTableCreateCompanionBuilder =
@@ -24672,6 +25228,361 @@ typedef $$SesoriDutiesTableTableProcessedTableManager =
       SesoriDutyDto,
       PrefetchHooks Function({bool profileId, bool ownerAgentId})
     >;
+typedef $$SesoriAgentWorktreesTableTableCreateCompanionBuilder =
+    SesoriAgentWorktreesTableCompanion Function({
+      required String id,
+      required String agentId,
+      required String projectId,
+      required String path,
+      required String branch,
+      required int createdAt,
+    });
+typedef $$SesoriAgentWorktreesTableTableUpdateCompanionBuilder =
+    SesoriAgentWorktreesTableCompanion Function({
+      Value<String> id,
+      Value<String> agentId,
+      Value<String> projectId,
+      Value<String> path,
+      Value<String> branch,
+      Value<int> createdAt,
+    });
+
+final class $$SesoriAgentWorktreesTableTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SesoriAgentWorktreesTableTable,
+          SesoriAgentWorktreeDto
+        > {
+  $$SesoriAgentWorktreesTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SesoriAgentsTableTable _agentIdTable(_$AppDatabase db) => db
+      .sesoriAgentsTable
+      .createAlias('sesori_agent_worktrees__agent_id__sesori_agents__id');
+
+  $$SesoriAgentsTableTableProcessedTableManager get agentId {
+    final $_column = $_itemColumn<String>('agent_id')!;
+
+    final manager = $$SesoriAgentsTableTableTableManager(
+      $_db,
+      $_db.sesoriAgentsTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_agentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SesoriAgentWorktreesTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriAgentWorktreesTableTable> {
+  $$SesoriAgentWorktreesTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get branch => $composableBuilder(
+    column: $table.branch,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SesoriAgentsTableTableFilterComposer get agentId {
+    final $$SesoriAgentsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.agentId,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SesoriAgentWorktreesTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriAgentWorktreesTableTable> {
+  $$SesoriAgentWorktreesTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get branch => $composableBuilder(
+    column: $table.branch,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SesoriAgentsTableTableOrderingComposer get agentId {
+    final $$SesoriAgentsTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.agentId,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SesoriAgentWorktreesTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SesoriAgentWorktreesTableTable> {
+  $$SesoriAgentWorktreesTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get branch =>
+      $composableBuilder(column: $table.branch, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SesoriAgentsTableTableAnnotationComposer get agentId {
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.agentId,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$SesoriAgentWorktreesTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SesoriAgentWorktreesTableTable,
+          SesoriAgentWorktreeDto,
+          $$SesoriAgentWorktreesTableTableFilterComposer,
+          $$SesoriAgentWorktreesTableTableOrderingComposer,
+          $$SesoriAgentWorktreesTableTableAnnotationComposer,
+          $$SesoriAgentWorktreesTableTableCreateCompanionBuilder,
+          $$SesoriAgentWorktreesTableTableUpdateCompanionBuilder,
+          (SesoriAgentWorktreeDto, $$SesoriAgentWorktreesTableTableReferences),
+          SesoriAgentWorktreeDto,
+          PrefetchHooks Function({bool agentId})
+        > {
+  $$SesoriAgentWorktreesTableTableTableManager(
+    _$AppDatabase db,
+    $SesoriAgentWorktreesTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SesoriAgentWorktreesTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SesoriAgentWorktreesTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SesoriAgentWorktreesTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> agentId = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<String> branch = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+              }) => SesoriAgentWorktreesTableCompanion(
+                id: id,
+                agentId: agentId,
+                projectId: projectId,
+                path: path,
+                branch: branch,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String agentId,
+                required String projectId,
+                required String path,
+                required String branch,
+                required int createdAt,
+              }) => SesoriAgentWorktreesTableCompanion.insert(
+                id: id,
+                agentId: agentId,
+                projectId: projectId,
+                path: path,
+                branch: branch,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $SesoriAgentWorktreesTableTable,
+                    SesoriAgentWorktreeDto
+                  >(table),
+                  $$SesoriAgentWorktreesTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({agentId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (agentId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.agentId,
+                        referencedTable:
+                            $$SesoriAgentWorktreesTableTableReferences
+                                ._agentIdTable(db),
+                        referencedColumn:
+                            $$SesoriAgentWorktreesTableTableReferences
+                                ._agentIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SesoriAgentWorktreesTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SesoriAgentWorktreesTableTable,
+      SesoriAgentWorktreeDto,
+      $$SesoriAgentWorktreesTableTableFilterComposer,
+      $$SesoriAgentWorktreesTableTableOrderingComposer,
+      $$SesoriAgentWorktreesTableTableAnnotationComposer,
+      $$SesoriAgentWorktreesTableTableCreateCompanionBuilder,
+      $$SesoriAgentWorktreesTableTableUpdateCompanionBuilder,
+      (SesoriAgentWorktreeDto, $$SesoriAgentWorktreesTableTableReferences),
+      SesoriAgentWorktreeDto,
+      PrefetchHooks Function({bool agentId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -24754,4 +25665,9 @@ class $AppDatabaseManager {
       $$SesoriTodosTableTableTableManager(_db, _db.sesoriTodosTable);
   $$SesoriDutiesTableTableTableManager get sesoriDutiesTable =>
       $$SesoriDutiesTableTableTableManager(_db, _db.sesoriDutiesTable);
+  $$SesoriAgentWorktreesTableTableTableManager get sesoriAgentWorktreesTable =>
+      $$SesoriAgentWorktreesTableTableTableManager(
+        _db,
+        _db.sesoriAgentWorktreesTable,
+      );
 }

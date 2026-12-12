@@ -86,6 +86,10 @@ class WorktreeRepository({
     return await _gitApi.readHeadBranch(worktreePath: worktreePath);
   }
 
+  /// The commit the worktree at [worktreePath] has checked out, or null.
+  Future<String?> headCommit({required String worktreePath}) =>
+      _gitApi.resolveCommit(projectPath: worktreePath, ref: "HEAD");
+
   /// The HEAD commit [keepWorktreeHead] holds for [worktreePath], or null.
   Future<String?> keptWorktreeHead({required String projectPath, required String worktreePath}) =>
       _gitApi.resolveCommit(
@@ -107,6 +111,10 @@ class WorktreeRepository({
 
   Future<bool> branchExists({required String projectPath, required String branchName}) =>
       _gitApi.branchExists(projectPath: projectPath, branchName: branchName);
+
+  /// Whether the last fetch saw [branchName] on origin.
+  Future<bool> originHasBranch({required String projectPath, required String branchName}) async =>
+      await _gitApi.resolveCommit(projectPath: projectPath, ref: "refs/remotes/origin/$branchName") != null;
 
   Future<bool> addWorktreeOnBranch({
     required String projectPath,
@@ -274,11 +282,14 @@ class WorktreeRepository({
     return p.join(_worktreesDirectory, "${p.basename(projectPath)}-$pathHash", slug);
   }
 
+  /// Whether [path] is under the bridge's worktrees root.
+  bool isUnderWorktreesRoot({required String path}) => p.isWithin(_worktreesDirectory, path);
+
   /// Whether [worktreePath] is a bridge-owned location the bridge may delete.
   /// Any folder under the root qualifies, so a worktree created before its
   /// project moved stays removable.
   bool isValidWorktreePath({required String projectPath, required String worktreePath}) {
-    if (p.isWithin(_worktreesDirectory, worktreePath)) return true;
+    if (isUnderWorktreesRoot(path: worktreePath)) return true;
     // COMPATIBILITY 2026-10-17 (v1.9.2): released bridges created worktrees
     // inside the project under `.worktrees/`. Remove this branch once no
     // supported bridge can still hold a session in such a worktree.

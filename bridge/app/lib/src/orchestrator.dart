@@ -22,6 +22,7 @@ import "api/database/daos/accepted_prompts_dao.dart";
 import "api/database/daos/agent_pages_dao.dart";
 import "api/database/daos/new_session_defaults_dao.dart";
 import "api/database/daos/scheduled_task_dao.dart";
+import "api/database/daos/sesori_agent_worktree_dao.dart";
 import "api/database/daos/sesori_duty_dao.dart";
 import "api/database/daos/sesori_question_page_dao.dart";
 import "api/database/daos/sesori_todo_dao.dart";
@@ -88,6 +89,7 @@ import "repositories/accepted_prompts_repository.dart";
 import "repositories/agent_approval_repository.dart";
 import "repositories/agent_page_repository.dart";
 import "repositories/agent_repository.dart";
+import "repositories/agent_worktree_repository.dart";
 import "repositories/attachment_thumbnail_builder.dart";
 import "repositories/bridge_settings_repository.dart";
 import "repositories/catalog_import_repository.dart";
@@ -273,6 +275,8 @@ import "server/host/bridge_sesori_tool_store_impl.dart";
 import "services/agent_page_answer_notice_builder.dart";
 import "services/agent_page_service.dart";
 import "services/agent_work_loop_service.dart";
+import "services/agent_worktree_cleanup_calculator.dart";
+import "services/agent_worktree_service.dart";
 import "services/archived_session_validator.dart";
 import "services/bridge_startup_retry_service.dart";
 import "services/catalog_import_service.dart";
@@ -1256,7 +1260,25 @@ class Orchestrator({
         reports: pullRequestReports,
         configDescriptions: const PullRequestConfigDescriptionBuilder(),
       ),
-      AgentToolGroup(agents: sesoriAgentService, outsideSessions: outsideSessionService),
+      AgentToolGroup(
+        agents: sesoriAgentService,
+        outsideSessions: outsideSessionService,
+        worktrees: AgentWorktreeService(
+          agents: _sesoriAgents,
+          sessions: sessionRepository,
+          interruptions: sessionInterruptions,
+          work: workListRepository,
+          projects: projectMutationService,
+          projectIdentity: projectCatalogIdentityCalculator,
+          worktrees: worktreeRepository,
+          agentWorktrees: AgentWorktreeRepository(
+            dao: SesoriAgentWorktreeDao(database: _database),
+            gh: ghCliApi,
+          ),
+          calculator: const AgentWorktreeCleanupCalculator(),
+          clock: clock,
+        ),
+      ),
       MessageToolGroup(messages: sesoriMessageService),
       WorkToolGroup(work: workListService),
       InboxToolGroup(inbox: inboxService),

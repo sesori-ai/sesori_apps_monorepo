@@ -3,8 +3,11 @@
 library;
 
 export "src/api/gh_cli_api.dart" show GhCliApi;
+export "src/api/models/gh_branch_pull_request_dto.dart" show GhBranchPullRequestDto;
+export "src/api/models/gh_pull_request_dto.dart" show GhPullRequestStateDto;
 export "src/group/pull_request_monitor_tool_group.dart" show PullRequestMonitorToolGroup;
 export "src/listeners/pull_request_poll_listener.dart" show PullRequestPollListener;
+export "src/models/gh_cli_exception.dart" show GhCliException;
 export "src/models/pull_request_target.dart" show PullRequestTarget;
 export "src/repositories/models/pull_request_linked_work.dart" show PullRequestLinkedWork;
 export "src/repositories/pull_request_action_repository.dart" show PullRequestActionRepository;

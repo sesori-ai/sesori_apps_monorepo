@@ -1318,6 +1318,51 @@
       }
     },
     {
+      "name": "create_worktree",
+      "description": "Make a git worktree to work in, under Sesori's worktrees folder, and get its path. An existing branch, local or fetched from origin, is checked out there; a new one starts at base, or at the freshly fetched default branch. Sesori removes it once its branch's pull request has merged and your work list is empty. Sesori and its agents only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "An absolute path to the git repository. The project you work in when left out."
+          },
+          "branch": {
+            "type": "string",
+            "description": "The branch to check out or create."
+          },
+          "base": {
+            "type": "string",
+            "description": "The commit, branch or tag a new branch starts at. The default branch when left out."
+          }
+        },
+        "required": [
+          "branch"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "list_worktrees",
+      "description": "List the worktrees made with create_worktree, oldest first: branch, path and whether Sesori would remove it now or keeps it, and why. An agent sees its own; Sesori sees its profile's, or one agent's with agent_id. Sesori and its agents only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Only this agent's worktrees. Sesori only."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
       "name": "pause_self",
       "description": "Pause yourself until Sesori resumes you, for example when you are blocked or your work is done for now. Agents only.",
       "inputSchema": {
