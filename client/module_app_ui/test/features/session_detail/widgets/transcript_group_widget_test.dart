@@ -1,4 +1,5 @@
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -68,7 +69,15 @@ Widget _app({
   // A fresh router per pump would drop widget state, so only a test that
   // pumps once and pops a sheet through go_router asks for one.
   bool routed = false,
+  // Lets a test take the row away while its panel stays open.
+  ValueListenable<bool>? rowShown,
 }) {
+  final row = TranscriptGroupWidget(
+    key: ValueKey(group.id),
+    projectId: projectId,
+    group: group,
+    showsLoneStep: showsLoneStep,
+  );
   final page = SessionDetailPresentationScope(
     messageImageRepository: () => throw UnimplementedError(),
     imageSaver: () => throw UnimplementedError(),
@@ -96,12 +105,12 @@ Widget _app({
             alignment: Alignment.topLeft,
             child: SizedBox(
               width: width,
-              child: TranscriptGroupWidget(
-                key: ValueKey(group.id),
-                projectId: projectId,
-                group: group,
-                showsLoneStep: showsLoneStep,
-              ),
+              child: rowShown == null
+                  ? row
+                  : ValueListenableBuilder(
+                      valueListenable: rowShown,
+                      builder: (_, shown, _) => shown ? row : const SizedBox(),
+                    ),
             ),
           ),
         ),
@@ -226,6 +235,35 @@ void main() {
       expect(opened, ["child"]);
       expect(find.text("Agent Explore the repo"), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final mode in PregoInteractionMode.values) {
+    testWidgets("the ${mode.name} panel rebuilds after its row has gone", (tester) async {
+      final rowShown = ValueNotifier(true);
+      addTearDown(rowShown.dispose);
+      await tester.pumpWidget(
+        _app(
+          group: _group(parts: _finishedParts),
+          mode: mode,
+          rowShown: rowShown,
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey("transcriptGroup.toggle.r1")));
+      await tester.pumpAndSettle();
+      expect(find.text("Read"), findsOneWidget);
+
+      // The row scrolls away while the panel stays open.
+      rowShown.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byType(TranscriptGroupWidget), findsNothing);
+
+      // A resize rebuilds the panel's route.
+      tester.view.physicalSize = const Size(1000, 1400);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text("Read"), findsOneWidget);
     });
   }
 

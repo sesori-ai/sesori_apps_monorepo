@@ -39,9 +39,32 @@ class const SessionDetailActivityOwner({
 }
 
 class _SessionDetailActivityOwnerState() extends State<SessionDetailActivityOwner> {
+  // Read while the element is active: route emissions can arrive while it is
+  // deactivated, when ancestor lookups throw.
+  late final SessionDetailCubit _cubit;
   SessionActivityAnalyticsListener? _listener;
   SesoriChatFunnelListener? _funnelListener;
   StreamSubscription<AppRouteDef?>? _routeSubscription;
+  bool _isActive = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _cubit = context.read<SessionDetailCubit>();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    // Reactivation calls didChangeDependencies, which refreshes visibility.
+    _isActive = true;
+  }
+
+  @override
+  void deactivate() {
+    _isActive = false;
+    super.deactivate();
+  }
 
   @override
   void didChangeDependencies() {
@@ -51,20 +74,22 @@ class _SessionDetailActivityOwnerState() extends State<SessionDetailActivityOwne
   }
 
   void _updateRouteVisibility() {
+    // ModalRoute.of and the visibility scope look up ancestors, which an
+    // inactive element no longer has.
+    if (!_isActive) return;
     final isPageCurrent = ModalRoute.of(context)?.isCurrent ?? false;
     final isContainingRouteVisible = SessionDetailRouteVisibility.isVisibleOf(context: context);
     final isRouteVisible =
         widget.routeSource.currentRoute == widget.expectedDetailRoute && isPageCurrent && isContainingRouteVisible;
-    final cubit = context.read<SessionDetailCubit>();
-    cubit.setRouteVisible(isVisible: isRouteVisible);
+    _cubit.setRouteVisible(isVisible: isRouteVisible);
     _funnelListener ??= SesoriChatFunnelListener(
-      sessionDetailCubit: cubit,
+      sessionDetailCubit: _cubit,
       funnelService: widget.sesoriFunnelAnalyticsService,
     );
     final listener = _listener;
     if (listener == null) {
       _listener = SessionActivityAnalyticsListener(
-        sessionDetailCubit: cubit,
+        sessionDetailCubit: _cubit,
         lifecycleSource: widget.lifecycleSource,
         productAnalyticsService: widget.productAnalyticsService,
         initialRouteVisible: isRouteVisible,

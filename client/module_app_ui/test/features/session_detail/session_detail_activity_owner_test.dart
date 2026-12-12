@@ -21,6 +21,23 @@ class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsSer
 
 class _MockSesoriFunnelAnalyticsService() extends Mock implements SesoriFunnelAnalyticsService;
 
+/// Runs [onDispose] while its parent is deactivated but not yet disposed.
+class const _OnDispose({required final VoidCallback onDispose}) extends StatefulWidget {
+  @override
+  State<_OnDispose> createState() => _OnDisposeState();
+}
+
+class _OnDisposeState() extends State<_OnDispose> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
 const _loaded = SessionDetailState.loaded(
   interaction: SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
   messages: [],
@@ -198,4 +215,63 @@ void main() {
       expect(events, 1);
     });
   }
+
+  testWidgets("a route change while the owner is inactive makes no ancestor lookups", (tester) async {
+    final cubit = _MockSessionDetailCubit();
+    final routeSource = _MockRouteSource();
+    final lifecycleSource = _MockLifecycleSource();
+    final analytics = _MockProductAnalyticsService();
+    // Sync delivery, like the trace: the emission reaches the owner in the same frame.
+    final routes = BehaviorSubject<AppRouteDef?>.seeded(AppRouteDef.sessionDetail, sync: true);
+    final lifecycle = BehaviorSubject.seeded(LifecycleState.resumed);
+    final states = StreamController<SessionDetailState>.broadcast();
+    final analyticsStates = BehaviorSubject.seeded(ProductAnalyticsState.initial);
+    addTearDown(routes.close);
+    addTearDown(lifecycle.close);
+    addTearDown(states.close);
+    addTearDown(analyticsStates.close);
+    when(() => cubit.state).thenReturn(_loaded);
+    when(() => cubit.stream).thenAnswer((_) => states.stream);
+    when(() => routeSource.currentRouteStream).thenAnswer((_) => routes.stream);
+    when(() => lifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycle.stream);
+    when(() => analytics.state).thenAnswer((_) => analyticsStates.value);
+    when(() => analytics.stateStream).thenAnswer((_) => analyticsStates.stream);
+    when(
+      () => analytics.logEvent(
+        event: any(named: "event"),
+        occurredAtUtc: any(named: "occurredAtUtc"),
+      ),
+    ).thenAnswer((_) async => AnalyticsDeliveryResult.acceptedBySdk);
+    final visibility = <bool>[];
+    when(() => cubit.setRouteVisible(isVisible: any(named: "isVisible"))).thenAnswer((invocation) {
+      visibility.add(invocation.namedArguments[#isVisible] as bool);
+    });
+
+    await tester.pumpWidget(
+      BlocProvider<SessionDetailCubit>.value(
+        value: cubit,
+        child: MaterialApp(
+          home: SessionDetailActivityOwner(
+            routeSource: routeSource,
+            lifecycleSource: lifecycleSource,
+            productAnalyticsService: analytics,
+            sesoriFunnelAnalyticsService: _MockSesoriFunnelAnalyticsService(),
+            expectedDetailRoute: AppRouteDef.sessionDetail,
+            // Children are disposed before their parent, so this emits while
+            // the owner is deactivated and its subscription is still live.
+            child: _OnDispose(onDispose: () => routes.add(AppRouteDef.settings)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(visibility.last, isTrue);
+    visibility.clear();
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(visibility, isEmpty);
+    expect(routes.hasListener, isFalse);
+  });
 }
