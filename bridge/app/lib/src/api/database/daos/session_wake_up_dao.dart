@@ -46,6 +46,14 @@ class SessionWakeUpDao({required AppDatabase database})
     return await query.getSingleOrNull() != null;
   }
 
+  /// True when wake-up [id] exists and belongs to [sessionId].
+  Future<bool> existsInSession({required String id, required String sessionId}) async {
+    final query = selectOnly(sessionWakeUpsTable)
+      ..addColumns([sessionWakeUpsTable.id])
+      ..where(sessionWakeUpsTable.id.equals(id) & sessionWakeUpsTable.sessionId.equals(sessionId));
+    return await query.getSingleOrNull() != null;
+  }
+
   /// Deletes wake-up [id]; true when it existed.
   Future<bool> deleteWakeUp({required String id}) async {
     return await (delete(sessionWakeUpsTable)..where((row) => row.id.equals(id))).go() > 0;

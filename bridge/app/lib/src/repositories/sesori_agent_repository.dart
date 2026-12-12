@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:math";
 
 import "package:clock/clock.dart";
@@ -6,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/tables/sesori_agents_table.dart";
+import "mappers/agent_page_mapper.dart";
 import "models/sesori_agent.dart";
 import "random_hex_id.dart";
 
@@ -30,6 +32,11 @@ class SesoriAgentRepository._({
   static final Random _secureRandom = Random.secure();
 
   final Map<String, SesoriAgentRole> _rolesBySession = rolesBySession;
+
+  final StreamController<({String from, String to})> _sessionMoves = StreamController.broadcast();
+
+  /// Each agent [moveSession] moved to a new session, once it moved.
+  Stream<({String from, String to})> get sessionMoves => _sessionMoves.stream;
 
   /// Completes once the roles reflect the latest deletion seen.
   Future<void> _pruning = Future<void>.value();
@@ -114,6 +121,36 @@ class SesoriAgentRepository._({
   /// notice it still waited for is never sent.
   Future<void> retire({required String agentId}) =>
       _dao.retire(id: agentId, retiredAt: _clock.now().millisecondsSinceEpoch);
+
+  /// Moves [agent] to the new session [sessionId] on [pluginId], with its
+  /// wake-ups, work list, pull request watches and pages, and has its next
+  /// notice tell it so. Its old session is no longer Sesori's. Each image
+  /// path in its pages becomes what [movedImagePath] maps it to.
+  Future<void> moveSession({
+    required SesoriAgent agent,
+    required String sessionId,
+    required String pluginId,
+    required String Function({required String path}) movedImagePath,
+  }) async {
+    await _dao.moveSession(
+      id: agent.id,
+      from: agent.sessionId,
+      to: sessionId,
+      pluginId: pluginId,
+      notice: SesoriOpeningNoticeKind.harnessChanged,
+      // A page names its sessions inside its JSON too, which its lookups check.
+      movePage: ({required page}) => page.movedSession(to: sessionId, movedImagePath: movedImagePath),
+    );
+    _rolesBySession
+      ..remove(agent.sessionId)
+      ..[sessionId] = SesoriAgentRole.agent;
+    _sessionMoves.add((from: agent.sessionId, to: sessionId));
+  }
+
+  /// The paths of the images on the pages [agent] and its sub-agents wrote.
+  Future<Set<String>> familyPageImagePaths({required SesoriAgent agent}) async => {
+    for (final page in await _dao.familyPages(rootSessionId: agent.sessionId)) ...page.imagePaths,
+  };
 
   /// Moves the agent [agentId] to the profile [toProfileId].
   Future<void> moveToProfile({required String agentId, required String toProfileId}) =>
@@ -296,6 +333,7 @@ class SesoriAgentRepository._({
   static SesoriOpeningNotice _openingNoticeOf({required SesoriOpeningNoticeKind kind}) => switch (kind) {
     SesoriOpeningNoticeKind.started => SesoriOpeningNotice.started,
     SesoriOpeningNoticeKind.takenOver => SesoriOpeningNotice.takenOver,
+    SesoriOpeningNoticeKind.harnessChanged => SesoriOpeningNotice.harnessChanged,
   };
 
   static SesoriAgentRole _roleOf({required SesoriAgentKind kind}) => switch (kind) {

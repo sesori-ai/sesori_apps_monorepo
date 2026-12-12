@@ -784,6 +784,13 @@ class _RecordingPromptUploadRepository({required final PromptUploadRepository _d
   @override
   Future<void> deleteFileFoldersDatedBefore({required DateTime cutoff}) =>
       _delegate.deleteFileFoldersDatedBefore(cutoff: cutoff);
+
+  @override
+  Future<Map<String, String>> moveFiles({required Set<String> paths, required String to}) =>
+      _delegate.moveFiles(paths: paths, to: to);
+
+  @override
+  Future<void> moveBack({required Map<String, String> moved}) => _delegate.moveBack(moved: moved);
 }
 
 class _TrackingFakeBridgePlugin({required final List<String> operationLog}) extends FakeBridgePlugin {

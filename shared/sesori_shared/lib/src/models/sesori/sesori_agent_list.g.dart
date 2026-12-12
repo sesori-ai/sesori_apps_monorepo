@@ -13,12 +13,22 @@ _SesoriAgentList _$SesoriAgentListFromJson(Map json) => _SesoriAgentList(
       )
       .toList(),
   supportsSetModel: json['supportsSetModel'] as bool? ?? false,
+  harnesses:
+      (json['harnesses'] as List<dynamic>?)
+          ?.map(
+            (e) => SesoriEligibleHarness.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList() ??
+      const <SesoriEligibleHarness>[],
 );
 
 Map<String, dynamic> _$SesoriAgentListToJson(_SesoriAgentList instance) =>
     <String, dynamic>{
       'agents': instance.agents.map((e) => e.toJson()).toList(),
       'supportsSetModel': instance.supportsSetModel,
+      'harnesses': instance.harnesses.map((e) => e.toJson()).toList(),
     };
 
 _SesoriAgentSummary _$SesoriAgentSummaryFromJson(Map json) =>
@@ -85,3 +95,20 @@ _SetAgentModelRequest _$SetAgentModelRequestFromJson(Map json) =>
 Map<String, dynamic> _$SetAgentModelRequestToJson(
   _SetAgentModelRequest instance,
 ) => <String, dynamic>{'model': instance.model.toJson()};
+
+_SetAgentHarnessRequest _$SetAgentHarnessRequestFromJson(Map json) =>
+    _SetAgentHarnessRequest(
+      pluginId: json['pluginId'] as String,
+      model: json['model'] == null
+          ? null
+          : AgentModel.fromJson(
+              Map<String, dynamic>.from(json['model'] as Map),
+            ),
+    );
+
+Map<String, dynamic> _$SetAgentHarnessRequestToJson(
+  _SetAgentHarnessRequest instance,
+) => <String, dynamic>{
+  'pluginId': instance.pluginId,
+  'model': ?instance.model?.toJson(),
+};

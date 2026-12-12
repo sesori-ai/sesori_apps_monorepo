@@ -11,6 +11,9 @@ enum SesoriOpeningNotice() {
 
   /// For an agent Sesori made of a session started outside it.
   takenOver,
+
+  /// For an agent moved to a new session on another harness.
+  harnessChanged,
 }
 
 /// Who paused an agent.

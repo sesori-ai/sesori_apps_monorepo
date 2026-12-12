@@ -314,7 +314,8 @@ class SessionWakeUpService({
             // so a cancel during the command wins.
             claim: switch (wakeUp.schedule) {
               WakeUpOnce() => null,
-              WakeUpEvery() || WakeUpCalendar() => () => _wakeUps.exists(id: wakeUp.id),
+              WakeUpEvery() ||
+              WakeUpCalendar() => () => _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
             },
           );
       }
@@ -357,11 +358,12 @@ class SessionWakeUpService({
 
   /// A one-shot removes itself, and a repeating one checks that it was not
   /// cancelled. Runs on the session's lane right before the send, or before
-  /// a command runs.
+  /// a command runs. Both fail once the wake-up moved to another session
+  /// with its agent: it stays due, so the next pass fires it there.
   Future<bool> _claim({required StoredSessionWakeUp wakeUp}) {
     return switch (wakeUp.schedule) {
-      WakeUpOnce() => _wakeUps.remove(id: wakeUp.id),
-      WakeUpEvery() || WakeUpCalendar() => _wakeUps.exists(id: wakeUp.id),
+      WakeUpOnce() => _wakeUps.removeFromSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
+      WakeUpEvery() || WakeUpCalendar() => _wakeUps.existsInSession(id: wakeUp.id, sessionId: wakeUp.sessionId),
     };
   }
 

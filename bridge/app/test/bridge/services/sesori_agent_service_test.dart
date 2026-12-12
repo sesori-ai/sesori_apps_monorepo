@@ -23,8 +23,10 @@ import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
+import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
@@ -35,6 +37,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
+import "package:sesori_bridge/src/routing/post_agent_harness_handler.dart";
 import "package:sesori_bridge/src/routing/post_agent_model_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/sesori_playbook.dart";
@@ -90,8 +93,11 @@ import "../routing/routing_test_helpers.dart";
 
 void main() {
   late AppDatabase db;
+  late String pageImagesRoot;
+  late PromptUploadRepository pageImages;
   late TestPluginRuntime runtime;
   late FakeBridgePlugin plugin;
+  late _OtherPlugin other;
   late SesoriAgentRepository agents;
   late LearningRepository learning;
   late _SessionCreation creation;
@@ -160,9 +166,10 @@ void main() {
     db = createTestDatabase();
     addTearDown(db.close);
     plugin = FakeBridgePlugin();
-    final lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
+    other = _OtherPlugin();
+    final lifecycle = await createPluginLifecycleService(plugins: [plugin, other]);
     runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
-    runtime.sesoriToolsPluginIds.add(plugin.id);
+    runtime.sesoriToolsPluginIds.addAll([plugin.id, other.id]);
     final sessions = singlePluginSessionRepository(
       plugin: plugin,
       sessionDao: db.sessionDao,
@@ -192,6 +199,8 @@ void main() {
     agents = await loadTestSesoriAgents(database: db);
     final learningRoot = Directory.systemTemp.createTempSync("sesori_agent_service_test_");
     addTearDown(() => learningRoot.deleteSync(recursive: true));
+    pageImagesRoot = p.join(learningRoot.path, "page-images");
+    pageImages = PromptUploadRepository(filesystemApi: const FilesystemApi(), uploadsRoot: pageImagesRoot);
     learning = LearningRepository(
       files: const FilesystemApi(),
       directoryOf: ({required profileId}) => p.join(learningRoot.path, profileId),
@@ -282,6 +291,7 @@ void main() {
       duties: duties,
       dutyStates: dutyStates,
       profiles: profiles,
+      pageImages: pageImages,
       inbox: inbox,
       wakeUps: wakeUps,
       abort: _UnusedAborts(),
@@ -371,7 +381,10 @@ void main() {
   });
 
   test("create_agent starts a project-less agent in YOLO, with its role as its instructions", () async {
-    expect(await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"), "- fake (harness: fake)");
+    expect(
+      await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"),
+      "- fake (harness: fake)\n- other (harness: other)",
+    );
 
     final created = await succeeded(
       tool: "create_agent",
@@ -624,6 +637,321 @@ void main() {
         throwsA(isA<InvalidToolArguments>()),
       );
     });
+
+    test("with another harness, moves the agent to a new session there, its work and waits along", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final oldSessionId = agent.sessionId;
+      await work.addItem(
+        caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+        agentId: agent.id,
+        draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
+      );
+      await db.customStatement(
+        "INSERT INTO session_wake_ups (id, session_id, label, prompt, schedule_json, next_due_at, created_at) "
+        "VALUES ('wake-1', ?, 'Check CI', 'Check CI.', '{}', 1, 1)",
+        [oldSessionId],
+      );
+      final imagePath = await pageImages.save(sessionId: oldSessionId, bytes: [1, 2, 3], filename: "shot.png");
+      final pageJson = jsonEncode(
+        PendingPage(
+          id: "page-1",
+          sessionId: oldSessionId,
+          displaySessionId: oldSessionId,
+          title: "Pick a launch day",
+          intro: null,
+          sections: [
+            PageSection(
+              heading: null,
+              body: null,
+              images: [PageImage(path: imagePath, width: 1, height: 1, caption: null)],
+              questions: const [],
+            ),
+          ],
+        ).toJson(),
+      );
+      await db.customStatement(
+        "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
+        "VALUES ('page-1', ?, ?, ?, 'pending', 1)",
+        [oldSessionId, oldSessionId, pageJson],
+      );
+      // A page one of its sub-agents wrote, with an image saved under it.
+      await db.sessionDao.insertObservedChild(
+        sessionId: "sub-1",
+        backendSessionId: "backend-sub-1",
+        projectId: "/repo",
+        parentSessionId: oldSessionId,
+        directory: "/repo",
+        catalogTitle: null,
+        archivedAt: null,
+        createdAt: 2,
+        updatedAt: 2,
+        projectionUpdatedAt: 2,
+        pluginId: "fake",
+      );
+      final subImagePath = await pageImages.save(sessionId: "sub-1", bytes: [4, 5], filename: "sub.png");
+      await db.customStatement(
+        "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
+        "VALUES ('page-2', 'sub-1', ?, ?, 'pending', 2)",
+        [
+          oldSessionId,
+          jsonEncode(
+            PendingPage(
+              id: "page-2",
+              sessionId: "sub-1",
+              displaySessionId: "sub-1",
+              title: "Pick a color",
+              intro: null,
+              sections: [
+                PageSection(
+                  heading: null,
+                  body: null,
+                  images: [PageImage(path: subImagePath, width: 1, height: 1, caption: null)],
+                  questions: const [],
+                ),
+              ],
+            ).toJson(),
+          ),
+        ],
+      );
+      final moves = <({String from, String to})>[];
+      final subscription = agents.sessionMoves.listen(moves.add);
+      addTearDown(subscription.cancel);
+
+      expect(
+        await succeeded(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "harness": "other", "model": "provider/model/large", "effort": "high"},
+        ),
+        "Reviewer moved to other in a new conversation and runs on provider/model/large at high effort. "
+        "It was told to read its brief and go on with its open work.",
+      );
+
+      final moved = await agents.agentById(agentId: agent.id);
+      if (moved == null) fail("the agent left the roster");
+      final newSessionId = moved.sessionId;
+      expect(moved.pluginId, "other");
+      expect(newSessionId, isNot(oldSessionId));
+      expect(creation.created.last.pluginId, "other");
+      // It goes on in its old session's folder, where its unfinished work is.
+      expect(creation.inFoldersOf.last, oldSessionId);
+      expect(agents.isPivotSession(sessionId: oldSessionId), isFalse);
+      expect(agents.isPivotSession(sessionId: newSessionId), isTrue);
+      expect(
+        (await sessionRepository.getCatalogSession(sessionId: newSessionId))?.promptDefaults?.model,
+        const AgentModel(providerID: "provider", modelID: "model/large", variant: "high"),
+      );
+      expect((await db.sessionDao.getSession(sessionId: newSessionId))?.approvalOverride, SessionApprovalMode.yolo);
+      // The old session stays as a plain one.
+      expect((await db.sessionDao.getSession(sessionId: oldSessionId))?.approvalOverride, isNull);
+      expect(plugin.releasedSessions, ["backend-$oldSessionId"]);
+      expect(continuations.disabledSessions, [oldSessionId]);
+      expect((await work.openItemsOf(member: moved)).single.name, "Ship the fix");
+      Future<String> column({required String table, required String name}) async =>
+          (await db.customSelect("SELECT $name FROM $table ORDER BY created_at LIMIT 1").getSingle()).read<String>(
+            name,
+          );
+      expect(await column(table: "session_wake_ups", name: "session_id"), newSessionId);
+      expect(await column(table: "agent_pages", name: "session_id"), newSessionId);
+      expect(await column(table: "agent_pages", name: "root_session_id"), newSessionId);
+      // The page's own JSON names the new session too, which its lookups check.
+      final page = PendingPage.fromJson(
+        jsonDecode(await column(table: "agent_pages", name: "page_json")) as Map<String, dynamic>,
+      );
+      expect((page.sessionId, page.displaySessionId), (newSessionId, newSessionId));
+      // Its sub-agent's page moved too, so deleting the old family keeps it.
+      final subPage = await db.customSelect("SELECT * FROM agent_pages WHERE id = 'page-2'").getSingle();
+      expect(
+        (subPage.read<String>("session_id"), subPage.read<String>("root_session_id")),
+        (newSessionId, newSessionId),
+      );
+      final movedSubPage = PendingPage.fromJson(jsonDecode(subPage.read<String>("page_json")) as Map<String, dynamic>);
+      expect((movedSubPage.sessionId, movedSubPage.displaySessionId), (newSessionId, newSessionId));
+      // The images moved to the new session's folder, so deleting the old family keeps them.
+      await pageImages.deleteSessions(sessionIds: [oldSessionId, "sub-1"]);
+      final movedImage = page.sections.single.images.single.path;
+      final movedSubImage = movedSubPage.sections.single.images.single.path;
+      expect(p.isWithin(p.join(pageImagesRoot, newSessionId), movedImage), isTrue);
+      expect(File(movedImage).readAsBytesSync(), [1, 2, 3]);
+      expect(File(movedSubImage).readAsBytesSync(), [4, 5]);
+      expect(moves, [(from: oldSessionId, to: newSessionId)]);
+      final notice = notices.delivered.last;
+      expect(notice.sessionId, newSessionId);
+      expect(notice.notice.summary, "Sesori moved Reviewer to a new conversation");
+      expect(notice.notice.guidance, contains("Call get_brief now"));
+    });
+
+    test("a paused agent moves at once, and its opening notice waits for its resume", () async {
+      final agent = await createAgent(name: "Reviewer");
+      await succeeded(
+        tool: "pause_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": agent.id, "reason": "Other"},
+      );
+      await pumpEventQueue();
+      final delivered = notices.delivered.length;
+      // Deliveries to a paused agent wait until it resumes.
+      final paused = Completer<void>();
+      notices.holdBeforeBuild = paused.future;
+
+      await succeeded(
+        tool: "set_agent_model",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": agent.id, "harness": "other"},
+      ).timeout(const Duration(seconds: 5));
+      await pumpEventQueue();
+      final moved = await agents.agentById(agentId: agent.id);
+      if (moved == null) fail("the agent left the roster");
+      expect(moved.pluginId, "other");
+      expect(notices.delivered, hasLength(delivered));
+      expect(await agents.pendingOpeningNotice(agentId: agent.id), isNotNull);
+
+      notices.holdBeforeBuild = null;
+      paused.complete();
+      await succeeded(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": agent.id});
+      await pumpEventQueue();
+      expect(notices.delivered.last.sessionId, moved.sessionId);
+      expect(notices.delivered.last.notice.summary, "Sesori moved Reviewer to a new conversation");
+    });
+
+    test(
+      "a move whose page images cannot move is refused, and its images survive the old session's deletion",
+      () async {
+        final agent = await createAgent(name: "Reviewer");
+        final imagePath = await pageImages.save(sessionId: agent.sessionId, bytes: [1, 2, 3], filename: "shot.png");
+        final pageJson = jsonEncode(
+          PendingPage(
+            id: "page-1",
+            sessionId: agent.sessionId,
+            displaySessionId: null,
+            title: "Pick a launch day",
+            intro: null,
+            sections: [
+              PageSection(
+                heading: null,
+                body: null,
+                images: [PageImage(path: imagePath, width: 1, height: 1, caption: null)],
+                questions: const [],
+              ),
+            ],
+          ).toJson(),
+        );
+        await db.customStatement(
+          "INSERT INTO agent_pages (id, session_id, root_session_id, page_json, status, created_at) "
+          "VALUES ('page-1', ?, ?, ?, 'pending', 1)",
+          [agent.sessionId, agent.sessionId, pageJson],
+        );
+        // A folder nothing can be moved out of.
+        final oldFolder = p.join(pageImagesRoot, agent.sessionId);
+        await Process.run("chmod", ["555", oldFolder]);
+        addTearDown(() => Process.run("chmod", ["755", oldFolder]));
+        Future<String> storedImagePath() async {
+          final stored = await db.customSelect("SELECT page_json FROM agent_pages").getSingle();
+          final page = PendingPage.fromJson(jsonDecode(stored.read<String>("page_json")) as Map<String, dynamic>);
+          return page.sections.single.images.single.path;
+        }
+
+        await expectLater(
+          call(
+            tool: "set_agent_model",
+            sessionId: "orchestrator-a",
+            arguments: {"agent_id": agent.id, "harness": "other"},
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect((await agents.agentById(agentId: agent.id))?.sessionId, agent.sessionId);
+        expect(await storedImagePath(), imagePath);
+        expect(File(imagePath).readAsBytesSync(), [1, 2, 3]);
+
+        // Once the images can move, the move goes through and they outlive the old session.
+        await Process.run("chmod", ["755", oldFolder]);
+        await succeeded(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "harness": "other"},
+        );
+        await pageImages.deleteSessions(sessionIds: [agent.sessionId]);
+        expect(File(await storedImagePath()).readAsBytesSync(), [1, 2, 3]);
+      },
+    );
+
+    test("POST /agents/:id/harness moves the agent, 404 for an unknown agent, 400 for its own harness", () async {
+      final agent = await createAgent(name: "Reviewer");
+      final handler = PostAgentHarnessHandler(agents: service);
+      Future<RelayResponse> post({required String agentId, required String pluginId}) async {
+        final path = "/agents/$agentId/harness";
+        final request = makeRequest(
+          "POST",
+          path,
+          body: jsonEncode(SetAgentHarnessRequest(pluginId: pluginId, model: null).toJson()),
+        );
+        expect(handler.canHandle(request), isTrue);
+        try {
+          return await handler.handleInternal(
+            request: request,
+            targetParams: handler.extractTargetParams(target: Uri.parse(path)),
+          );
+        } on RelayResponse catch (error) {
+          return error;
+        }
+      }
+
+      expect((await post(agentId: agent.id, pluginId: "fake")).status, 400);
+      expect((await post(agentId: agent.id, pluginId: "missing")).status, 400);
+      expect((await post(agentId: "missing", pluginId: "other")).status, 404);
+      final response = await post(agentId: agent.id, pluginId: "other");
+      expect(response.status, 200);
+      final summary = SesoriAgentSummary.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+      expect(summary.pluginId, "other");
+      expect(summary.sessionId, isNot(agent.sessionId));
+      // Without a model, the harness runs its default.
+      expect(creation.created.last.model, isNull);
+    });
+
+    test("leaves the agent where it is when its turn does not stop, and refuses a second move meanwhile", () async {
+      final agent = await createAgent(name: "Reviewer");
+      continuations.failCancel = true;
+      expect(
+        await refused(
+          tool: "set_agent_model",
+          sessionId: "orchestrator-a",
+          arguments: {"agent_id": agent.id, "harness": "other"},
+        ),
+        "The agent's running turn did not stop, so it stays on its harness. Try again in a moment.",
+      );
+      final stayed = await agents.agentById(agentId: agent.id);
+      expect((stayed?.pluginId, stayed?.sessionId), (agent.pluginId, agent.sessionId));
+      expect(creation.created, hasLength(1));
+
+      continuations.failCancel = false;
+      final first = service.changeHarnessForUser(agentId: agent.id, pluginId: "other", model: null, variant: null);
+      await expectLater(
+        service.changeHarnessForUser(agentId: agent.id, pluginId: "other", model: null, variant: null),
+        throwsA(
+          isA<SesoriAgentRefusedException>().having(
+            (error) => error.reason,
+            "reason",
+            SesoriAgentRefusal.moveInProgress,
+          ),
+        ),
+      );
+      expect((await first)?.pluginId, "other");
+      expect(creation.created, hasLength(2));
+    });
+
+    test("refuses a call with neither a model nor another harness", () async {
+      final agent = await createAgent(name: "Reviewer");
+      for (final arguments in [
+        {"agent_id": agent.id},
+        {"agent_id": agent.id, "harness": "fake"},
+      ]) {
+        expect(
+          await refused(tool: "set_agent_model", sessionId: "orchestrator-a", arguments: arguments),
+          "Give a model, a harness, or both.",
+        );
+      }
+      expect(creation.created, hasLength(1));
+    });
   });
 
   test("create_agent refuses a taken name, a harness that cannot run it, and a role over 4 KB", () async {
@@ -710,7 +1038,7 @@ void main() {
 
       expect(
         await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"),
-        "- fake (harness: fake), cannot start now: $reason",
+        "- fake (harness: fake), cannot start now: $reason\n- other (harness: other)",
       );
       expect(
         await refused(
@@ -1469,10 +1797,14 @@ void main() {
           ),
         ],
         supportsSetModel: true,
+        harnesses: const [
+          SesoriEligibleHarness(pluginId: "fake", name: "fake", available: true, unavailableReason: null),
+          SesoriEligibleHarness(pluginId: "other", name: "other", available: true, unavailableReason: null),
+        ],
       ),
     );
     final other = await get("/agents?profile=$profileB");
-    expect(jsonDecode(other.body ?? ""), {"agents": <Object?>[], "supportsSetModel": true});
+    expect(SesoriAgentList.fromJson(jsonDecode(other.body ?? "") as Map<String, dynamic>).agents, isEmpty);
     expect((await get("/agents")).status, 400);
   });
 
@@ -2272,14 +2604,19 @@ void main() {
 class _SessionCreation({required final AppDatabase db}) implements SessionCreationService {
   final List<({String pluginId, String? projectId, PromptModel? model})> created = [];
 
+  /// The session each new one was asked to share its folder with.
+  final List<String?> inFoldersOf = [];
+
   @override
   Future<Session> createSesoriSession({
     required String pluginId,
     required String? projectId,
     required PromptModel? model,
+    required StoredSession? inFolderOf,
     required Future<void> Function({required String sessionId}) register,
   }) async {
     created.add((pluginId: pluginId, projectId: projectId, model: model));
+    inFoldersOf.add(inFolderOf?.id);
     final sessionId = "agent-session-${created.length}";
     final project = projectId ?? "/scratch";
     await db.transaction(() async {
@@ -2321,6 +2658,12 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A second harness an agent can move to.
+class _OtherPlugin() extends FakeBridgePlugin {
+  @override
+  String get id => "other";
 }
 
 class _Projects() implements ProjectMutationService {

@@ -452,6 +452,61 @@ void main() {
     expect((await conversationOf(agent: seo)).map((message) => message.sentAt), everyElement(isNotNull));
   });
 
+  test("a message that waited while its agent moved session is marked sent there, and not sent again", () async {
+    final turnEnds = Completer<void>();
+    notices.turnEnds = turnEnds.future;
+    final reply = call(tool: "message_sesori", sessionId: "seo", arguments: {"text": "Done."});
+    await pumpEventQueue();
+
+    await addSession(sessionId: "seo-2");
+    await agents.moveSession(
+      agent: seo,
+      sessionId: "seo-2",
+      pluginId: "fake",
+      movedImagePath: ({required path}) => path,
+    );
+    turnEnds.complete();
+    expect(await reply, isA<SesoriToolSuccess>());
+    await pumpEventQueue();
+    notices.turnEnds = null;
+    await service.resumePending(agentId: null);
+
+    expect([for (final delivery in notices.sent) delivery.notice.summary], ["Done."]);
+    expect([for (final message in await repository.messagesOf(agentSessionId: "seo-2")) message.sentAt], [isNotNull]);
+    expect(await repository.messagesOf(agentSessionId: "seo"), isEmpty);
+  });
+
+  test("a message to an agent queued before it moved session goes to its new session, not the old one", () async {
+    final turnEnds = Completer<void>();
+    notices.turnEnds = turnEnds.future;
+    final sending = messageSeo("Ship it.");
+    await pumpEventQueue();
+
+    await addSession(sessionId: "seo-2");
+    await agents.moveSession(
+      agent: seo,
+      sessionId: "seo-2",
+      pluginId: "fake",
+      movedImagePath: ({required path}) => path,
+    );
+    // Its opening notice in the new session went out first.
+    await agents.markOpeningNoticeSent(agentId: seo.id);
+    turnEnds.complete();
+    await sending;
+    await pumpEventQueue();
+    expect(notices.sent, isEmpty);
+
+    notices.turnEnds = null;
+    await service.resumePending(agentId: seo.id);
+    expect(
+      [for (final delivery in notices.sent) (delivery.sessionId, delivery.notice.summary)],
+      [
+        ("seo-2", "Ship it."),
+      ],
+    );
+    expect([for (final message in await repository.messagesOf(agentSessionId: "seo-2")) message.sentAt], [isNotNull]);
+  });
+
   test("a crash between the send and its record sends that message at most once more", () async {
     notices.mode = ScriptedNoticeMode.crashAfterSend;
     await messageSeo("First.");

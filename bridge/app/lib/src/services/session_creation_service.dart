@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/deliverable_prompt_part.dart";
 import "../repositories/models/session_operation.dart";
+import "../repositories/models/stored_session.dart";
 import "../repositories/new_session_defaults_repository.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/scratch_repository.dart";
@@ -44,11 +45,14 @@ class SessionCreationService({
   /// own defaults but for [model], and the user's new-session defaults left
   /// alone. [register] runs in the transaction that stores the session, so
   /// the session never shows without what it records about it. With no
-  /// prompt sent, the harness has no stale pick to refuse yet.
+  /// prompt sent, the harness has no stale pick to refuse yet. Given
+  /// [inFolderOf], it runs in that session's folder, its dedicated worktree
+  /// or scratch folder included, instead of a new one.
   Future<Session> createSesoriSession({
     required String pluginId,
     required String? projectId,
     required PromptModel? model,
+    required StoredSession? inFolderOf,
     required Future<void> Function({required String sessionId}) register,
   }) => _createSession(
     request: CreateSessionRequest(
@@ -64,6 +68,7 @@ class SessionCreationService({
     ),
     scheduledRun: null,
     runContext: null,
+    inFolderOf: inFolderOf,
     register: register,
   );
 
@@ -86,7 +91,13 @@ class SessionCreationService({
     required String? runContext,
   }) async {
     try {
-      return await _createSession(request: request, scheduledRun: scheduledRun, runContext: runContext, register: null);
+      return await _createSession(
+        request: request,
+        scheduledRun: scheduledRun,
+        runContext: runContext,
+        inFolderOf: null,
+        register: null,
+      );
     } on PluginStaleOptionsException catch (error, stackTrace) {
       try {
         await _sessionOptionsService.invalidateRejectedSelection(
@@ -112,6 +123,7 @@ class SessionCreationService({
     required String? runContext,
 
     /// Set only for Sesori's own sessions.
+    required StoredSession? inFolderOf,
     required Future<void> Function({required String sessionId})? register,
   }) async {
     // Validate the opaque project handle before any plugin/git side effect.
@@ -153,7 +165,24 @@ class SessionCreationService({
     final userVisibleText = DeliverablePromptPart.userVisibleText(parts: userParts);
     final WorktreeResult? worktreeResult;
     final _SessionCreationWorktreeState worktreeState;
-    if (_projectCatalogIdentityCalculator.isScratchRoot(path: request.projectId)) {
+    if (inFolderOf != null) {
+      // A session shares its worktree the way a fork does.
+      worktreeResult = null;
+      if (inFolderOf case StoredSession(
+        isDedicated: true,
+        :final worktreePath?,
+        :final baseBranch?,
+        :final baseCommit?,
+      )) {
+        worktreeState = _DedicatedSessionCreationWorktreeState(
+          path: worktreePath,
+          baseBranch: baseBranch,
+          baseCommit: baseCommit,
+        );
+      } else {
+        worktreeState = _InPlaceSessionCreationWorktreeState(directory: inFolderOf.directory);
+      }
+    } else if (_projectCatalogIdentityCalculator.isScratchRoot(path: request.projectId)) {
       // A project-less session runs in its own new folder. There is no
       // repository to branch from, so a dedicated-worktree request is ignored.
       worktreeResult = null;

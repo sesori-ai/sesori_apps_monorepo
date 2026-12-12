@@ -198,6 +198,11 @@ class FakeHost({required final MemoryStore records}) implements SesoriToolHost {
   @override
   Stream<bool> get enabledChanges => _enabledChanges.stream;
 
+  final StreamController<({String from, String to})> sessionMovesController = StreamController.broadcast(sync: true);
+
+  @override
+  Stream<({String from, String to})> get sessionMoves => sessionMovesController.stream;
+
   /// Turns the group on or off as the user does, telling listeners.
   void toggle({required bool enabled}) {
     this.enabled = enabled;

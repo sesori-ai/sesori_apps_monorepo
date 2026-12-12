@@ -82,6 +82,45 @@ class PromptUploadRepository({
     await Future.wait([for (final sessionId in sessionIds) _deleteSessionFolder(sessionId: sessionId)]);
   }
 
+  /// Moves the file folder of each file in [paths], which [save] returned,
+  /// into the folder of session [to], and returns where each moved file is
+  /// now. A path that names no saved file is skipped. Throws when a folder
+  /// cannot move, after moving back the ones that did.
+  ///
+  /// Throws [StateError] when [to] is not a single path segment.
+  Future<Map<String, String>> moveFiles({required Set<String> paths, required String to}) async {
+    final sessionFolder = _sessionFolder(sessionId: to);
+    await _filesystemApi.createOwnerOnlyDirectory(path: _uploadsRoot);
+    await _filesystemApi.createOwnerOnlyDirectory(path: sessionFolder);
+    final moved = <String, String>{};
+    try {
+      for (final path in paths) {
+        final fileFolder = p.dirname(path);
+        final saved = p.equals(p.dirname(p.dirname(fileFolder)), _uploadsRoot);
+        if (!saved || !await _filesystemApi.directoryExistsAsync(path: fileFolder)) continue;
+        final movedFolder = p.join(sessionFolder, p.basename(fileFolder));
+        await _filesystemApi.renameDirectory(from: fileFolder, to: movedFolder);
+        moved[path] = p.join(movedFolder, p.basename(path));
+      }
+    } on Object {
+      await moveBack(moved: moved);
+      rethrow;
+    }
+    return moved;
+  }
+
+  /// Moves back the files [moveFiles] moved, from their new path to their
+  /// old one. Best-effort: a file that stays only loses its old path.
+  Future<void> moveBack({required Map<String, String> moved}) async {
+    for (final MapEntry(key: original, value: current) in moved.entries) {
+      try {
+        await _filesystemApi.renameDirectory(from: p.dirname(current), to: p.dirname(original));
+      } on Object catch (error, stackTrace) {
+        Log.w("Could not move $current back to $original", error, stackTrace);
+      }
+    }
+  }
+
   /// Deletes, in every session folder, each file folder dated before the day
   /// of [cutoff], so every file it removes was saved before [cutoff].
   ///

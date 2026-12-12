@@ -1,11 +1,15 @@
 import "package:drift/drift.dart";
+import "package:sesori_shared/sesori_shared.dart" show PendingPage;
 
 import "../database.dart";
+import "../tables/agent_pages_table.dart";
 import "../tables/sesori_agents_table.dart";
+import "../tables/sesori_tool_session_records_table.dart";
+import "../tables/session_wake_ups_table.dart";
 
 part "sesori_agent_dao.g.dart";
 
-@DriftAccessor(tables: [SesoriAgentsTable])
+@DriftAccessor(tables: [SesoriAgentsTable, SessionWakeUpsTable, SesoriToolSessionRecordsTable, AgentPagesTable])
 class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<AppDatabase> with _$SesoriAgentDaoMixin {
   this : super(database);
 
@@ -51,6 +55,49 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
       SesoriAgentsTableCompanion(retiredAt: Value(retiredAt), pendingOpeningNotice: const Value(null)),
     );
   }
+
+  /// Moves the agent [id] from session [from] to session [to] on [pluginId],
+  /// with what is kept per session for it: its wake-ups, its tool groups'
+  /// records (work list, pull request watches) and its family's pages, each
+  /// page's JSON rewritten by [movePage]. One transaction, and it asks Sesori's next
+  /// notice to tell it so.
+  Future<void> moveSession({
+    required String id,
+    required String from,
+    required String to,
+    required String pluginId,
+    required SesoriOpeningNoticeKind notice,
+    required PendingPage Function({required PendingPage page}) movePage,
+  }) => transaction(() async {
+    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
+      SesoriAgentsTableCompanion(sessionId: Value(to), pluginId: Value(pluginId), pendingOpeningNotice: Value(notice)),
+    );
+    await (update(
+      sessionWakeUpsTable,
+    )..where((row) => row.sessionId.equals(from))).write(SessionWakeUpsTableCompanion(sessionId: Value(to)));
+    await (update(sesoriToolSessionRecordsTable)..where((row) => row.sessionId.equals(from))).write(
+      SesoriToolSessionRecordsTableCompanion(sessionId: Value(to)),
+    );
+    // Its sub-agents' pages too: deleting the old family would delete them.
+    for (final page in await _familyPages(rootSessionId: from)) {
+      await (update(agentPagesTable)..where((row) => row.id.equals(page.id))).write(
+        AgentPagesTableCompanion(
+          sessionId: Value(to),
+          rootSessionId: Value(to),
+          pageJson: Value(movePage(page: page.pageJson)),
+        ),
+      );
+    }
+  });
+
+  /// The pages the agent in session [rootSessionId] and its sub-agents wrote.
+  Future<List<PendingPage>> familyPages({required String rootSessionId}) async => [
+    for (final page in await _familyPages(rootSessionId: rootSessionId)) page.pageJson,
+  ];
+
+  Future<List<AgentPageDto>> _familyPages({required String rootSessionId}) => (select(
+    agentPagesTable,
+  )..where((row) => row.sessionId.equals(rootSessionId) | row.rootSessionId.equals(rootSessionId))).get();
 
   /// Moves the agent [id] to the profile [profileId].
   Future<void> updateProfile({required String id, required String profileId}) async {

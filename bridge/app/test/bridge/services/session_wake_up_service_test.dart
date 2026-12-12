@@ -149,6 +149,40 @@ void main() {
     expect(await wakeUps.exists(id: wakeUp.id), isFalse);
   });
 
+  test("a one-shot waiting while its agent moves session is sent to the new session, not the old one", () async {
+    final service = buildService();
+    final wakeUp = await schedule(service: service, when: const WakeUpInMinutes(minutes: 5));
+    now = now.add(const Duration(minutes: 5));
+    final gate = notices.gate = Completer<void>();
+    await service.runDue();
+
+    await insertTestSession(
+      db: db,
+      sessionId: "s2",
+      backendSessionId: "backend-s2",
+      pluginId: "fake",
+      projectId: "/repo",
+      isDedicated: false,
+      createdAt: 2,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+    // The agent's harness move takes its wake-ups to its new session.
+    await db.customStatement("UPDATE session_wake_ups SET session_id = 's2' WHERE id = ?", [wakeUp.id]);
+    gate.complete();
+    await pumpEventQueue();
+    expect(notices.sent, isEmpty);
+    expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
+
+    await service.runDue();
+    await pumpEventQueue();
+    expect(notices.sent.single.sessionId, "s2");
+    expect(await wakeUps.exists(id: wakeUp.id), isFalse);
+  });
+
   test("a wake-up that check-ins hold stays due, and fires once they let it through", () async {
     checkIns = FakeCheckIns(held: {"s1"});
     final held = buildService();

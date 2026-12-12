@@ -20,6 +20,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
+import "../repositories/prompt_upload_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
@@ -71,6 +72,18 @@ enum SesoriAgentRefusal() {
 
   /// The model does not offer the effort asked for.
   effortNotOffered,
+
+  /// Neither a model nor another harness was given.
+  modelRequired,
+
+  /// The agent runs on that harness already.
+  sameHarness,
+
+  /// The agent's running turn did not stop, so it stays where it is.
+  turnNotStopped,
+
+  /// Another move of the agent is under way.
+  moveInProgress,
   folderNotAbsolute,
   folderNotFound,
   folderNotDirectory,
@@ -201,6 +214,7 @@ class SesoriAgentService({
   required final DutyRepository _duties,
   required final DutyStateRepository _dutyStates,
   required final SesoriProfileRepository _profiles,
+  required final PromptUploadRepository _pageImages,
   required final InboxService _inbox,
   required final SessionContinuationService _continuations,
   required final SessionWakeUpService _wakeUps,
@@ -211,6 +225,9 @@ class SesoriAgentService({
 }) {
   static const int maxNameLength = 40;
   static const int maxLabelLength = 40;
+
+  /// The agents moving to another harness now, one move each at a time.
+  final Set<String> _moving = {};
 
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
   /// with why it cannot start a session now, or null when it can.
@@ -252,6 +269,7 @@ class SesoriAgentService({
     }
 
     final session = await _sessionCreation.createSesoriSession(
+      inFolderOf: null,
       pluginId: pluginId,
       projectId: projectId,
       model: model,
@@ -447,6 +465,19 @@ class SesoriAgentService({
                 detail: null,
               ),
             );
+          case SesoriOpeningNotice.harnessChanged:
+            return SessionNoticeSend(
+              notice: SessionNotice(
+                summary: "Sesori moved ${current.name} to a new conversation",
+                guidance:
+                    "You are ${current.name}, one of Sesori's long-lived agents, moved to a new conversation on "
+                    "another harness, so your earlier conversation is not in your context. Your instructions, skills, "
+                    "duties, work list, wake-ups and pull request watches stay yours. Call get_brief now, then go on "
+                    "with your open work; message_sesori reaches Sesori.",
+                reference: null,
+                detail: null,
+              ),
+            );
           case SesoriOpeningNotice.takenOver:
             // The harness lists Sesori's tools once per launch, so a process
             // it ran before the takeover lacks get_brief and message_sesori.
@@ -530,6 +561,7 @@ class SesoriAgentService({
         if (member.role == SesoriAgentRole.agent) member.toSummary(),
     ],
     supportsSetModel: true,
+    harnesses: _setup.eligibleHarnesses(),
   );
 
   Future<List<SesoriAgent>> _agentsOf({required String profileId}) async => [
@@ -586,16 +618,141 @@ class SesoriAgentService({
 
   /// Sets the model and effort the agent [agentId] of the calling
   /// orchestrator's profile runs its next turns on. A [variant] left out runs
-  /// the model at its default effort.
-  Future<SesoriAgent> setAgentModel({
+  /// the model at its default effort. With a [pluginId] other than its own,
+  /// it moves the agent to that harness first, as [changeHarnessForUser]
+  /// does; a [model] left out then runs the harness's default. Without one,
+  /// [model] is required.
+  /// Says whether the agent [moved] to a new session.
+  Future<({SesoriAgent agent, bool moved})> setAgentModel({
     required SesoriToolCaller caller,
     required String agentId,
-    required PromptModel model,
+    required PromptModel? model,
     required SessionVariant? variant,
+    required String? pluginId,
   }) async {
     final agent = await _agentOfCaller(caller: caller, agentId: agentId);
+    if (pluginId != null && pluginId != agent.pluginId) {
+      return (
+        agent: await _changeHarness(agent: agent, pluginId: pluginId, model: model, variant: variant),
+        moved: true,
+      );
+    }
+    if (model == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelRequired);
     await _selectModel(agent: agent, model: model, variant: variant);
-    return agent;
+    return (agent: agent, moved: false);
+  }
+
+  /// Moves the agent [agentId] to a new session on the harness [pluginId],
+  /// for the user, from the app: see [_changeHarness]. Null when no agent on
+  /// a roster has that id.
+  Future<SesoriAgent?> changeHarnessForUser({
+    required String agentId,
+    required String pluginId,
+    required PromptModel? model,
+    required SessionVariant? variant,
+  }) async {
+    final agent = await _rosterAgent(agentId: agentId);
+    if (agent == null) return null;
+    if (pluginId == agent.pluginId) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.sameHarness);
+    return await _changeHarness(agent: agent, pluginId: pluginId, model: model, variant: variant);
+  }
+
+  /// Moves [agent] to a new conversation on the harness [pluginId], in the
+  /// same project, on [model] and [variant] checked against that harness, or
+  /// its default model when [model] is null. Its running turn stops first.
+  /// Its name, instructions, skills, duties and worktrees stay its own, and
+  /// its work list, wake-ups, pull request watches and pages move along. Its
+  /// old session stays as a plain session, the history of what it did there.
+  /// A notice then tells it to read its brief and go on with its work.
+  Future<SesoriAgent> _changeHarness({
+    required SesoriAgent agent,
+    required String pluginId,
+    required PromptModel? model,
+    required SessionVariant? variant,
+  }) async {
+    if (!_moving.add(agent.id)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
+    try {
+      // Read again under the lock: a move that just ended changed its session.
+      final current = await _agents.agentById(agentId: agent.id) ?? agent;
+      if (current.pluginId == pluginId) {
+        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.sameHarness);
+      }
+      return await _moveAgent(agent: current, pluginId: pluginId, model: model, variant: variant);
+    } finally {
+      _moving.remove(agent.id);
+    }
+  }
+
+  Future<SesoriAgent> _moveAgent({
+    required SesoriAgent agent,
+    required String pluginId,
+    required PromptModel? model,
+    required SessionVariant? variant,
+  }) async {
+    await _requireHarness(pluginId: pluginId);
+    final projectId = (await _sessions.getCatalogSession(sessionId: agent.sessionId))?.projectID;
+    final selection = model == null
+        ? null
+        : await _offeredModel(pluginId: pluginId, projectId: projectId, model: model, variant: variant);
+    // Two conversations must never work on the same project as one agent.
+    if (!await _stopTurn(agent: agent)) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
+    }
+    final session = await _sessionCreation.createSesoriSession(
+      pluginId: pluginId,
+      projectId: projectId,
+      model: model,
+      // Its unfinished work stays where it is: its worktree or scratch folder.
+      inFolderOf: await _sessions.requireStoredSession(
+        sessionId: agent.sessionId,
+        operation: SessionOperation.createSession,
+      ),
+      register: ({required sessionId}) async {
+        await _sessions.setApprovalOverride(sessionId: sessionId, approvalOverride: SessionApprovalMode.yolo);
+        // The images move first, so the pages never name images that are not
+        // there. One that cannot move refuses the move, which would leave it
+        // in the old conversation, to go when that is deleted.
+        final images = await _pageImages.moveFiles(
+          paths: await _agents.familyPageImagePaths(agent: agent),
+          to: sessionId,
+        );
+        try {
+          await _agents.moveSession(
+            agent: agent,
+            sessionId: sessionId,
+            pluginId: pluginId,
+            movedImagePath: ({required path}) => images[path] ?? path,
+          );
+        } on Object {
+          await _pageImages.moveBack(moved: images);
+          rethrow;
+        }
+      },
+    );
+    if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
+    await _letGoOfOldSession(agent: agent);
+    final moved =
+        await _agents.agentById(agentId: agent.id) ??
+        (throw StateError("Agent ${agent.id} left the roster while it moved to $pluginId"));
+    Log.i(
+      "Moved agent ${agent.id} from ${agent.pluginId} session ${agent.sessionId} to $pluginId session ${session.id}",
+    );
+    // A paused agent's notice waits for its resume, which sends it.
+    if (moved.pause == null) unawaited(_deliverOpeningNotice(agent: moved));
+    return moved;
+  }
+
+  /// Lets go of the harness process of [agent]'s session it just left, which
+  /// runs as a plain session from now on: no YOLO, no auto-continuation. A
+  /// failure is only logged: the agent moved either way.
+  Future<void> _letGoOfOldSession({required SesoriAgent agent}) async {
+    try {
+      await _sessions.setApprovalOverride(sessionId: agent.sessionId, approvalOverride: null);
+      await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
+      await _continuations.setEnabled(sessionId: agent.sessionId, enabled: false);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not let go of the old session of agent ${agent.id}", error, stackTrace);
+    }
   }
 
   /// Sets the model and effort of the agent [agentId] for the user, from the
@@ -619,10 +776,29 @@ class SesoriAgentService({
     required SessionVariant? variant,
   }) async {
     final session = await _sessions.getCatalogSession(sessionId: agent.sessionId);
+    return await _prompts.selectModel(
+      sessionId: agent.sessionId,
+      model: await _offeredModel(
+        pluginId: agent.pluginId,
+        projectId: session?.projectID,
+        model: model,
+        variant: variant,
+      ),
+    );
+  }
+
+  /// [model] at [variant], or at its default effort, once [pluginId]'s list
+  /// for [projectId] offers both.
+  Future<AgentModel> _offeredModel({
+    required String pluginId,
+    required String? projectId,
+    required PromptModel model,
+    required SessionVariant? variant,
+  }) async {
     final String? defaultVariant;
     switch (await _options.checkModelOffer(
-      pluginId: agent.pluginId,
-      projectId: session?.projectID ?? _projectIdentity.scratchRoot,
+      pluginId: pluginId,
+      projectId: projectId ?? _projectIdentity.scratchRoot,
       model: model,
       variant: variant,
       context: "set_agent_model",
@@ -636,14 +812,7 @@ class SesoriAgentService({
     }
     // The default is stored by name: a harness such as Pi keeps the effort it
     // last ran at when a turn names none.
-    return await _prompts.selectModel(
-      sessionId: agent.sessionId,
-      model: AgentModel(
-        providerID: model.providerID,
-        modelID: model.modelID,
-        variant: variant?.id ?? defaultVariant,
-      ),
-    );
+    return AgentModel(providerID: model.providerID, modelID: model.modelID, variant: variant?.id ?? defaultVariant);
   }
 
   /// The reason a pause from the app carries, since the user gives none.

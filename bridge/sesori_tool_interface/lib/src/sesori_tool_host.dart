@@ -16,6 +16,11 @@ abstract interface class SesoriToolHost() {
   /// Whether the user has the group on, each time that changes.
   Stream<bool> get enabledChanges;
 
+  /// Each agent that moved to a new session, such as onto another harness:
+  /// the group's records of session `from` are already `to`'s, so it moves
+  /// what it keeps in memory for `from` along.
+  Stream<({String from, String to})> get sessionMoves;
+
   /// Sends Sesori's message into [sessionId] once [timing] allows: [summary]
   /// is the line the user sees, and [guidance] what the agent reads beside
   /// it. Completes once it is sent, skipped or dropped; never throws. A

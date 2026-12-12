@@ -422,11 +422,15 @@ _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
 
 _SetAgentModelArguments _$SetAgentModelArgumentsFromJson(Map json) =>
     $checkedCreate('_SetAgentModelArguments', json, ($checkedConvert) {
-      $checkKeys(json, allowedKeys: const ['agent_id', 'model', 'effort']);
+      $checkKeys(
+        json,
+        allowedKeys: const ['agent_id', 'model', 'effort', 'harness'],
+      );
       final val = _SetAgentModelArguments(
         agentId: $checkedConvert('agent_id', (v) => v as String),
-        model: $checkedConvert('model', (v) => v as String),
+        model: $checkedConvert('model', (v) => v as String?),
         effort: $checkedConvert('effort', (v) => v as String?),
+        harness: $checkedConvert('harness', (v) => v as String?),
       );
       return val;
     }, fieldKeyMap: const {'agentId': 'agent_id'});

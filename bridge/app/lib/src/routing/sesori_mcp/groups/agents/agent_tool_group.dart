@@ -125,18 +125,25 @@ class AgentToolGroup({
         return [for (final agent in agents) _agentLine(agent: agent)].join("\n");
       case AgentTool.setAgentModel:
         final args = _arguments.parse(json: arguments, fromJson: SetAgentModelArguments.fromJson);
-        final model = requiredPromptModelArgument(
-          text: requiredToolText(value: args.model, field: "model"),
-        );
+        final model = promptModelArgument(text: optionalToolText(value: args.model));
         final effort = optionalToolText(value: args.effort);
-        final agent = await _agents.setAgentModel(
+        final harness = optionalToolText(value: args.harness);
+        final (:agent, :moved) = await _agents.setAgentModel(
           caller: caller,
           agentId: args.agentId,
           model: model,
           variant: effort == null ? null : SessionVariant(id: effort),
+          pluginId: harness,
         );
-        return "${agent.name} runs on ${model.providerID}/${model.modelID} at "
-            "${effort == null ? "the model's default effort" : "$effort effort"} from its next turn.";
+        final runsOn = model == null
+            ? "the harness's default model"
+            : "${model.providerID}/${model.modelID} at "
+                  "${effort == null ? "the model's default effort" : "$effort effort"}";
+        if (moved) {
+          return "${agent.name} moved to $harness in a new conversation and runs on $runsOn. It was told to read its "
+              "brief and go on with its open work.";
+        }
+        return "${agent.name} runs on $runsOn from its next turn.";
       case AgentTool.pauseAgent:
         final args = _arguments.parse(json: arguments, fromJson: PauseAgentArguments.fromJson);
         final (:agent, :pause, :stopped) = await _agents.pauseAgent(
@@ -424,6 +431,11 @@ class AgentToolGroup({
         "The user paused that agent, so only they can resume it, from the app. Ask them in your chat if it should go "
             "on.",
       SesoriAgentRefusal.sameAgent => "An agent cannot be merged into itself.",
+      SesoriAgentRefusal.modelRequired => "Give a model, a harness, or both.",
+      SesoriAgentRefusal.sameHarness => "The agent runs on that harness already.",
+      SesoriAgentRefusal.turnNotStopped =>
+        "The agent's running turn did not stop, so it stays on its harness. Try again in a moment.",
+      SesoriAgentRefusal.moveInProgress => "The agent is moving to another harness already.",
       SesoriAgentRefusal.targetPaused =>
         "The agent to merge into is paused; it must be resumed first (resume_agent, or the user if they paused it).",
     };
