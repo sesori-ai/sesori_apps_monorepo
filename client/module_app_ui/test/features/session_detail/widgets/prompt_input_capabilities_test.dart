@@ -1103,6 +1103,49 @@ void main() {
     expect(drops.isPaused, isFalse);
   });
 
+  testWidgets("a Files choice from a menu opened before recording started attaches nothing", (tester) async {
+    final voiceStates = StreamController<VoiceInputState>();
+    addTearDown(voiceStates.close);
+    final voiceCubit = _MockVoiceInputCubit();
+    whenListen(voiceCubit, voiceStates.stream, initialState: const VoiceInputState.idle());
+    when(() => voiceCubit.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
+    addTearDown(voiceCubit.close);
+    final picker = _CountingComposerFilePicker();
+    final reportedAttachments = <List<ComposerAttachment>>[];
+    await _pumpAttachComposer(
+      tester: tester,
+      attachKind: ComposerAttachKind.photosAndFiles,
+      dispatcher: composerAttachmentDispatcherForTest(
+        filePicker: picker,
+        downscaleBuilder: const ComposerImageDownscaleBuilder(),
+        bridgeIsLocal: false,
+      ),
+      clipboard: _NoOpImageClipboard(),
+      fileClipboard: null,
+      droppedPaths: null,
+      voiceCubit: voiceCubit,
+      attachmentsSupported: true,
+      fileUploadsSupported: true,
+      onAttachmentsChanged: reportedAttachments.add,
+      onSend: null,
+    );
+    await tester.tap(_tooltip("More actions"));
+    await tester.pumpAndSettle();
+    await tester.tap(_tooltip("Attach photos or files"));
+    await tester.pumpAndSettle();
+    expect(find.text("Files"), findsOneWidget);
+
+    voiceStates.add(const VoiceInputState.recording());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text("Files"), warnIfMissed: false);
+    await tester.pump();
+
+    expect(picker.picks, 0);
+    expect(reportedAttachments.expand((attachments) => attachments), isEmpty);
+    expect(find.text("Finish recording before adding files"), findsOneWidget);
+  });
+
   testWidgets("two pasted images stage in paste order when the first downscales slower", (tester) async {
     final first = Uint8List.fromList(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 1]);
     final second = Uint8List.fromList(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 2]);

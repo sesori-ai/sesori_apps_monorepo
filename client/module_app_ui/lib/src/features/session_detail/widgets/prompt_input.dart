@@ -3064,6 +3064,11 @@ class _PromptInputState() extends State<PromptInput> {
   Future<void> _handleAttach({required ComposerPickSource source}) async {
     // The Photos / Files menu can outlive the composer; then nothing takes the pick.
     if (!mounted || _refuseWhileLocked()) return;
+    // A choice from a menu opened before recording started waits it out, like a drop.
+    if (_voicePresentation != _VoicePresentation.idle) {
+      _showComposerNotice(context.loc.sessionDetailFinishRecordingBeforeAddingFiles);
+      return;
+    }
     await _attach(
       outcome: (stagedAttachmentBytes) => _attachmentDispatcher.pick(
         source: source,

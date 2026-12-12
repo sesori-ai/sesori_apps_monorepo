@@ -163,8 +163,9 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
                 subtitle: null,
                 isSelected: false,
                 shortcutLabel: null,
-                // A menu left open when recording starts stops picking.
-                isEnabled: actionsEnabled,
+                // A menu left open when recording starts stops picking; one
+                // that outlived the pill keeps what it last knew.
+                isEnabled: mounted ? widget.actionsEnabled : actionsEnabled,
                 onTap: () => attach(source),
               ),
           ],
