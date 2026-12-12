@@ -51,9 +51,10 @@ class AgentWorktreeCleanupService({
     }
   }
 
-  /// Stops after the worktree in hand and waits for it.
-  Future<void> dispose() async {
+  /// Stops the pass after the worktree in hand, without waiting for it: a
+  /// `gh` call can take a minute. A removal cut short only leaves a row whose
+  /// folder is gone, which the next pass forgets.
+  void dispose() {
     _disposed = true;
-    await _pass;
   }
 }

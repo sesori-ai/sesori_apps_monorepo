@@ -87,7 +87,7 @@ class _FakeWorktreeCleanup({required final List<String> passes}) implements Agen
   Future<void> runDue() async => passes.add("worktrees");
 
   @override
-  Future<void> dispose() async {}
+  void dispose() {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

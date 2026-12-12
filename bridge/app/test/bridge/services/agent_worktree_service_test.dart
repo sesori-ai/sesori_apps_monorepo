@@ -523,7 +523,7 @@ void main() {
       await cleanup.runDue();
       expect(Directory(second.path).existsSync(), isFalse);
       expect(await tracked(), isEmpty);
-      await cleanup.dispose();
+      cleanup.dispose();
     });
   });
 }

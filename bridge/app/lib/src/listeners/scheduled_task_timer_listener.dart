@@ -59,6 +59,6 @@ class ScheduledTaskTimerListener({
     _disposed = true;
     _timer?.cancel();
     await _tick;
-    await _worktrees.dispose();
+    _worktrees.dispose();
   }
 }
