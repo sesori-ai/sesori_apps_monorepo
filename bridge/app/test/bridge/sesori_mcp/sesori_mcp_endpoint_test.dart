@@ -493,6 +493,8 @@ void main() {
           "move_agent",
           "list_outside_sessions",
           "create_agent_from_session",
+          "create_worktree",
+          "list_worktrees",
           "pause_self",
           "message_agent",
           "message_sesori",
