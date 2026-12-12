@@ -79,55 +79,58 @@ class const TranscriptGroupWidget({
       // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: presenter
       child: switch (PregoInteractionScope.of(context)) {
         PregoInteractionMode.pointer => _OpenState(
-          builder: (context, isOpen, setOpen) => PregoPopover(
+          builder: (context, opened, setOpened) => PregoPopover(
             popoverWidth: panelWidth,
             popoverMaxHeight: panelMaxHeight,
             contentScrolls: false,
-            onClosed: () => setOpen(false),
+            onClosed: () => setOpened(null),
             popoverBorderRadius: PregoRadius.xl,
             hasPageHalo: true,
             // Hangs from the summary's start, so it stays over the transcript.
             placement: AnchoredPanelPlacement.atCorner,
             triggerBuilder: (_, open) => button(
-              open: isOpen,
+              open: opened() != null,
               onPressed: () {
-                setOpen(true);
+                setOpened(_PanelSource.of(context));
                 open();
               },
             ),
-            contentBuilder: (_, close) =>
-                _panel(from: context, close: close, padding: EdgeInsets.all(prego.spacing.lg)),
+            contentBuilder: (_, close) => switch (opened()) {
+              final source? => _panel(source: source, close: close, padding: EdgeInsets.all(prego.spacing.lg)),
+              null => const SizedBox.shrink(),
+            },
           ),
         ),
         PregoInteractionMode.touch => button(
           open: false,
-          onPressed: () => showPregoModal<void>(
-            context: context,
-            title: context.loc.transcriptSummarySteps(finishedCount),
-            builder: (sheetContext) => _panel(
-              from: context,
-              close: () => sheetContext.pop(),
-              padding: EdgeInsets.zero,
-            ),
-          ),
+          onPressed: () {
+            final source = _PanelSource.of(context);
+            showPregoModal<void>(
+              context: context,
+              title: context.loc.transcriptSummarySteps(finishedCount),
+              builder: (sheetContext) =>
+                  _panel(source: source, close: () => sheetContext.pop(), padding: EdgeInsets.zero),
+            );
+          },
         ),
       },
     );
   }
 
   /// The finished steps, as they were when the group opened. The panel is a
-  /// route of its own, so it takes the session page's scope and cubit along,
-  /// and its own selection area. Opening a sub-agent leaves the session, so
-  /// the panel [close]s first rather than waiting under the next page.
-  Widget _panel({required BuildContext from, required VoidCallback close, required EdgeInsetsGeometry padding}) {
-    final scope = SessionDetailPresentationScope.read(from);
+  /// route of its own, so it takes the session page's scope and cubit along
+  /// from [source], and its own selection area. Opening a sub-agent leaves the
+  /// session, so the panel [close]s first rather than waiting under the next
+  /// page.
+  Widget _panel({required _PanelSource source, required VoidCallback close, required EdgeInsetsGeometry padding}) {
+    final _PanelSource(:scope, :cubit) = source;
     return scope.around(
       openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {
         close();
         scope.openSession(projectId: projectId, sessionId: sessionId, sessionTitle: sessionTitle, readOnly: readOnly);
       },
       child: BlocProvider.value(
-        value: from.read<SessionDetailCubit>(),
+        value: cubit,
         child: PregoReadableSelectionArea(
           child: Padding(
             padding: padding,
@@ -166,20 +169,42 @@ enum _SummarySegment() {
   steps,
 }
 
-/// Whether a popover is open, for a trigger that shows it.
+/// What a panel takes from the session page. Read when the group opens,
+/// while its row is live: the panel is a route that can outlive the row, as
+/// when the row scrolls away under an open sheet.
+class const _PanelSource._({
+  required final SessionDetailPresentationScope scope,
+  required final SessionDetailCubit cubit,
+}) {
+  factory of(BuildContext context) => _PanelSource._(
+    scope: SessionDetailPresentationScope.read(context),
+    cubit: context.read<SessionDetailCubit>(),
+  );
+}
+
+/// The open popover's source, null while closed, for a trigger that shows it.
+///
+/// [builder] gets a getter rather than the value: the popover's route keeps
+/// the content builder from before the tap, so it reads the source when it
+/// builds.
 class const _OpenState({
-  required final Widget Function(BuildContext context, bool isOpen, ValueChanged<bool> setOpen) builder,
+  required final Widget Function(
+    BuildContext context,
+    _PanelSource? Function() opened,
+    ValueChanged<_PanelSource?> setOpened,
+  )
+  builder,
 }) extends StatefulWidget {
   @override
   State<_OpenState> createState() => _OpenStateState();
 }
 
 class _OpenStateState() extends State<_OpenState> {
-  bool _isOpen = false;
+  _PanelSource? _opened;
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _isOpen, (value) {
-    if (mounted) setState(() => _isOpen = value);
+  Widget build(BuildContext context) => widget.builder(context, () => _opened, (value) {
+    if (mounted) setState(() => _opened = value);
   });
 }
 
