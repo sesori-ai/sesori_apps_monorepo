@@ -6,12 +6,15 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_detail/file_preview/file_preview_screen.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
+
+class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
 PageQuestion _question({required String id, required PageQuestionKind kind}) =>
     PageQuestion(id: id, title: id, body: null, images: const [], kind: kind, isRequired: true);
@@ -102,6 +105,7 @@ const _dns = SesoriInboxTodo(
 );
 
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
+FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
 Future<void> _noMcp({required BuildContext context, required McpInventoryRequest request}) async {}
 
 void main() {
@@ -128,6 +132,7 @@ void main() {
     ExternalLinkOpener openExternalLink = _noLinks,
     bool knownClosed = false,
     McpInventoryOpener openMcpInventory = _noMcp,
+    FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -149,6 +154,7 @@ void main() {
             child: SesoriTodoDetail(
               todo: todo,
               openExternalLink: openExternalLink,
+              createFilePreviewCubit: createFilePreviewCubit,
               knownClosed: knownClosed,
               openMcpInventory: openMcpInventory,
             ),
@@ -218,6 +224,7 @@ void main() {
       child: SesoriQuestionsView(
         onOpenPage: ({required page}) => opened.add(page.page.id),
         openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
         showsHeading: true,
       ),
     );
@@ -278,12 +285,61 @@ void main() {
           opened.add(url);
           return true;
         },
+        createFilePreviewCubit: _noPreview,
         showsHeading: true,
       ),
     );
 
     await tester.tap(find.textContaining("the draft", findRichText: true));
     expect(opened, [Uri.parse("https://example.com/draft")]);
+  });
+
+  testWidgets("a link to a file in a Question's card opens it through the inbox, with no alert", (tester) async {
+    const video = "/Users/me/prototypes/calm.mp4";
+    final linked = _page(
+      id: "linked",
+      questions: [
+        PageQuestion(
+          id: "ok",
+          title: "Ship it?",
+          body: "Watch [calm.mp4]($video).",
+          images: const [],
+          kind: PageQuestionKind.single(options: [_option(id: "Yes")]),
+          isRequired: true,
+        ),
+      ],
+    );
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+        waitingPages: [linked],
+        answeredPages: const [],
+        openTodos: const [],
+        settledTodos: const [],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    when(() => cubit.openFileReference(raw: video)).thenAnswer((_) async => const FileReferenceOpenedLocally());
+    await pump(
+      tester,
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) {},
+        openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
+        showsHeading: true,
+      ),
+    );
+
+    await tester.tap(find.textContaining("calm.mp4", findRichText: true));
+    await tester.pumpAndSettle();
+
+    verify(() => cubit.openFileReference(raw: video)).called(1);
+    expect(find.text("This link can't be opened"), findsNothing);
   });
 
   testWidgets("the first-run consent page answers in one tap, with its context on the card", (tester) async {
@@ -328,6 +384,7 @@ void main() {
       child: SesoriQuestionsView(
         onOpenPage: ({required page}) => opened.add(page.page.id),
         openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
         showsHeading: true,
       ),
     );
@@ -419,7 +476,12 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) {},
+        openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
+        showsHeading: true,
+      ),
     );
 
     expect(find.byKey(const Key("sesori-quick-tone-warm")), findsNothing);
@@ -450,7 +512,12 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) {},
+        openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
+        showsHeading: true,
+      ),
     );
 
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
@@ -474,7 +541,12 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) {},
+        openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
+        showsHeading: true,
+      ),
     );
 
     expect(
@@ -523,7 +595,12 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) {},
+        openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
+        showsHeading: true,
+      ),
     );
 
     expect(find.textContaining("Updated"), findsOneWidget);
@@ -554,7 +631,12 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) {},
+        openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
+        showsHeading: true,
+      ),
     );
 
     expect(find.text("Answered · 12"), findsOneWidget);
@@ -579,8 +661,12 @@ void main() {
       quickAnswers: const {},
       todoOutcomes: const {},
     );
-    Widget view() =>
-        SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true);
+    Widget view() => SesoriQuestionsView(
+      onOpenPage: ({required page}) {},
+      openExternalLink: _noLinks,
+      createFilePreviewCubit: _noPreview,
+      showsHeading: true,
+    );
     when(() => cubit.showOlder(section: InboxSettledSection.answeredPages)).thenAnswer((_) async {});
     when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.available(cursor: "older")));
     await pump(tester, child: view());
@@ -602,7 +688,12 @@ void main() {
   testWidgets("a host whose tab strip names the tab leaves the heading out", (tester) async {
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: false),
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) {},
+        openExternalLink: _noLinks,
+        createFilePreviewCubit: _noPreview,
+        showsHeading: false,
+      ),
     );
 
     expect(find.text("2 open"), findsNothing);
@@ -1005,7 +1096,8 @@ void main() {
   });
 
   testWidgets("a link the app won't open answers the tap", (tester) async {
-    when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "See [the file](file:///etc/hosts).")]));
+    when(() => cubit.state)
+        .thenReturn(loaded(open: [_dns.copyWith(details: "See [the file](ftp://example.com/hosts).")]));
     final links = <Uri>[];
     await pumpDetail(
       tester,
@@ -1021,6 +1113,35 @@ void main() {
     expect(find.text("This link can't be opened"), findsOneWidget);
     expect(links, isEmpty);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+  });
+
+  testWidgets("a link to a file on the bridge's computer in a To-do previews it from the bridge", (tester) async {
+    const video = "/Users/me/prototypes/calm.mp4";
+    const reference = FileReference(absolutePath: video, line: null);
+    when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "Watch [calm.mp4]($video).")]));
+    when(
+      () => cubit.openFileReference(raw: video),
+    ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
+    final previews = _MockFilePreviewRepository();
+    when(
+      () => previews.load(path: video),
+    ).thenAnswer((_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.tooLarge));
+    final previewed = <FileReference>[];
+    await pumpDetail(
+      tester,
+      todo: _dns,
+      createFilePreviewCubit: ({required reference}) {
+        previewed.add(reference);
+        return FilePreviewCubit(repository: previews, reference: reference);
+      },
+    );
+
+    await tester.tap(find.textContaining("calm.mp4", findRichText: true));
+    await tester.pumpAndSettle();
+
+    expect(previewed, [reference]);
+    verify(() => previews.load(path: video)).called(1);
+    expect(find.byType(FilePreviewScreen), findsOneWidget);
   });
 
   final note = find.byKey(const Key("sesori-todo-note"));

@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -14,6 +15,8 @@ import "../../platform/external_link_opener.dart";
 import "../../widgets/markdown_styles.dart";
 import "../mcp/mcp_inventory_view.dart";
 import "../session_detail/question_page/question_page_question.dart";
+import "../session_detail/question_page/question_page_screen.dart";
+import "../session_detail/session_detail_presentation_scope.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_status_view.dart";
 
@@ -27,6 +30,7 @@ class const SesoriQuestionsView({
   super.key,
   required final void Function({required SesoriInboxPage page}) onOpenPage,
   required final ExternalLinkOpener openExternalLink,
+  required final FilePreviewCubitFactory createFilePreviewCubit,
 
   /// Whether the tab names itself over its list; a host whose tab strip
   /// already names it and counts what waits leaves it out.
@@ -36,7 +40,11 @@ class const SesoriQuestionsView({
   Widget build(BuildContext context) {
     final state = context.watch<InboxCubit>().state;
     return QuestionPageLinks(
-      onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
+      onTapLink: _inboxLinkTapHandler(
+        context: context,
+        openExternalLink: openExternalLink,
+        createFilePreviewCubit: createFilePreviewCubit,
+      ),
       child: _InboxTab(
         title: showsHeading ? context.loc.sesoriTabQuestions : null,
         openCount: switch (state) {
@@ -50,6 +58,19 @@ class const SesoriQuestionsView({
     );
   }
 }
+
+/// Links in the lists' Markdown open as on a page, a file through the
+/// [InboxCubit].
+MarkdownTapLinkCallback _inboxLinkTapHandler({
+  required BuildContext context,
+  required ExternalLinkOpener openExternalLink,
+  required FilePreviewCubitFactory createFilePreviewCubit,
+}) => buildPageLinkTapHandler(
+  context: context,
+  openExternalLink: openExternalLink,
+  openFile: ({required raw}) => context.read<InboxCubit>().openFileReference(raw: raw),
+  createFilePreviewCubit: createFilePreviewCubit,
+);
 
 /// The To-dos tab: work only the user can do, most urgent first, then what
 /// was closed lately. Each row opens the To-do through [onOpenTodo].
@@ -736,6 +757,7 @@ Future<void> showSesoriTodo({
   required BuildContext context,
   required SesoriInboxTodo todo,
   required ExternalLinkOpener openExternalLink,
+  required FilePreviewCubitFactory createFilePreviewCubit,
 
   /// As [SesoriTodoDetail.knownClosed].
   required bool knownClosed,
@@ -752,6 +774,7 @@ Future<void> showSesoriTodo({
         child: SesoriTodoDetail(
           todo: todo,
           openExternalLink: openExternalLink,
+          createFilePreviewCubit: createFilePreviewCubit,
           knownClosed: knownClosed,
           openMcpInventory: openMcpInventory,
         ),
@@ -785,6 +808,7 @@ Future<void> showSesoriQuestions({
   required BuildContext context,
   required void Function({required SesoriInboxPage page}) onOpenPage,
   required ExternalLinkOpener openExternalLink,
+  required FilePreviewCubitFactory createFilePreviewCubit,
 }) {
   final cubit = context.read<InboxCubit>();
   return showPregoModal<void>(
@@ -793,7 +817,12 @@ Future<void> showSesoriQuestions({
     bodySize: PregoBottomSheetBodySize.seventyPercent,
     builder: (_) => BlocProvider.value(
       value: cubit,
-      child: SesoriQuestionsView(onOpenPage: onOpenPage, openExternalLink: openExternalLink, showsHeading: false),
+      child: SesoriQuestionsView(
+        onOpenPage: onOpenPage,
+        openExternalLink: openExternalLink,
+        createFilePreviewCubit: createFilePreviewCubit,
+        showsHeading: false,
+      ),
     ),
   );
 }
@@ -804,6 +833,7 @@ class const SesoriTodoPage({
   super.key,
   required final SesoriInboxTodo todo,
   required final ExternalLinkOpener openExternalLink,
+  required final FilePreviewCubitFactory createFilePreviewCubit,
 
   /// As [SesoriTodoDetail.knownClosed].
   required final bool knownClosed,
@@ -822,6 +852,7 @@ class const SesoriTodoPage({
             child: SesoriTodoDetail(
               todo: todo,
               openExternalLink: openExternalLink,
+              createFilePreviewCubit: createFilePreviewCubit,
               knownClosed: knownClosed,
               openMcpInventory: openMcpInventory,
             ),
@@ -842,6 +873,7 @@ class const SesoriTodoDetail({
   super.key,
   required final SesoriInboxTodo todo,
   required final ExternalLinkOpener openExternalLink,
+  required final FilePreviewCubitFactory createFilePreviewCubit,
 
   /// Whether the To-do is known to be closed, as when it opens from a card in
   /// Sesori's chat about its outcome: while the lists still hold it open, it
@@ -898,7 +930,11 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     };
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return QuestionPageLinks(
-      onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: widget.openExternalLink),
+      onTapLink: _inboxLinkTapHandler(
+        context: context,
+        openExternalLink: widget.openExternalLink,
+        createFilePreviewCubit: widget.createFilePreviewCubit,
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
         child: Column(

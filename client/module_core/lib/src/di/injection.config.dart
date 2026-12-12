@@ -89,6 +89,8 @@ import 'package:sesori_dart_core/src/foundation/io/plugin_authentication_loopbac
     as _i456;
 import 'package:sesori_dart_core/src/foundation/io/temporary_directory_client.dart'
     as _i682;
+import 'package:sesori_dart_core/src/foundation/io/video_preview_file_storage.dart'
+    as _i318;
 import 'package:sesori_dart_core/src/foundation/models/product_analytics/analytics_runtime_capability.dart'
     as _i684;
 import 'package:sesori_dart_core/src/foundation/platform/active_bridge_locality.dart'
@@ -584,6 +586,11 @@ extension GetItInjectableX on _i174.GetIt {
         deviceIdStorage: gh<_i407.NotificationPreferencesDeviceIdStorage>(),
       ),
     );
+    gh.lazySingleton<_i318.VideoPreviewFileStorage>(
+      () => _i318.VideoPreviewFileStorage(
+        temporaryDirectoryClient: gh<_i682.TemporaryDirectoryClient>(),
+      ),
+    );
     gh.lazySingleton<_i107.VoiceRepository>(
       () => _i107.VoiceRepository(
         api: gh<_i176.VoiceApi>(),
@@ -759,6 +766,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i334.SideChatRepository>(
       () => _i334.SideChatRepository(api: gh<_i617.SideChatApi>()),
     );
+    gh.lazySingleton<_i703.FilePreviewRepository>(
+      () => _i703.FilePreviewRepository(
+        api: gh<_i1068.FilesystemApi>(),
+        videoFiles: gh<_i318.VideoPreviewFileStorage>(),
+      ),
+    );
     gh.lazySingleton<_i888.AnalyticsRouteListener>(
       () => _i888.AnalyticsRouteListener(
         routeSource: gh<_i366.RouteSource>(),
@@ -768,9 +781,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i10.CalendarRepository>(
       () => _i10.CalendarRepository(api: gh<_i256.CalendarApi>()),
-    );
-    gh.lazySingleton<_i703.FilePreviewRepository>(
-      () => _i703.FilePreviewRepository(api: gh<_i1068.FilesystemApi>()),
     );
     gh.lazySingleton<_i285.InstallationAnalyticsService>(
       () => _i285.InstallationAnalyticsService(

@@ -309,7 +309,7 @@ void main() {
     });
 
     FilePreviewResponse preview(String name) =>
-        repository.readPreviewFile(absolutePath: "${tempDir.path}/$name", acceptsPdf: false);
+        repository.readPreviewFile(absolutePath: "${tempDir.path}/$name", acceptsPdf: false, acceptsVideo: false);
 
     test("returns UTF-8 text", () {
       File("${tempDir.path}/notes.md").writeAsStringSync("# Héllo\n");
@@ -343,7 +343,7 @@ void main() {
       );
 
       expect(
-        oversizedRepository.readPreviewFile(absolutePath: "/big.jpg", acceptsPdf: false),
+        oversizedRepository.readPreviewFile(absolutePath: "/big.jpg", acceptsPdf: false, acceptsVideo: false),
         const FilePreviewResponse.tooLarge(),
       );
     });
@@ -353,7 +353,7 @@ void main() {
       File("${tempDir.path}/report.PDF").writeAsBytesSync(bytes);
 
       expect(
-        repository.readPreviewFile(absolutePath: "${tempDir.path}/report.PDF", acceptsPdf: true),
+        repository.readPreviewFile(absolutePath: "${tempDir.path}/report.PDF", acceptsPdf: true, acceptsVideo: false),
         FilePreviewResponse.pdf(base64: base64Encode(bytes)),
       );
       expect(preview("report.PDF"), const FilePreviewResponse.unsupported());
@@ -367,7 +367,33 @@ void main() {
       );
 
       expect(
-        oversizedRepository.readPreviewFile(absolutePath: "/big.pdf", acceptsPdf: true),
+        oversizedRepository.readPreviewFile(absolutePath: "/big.pdf", acceptsPdf: true, acceptsVideo: false),
+        const FilePreviewResponse.tooLarge(),
+      );
+    });
+
+    test("returns a known video as base64 only when the client accepts videos", () {
+      final bytes = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70];
+      File("${tempDir.path}/clip.MP4").writeAsBytesSync(bytes);
+      File("${tempDir.path}/clip.mov").writeAsBytesSync(bytes);
+
+      FilePreviewResponse video(String name) =>
+          repository.readPreviewFile(absolutePath: "${tempDir.path}/$name", acceptsPdf: false, acceptsVideo: true);
+
+      expect(video("clip.MP4"), FilePreviewResponse.video(base64: base64Encode(bytes)));
+      expect(video("clip.mov"), FilePreviewResponse.video(base64: base64Encode(bytes)));
+      expect(preview("clip.MP4"), const FilePreviewResponse.unsupported());
+    });
+
+    test("refuses a video over the preview cap", () {
+      final oversizedRepository = FilesystemRepository(
+        filesystemApi: _PrefixFilesystemApi(bytes: List.filled(maxFilePreviewBytes + 1, 0), error: null),
+        permissionValidator: const FilesystemPermissionValidator(),
+        driveRootsApi: windowsDriveRootsApi,
+      );
+
+      expect(
+        oversizedRepository.readPreviewFile(absolutePath: "/big.mp4", acceptsPdf: false, acceptsVideo: true),
         const FilePreviewResponse.tooLarge(),
       );
     });
@@ -391,7 +417,7 @@ void main() {
 
       expect(preview("absent-folder/a.txt"), const FilePreviewResponse.missing());
       expect(
-        windowsRepository.readPreviewFile(absolutePath: r"C:\absent\a.txt", acceptsPdf: false),
+        windowsRepository.readPreviewFile(absolutePath: r"C:\absent\a.txt", acceptsPdf: false, acceptsVideo: false),
         const FilePreviewResponse.missing(),
       );
     });
@@ -434,7 +460,7 @@ void main() {
       );
 
       expect(
-        deniedRepository.readPreviewFile(absolutePath: "/secret.txt", acceptsPdf: false),
+        deniedRepository.readPreviewFile(absolutePath: "/secret.txt", acceptsPdf: false, acceptsVideo: false),
         const FilePreviewResponse.denied(),
       );
       expect(deniedRepository.readImageFile(absolutePath: "/secret.png"), isA<ImageFileDenied>());
@@ -465,7 +491,7 @@ void main() {
       );
 
       expect(
-        deniedRepository.readPreviewFile(absolutePath: "/locked/a.txt", acceptsPdf: false),
+        deniedRepository.readPreviewFile(absolutePath: "/locked/a.txt", acceptsPdf: false, acceptsVideo: false),
         const FilePreviewResponse.denied(),
       );
     });
@@ -479,7 +505,7 @@ void main() {
         );
 
         expect(
-          repository.readPreviewFile(absolutePath: "/run/a.txt", acceptsPdf: false),
+          repository.readPreviewFile(absolutePath: "/run/a.txt", acceptsPdf: false, acceptsVideo: false),
           const FilePreviewResponse.unsupported(),
         );
       }
@@ -493,7 +519,10 @@ void main() {
 
         expect(preview("queue.txt"), const FilePreviewResponse.unsupported());
         expect(preview("queue-link.txt"), const FilePreviewResponse.unsupported());
-        expect(repository.readPreviewFile(absolutePath: "/dev/null", acceptsPdf: false), isNot(isA<FilePreviewText>()));
+        expect(
+          repository.readPreviewFile(absolutePath: "/dev/null", acceptsPdf: false, acceptsVideo: false),
+          isNot(isA<FilePreviewText>()),
+        );
       },
       testOn: "!windows",
     );
@@ -509,7 +538,7 @@ void main() {
       );
 
       expect(
-        () => failingRepository.readPreviewFile(absolutePath: "/broken.txt", acceptsPdf: false),
+        () => failingRepository.readPreviewFile(absolutePath: "/broken.txt", acceptsPdf: false, acceptsVideo: false),
         throwsA(isA<FileSystemException>()),
       );
     });

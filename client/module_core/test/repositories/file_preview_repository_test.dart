@@ -1,4 +1,5 @@
 import "dart:convert";
+import "dart:typed_data";
 
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -6,13 +7,17 @@ import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+class _MockVideoPreviewFileStorage() extends Mock implements VideoPreviewFileStorage;
+
 void main() {
   late MockFilesystemApi api;
+  late _MockVideoPreviewFileStorage videoFiles;
   late FilePreviewRepository repository;
 
   setUp(() {
     api = MockFilesystemApi();
-    repository = FilePreviewRepository(api: api);
+    videoFiles = _MockVideoPreviewFileStorage();
+    repository = FilePreviewRepository(api: api, videoFiles: videoFiles);
   });
 
   void answer(ApiResponse<FilePreviewResponse> response) =>
@@ -62,6 +67,26 @@ void main() {
       await repository.load(path: "/a/b.txt"),
       isA<FilePreviewPdfContent>().having((r) => r.bytes, "bytes", [37, 80, 68, 70]),
     );
+  });
+
+  test("decodes a video", () async {
+    answer(ApiResponse.success(FilePreviewResponse.video(base64: base64Encode([0, 0, 0, 24]))));
+
+    expect(
+      await repository.load(path: "/a/b.txt"),
+      isA<FilePreviewVideoContent>().having((r) => r.bytes, "bytes", [0, 0, 0, 24]),
+    );
+  });
+
+  test("stages a video under its lowercased extension and discards it", () async {
+    final bytes = Uint8List.fromList([0, 0, 0, 24]);
+    when(() => videoFiles.write(bytes: bytes, extension: ".mov")).thenAnswer((_) async => "/tmp/v/index.html");
+    when(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
+
+    expect(await repository.stageVideo(path: "/a/Clip.MOV", bytes: bytes), "/tmp/v/index.html");
+    await repository.discardVideo(pagePath: "/tmp/v/index.html");
+
+    verify(() => videoFiles.delete(pagePath: "/tmp/v/index.html")).called(1);
   });
 
   test("fails a PDF that does not decode", () async {

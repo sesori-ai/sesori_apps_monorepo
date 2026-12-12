@@ -23,6 +23,11 @@ sealed class FilePreviewRequest with _$FilePreviewRequest {
     // unsupported for them. Remove the field, and serve every PDF, once the
     // minimum supported app sends it.
     @Default(false) bool acceptsPdf,
+    // COMPATIBILITY 2026-12-12 (v1.x): apps that predate video previews omit
+    // acceptsVideo and cannot parse a video response, so the bridge answers
+    // unsupported for them. Remove the field, and serve every video, once the
+    // minimum supported app sends it.
+    @Default(false) bool acceptsVideo,
   }) = _FilePreviewRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$FilePreviewRequestFromJson(json);
@@ -52,6 +57,13 @@ sealed class FilePreviewResponse with _$FilePreviewResponse {
   const factory pdf({
     required String base64,
   }) = FilePreviewPdf;
+
+  /// A video of at most [maxFilePreviewBytes] bytes, sent only when the
+  /// request accepts videos.
+  @FreezedUnionValue("video")
+  const factory video({
+    required String base64,
+  }) = FilePreviewVideo;
 
   @FreezedUnionValue("missing")
   const factory missing() = FilePreviewMissing;

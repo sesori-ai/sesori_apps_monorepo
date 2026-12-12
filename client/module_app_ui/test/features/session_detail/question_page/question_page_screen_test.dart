@@ -9,6 +9,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_detail/file_preview/file_preview_screen.dart";
 import "package:sesori_app_ui/src/features/session_detail/question_page/question_page_question.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -17,6 +18,8 @@ import "package:theme_prego/module_prego.dart";
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
+
+class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
 /// Stubs an agent's page cubit: answers [PendingPageCubit.unanswered] with
 /// the draft's real rule, and requires answers and allows dismissing as an
@@ -1714,6 +1717,108 @@ void main() {
     expect(scrolled("page-1"), 0);
     verifyNever(pageCubit("page-1").submit);
     verifyNever(pageCubit("page-3").submit);
+  });
+
+  group("file links on a page Sesori filed", () {
+    const video = "/Users/me/prototypes/calm.mp4";
+    final linkPage = _page(
+      sections: const [
+        PageSection(
+          heading: "Prototypes",
+          body: "Watch [calm.mp4]($video) and [plan.md](notes/plan.md).",
+          images: [],
+          questions: [_why],
+        ),
+      ],
+    );
+    late _MockFilePreviewRepository previews;
+    late List<FileReference> previewed;
+
+    /// Opens [linkPage] as the Sesori home does, outside any session.
+    Future<void> openInboxPage(WidgetTester tester) async {
+      previews = _MockFilePreviewRepository();
+      previewed = [];
+      whenListen(
+        cubit,
+        states.stream,
+        initialState: PageEditing(page: linkPage, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => showInboxQuestionPage(
+                    context: context,
+                    createCubit: () => cubit,
+                    createFilePreviewCubit: ({required reference}) {
+                      previewed.add(reference);
+                      return FilePreviewCubit(
+                        repository: previews,
+                        reference: reference,
+                      );
+                    },
+                    title: "Release plan",
+                    source: null,
+                    openExternalLink: ({required url, required mode}) async => false,
+                  ),
+                  child: const Text("Open"),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text("Open"));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("a link to a file on this computer opens it through the page's cubit, with no alert", (tester) async {
+      when(() => cubit.openFileReference(raw: video)).thenAnswer((_) async => const FileReferenceOpenedLocally());
+      await openInboxPage(tester);
+
+      await tester.tapOnText(find.textRange.ofSubstring("calm.mp4"));
+      await tester.pumpAndSettle();
+
+      verify(() => cubit.openFileReference(raw: video)).called(1);
+      expect(find.text("This link can't be opened"), findsNothing);
+      expect(find.byType(FilePreviewScreen), findsNothing);
+    });
+
+    testWidgets("a link to a file on the bridge's computer previews it from the bridge", (tester) async {
+      const reference = FileReference(absolutePath: video, line: null);
+      when(
+        () => cubit.openFileReference(raw: video),
+      ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
+      await openInboxPage(tester);
+      when(
+        () => previews.load(path: video),
+      ).thenAnswer((_) async => const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.tooLarge));
+
+      await tester.tapOnText(find.textRange.ofSubstring("calm.mp4"));
+      await tester.pumpAndSettle();
+
+      expect(previewed, [reference]);
+      verify(() => previews.load(path: video)).called(1);
+      expect(find.byType(FilePreviewScreen), findsOneWidget);
+      expect(find.text("calm.mp4"), findsOneWidget);
+    });
+
+    testWidgets("a relative file link says it needs the file's full path", (tester) async {
+      when(() => cubit.openFileReference(raw: "notes/plan.md")).thenAnswer((_) async => null);
+      await openInboxPage(tester);
+
+      await tester.tapOnText(find.textRange.ofSubstring("plan.md"));
+      await tester.pump();
+
+      expect(find.text("This link can't be opened"), findsOneWidget);
+      expect(find.text("A file link here needs the file's full path."), findsOneWidget);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    });
   });
 }
 

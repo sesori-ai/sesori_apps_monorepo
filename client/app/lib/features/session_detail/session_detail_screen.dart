@@ -183,6 +183,7 @@ class const _MobileSessionDetailBody({
         drafts: getIt<PageDraftRepository>(),
         filePreviews: getIt<FilePreviewRepository>(),
         connectionService: getIt<ConnectionService>(),
+        fileReferenceOpener: getIt<FileReferenceOpenService>(),
       ),
       createExternalActionCubit: ({required requestId, required sessionId}) => SessionExternalActionCubit(
         service: getIt<SessionExternalActionService>(),

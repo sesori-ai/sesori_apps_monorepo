@@ -60,6 +60,17 @@ void main() {
       expect(await readPdf(acceptsPdf: false), const FilePreviewResponse.unsupported());
     });
 
+    test("passes the request's video opt-in to the repository", () async {
+      File("${tempDir.path}/demo.mp4").writeAsBytesSync([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
+      Future<FilePreviewResponse> readVideo({required bool acceptsVideo}) => handler.handle(
+        request: makeRequest("POST", "/filesystem/file"),
+        body: FilePreviewRequest(path: "${tempDir.path}/demo.mp4", acceptsVideo: acceptsVideo),
+      );
+
+      expect(await readVideo(acceptsVideo: true), isA<FilePreviewVideo>());
+      expect(await readVideo(acceptsVideo: false), const FilePreviewResponse.unsupported());
+    });
+
     test("rejects a relative path or a parent segment with 400", () async {
       for (final path in ["src/main.dart", "${tempDir.path}/../main.dart"]) {
         await expectLater(

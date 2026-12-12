@@ -37,7 +37,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 - One-tap answers show only when the card can show the whole page: no intro, one section with no heading, body or
   images, holding one single-choice question without images and with 1 to 3 options, none with a description, an
   image or Recommended. The card then shows the question's title (when it differs from the page title) and body as
-  Markdown, with links opening on the web, one button per option, and "Reply…". Other pages show Answer.
+  Markdown, with links opening on the web (a link to a file's absolute path opens the file, as in
+  `file-previews.md`), one button per option, and "Reply…". Other pages show Answer.
 - A one-tap answer sends that option for the revision the card showed, without opening the page. While it is in
   flight, the tapped button spins and the card and its other buttons are disabled. Accepted, the card moves to
   Answered with the option's label. Already settled elsewhere, the reload shows how. A page Sesori changed meanwhile
@@ -112,8 +113,9 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - Under "Closed", settled To-dos (newest first) show who closed them instead of tags: "Done", "Done · note",
   "Rejected", "Rejected · note" or "Withdrawn by Sesori · <reason>".
 - A row opens the To-do: a sheet on the phone, a dialog under a pointer, and a page inside the desktop panel's
-  To-dos tab. It shows the tags, the title and details as selectable Markdown with tappable links (a link the app
-  won't open answers with "This link can't be opened"), and the last refine request ("Refine · note" or "You asked
+  To-dos tab. It shows the tags, the title and details as selectable Markdown with tappable links (a link to a file's
+  absolute path opens the file, as in `file-previews.md`; a link the app won't open answers with "This link can't be
+  opened"), and the last refine request ("Refine · note" or "You asked
   Sesori to refine this") with Sesori's reply, or "Sesori updated the To-do." when it answered without one.
 - An open To-do has one multi-line "Note (optional)" field above Done, Reject and Refine; each button sends the
   note. Done needs no note and no confirmation. A note over 4,000 characters once trimmed is pointed out under the

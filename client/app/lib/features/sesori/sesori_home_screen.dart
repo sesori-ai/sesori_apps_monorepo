@@ -57,6 +57,7 @@ class const SesoriHomeScreen({
             productAnalyticsService: getIt<ProductAnalyticsService>(),
             sectionsStore: getIt<InboxSectionsStore>(),
             sessionRepository: getIt<SessionRepository>(),
+            fileReferenceOpener: getIt<FileReferenceOpenService>(),
           ),
         ),
         // The Pull requests tab, and whether the profile has any for it to
@@ -364,7 +365,9 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
           drafts: getIt<PageDraftRepository>(),
           filePreviews: getIt<FilePreviewRepository>(),
           connectionService: getIt<ConnectionService>(),
+          fileReferenceOpener: getIt<FileReferenceOpenService>(),
         ),
+        createFilePreviewCubit: _createFilePreviewCubit,
         title: page.page.title,
         source: page.forAgent?.name,
         openExternalLink: openExternalLink,
@@ -389,6 +392,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       context: context,
       todo: todo,
       openExternalLink: openExternalLink,
+      createFilePreviewCubit: _createFilePreviewCubit,
       knownClosed: knownClosed,
       openMcpInventory: _openMcpInventory,
     ),
@@ -554,6 +558,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         child: SesoriQuestionsView(
                           onOpenPage: _openPage,
                           openExternalLink: openExternalLink,
+                          createFilePreviewCubit: _createFilePreviewCubit,
                           showsHeading: true,
                         ),
                       ),
@@ -610,3 +615,10 @@ class const _TabPage({required final bool isSelected, required final Widget chil
     );
   }
 }
+
+/// The preview a page's, Question's or To-do's file link opens in when the
+/// bridge runs on another computer.
+FilePreviewCubit _createFilePreviewCubit({required FileReference reference}) => FilePreviewCubit(
+  repository: getIt<FilePreviewRepository>(),
+  reference: reference,
+);

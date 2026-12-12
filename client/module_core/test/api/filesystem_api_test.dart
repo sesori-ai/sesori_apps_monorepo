@@ -32,7 +32,7 @@ void main() {
       () => client.postDecodedInBackground<FilePreviewResponse>(
         path: "/filesystem/file",
         fromJson: any(named: "fromJson"),
-        body: const FilePreviewRequest(path: "/a/report.pdf", acceptsPdf: true),
+        body: const FilePreviewRequest(path: "/a/report.pdf", acceptsPdf: true, acceptsVideo: true),
         sensitiveResponse: true,
         timeout: const Duration(minutes: 2),
       ),

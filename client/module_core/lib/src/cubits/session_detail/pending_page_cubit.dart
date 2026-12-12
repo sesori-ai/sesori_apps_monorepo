@@ -9,10 +9,13 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../foundation/models/file_preview/file_preview_result.dart";
+import "../../foundation/models/file_reference/file_reference.dart";
 import "../../foundation/models/page_draft.dart";
 import "../../logging/logging.dart";
 import "../../repositories/file_preview_repository.dart";
 import "../../repositories/page_draft_repository.dart";
+import "../../services/file_reference_open_service.dart";
+import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/question_page_lookup.dart";
 import "../../services/question_page_source.dart";
 import "pending_page_state.dart";
@@ -26,6 +29,7 @@ class PendingPageCubit({
   required final PageDraftRepository _drafts,
   required final FilePreviewRepository _filePreviews,
   required final ConnectionService _connectionService,
+  required final FileReferenceOpenService _fileReferenceOpener,
 }) extends Cubit<PendingPageState> {
   this : super(const PageLoading()) {
     _settlements = _source.settledElsewhere.listen(_onSettledElsewhere);
@@ -181,6 +185,15 @@ class PendingPageCubit({
         logw("Image $path of page ${_source.pageId} is unavailable: ${other.runtimeType}");
         return null;
     }
+  }
+
+  /// Opens the file [raw] names, which must be an absolute path: a page has no
+  /// directory to resolve a relative one against. Returns how it opened, or
+  /// `null` when [raw] is not an absolute file path.
+  Future<FileReferenceOpenOutcome?> openFileReference({required String raw}) async {
+    final reference = parseAbsoluteFileReference(raw: raw);
+    if (reference == null) return null;
+    return await _fileReferenceOpener.open(reference: reference);
   }
 
   Future<void> _lookup() async {

@@ -4973,6 +4973,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriLinkCantOpen => 'This link can\'t be opened';
 
   @override
+  String get questionPageFileLinkNeedsFullPath => 'A file link here needs the file\'s full path.';
+
+  @override
   String get sesoriChatTodoGone => 'This To-do is no longer in your lists';
 
   @override

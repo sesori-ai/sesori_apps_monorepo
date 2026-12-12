@@ -77,6 +77,7 @@ class const DesktopSesoriScreen({
           productAnalyticsService: getIt<ProductAnalyticsService>(),
           sectionsStore: getIt<InboxSectionsStore>(),
           sessionRepository: getIt<SessionRepository>(),
+          fileReferenceOpener: getIt<FileReferenceOpenService>(),
         ),
       ),
       // The panel's Pull requests tab, and whether the profile has any for it
@@ -112,8 +113,13 @@ class const DesktopSesoriScreen({
         drafts: getIt<PageDraftRepository>(),
         filePreviews: getIt<FilePreviewRepository>(),
         connectionService: getIt<ConnectionService>(),
+        fileReferenceOpener: getIt<FileReferenceOpenService>(),
       ),
       panelContent: DesktopSesoriPanelContent(
+        createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+          repository: getIt<FilePreviewRepository>(),
+          reference: reference,
+        ),
         createAgentCubit: ({required agentId}) => AgentDetailCubit(
           agentId: agentId,
           profileService: getIt<SesoriProfileService>(),
@@ -441,6 +447,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
       showInboxQuestionPage(
         context: context,
         createCubit: () => widget.createPendingPageCubit(profileId: profileId, pageId: page.page.id),
+        createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
         title: page.page.title,
         source: page.forAgent?.name,
         openExternalLink: openDesktopExternalLink,
@@ -464,7 +471,14 @@ class _SesoriChatState() extends State<_SesoriChat> {
       unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions));
       return;
     }
-    unawaited(showSesoriQuestions(context: context, onOpenPage: _openPage, openExternalLink: openDesktopExternalLink));
+    unawaited(
+      showSesoriQuestions(
+        context: context,
+        onOpenPage: _openPage,
+        openExternalLink: openDesktopExternalLink,
+        createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
+      ),
+    );
   }
 
   /// Shows the To-dos with Closed unfolded, for a card whose To-do is in the
@@ -507,6 +521,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
         context: context,
         todo: todo,
         openExternalLink: openDesktopExternalLink,
+        createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
         knownClosed: knownClosed,
         openMcpInventory: openDesktopMcpInventory,
       ),
@@ -529,6 +544,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
             context: context,
             todo: todo,
             openExternalLink: openDesktopExternalLink,
+            createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
             knownClosed: false,
             openMcpInventory: openDesktopMcpInventory,
           ),

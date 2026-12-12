@@ -12,8 +12,20 @@ import "../../services/pending_page_service_test.dart" show answeredDraft, page,
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
+class _Locality({required final String? _localBridgeId}) implements ActiveBridgeLocality {
+  @override
+  String? get localBridgeId => _localBridgeId;
+
+  @override
+  Stream<String?> get localBridgeIdStream => Stream.value(_localBridgeId);
+
+  @override
+  bool isLocalBridge({required String bridgeId}) => bridgeId == _localBridgeId;
+}
+
+const _firstBridge = ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: "first");
 const _connected = ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: "first"),
+  config: _firstBridge,
   health: HealthResponse(healthy: true, version: "1.14.2", filesystemAccessDegraded: false),
 );
 const _reconnecting = ConnectionStatus.reconnecting(
@@ -27,6 +39,8 @@ void main() {
   late MockConnectionService connection;
   late _MockFilePreviewRepository previews;
   late PageDraftRepository drafts;
+  late MockUrlLauncher launcher;
+  late FileReferenceOpenService fileOpener;
   late BehaviorSubject<ConnectionStatus> statuses;
   late StreamController<SseEvent> events;
 
@@ -46,6 +60,13 @@ void main() {
     connection = MockConnectionService();
     previews = _MockFilePreviewRepository();
     drafts = PageDraftRepository();
+    launcher = MockUrlLauncher();
+    when(() => connection.activeConfig).thenReturn(_firstBridge);
+    fileOpener = FileReferenceOpenService(
+      connectionService: connection,
+      locality: _Locality(localBridgeId: "first"),
+      urlLauncher: launcher,
+    );
     statuses = BehaviorSubject.seeded(_connected);
     events = StreamController<SseEvent>.broadcast();
     when(() => connection.status).thenAnswer((_) => statuses);
@@ -66,6 +87,7 @@ void main() {
       drafts: drafts,
       filePreviews: previews,
       connectionService: connection,
+      fileReferenceOpener: fileOpener,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -182,6 +204,7 @@ void main() {
         drafts: drafts,
         filePreviews: previews,
         connectionService: connection,
+        fileReferenceOpener: fileOpener,
       );
       addTearDown(cubit.close);
       return cubit;
@@ -578,6 +601,7 @@ void main() {
         drafts: drafts,
         filePreviews: previews,
         connectionService: connection,
+        fileReferenceOpener: fileOpener,
       );
       addTearDown(cubit.close);
       return cubit;
@@ -707,6 +731,61 @@ void main() {
     expect(await cubit.loadImage(image: pageImage), bytes);
     expect(await cubit.loadImage(image: pageImage), bytes);
     expect(reads, 2);
+  });
+
+  group("a file link", () {
+    const video = "/Users/me/prototypes/calm.mp4";
+
+    setUpAll(() {
+      registerFallbackValue(Uri());
+      registerFallbackValue(UrlLaunchMode.externalApp);
+    });
+
+    test("opens its absolute path in this computer's default app when the bridge runs here", () async {
+      when(() => launcher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => true);
+
+      final outcome = await create().openFileReference(raw: video);
+
+      expect(outcome, isA<FileReferenceOpenedLocally>());
+      verify(() => launcher.launch(Uri.file(video), mode: UrlLaunchMode.externalApp)).called(1);
+    });
+
+    test("opens a file:// link to an absolute path too", () async {
+      when(() => launcher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => true);
+
+      await create().openFileReference(raw: "file://$video");
+
+      verify(() => launcher.launch(Uri.file(video), mode: UrlLaunchMode.externalApp)).called(1);
+    });
+
+    test("opens a percent-encoded Markdown link at the decoded path", () async {
+      when(() => launcher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => true);
+
+      await create().openFileReference(raw: "/Users/me/My%20Demo.mp4");
+
+      verify(() => launcher.launch(Uri.file("/Users/me/My Demo.mp4"), mode: UrlLaunchMode.externalApp)).called(1);
+    });
+
+    test("asks for the bridge preview when the bridge runs on another computer", () async {
+      fileOpener = FileReferenceOpenService(
+        connectionService: connection,
+        locality: _Locality(localBridgeId: null),
+        urlLauncher: launcher,
+      );
+
+      final outcome = await create().openFileReference(raw: video);
+
+      expect(
+        outcome,
+        isA<FileReferenceNeedsPreview>().having((o) => o.reference.absolutePath, "path", video),
+      );
+      verifyNever(() => launcher.launch(any(), mode: any(named: "mode")));
+    });
+
+    test("can't open a relative path, which a page has no directory for", () async {
+      expect(await create().openFileReference(raw: "prototypes/calm.mp4"), isNull);
+      verifyNever(() => launcher.launch(any(), mode: any(named: "mode")));
+    });
   });
 }
 

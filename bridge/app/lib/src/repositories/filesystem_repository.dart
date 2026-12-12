@@ -148,6 +148,10 @@ class FilesystemRepository({
     "webp": "image/webp",
   };
 
+  /// Video extensions a file preview returns as a video: formats the iOS and
+  /// Android web views play.
+  static const _previewVideoExtensions = <String>{"mp4", "m4v", "mov"};
+
   bool directoryExists({required String path}) {
     return _guard(path: path, () => _filesystemApi.directoryExists(path: path));
   }
@@ -249,12 +253,16 @@ class FilesystemRepository({
 
   /// A read-only preview of the file at [absolutePath], following links: its
   /// text up to [maxFilePreviewBytes], a known image up to
-  /// [maxTranscriptImageBytes], or, when the client [acceptsPdf], a PDF up to
-  /// [maxFilePreviewBytes].
+  /// [maxTranscriptImageBytes], or, when the client [acceptsPdf] or
+  /// [acceptsVideo], a PDF or a known video up to [maxFilePreviewBytes].
   ///
   /// Rethrows a [FileSystemException] that is neither a permission denial nor
   /// a missing file.
-  FilePreviewResponse readPreviewFile({required String absolutePath, required bool acceptsPdf}) {
+  FilePreviewResponse readPreviewFile({
+    required String absolutePath,
+    required bool acceptsPdf,
+    required bool acceptsVideo,
+  }) {
     final extension = _extensionOf(path: absolutePath);
     if (_previewImageMimeTypes.containsKey(extension)) {
       return switch (readImageFile(absolutePath: absolutePath)) {
@@ -279,6 +287,11 @@ class FilesystemRepository({
           final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
           if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
           return FilePreviewResponse.pdf(base64: base64Encode(bytes));
+        }
+        if (acceptsVideo && _previewVideoExtensions.contains(extension)) {
+          final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
+          if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
+          return FilePreviewResponse.video(base64: base64Encode(bytes));
         }
         if (_binaryExtensions.contains(extension)) return const FilePreviewResponse.unsupported();
 
