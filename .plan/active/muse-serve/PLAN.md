@@ -68,7 +68,7 @@
     login hint). `resource_link` parts become a text line naming the file.
   - `session/cancel` → `turn/interrupt` with the acked `turnId`; a cancel that lands before the ack is held until it.
   - `session/set_config_option` → `session/setModel` or `session/setReasoningEffort`, answered with the rebuilt
-    `configOptions` (`model`, and `thought_level` from the current model's `variants`).
+    `configOptions` (`model`, and `thought_level` from the current model's `variants`, minus any `unknown` value).
   - `approval/request` is acknowledged at once, then becomes `session/request_permission`; the chosen option goes back as
     `approval/decide` with the request's current `requirementId`. An `approval/resolved` that the user didn't answer
     becomes `$/cancel_request`. The `approval/requested` notification is ignored, so the user is asked once.
@@ -91,8 +91,10 @@
 - **D3b: the catalog probe asks MSP directly.** The Muse-owned probe calls `model/list` without starting a session.
   MSP lists unprompted sessions (checked live), so probing through `session/start` would leave ghost sessions.
 - **D3c: process lifecycle.** The endpoint's `stdin` is a real `IOSink` split into lines; closing it shuts the `muse
-  serve` child down. `exitCode` completes with the child's exit, or when the endpoint itself fails. `stderr` is the
-  child's. `kill()` signals the child. The MSP `initialize` runs on the ACP `initialize`, so failures come back as
+  serve` child down. `exitCode` completes with the child's exit, or when the endpoint itself fails. The inner MSP client
+  already listens to the child's stderr, so it copies it into the endpoint's `stderr` through a `stderrInterceptor`
+  (the stream can't be listened to twice). `kill()` signals the child through the handle the wrapping factory
+  captured. The MSP `initialize` runs on the ACP `initialize`, so failures come back as
   JSON-RPC errors under the existing timeouts.
 - **D4: typed models both ways.** MSP params, results and notifications are freezed models with `unknown` enum
   fallbacks. The ACP frames the endpoint writes use typed models with `toJson`, reusing the shared ACP DTOs where they
