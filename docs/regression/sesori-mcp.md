@@ -176,8 +176,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - `create_worktree` refuses a blank branch, a `folder` that is relative, missing or not a directory, a caller with no
   folder whose session is in the scratch folder, a folder that is not a git repository with a commit, a path that is
   already taken, no base when the default branch cannot be resolved, and a git failure, each with its own message. The
-  `agents` group's `initialize` instructions and the orchestrator's playbook say to make worktrees with it, never with
-  `git worktree add`. Worktrees made any other way are never listed. `list_worktrees` keeps a worktree when it is
+  `agents` group's `initialize` instructions and the orchestrator's playbook say to prefer it, unless the member's
+  instructions name another worktree folder. Worktrees made any other way are never listed. `list_worktrees` keeps a worktree when it is
   outside the root, its agent is paused, mid-turn or has open or blocked work (a retired agent never counts as live),
   it has uncommitted changes or commits on no branch, its branch has no PR or an open or closed one, its HEAD moved past
   the merged PR's head, or `gh` could not be asked; `list_worktrees` refuses `agent_id` from an agent and an id outside

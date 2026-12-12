@@ -118,9 +118,10 @@
 - Add `pullRequestForBranch` to the PR monitor's `GhCliApi` (`gh pr view <branch> --json state,headRefOid`, run in
   the worktree), and export it for the app.
 - Tell agents where worktrees go:
-  - add one line to the `agents` group `instructions`: "Make git worktrees with create_worktree, never with
-    `git worktree add`; Sesori removes them after their PR merges and your work list is empty";
-  - add one line to the playbook for the orchestrator's own worktrees.
+  - add one line to the `agents` group `instructions`: "Prefer create_worktree for git worktrees; Sesori removes them
+    after their PR merges and your work list is empty. If your instructions name another worktree folder, follow
+    them." It must not contradict a user's own worktree-folder rule until the folder setting is decided;
+  - add one line to the playbook for the orchestrator's own worktrees, softened the same way.
 - Tests: repository, migration, tool refusals and success against a real temporary git repository (as
   `worktree_service_git_test.dart` does), and every calculator verdict.
 

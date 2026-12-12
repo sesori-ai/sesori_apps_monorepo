@@ -35,8 +35,8 @@ class AgentToolGroup({
   @override
   String get instructions =>
       "In Sesori's own sessions, call get_brief when your conversation starts and again after every compaction: "
-      "it holds who you are and your instructions. Make git worktrees with create_worktree, never with "
-      "`git worktree add`; Sesori removes them after their PR merges and your work list is empty.";
+      "it holds who you are and your instructions. Prefer create_worktree for git worktrees; Sesori removes them after "
+      "their PR merges and your work list is empty. If your instructions name another worktree folder, follow them.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in AgentTool.values) tool.definition];
