@@ -33,6 +33,10 @@ sealed class SesoriAgentPage with _$SesoriAgentPage {
 
     /// Whether the bridge can set [model] from the app.
     required bool canSetModel,
+
+    /// The harnesses the agent can move to, its own included; empty from a
+    /// bridge that cannot move it.
+    required List<SesoriEligibleHarness> harnesses,
     required List<SesoriWorkItem> work,
 
     /// The wake-ups it set for its session, soonest first.

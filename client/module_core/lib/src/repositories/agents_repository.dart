@@ -28,6 +28,14 @@ class AgentsRepository({required final AgentsApi _api}) {
   Future<ApiResponse<SessionPromptDefaults>> setModel({required String agentId, required AgentModel model}) =>
       _api.setAgentModel(agentId: agentId, model: model);
 
+  /// Moves [agentId] to a new session on the harness [pluginId], on [model]
+  /// or the harness's default, and answers with the agent as it is now.
+  Future<ApiResponse<SesoriAgentSummary>> setHarness({
+    required String agentId,
+    required String pluginId,
+    required AgentModel? model,
+  }) => _api.setAgentHarness(agentId: agentId, pluginId: pluginId, model: model);
+
   /// [agentId]'s work list: open items oldest first, then recently completed
   /// ones, newest first.
   Future<ApiResponse<List<SesoriWorkItem>>> loadWork({required String agentId}) async {

@@ -32,5 +32,15 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
         body: SetAgentModelRequest(model: model),
       );
 
+  Future<ApiResponse<SesoriAgentSummary>> setAgentHarness({
+    required String agentId,
+    required String pluginId,
+    required AgentModel? model,
+  }) => _client.post(
+    "${_agentPath(agentId: agentId)}/harness",
+    fromJson: SesoriAgentSummary.fromJson,
+    body: SetAgentHarnessRequest(pluginId: pluginId, model: model),
+  );
+
   String _agentPath({required String agentId}) => "/agents/${Uri.encodeComponent(agentId)}";
 }

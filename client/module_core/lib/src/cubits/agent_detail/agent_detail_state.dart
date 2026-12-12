@@ -31,6 +31,10 @@ sealed class AgentDetailState with _$AgentDetailState {
 
     /// Whether the bridge can set [model] from the app.
     required bool canSetModel,
+
+    /// The harnesses the agent can move to, its own included; empty from a
+    /// bridge that cannot move it.
+    required List<SesoriEligibleHarness> harnesses,
     required SesoriAgentActivity activity,
 
     /// Its open work items, oldest first.

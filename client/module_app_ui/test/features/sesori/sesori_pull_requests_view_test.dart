@@ -70,6 +70,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
   projectId: "project-1",
   model: null,
   canSetModel: false,
+  harnesses: const [],
   activity: const SesoriAgentActivity.idle(),
   openItems: const [],
   blockedItems: const [],

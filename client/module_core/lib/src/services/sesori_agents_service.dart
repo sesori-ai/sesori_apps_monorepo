@@ -85,7 +85,7 @@ class SesoriAgentsService({
     }
     return switch ((list, session, work, skills, calendar)) {
       (
-        SuccessResponse(data: SesoriAgentList(:final agents, :final supportsSetModel)),
+        SuccessResponse(data: SesoriAgentList(:final agents, :final supportsSetModel, :final harnesses)),
         SuccessResponse(data: final session),
         SuccessResponse(data: final work),
         SuccessResponse(data: final skills),
@@ -105,6 +105,7 @@ class SesoriAgentsService({
             projectId: session.projectID,
             model: session.promptDefaults?.model,
             canSetModel: supportsSetModel,
+            harnesses: harnesses,
             work: work,
             wakeUps: session.wakeUps,
             recurring: [
@@ -136,6 +137,14 @@ class SesoriAgentsService({
         SuccessResponse(data: final defaults) => ApiResponse.success(defaults.model),
         ErrorResponse(:final error) => ApiResponse.error(error),
       };
+
+  /// Moves [agentId] to a new conversation on the harness [pluginId], on
+  /// [model] or the harness's default. Its running turn stops first.
+  Future<ApiResponse<SesoriAgentSummary>> setHarness({
+    required String agentId,
+    required String pluginId,
+    required AgentModel? model,
+  }) => _agentsRepository.setHarness(agentId: agentId, pluginId: pluginId, model: model);
 
   /// The models [pluginId] offers in [projectId], as the composer's picker
   /// lists them, or null when they cannot load.

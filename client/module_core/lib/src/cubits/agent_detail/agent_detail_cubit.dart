@@ -159,12 +159,29 @@ class AgentDetailCubit({
     }
   }
 
-  /// The models the agent's harness offers, as the composer's picker lists
-  /// them, or null when they cannot load.
-  Future<List<ProviderInfo>?> loadModels() async {
+  /// The models the harness [pluginId] offers in the agent's project, as the
+  /// composer's picker lists them, or null when they cannot load.
+  Future<List<ProviderInfo>?> loadModels({required String pluginId}) async {
     final current = state;
     if (current is! AgentDetailLoaded) return null;
-    return await _agentsService.loadModels(projectId: current.projectId, pluginId: current.agent.pluginId);
+    return await _agentsService.loadModels(projectId: current.projectId, pluginId: pluginId);
+  }
+
+  /// Moves the agent to a new conversation on the harness [pluginId], on
+  /// [model] or the harness's default, and says whether that took. Its
+  /// running turn stops first; the page then shows its new session.
+  Future<bool> setHarness({required String pluginId, required AgentModel? model}) async {
+    switch (await _agentsService.setHarness(agentId: _agentId, pluginId: pluginId, model: model)) {
+      case SuccessResponse(data: final agent):
+        _agentLoads++;
+        final latest = state;
+        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(agent: agent));
+        if (!isClosed) await _load();
+        return true;
+      case ErrorResponse(:final error):
+        logw("Could not move Sesori's agent $_agentId to harness $pluginId", error);
+        return false;
+    }
   }
 
   /// Sets the model and effort the agent runs on from its next turn, its
@@ -249,6 +266,7 @@ class AgentDetailCubit({
           :final projectId,
           :final model,
           :final canSetModel,
+          :final harnesses,
           :final work,
           :final wakeUps,
           :final pullRequests,
@@ -284,6 +302,7 @@ class AgentDetailCubit({
               _ => model,
             },
             canSetModel: canSetModel,
+            harnesses: harnesses,
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
             openItems: items.open,
             blockedItems: items.blocked,

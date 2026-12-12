@@ -125,6 +125,16 @@ final _page = AgentDetailState.loaded(
   projectId: "project-1",
   model: _astra,
   canSetModel: true,
+  harnesses: const [
+    SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
+    SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
+    SesoriEligibleHarness(
+      pluginId: "pi",
+      name: "Pi",
+      available: false,
+      unavailableReason: SesoriHarnessUnavailableReason.signInRequired,
+    ),
+  ],
   activity: const SesoriAgentActivity.idle(),
   openItems: [_item(id: "open", state: const SesoriWorkItemState.open())],
   blockedItems: [
@@ -349,7 +359,7 @@ void main() {
   testWidgets("an agent's ⋯ menu sets its model and effort with the composer's picker", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_page);
-    when(cubit.loadModels).thenAnswer(
+    when(() => cubit.loadModels(pluginId: "codex")).thenAnswer(
       (_) async => const [
         ProviderInfo(
           id: "openai",
@@ -415,6 +425,47 @@ void main() {
 
     expect(find.byKey(const Key("sesori-agent-open-session")), findsOneWidget);
     expect(find.byKey(const Key("sesori-agent-model")), findsNothing);
+  });
+
+  testWidgets("an agent's ⋯ menu moves it to another harness once the user confirms", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(
+      (_page as AgentDetailLoaded).copyWith(activity: const SesoriAgentActivity.working(backgroundTasks: 0)),
+    );
+    when(() => cubit.loadModels(pluginId: "claude")).thenAnswer((_) async => const []);
+    when(() => cubit.setHarness(pluginId: "claude", model: null)).thenAnswer((_) async => true);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel("More actions"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-agent-harness")));
+    await tester.pumpAndSettle();
+    // Its own harness is not offered; one that cannot start says why.
+    expect(find.byKey(const Key("sesori-agent-harness-codex")), findsNothing);
+    await tester.tap(find.byKey(const Key("sesori-agent-harness-pi")));
+    await tester.pumpAndSettle();
+    expect(find.text("Pi cannot start now. Check it in Settings > Harnesses."), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-agent-harness-claude")));
+    await tester.pumpAndSettle();
+    // No model picked: the harness's default.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Move SEO to Claude Code?"), findsOneWidget);
+    expect(find.textContaining("Its running turn will stop."), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-agent-move")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.setHarness(pluginId: "claude", model: null)).called(1);
   });
 
   testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {

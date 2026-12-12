@@ -191,7 +191,9 @@ class const _HarnessRow({
                   ),
                 ),
                 Text(
-                  harness.available ? loc.sesoriFirstRunReady : _unavailableText(loc: loc),
+                  harness.available
+                      ? loc.sesoriFirstRunReady
+                      : sesoriHarnessUnavailableText(loc: loc, harness: harness),
                   style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
                 ),
               ],
@@ -223,20 +225,21 @@ class const _HarnessRow({
       ),
     );
   }
-
-  /// Why the harness cannot start now, as the bridge reported it.
-  String _unavailableText({required AppLocalizations loc}) => switch (harness.unavailableReason) {
-    SesoriHarnessUnavailableReason.installing => loc.sesoriFirstRunInstalling,
-    SesoriHarnessUnavailableReason.notInstalled => loc.sesoriFirstRunNotInstalled,
-    SesoriHarnessUnavailableReason.outdated => loc.sesoriFirstRunOutdated,
-    SesoriHarnessUnavailableReason.signInRequired => loc.sesoriFirstRunNeedsSignIn,
-    SesoriHarnessUnavailableReason.unusable => loc.sesoriFirstRunUnusable,
-    SesoriHarnessUnavailableReason.failed => loc.sesoriFirstRunStartFailed,
-    SesoriHarnessUnavailableReason.stopping => loc.sesoriFirstRunRestarting,
-    SesoriHarnessUnavailableReason.turnedOff => loc.sesoriFirstRunTurnedOff,
-    // An older bridge says no reason.
-    SesoriHarnessUnavailableReason.setupUnknown ||
-    SesoriHarnessUnavailableReason.unknown ||
-    null => loc.sesoriFirstRunNotSetUp,
-  };
 }
+
+/// Why [harness] cannot start now, as the bridge reported it.
+String sesoriHarnessUnavailableText({required AppLocalizations loc, required SesoriEligibleHarness harness}) =>
+    switch (harness.unavailableReason) {
+      SesoriHarnessUnavailableReason.installing => loc.sesoriFirstRunInstalling,
+      SesoriHarnessUnavailableReason.notInstalled => loc.sesoriFirstRunNotInstalled,
+      SesoriHarnessUnavailableReason.outdated => loc.sesoriFirstRunOutdated,
+      SesoriHarnessUnavailableReason.signInRequired => loc.sesoriFirstRunNeedsSignIn,
+      SesoriHarnessUnavailableReason.unusable => loc.sesoriFirstRunUnusable,
+      SesoriHarnessUnavailableReason.failed => loc.sesoriFirstRunStartFailed,
+      SesoriHarnessUnavailableReason.stopping => loc.sesoriFirstRunRestarting,
+      SesoriHarnessUnavailableReason.turnedOff => loc.sesoriFirstRunTurnedOff,
+      // An older bridge says no reason.
+      SesoriHarnessUnavailableReason.setupUnknown ||
+      SesoriHarnessUnavailableReason.unknown ||
+      null => loc.sesoriFirstRunNotSetUp,
+    };

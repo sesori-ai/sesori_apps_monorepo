@@ -74,6 +74,9 @@ const _recheck = SessionWakeUp(id: "w2", nextDueAt: 30, label: "Recheck the craw
 
 const _astra = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "high");
 
+const _codex = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null);
+const _claude = SesoriEligibleHarness(pluginId: "claude", name: "Claude", available: true, unavailableReason: null);
+
 const _skills = SesoriAgentSkills(instructions: "Keep reports short.", own: [], shared: []);
 
 class _MockSessionAbortService() extends Mock implements SessionAbortService;
@@ -141,7 +144,8 @@ void main() {
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
     when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
     when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
-      (_) async => ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true)),
+      (_) async =>
+          ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude])),
     );
     when(
       () => agentsRepository.loadAgentList(profileId: "work"),
@@ -183,6 +187,7 @@ void main() {
         projectId: "project-1",
         model: _astra,
         canSetModel: true,
+        harnesses: const [_codex, _claude],
         activity: const SesoriAgentActivity.idle(),
         openItems: [_open],
         blockedItems: [_blocked],
@@ -211,6 +216,35 @@ void main() {
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     expect(await cubit.setModel(model: _astra), isFalse);
     expect((cubit.state as AgentDetailLoaded).model, low);
+  });
+
+  test("moves the agent to another harness and shows its new session, or says it could not", () async {
+    final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved");
+    when(() => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: null)).thenAnswer((_) async {
+      when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+        (_) async =>
+            ApiResponse.success(SesoriAgentList(agents: [moved], supportsSetModel: true, harnesses: [_codex, _claude])),
+      );
+      return ApiResponse.success(moved);
+    });
+    when(() => sessionRepository.getSession(sessionId: "seo-moved")).thenAnswer(
+      (_) async => ApiResponse.success(testSession(id: "seo-moved")),
+    );
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(await cubit.setHarness(pluginId: "claude", model: null), isTrue);
+    final loaded = cubit.state as AgentDetailLoaded;
+    expect(loaded.agent, moved);
+    // Its new session has no wake-ups and runs the harness's default model.
+    expect(loaded.wakeUps, isEmpty);
+    expect(loaded.model, isNull);
+
+    when(
+      () => agentsRepository.setHarness(agentId: "seo", pluginId: "codex", model: _astra),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    expect(await cubit.setHarness(pluginId: "codex", model: _astra), isFalse);
+    expect((cubit.state as AgentDetailLoaded).agent, moved);
   });
 
   test("shows a model Sesori sets for the agent while its page is open", () async {
@@ -264,7 +298,7 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    expect(await cubit.loadModels(), providers);
+    expect(await cubit.loadModels(pluginId: _seo.pluginId), providers);
   });
 
   test("cancels a wake-up and shows the ones the bridge has left, or says it could not", () async {
