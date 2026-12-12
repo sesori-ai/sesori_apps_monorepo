@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
+import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
@@ -92,6 +93,8 @@ import "../routing/routing_test_helpers.dart";
 
 void main() {
   late AppDatabase db;
+  late String pageImagesRoot;
+  late PromptUploadRepository pageImages;
   late TestPluginRuntime runtime;
   late FakeBridgePlugin plugin;
   late _OtherPlugin other;
@@ -196,6 +199,8 @@ void main() {
     agents = await loadTestSesoriAgents(database: db);
     final learningRoot = Directory.systemTemp.createTempSync("sesori_agent_service_test_");
     addTearDown(() => learningRoot.deleteSync(recursive: true));
+    pageImagesRoot = p.join(learningRoot.path, "page-images");
+    pageImages = PromptUploadRepository(filesystemApi: const FilesystemApi(), uploadsRoot: pageImagesRoot);
     learning = LearningRepository(
       files: const FilesystemApi(),
       directoryOf: ({required profileId}) => p.join(learningRoot.path, profileId),
@@ -286,6 +291,7 @@ void main() {
       duties: duties,
       dutyStates: dutyStates,
       profiles: profiles,
+      pageImages: pageImages,
       inbox: inbox,
       wakeUps: wakeUps,
       abort: _UnusedAborts(),
@@ -645,6 +651,7 @@ void main() {
         "VALUES ('wake-1', ?, 'Check CI', 'Check CI.', '{}', 1, 1)",
         [oldSessionId],
       );
+      final imagePath = await pageImages.save(sessionId: oldSessionId, bytes: [1, 2, 3], filename: "shot.png");
       final pageJson = jsonEncode(
         PendingPage(
           id: "page-1",
@@ -652,7 +659,14 @@ void main() {
           displaySessionId: oldSessionId,
           title: "Pick a launch day",
           intro: null,
-          sections: const [],
+          sections: [
+            PageSection(
+              heading: null,
+              body: null,
+              images: [PageImage(path: imagePath, width: 1, height: 1, caption: null)],
+              questions: const [],
+            ),
+          ],
         ).toJson(),
       );
       await db.customStatement(
@@ -704,6 +718,11 @@ void main() {
         jsonDecode(await column(table: "agent_pages", name: "page_json")) as Map<String, dynamic>,
       );
       expect((page.sessionId, page.displaySessionId), (newSessionId, newSessionId));
+      // Its images moved to the new session's folder, so deleting the old one keeps them.
+      final movedImage = page.sections.single.images.single.path;
+      expect(p.isWithin(p.join(pageImagesRoot, newSessionId), movedImage), isTrue);
+      expect(File(movedImage).readAsBytesSync(), [1, 2, 3]);
+      expect(Directory(p.join(pageImagesRoot, oldSessionId)).existsSync(), isFalse);
       expect(moves, [(from: oldSessionId, to: newSessionId)]);
       final notice = notices.delivered.last;
       expect(notice.sessionId, newSessionId);

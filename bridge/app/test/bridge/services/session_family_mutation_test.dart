@@ -608,4 +608,10 @@ class _NoPromptUploadRepository() implements PromptUploadRepository {
 
   @override
   Future<void> deleteFileFoldersDatedBefore({required DateTime cutoff}) => throw UnimplementedError();
+
+  @override
+  Future<void> moveSession({required String from, required String to}) => throw UnimplementedError();
+
+  @override
+  String movedPath({required String path, required String from, required String to}) => throw UnimplementedError();
 }

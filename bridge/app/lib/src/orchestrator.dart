@@ -1273,6 +1273,7 @@ class Orchestrator({
       duties: dutyRepository,
       dutyStates: dutyStateRepository,
       profiles: _sesoriProfiles,
+      pageImages: pageImageRepository,
       inbox: inboxService,
       continuations: sessionContinuationService,
       wakeUps: sessionWakeUpService,

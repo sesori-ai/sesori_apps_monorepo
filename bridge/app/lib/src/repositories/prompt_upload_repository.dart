@@ -82,6 +82,25 @@ class PromptUploadRepository({
     await Future.wait([for (final sessionId in sessionIds) _deleteSessionFolder(sessionId: sessionId)]);
   }
 
+  /// Moves the folder of session [from], with every file in it, to [to], which
+  /// has no folder yet. A session without a folder moves nothing.
+  ///
+  /// Throws [StateError] when an id is not a single path segment.
+  Future<void> moveSession({required String from, required String to}) async {
+    final fromFolder = _sessionFolder(sessionId: from);
+    final toFolder = _sessionFolder(sessionId: to);
+    if (!await _filesystemApi.directoryExistsAsync(path: fromFolder)) return;
+    await _filesystemApi.renameDirectory(from: fromFolder, to: toFolder);
+  }
+
+  /// [path], a file [save] stored for session [from], as [moveSession] to [to]
+  /// leaves it. Any other path stays as it is.
+  String movedPath({required String path, required String from, required String to}) {
+    final fromFolder = _sessionFolder(sessionId: from);
+    if (!p.isWithin(fromFolder, path)) return path;
+    return p.join(_sessionFolder(sessionId: to), p.relative(path, from: fromFolder));
+  }
+
   /// Deletes, in every session folder, each file folder dated before the day
   /// of [cutoff], so every file it removes was saved before [cutoff].
   ///

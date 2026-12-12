@@ -124,8 +124,14 @@ class SesoriAgentRepository._({
 
   /// Moves [agent] to the new session [sessionId] on [pluginId], with its
   /// wake-ups, work list, pull request watches and pages, and has its next
-  /// notice tell it so. Its old session is no longer Sesori's.
-  Future<void> moveSession({required SesoriAgent agent, required String sessionId, required String pluginId}) async {
+  /// notice tell it so. Its old session is no longer Sesori's. Each image
+  /// path in its pages becomes what [movedImagePath] maps it to.
+  Future<void> moveSession({
+    required SesoriAgent agent,
+    required String sessionId,
+    required String pluginId,
+    required String Function({required String path}) movedImagePath,
+  }) async {
     await _dao.moveSession(
       id: agent.id,
       from: agent.sessionId,
@@ -133,7 +139,8 @@ class SesoriAgentRepository._({
       pluginId: pluginId,
       notice: SesoriOpeningNoticeKind.harnessChanged,
       // A page names its sessions inside its JSON too, which its lookups check.
-      movePage: ({required page}) => page.movedSession(from: agent.sessionId, to: sessionId),
+      movePage: ({required page}) =>
+          page.movedSession(from: agent.sessionId, to: sessionId, movedImagePath: movedImagePath),
     );
     _rolesBySession
       ..remove(agent.sessionId)

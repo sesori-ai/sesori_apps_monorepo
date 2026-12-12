@@ -20,6 +20,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
+import "../repositories/prompt_upload_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
@@ -213,6 +214,7 @@ class SesoriAgentService({
   required final DutyRepository _duties,
   required final DutyStateRepository _dutyStates,
   required final SesoriProfileRepository _profiles,
+  required final PromptUploadRepository _pageImages,
   required final InboxService _inbox,
   required final SessionContinuationService _continuations,
   required final SessionWakeUpService _wakeUps,
@@ -707,7 +709,13 @@ class SesoriAgentService({
       ),
       register: ({required sessionId}) async {
         await _sessions.setApprovalOverride(sessionId: sessionId, approvalOverride: SessionApprovalMode.yolo);
-        await _agents.moveSession(agent: agent, sessionId: sessionId, pluginId: pluginId);
+        await _agents.moveSession(
+          agent: agent,
+          sessionId: sessionId,
+          pluginId: pluginId,
+          movedImagePath: ({required path}) => _pageImages.movedPath(path: path, from: agent.sessionId, to: sessionId),
+        );
+        await _movePageImages(agent: agent, sessionId: sessionId);
       },
     );
     if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
@@ -720,6 +728,17 @@ class SesoriAgentService({
     );
     await _deliverOpeningNotice(agent: moved);
     return moved;
+  }
+
+  /// Moves the images of [agent]'s pages to its new session [sessionId], so
+  /// deleting the old session keeps them. A failure is only logged: the agent
+  /// moved, and only those pages' images are missing.
+  Future<void> _movePageImages({required SesoriAgent agent, required String sessionId}) async {
+    try {
+      await _pageImages.moveSession(from: agent.sessionId, to: sessionId);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not move the page images of agent ${agent.id} to session $sessionId", error, stackTrace);
+    }
   }
 
   /// Lets go of the harness process of [agent]'s session it just left, which

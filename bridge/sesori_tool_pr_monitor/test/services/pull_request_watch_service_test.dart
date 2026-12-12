@@ -549,6 +549,32 @@ void main() {
     expect(h.store.sessionRecords.containsKey("s1"), isFalse);
   });
 
+  test("a report still waiting for a moved session goes to its new session, not the old one", () async {
+    await h.watch(sessionId: "s1");
+    final listener = PullRequestPollListener(service: h.service, host: h.host)..start();
+    addTearDown(listener.dispose);
+    await pumpEventQueue();
+    h.host.hold = true;
+    h.snapshots.enqueue(_withComment);
+    await h.poll();
+    await h.poll(after: const Duration(minutes: 2));
+    expect(h.host.sent, isEmpty);
+
+    h.host.addSession(sessionId: "s3");
+    h.store.sessionRecords["s3"] = h.store.sessionRecords.remove("s1") ?? {};
+    h.host.sessionMovesController.add((from: "s1", to: "s3"));
+    h.host
+      ..hold = false
+      ..release();
+    await pumpEventQueue();
+    expect(h.host.sent, isEmpty);
+    expect(h.host.outcomes, contains(SesoriToolNoticeOutcome.claimLost));
+
+    h.snapshots.enqueue(_withComment);
+    await h.poll(after: const Duration(minutes: 2));
+    expect(h.sentTo, ["s3"]);
+  });
+
   test("while the group is off, a PR still polls for a session the host always serves", () async {
     await h.watch(sessionId: "s1");
     h
