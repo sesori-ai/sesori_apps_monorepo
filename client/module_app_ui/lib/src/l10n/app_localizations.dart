@@ -4183,7 +4183,7 @@ abstract class AppLocalizations {
   /// One-line pitch on the desktop sign-in window's brand panel.
   ///
   /// In en, this message translates to:
-  /// **'Watch and steer your coding sessions from your desk or your phone.'**
+  /// **'Runs long-lived agents on your computer, gives them duties and brings you only what needs you.'**
   String get desktopLoginTagline;
 
   /// No description provided for @desktopLoginTitle.

@@ -140,9 +140,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
   under the 8 KB cap.
 - A new profile's orchestrator (first setup and `addProfile`) gets an opening notice whose guidance is the role line
   plus a first run. Sesori files one question page with one single-choice question, "Learn from my past sessions" or
-  "Start fresh", that says what a scan reads and that it stays on this computer (the harness's model provider sees
-  what is read, as in any session), and it reads nothing before the user picks the scan. First setup suggests the
-  scan; a later profile suggests "Start fresh", and its scan picks only the sessions whose project folder fits the
+  "Start fresh", with no intro, option descriptions or Recommended mark, so its Questions card offers one-tap answers.
+  The question's body says what a scan reads, that it stays on this computer (the harness's model provider sees what
+  is read, as in any session) and which choice Sesori suggests, and Sesori reads nothing before the user picks the
+  scan. First setup suggests the scan; a later profile suggests "Start fresh", and its scan picks only the sessions whose project folder fits the
   profile's name, by folder alone, before reading any. "Start fresh" goes straight to the playbook. The scan posts one
   chat line, reads through subagents about the first user message of each session from the last 35 days, saves a
   `work-index` skill (projects with folders, recurring work, open threads), drafts a success definition per main

@@ -31,7 +31,7 @@ class _MockAuthSession() extends Mock implements AuthSession;
 
 class _MockInstallationAnalyticsService() extends Mock implements InstallationAnalyticsService;
 
-const _tagline = "Watch and steer your coding sessions from your desk or your phone.";
+const _tagline = "Runs long-lived agents on your computer, gives them duties and brings you only what needs you.";
 const _legal = "By signing in, you accept our Terms of Use and Privacy Policy.";
 const _providerLabels = ["Continue with GitHub", "Continue with Apple", "Continue with Google"];
 const _authUrl = "https://auth.example.com/github";
