@@ -126,6 +126,7 @@ class const _AgentRows({
           children: [
             PregoGroupedRow(
               key: const Key("sesori-agents-sesori"),
+              selectableText: true,
               leading: const SesoriAgentMark(),
               title: const Text(sesoriName),
               subtitle: Text(
@@ -144,6 +145,7 @@ class const _AgentRows({
             // To-dos.
             PregoGroupedRow(
               key: const Key("sesori-agents-sesori-work"),
+              selectableText: true,
               // An avatar-sized box, so the text lines up with the other rows.
               leading: SizedBox.square(
                 dimension: 32,
@@ -157,6 +159,7 @@ class const _AgentRows({
             for (final AgentsRow(:agent, :activity, :nextDueAt) in loaded.agents)
               PregoGroupedRow(
                 key: Key("sesori-agent-${agent.id}"),
+                selectableText: true,
                 leading: SesoriAgentInitials(name: agent.name),
                 title: Text(agent.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
@@ -186,6 +189,7 @@ class const _AgentRows({
               for (final agent in loaded.retired)
                 PregoGroupedRow(
                   key: Key("sesori-agent-${agent.id}"),
+                  selectableText: true,
                   leading: SesoriAgentInitials(name: agent.name),
                   title: Text(agent.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(

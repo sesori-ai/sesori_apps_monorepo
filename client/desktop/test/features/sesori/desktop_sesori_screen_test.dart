@@ -762,6 +762,38 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );
 
+  testWidgets(
+    "a drag selects part of an agent's row and a pull request's row, and a click still opens them",
+    (tester) async {
+      whenListen(
+        pullRequests,
+        const Stream<SesoriPullRequestsState>.empty(),
+        initialState: const SesoriPullRequestsState.loaded(pullRequests: [_pullRequest]),
+      );
+      await pumpPage(tester, asOnDesktop: true);
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
+      await tester.pumpAndSettle();
+      final agentRow = find.byKey(const Key("sesori-agent-seo"));
+      expect(await dragAcross(tester, find.descendant(of: agentRow, matching: find.text("Codex · idle"))), "Codex ");
+      await tester.tap(agentRow);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: panel, matching: find.byType(SesoriAgentView)), findsOneWidget);
+
+      // The pull request's details open over the page.
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-pullRequests")));
+      await tester.pumpAndSettle();
+      final pullRequestRow = find.byKey(Key("sesori-pull-request-${sesoriPullRequestKey(pullRequest: _pullRequest)}"));
+      expect(
+        await dragAcross(tester, find.descendant(of: pullRequestRow, matching: find.text("Fix the footer"))),
+        "Fix the",
+      );
+      await tester.tap(pullRequestRow);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("sesori-pull-request-open-on-github")).hitTestable(), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
   testWidgets("a To-do opens within the To-dos tab, from its row or from a card in the chat", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester);

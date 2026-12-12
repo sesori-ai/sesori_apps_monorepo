@@ -305,6 +305,7 @@ class const _PullRequestRow({
       hint: loc.sesoriPullRequestDetailsHint,
       child: PregoGroupedRow(
         key: Key("sesori-pull-request-${sesoriPullRequestKey(pullRequest: pullRequest)}"),
+        selectableText: true,
         leading: Icon(look.glyph, size: 20, color: look.color),
         leadingWidth: 20,
         title: Text(watch.title, maxLines: 2, overflow: TextOverflow.ellipsis),

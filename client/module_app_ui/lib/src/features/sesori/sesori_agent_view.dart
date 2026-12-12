@@ -608,6 +608,7 @@ class const _SkillRows({
       for (final skill in skills)
         PregoGroupedRow(
           key: Key("sesori-agent-skill-${skill.id}"),
+          selectableText: true,
           title: Text(skill.name),
           subtitle: Text(subtitle(skill), maxLines: 2, overflow: TextOverflow.ellipsis),
           trailing: const Icon(TablerRegular.chevron_right),

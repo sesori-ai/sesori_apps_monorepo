@@ -2587,45 +2587,48 @@ class _PromptInputState() extends State<PromptInput> {
                   },
                   child: ComposerWordsBoxSlot(
                     box: _wordsBox,
-                    child: TextField(
-                      key: PromptInput.textFieldKey,
-                      controller: _controller,
-                      scrollController: _textScrollController,
-                      focusNode: _focusNode,
-                      minLines: 1,
-                      maxLines: growsInPlace ? 16 : 6,
-                      keyboardType: TextInputType.multiline,
-                      textInputAction: TextInputAction.newline,
-                      // Keeps the keyboard up while locked, so nothing moves.
-                      inputFormatters: [
-                        TextInputFormatter.withFunction(
-                          (previous, next) => previous.text != next.text && _refuseWhileLocked() ? previous : next,
+                    // The hint is a prompt, not page text a drag selects.
+                    child: SelectionContainer.disabled(
+                      child: TextField(
+                        key: PromptInput.textFieldKey,
+                        controller: _controller,
+                        scrollController: _textScrollController,
+                        focusNode: _focusNode,
+                        minLines: 1,
+                        maxLines: growsInPlace ? 16 : 6,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        // Keeps the keyboard up while locked, so nothing moves.
+                        inputFormatters: [
+                          TextInputFormatter.withFunction(
+                            (previous, next) => previous.text != next.text && _refuseWhileLocked() ? previous : next,
+                          ),
+                        ],
+                        contextMenuBuilder: (_, editableTextState) =>
+                            _buildComposerContextMenu(editableTextState: editableTextState),
+                        // Material's default keeps focus on mobile touch taps;
+                        // this composer wants outside taps (e.g. the picker
+                        // pills above the region) to dismiss the keyboard — the
+                        // behaviour the TextFieldTapRegion grouping was built
+                        // around.
+                        onTapOutside: (_) => _focusNode.unfocus(),
+                        style: _fieldStyle(context),
+                        decoration: InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                          // Growing in place stops at a third of the window and
+                          // then scrolls, so a short window keeps the selectors
+                          // above the draft on screen.
+                          constraints: growsInPlace
+                              ? BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height / 3)
+                              : null,
+                          contentPadding: ComposerWordsBox.contentPadding,
+                          // Command-aware placeholder: the staged command's hint,
+                          // else the follow-up/default prompt hint.
+                          hint: _transcribesInField ? _buildTranscribingShimmer(context) : null,
+                          hintText: _transcribesInField ? null : _hintText(context),
+                          hintStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
                         ),
-                      ],
-                      contextMenuBuilder: (_, editableTextState) =>
-                          _buildComposerContextMenu(editableTextState: editableTextState),
-                      // Material's default keeps focus on mobile touch taps;
-                      // this composer wants outside taps (e.g. the picker
-                      // pills above the region) to dismiss the keyboard — the
-                      // behaviour the TextFieldTapRegion grouping was built
-                      // around.
-                      onTapOutside: (_) => _focusNode.unfocus(),
-                      style: _fieldStyle(context),
-                      decoration: InputDecoration(
-                        isCollapsed: true,
-                        border: InputBorder.none,
-                        // Growing in place stops at a third of the window and
-                        // then scrolls, so a short window keeps the selectors
-                        // above the draft on screen.
-                        constraints: growsInPlace
-                            ? BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height / 3)
-                            : null,
-                        contentPadding: ComposerWordsBox.contentPadding,
-                        // Command-aware placeholder: the staged command's hint,
-                        // else the follow-up/default prompt hint.
-                        hint: _transcribesInField ? _buildTranscribingShimmer(context) : null,
-                        hintText: _transcribesInField ? null : _hintText(context),
-                        hintStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
                       ),
                     ),
                   ),
