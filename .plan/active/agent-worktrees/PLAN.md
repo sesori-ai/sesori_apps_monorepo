@@ -138,6 +138,9 @@
 - Tests: every rule clause blocks removal on its own; a gone folder; a failed `gh` call keeps the worktree; a failed
   removal keeps the row. In the gone-folder case, a second missing worktree in the same repository that Sesori did not
   make keeps its git registration.
+- As built: `AgentWorktreeService.cleanUp` serves both the pass and `remove_worktree`, and runs the local checks again
+  with the freshly loaded agent right before removing, so an agent that resumed during the PR lookup keeps its
+  worktree. A removal git refuses reads "kept: git could not remove it".
 
 ### Complexity budget
 
