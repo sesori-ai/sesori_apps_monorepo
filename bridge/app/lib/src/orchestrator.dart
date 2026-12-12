@@ -762,6 +762,7 @@ class Orchestrator({
           },
       },
       repository: catalogImportRepository,
+      sesoriAgents: _sesoriAgents,
     );
     final catalogHydrationListener = PluginCatalogHydrationListener(
       readyPluginIds: _pluginLifecycleService.readyPluginIds,

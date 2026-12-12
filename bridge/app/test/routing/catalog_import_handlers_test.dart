@@ -12,11 +12,13 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../bridge/routing/routing_test_helpers.dart";
+import "../helpers/sesori_roster_test_support.dart";
 
 void main() {
   CatalogImportService createService(CatalogImportRepository repository) {
     return CatalogImportService(
       repository: repository,
+      sesoriAgents: const FakeSesoriAgents(),
       orderedPluginIds: const ["selected", "other"],
       emptyHydrationPolicies: const {
         "selected": CatalogEmptyHydrationPolicy.complete,
@@ -122,6 +124,7 @@ class _HandlerCatalogImportRepository({final Completer<void>? release}) implemen
   Stream<CatalogImportProgress> importCatalog({
     required String pluginId,
     required CatalogImportControl control,
+    required bool Function({required String sessionId}) keepsStoredModel,
   }) async* {
     importCalls++;
     this.control = control;

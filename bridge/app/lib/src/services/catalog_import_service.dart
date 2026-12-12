@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/catalog_import_repository.dart";
 import "../repositories/models/catalog_import_control.dart";
+import "../repositories/sesori_agent_repository.dart";
 
 /// Both triggers discover projects using the same visibility defaults.
 /// A rescan bypasses the startup hydration marker, not project hiding.
@@ -25,6 +26,7 @@ class CatalogImportPluginUnavailableException({required final String pluginId}) 
 
 class CatalogImportService({
   required final CatalogImportRepository _repository,
+  required final SesoriAgentRepository _sesoriAgents,
   required List<String> orderedPluginIds,
   required Map<String, CatalogEmptyHydrationPolicy> emptyHydrationPolicies,
 }) {
@@ -145,7 +147,11 @@ class CatalogImportService({
         if (!control.rescanRequested && completion != null) return;
       }
 
-      await for (final progress in _repository.importCatalog(pluginId: pluginId, control: control)) {
+      await for (final progress in _repository.importCatalog(
+        pluginId: pluginId,
+        control: control,
+        keepsStoredModel: _sesoriAgents.isPivotSession,
+      )) {
         if (progress
             case CatalogImportCommitting(
               sessionsSeen: 0,
