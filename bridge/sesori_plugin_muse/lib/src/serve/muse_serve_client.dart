@@ -144,12 +144,17 @@ class MuseServeClient({required final AcpStdioClient _rpc}) {
     timeout: timeout,
   );
 
-  /// Compacts the session's context, Muse's `/compact`.
-  Future<void> compact({required String sessionId, required Duration timeout}) => _rpc.request(
-    method: MuseServeMethods.sessionCompact,
-    params: MuseSessionCompactParams(commandId: _newCommandId(), sessionId: sessionId).toJson(),
-    timeout: timeout,
-  );
+  /// Compacts the session's context, Muse's `/compact`. The ack only admits
+  /// the work: unless it is a `noop`, the outcome arrives later as a
+  /// `compaction` item.
+  Future<MuseSessionCompactResult> compact({required String sessionId, required Duration timeout}) async {
+    final raw = await _rpc.request(
+      method: MuseServeMethods.sessionCompact,
+      params: MuseSessionCompactParams(commandId: _newCommandId(), sessionId: sessionId).toJson(),
+      timeout: timeout,
+    );
+    return MuseSessionCompactResult.fromJson(_asJson(raw: raw));
+  }
 
   /// Lists the configured models with their reasoning-effort variants. Needs
   /// no session.
@@ -255,7 +260,7 @@ class MuseServeClient({required final AcpStdioClient _rpc}) {
       };
     } on Object catch (error, stack) {
       Log.w("[muse-serve] dropping malformed ${notification.method} notification", error, stack);
-      return MuseUnknownNotification(sessionId: "", method: notification.method);
+      return MuseUnknownNotification(sessionId: null, method: notification.method);
     }
   }
 
@@ -280,7 +285,7 @@ class MuseServeClient({required final AcpStdioClient _rpc}) {
       MuseApprovalResolvedNotification(sessionId: params.sessionId, approvalId: params.approvalId);
 
   static MuseUnknownNotification _unknown({required String method, required Map<String, dynamic> params}) =>
-      MuseUnknownNotification(sessionId: MuseSessionScopedParams.fromJson(params).sessionId ?? "", method: method);
+      MuseUnknownNotification(sessionId: MuseSessionScopedParams.fromJson(params).sessionId, method: method);
 
   static MuseServeServerRequest _parseServerRequest({required AcpServerRequest request}) {
     if (request.method != MuseServeMethods.approvalRequest) {

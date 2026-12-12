@@ -1536,7 +1536,9 @@ mixin _$MuseItem {
  String get itemId;@JsonKey(unknownEnumValue: MuseItemKind.unknown) MuseItemKind get kind;@JsonKey(unknownEnumValue: MuseItemStatus.unknown) MuseItemStatus get status; String? get turnId;/// `userMessage` prompt or `agentMessage` reply.
  String? get text;/// `reasoning` summary parts.
  List<String>? get summary;/// `toolCall` fields.
- String? get tool; String? get args; String? get callId; String? get visibleOutput; String? get failureReason; MuseToolDisplayLabel? get displayLabel;
+ String? get tool; String? get args; String? get callId; String? get visibleOutput; String? get failureReason; MuseToolDisplayLabel? get displayLabel;/// `compaction` fields, set on the terminal item: [reason] says why it
+/// was a no-op or failed (`"no_compactable_history"`).
+@JsonKey(unknownEnumValue: MuseCompactionOutcome.unknown) MuseCompactionOutcome? get outcome; String? get reason;
 /// Create a copy of MuseItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1548,20 +1550,20 @@ $MuseItemCopyWith<MuseItem> get copyWith => _$MuseItemCopyWithImpl<MuseItem>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as MuseItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseItem&&(identical(other.itemId, _this.itemId) || other.itemId == _this.itemId)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.turnId, _this.turnId) || other.turnId == _this.turnId)&&(identical(other.text, _this.text) || other.text == _this.text)&&const DeepCollectionEquality().equals(other.summary, _this.summary)&&(identical(other.tool, _this.tool) || other.tool == _this.tool)&&(identical(other.args, _this.args) || other.args == _this.args)&&(identical(other.callId, _this.callId) || other.callId == _this.callId)&&(identical(other.visibleOutput, _this.visibleOutput) || other.visibleOutput == _this.visibleOutput)&&(identical(other.failureReason, _this.failureReason) || other.failureReason == _this.failureReason)&&(identical(other.displayLabel, _this.displayLabel) || other.displayLabel == _this.displayLabel));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseItem&&(identical(other.itemId, _this.itemId) || other.itemId == _this.itemId)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.turnId, _this.turnId) || other.turnId == _this.turnId)&&(identical(other.text, _this.text) || other.text == _this.text)&&const DeepCollectionEquality().equals(other.summary, _this.summary)&&(identical(other.tool, _this.tool) || other.tool == _this.tool)&&(identical(other.args, _this.args) || other.args == _this.args)&&(identical(other.callId, _this.callId) || other.callId == _this.callId)&&(identical(other.visibleOutput, _this.visibleOutput) || other.visibleOutput == _this.visibleOutput)&&(identical(other.failureReason, _this.failureReason) || other.failureReason == _this.failureReason)&&(identical(other.displayLabel, _this.displayLabel) || other.displayLabel == _this.displayLabel)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.reason, _this.reason) || other.reason == _this.reason));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as MuseItem;
-  return Object.hash(runtimeType,_this.itemId,_this.kind,_this.status,_this.turnId,_this.text,const DeepCollectionEquality().hash(_this.summary),_this.tool,_this.args,_this.callId,_this.visibleOutput,_this.failureReason,_this.displayLabel);
+  return Object.hash(runtimeType,_this.itemId,_this.kind,_this.status,_this.turnId,_this.text,const DeepCollectionEquality().hash(_this.summary),_this.tool,_this.args,_this.callId,_this.visibleOutput,_this.failureReason,_this.displayLabel,_this.outcome,_this.reason);
 }
 
 @override
 String toString() {
   final _this = this as MuseItem;
-  return 'MuseItem(itemId: ${_this.itemId}, kind: ${_this.kind}, status: ${_this.status}, turnId: ${_this.turnId}, text: ${_this.text}, summary: ${_this.summary}, tool: ${_this.tool}, args: ${_this.args}, callId: ${_this.callId}, visibleOutput: ${_this.visibleOutput}, failureReason: ${_this.failureReason}, displayLabel: ${_this.displayLabel})';
+  return 'MuseItem(itemId: ${_this.itemId}, kind: ${_this.kind}, status: ${_this.status}, turnId: ${_this.turnId}, text: ${_this.text}, summary: ${_this.summary}, tool: ${_this.tool}, args: ${_this.args}, callId: ${_this.callId}, visibleOutput: ${_this.visibleOutput}, failureReason: ${_this.failureReason}, displayLabel: ${_this.displayLabel}, outcome: ${_this.outcome}, reason: ${_this.reason})';
 }
 
 
@@ -1572,7 +1574,7 @@ abstract mixin class $MuseItemCopyWith<$Res>  {
   factory $MuseItemCopyWith(MuseItem value, $Res Function(MuseItem) _then) = _$MuseItemCopyWithImpl;
 @useResult
 $Res call({
- String itemId,@JsonKey(unknownEnumValue: MuseItemKind.unknown) MuseItemKind kind,@JsonKey(unknownEnumValue: MuseItemStatus.unknown) MuseItemStatus status, String? turnId, String? text, List<String>? summary, String? tool, String? args, String? callId, String? visibleOutput, String? failureReason, MuseToolDisplayLabel? displayLabel
+ String itemId,@JsonKey(unknownEnumValue: MuseItemKind.unknown) MuseItemKind kind,@JsonKey(unknownEnumValue: MuseItemStatus.unknown) MuseItemStatus status, String? turnId, String? text, List<String>? summary, String? tool, String? args, String? callId, String? visibleOutput, String? failureReason, MuseToolDisplayLabel? displayLabel,@JsonKey(unknownEnumValue: MuseCompactionOutcome.unknown) MuseCompactionOutcome? outcome, String? reason
 });
 
 
@@ -1589,7 +1591,7 @@ class _$MuseItemCopyWithImpl<$Res>
 
 /// Create a copy of MuseItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? itemId = null,Object? kind = null,Object? status = null,Object? turnId = freezed,Object? text = freezed,Object? summary = freezed,Object? tool = freezed,Object? args = freezed,Object? callId = freezed,Object? visibleOutput = freezed,Object? failureReason = freezed,Object? displayLabel = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? itemId = null,Object? kind = null,Object? status = null,Object? turnId = freezed,Object? text = freezed,Object? summary = freezed,Object? tool = freezed,Object? args = freezed,Object? callId = freezed,Object? visibleOutput = freezed,Object? failureReason = freezed,Object? displayLabel = freezed,Object? outcome = freezed,Object? reason = freezed,}) {
   return _then(MuseItem(
 itemId: null == itemId ? _self.itemId : itemId // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
@@ -1603,7 +1605,9 @@ as String?,callId: freezed == callId ? _self.callId : callId // ignore: cast_nul
 as String?,visibleOutput: freezed == visibleOutput ? _self.visibleOutput : visibleOutput // ignore: cast_nullable_to_non_nullable
 as String?,failureReason: freezed == failureReason ? _self.failureReason : failureReason // ignore: cast_nullable_to_non_nullable
 as String?,displayLabel: freezed == displayLabel ? _self.displayLabel : displayLabel // ignore: cast_nullable_to_non_nullable
-as MuseToolDisplayLabel?,
+as MuseToolDisplayLabel?,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as MuseCompactionOutcome?,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of MuseItem
@@ -1627,7 +1631,7 @@ $MuseToolDisplayLabelCopyWith<$Res>? get displayLabel {
 @JsonSerializable(createToJson: false)
 
 class _MuseItem implements MuseItem {
-  const _MuseItem({required this.itemId, @JsonKey(unknownEnumValue: MuseItemKind.unknown) required this.kind, @JsonKey(unknownEnumValue: MuseItemStatus.unknown) required this.status, required this.turnId, required this.text, required  List<String>? summary, required this.tool, required this.args, required this.callId, required this.visibleOutput, required this.failureReason, required this.displayLabel}): _summary = summary;
+  const _MuseItem({required this.itemId, @JsonKey(unknownEnumValue: MuseItemKind.unknown) required this.kind, @JsonKey(unknownEnumValue: MuseItemStatus.unknown) required this.status, required this.turnId, required this.text, required  List<String>? summary, required this.tool, required this.args, required this.callId, required this.visibleOutput, required this.failureReason, required this.displayLabel, @JsonKey(unknownEnumValue: MuseCompactionOutcome.unknown) required this.outcome, required this.reason}): _summary = summary;
   factory _MuseItem.fromJson(Map<String, dynamic> json) => _$MuseItemFromJson(json);
 
 @override final  String itemId;
@@ -1654,6 +1658,10 @@ class _MuseItem implements MuseItem {
 @override final  String? visibleOutput;
 @override final  String? failureReason;
 @override final  MuseToolDisplayLabel? displayLabel;
+/// `compaction` fields, set on the terminal item: [reason] says why it
+/// was a no-op or failed (`"no_compactable_history"`).
+@override@JsonKey(unknownEnumValue: MuseCompactionOutcome.unknown) final  MuseCompactionOutcome? outcome;
+@override final  String? reason;
 
 /// Create a copy of MuseItem
 /// with the given fields replaced by the non-null parameter values.
@@ -1665,18 +1673,18 @@ _$MuseItemCopyWith<_MuseItem> get copyWith => __$MuseItemCopyWithImpl<_MuseItem>
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MuseItem&&(identical(other.itemId, itemId) || other.itemId == itemId)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.status, status) || other.status == status)&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.text, text) || other.text == text)&&const DeepCollectionEquality().equals(other.summary, _summary)&&(identical(other.tool, tool) || other.tool == tool)&&(identical(other.args, args) || other.args == args)&&(identical(other.callId, callId) || other.callId == callId)&&(identical(other.visibleOutput, visibleOutput) || other.visibleOutput == visibleOutput)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason)&&(identical(other.displayLabel, displayLabel) || other.displayLabel == displayLabel));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MuseItem&&(identical(other.itemId, itemId) || other.itemId == itemId)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.status, status) || other.status == status)&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.text, text) || other.text == text)&&const DeepCollectionEquality().equals(other.summary, _summary)&&(identical(other.tool, tool) || other.tool == tool)&&(identical(other.args, args) || other.args == args)&&(identical(other.callId, callId) || other.callId == callId)&&(identical(other.visibleOutput, visibleOutput) || other.visibleOutput == visibleOutput)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason)&&(identical(other.displayLabel, displayLabel) || other.displayLabel == displayLabel)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.reason, reason) || other.reason == reason));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,itemId,kind,status,turnId,text,const DeepCollectionEquality().hash(_summary),tool,args,callId,visibleOutput,failureReason,displayLabel);
+    return Object.hash(runtimeType,itemId,kind,status,turnId,text,const DeepCollectionEquality().hash(_summary),tool,args,callId,visibleOutput,failureReason,displayLabel,outcome,reason);
 }
 
 @override
 String toString() {
-    return 'MuseItem(itemId: $itemId, kind: $kind, status: $status, turnId: $turnId, text: $text, summary: $summary, tool: $tool, args: $args, callId: $callId, visibleOutput: $visibleOutput, failureReason: $failureReason, displayLabel: $displayLabel)';
+    return 'MuseItem(itemId: $itemId, kind: $kind, status: $status, turnId: $turnId, text: $text, summary: $summary, tool: $tool, args: $args, callId: $callId, visibleOutput: $visibleOutput, failureReason: $failureReason, displayLabel: $displayLabel, outcome: $outcome, reason: $reason)';
 }
 
 
@@ -1687,7 +1695,7 @@ abstract mixin class _$MuseItemCopyWith<$Res> implements $MuseItemCopyWith<$Res>
   factory _$MuseItemCopyWith(_MuseItem value, $Res Function(_MuseItem) _then) = __$MuseItemCopyWithImpl;
 @override @useResult
 $Res call({
- String itemId,@JsonKey(unknownEnumValue: MuseItemKind.unknown) MuseItemKind kind,@JsonKey(unknownEnumValue: MuseItemStatus.unknown) MuseItemStatus status, String? turnId, String? text, List<String>? summary, String? tool, String? args, String? callId, String? visibleOutput, String? failureReason, MuseToolDisplayLabel? displayLabel
+ String itemId,@JsonKey(unknownEnumValue: MuseItemKind.unknown) MuseItemKind kind,@JsonKey(unknownEnumValue: MuseItemStatus.unknown) MuseItemStatus status, String? turnId, String? text, List<String>? summary, String? tool, String? args, String? callId, String? visibleOutput, String? failureReason, MuseToolDisplayLabel? displayLabel,@JsonKey(unknownEnumValue: MuseCompactionOutcome.unknown) MuseCompactionOutcome? outcome, String? reason
 });
 
 
@@ -1704,7 +1712,7 @@ class __$MuseItemCopyWithImpl<$Res>
 
 /// Create a copy of MuseItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? itemId = null,Object? kind = null,Object? status = null,Object? turnId = freezed,Object? text = freezed,Object? summary = freezed,Object? tool = freezed,Object? args = freezed,Object? callId = freezed,Object? visibleOutput = freezed,Object? failureReason = freezed,Object? displayLabel = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? itemId = null,Object? kind = null,Object? status = null,Object? turnId = freezed,Object? text = freezed,Object? summary = freezed,Object? tool = freezed,Object? args = freezed,Object? callId = freezed,Object? visibleOutput = freezed,Object? failureReason = freezed,Object? displayLabel = freezed,Object? outcome = freezed,Object? reason = freezed,}) {
   return _then(_MuseItem(
 itemId: null == itemId ? _self.itemId : itemId // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
@@ -1718,7 +1726,9 @@ as String?,callId: freezed == callId ? _self.callId : callId // ignore: cast_nul
 as String?,visibleOutput: freezed == visibleOutput ? _self.visibleOutput : visibleOutput // ignore: cast_nullable_to_non_nullable
 as String?,failureReason: freezed == failureReason ? _self.failureReason : failureReason // ignore: cast_nullable_to_non_nullable
 as String?,displayLabel: freezed == displayLabel ? _self.displayLabel : displayLabel // ignore: cast_nullable_to_non_nullable
-as MuseToolDisplayLabel?,
+as MuseToolDisplayLabel?,outcome: freezed == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
+as MuseCompactionOutcome?,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -2526,10 +2536,153 @@ as String,
 
 
 /// @nodoc
+mixin _$MuseSessionCompactResult {
+
+@JsonKey(unknownEnumValue: MuseCompactStatus.unknown) MuseCompactStatus get status;/// Why a `noop` did nothing (`"no_compactable_history"`).
+ String? get reason;
+/// Create a copy of MuseSessionCompactResult
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MuseSessionCompactResultCopyWith<MuseSessionCompactResult> get copyWith => _$MuseSessionCompactResultCopyWithImpl<MuseSessionCompactResult>(this as MuseSessionCompactResult, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as MuseSessionCompactResult;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MuseSessionCompactResult&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.reason, _this.reason) || other.reason == _this.reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as MuseSessionCompactResult;
+  return Object.hash(runtimeType,_this.status,_this.reason);
+}
+
+@override
+String toString() {
+  final _this = this as MuseSessionCompactResult;
+  return 'MuseSessionCompactResult(status: ${_this.status}, reason: ${_this.reason})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MuseSessionCompactResultCopyWith<$Res>  {
+  factory $MuseSessionCompactResultCopyWith(MuseSessionCompactResult value, $Res Function(MuseSessionCompactResult) _then) = _$MuseSessionCompactResultCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: MuseCompactStatus.unknown) MuseCompactStatus status, String? reason
+});
+
+
+
+
+}
+/// @nodoc
+class _$MuseSessionCompactResultCopyWithImpl<$Res>
+    implements $MuseSessionCompactResultCopyWith<$Res> {
+  _$MuseSessionCompactResultCopyWithImpl(this._self, this._then);
+
+  final MuseSessionCompactResult _self;
+  final $Res Function(MuseSessionCompactResult) _then;
+
+/// Create a copy of MuseSessionCompactResult
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? reason = freezed,}) {
+  return _then(MuseSessionCompactResult(
+status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as MuseCompactStatus,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _MuseSessionCompactResult implements MuseSessionCompactResult {
+  const _MuseSessionCompactResult({@JsonKey(unknownEnumValue: MuseCompactStatus.unknown) required this.status, required this.reason});
+  factory _MuseSessionCompactResult.fromJson(Map<String, dynamic> json) => _$MuseSessionCompactResultFromJson(json);
+
+@override@JsonKey(unknownEnumValue: MuseCompactStatus.unknown) final  MuseCompactStatus status;
+/// Why a `noop` did nothing (`"no_compactable_history"`).
+@override final  String? reason;
+
+/// Create a copy of MuseSessionCompactResult
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$MuseSessionCompactResultCopyWith<_MuseSessionCompactResult> get copyWith => __$MuseSessionCompactResultCopyWithImpl<_MuseSessionCompactResult>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MuseSessionCompactResult&&(identical(other.status, status) || other.status == status)&&(identical(other.reason, reason) || other.reason == reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,status,reason);
+}
+
+@override
+String toString() {
+    return 'MuseSessionCompactResult(status: $status, reason: $reason)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$MuseSessionCompactResultCopyWith<$Res> implements $MuseSessionCompactResultCopyWith<$Res> {
+  factory _$MuseSessionCompactResultCopyWith(_MuseSessionCompactResult value, $Res Function(_MuseSessionCompactResult) _then) = __$MuseSessionCompactResultCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: MuseCompactStatus.unknown) MuseCompactStatus status, String? reason
+});
+
+
+
+
+}
+/// @nodoc
+class __$MuseSessionCompactResultCopyWithImpl<$Res>
+    implements _$MuseSessionCompactResultCopyWith<$Res> {
+  __$MuseSessionCompactResultCopyWithImpl(this._self, this._then);
+
+  final _MuseSessionCompactResult _self;
+  final $Res Function(_MuseSessionCompactResult) _then;
+
+/// Create a copy of MuseSessionCompactResult
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? reason = freezed,}) {
+  return _then(_MuseSessionCompactResult(
+status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as MuseCompactStatus,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$MuseModelInfo {
 
- String get modelId; String? get displayLabel; bool get isActive; bool get isDefault;@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) MuseReasoningEffort? get defaultReasoningEffort;/// The reasoning efforts this model accepts.
-@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) List<MuseReasoningEffort> get variants;
+ String get modelId; String? get displayLabel; bool get isActive; bool get isDefault;@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) MuseReasoningEffort? get defaultReasoningEffort;/// The reasoning efforts this model accepts. Muse sends the string
+/// `"unknown"` instead of a list when they are unavailable; that reads as
+/// none, and the model stays selectable.
+@JsonKey(fromJson: _effortVariantsFromJson) List<MuseReasoningEffort> get variants;
 /// Create a copy of MuseModelInfo
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2565,7 +2718,7 @@ abstract mixin class $MuseModelInfoCopyWith<$Res>  {
   factory $MuseModelInfoCopyWith(MuseModelInfo value, $Res Function(MuseModelInfo) _then) = _$MuseModelInfoCopyWithImpl;
 @useResult
 $Res call({
- String modelId, String? displayLabel, bool isActive, bool isDefault,@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) MuseReasoningEffort? defaultReasoningEffort,@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) List<MuseReasoningEffort> variants
+ String modelId, String? displayLabel, bool isActive, bool isDefault,@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) MuseReasoningEffort? defaultReasoningEffort,@JsonKey(fromJson: _effortVariantsFromJson) List<MuseReasoningEffort> variants
 });
 
 
@@ -2602,7 +2755,7 @@ as List<MuseReasoningEffort>,
 @JsonSerializable(createToJson: false)
 
 class _MuseModelInfo implements MuseModelInfo {
-  const _MuseModelInfo({required this.modelId, required this.displayLabel, this.isActive = false, this.isDefault = false, @JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) required this.defaultReasoningEffort, @JsonKey(unknownEnumValue: MuseReasoningEffort.unknown)  List<MuseReasoningEffort> variants = const <MuseReasoningEffort>[]}): _variants = variants;
+  const _MuseModelInfo({required this.modelId, required this.displayLabel, this.isActive = false, this.isDefault = false, @JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) required this.defaultReasoningEffort, @JsonKey(fromJson: _effortVariantsFromJson)  List<MuseReasoningEffort> variants = const <MuseReasoningEffort>[]}): _variants = variants;
   factory _MuseModelInfo.fromJson(Map<String, dynamic> json) => _$MuseModelInfoFromJson(json);
 
 @override final  String modelId;
@@ -2610,10 +2763,14 @@ class _MuseModelInfo implements MuseModelInfo {
 @override@JsonKey() final  bool isActive;
 @override@JsonKey() final  bool isDefault;
 @override@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) final  MuseReasoningEffort? defaultReasoningEffort;
-/// The reasoning efforts this model accepts.
+/// The reasoning efforts this model accepts. Muse sends the string
+/// `"unknown"` instead of a list when they are unavailable; that reads as
+/// none, and the model stays selectable.
  final  List<MuseReasoningEffort> _variants;
-/// The reasoning efforts this model accepts.
-@override@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) List<MuseReasoningEffort> get variants {
+/// The reasoning efforts this model accepts. Muse sends the string
+/// `"unknown"` instead of a list when they are unavailable; that reads as
+/// none, and the model stays selectable.
+@override@JsonKey(fromJson: _effortVariantsFromJson) List<MuseReasoningEffort> get variants {
   if (_variants is EqualUnmodifiableListView) return _variants;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_variants);
@@ -2652,7 +2809,7 @@ abstract mixin class _$MuseModelInfoCopyWith<$Res> implements $MuseModelInfoCopy
   factory _$MuseModelInfoCopyWith(_MuseModelInfo value, $Res Function(_MuseModelInfo) _then) = __$MuseModelInfoCopyWithImpl;
 @override @useResult
 $Res call({
- String modelId, String? displayLabel, bool isActive, bool isDefault,@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) MuseReasoningEffort? defaultReasoningEffort,@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) List<MuseReasoningEffort> variants
+ String modelId, String? displayLabel, bool isActive, bool isDefault,@JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) MuseReasoningEffort? defaultReasoningEffort,@JsonKey(fromJson: _effortVariantsFromJson) List<MuseReasoningEffort> variants
 });
 
 

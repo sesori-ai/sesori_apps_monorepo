@@ -210,6 +210,18 @@ void main() {
     ]);
   });
 
+  test("listModels keeps a model whose effort variants are unknown", () async {
+    final (_, result) = await roundTrip(
+      call: () => client.listModels(sessionId: null),
+      result: modelListResultWithUnknownVariants(),
+    );
+
+    expect(result.models.map((model) => model.modelId), ["test-oai", "opaque"]);
+    expect(result.models.first.variants, hasLength(6));
+    expect(result.models.last.variants, isEmpty);
+    expect(result.models.last.isActive, isTrue);
+  });
+
   test("model and effort changes carry fresh command ids", () async {
     final (modelRequest, _) = await roundTrip(
       call: () => client.setModel(sessionId: fixtureSessionId, modelId: "test-oai"),
@@ -232,15 +244,39 @@ void main() {
       call: () => client.interruptTurn(sessionId: fixtureSessionId, turnId: fixtureTurnId),
       result: const <String, dynamic>{},
     );
-    final (compact, _) = await roundTrip(
+    final (compact, ack) = await roundTrip(
       call: () => client.compact(sessionId: fixtureSessionId, timeout: const Duration(seconds: 5)),
-      result: const <String, dynamic>{},
+      result: compactAcceptedResult(),
     );
 
     expect(interrupt["method"], "turn/interrupt");
     expect((interrupt["params"] as Map<String, dynamic>)["turnId"], fixtureTurnId);
     expect(compact["method"], "session/compact");
     expect((compact["params"] as Map<String, dynamic>)["sessionId"], fixtureSessionId);
+    expect(ack.status, MuseCompactStatus.accepted);
+  });
+
+  test("a compact no-op says why at once", () async {
+    final (_, ack) = await roundTrip(
+      call: () => client.compact(sessionId: fixtureSessionId, timeout: const Duration(seconds: 5)),
+      result: compactNoopResult(),
+    );
+
+    expect(ack.status, MuseCompactStatus.noop);
+    expect(ack.reason, "no_compactable_history");
+  });
+
+  test("an admitted compaction that fails ends in a typed compaction item", () async {
+    final received = <MuseServeNotification>[];
+    final subscription = client.notifications.listen(received.add);
+    process.emit({"jsonrpc": "2.0", "method": "item/completed", "params": compactionFailed()});
+    await pumpEventQueue();
+    await subscription.cancel();
+
+    final item = (received.single as MuseItemNotification).item;
+    expect(item.kind, MuseItemKind.compaction);
+    expect(item.outcome, MuseCompactionOutcome.failed);
+    expect(item.reason, "summarizer_failed");
   });
 
   test("an approval request parses, and the decision names its current stage", () async {
@@ -313,13 +349,14 @@ void main() {
       ("approval/resolved", {"sessionId": fixtureSessionId, "approvalId": "a1", "decision": "approved"}),
       ("session/branchChanged", {"sessionId": fixtureSessionId, "branch": "main"}),
       ("item/delta", {"sessionId": fixtureSessionId}),
+      ("session/listChanged", <String, dynamic>{}),
     ]) {
       process.emit({"jsonrpc": "2.0", "method": method, "params": params});
     }
     await pumpEventQueue();
     await subscription.cancel();
 
-    expect(received, hasLength(7));
+    expect(received, hasLength(8));
     expect(
       received[0],
       isA<MuseItemNotification>()
@@ -348,8 +385,18 @@ void main() {
           .having((n) => n.method, "method", "session/branchChanged")
           .having((n) => n.sessionId, "sessionId", fixtureSessionId),
     );
-    expect(received[6], isA<MuseUnknownNotification>().having((n) => n.method, "method", "item/delta"));
-    expect(received.take(5).map((n) => n.sessionId), everyElement(fixtureSessionId));
+    expect(
+      received[6],
+      isA<MuseUnknownNotification>()
+          .having((n) => n.method, "method", "item/delta")
+          .having((n) => n.sessionId, "sessionId", isNull),
+    );
+    expect(
+      received[7],
+      isA<MuseUnknownNotification>()
+          .having((n) => n.method, "method", "session/listChanged")
+          .having((n) => n.sessionId, "sessionId", isNull),
+    );
   });
 
   test("open enums fall back to unknown", () {

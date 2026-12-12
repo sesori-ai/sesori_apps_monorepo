@@ -6,17 +6,17 @@ part of 'muse_serve_protocol.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Map<String, dynamic> _$MuseClientInfoToJson(_MuseClientInfo instance) =>
-    <String, dynamic>{'name': instance.name, 'version': instance.version};
+Map<String, dynamic> _$MuseClientInfoToJson(_MuseClientInfo instance) => <String, dynamic>{
+  'name': instance.name,
+  'version': instance.version,
+};
 
 Map<String, dynamic> _$MuseClientCapabilitiesToJson(
   _MuseClientCapabilities instance,
 ) => <String, dynamic>{
   'experimentalApi': instance.experimentalApi,
   'userInputDialogs': instance.userInputDialogs,
-  'requestedCapabilities': instance.requestedCapabilities
-      .map((e) => _$MuseCapabilityEnumMap[e]!)
-      .toList(),
+  'requestedCapabilities': instance.requestedCapabilities.map((e) => _$MuseCapabilityEnumMap[e]!).toList(),
 };
 
 const _$MuseCapabilityEnumMap = {
@@ -43,11 +43,10 @@ const _$MuseMcpTransportEnumMap = {
   MuseMcpTransport.streamableHttp: 'streamableHttp',
 };
 
-Map<String, dynamic> _$MuseSessionConfigToJson(_MuseSessionConfig instance) =>
-    <String, dynamic>{
-      'admitSessionMcpServers': instance.admitSessionMcpServers,
-      'mcpServers': instance.mcpServers.map((k, e) => MapEntry(k, e.toJson())),
-    };
+Map<String, dynamic> _$MuseSessionConfigToJson(_MuseSessionConfig instance) => <String, dynamic>{
+  'admitSessionMcpServers': instance.admitSessionMcpServers,
+  'mcpServers': instance.mcpServers.map((k, e) => MapEntry(k, e.toJson())),
+};
 
 Map<String, dynamic> _$MuseSessionStartParamsToJson(
   _MuseSessionStartParams instance,
@@ -82,15 +81,16 @@ Map<String, dynamic> _$MuseSessionListParamsToJson(
   'cursor': ?instance.cursor,
 };
 
-Map<String, dynamic> _$MuseTextInputPartToJson(MuseTextInputPart instance) =>
-    <String, dynamic>{'text': instance.text, 'type': instance.$type};
+Map<String, dynamic> _$MuseTextInputPartToJson(MuseTextInputPart instance) => <String, dynamic>{
+  'text': instance.text,
+  'type': instance.$type,
+};
 
-Map<String, dynamic> _$MuseImageInputPartToJson(MuseImageInputPart instance) =>
-    <String, dynamic>{
-      'base64Data': instance.base64Data,
-      'mediaType': instance.mediaType,
-      'type': instance.$type,
-    };
+Map<String, dynamic> _$MuseImageInputPartToJson(MuseImageInputPart instance) => <String, dynamic>{
+  'base64Data': instance.base64Data,
+  'mediaType': instance.mediaType,
+  'type': instance.$type,
+};
 
 Map<String, dynamic> _$MuseTurnStartParamsToJson(
   _MuseTurnStartParams instance,
@@ -119,8 +119,9 @@ Map<String, dynamic> _$MuseModelListParamsToJson(
   _MuseModelListParams instance,
 ) => <String, dynamic>{'sessionId': ?instance.sessionId};
 
-Map<String, dynamic> _$MuseModelSelectionToJson(_MuseModelSelection instance) =>
-    <String, dynamic>{'modelId': instance.modelId};
+Map<String, dynamic> _$MuseModelSelectionToJson(_MuseModelSelection instance) => <String, dynamic>{
+  'modelId': instance.modelId,
+};
 
 Map<String, dynamic> _$MuseSessionSetModelParamsToJson(
   _MuseSessionSetModelParams instance,
@@ -150,11 +151,10 @@ const _$MuseReasoningEffortEnumMap = {
   MuseReasoningEffort.unknown: 'unknown',
 };
 
-_MuseApprovalRequirementRef _$MuseApprovalRequirementRefFromJson(Map json) =>
-    _MuseApprovalRequirementRef(
-      approvalId: json['approvalId'] as String,
-      sourceIndex: (json['sourceIndex'] as num).toInt(),
-    );
+_MuseApprovalRequirementRef _$MuseApprovalRequirementRefFromJson(Map json) => _MuseApprovalRequirementRef(
+  approvalId: json['approvalId'] as String,
+  sourceIndex: (json['sourceIndex'] as num).toInt(),
+);
 
 Map<String, dynamic> _$MuseApprovalRequirementRefToJson(
   _MuseApprovalRequirementRef instance,
@@ -173,20 +173,19 @@ Map<String, dynamic> _$MuseApprovalDecideParamsToJson(
   'requirementId': instance.requirementId.toJson(),
 };
 
-_MuseInitializeResult _$MuseInitializeResultFromJson(Map json) =>
-    _MuseInitializeResult(
-      grantedCapabilities:
-          (json['grantedCapabilities'] as List<dynamic>?)
-              ?.map(
-                (e) => $enumDecode(
-                  _$MuseCapabilityEnumMap,
-                  e,
-                  unknownValue: MuseCapability.unknown,
-                ),
-              )
-              .toList() ??
-          const <MuseCapability>[],
-    );
+_MuseInitializeResult _$MuseInitializeResultFromJson(Map json) => _MuseInitializeResult(
+  grantedCapabilities:
+      (json['grantedCapabilities'] as List<dynamic>?)
+          ?.map(
+            (e) => $enumDecode(
+              _$MuseCapabilityEnumMap,
+              e,
+              unknownValue: MuseCapability.unknown,
+            ),
+          )
+          .toList() ??
+      const <MuseCapability>[],
+);
 
 _MuseSession _$MuseSessionFromJson(Map json) => _MuseSession(
   sessionId: json['sessionId'] as String,
@@ -196,24 +195,19 @@ _MuseSession _$MuseSessionFromJson(Map json) => _MuseSession(
   updatedAt: json['updatedAt'] as String?,
 );
 
-_MuseSessionStartResult _$MuseSessionStartResultFromJson(Map json) =>
-    _MuseSessionStartResult(
-      session: MuseSession.fromJson(
-        Map<String, dynamic>.from(json['session'] as Map),
-      ),
-      admittedSessionMcpServers:
-          (json['admittedSessionMcpServers'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          const <String>[],
-    );
+_MuseSessionStartResult _$MuseSessionStartResultFromJson(Map json) => _MuseSessionStartResult(
+  session: MuseSession.fromJson(
+    Map<String, dynamic>.from(json['session'] as Map),
+  ),
+  admittedSessionMcpServers:
+      (json['admittedSessionMcpServers'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const <String>[],
+);
 
-_MuseToolDisplayLabel _$MuseToolDisplayLabelFromJson(Map json) =>
-    _MuseToolDisplayLabel(
-      active: json['active'] as String,
-      done: json['done'] as String,
-      neutral: json['neutral'] as String,
-    );
+_MuseToolDisplayLabel _$MuseToolDisplayLabelFromJson(Map json) => _MuseToolDisplayLabel(
+  active: json['active'] as String,
+  done: json['done'] as String,
+  neutral: json['neutral'] as String,
+);
 
 _MuseItem _$MuseItemFromJson(Map json) => _MuseItem(
   itemId: json['itemId'] as String,
@@ -229,9 +223,7 @@ _MuseItem _$MuseItemFromJson(Map json) => _MuseItem(
   ),
   turnId: json['turnId'] as String?,
   text: json['text'] as String?,
-  summary: (json['summary'] as List<dynamic>?)
-      ?.map((e) => e as String)
-      .toList(),
+  summary: (json['summary'] as List<dynamic>?)?.map((e) => e as String).toList(),
   tool: json['tool'] as String?,
   args: json['args'] as String?,
   callId: json['callId'] as String?,
@@ -242,6 +234,12 @@ _MuseItem _$MuseItemFromJson(Map json) => _MuseItem(
       : MuseToolDisplayLabel.fromJson(
           Map<String, dynamic>.from(json['displayLabel'] as Map),
         ),
+  outcome: $enumDecodeNullable(
+    _$MuseCompactionOutcomeEnumMap,
+    json['outcome'],
+    unknownValue: MuseCompactionOutcome.unknown,
+  ),
+  reason: json['reason'] as String?,
 );
 
 const _$MuseItemKindEnumMap = {
@@ -249,6 +247,7 @@ const _$MuseItemKindEnumMap = {
   MuseItemKind.agentMessage: 'agentMessage',
   MuseItemKind.reasoning: 'reasoning',
   MuseItemKind.toolCall: 'toolCall',
+  MuseItemKind.compaction: 'compaction',
   MuseItemKind.unknown: 'unknown',
 };
 
@@ -262,17 +261,22 @@ const _$MuseItemStatusEnumMap = {
   MuseItemStatus.unknown: 'unknown',
 };
 
-_MuseSessionHistory _$MuseSessionHistoryFromJson(Map json) =>
-    _MuseSessionHistory(
-      mode: $enumDecode(
-        _$MuseHistoryModeEnumMap,
-        json['mode'],
-        unknownValue: MuseHistoryMode.unknown,
-      ),
-      items: (json['items'] as List<dynamic>?)
-          ?.map((e) => MuseItem.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList(),
-    );
+const _$MuseCompactionOutcomeEnumMap = {
+  MuseCompactionOutcome.compacted: 'compacted',
+  MuseCompactionOutcome.noop: 'noop',
+  MuseCompactionOutcome.failed: 'failed',
+  MuseCompactionOutcome.cancelled: 'cancelled',
+  MuseCompactionOutcome.unknown: 'unknown',
+};
+
+_MuseSessionHistory _$MuseSessionHistoryFromJson(Map json) => _MuseSessionHistory(
+  mode: $enumDecode(
+    _$MuseHistoryModeEnumMap,
+    json['mode'],
+    unknownValue: MuseHistoryMode.unknown,
+  ),
+  items: (json['items'] as List<dynamic>?)?.map((e) => MuseItem.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+);
 
 const _$MuseHistoryModeEnumMap = {
   MuseHistoryMode.anchoredSnapshot: 'anchoredSnapshot',
@@ -282,41 +286,50 @@ const _$MuseHistoryModeEnumMap = {
   MuseHistoryMode.unknown: 'unknown',
 };
 
-_MuseSessionResumeResult _$MuseSessionResumeResultFromJson(Map json) =>
-    _MuseSessionResumeResult(
-      session: MuseSession.fromJson(
-        Map<String, dynamic>.from(json['session'] as Map),
-      ),
-      history: MuseSessionHistory.fromJson(
-        Map<String, dynamic>.from(json['history'] as Map),
-      ),
-      admittedSessionMcpServers:
-          (json['admittedSessionMcpServers'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          const <String>[],
-    );
+_MuseSessionResumeResult _$MuseSessionResumeResultFromJson(Map json) => _MuseSessionResumeResult(
+  session: MuseSession.fromJson(
+    Map<String, dynamic>.from(json['session'] as Map),
+  ),
+  history: MuseSessionHistory.fromJson(
+    Map<String, dynamic>.from(json['history'] as Map),
+  ),
+  admittedSessionMcpServers:
+      (json['admittedSessionMcpServers'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const <String>[],
+);
 
-_MuseSessionReadResult _$MuseSessionReadResultFromJson(Map json) =>
-    _MuseSessionReadResult(
-      session: MuseSession.fromJson(
-        Map<String, dynamic>.from(json['session'] as Map),
-      ),
-      history: MuseSessionHistory.fromJson(
-        Map<String, dynamic>.from(json['history'] as Map),
-      ),
-    );
+_MuseSessionReadResult _$MuseSessionReadResultFromJson(Map json) => _MuseSessionReadResult(
+  session: MuseSession.fromJson(
+    Map<String, dynamic>.from(json['session'] as Map),
+  ),
+  history: MuseSessionHistory.fromJson(
+    Map<String, dynamic>.from(json['history'] as Map),
+  ),
+);
 
-_MuseSessionListResult _$MuseSessionListResultFromJson(Map json) =>
-    _MuseSessionListResult(
-      sessions: (json['sessions'] as List<dynamic>)
-          .map((e) => MuseSession.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList(),
-      nextCursor: json['nextCursor'] as String?,
-    );
+_MuseSessionListResult _$MuseSessionListResultFromJson(Map json) => _MuseSessionListResult(
+  sessions: (json['sessions'] as List<dynamic>)
+      .map((e) => MuseSession.fromJson(Map<String, dynamic>.from(e as Map)))
+      .toList(),
+  nextCursor: json['nextCursor'] as String?,
+);
 
-_MuseTurnStartResult _$MuseTurnStartResultFromJson(Map json) =>
-    _MuseTurnStartResult(turnId: json['turnId'] as String);
+_MuseTurnStartResult _$MuseTurnStartResultFromJson(Map json) => _MuseTurnStartResult(turnId: json['turnId'] as String);
+
+_MuseSessionCompactResult _$MuseSessionCompactResultFromJson(Map json) => _MuseSessionCompactResult(
+  status: $enumDecode(
+    _$MuseCompactStatusEnumMap,
+    json['status'],
+    unknownValue: MuseCompactStatus.unknown,
+  ),
+  reason: json['reason'] as String?,
+);
+
+const _$MuseCompactStatusEnumMap = {
+  MuseCompactStatus.accepted: 'accepted',
+  MuseCompactStatus.queued: 'queued',
+  MuseCompactStatus.noop: 'noop',
+  MuseCompactStatus.unknown: 'unknown',
+};
 
 _MuseModelInfo _$MuseModelInfoFromJson(Map json) => _MuseModelInfo(
   modelId: json['modelId'] as String,
@@ -328,44 +341,31 @@ _MuseModelInfo _$MuseModelInfoFromJson(Map json) => _MuseModelInfo(
     json['defaultReasoningEffort'],
     unknownValue: MuseReasoningEffort.unknown,
   ),
-  variants:
-      (json['variants'] as List<dynamic>?)
-          ?.map(
-            (e) => $enumDecode(
-              _$MuseReasoningEffortEnumMap,
-              e,
-              unknownValue: MuseReasoningEffort.unknown,
-            ),
-          )
-          .toList() ??
-      const <MuseReasoningEffort>[],
+  variants: json['variants'] == null ? const <MuseReasoningEffort>[] : _effortVariantsFromJson(json['variants']),
 );
 
-_MuseModelListResult _$MuseModelListResultFromJson(Map json) =>
-    _MuseModelListResult(
-      models: (json['models'] as List<dynamic>)
-          .map(
-            (e) => MuseModelInfo.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-    );
+_MuseModelListResult _$MuseModelListResultFromJson(Map json) => _MuseModelListResult(
+  models: (json['models'] as List<dynamic>)
+      .map(
+        (e) => MuseModelInfo.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+);
 
 _MuseSessionScopedParams _$MuseSessionScopedParamsFromJson(Map json) =>
     _MuseSessionScopedParams(sessionId: json['sessionId'] as String?);
 
-_MuseItemEventParams _$MuseItemEventParamsFromJson(Map json) =>
-    _MuseItemEventParams(
-      sessionId: json['sessionId'] as String,
-      item: MuseItem.fromJson(Map<String, dynamic>.from(json['item'] as Map)),
-    );
+_MuseItemEventParams _$MuseItemEventParamsFromJson(Map json) => _MuseItemEventParams(
+  sessionId: json['sessionId'] as String,
+  item: MuseItem.fromJson(Map<String, dynamic>.from(json['item'] as Map)),
+);
 
-_MuseItemDeltaParams _$MuseItemDeltaParamsFromJson(Map json) =>
-    _MuseItemDeltaParams(
-      sessionId: json['sessionId'] as String,
-      itemId: json['itemId'] as String,
-      delta: json['delta'] as String,
-      field: json['field'] as String?,
-    );
+_MuseItemDeltaParams _$MuseItemDeltaParamsFromJson(Map json) => _MuseItemDeltaParams(
+  sessionId: json['sessionId'] as String,
+  itemId: json['itemId'] as String,
+  delta: json['delta'] as String,
+  field: json['field'] as String?,
+);
 
 _MuseTurnError _$MuseTurnErrorFromJson(Map json) => _MuseTurnError(
   kind: $enumDecode(
@@ -392,21 +392,20 @@ const _$MuseTurnErrorKindEnumMap = {
   MuseTurnErrorKind.unknown: 'unknown',
 };
 
-_MuseTurnCompletedParams _$MuseTurnCompletedParamsFromJson(Map json) =>
-    _MuseTurnCompletedParams(
-      sessionId: json['sessionId'] as String,
-      turnId: json['turnId'] as String,
-      terminal: $enumDecode(
-        _$MuseTurnTerminalEnumMap,
-        json['terminal'],
-        unknownValue: MuseTurnTerminal.unknown,
-      ),
-      error: json['error'] == null
-          ? null
-          : MuseTurnError.fromJson(
-              Map<String, dynamic>.from(json['error'] as Map),
-            ),
-    );
+_MuseTurnCompletedParams _$MuseTurnCompletedParamsFromJson(Map json) => _MuseTurnCompletedParams(
+  sessionId: json['sessionId'] as String,
+  turnId: json['turnId'] as String,
+  terminal: $enumDecode(
+    _$MuseTurnTerminalEnumMap,
+    json['terminal'],
+    unknownValue: MuseTurnTerminal.unknown,
+  ),
+  error: json['error'] == null
+      ? null
+      : MuseTurnError.fromJson(
+          Map<String, dynamic>.from(json['error'] as Map),
+        ),
+);
 
 const _$MuseTurnTerminalEnumMap = {
   MuseTurnTerminal.completed: 'completed',
@@ -422,16 +421,15 @@ _MuseSessionNameChangedParams _$MuseSessionNameChangedParamsFromJson(
   name: json['name'] as String,
 );
 
-_MuseApprovalChoice _$MuseApprovalChoiceFromJson(Map json) =>
-    _MuseApprovalChoice(
-      choiceId: json['choiceId'] as String,
-      decision: $enumDecode(
-        _$MuseApprovalDecisionEnumMap,
-        json['decision'],
-        unknownValue: MuseApprovalDecision.unknown,
-      ),
-      label: json['label'] as String,
-    );
+_MuseApprovalChoice _$MuseApprovalChoiceFromJson(Map json) => _MuseApprovalChoice(
+  choiceId: json['choiceId'] as String,
+  decision: $enumDecode(
+    _$MuseApprovalDecisionEnumMap,
+    json['decision'],
+    unknownValue: MuseApprovalDecision.unknown,
+  ),
+  label: json['label'] as String,
+);
 
 const _$MuseApprovalDecisionEnumMap = {
   MuseApprovalDecision.approved: 'approved',
@@ -444,39 +442,36 @@ const _$MuseApprovalDecisionEnumMap = {
   MuseApprovalDecision.unknown: 'unknown',
 };
 
-_MuseApprovalSubject _$MuseApprovalSubjectFromJson(Map json) =>
-    _MuseApprovalSubject(
-      kind: json['kind'] as String,
-      command: json['command'] as String?,
-      path: json['path'] as String?,
-      target: json['target'] as String?,
-    );
+_MuseApprovalSubject _$MuseApprovalSubjectFromJson(Map json) => _MuseApprovalSubject(
+  kind: json['kind'] as String,
+  command: json['command'] as String?,
+  path: json['path'] as String?,
+  target: json['target'] as String?,
+);
 
-_MuseApprovalRequestParams _$MuseApprovalRequestParamsFromJson(Map json) =>
-    _MuseApprovalRequestParams(
-      approvalId: json['approvalId'] as String,
-      sessionId: json['sessionId'] as String,
-      turnId: json['turnId'] as String,
-      toolCallId: json['toolCallId'] as String,
-      toolName: json['toolName'] as String,
-      rawArgs: json['rawArgs'] as String,
-      availableChoices: (json['availableChoices'] as List<dynamic>)
-          .map(
-            (e) => MuseApprovalChoice.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-          )
-          .toList(),
-      currentRequirementId: MuseApprovalRequirementRef.fromJson(
-        Map<String, dynamic>.from(json['currentRequirementId'] as Map),
-      ),
-      subject: MuseApprovalSubject.fromJson(
-        Map<String, dynamic>.from(json['subject'] as Map),
-      ),
-    );
+_MuseApprovalRequestParams _$MuseApprovalRequestParamsFromJson(Map json) => _MuseApprovalRequestParams(
+  approvalId: json['approvalId'] as String,
+  sessionId: json['sessionId'] as String,
+  turnId: json['turnId'] as String,
+  toolCallId: json['toolCallId'] as String,
+  toolName: json['toolName'] as String,
+  rawArgs: json['rawArgs'] as String,
+  availableChoices: (json['availableChoices'] as List<dynamic>)
+      .map(
+        (e) => MuseApprovalChoice.fromJson(
+          Map<String, dynamic>.from(e as Map),
+        ),
+      )
+      .toList(),
+  currentRequirementId: MuseApprovalRequirementRef.fromJson(
+    Map<String, dynamic>.from(json['currentRequirementId'] as Map),
+  ),
+  subject: MuseApprovalSubject.fromJson(
+    Map<String, dynamic>.from(json['subject'] as Map),
+  ),
+);
 
-_MuseApprovalResolvedParams _$MuseApprovalResolvedParamsFromJson(Map json) =>
-    _MuseApprovalResolvedParams(
-      sessionId: json['sessionId'] as String,
-      approvalId: json['approvalId'] as String,
-    );
+_MuseApprovalResolvedParams _$MuseApprovalResolvedParamsFromJson(Map json) => _MuseApprovalResolvedParams(
+  sessionId: json['sessionId'] as String,
+  approvalId: json['approvalId'] as String,
+);

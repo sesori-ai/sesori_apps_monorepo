@@ -71,6 +71,7 @@ enum MuseItemKind() {
   agentMessage,
   reasoning,
   toolCall,
+  compaction,
   unknown,
 }
 
@@ -116,6 +117,23 @@ enum MuseReasoningEffort() {
   xhigh,
   max,
   ultra,
+  unknown,
+}
+
+/// `session/compact` ack: compaction runs after the ack, except a `noop`.
+enum MuseCompactStatus() {
+  accepted,
+  queued,
+  noop,
+  unknown,
+}
+
+/// How a `compaction` item ended.
+enum MuseCompactionOutcome() {
+  compacted,
+  noop,
+  failed,
+  cancelled,
   unknown,
 }
 
@@ -359,6 +377,11 @@ sealed class MuseItem with _$MuseItem {
     required String? visibleOutput,
     required String? failureReason,
     required MuseToolDisplayLabel? displayLabel,
+
+    /// `compaction` fields, set on the terminal item: [reason] says why it
+    /// was a no-op or failed (`"no_compactable_history"`).
+    @JsonKey(unknownEnumValue: MuseCompactionOutcome.unknown) required MuseCompactionOutcome? outcome,
+    required String? reason,
   }) = _MuseItem;
 
   factory fromJson(Map<String, dynamic> json) => _$MuseItemFromJson(json);
@@ -410,6 +433,19 @@ sealed class MuseTurnStartResult with _$MuseTurnStartResult {
   factory fromJson(Map<String, dynamic> json) => _$MuseTurnStartResultFromJson(json);
 }
 
+/// `session/compact` ack.
+@Freezed(fromJson: true, toJson: false)
+sealed class MuseSessionCompactResult with _$MuseSessionCompactResult {
+  const factory({
+    @JsonKey(unknownEnumValue: MuseCompactStatus.unknown) required MuseCompactStatus status,
+
+    /// Why a `noop` did nothing (`"no_compactable_history"`).
+    required String? reason,
+  }) = _MuseSessionCompactResult;
+
+  factory fromJson(Map<String, dynamic> json) => _$MuseSessionCompactResultFromJson(json);
+}
+
 @Freezed(fromJson: true, toJson: false)
 sealed class MuseModelInfo with _$MuseModelInfo {
   const factory({
@@ -419,14 +455,22 @@ sealed class MuseModelInfo with _$MuseModelInfo {
     @Default(false) bool isDefault,
     @JsonKey(unknownEnumValue: MuseReasoningEffort.unknown) required MuseReasoningEffort? defaultReasoningEffort,
 
-    /// The reasoning efforts this model accepts.
-    @JsonKey(unknownEnumValue: MuseReasoningEffort.unknown)
-    @Default(<MuseReasoningEffort>[])
-    List<MuseReasoningEffort> variants,
+    /// The reasoning efforts this model accepts. Muse sends the string
+    /// `"unknown"` instead of a list when they are unavailable; that reads as
+    /// none, and the model stays selectable.
+    @JsonKey(fromJson: _effortVariantsFromJson) @Default(<MuseReasoningEffort>[]) List<MuseReasoningEffort> variants,
   }) = _MuseModelInfo;
 
   factory fromJson(Map<String, dynamic> json) => _$MuseModelInfoFromJson(json);
 }
+
+List<MuseReasoningEffort> _effortVariantsFromJson(Object? raw) => switch (raw) {
+  final List<Object?> efforts => [
+    for (final effort in efforts)
+      $enumDecode(_$MuseReasoningEffortEnumMap, effort, unknownValue: MuseReasoningEffort.unknown),
+  ],
+  _ => const <MuseReasoningEffort>[],
+};
 
 @Freezed(fromJson: true, toJson: false)
 sealed class MuseModelListResult with _$MuseModelListResult {

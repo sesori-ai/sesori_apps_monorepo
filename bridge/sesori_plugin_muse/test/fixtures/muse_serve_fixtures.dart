@@ -167,6 +167,42 @@ Map<String, dynamic> modelListResult() => {
   "source": "configCatalog",
 };
 
+/// A second row whose effort capabilities are unavailable: MSP sends the
+/// string `"unknown"` instead of a list (schema `UnknownModelReasoningEffortVariants`).
+Map<String, dynamic> modelListResultWithUnknownVariants() => {
+  "models": [
+    ...(modelListResult()["models"] as List<Object?>),
+    {"displayLabel": "Opaque", "isActive": true, "isDefault": false, "modelId": "opaque", "variants": "unknown"},
+  ],
+};
+
+/// `session/compact` ack when there was nothing to compact (schema-based).
+Map<String, dynamic> compactNoopResult() => {
+  "commandId": "01a26c00-0000-7000-8000-000000000001",
+  "reason": "no_compactable_history",
+  "status": "noop",
+};
+
+/// `session/compact` ack that admitted the work (schema-based).
+Map<String, dynamic> compactAcceptedResult() => {
+  "commandId": "01a26c00-0000-7000-8000-000000000002",
+  "status": "accepted",
+};
+
+/// The terminal `compaction` item of an admitted compaction that failed
+/// (schema-based).
+Map<String, dynamic> compactionFailed() => {
+  "item": {
+    "itemId": "01a26c00-0000-7000-8000-000000000003",
+    "kind": "compaction",
+    "outcome": "failed",
+    "reason": "summarizer_failed",
+    "status": "failed",
+    "trigger": "manual",
+  },
+  "sessionId": fixtureSessionId,
+};
+
 Map<String, dynamic> turnStartResult() => {
   "commandId": fixtureTurnId,
   "disposition": "started",
