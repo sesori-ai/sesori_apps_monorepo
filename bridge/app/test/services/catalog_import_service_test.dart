@@ -8,6 +8,8 @@ import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/sesori_roster_test_support.dart";
+
 void main() {
   CatalogImportService createService({
     required CatalogImportRepository repository,
@@ -15,6 +17,7 @@ void main() {
   }) {
     return CatalogImportService(
       repository: repository,
+      sesoriAgents: const FakeSesoriAgents(),
       orderedPluginIds: const ["selected", "other"],
       emptyHydrationPolicies: {"selected": policy, "other": policy},
     );
@@ -393,6 +396,7 @@ class _FakeCatalogImportRepository({
   Stream<CatalogImportProgress> importCatalog({
     required String pluginId,
     required CatalogImportControl control,
+    required bool Function({required String sessionId}) keepsStoredModel,
   }) async* {
     importCalls++;
     lastControl = control;

@@ -139,6 +139,7 @@ Future<Map<String, Object?>> _run({required String fixture}) async {
       final events = <String, int>{};
       final stopwatch = Stopwatch()..start();
       await for (final progress in importer.importCatalog(
+        keepsStoredModel: ({required sessionId}) => false,
         pluginId: _pluginId,
         control: CatalogImportControl(rescanRequested: run > 0, hydrationMarkerRequested: true),
       )) {

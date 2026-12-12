@@ -14,6 +14,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -177,6 +178,7 @@ void main() {
         archivedSessionStorage: history.archivedStorage,
       );
       final service = ChatHistoryService(
+        sesoriAgents: const FakeSesoriAgents(),
         chatHistoryRepository: blockingRepository,
         sessionRepository: _BackfillingSessionRepository(),
         attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),
@@ -227,6 +229,7 @@ void main() {
         archivedSessionStorage: history.archivedStorage,
       );
       final service = ChatHistoryService(
+        sesoriAgents: const FakeSesoriAgents(),
         chatHistoryRepository: blockingRepository,
         sessionRepository: _BackfillingSessionRepository(),
         attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),
@@ -411,6 +414,7 @@ void main() {
         isNotNull,
       );
       final service = ChatHistoryService(
+        sesoriAgents: const FakeSesoriAgents(),
         chatHistoryRepository: _FailingWriteRepository(
           chatHistoryDao: history.database.chatHistoryDao,
           attachmentSpillStorage: history.spillStorage,
@@ -451,6 +455,7 @@ void main() {
     test("a failed large-image write returns a bounded metadata fallback", () async {
       final history = createTestChatHistory();
       final service = ChatHistoryService(
+        sesoriAgents: const FakeSesoriAgents(),
         chatHistoryRepository: _FailingWriteRepository(
           chatHistoryDao: history.database.chatHistoryDao,
           attachmentSpillStorage: history.spillStorage,

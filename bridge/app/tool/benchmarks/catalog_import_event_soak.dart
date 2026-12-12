@@ -262,6 +262,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
       final publicationStopwatch = Stopwatch();
       importSubscription = importRepository
           .importCatalog(
+            keepsStoredModel: ({required sessionId}) => false,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: false,

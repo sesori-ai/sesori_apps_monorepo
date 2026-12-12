@@ -94,9 +94,12 @@ class CatalogImportRepository({
     );
   }
 
+  /// [keepsStoredModel] names the sessions whose stored agent and model the
+  /// backend's own selection must not replace: the orchestrator's and agents'.
   Stream<CatalogImportProgress> importCatalog({
     required String pluginId,
     required CatalogImportControl control,
+    required bool Function({required String sessionId}) keepsStoredModel,
   }) async* {
     final publicationFinished = Completer<void>();
     ({int projectsImported, int sessionsImported, CatalogImportNewItems newItems, int completedAt})? result;
@@ -136,7 +139,11 @@ class CatalogImportRepository({
                 cancelledEmitted = true;
                 yield CatalogImportProgress.cancelled(pluginId: pluginId);
               } else {
-                result = await _publishCatalog(observation: ready, control: control);
+                result = await _publishCatalog(
+                  observation: ready,
+                  control: control,
+                  keepsStoredModel: keepsStoredModel,
+                );
               }
             } finally {
               if (!publicationFinished.isCompleted) publicationFinished.complete();
@@ -545,6 +552,7 @@ class CatalogImportRepository({
   _publishCatalog({
     required _CatalogImportObservation observation,
     required CatalogImportControl control,
+    required bool Function({required String sessionId}) keepsStoredModel,
   }) async {
     final pluginId = observation.pluginId;
     final observedProjects = observation.observedProjects;
@@ -716,6 +724,7 @@ class CatalogImportRepository({
             parentSessionId: parent?.sessionId,
             projectId: projectId,
             importStartedAt: importStartedAt,
+            keepsStoredModel: keepsStoredModel,
           );
           // Skipped rows still bind their children and report backend activity
           // below; only the write is saved.
@@ -952,9 +961,15 @@ class CatalogImportRepository({
     required String? parentSessionId,
     required String projectId,
     required int importStartedAt,
+    required bool Function({required String sessionId}) keepsStoredModel,
   }) {
     if (existing != null && existing.projectionUpdatedAt > importStartedAt) return existing;
     final session = observation.session;
+    // The orchestrator's and agents' stored model wins over the backend's;
+    // with none stored yet, they take the backend's as any session does.
+    final selection = existing?.lastAgentModel != null && keepsStoredModel(sessionId: sessionId)
+        ? null
+        : observation.selection;
     final time = session.time;
     final createdAt = existing?.createdAt ?? time?.created ?? importStartedAt;
     return SessionDto(
@@ -969,15 +984,15 @@ class CatalogImportRepository({
       archivedAt: existing == null ? time?.archived : existing.archivedAt,
       baseBranch: existing?.baseBranch,
       baseCommit: existing?.baseCommit,
-      // The backend's own selection wins: every prompt the bridge sends sets
-      // it too, and a change made in the harness's own UI reaches the bridge
-      // no other way while it is stopped. A backend that reports no model
-      // keeps the stored defaults whole, agent included.
-      lastAgent: switch (observation.selection) {
+      // On any other session the backend's own selection wins: every prompt
+      // the bridge sends sets it too, and a change made in the harness's own
+      // UI reaches the bridge no other way while it is stopped. A backend that
+      // reports no model keeps the stored defaults whole, agent included.
+      lastAgent: switch (selection) {
         PluginSessionSelection(model: PluginAgentModel(), :final agent?) => agent,
         _ => existing?.lastAgent,
       },
-      lastAgentModel: switch (observation.selection?.model) {
+      lastAgentModel: switch (selection?.model) {
         PluginAgentModel(:final providerID, :final modelID, :final variant) => AgentModel(
           providerID: providerID,
           modelID: modelID,

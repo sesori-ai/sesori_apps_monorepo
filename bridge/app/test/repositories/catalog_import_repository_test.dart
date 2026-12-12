@@ -113,7 +113,9 @@ void main() {
         hydrationMarkerRequested: true,
       );
 
-      final statuses = await repository.importCatalog(pluginId: plugin.id, control: control).toList();
+      final statuses = await repository
+          .importCatalog(keepsStoredModel: _keepsNoStoredModel, pluginId: plugin.id, control: control)
+          .toList();
 
       expect(statuses.last, isA<CatalogImportCompleted>());
       final project = await database.projectsDao.getProject(projectId: "stored-project");
@@ -152,6 +154,7 @@ void main() {
 
       await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -210,6 +213,7 @@ void main() {
 
       final statuses = await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: "snapshot",
             control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: true),
           )
@@ -254,6 +258,7 @@ void main() {
 
       await _repository(database: database, plugin: plugin)
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -288,6 +293,7 @@ void main() {
 
       await _repository(database: database, plugin: plugin)
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: false,
@@ -321,6 +327,7 @@ void main() {
 
       await _repository(database: database, plugin: plugin)
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: false,
@@ -370,6 +377,7 @@ void main() {
         );
         final statuses = await repository
             .importCatalog(
+              keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(
                 rescanRequested: rescanRequested,
@@ -383,6 +391,7 @@ void main() {
         Future<CatalogImportCompleted> rescan() async =>
             (await repository
                     .importCatalog(
+                      keepsStoredModel: _keepsNoStoredModel,
                       pluginId: plugin.id,
                       control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
                     )
@@ -722,6 +731,7 @@ void main() {
 
         await repository
             .importCatalog(
+              keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
             )
@@ -778,6 +788,7 @@ void main() {
         );
         Future<void> import() => repository
             .importCatalog(
+              keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
             )
@@ -822,6 +833,7 @@ void main() {
 
         await repository
             .importCatalog(
+              keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
             )
@@ -1170,6 +1182,7 @@ void main() {
           );
           Future<List<CatalogImportProgress>> hydrate() => repository
               .importCatalog(
+                keepsStoredModel: _keepsNoStoredModel,
                 pluginId: idle.id,
                 control: CatalogImportControl(rescanRequested: false, hydrationMarkerRequested: true),
               )
@@ -1240,6 +1253,7 @@ void main() {
           await expectLater(
             failing
                 .importCatalog(
+                  keepsStoredModel: _keepsNoStoredModel,
                   pluginId: idle.id,
                   control: CatalogImportControl(rescanRequested: false, hydrationMarkerRequested: true),
                 )
@@ -1328,6 +1342,7 @@ void main() {
 
             await repository
                 .importCatalog(
+                  keepsStoredModel: _keepsNoStoredModel,
                   pluginId: idle.id,
                   control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
                 )
@@ -1495,6 +1510,7 @@ void main() {
 
       await _repository(database: database, plugin: plugin)
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1518,6 +1534,7 @@ void main() {
       final derived = _DerivedImportPlugin(launchDirectory: sharedPath, sessions: const []);
       await _repository(database: database, plugin: derived)
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: derived.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1535,6 +1552,7 @@ void main() {
 
       await _repository(database: database, plugin: native)
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: native.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1583,6 +1601,7 @@ void main() {
 
       await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1628,6 +1647,7 @@ void main() {
 
       await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1694,6 +1714,7 @@ void main() {
 
       await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1769,6 +1790,7 @@ void main() {
 
       final statuses = await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1845,6 +1867,7 @@ void main() {
 
       await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1880,6 +1903,7 @@ void main() {
 
       await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: "native",
             control: CatalogImportControl(
               rescanRequested: true,
@@ -1949,6 +1973,7 @@ void main() {
 
       final statuses = await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
           )
@@ -2055,6 +2080,7 @@ void main() {
       final enumeratedAt = <Duration>[];
 
       await for (final status in _repository(database: database, plugin: plugin).importCatalog(
+        keepsStoredModel: _keepsNoStoredModel,
         pluginId: plugin.id,
         control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
       )) {
@@ -2111,6 +2137,7 @@ void main() {
         );
         final statuses = await _repository(database: database, plugin: plugin)
             .importCatalog(
+              keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
             )
@@ -2185,6 +2212,65 @@ void main() {
         expect(unreported?.lastAgentModel, storedModel);
       });
 
+      test("keeps the stored agent and model of the orchestrator's and agents' sessions", () async {
+        sessions = [
+          _pluginSession(id: "agent", directory: projectPath),
+          _pluginSession(id: "plain", directory: projectPath),
+          // An agent started on the harness's default model stores none yet.
+          _pluginSession(id: "unset", directory: projectPath),
+        ];
+        var selections = const <String, PluginSessionSelection>{};
+        final plugin = _NativeImportPlugin(
+          projects: const [],
+          rootsByProject: const {},
+          childrenByParent: const {},
+          onReadCatalogSnapshot: () async => snapshot(selections: selections),
+        );
+        await _importCompletion(database: database, plugin: plugin);
+        const storedModel = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "high");
+        final sessionIds = <String, String>{};
+        for (final backendSessionId in ["agent", "plain"]) {
+          final row = await database.sessionDao.getSessionByBinding(
+            pluginId: plugin.id,
+            backendSessionId: backendSessionId,
+          );
+          final sessionId = row?.sessionId ?? fail("expected an imported $backendSessionId row");
+          sessionIds[backendSessionId] = sessionId;
+          await database.sessionDao.updatePromptDefaults(sessionId: sessionId, agent: "Plan", agentModel: storedModel);
+        }
+
+        const reported = PluginSessionSelection(
+          agent: "Build",
+          model: PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null),
+        );
+        final unsetRow = await database.sessionDao.getSessionByBinding(pluginId: plugin.id, backendSessionId: "unset");
+        final unsetId = unsetRow?.sessionId ?? fail("expected an imported unset row");
+        selections = const {"agent": reported, "plain": reported, "unset": reported};
+        await _repository(database: database, plugin: plugin)
+            .importCatalog(
+              keepsStoredModel: ({required sessionId}) => sessionId == sessionIds["agent"] || sessionId == unsetId,
+              pluginId: plugin.id,
+              control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
+            )
+            .toList();
+
+        final agent = await database.sessionDao.getSessionByBinding(pluginId: plugin.id, backendSessionId: "agent");
+        expect(agent?.lastAgent, "Plan");
+        expect(agent?.lastAgentModel, storedModel);
+        final plain = await database.sessionDao.getSessionByBinding(pluginId: plugin.id, backendSessionId: "plain");
+        expect(plain?.lastAgent, "Build");
+        expect(
+          plain?.lastAgentModel,
+          const AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null),
+        );
+        final unset = await database.sessionDao.getSessionByBinding(pluginId: plugin.id, backendSessionId: "unset");
+        expect(unset?.lastAgent, "Build");
+        expect(
+          unset?.lastAgentModel,
+          const AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null),
+        );
+      });
+
       test("Unavailable falls back to the walk", () async {
         final plugin = _NativeImportPlugin(
           projects: [PluginProject(id: "live", directory: projectPath)],
@@ -2237,7 +2323,7 @@ void main() {
         final result = _repository(
           database: database,
           plugin: plugin,
-        ).importCatalog(pluginId: plugin.id, control: control).toList();
+        ).importCatalog(keepsStoredModel: _keepsNoStoredModel, pluginId: plugin.id, control: control).toList();
         await started.future;
 
         control.cancel();
@@ -2327,6 +2413,7 @@ void main() {
 
       final statuses = await _repository(database: database, plugin: plugin)
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -2365,7 +2452,9 @@ void main() {
         rescanRequested: true,
         hydrationMarkerRequested: false,
       );
-      final result = repository.importCatalog(pluginId: plugin.id, control: control).toList();
+      final result = repository
+          .importCatalog(keepsStoredModel: _keepsNoStoredModel, pluginId: plugin.id, control: control)
+          .toList();
       await plugin.getProjectsStarted.future;
 
       control.cancel();
@@ -2399,7 +2488,7 @@ void main() {
       final statuses = <CatalogImportProgress>[];
       final completed = Completer<void>();
       final subscription = repository
-          .importCatalog(pluginId: "snapshot", control: control)
+          .importCatalog(keepsStoredModel: _keepsNoStoredModel, pluginId: "snapshot", control: control)
           .listen(
             statuses.add,
             onDone: completed.complete,
@@ -2439,6 +2528,7 @@ void main() {
 
       final statuses = await repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: "snapshot",
             control: CatalogImportControl(
               rescanRequested: true,
@@ -2465,6 +2555,7 @@ void main() {
       final cancellationStarted = Completer<void>();
       subscription = repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -2509,6 +2600,7 @@ void main() {
       Object? streamError;
       repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: true,
@@ -2562,6 +2654,7 @@ void main() {
       );
       final publication = repository
           .importCatalog(
+            keepsStoredModel: _keepsNoStoredModel,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: false,
@@ -2618,6 +2711,7 @@ void main() {
       await expectLater(
         repository
             .importCatalog(
+              keepsStoredModel: _keepsNoStoredModel,
               pluginId: plugin.id,
               control: CatalogImportControl(
                 rescanRequested: false,
@@ -2836,6 +2930,7 @@ Future<CatalogImportCompleted> _importCompletion({
 }) async {
   final statuses = await _repository(database: database, plugin: plugin)
       .importCatalog(
+        keepsStoredModel: _keepsNoStoredModel,
         pluginId: plugin.id,
         control: CatalogImportControl(
           rescanRequested: true,
@@ -3050,3 +3145,5 @@ class _KnownDirectoriesOnlyPlugin({required super.launchDirectory, required supe
     ];
   }
 }
+
+bool _keepsNoStoredModel({required String sessionId}) => false;

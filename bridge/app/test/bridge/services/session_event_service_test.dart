@@ -26,6 +26,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
@@ -65,6 +66,7 @@ void main() {
       failureReporter = CapturingFailureReporter();
       promptDispatcher = SessionOperationDispatcher(sessionRepository: repository);
       promptService = SessionPromptService(
+        sesoriAgents: const FakeSesoriAgents(),
         continuations: const EmptySessionContinuations(),
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),

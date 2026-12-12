@@ -117,6 +117,9 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   It also keeps a stored model the catalog offers when history names another one the harness reports under the same
   API name: Claude reports `opus` and `opus[1m]` both as `claude-opus-…`, so a session on `opus[1m]` stays on it,
   taking the effort history records.
+- The orchestrator's and agents' sessions always keep their stored model and effort: neither a model the harness
+  reports during a turn (OpenCode does at each step), nor its own selection read when the chat opens or by a catalog
+  rescan, nor a history re-import replaces it. Plain sessions keep taking what the harness reports.
 - Claude: options are project-scoped (project, user and Claude's own `.claude/commands` and `.claude/skills`, by
   Claude's listing rules; plugins enabled only in project settings, parent folders' `.claude` and project-level
   `skillOverrides` are not applied). A probe runs in a temporary mirror holding only command and skill file copies,

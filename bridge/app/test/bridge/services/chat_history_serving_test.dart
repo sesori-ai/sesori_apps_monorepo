@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/services/session_options_service.dart";
@@ -9,6 +10,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 
 void main() {
@@ -812,6 +814,37 @@ void main() {
 
       expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: offered)]);
       expect(page.replayedPromptDefaults?.model, offered);
+    });
+
+    test("keeps an agent session's stored model even when the catalog offers the imported one", () async {
+      final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
+        ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: stored)
+        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: offered);
+      final history = createTestChatHistory(
+        sessionRepository: repository,
+        sessionOptions: catalogOffering(),
+        sesoriAgents: const FakeSesoriAgents(roles: {"ses_a": SesoriAgentRole.agent}),
+      );
+
+      final page = await history.service.getSessionMessages(sessionId: "ses_a");
+
+      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: stored)]);
+      expect(page.replayedPromptDefaults?.model, stored);
+    });
+
+    test("keeps an agent session's stored model when history names an agent but no model", () async {
+      final repository = _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")])
+        ..storedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: stored)
+        ..replayedPromptDefaults = const SessionPromptDefaults(agent: "Agent", model: null);
+      final history = createTestChatHistory(
+        sessionRepository: repository,
+        sessionOptions: catalogOffering(),
+        sesoriAgents: const FakeSesoriAgents(roles: {"ses_a": SesoriAgentRole.agent}),
+      );
+
+      await history.service.getSessionMessages(sessionId: "ses_a");
+
+      expect(repository.promptDefaultsUpdates, [const SessionPromptDefaults(agent: "Agent", model: stored)]);
     });
 
     test("keeps a stored model history records alike with the one it names", () async {

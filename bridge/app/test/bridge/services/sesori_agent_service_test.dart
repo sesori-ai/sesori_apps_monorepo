@@ -185,6 +185,7 @@ void main() {
       promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
       chatHistory: createTestChatHistory().service,
       scheduledTasks: ScheduledTaskRepository(dao: ScheduledTaskDao(database: db)),
+      sesoriAgents: const FakeSesoriAgents(),
     );
     addTearDown(prompts.dispose);
     profiles = await loadTestSesoriProfiles(database: db);

@@ -119,6 +119,7 @@ class const _ImportConcurrencyBenchmark({required final _BenchmarkConfiguration 
       final publicationStopwatch = Stopwatch();
       final importSubscription = repository
           .importCatalog(
+            keepsStoredModel: ({required sessionId}) => false,
             pluginId: plugin.id,
             control: CatalogImportControl(
               rescanRequested: false,

@@ -17,6 +17,7 @@ import "../repositories/models/history_window.dart";
 import "../repositories/models/session_running_turn_record.dart";
 import "../repositories/models/stored_session.dart";
 import "../repositories/models/tool_output_lookup.dart";
+import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_interruption_repository.dart";
 import "../repositories/session_repository.dart";
 import "session_mutation_dispatcher.dart";
@@ -136,6 +137,7 @@ class ChatHistoryService({
   required final SessionInterruptionRepository _interruptions,
   required final SessionMutationDispatcher _mutations,
   required final SessionOptionsService _sessionOptions,
+  required final SesoriAgentRepository _sesoriAgents,
 }) {
   final KeyedParallelLock<String> _writeLock = KeyedParallelLock<String>();
   final Map<String, Future<SessionPromptDefaults?>> _inFlightBackfills = {};
@@ -1450,17 +1452,22 @@ class ChatHistoryService({
   /// both under the same name (Claude's `opus` and `opus[1m]`): history can't
   /// tell those apart, so the stored id stays with the imported effort. Without a cached catalog to judge by, the stored model
   /// is kept: a session only Sesori prompts, such as an agent's, often has
-  /// none. Without a stored model, [imported] is returned unchanged.
+  /// none. Sesori's orchestrator and agents always keep their stored model.
+  /// Without a stored model, [imported] is returned unchanged.
   Future<SessionPromptDefaults?> keepingStoredModel({
     required String sessionId,
     required SessionPromptDefaults? imported,
   }) async {
-    final importedModel = imported?.model;
-    if (imported == null || importedModel == null) return imported;
+    if (imported == null) return null;
+    final importedModel = imported.model;
     try {
       final session = await _sessionRepository.getCatalogSession(sessionId: sessionId);
       final storedModel = session?.promptDefaults?.model;
       if (session == null || storedModel == null || storedModel == importedModel) return imported;
+      // Sesori sets the model and effort of its orchestrator and agents, also
+      // when history names no model.
+      if (_sesoriAgents.isPivotSession(sessionId: sessionId)) return imported.copyWith(model: storedModel);
+      if (importedModel == null) return imported;
       final catalog = await _sessionOptions.loadCacheOnly(pluginId: session.pluginId, projectId: session.projectID);
       if (catalog is! SessionOptionsAvailable) {
         Log.i("Kept the stored model of session $sessionId: no cached catalog can confirm the one its history names");
