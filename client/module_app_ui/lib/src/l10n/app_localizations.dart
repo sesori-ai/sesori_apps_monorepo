@@ -8092,11 +8092,23 @@ abstract class AppLocalizations {
   /// **'for {agent}'**
   String sesoriTodoFor(String agent);
 
-  /// Button on a To-do asking the user to sign in to an MCP server; opens the MCP list where that server signs in. The To-do closes by itself once the sign-in succeeds.
+  /// Button on a To-do asking the user to sign in to an MCP server; starts the agent's session if it stopped, then opens the MCP list where that server signs in. The To-do closes by itself once the sign-in succeeds.
   ///
   /// In en, this message translates to:
   /// **'Sign in to {server}'**
   String sesoriTodoMcpSignIn(String server);
+
+  /// Title of the error alert when an MCP sign-in To-do's Sign in button could not start the agent's session, so the MCP list did not open.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the session'**
+  String get sesoriTodoMcpSignInStartFailed;
+
+  /// Why the agent's session did not start for an MCP sign-in, under its alert title, when the computer gave no reason of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer didn\'t start it. Check that it\'s online and try again.'**
+  String get sesoriTodoMcpSignInStartFailedReason;
 
   /// Button that closes a To-do as done, sending the note field's text if any.
   ///

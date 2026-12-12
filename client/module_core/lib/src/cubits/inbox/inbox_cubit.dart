@@ -13,6 +13,8 @@ import "../../repositories/inbox_repository.dart";
 import "../../repositories/inbox_sections_store.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
+import "../../repositories/models/session_process_start_result.dart";
+import "../../repositories/session_repository.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
@@ -28,6 +30,7 @@ class InboxCubit({
   required final ConnectionService _connectionService,
   required final ProductAnalyticsService _productAnalyticsService,
   required final InboxSectionsStore _sectionsStore,
+  required final SessionRepository _sessionRepository,
 }) extends Cubit<InboxState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
@@ -247,6 +250,15 @@ class InboxCubit({
     }
     unawaited(_load());
   }
+
+  /// Starts the session an MCP sign-in To-do's [inventory] reads, without a
+  /// turn, so a session whose process stopped while idle lists its servers.
+  /// A harness or project inventory needs no session and is ready at once.
+  Future<SessionProcessStartResult> prepareMcpSignIn({required McpInventoryRequest inventory}) async =>
+      switch (inventory.scope) {
+        McpSessionScope(:final sessionId) => await _sessionRepository.startSessionProcess(sessionId: sessionId),
+        McpHarnessScope() || McpProjectScope() => const SessionProcessStartReady(),
+      };
 
   /// Marks To-do [todoId] done, with the user's optional [note]; a blank one
   /// is none.

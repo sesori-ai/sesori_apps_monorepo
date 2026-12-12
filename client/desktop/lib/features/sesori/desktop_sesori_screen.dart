@@ -73,6 +73,7 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
           productAnalyticsService: getIt<ProductAnalyticsService>(),
           sectionsStore: getIt<InboxSectionsStore>(),
+          sessionRepository: getIt<SessionRepository>(),
         ),
       ),
       // The panel's Pull requests tab, and whether the profile has any for it

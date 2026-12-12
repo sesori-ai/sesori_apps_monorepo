@@ -4787,6 +4787,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriTodoMcpSignInStartFailed => 'Couldn\'t start the session';
+
+  @override
+  String get sesoriTodoMcpSignInStartFailedReason =>
+      'Your computer didn\'t start it. Check that it\'s online and try again.';
+
+  @override
   String get sesoriTodoDone => 'Done';
 
   @override
