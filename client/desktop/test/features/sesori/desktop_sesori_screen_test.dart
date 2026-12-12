@@ -149,7 +149,7 @@ void main() {
     WidgetTester tester, {
     double width = 1200,
     List<BlocProvider<StateStreamableSource<Object?>>> extraProviders = const [],
-    // As the desktop app runs it: a mouse drives it, and its routes are selection areas.
+    // As the desktop app runs it: a mouse drives it.
     bool asOnDesktop = false,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -166,16 +166,16 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        theme: asOnDesktop
-            ? buildPregoThemeData(brightness: Brightness.light).copyWith(
-                pageTransitionsTheme: PageTransitionsTheme(
-                  builders: {
-                    for (final platform in TargetPlatform.values)
-                      platform: const DesktopPageFade(transitionDuration: Duration.zero),
-                  },
-                ),
-              )
-            : buildPregoThemeData(brightness: Brightness.light),
+        // As the desktop app's pages, the panel's included, its routes are
+        // selection areas.
+        theme: buildPregoThemeData(brightness: Brightness.light).copyWith(
+          pageTransitionsTheme: PageTransitionsTheme(
+            builders: {
+              for (final platform in TargetPlatform.values)
+                platform: const DesktopPageFade(transitionDuration: Duration.zero),
+            },
+          ),
+        ),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: PregoInteractionScope(
@@ -210,52 +210,59 @@ void main() {
                           key: const Key("orchestrator-chat"),
                           // The real chat insets itself below the overlaid toolbar.
                           child: SafeArea(
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  TextButton(
-                                    key: const Key("talk-with-seo"),
-                                    onPressed: () => SesoriAgentLinks.maybeOf(
-                                      context,
-                                    )?.openAgent(agentId: "seo", agentName: "SEO"),
-                                    child: const Text("Talk with SEO"),
+                            child: Stack(
+                              children: [
+                                Align(
+                                  alignment: Alignment.topLeft,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      TextButton(
+                                        key: const Key("talk-with-seo"),
+                                        onPressed: () => SesoriAgentLinks.maybeOf(
+                                          context,
+                                        )?.openAgent(agentId: "seo", agentName: "SEO"),
+                                        child: const Text("Talk with SEO"),
+                                      ),
+                                      // Stands in for a card about the user's question on a To-do.
+                                      TextButton(
+                                        key: const Key("asked-about-dns"),
+                                        onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
+                                        child: const Text("You asked about DNS"),
+                                      ),
+                                      // Stands in for a refine card whose To-do the lists no longer hold.
+                                      TextButton(
+                                        key: const Key("asked-about-gone"),
+                                        onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
+                                        child: const Text("You asked about a gone To-do"),
+                                      ),
+                                      // Stand in for answers cards that name only To-dos.
+                                      for (final todoIds in [
+                                        ["dns"],
+                                        ["mx"],
+                                        ["gone"],
+                                        ["dns", "mx"],
+                                      ])
+                                        TextButton(
+                                          key: Key("settled-${todoIds.join("-")}"),
+                                          onPressed: () =>
+                                              SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
+                                          child: Text("You settled ${todoIds.join(", ")}"),
+                                        ),
+                                      // Stands in for an answers card whose page the Answered list no longer holds.
+                                      TextButton(
+                                        key: const Key("answered-gone"),
+                                        onPressed: () =>
+                                            SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
+                                        child: const Text("You answered a gone page"),
+                                      ),
+                                    ],
                                   ),
-                                  // Stands in for a card about the user's question on a To-do.
-                                  TextButton(
-                                    key: const Key("asked-about-dns"),
-                                    onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
-                                    child: const Text("You asked about DNS"),
-                                  ),
-                                  // Stands in for a refine card whose To-do the lists no longer hold.
-                                  TextButton(
-                                    key: const Key("asked-about-gone"),
-                                    onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
-                                    child: const Text("You asked about a gone To-do"),
-                                  ),
-                                  // Stand in for answers cards that name only To-dos.
-                                  for (final todoIds in [
-                                    ["dns"],
-                                    ["mx"],
-                                    ["gone"],
-                                    ["dns", "mx"],
-                                  ])
-                                    TextButton(
-                                      key: Key("settled-${todoIds.join("-")}"),
-                                      onPressed: () =>
-                                          SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
-                                      child: Text("You settled ${todoIds.join(", ")}"),
-                                    ),
-                                  // Stands in for an answers card whose page the Answered list no longer holds.
-                                  TextButton(
-                                    key: const Key("answered-gone"),
-                                    onPressed: () =>
-                                        SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
-                                    child: const Text("You answered a gone page"),
-                                  ),
-                                ],
-                              ),
+                                ),
+                                // Stands in for the composer's hint, page text below and
+                                // beside the panel's.
+                                const Align(alignment: Alignment.bottomLeft, child: Text("Follow up...")),
+                              ],
                             ),
                           ),
                         );
@@ -705,13 +712,15 @@ void main() {
     expect(find.byType(SesoriAgentsPage, skipOffstage: false), findsOneWidget);
   });
 
-  /// Drags a mouse across [text], returning what the page selection then holds.
+  /// Drags a mouse from the start of [text] to its middle, returning what the
+  /// page selection then holds.
   Future<String?> dragAcross(WidgetTester tester, Finder text) async {
     final rect = tester.getRect(text);
     final gesture = await tester.startGesture(rect.centerLeft + const Offset(2, 0), kind: PointerDeviceKind.mouse);
     await tester.pump();
+    // To the middle, so the selection ends within a word.
     for (var i = 1; i <= 10; i++) {
-      await gesture.moveTo(rect.centerLeft + Offset(rect.width * i / 10 - 2, 0));
+      await gesture.moveTo(rect.centerLeft + Offset(rect.width * i / 20, 0));
       await tester.pump();
     }
     await gesture.up();
@@ -725,7 +734,7 @@ void main() {
   }
 
   testWidgets(
-    "a drag selects a To-do's row and its details, and a click still opens the row",
+    "a drag selects part of a To-do's row, its details and another tab's text, and a click still opens the row",
     (tester) async {
       whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
       await pumpPage(tester, asOnDesktop: true);
@@ -735,7 +744,7 @@ void main() {
       final row = find.byKey(const Key("sesori-todo-dns"));
       expect(
         await dragAcross(tester, find.descendant(of: row, matching: find.text("Add a DNS record"))),
-        "Add a DNS record",
+        "Add a DN",
       );
 
       await tester.tap(row);
@@ -743,7 +752,12 @@ void main() {
       expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
       // Neither the Questions tab, hidden under the panel, nor the list under
       // the To-do joins the selection.
-      expect(await dragAcross(tester, find.textContaining("Open Cloudflare", findRichText: true)), "Open Cloudflare");
+      expect(await dragAcross(tester, find.textContaining("Open Cloudflare", findRichText: true)), "Open Cl");
+
+      // Another tab's text, as the calendar's.
+      await tester.tap(find.byKey(const Key("desktop-sesori-tab-calendar")));
+      await tester.pumpAndSettle();
+      expect(await dragAcross(tester, find.text("Couldn't load the calendar.")), "Couldn't load the calen");
     },
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );

@@ -47,6 +47,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   final _visited = <DesktopSidePanelTab>{};
   final _agentsNavigator = GlobalKey<NavigatorState>();
   final _todosNavigator = GlobalKey<NavigatorState>();
+  final _selection = GlobalKey<PregoReadableSelectionAreaState>();
 
   /// An agent's page asked for before the Agents tab was first built, which
   /// its navigator opens with.
@@ -224,61 +225,75 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
         ),
         BlocListener<DesktopSidePanelCubit, DesktopSidePanelLayout>(
           listenWhen: (previous, current) => previous.tab != current.tab,
-          listener: (_, _) => _dropUnshownPullRequestsTab(),
+          listener: (_, _) {
+            // The tab left goes out of sight, and its text out of the selection.
+            _selection.currentState?.clearSelection();
+            _dropUnshownPullRequestsTab();
+          },
         ),
       ],
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // The pages scroll behind the tab strip, so it is their top safe area.
-          MediaQuery(
-            data: media.copyWith(
-              padding: media.padding.copyWith(top: _TabStrip.height),
-              viewPadding: media.viewPadding.copyWith(top: _TabStrip.height),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                for (final tab in DesktopSidePanelTab.values)
-                  if (_visited.contains(tab))
-                    _TabPage(
-                      key: ValueKey(tab),
-                      isSelected: tab == selected,
-                      child: _page(tab: tab),
-                    ),
-              ],
-            ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: PregoTopBarFade(
-              color: context.prego.colors.pointerPanelFill,
-              height: _TabStrip.height,
-            ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            // Its own surface for the tabs' hover and press highlights, which
-            // the pages behind it would otherwise cover. A click between tabs
-            // does not reach the page behind.
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              child: Material(
-                type: MaterialType.transparency,
-                child: _TabStrip(
-                  selected: selected,
-                  counts: widget.counts,
-                  showsPullRequests: showsPullRequests,
-                  onSelect: (tab) => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
+      // Its own selection, an island in the page's area, as the transcript's
+      // is. Sharing the page's, the panel's text would order after the chat's
+      // beside it, and a drag here would start at the chat's text below the
+      // press, such as the composer's hint.
+      child: SelectionContainer.disabled(
+        child: PregoReadableSelectionArea(
+          key: _selection,
+          page: true,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // The pages scroll behind the tab strip, so it is their top safe area.
+              MediaQuery(
+                data: media.copyWith(
+                  padding: media.padding.copyWith(top: _TabStrip.height),
+                  viewPadding: media.viewPadding.copyWith(top: _TabStrip.height),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (final tab in DesktopSidePanelTab.values)
+                      if (_visited.contains(tab))
+                        _TabPage(
+                          key: ValueKey(tab),
+                          isSelected: tab == selected,
+                          child: _page(tab: tab),
+                        ),
+                  ],
                 ),
               ),
-            ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: PregoTopBarFade(
+                  color: context.prego.colors.pointerPanelFill,
+                  height: _TabStrip.height,
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                // Its own surface for the tabs' hover and press highlights, which
+                // the pages behind it would otherwise cover. A click between tabs
+                // does not reach the page behind.
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: _TabStrip(
+                      selected: selected,
+                      counts: widget.counts,
+                      showsPullRequests: showsPullRequests,
+                      onSelect: (tab) => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
