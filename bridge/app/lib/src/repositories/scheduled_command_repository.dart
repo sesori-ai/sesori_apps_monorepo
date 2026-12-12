@@ -53,6 +53,7 @@ class ScheduledCommandRepository({required final ShellCommandApi _shell, require
       ShellCommandExited(:final exitCode) => ScheduledCommandExited(exitCode: exitCode, stdout: stdout, stderr: stderr),
       ShellCommandTimedOut() => ScheduledCommandTimedOut(timeout: timeout, stdout: stdout, stderr: stderr),
       ShellCommandStopped() => ScheduledCommandStopped(stdout: stdout, stderr: stderr),
+      ShellCommandInterruptedBySleep() => ScheduledCommandInterruptedBySleep(stdout: stdout, stderr: stderr),
     };
   }
 }

@@ -4,6 +4,7 @@ library;
 import "dart:async";
 import "dart:io";
 
+import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/api/shell_command_api.dart";
@@ -29,6 +30,7 @@ void main() {
       shell: ShellCommandApi.forPlatform(
         platform: PlatformOs.linux,
         runner: const StreamingProcessRunner(),
+        clock: const Clock(),
         tools: ProcessRunner(),
         environment: const {"SHELL": "/bin/sh"},
       ),
@@ -95,6 +97,65 @@ void main() {
       result,
       isA<ScheduledCommandTimedOut>().having((timedOut) => timedOut.stdout.text, "stdout", "started\n"),
     );
+  });
+
+  test("a command the computer slept through is killed as interrupted by sleep, not failed", () async {
+    var checks = 0;
+    // Each reading is a minute after the last, as after a sleep.
+    final sleepy = ScheduledCommandRepository(
+      shell: ShellCommandApi.forPlatform(
+        platform: PlatformOs.linux,
+        runner: const StreamingProcessRunner(),
+        clock: Clock(() => DateTime(2026).add(Duration(minutes: checks++))),
+        tools: ProcessRunner(),
+        environment: const {"SHELL": "/bin/sh"},
+      ),
+      files: const FilesystemApi(),
+    );
+
+    final result = await sleepy
+        .run(
+          folder: await outputs.reserveFolder(sessionId: "s1"),
+          command: "echo started; exec sleep 30",
+          workingDirectory: project.path,
+          environment: null,
+          timeout: const Duration(seconds: 30),
+          stop: Completer<void>().future,
+        )
+        .timeout(const Duration(seconds: 10));
+
+    expect(
+      result,
+      isA<ScheduledCommandInterruptedBySleep>().having((slept) => slept.stdout.text, "stdout", "started\n"),
+    );
+  });
+
+  test("a deadline that comes due on a wake before the next sleep check reads as interrupted by sleep", () async {
+    var readings = 0;
+    // The deadline comes before the first check, a minute after the run began.
+    final sleepy = ScheduledCommandRepository(
+      shell: ShellCommandApi.forPlatform(
+        platform: PlatformOs.linux,
+        runner: const StreamingProcessRunner(),
+        clock: Clock(() => DateTime(2026).add(Duration(minutes: readings++))),
+        tools: ProcessRunner(),
+        environment: const {"SHELL": "/bin/sh"},
+      ),
+      files: const FilesystemApi(),
+    );
+
+    final result = await sleepy
+        .run(
+          folder: await outputs.reserveFolder(sessionId: "s1"),
+          command: "exec sleep 30",
+          workingDirectory: project.path,
+          environment: null,
+          timeout: const Duration(milliseconds: 300),
+          stop: Completer<void>().future,
+        )
+        .timeout(const Duration(seconds: 10));
+
+    expect(result, isA<ScheduledCommandInterruptedBySleep>());
   });
 
   test("a stop kills a running command", () async {

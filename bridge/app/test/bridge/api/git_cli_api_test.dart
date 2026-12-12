@@ -279,7 +279,7 @@ class _FakeStreamingProcessRunner(final StreamingProcess process) extends Stream
     required Future<T> Function({required StreamingProcess process}) operation,
     required String? workingDirectory,
     required Map<String, String>? environment,
-    Duration timeout = const Duration(seconds: 15),
+    Duration? timeout = const Duration(seconds: 15),
   }) {
     runCount++;
     this.executable = executable;

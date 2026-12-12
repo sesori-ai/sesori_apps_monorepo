@@ -485,6 +485,32 @@ void main() {
     expect(await work.itemsOf(sessionId: "seo"), isEmpty);
   });
 
+  test("a run the computer slept through is no failure and keeps the streak as it was", () async {
+    await createScript(script: "./watch", everyMinutes: 1);
+    Future<void> runOnce({required ScheduledCommandResult result}) async {
+      scripts.results.add(result);
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+    }
+
+    const slept = ScheduledCommandInterruptedBySleep(stdout: _empty, stderr: _empty);
+    await runOnce(
+      result: _exited(exitCode: 1, stdout: "", stderr: ""),
+    );
+    await runOnce(
+      result: _exited(exitCode: 1, stdout: "", stderr: ""),
+    );
+    for (var run = 0; run < DutyScriptService.failuresBeforeNotice; run++) {
+      await runOnce(result: slept);
+    }
+    expect(notices.sent, isEmpty);
+    expect(await work.itemsOf(sessionId: "seo"), isEmpty);
+
+    await runOnce(
+      result: _exited(exitCode: 1, stdout: "", stderr: ""),
+    );
+    expect(notices.sent, hasLength(1), reason: "the third real failure");
+  });
+
   test("a running script holds up neither the pass nor scheduled duties, and skips its own next run", () async {
     await createScript(script: "./slow", everyMinutes: 1);
     await duties.create(
@@ -536,6 +562,7 @@ void main() {
       final shell = ShellCommandApi.forPlatform(
         platform: PlatformOs.linux,
         runner: const StreamingProcessRunner(),
+        clock: const Clock(),
         tools: ProcessRunner(),
         environment: const {"SHELL": "/bin/sh"},
       );

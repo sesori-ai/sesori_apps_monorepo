@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:convert";
 import "dart:io";
 
+import "package:clock/clock.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
@@ -17,27 +18,39 @@ import "../foundation/streaming_process_runner.dart";
 /// stopped, then its descendants in the process table and the shell killed.
 sealed class ShellCommandApi._({
   required final StreamingProcessRunner _runner,
+  required final Clock _clock,
   required final String _shell,
   required final List<String> _shellArguments,
 }) {
   /// [environment] is the bridge's; POSIX reads the login shell from `SHELL`.
-  /// [tools] runs the platform's process tools for a kill.
+  /// [tools] runs the platform's process tools for a kill. [clock] tells a
+  /// sleep of the computer from a run's ticks.
   factory forPlatform({
     required PlatformOs platform,
     required StreamingProcessRunner runner,
+    required Clock clock,
     required ProcessRunner tools,
     required Map<String, String> environment,
   }) => switch (platform) {
     PlatformOs.macos || PlatformOs.linux => _PosixShellCommandApi(
       runner: runner,
+      clock: clock,
       tools: tools,
       shell: switch (environment["SHELL"]) {
         final shell? when shell.trim().isNotEmpty => shell,
         _ => "/bin/sh",
       },
     ),
-    PlatformOs.windows => _WindowsShellCommandApi(runner: runner, tools: tools),
+    PlatformOs.windows => _WindowsShellCommandApi(runner: runner, clock: clock, tools: tools),
   };
+
+  /// How often a run checks whether the computer slept.
+  static const Duration sleepCheckInterval = Duration(seconds: 1);
+
+  /// A check this much later than [sleepCheckInterval] means the computer
+  /// slept: Dart timers count sleep, so the run's timeout may have passed
+  /// while nothing could run.
+  static const Duration sleepGap = Duration(seconds: 15);
 
   /// Runs [command] in [workingDirectory] with no input, handing its stdout
   /// and stderr to [capture] as soon as it starts, and returns what [capture]
@@ -57,16 +70,40 @@ sealed class ShellCommandApi._({
     arguments: [..._shellArguments, command],
     workingDirectory: workingDirectory,
     environment: environment,
-    // A backstop only: the operation ends by itself soon after [timeout].
-    timeout: timeout + const Duration(minutes: 1),
+    // No backstop: the operation always ends at [timeout], and the kill's
+    // tools have their own timeouts. A backstop would also be overdue after a
+    // sleep and could end the run before its own ending.
+    timeout: null,
     operation: ({required process}) async {
       final output = capture(stdout: process.stdout, stderr: process.stderr);
       await process.closeStdin();
-      final ending = await Future.any<ShellCommandEnding>([
-        process.exitCode.then((exitCode) => ShellCommandExited(exitCode: exitCode)),
-        Future<ShellCommandEnding>.delayed(timeout, () => const ShellCommandTimedOut()),
-        stop.then((_) => const ShellCommandStopped()),
-      ]);
+      // ponytail: reads the wall clock, so a clock set forward by more than
+      // [sleepGap] also reads as a sleep; that run just runs again when due.
+      final slept = Completer<ShellCommandEnding>();
+      var lastCheck = _clock.now();
+      bool sleptSinceLastCheck() => _clock.now().difference(lastCheck) > sleepGap;
+      final sleepChecks = Timer.periodic(sleepCheckInterval, (_) {
+        final now = _clock.now();
+        if (now.difference(lastCheck) > sleepGap && !slept.isCompleted) {
+          slept.complete(const ShellCommandInterruptedBySleep());
+        }
+        lastCheck = now;
+      });
+      final ShellCommandEnding ending;
+      try {
+        ending = await Future.any<ShellCommandEnding>([
+          process.exitCode.then((exitCode) => ShellCommandExited(exitCode: exitCode)),
+          // After a sleep the deadline can be due before the next check.
+          Future<ShellCommandEnding>.delayed(
+            timeout,
+            () => sleptSinceLastCheck() ? const ShellCommandInterruptedBySleep() : const ShellCommandTimedOut(),
+          ),
+          stop.then((_) => const ShellCommandStopped()),
+          slept.future,
+        ]);
+      } finally {
+        sleepChecks.cancel();
+      }
       if (ending is! ShellCommandExited) await _killTree(process: process);
       return (ending: ending, output: output);
     },
@@ -79,6 +116,7 @@ sealed class ShellCommandApi._({
 
 final class _WindowsShellCommandApi({
   required super.runner,
+  required super.clock,
   required final ProcessRunner _tools,
 }) extends ShellCommandApi {
   this : super._(shell: "cmd.exe", shellArguments: const ["/d", "/s", "/c"]);
@@ -102,6 +140,7 @@ final class _WindowsShellCommandApi({
 
 final class _PosixShellCommandApi({
   required super.runner,
+  required super.clock,
   required super.shell,
   required final ProcessRunner _tools,
 }) extends ShellCommandApi {
@@ -164,3 +203,7 @@ final class const ShellCommandTimedOut() extends ShellCommandEnding;
 
 /// Killed because its caller stopped it, as at a bridge shutdown.
 final class const ShellCommandStopped() extends ShellCommandEnding;
+
+/// Killed because the computer slept during the run, which then says nothing
+/// about the command: it runs again when next due.
+final class const ShellCommandInterruptedBySleep() extends ShellCommandEnding;

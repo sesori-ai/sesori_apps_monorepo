@@ -20,6 +20,13 @@ final class const ScheduledCommandStopped({
   required final CommandStreamOutput stderr,
 }) extends ScheduledCommandResult;
 
+/// Killed because the computer slept during the run; it says nothing about
+/// the command, so it is no failure.
+final class const ScheduledCommandInterruptedBySleep({
+  required final CommandStreamOutput stdout,
+  required final CommandStreamOutput stderr,
+}) extends ScheduledCommandResult;
+
 /// The command did not start, for example because its folder is gone.
 final class const ScheduledCommandCouldNotStart({required final String error}) extends ScheduledCommandResult;
 
