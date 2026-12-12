@@ -203,7 +203,7 @@ void main() {
       expect(await git(["rev-parse", "--abbrev-ref", "HEAD"], directory: worktree.path), "existing");
     });
 
-    test("continues a branch that exists only on origin", () async {
+    test("continues a branch that exists only on origin, even with a base", () async {
       final origin = p.join(p.dirname(repo), "origin.git");
       await git(["init", "--bare", origin], directory: repo);
       await git(["remote", "add", "origin", origin], directory: repo);
@@ -219,7 +219,7 @@ void main() {
         caller: callerOf(builder),
         folder: null,
         branch: "pushed",
-        base: null,
+        base: "main",
       );
 
       expect(await git(["rev-parse", "HEAD"], directory: worktree.path), pushed);
@@ -332,6 +332,9 @@ void main() {
           summary: null,
           details: null,
           subtasks: const [],
+          dutyId: null,
+          lastReadAt: null,
+          outputAddedAt: null,
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
           state: const WorkItemState.open(),

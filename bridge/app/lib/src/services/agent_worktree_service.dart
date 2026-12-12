@@ -99,9 +99,9 @@ class AgentWorktreeService({
       throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.pathTaken);
     }
     final bool added;
-    // A branch only on origin is checked out too, so it continues where it was pushed.
+    // A branch only on origin is checked out too, whatever the base, so it continues where it was pushed.
     if (await _worktrees.branchExists(projectPath: projectPath, branchName: branchName) ||
-        (base == null && await _worktrees.originHasBranch(projectPath: projectPath, branchName: branchName))) {
+        await _worktrees.originHasBranch(projectPath: projectPath, branchName: branchName)) {
       added = await _worktrees.addWorktreeOnBranch(
         projectPath: projectPath,
         worktreePath: path,
