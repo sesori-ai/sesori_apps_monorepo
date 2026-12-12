@@ -118,8 +118,11 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
 
   /// The plus. With several sources it opens a menu hung off itself, and the
   /// pill folds only once a source is chosen, so the menu keeps its anchor.
+  /// The menu is a route of its own and can outlive the pill, as when the
+  /// composer rebuilds without it; a choice made then only closes the menu.
   Widget _buildAttachAction() {
     void attach(ComposerPickSource source) {
+      if (!mounted) return;
       _collapse();
       widget.onAttach(source);
     }
@@ -160,7 +163,7 @@ class _ComposerOptionsAccordionState() extends State<ComposerOptionsAccordion> {
                 isSelected: false,
                 shortcutLabel: null,
                 // A menu left open when recording starts stops picking.
-                isEnabled: widget.actionsEnabled,
+                isEnabled: mounted && widget.actionsEnabled,
                 onTap: () => attach(source),
               ),
           ],

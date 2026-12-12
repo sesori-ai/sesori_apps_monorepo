@@ -415,6 +415,35 @@ void main() {
     expect(picked, isEmpty);
   });
 
+  testWidgets("a Photos / Files choice made after the pill left the screen picks nothing", (tester) async {
+    final picked = <ComposerPickSource>[];
+    Future<void> pump({required bool showPill}) => _pumpAccordion(
+      tester: tester,
+      brightness: Brightness.light,
+      alwaysOpen: false,
+      actionsEnabled: true,
+      showAttachImage: true,
+      attachSources: const [ComposerPickSource.photos, ComposerPickSource.files],
+      onAttach: picked.add,
+      onSlashCommandsTap: () {},
+      showPill: showPill,
+    );
+    await pump(showPill: true);
+    await tester.tap(_tooltip("More actions"));
+    await tester.pumpAndSettle();
+    await tester.tap(_tooltip("Attach image"));
+    await tester.pumpAndSettle();
+
+    // The composer rebuilds without the pill while its menu stays up.
+    await pump(showPill: false);
+    expect(find.byType(ComposerOptionsAccordion), findsNothing);
+    await tester.tap(find.text("Files"));
+    await tester.pumpAndSettle();
+
+    expect(picked, isEmpty);
+    expect(find.text("Files"), findsNothing, reason: "The choice still closes the menu.");
+  });
+
   testWidgets("an attach action whose support is unknown holds its place inert", (tester) async {
     var commandPicks = 0;
     await _pumpAccordion(
@@ -448,6 +477,7 @@ Future<void> _pumpAccordion({
   required VoidCallback? onSlashCommandsTap,
   PregoInteractionMode mode = PregoInteractionMode.touch,
   ComposerSideQuestion? sideQuestion,
+  bool showPill = true,
 }) async {
   await tester.pumpWidget(
     PregoInteractionScope(
@@ -461,18 +491,20 @@ Future<void> _pumpAccordion({
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Center(
-            child: ComposerOptionsAccordion(
-              actionsEnabled: actionsEnabled,
-              showAttachImage: showAttachImage,
-              attachTooltip: "Attach image",
-              alwaysOpen: alwaysOpen,
-              isTyping: isTyping,
-              attachSources: attachSources,
-              onAttach: onAttach,
-              onSlashCommandsTap: onSlashCommandsTap,
-              sideQuestion: sideQuestion,
-              onOpenChanged: (_) {},
-            ),
+            child: !showPill
+                ? const SizedBox.shrink()
+                : ComposerOptionsAccordion(
+                    actionsEnabled: actionsEnabled,
+                    showAttachImage: showAttachImage,
+                    attachTooltip: "Attach image",
+                    alwaysOpen: alwaysOpen,
+                    isTyping: isTyping,
+                    attachSources: attachSources,
+                    onAttach: onAttach,
+                    onSlashCommandsTap: onSlashCommandsTap,
+                    sideQuestion: sideQuestion,
+                    onOpenChanged: (_) {},
+                  ),
           ),
         ),
       ),
