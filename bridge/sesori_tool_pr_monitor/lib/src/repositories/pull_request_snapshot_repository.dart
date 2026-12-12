@@ -1,4 +1,8 @@
+import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
+import "package:sesori_tool_interface/sesori_tool_interface.dart" show Log;
+
 import "../api/gh_cli_api.dart";
+import "../api/models/gh_codex_review_state_dto.dart";
 import "../api/models/gh_pull_request_dto.dart";
 import "../models/pull_request_target.dart";
 import "models/pull_request_snapshot.dart";
@@ -30,7 +34,13 @@ final class const PullRequestPaginationException({
 /// are paginated. Issue comments and each thread's comments are the latest
 /// 100, and review requests the first 50, as in the plugin this ports.
 class PullRequestSnapshotRepository({required final GhCliApi _api}) {
-  /// Throws a `GhCliException` from the API (`GhCliNotFoundException` when the
+  /// Codex's GitHub App, in REST form.
+  static const String codexLogin = "chatgpt-codex-connector[bot]";
+
+  /// The state Codex embeds in its review-summary comment and edits in place.
+  static final RegExp _codexStatePattern = RegExp("<!-- codex-review-state:v1 (.*?) -->", dotAll: true);
+
+  /// [polledAt] is when the PR is read. Throws a `GhCliException` from the API (`GhCliNotFoundException` when the
   /// PR is gone) or a [PullRequestPaginationException].
   Future<PullRequestSnapshot> fetchSnapshot({
     required PullRequestTarget target,
@@ -38,6 +48,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required List<String> replyLogins,
     required List<String> requiredReviewers,
     required List<String> ignoredChecks,
+    required DateTime polledAt,
   }) async {
     final pullRequest = await _api.fetchPullRequest(target: target);
     final firstCommit = pullRequest.commits.nodes.firstOrNull;
@@ -104,6 +115,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       replyLogins: replyLogins,
       requiredReviewers: requiredReviewers,
       ignoredChecks: ignoredChecks,
+      polledAt: polledAt,
     );
   }
 
@@ -150,6 +162,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required List<String> replyLogins,
     required List<String> requiredReviewers,
     required List<String> ignoredChecks,
+    required DateTime polledAt,
   }) {
     final commentMapper = _PullRequestCommentMapper(selfLogin: selfLogin, replyLogins: replyLogins);
     // GitHub sets submittedAt on every submitted review, so a review without
@@ -247,7 +260,61 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       issueCommentsTotal: issueCommentsTotal < 0 ? 0 : issueCommentsTotal,
       issueComments: issueComments,
       labels: [for (final label in labels) label.name],
+      codexReview: _codexReview(
+        pullRequest: pullRequest,
+        reviewTimes: [
+          for (final (:author, :submittedAt, review: _) in submittedReviews)
+            if (_restLogin(author: author) == codexLogin) submittedAt,
+        ],
+        threads: threads,
+      ),
+      polledAt: polledAt,
     );
+  }
+
+  /// Codex's review state, when Codex is active on the PR: it posted at least
+  /// one review-summary comment. [reviewTimes] are when Codex's reviews were
+  /// submitted.
+  PullRequestCodexReview? _codexReview({
+    required GhPullRequestDto pullRequest,
+    required List<DateTime> reviewTimes,
+    required List<GhReviewThreadDto> threads,
+  }) {
+    final headCommittedAt = pullRequest.commits.nodes.firstOrNull?.commit.committedDate;
+    final summaries = [
+      for (final comment in pullRequest.comments.nodes)
+        if (comment.author case final author? when _restLogin(author: author) == codexLogin)
+          if (_codexStatePattern.firstMatch(comment.body)?.group(1) case final json?)
+            (editedAt: comment.lastEditedAt ?? comment.createdAt, review: _codeReview(json: json)),
+    ]..sort((a, b) => a.editedAt.compareTo(b.editedAt));
+    final latest = summaries.lastOrNull;
+    if (latest == null || headCommittedAt == null) return null;
+    final activity = [
+      for (final summary in summaries) summary.editedAt,
+      ...reviewTimes,
+      for (final thread in threads)
+        for (final comment in thread.comments.nodes)
+          if (comment.author case final author? when _restLogin(author: author) == codexLogin) comment.createdAt,
+    ];
+    return PullRequestCodexReview(
+      completedSha: switch (latest.review) {
+        GhCodexCodeReviewDto(status: GhCodexReviewStatusDto.completed, :final commitSha) => commitSha,
+        _ => null,
+      },
+      lastActivityAt: activity.reduce((a, b) => a.isAfter(b) ? a : b),
+      headCommittedAt: headCommittedAt,
+    );
+  }
+
+  /// The code review in one summary's embedded state. Malformed JSON reads as
+  /// no finished review, which holds until the head's review window ends.
+  GhCodexCodeReviewDto? _codeReview({required String json}) {
+    try {
+      return GhCodexReviewStateDto.fromJson(jsonDecodeMap(json)).codeReview;
+    } on FormatException catch (error) {
+      Log.w("PR monitor: Codex's review state is not a JSON object", error);
+      return null;
+    }
   }
 
   PullRequestCheck? _check({required GhCheckContextDto context}) => switch (context) {

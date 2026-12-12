@@ -18,6 +18,14 @@ class const PullRequestReadinessAssessment({
 /// When a PR counts as ready, and when a ready PR stops being ready
 /// (spec §3 "Handled" and §6).
 class const PullRequestReadinessCalculator({required final PullRequestActivityCalculator _activity}) {
+  /// How long Codex must stay quiet after finishing the head's review: its
+  /// inline comments can land minutes after its summary.
+  static const Duration codexQuiet = Duration(minutes: 3);
+
+  /// How long the head waits for Codex's review before a hung Codex stops
+  /// holding readiness.
+  static const Duration codexReviewWindow = Duration(minutes: 30);
+
   /// A channel is acknowledged when it is non-empty and every comment at its
   /// latest timestamp is an agent reply. GitHub timestamps collide at
   /// one-second precision, so a mixed tie stays unacknowledged until a later
@@ -43,6 +51,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
         PullRequestMergeable.unknown => "mergeability is still unknown",
       },
       for (final login in snapshot.awaitingApprovalFrom) "waiting for $login approval",
+      ?codexBlocker(snapshot: snapshot, at: snapshot.polledAt),
     ];
 
     final awaitingThreadReplies = snapshot.reviewThreads
@@ -69,6 +78,37 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
       awaitingThreadReplies: awaitingThreadReplies,
       awaitingUnthreadedReply: awaitingUnthreadedReply,
     );
+  }
+
+  /// Why Codex holds readiness [at] a moment, or null when it does not. Only
+  /// a PR Codex is active on is held: until Codex finished reviewing the head
+  /// and then stayed quiet for [codexQuiet]. A Codex that has not finished
+  /// the head [codexReviewWindow] after its commit, still running or done
+  /// only with an older head, holds no longer. Its inline comments need
+  /// replies like any review thread's.
+  String? codexBlocker({required PullRequestSnapshot snapshot, required DateTime at}) {
+    final codex = snapshot.codexReview;
+    if (codex == null) return null;
+    if (codex.completedSha != snapshot.headSha) {
+      final liftsAt = codex.headCommittedAt.add(codexReviewWindow);
+      if (!at.isBefore(liftsAt)) return null;
+      return "waiting for Codex to finish reviewing ${_shortSha(sha: snapshot.headSha)} "
+          "(lifts at ${_utcTime(at: liftsAt)} if it hangs)";
+    }
+    final quietUntil = codex.lastActivityAt.add(codexQuiet);
+    if (!at.isBefore(quietUntil)) return null;
+    return "waiting ${codexQuiet.inMinutes} minutes after Codex's last comment (until ${_utcTime(at: quietUntil)})";
+  }
+
+  String _shortSha({required String sha}) => sha.length > 7 ? sha.substring(0, 7) : sha;
+
+  /// `HH:MM UTC`, rounded up to the next minute so the hold has ended by then.
+  String _utcTime({required DateTime at}) {
+    final utc = at.toUtc();
+    final minute = DateTime.utc(utc.year, utc.month, utc.day, utc.hour, utc.minute);
+    final shown = minute.isBefore(utc) ? minute.add(const Duration(minutes: 1)) : minute;
+    String twoDigits(int value) => value.toString().padLeft(2, "0");
+    return "${twoDigits(shown.hour)}:${twoDigits(shown.minute)} UTC";
   }
 
   /// What the app shows for an open PR. It needs the user while CI fails, it

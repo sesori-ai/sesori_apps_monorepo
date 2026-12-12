@@ -6,6 +6,7 @@ import "package:sesori_tool_pr_monitor/src/group/pull_request_monitor_tool_group
 import "package:sesori_tool_pr_monitor/src/listeners/pull_request_poll_listener.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_linked_work.dart";
+import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_snapshot.dart" show PullRequestCodexReview;
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_watch_repository.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_config_description_builder.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_merge_service.dart";
@@ -287,6 +288,7 @@ void main() {
   test("mark, unmark and set_pr_auto_merge answer with what changed", () async {
     Future<String> text(String tool, {Map<String, Object?> extra = const {}}) async =>
         (await call(tool: tool, session: "root", pr: "sesori/example#42", extra: extra)).text;
+    snapshots.enqueue(emptySnapshot);
 
     expect(await text("mark_pr_ready"), 'Marked sesori/example#42 as ready: label "agent-ready" added.');
     expect(
@@ -321,6 +323,27 @@ void main() {
       "Not marked ready, and not merged: sesori/example#42's merge waits for open work item “Address review” "
       "(work-1) of Ada (agent-1), which links this PR and still has open subtasks: finish or complete it, or unblock "
       'it to unlink the PR, then call `mark_pr_ready(pr: "sesori/example#42")`.',
+    );
+    expect(actions.calls, isEmpty);
+  });
+
+  test("mark_pr_ready refuses while Codex reviews the head, saying when the hold lifts", () async {
+    snapshots.enqueue(
+      emptySnapshot.copyWith(
+        codexReview: PullRequestCodexReview(
+          completedSha: "head-1",
+          lastActivityAt: DateTime.utc(2026, 11, 25, 11, 58),
+          headCommittedAt: DateTime.utc(2026, 11, 25, 11, 40),
+        ),
+      ),
+    );
+
+    final result = await call(tool: "mark_pr_ready", session: "root", pr: "sesori/example#42");
+
+    expect(
+      result.text,
+      "Not marked ready, and not merged: sesori/example#42 is waiting 3 minutes after Codex's last comment "
+      '(until 12:01 UTC). Call `mark_pr_ready(pr: "sesori/example#42")` again then.',
     );
     expect(actions.calls, isEmpty);
   });

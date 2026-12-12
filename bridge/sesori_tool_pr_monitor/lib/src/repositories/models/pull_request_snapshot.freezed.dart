@@ -28,7 +28,10 @@ mixin _$PullRequestSnapshot {
  bool get headApproved; List<PullRequestReviewThread> get reviewThreads;/// GitHub's issue-comment count minus the agent replies in the fetched
 /// window, never below zero.
  int get issueCommentsTotal;/// The latest 100 issue comments, agent replies included.
- List<PullRequestComment> get issueComments; List<String> get labels;
+ List<PullRequestComment> get issueComments; List<String> get labels;/// Codex's review of the PR; null when Codex is not active on it.
+ PullRequestCodexReview? get codexReview;/// When the monitor read the PR. Time-based holds, such as Codex's, are
+/// judged at this moment, so each poll can lift one.
+ DateTime get polledAt;
 /// Create a copy of PullRequestSnapshot
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -40,20 +43,20 @@ $PullRequestSnapshotCopyWith<PullRequestSnapshot> get copyWith => _$PullRequestS
 @override
 bool operator ==(Object other) {
   final _this = this as PullRequestSnapshot;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestSnapshot&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.headSha, _this.headSha) || other.headSha == _this.headSha)&&(identical(other.baseBranch, _this.baseBranch) || other.baseBranch == _this.baseBranch)&&const DeepCollectionEquality().equals(other.checks, _this.checks)&&const DeepCollectionEquality().equals(other.reviews, _this.reviews)&&const DeepCollectionEquality().equals(other.reviewSummaries, _this.reviewSummaries)&&const DeepCollectionEquality().equals(other.pendingReviewers, _this.pendingReviewers)&&const DeepCollectionEquality().equals(other.awaitingApprovalFrom, _this.awaitingApprovalFrom)&&(identical(other.headApproved, _this.headApproved) || other.headApproved == _this.headApproved)&&const DeepCollectionEquality().equals(other.reviewThreads, _this.reviewThreads)&&(identical(other.issueCommentsTotal, _this.issueCommentsTotal) || other.issueCommentsTotal == _this.issueCommentsTotal)&&const DeepCollectionEquality().equals(other.issueComments, _this.issueComments)&&const DeepCollectionEquality().equals(other.labels, _this.labels));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestSnapshot&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.headSha, _this.headSha) || other.headSha == _this.headSha)&&(identical(other.baseBranch, _this.baseBranch) || other.baseBranch == _this.baseBranch)&&const DeepCollectionEquality().equals(other.checks, _this.checks)&&const DeepCollectionEquality().equals(other.reviews, _this.reviews)&&const DeepCollectionEquality().equals(other.reviewSummaries, _this.reviewSummaries)&&const DeepCollectionEquality().equals(other.pendingReviewers, _this.pendingReviewers)&&const DeepCollectionEquality().equals(other.awaitingApprovalFrom, _this.awaitingApprovalFrom)&&(identical(other.headApproved, _this.headApproved) || other.headApproved == _this.headApproved)&&const DeepCollectionEquality().equals(other.reviewThreads, _this.reviewThreads)&&(identical(other.issueCommentsTotal, _this.issueCommentsTotal) || other.issueCommentsTotal == _this.issueCommentsTotal)&&const DeepCollectionEquality().equals(other.issueComments, _this.issueComments)&&const DeepCollectionEquality().equals(other.labels, _this.labels)&&(identical(other.codexReview, _this.codexReview) || other.codexReview == _this.codexReview)&&(identical(other.polledAt, _this.polledAt) || other.polledAt == _this.polledAt));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PullRequestSnapshot;
-  return Object.hash(runtimeType,_this.title,_this.url,_this.state,_this.mergeable,_this.headSha,_this.baseBranch,const DeepCollectionEquality().hash(_this.checks),const DeepCollectionEquality().hash(_this.reviews),const DeepCollectionEquality().hash(_this.reviewSummaries),const DeepCollectionEquality().hash(_this.pendingReviewers),const DeepCollectionEquality().hash(_this.awaitingApprovalFrom),_this.headApproved,const DeepCollectionEquality().hash(_this.reviewThreads),_this.issueCommentsTotal,const DeepCollectionEquality().hash(_this.issueComments),const DeepCollectionEquality().hash(_this.labels));
+  return Object.hash(runtimeType,_this.title,_this.url,_this.state,_this.mergeable,_this.headSha,_this.baseBranch,const DeepCollectionEquality().hash(_this.checks),const DeepCollectionEquality().hash(_this.reviews),const DeepCollectionEquality().hash(_this.reviewSummaries),const DeepCollectionEquality().hash(_this.pendingReviewers),const DeepCollectionEquality().hash(_this.awaitingApprovalFrom),_this.headApproved,const DeepCollectionEquality().hash(_this.reviewThreads),_this.issueCommentsTotal,const DeepCollectionEquality().hash(_this.issueComments),const DeepCollectionEquality().hash(_this.labels),_this.codexReview,_this.polledAt);
 }
 
 @override
 String toString() {
   final _this = this as PullRequestSnapshot;
-  return 'PullRequestSnapshot(title: ${_this.title}, url: ${_this.url}, state: ${_this.state}, mergeable: ${_this.mergeable}, headSha: ${_this.headSha}, baseBranch: ${_this.baseBranch}, checks: ${_this.checks}, reviews: ${_this.reviews}, reviewSummaries: ${_this.reviewSummaries}, pendingReviewers: ${_this.pendingReviewers}, awaitingApprovalFrom: ${_this.awaitingApprovalFrom}, headApproved: ${_this.headApproved}, reviewThreads: ${_this.reviewThreads}, issueCommentsTotal: ${_this.issueCommentsTotal}, issueComments: ${_this.issueComments}, labels: ${_this.labels})';
+  return 'PullRequestSnapshot(title: ${_this.title}, url: ${_this.url}, state: ${_this.state}, mergeable: ${_this.mergeable}, headSha: ${_this.headSha}, baseBranch: ${_this.baseBranch}, checks: ${_this.checks}, reviews: ${_this.reviews}, reviewSummaries: ${_this.reviewSummaries}, pendingReviewers: ${_this.pendingReviewers}, awaitingApprovalFrom: ${_this.awaitingApprovalFrom}, headApproved: ${_this.headApproved}, reviewThreads: ${_this.reviewThreads}, issueCommentsTotal: ${_this.issueCommentsTotal}, issueComments: ${_this.issueComments}, labels: ${_this.labels}, codexReview: ${_this.codexReview}, polledAt: ${_this.polledAt})';
 }
 
 
@@ -64,11 +67,11 @@ abstract mixin class $PullRequestSnapshotCopyWith<$Res>  {
   factory $PullRequestSnapshotCopyWith(PullRequestSnapshot value, $Res Function(PullRequestSnapshot) _then) = _$PullRequestSnapshotCopyWithImpl;
 @useResult
 $Res call({
- String title, String url, PullRequestState state, PullRequestMergeable mergeable, String headSha, String baseBranch, List<PullRequestCheck> checks, List<PullRequestReview> reviews, List<PullRequestComment> reviewSummaries, List<String> pendingReviewers, List<String> awaitingApprovalFrom, bool headApproved, List<PullRequestReviewThread> reviewThreads, int issueCommentsTotal, List<PullRequestComment> issueComments, List<String> labels
+ String title, String url, PullRequestState state, PullRequestMergeable mergeable, String headSha, String baseBranch, List<PullRequestCheck> checks, List<PullRequestReview> reviews, List<PullRequestComment> reviewSummaries, List<String> pendingReviewers, List<String> awaitingApprovalFrom, bool headApproved, List<PullRequestReviewThread> reviewThreads, int issueCommentsTotal, List<PullRequestComment> issueComments, List<String> labels, PullRequestCodexReview? codexReview, DateTime polledAt
 });
 
 
-
+$PullRequestCodexReviewCopyWith<$Res>? get codexReview;
 
 }
 /// @nodoc
@@ -81,7 +84,7 @@ class _$PullRequestSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headSha = null,Object? baseBranch = null,Object? checks = null,Object? reviews = null,Object? reviewSummaries = null,Object? pendingReviewers = null,Object? awaitingApprovalFrom = null,Object? headApproved = null,Object? reviewThreads = null,Object? issueCommentsTotal = null,Object? issueComments = null,Object? labels = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headSha = null,Object? baseBranch = null,Object? checks = null,Object? reviews = null,Object? reviewSummaries = null,Object? pendingReviewers = null,Object? awaitingApprovalFrom = null,Object? headApproved = null,Object? reviewThreads = null,Object? issueCommentsTotal = null,Object? issueComments = null,Object? labels = null,Object? codexReview = freezed,Object? polledAt = null,}) {
   return _then(PullRequestSnapshot(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
@@ -99,10 +102,24 @@ as bool,reviewThreads: null == reviewThreads ? _self.reviewThreads : reviewThrea
 as List<PullRequestReviewThread>,issueCommentsTotal: null == issueCommentsTotal ? _self.issueCommentsTotal : issueCommentsTotal // ignore: cast_nullable_to_non_nullable
 as int,issueComments: null == issueComments ? _self.issueComments : issueComments // ignore: cast_nullable_to_non_nullable
 as List<PullRequestComment>,labels: null == labels ? _self.labels : labels // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,codexReview: freezed == codexReview ? _self.codexReview : codexReview // ignore: cast_nullable_to_non_nullable
+as PullRequestCodexReview?,polledAt: null == polledAt ? _self.polledAt : polledAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
   ));
 }
+/// Create a copy of PullRequestSnapshot
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PullRequestCodexReviewCopyWith<$Res>? get codexReview {
+    if (_self.codexReview == null) {
+    return null;
+  }
 
+  return $PullRequestCodexReviewCopyWith<$Res>(_self.codexReview!, (value) {
+    return _then(_self.copyWith(codexReview: value));
+  });
+}
 }
 
 
@@ -111,7 +128,7 @@ as List<String>,
 
 
 class _PullRequestSnapshot implements PullRequestSnapshot {
-  const _PullRequestSnapshot({required this.title, required this.url, required this.state, required this.mergeable, required this.headSha, required this.baseBranch, required  List<PullRequestCheck> checks, required  List<PullRequestReview> reviews, required  List<PullRequestComment> reviewSummaries, required  List<String> pendingReviewers, required  List<String> awaitingApprovalFrom, required this.headApproved, required  List<PullRequestReviewThread> reviewThreads, required this.issueCommentsTotal, required  List<PullRequestComment> issueComments, required  List<String> labels}): _checks = checks,_reviews = reviews,_reviewSummaries = reviewSummaries,_pendingReviewers = pendingReviewers,_awaitingApprovalFrom = awaitingApprovalFrom,_reviewThreads = reviewThreads,_issueComments = issueComments,_labels = labels;
+  const _PullRequestSnapshot({required this.title, required this.url, required this.state, required this.mergeable, required this.headSha, required this.baseBranch, required  List<PullRequestCheck> checks, required  List<PullRequestReview> reviews, required  List<PullRequestComment> reviewSummaries, required  List<String> pendingReviewers, required  List<String> awaitingApprovalFrom, required this.headApproved, required  List<PullRequestReviewThread> reviewThreads, required this.issueCommentsTotal, required  List<PullRequestComment> issueComments, required  List<String> labels, required this.codexReview, required this.polledAt}): _checks = checks,_reviews = reviews,_reviewSummaries = reviewSummaries,_pendingReviewers = pendingReviewers,_awaitingApprovalFrom = awaitingApprovalFrom,_reviewThreads = reviewThreads,_issueComments = issueComments,_labels = labels;
   
 
 @override final  String title;
@@ -200,6 +217,11 @@ class _PullRequestSnapshot implements PullRequestSnapshot {
   return EqualUnmodifiableListView(_labels);
 }
 
+/// Codex's review of the PR; null when Codex is not active on it.
+@override final  PullRequestCodexReview? codexReview;
+/// When the monitor read the PR. Time-based holds, such as Codex's, are
+/// judged at this moment, so each poll can lift one.
+@override final  DateTime polledAt;
 
 /// Create a copy of PullRequestSnapshot
 /// with the given fields replaced by the non-null parameter values.
@@ -211,18 +233,18 @@ _$PullRequestSnapshotCopyWith<_PullRequestSnapshot> get copyWith => __$PullReque
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestSnapshot&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.state, state) || other.state == state)&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.headSha, headSha) || other.headSha == headSha)&&(identical(other.baseBranch, baseBranch) || other.baseBranch == baseBranch)&&const DeepCollectionEquality().equals(other.checks, _checks)&&const DeepCollectionEquality().equals(other.reviews, _reviews)&&const DeepCollectionEquality().equals(other.reviewSummaries, _reviewSummaries)&&const DeepCollectionEquality().equals(other.pendingReviewers, _pendingReviewers)&&const DeepCollectionEquality().equals(other.awaitingApprovalFrom, _awaitingApprovalFrom)&&(identical(other.headApproved, headApproved) || other.headApproved == headApproved)&&const DeepCollectionEquality().equals(other.reviewThreads, _reviewThreads)&&(identical(other.issueCommentsTotal, issueCommentsTotal) || other.issueCommentsTotal == issueCommentsTotal)&&const DeepCollectionEquality().equals(other.issueComments, _issueComments)&&const DeepCollectionEquality().equals(other.labels, _labels));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestSnapshot&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.state, state) || other.state == state)&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.headSha, headSha) || other.headSha == headSha)&&(identical(other.baseBranch, baseBranch) || other.baseBranch == baseBranch)&&const DeepCollectionEquality().equals(other.checks, _checks)&&const DeepCollectionEquality().equals(other.reviews, _reviews)&&const DeepCollectionEquality().equals(other.reviewSummaries, _reviewSummaries)&&const DeepCollectionEquality().equals(other.pendingReviewers, _pendingReviewers)&&const DeepCollectionEquality().equals(other.awaitingApprovalFrom, _awaitingApprovalFrom)&&(identical(other.headApproved, headApproved) || other.headApproved == headApproved)&&const DeepCollectionEquality().equals(other.reviewThreads, _reviewThreads)&&(identical(other.issueCommentsTotal, issueCommentsTotal) || other.issueCommentsTotal == issueCommentsTotal)&&const DeepCollectionEquality().equals(other.issueComments, _issueComments)&&const DeepCollectionEquality().equals(other.labels, _labels)&&(identical(other.codexReview, codexReview) || other.codexReview == codexReview)&&(identical(other.polledAt, polledAt) || other.polledAt == polledAt));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,title,url,state,mergeable,headSha,baseBranch,const DeepCollectionEquality().hash(_checks),const DeepCollectionEquality().hash(_reviews),const DeepCollectionEquality().hash(_reviewSummaries),const DeepCollectionEquality().hash(_pendingReviewers),const DeepCollectionEquality().hash(_awaitingApprovalFrom),headApproved,const DeepCollectionEquality().hash(_reviewThreads),issueCommentsTotal,const DeepCollectionEquality().hash(_issueComments),const DeepCollectionEquality().hash(_labels));
+    return Object.hash(runtimeType,title,url,state,mergeable,headSha,baseBranch,const DeepCollectionEquality().hash(_checks),const DeepCollectionEquality().hash(_reviews),const DeepCollectionEquality().hash(_reviewSummaries),const DeepCollectionEquality().hash(_pendingReviewers),const DeepCollectionEquality().hash(_awaitingApprovalFrom),headApproved,const DeepCollectionEquality().hash(_reviewThreads),issueCommentsTotal,const DeepCollectionEquality().hash(_issueComments),const DeepCollectionEquality().hash(_labels),codexReview,polledAt);
 }
 
 @override
 String toString() {
-    return 'PullRequestSnapshot(title: $title, url: $url, state: $state, mergeable: $mergeable, headSha: $headSha, baseBranch: $baseBranch, checks: $checks, reviews: $reviews, reviewSummaries: $reviewSummaries, pendingReviewers: $pendingReviewers, awaitingApprovalFrom: $awaitingApprovalFrom, headApproved: $headApproved, reviewThreads: $reviewThreads, issueCommentsTotal: $issueCommentsTotal, issueComments: $issueComments, labels: $labels)';
+    return 'PullRequestSnapshot(title: $title, url: $url, state: $state, mergeable: $mergeable, headSha: $headSha, baseBranch: $baseBranch, checks: $checks, reviews: $reviews, reviewSummaries: $reviewSummaries, pendingReviewers: $pendingReviewers, awaitingApprovalFrom: $awaitingApprovalFrom, headApproved: $headApproved, reviewThreads: $reviewThreads, issueCommentsTotal: $issueCommentsTotal, issueComments: $issueComments, labels: $labels, codexReview: $codexReview, polledAt: $polledAt)';
 }
 
 
@@ -233,11 +255,11 @@ abstract mixin class _$PullRequestSnapshotCopyWith<$Res> implements $PullRequest
   factory _$PullRequestSnapshotCopyWith(_PullRequestSnapshot value, $Res Function(_PullRequestSnapshot) _then) = __$PullRequestSnapshotCopyWithImpl;
 @override @useResult
 $Res call({
- String title, String url, PullRequestState state, PullRequestMergeable mergeable, String headSha, String baseBranch, List<PullRequestCheck> checks, List<PullRequestReview> reviews, List<PullRequestComment> reviewSummaries, List<String> pendingReviewers, List<String> awaitingApprovalFrom, bool headApproved, List<PullRequestReviewThread> reviewThreads, int issueCommentsTotal, List<PullRequestComment> issueComments, List<String> labels
+ String title, String url, PullRequestState state, PullRequestMergeable mergeable, String headSha, String baseBranch, List<PullRequestCheck> checks, List<PullRequestReview> reviews, List<PullRequestComment> reviewSummaries, List<String> pendingReviewers, List<String> awaitingApprovalFrom, bool headApproved, List<PullRequestReviewThread> reviewThreads, int issueCommentsTotal, List<PullRequestComment> issueComments, List<String> labels, PullRequestCodexReview? codexReview, DateTime polledAt
 });
 
 
-
+@override $PullRequestCodexReviewCopyWith<$Res>? get codexReview;
 
 }
 /// @nodoc
@@ -250,7 +272,7 @@ class __$PullRequestSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headSha = null,Object? baseBranch = null,Object? checks = null,Object? reviews = null,Object? reviewSummaries = null,Object? pendingReviewers = null,Object? awaitingApprovalFrom = null,Object? headApproved = null,Object? reviewThreads = null,Object? issueCommentsTotal = null,Object? issueComments = null,Object? labels = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headSha = null,Object? baseBranch = null,Object? checks = null,Object? reviews = null,Object? reviewSummaries = null,Object? pendingReviewers = null,Object? awaitingApprovalFrom = null,Object? headApproved = null,Object? reviewThreads = null,Object? issueCommentsTotal = null,Object? issueComments = null,Object? labels = null,Object? codexReview = freezed,Object? polledAt = null,}) {
   return _then(_PullRequestSnapshot(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
@@ -268,7 +290,172 @@ as bool,reviewThreads: null == reviewThreads ? _self._reviewThreads : reviewThre
 as List<PullRequestReviewThread>,issueCommentsTotal: null == issueCommentsTotal ? _self.issueCommentsTotal : issueCommentsTotal // ignore: cast_nullable_to_non_nullable
 as int,issueComments: null == issueComments ? _self._issueComments : issueComments // ignore: cast_nullable_to_non_nullable
 as List<PullRequestComment>,labels: null == labels ? _self._labels : labels // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,codexReview: freezed == codexReview ? _self.codexReview : codexReview // ignore: cast_nullable_to_non_nullable
+as PullRequestCodexReview?,polledAt: null == polledAt ? _self.polledAt : polledAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+/// Create a copy of PullRequestSnapshot
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PullRequestCodexReviewCopyWith<$Res>? get codexReview {
+    if (_self.codexReview == null) {
+    return null;
+  }
+
+  return $PullRequestCodexReviewCopyWith<$Res>(_self.codexReview!, (value) {
+    return _then(_self.copyWith(codexReview: value));
+  });
+}
+}
+
+/// @nodoc
+mixin _$PullRequestCodexReview {
+
+/// The commit Codex's latest finished review covers; null while a
+/// review runs or after one ended any other way.
+ String? get completedSha;/// Codex's latest activity on the PR: the summary comment's last edit, or
+/// its latest review or inline comment.
+ DateTime get lastActivityAt;/// When the head commit was made, which starts the head's review window.
+ DateTime get headCommittedAt;
+/// Create a copy of PullRequestCodexReview
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PullRequestCodexReviewCopyWith<PullRequestCodexReview> get copyWith => _$PullRequestCodexReviewCopyWithImpl<PullRequestCodexReview>(this as PullRequestCodexReview, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as PullRequestCodexReview;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestCodexReview&&(identical(other.completedSha, _this.completedSha) || other.completedSha == _this.completedSha)&&(identical(other.lastActivityAt, _this.lastActivityAt) || other.lastActivityAt == _this.lastActivityAt)&&(identical(other.headCommittedAt, _this.headCommittedAt) || other.headCommittedAt == _this.headCommittedAt));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as PullRequestCodexReview;
+  return Object.hash(runtimeType,_this.completedSha,_this.lastActivityAt,_this.headCommittedAt);
+}
+
+@override
+String toString() {
+  final _this = this as PullRequestCodexReview;
+  return 'PullRequestCodexReview(completedSha: ${_this.completedSha}, lastActivityAt: ${_this.lastActivityAt}, headCommittedAt: ${_this.headCommittedAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PullRequestCodexReviewCopyWith<$Res>  {
+  factory $PullRequestCodexReviewCopyWith(PullRequestCodexReview value, $Res Function(PullRequestCodexReview) _then) = _$PullRequestCodexReviewCopyWithImpl;
+@useResult
+$Res call({
+ String? completedSha, DateTime lastActivityAt, DateTime headCommittedAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$PullRequestCodexReviewCopyWithImpl<$Res>
+    implements $PullRequestCodexReviewCopyWith<$Res> {
+  _$PullRequestCodexReviewCopyWithImpl(this._self, this._then);
+
+  final PullRequestCodexReview _self;
+  final $Res Function(PullRequestCodexReview) _then;
+
+/// Create a copy of PullRequestCodexReview
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? completedSha = freezed,Object? lastActivityAt = null,Object? headCommittedAt = null,}) {
+  return _then(PullRequestCodexReview(
+completedSha: freezed == completedSha ? _self.completedSha : completedSha // ignore: cast_nullable_to_non_nullable
+as String?,lastActivityAt: null == lastActivityAt ? _self.lastActivityAt : lastActivityAt // ignore: cast_nullable_to_non_nullable
+as DateTime,headCommittedAt: null == headCommittedAt ? _self.headCommittedAt : headCommittedAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+
+
+class _PullRequestCodexReview implements PullRequestCodexReview {
+  const _PullRequestCodexReview({required this.completedSha, required this.lastActivityAt, required this.headCommittedAt});
+  
+
+/// The commit Codex's latest finished review covers; null while a
+/// review runs or after one ended any other way.
+@override final  String? completedSha;
+/// Codex's latest activity on the PR: the summary comment's last edit, or
+/// its latest review or inline comment.
+@override final  DateTime lastActivityAt;
+/// When the head commit was made, which starts the head's review window.
+@override final  DateTime headCommittedAt;
+
+/// Create a copy of PullRequestCodexReview
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PullRequestCodexReviewCopyWith<_PullRequestCodexReview> get copyWith => __$PullRequestCodexReviewCopyWithImpl<_PullRequestCodexReview>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestCodexReview&&(identical(other.completedSha, completedSha) || other.completedSha == completedSha)&&(identical(other.lastActivityAt, lastActivityAt) || other.lastActivityAt == lastActivityAt)&&(identical(other.headCommittedAt, headCommittedAt) || other.headCommittedAt == headCommittedAt));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,completedSha,lastActivityAt,headCommittedAt);
+}
+
+@override
+String toString() {
+    return 'PullRequestCodexReview(completedSha: $completedSha, lastActivityAt: $lastActivityAt, headCommittedAt: $headCommittedAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PullRequestCodexReviewCopyWith<$Res> implements $PullRequestCodexReviewCopyWith<$Res> {
+  factory _$PullRequestCodexReviewCopyWith(_PullRequestCodexReview value, $Res Function(_PullRequestCodexReview) _then) = __$PullRequestCodexReviewCopyWithImpl;
+@override @useResult
+$Res call({
+ String? completedSha, DateTime lastActivityAt, DateTime headCommittedAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$PullRequestCodexReviewCopyWithImpl<$Res>
+    implements _$PullRequestCodexReviewCopyWith<$Res> {
+  __$PullRequestCodexReviewCopyWithImpl(this._self, this._then);
+
+  final _PullRequestCodexReview _self;
+  final $Res Function(_PullRequestCodexReview) _then;
+
+/// Create a copy of PullRequestCodexReview
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? completedSha = freezed,Object? lastActivityAt = null,Object? headCommittedAt = null,}) {
+  return _then(_PullRequestCodexReview(
+completedSha: freezed == completedSha ? _self.completedSha : completedSha // ignore: cast_nullable_to_non_nullable
+as String?,lastActivityAt: null == lastActivityAt ? _self.lastActivityAt : lastActivityAt // ignore: cast_nullable_to_non_nullable
+as DateTime,headCommittedAt: null == headCommittedAt ? _self.headCommittedAt : headCommittedAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
   ));
 }
 

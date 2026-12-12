@@ -394,4 +394,82 @@ void main() {
       isTrue,
     );
   });
+
+  group("Codex", () {
+    final committedAt = DateTime.utc(2026, 11, 20, 11, 40);
+
+    /// emptySnapshot (head-1, polled at 12:00 UTC) with Codex last seen at
+    /// [lastActivityAt], having finished [completedSha].
+    PullRequestSnapshot withCodex({required String? completedSha, required DateTime lastActivityAt}) =>
+        emptySnapshot.copyWith(
+          codexReview: PullRequestCodexReview(
+            completedSha: completedSha,
+            lastActivityAt: lastActivityAt,
+            headCommittedAt: committedAt,
+          ),
+        );
+
+    test("a PR Codex is not active on is never held", () {
+      expect(readiness.codexBlocker(snapshot: emptySnapshot, at: emptySnapshot.polledAt), isNull);
+      expect(readiness.assess(snapshot: emptySnapshot).eligible, isTrue);
+    });
+
+    test("Codex on an older head holds until the head's 30-minute review window ends", () {
+      final snapshot = withCodex(completedSha: "head-0", lastActivityAt: DateTime.utc(2026, 11, 20, 11, 30));
+
+      expect(readiness.assess(snapshot: snapshot).blockers, [
+        "waiting for Codex to finish reviewing head-1 (lifts at 12:10 UTC if it hangs)",
+      ]);
+      expect(readiness.codexBlocker(snapshot: snapshot, at: DateTime.utc(2026, 11, 20, 12, 10)), isNull);
+    });
+
+    test("a still-running review shows the head's short sha", () {
+      final snapshot = withCodex(
+        completedSha: null,
+        lastActivityAt: committedAt,
+      ).copyWith(headSha: "f2640fa1b0c509e6658f7d5955790aa5cba0d4e0");
+
+      expect(
+        readiness.codexBlocker(snapshot: snapshot, at: snapshot.polledAt),
+        "waiting for Codex to finish reviewing f2640fa (lifts at 12:10 UTC if it hangs)",
+      );
+    });
+
+    test("a finished review of the head holds for 3 minutes after Codex's last activity", () {
+      final snapshot = withCodex(completedSha: "head-1", lastActivityAt: DateTime.utc(2026, 11, 20, 11, 58, 30));
+
+      expect(readiness.assess(snapshot: snapshot).blockers, [
+        "waiting 3 minutes after Codex's last comment (until 12:02 UTC)",
+      ]);
+      expect(readiness.codexBlocker(snapshot: snapshot, at: DateTime.utc(2026, 11, 20, 12, 1, 30)), isNull);
+    });
+
+    test("a finished, quiet review of the head passes", () {
+      final snapshot = withCodex(completedSha: "head-1", lastActivityAt: DateTime.utc(2026, 11, 20, 11, 57));
+
+      expect(readiness.assess(snapshot: snapshot).eligible, isTrue);
+    });
+
+    test("an unanswered Codex inline comment holds even after a finished, quiet review", () {
+      final snapshot = withCodex(completedSha: "head-1", lastActivityAt: DateTime.utc(2026, 11, 20, 11, 50)).copyWith(
+        reviewThreads: [
+          thread(
+            id: "t1",
+            isResolved: false,
+            comments: [
+              comment(
+                id: "c1",
+                author: "chatgpt-codex-connector",
+                at: "2026-11-20T11:50:00Z",
+              ).copyWith(isBot: true),
+            ],
+          ),
+        ],
+      );
+
+      expect(readiness.codexBlocker(snapshot: snapshot, at: snapshot.polledAt), isNull);
+      expect(readiness.assess(snapshot: snapshot).awaitingThreadReplies, 1);
+      expect(readiness.assess(snapshot: snapshot).eligible, isFalse);
+    });
+  });
 }

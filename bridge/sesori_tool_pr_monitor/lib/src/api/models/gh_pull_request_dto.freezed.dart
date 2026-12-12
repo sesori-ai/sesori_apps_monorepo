@@ -753,7 +753,7 @@ $GhCommitDtoCopyWith<$Res> get commit {
 /// @nodoc
 mixin _$GhCommitDto {
 
- GhStatusCheckRollupDto? get statusCheckRollup;
+ DateTime get committedDate; GhStatusCheckRollupDto? get statusCheckRollup;
 /// Create a copy of GhCommitDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -765,20 +765,20 @@ $GhCommitDtoCopyWith<GhCommitDto> get copyWith => _$GhCommitDtoCopyWithImpl<GhCo
 @override
 bool operator ==(Object other) {
   final _this = this as GhCommitDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhCommitDto&&(identical(other.statusCheckRollup, _this.statusCheckRollup) || other.statusCheckRollup == _this.statusCheckRollup));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhCommitDto&&(identical(other.committedDate, _this.committedDate) || other.committedDate == _this.committedDate)&&(identical(other.statusCheckRollup, _this.statusCheckRollup) || other.statusCheckRollup == _this.statusCheckRollup));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GhCommitDto;
-  return Object.hash(runtimeType,_this.statusCheckRollup);
+  return Object.hash(runtimeType,_this.committedDate,_this.statusCheckRollup);
 }
 
 @override
 String toString() {
   final _this = this as GhCommitDto;
-  return 'GhCommitDto(statusCheckRollup: ${_this.statusCheckRollup})';
+  return 'GhCommitDto(committedDate: ${_this.committedDate}, statusCheckRollup: ${_this.statusCheckRollup})';
 }
 
 
@@ -789,7 +789,7 @@ abstract mixin class $GhCommitDtoCopyWith<$Res>  {
   factory $GhCommitDtoCopyWith(GhCommitDto value, $Res Function(GhCommitDto) _then) = _$GhCommitDtoCopyWithImpl;
 @useResult
 $Res call({
- GhStatusCheckRollupDto? statusCheckRollup
+ DateTime committedDate, GhStatusCheckRollupDto? statusCheckRollup
 });
 
 
@@ -806,9 +806,10 @@ class _$GhCommitDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhCommitDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? statusCheckRollup = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? committedDate = null,Object? statusCheckRollup = freezed,}) {
   return _then(GhCommitDto(
-statusCheckRollup: freezed == statusCheckRollup ? _self.statusCheckRollup : statusCheckRollup // ignore: cast_nullable_to_non_nullable
+committedDate: null == committedDate ? _self.committedDate : committedDate // ignore: cast_nullable_to_non_nullable
+as DateTime,statusCheckRollup: freezed == statusCheckRollup ? _self.statusCheckRollup : statusCheckRollup // ignore: cast_nullable_to_non_nullable
 as GhStatusCheckRollupDto?,
   ));
 }
@@ -833,9 +834,10 @@ $GhStatusCheckRollupDtoCopyWith<$Res>? get statusCheckRollup {
 @JsonSerializable(createToJson: false)
 
 class _GhCommitDto implements GhCommitDto {
-  const _GhCommitDto({required this.statusCheckRollup});
+  const _GhCommitDto({required this.committedDate, required this.statusCheckRollup});
   factory _GhCommitDto.fromJson(Map<String, dynamic> json) => _$GhCommitDtoFromJson(json);
 
+@override final  DateTime committedDate;
 @override final  GhStatusCheckRollupDto? statusCheckRollup;
 
 /// Create a copy of GhCommitDto
@@ -848,18 +850,18 @@ _$GhCommitDtoCopyWith<_GhCommitDto> get copyWith => __$GhCommitDtoCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhCommitDto&&(identical(other.statusCheckRollup, statusCheckRollup) || other.statusCheckRollup == statusCheckRollup));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhCommitDto&&(identical(other.committedDate, committedDate) || other.committedDate == committedDate)&&(identical(other.statusCheckRollup, statusCheckRollup) || other.statusCheckRollup == statusCheckRollup));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,statusCheckRollup);
+    return Object.hash(runtimeType,committedDate,statusCheckRollup);
 }
 
 @override
 String toString() {
-    return 'GhCommitDto(statusCheckRollup: $statusCheckRollup)';
+    return 'GhCommitDto(committedDate: $committedDate, statusCheckRollup: $statusCheckRollup)';
 }
 
 
@@ -870,7 +872,7 @@ abstract mixin class _$GhCommitDtoCopyWith<$Res> implements $GhCommitDtoCopyWith
   factory _$GhCommitDtoCopyWith(_GhCommitDto value, $Res Function(_GhCommitDto) _then) = __$GhCommitDtoCopyWithImpl;
 @override @useResult
 $Res call({
- GhStatusCheckRollupDto? statusCheckRollup
+ DateTime committedDate, GhStatusCheckRollupDto? statusCheckRollup
 });
 
 
@@ -887,9 +889,10 @@ class __$GhCommitDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhCommitDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? statusCheckRollup = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? committedDate = null,Object? statusCheckRollup = freezed,}) {
   return _then(_GhCommitDto(
-statusCheckRollup: freezed == statusCheckRollup ? _self.statusCheckRollup : statusCheckRollup // ignore: cast_nullable_to_non_nullable
+committedDate: null == committedDate ? _self.committedDate : committedDate // ignore: cast_nullable_to_non_nullable
+as DateTime,statusCheckRollup: freezed == statusCheckRollup ? _self.statusCheckRollup : statusCheckRollup // ignore: cast_nullable_to_non_nullable
 as GhStatusCheckRollupDto?,
   ));
 }
@@ -3086,7 +3089,7 @@ as List<GhCommentDto>,
 /// @nodoc
 mixin _$GhCommentDto {
 
- String get id; GhActorDto? get author; String get body; DateTime get createdAt; GhCommentReviewDto? get pullRequestReview;
+ String get id; GhActorDto? get author; String get body; DateTime get createdAt; DateTime? get lastEditedAt; GhCommentReviewDto? get pullRequestReview;
 /// Create a copy of GhCommentDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3098,20 +3101,20 @@ $GhCommentDtoCopyWith<GhCommentDto> get copyWith => _$GhCommentDtoCopyWithImpl<G
 @override
 bool operator ==(Object other) {
   final _this = this as GhCommentDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhCommentDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.pullRequestReview, _this.pullRequestReview) || other.pullRequestReview == _this.pullRequestReview));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhCommentDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastEditedAt, _this.lastEditedAt) || other.lastEditedAt == _this.lastEditedAt)&&(identical(other.pullRequestReview, _this.pullRequestReview) || other.pullRequestReview == _this.pullRequestReview));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GhCommentDto;
-  return Object.hash(runtimeType,_this.id,_this.author,_this.body,_this.createdAt,_this.pullRequestReview);
+  return Object.hash(runtimeType,_this.id,_this.author,_this.body,_this.createdAt,_this.lastEditedAt,_this.pullRequestReview);
 }
 
 @override
 String toString() {
   final _this = this as GhCommentDto;
-  return 'GhCommentDto(id: ${_this.id}, author: ${_this.author}, body: ${_this.body}, createdAt: ${_this.createdAt}, pullRequestReview: ${_this.pullRequestReview})';
+  return 'GhCommentDto(id: ${_this.id}, author: ${_this.author}, body: ${_this.body}, createdAt: ${_this.createdAt}, lastEditedAt: ${_this.lastEditedAt}, pullRequestReview: ${_this.pullRequestReview})';
 }
 
 
@@ -3122,7 +3125,7 @@ abstract mixin class $GhCommentDtoCopyWith<$Res>  {
   factory $GhCommentDtoCopyWith(GhCommentDto value, $Res Function(GhCommentDto) _then) = _$GhCommentDtoCopyWithImpl;
 @useResult
 $Res call({
- String id, GhActorDto? author, String body, DateTime createdAt, GhCommentReviewDto? pullRequestReview
+ String id, GhActorDto? author, String body, DateTime createdAt, DateTime? lastEditedAt, GhCommentReviewDto? pullRequestReview
 });
 
 
@@ -3139,13 +3142,14 @@ class _$GhCommentDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhCommentDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? author = freezed,Object? body = null,Object? createdAt = null,Object? pullRequestReview = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? author = freezed,Object? body = null,Object? createdAt = null,Object? lastEditedAt = freezed,Object? pullRequestReview = freezed,}) {
   return _then(GhCommentDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,author: freezed == author ? _self.author : author // ignore: cast_nullable_to_non_nullable
 as GhActorDto?,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime,pullRequestReview: freezed == pullRequestReview ? _self.pullRequestReview : pullRequestReview // ignore: cast_nullable_to_non_nullable
+as DateTime,lastEditedAt: freezed == lastEditedAt ? _self.lastEditedAt : lastEditedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,pullRequestReview: freezed == pullRequestReview ? _self.pullRequestReview : pullRequestReview // ignore: cast_nullable_to_non_nullable
 as GhCommentReviewDto?,
   ));
 }
@@ -3182,13 +3186,14 @@ $GhCommentReviewDtoCopyWith<$Res>? get pullRequestReview {
 @JsonSerializable(createToJson: false)
 
 class _GhCommentDto implements GhCommentDto {
-  const _GhCommentDto({required this.id, required this.author, required this.body, required this.createdAt, required this.pullRequestReview});
+  const _GhCommentDto({required this.id, required this.author, required this.body, required this.createdAt, required this.lastEditedAt, required this.pullRequestReview});
   factory _GhCommentDto.fromJson(Map<String, dynamic> json) => _$GhCommentDtoFromJson(json);
 
 @override final  String id;
 @override final  GhActorDto? author;
 @override final  String body;
 @override final  DateTime createdAt;
+@override final  DateTime? lastEditedAt;
 @override final  GhCommentReviewDto? pullRequestReview;
 
 /// Create a copy of GhCommentDto
@@ -3201,18 +3206,18 @@ _$GhCommentDtoCopyWith<_GhCommentDto> get copyWith => __$GhCommentDtoCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhCommentDto&&(identical(other.id, id) || other.id == id)&&(identical(other.author, author) || other.author == author)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.pullRequestReview, pullRequestReview) || other.pullRequestReview == pullRequestReview));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhCommentDto&&(identical(other.id, id) || other.id == id)&&(identical(other.author, author) || other.author == author)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.lastEditedAt, lastEditedAt) || other.lastEditedAt == lastEditedAt)&&(identical(other.pullRequestReview, pullRequestReview) || other.pullRequestReview == pullRequestReview));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,author,body,createdAt,pullRequestReview);
+    return Object.hash(runtimeType,id,author,body,createdAt,lastEditedAt,pullRequestReview);
 }
 
 @override
 String toString() {
-    return 'GhCommentDto(id: $id, author: $author, body: $body, createdAt: $createdAt, pullRequestReview: $pullRequestReview)';
+    return 'GhCommentDto(id: $id, author: $author, body: $body, createdAt: $createdAt, lastEditedAt: $lastEditedAt, pullRequestReview: $pullRequestReview)';
 }
 
 
@@ -3223,7 +3228,7 @@ abstract mixin class _$GhCommentDtoCopyWith<$Res> implements $GhCommentDtoCopyWi
   factory _$GhCommentDtoCopyWith(_GhCommentDto value, $Res Function(_GhCommentDto) _then) = __$GhCommentDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String id, GhActorDto? author, String body, DateTime createdAt, GhCommentReviewDto? pullRequestReview
+ String id, GhActorDto? author, String body, DateTime createdAt, DateTime? lastEditedAt, GhCommentReviewDto? pullRequestReview
 });
 
 
@@ -3240,13 +3245,14 @@ class __$GhCommentDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhCommentDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? author = freezed,Object? body = null,Object? createdAt = null,Object? pullRequestReview = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? author = freezed,Object? body = null,Object? createdAt = null,Object? lastEditedAt = freezed,Object? pullRequestReview = freezed,}) {
   return _then(_GhCommentDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,author: freezed == author ? _self.author : author // ignore: cast_nullable_to_non_nullable
 as GhActorDto?,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime,pullRequestReview: freezed == pullRequestReview ? _self.pullRequestReview : pullRequestReview // ignore: cast_nullable_to_non_nullable
+as DateTime,lastEditedAt: freezed == lastEditedAt ? _self.lastEditedAt : lastEditedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,pullRequestReview: freezed == pullRequestReview ? _self.pullRequestReview : pullRequestReview // ignore: cast_nullable_to_non_nullable
 as GhCommentReviewDto?,
   ));
 }

@@ -40,6 +40,7 @@ void main() {
     replyLogins: const ["sesori-bot[bot]"],
     requiredReviewers: requiredReviewers,
     ignoredChecks: ignoredChecks,
+    polledAt: DateTime.utc(2026, 11, 20, 13),
   );
 
   group("a full poll", () {
@@ -228,6 +229,106 @@ void main() {
     );
 
     expect((await fetch()).mergeable, PullRequestMergeable.unknown);
+  });
+
+  group("Codex's review state", () {
+    const codex = {"login": "chatgpt-codex-connector", "__typename": "Bot"};
+
+    /// Codex's review-summary comment, created at 11:00 and edited at
+    /// [editedAt], holding [state] as its embedded JSON.
+    Map<String, Object?> summary({required String state, required String? editedAt}) => {
+      "id": "IC_codex",
+      "author": codex,
+      "body":
+          "<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 $state -->\n"
+          "<details><summary>Codex Review Summary</summary></details>",
+      "createdAt": "2026-11-20T11:00:00Z",
+      "lastEditedAt": editedAt,
+    };
+    String codeReview({required String status}) =>
+        '{"code_review":{"commit_sha":"abc","has_any_findings":true,"has_unresolved_findings":true,'
+        '"status":"$status"},"security_review":{"commit_sha":"abc","status":"completed"}}';
+
+    Future<PullRequestCodexReview?> fetchWith({
+      required List<Map<String, Object?>> comments,
+      List<Map<String, Object?>> threads = const [],
+      List<Map<String, Object?>> reviews = const [],
+    }) async {
+      executor.enqueueStdout(
+        stdout: _pullRequestJson(
+          statusCheckRollup: null,
+          commentsTotal: comments.length,
+          comments: comments,
+          mergeable: "MERGEABLE",
+          threads: threads,
+          reviews: reviews,
+        ),
+      );
+      return (await fetch()).codexReview;
+    }
+
+    test("is null when Codex posted no review summary", () async {
+      expect(await fetchWith(comments: const []), isNull);
+    });
+
+    test("reads the finished commit and Codex's latest edit, review or inline comment", () async {
+      final review = await fetchWith(
+        comments: [
+          summary(
+            state: codeReview(status: "completed"),
+            editedAt: "2026-11-20T11:30:00Z",
+          ),
+        ],
+        reviews: [
+          {
+            "id": "R_codex",
+            "author": codex,
+            "state": "COMMENTED",
+            "submittedAt": "2026-11-20T11:44:00Z",
+            "body": "Codex Review",
+            "comments": {"totalCount": 1},
+            "commit": {"oid": "abc"},
+          },
+        ],
+        threads: [
+          {
+            "id": "T",
+            "isResolved": false,
+            "path": "lib/a.dart",
+            "line": 1,
+            "originalLine": 1,
+            "comments": {
+              "nodes": [
+                {
+                  "id": "TC_codex",
+                  "author": codex,
+                  "body": "P1: this breaks.",
+                  "createdAt": "2026-11-20T11:45:00Z",
+                  "pullRequestReview": {"state": "COMMENTED"},
+                },
+              ],
+            },
+          },
+        ],
+      );
+
+      expect(
+        review,
+        PullRequestCodexReview(
+          completedSha: "abc",
+          lastActivityAt: DateTime.utc(2026, 11, 20, 11, 45),
+          headCommittedAt: DateTime.utc(2026, 11, 20, 9, 55),
+        ),
+      );
+    });
+
+    test("an unfinished review, an unknown status or malformed JSON finished no commit", () async {
+      for (final state in [codeReview(status: "running"), codeReview(status: "something-new"), "{not json"]) {
+        final review = await fetchWith(comments: [summary(state: state, editedAt: null)]);
+        expect(review?.completedSha, isNull, reason: state);
+        expect(review?.lastActivityAt, DateTime.utc(2026, 11, 20, 11), reason: "unedited, so its creation counts");
+      }
+    });
   });
 
   group("a reply login's replies", () {
@@ -695,7 +796,7 @@ String _pullRequestJson({
           "commits": {
             "nodes": [
               {
-                "commit": {"statusCheckRollup": statusCheckRollup},
+                "commit": {"committedDate": "2026-11-20T09:55:00Z", "statusCheckRollup": statusCheckRollup},
               },
             ],
           },

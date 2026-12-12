@@ -104,6 +104,10 @@ final class const PullRequestUnmarkedReady({required final bool wasCarried}) ext
 final class const PullRequestReadyHeldByWork({required final List<PullRequestLinkedWork> linkedWork})
     extends PullRequestReadyChange;
 
+/// `mark_pr_ready` refused: Codex is still reviewing the head, or finished
+/// moments ago, as [blocker] says, so nothing changed.
+final class const PullRequestReadyHeldByCodex({required final String blocker}) extends PullRequestReadyChange;
+
 /// How `set_pr_auto_merge` ended.
 sealed class const PullRequestAutoMergeResult();
 

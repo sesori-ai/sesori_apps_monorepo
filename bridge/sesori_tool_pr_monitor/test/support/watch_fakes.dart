@@ -34,6 +34,7 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
     required List<String> replyLogins,
     required List<String> requiredReviewers,
     required List<String> ignoredChecks,
+    required DateTime polledAt,
   }) async {
     fetches.add(target);
     lastReplyLogins = replyLogins;
@@ -41,7 +42,7 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
     lastIgnoredChecks = ignoredChecks;
     final answer = _next.isEmpty ? _last : _last = _next.removeFirst();
     return switch (answer) {
-      final PullRequestSnapshot snapshot => snapshot,
+      final PullRequestSnapshot snapshot => snapshot.copyWith(polledAt: polledAt),
       final Object error => throw error,
       null => throw StateError("no snapshot queued"),
     };

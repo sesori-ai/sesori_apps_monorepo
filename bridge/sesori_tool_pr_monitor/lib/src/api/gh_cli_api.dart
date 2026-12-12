@@ -382,7 +382,7 @@ query(\$owner: String!, \$repo: String!, \$number: Int!) {
   repository(owner: \$owner, name: \$repo) {
     pullRequest(number: \$number) {
       title url state mergeable headRefOid baseRefName
-      commits(last: 1) { nodes { commit { statusCheckRollup {
+      commits(last: 1) { nodes { commit { committedDate statusCheckRollup {
         contexts(first: 100) {
           pageInfo { hasNextPage endCursor }
 $_checkContextNodes
@@ -406,7 +406,7 @@ $_latestReviewNodes
         pageInfo { hasNextPage endCursor }
 $_reviewThreadNodes
       }
-      comments(last: 100) { totalCount nodes { id author { login __typename } body createdAt } }
+      comments(last: 100) { totalCount nodes { id author { login __typename } body createdAt lastEditedAt } }
       labels(first: 100) {
         pageInfo { hasNextPage endCursor }
         nodes { name }

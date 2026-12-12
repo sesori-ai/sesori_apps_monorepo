@@ -92,7 +92,31 @@ sealed class PullRequestSnapshot with _$PullRequestSnapshot {
     /// The latest 100 issue comments, agent replies included.
     required List<PullRequestComment> issueComments,
     required List<String> labels,
+
+    /// Codex's review of the PR; null when Codex is not active on it.
+    required PullRequestCodexReview? codexReview,
+
+    /// When the monitor read the PR. Time-based holds, such as Codex's, are
+    /// judged at this moment, so each poll can lift one.
+    required DateTime polledAt,
   }) = _PullRequestSnapshot;
+}
+
+/// Codex's review state on a PR, read from its review-summary comment.
+@freezed
+sealed class PullRequestCodexReview with _$PullRequestCodexReview {
+  const factory({
+    /// The commit Codex's latest finished review covers; null while a
+    /// review runs or after one ended any other way.
+    required String? completedSha,
+
+    /// Codex's latest activity on the PR: the summary comment's last edit, or
+    /// its latest review or inline comment.
+    required DateTime lastActivityAt,
+
+    /// When the head commit was made, which starts the head's review window.
+    required DateTime headCommittedAt,
+  }) = _PullRequestCodexReview;
 }
 
 /// A CheckRun or a commit StatusContext. A StatusContext's [id] is built from

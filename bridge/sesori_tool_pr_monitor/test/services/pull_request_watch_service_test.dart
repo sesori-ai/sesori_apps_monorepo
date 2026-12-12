@@ -1207,6 +1207,52 @@ void main() {
       });
     });
 
+    group("Codex reviewing the head", () {
+      /// Codex finished only an older head; the head was committed at 12:00,
+      /// as the harness starts.
+      final reviewing = passing.copyWith(
+        codexReview: PullRequestCodexReview(
+          completedSha: "head-0",
+          lastActivityAt: DateTime.utc(2026, 11, 25, 11, 50),
+          headCommittedAt: DateTime.utc(2026, 11, 25, 12),
+        ),
+      );
+
+      test("holds automatic readiness, then lifts after 30 minutes with nothing new on GitHub", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        await settle(snapshot: reviewing);
+
+        expect(h.actions.calls, isEmpty);
+        expect(
+          h.host.sent.single.guidance,
+          contains(
+            "- Automatic readiness blocked by: waiting for Codex to finish reviewing head-1 "
+            "(lifts at 12:30 UTC if it hangs)",
+          ),
+        );
+
+        await h.poll(after: const Duration(minutes: 27));
+        expect(h.actions.calls, isEmpty, reason: "the window ended; the quiet report labels it");
+        await h.poll(after: const Duration(minutes: 2));
+        expect(h.actions.calls, ["add label", "merge head-1"]);
+      });
+
+      test("refuses mark_pr_ready with the same text and changes nothing", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        h.snapshots.enqueue(reviewing);
+
+        expect(
+          await h.service.setReady(sessionId: "s1", target: target, ready: true),
+          isA<PullRequestReadyHeldByCodex>().having(
+            (change) => change.blocker,
+            "blocker",
+            "waiting for Codex to finish reviewing head-1 (lifts at 12:30 UTC if it hangs)",
+          ),
+        );
+        expect(h.actions.calls, isEmpty);
+      });
+    });
+
     test("a merge made by mark_pr_ready is stored as auto-merged", () async {
       await h.watch(sessionId: "s1", autoMerge: true);
       await h.service.setReady(sessionId: "s1", target: target, ready: true);
@@ -1224,7 +1270,8 @@ void main() {
       expect(h.storedStatus(sessionId: "s1"), containsPair("autoMerged", false));
     });
 
-    test("mark_pr_ready on a PR nobody watches only changes the label", () async {
+    test("mark_pr_ready on a PR nobody watches only reads Codex's state and changes the label", () async {
+      h.snapshots.enqueue(emptySnapshot);
       expect(
         await h.service.setReady(sessionId: "s1", target: target, ready: true),
         isA<PullRequestMarkedReady>().having((change) => change.mergeAttempt, "mergeAttempt", isNull),
@@ -1235,7 +1282,7 @@ void main() {
         isA<PullRequestUnmarkedReady>().having((change) => change.wasCarried, "wasCarried", isFalse),
       );
       expect(h.actions.calls, ["add label", "remove label"]);
-      expect(h.snapshots.fetches, isEmpty);
+      expect(h.snapshots.fetches, [target]);
     });
 
     test("unmarking a PR that still qualifies holds readiness until a new head", () async {
