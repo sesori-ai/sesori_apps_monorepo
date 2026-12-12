@@ -1137,6 +1137,22 @@ void main() {
       expect(h.host.sent.last.guidance, contains("- Ready: NO"));
     });
 
+    test("after a restart a ready label granted on a stacked PR is withdrawn, never merged", () async {
+      // An earlier bridge, which did not check the base, granted the label.
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(
+        snapshot: passing.copyWith(baseBranch: "feat/parent", defaultBranch: "feat/parent"),
+      );
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      h.actions.mergeOutcome = const PullRequestMerged(labelError: null);
+
+      h.service = h.build();
+      await h.service.resume();
+      await settle(snapshot: ready.copyWith(baseBranch: "feat/parent"));
+      expect(h.actions.calls, ["add label", "merge head-1", "remove label"]);
+    });
+
     test("a push withdraws the ready label at once, and a later quiet report adds it back", () async {
       await h.watch(sessionId: "s1");
       await settle(snapshot: ready);

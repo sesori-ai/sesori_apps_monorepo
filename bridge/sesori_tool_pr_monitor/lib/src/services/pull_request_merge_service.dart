@@ -154,6 +154,7 @@ class PullRequestMergeService({
     }
     if (grant.headSha == snapshot.headSha &&
         grant.baseBranch == snapshot.baseBranch &&
+        _readiness.stackedBlocker(snapshot: snapshot) == null &&
         !_readiness.hasFailedCheckOrConflict(snapshot: snapshot) &&
         !(activity && grant.failedMerge != null)) {
       return _step(snapshot: snapshot, state: bound);
@@ -461,7 +462,8 @@ class PullRequestMergeService({
             _readiness.hasReadyLabel(snapshot: snapshot) &&
             !_readiness.hasFailedCheckOrConflict(snapshot: snapshot) &&
             grant.headSha == snapshot.headSha &&
-            grant.baseBranch == snapshot.baseBranch =>
+            grant.baseBranch == snapshot.baseBranch &&
+            _readiness.stackedBlocker(snapshot: snapshot) == null =>
       grant,
     _ => null,
   };
