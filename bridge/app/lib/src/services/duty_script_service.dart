@@ -65,6 +65,8 @@ class DutyScriptService({
     }
     for (final due in await _duties.takeDueScripts()) {
       if (_disposing || _running.containsKey(due.duty.id)) continue;
+      // This run is the retry; an offline failure adds the duty back.
+      _offline.remove(due.duty.id);
       _running[due.duty.id] = _run(due: due).whenComplete(() => _running.remove(due.duty.id));
     }
   }

@@ -874,10 +874,17 @@ class PullRequestWatchService({
         reason: "Monitor stopped: PR not found (deleted or inaccessible). Last error: ${error.message}",
       );
       return;
-    } on GhCliOfflineException {
+    } on GhCliOfflineException catch (error, stackTrace) {
       // Offline, no poll can work: it is no failure, and polling goes on as
       // before.
-      if (!_offline) Log.i("PR monitor: offline; failed polls do not count until it is back online");
+      if (!_offline) {
+        Log.w(
+          "PR monitor: poll of ${runtime.target.displayKey} failed offline; failed polls do not count until it is "
+          "back online",
+          error,
+          stackTrace,
+        );
+      }
       _offline = true;
       return;
     } on Exception catch (error, stackTrace) {

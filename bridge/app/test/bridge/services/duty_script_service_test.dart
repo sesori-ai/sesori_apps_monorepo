@@ -516,6 +516,23 @@ void main() {
     expect(notices.sent, hasLength(1), reason: "the third real failure");
   });
 
+  test("a regular run that works while the check still read offline uses up the retry", () async {
+    network.online = false;
+    await createScript(script: "./watch", everyMinutes: 60);
+    scripts.results.addAll([
+      const ScheduledCommandOffline(stdout: _empty, stderr: _empty),
+      _exited(exitCode: 0, stdout: "", stderr: ""),
+    ]);
+    await runDueAt(at: now);
+    // The check says offline, but the network is back by the time it runs.
+    await runDueAt(at: now.add(const Duration(hours: 1)));
+    expect(scripts.runs, hasLength(2));
+
+    network.online = true;
+    await runDueAt(at: now.add(const Duration(minutes: 1)));
+    expect(scripts.runs, hasLength(2), reason: "the run that worked was the retry");
+  });
+
   test("a run that failed offline is no failure and runs again once, as soon as the computer is back online", () async {
     network.online = false;
     await createScript(script: "./watch", everyMinutes: 60);
