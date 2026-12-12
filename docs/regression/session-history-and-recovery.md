@@ -269,12 +269,14 @@ reconnect or restart.
   reopening a prior session after plugin, process, or bridge restart loads it
   before the next prompt without duplicating replay into the live stream. Sesori
   uses the public protocol and never reads Copilot credential or history files.
-- Muse Code history uses the shared ACP path: standard `session/load` replay on
-  a separate replay process, `session/list` for import, and load-first
-  residency for live continuation. Imports wait for a running turn to end,
-  because whether Muse's replay of a running turn keeps the live stream's ids
-  is unverified. Not verified with a signed-in account; pending the step 7
-  live run.
+- Muse Code history uses the shared ACP path: `session/load` replay,
+  `session/list` for import, and load-first residency for live continuation.
+  Muse locks a session to the process that holds it (a second process's load
+  fails with -32021 "already in use"), so a session the live process holds is
+  replayed there, as for Oh My Pi, and any other session on a separate replay
+  process. Imports wait for a running turn to end. Verified live on 1.4.28 with
+  a custom endpoint: a live session's history, history after a bridge restart,
+  and a second turn after a live replay.
 - Grok history uses standard ACP `session/load` on a dedicated short-lived
   connection. Historical `_x.ai/session/update` and standard `session/update`
   frames are suppressed from the live stream only during the load window;

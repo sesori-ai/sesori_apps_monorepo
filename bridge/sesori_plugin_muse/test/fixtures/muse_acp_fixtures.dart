@@ -7,8 +7,13 @@
 // SYNTHESIZED: there was no Muse account, so the logged-in frames are built
 // from the ACP v1 schema and Muse's documented `muse-login` method. The `mode`
 // option and the commands come from a live `muse acp --provider echo` session;
-// the `model` and `thought_level` options are invented placeholders. Step 7 of
-// the competitor-ideas plan re-records these frames on a logged-in account.
+// the `model` and `thought_level` options are invented placeholders.
+//
+// Step 7 of the competitor-ideas plan ran Muse live with `META_API_KEY` and a
+// custom `endpoint_transport.base_url`, still with no Muse account. There the
+// `session/new` `mode` and `model` options had exactly these shapes, and Muse
+// sent no `thought_level` option. The effort option and the browser-login
+// frames stay unverified until someone records them on a Meta account.
 
 /// RECORDED. Muse lists `muse-login` whether or not it is logged in.
 const Map<String, dynamic> museInitializeResult = {

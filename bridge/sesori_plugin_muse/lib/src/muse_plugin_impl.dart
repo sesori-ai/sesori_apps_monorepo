@@ -32,6 +32,13 @@ class MusePlugin._({
       binary: binaryPath,
       cwd: launchDirectory,
       environment: environment,
+      trustWorkspace: true,
+    );
+    final catalogLaunchSpec = MuseBinary.launchSpec(
+      binary: binaryPath,
+      cwd: launchDirectory,
+      environment: environment,
+      trustWorkspace: false,
     );
     final museSessionOptionsService = MuseSessionOptionsService(
       commandTracker: commandTracker,
@@ -39,7 +46,7 @@ class MusePlugin._({
       repository: MuseCatalogRepository(
         api: MuseCatalogProbeApi(
           client: AcpStdioClient(
-            launchSpec: launchSpec,
+            launchSpec: catalogLaunchSpec,
             processFactory: processFactory,
             logTag: "muse-catalog",
           ),
@@ -79,6 +86,12 @@ class MusePlugin._({
   /// login itself and refuses `session/new` until `muse login` has run.
   @override
   bool get authenticatesOnConnect => false;
+
+  /// Muse locks a session to the process that holds it: a second process's
+  /// `session/load` fails with -32021 "already in use" (1.4.28). The holding
+  /// process replays it.
+  @override
+  bool get replaysResidentHistoryOnLiveProcess => true;
 
   /// A login that expired after setup shows up here, on the live process.
   @override

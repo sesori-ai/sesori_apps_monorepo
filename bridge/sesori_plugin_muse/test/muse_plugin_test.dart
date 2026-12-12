@@ -13,11 +13,13 @@ void main() {
     late List<FakeAcpProcess> catalogFakes;
     late MusePlugin plugin;
     late Set<Map<String, dynamic>> handledFrames;
+    late List<List<String>> spawnedArgs;
 
     setUp(() {
       live = FakeAcpProcess();
       catalogFakes = [FakeAcpProcess(), FakeAcpProcess()];
       handledFrames = {};
+      spawnedArgs = [];
       var spawnCount = 0;
       plugin = MusePlugin(
         sesoriMcp: null,
@@ -25,6 +27,7 @@ void main() {
         launchDirectory: "/repo",
         environment: const {"HOME": "/home/user"},
         processFactory: (spec) async {
+          spawnedArgs.add(spec.args);
           final index = spawnCount++;
           return index == 0 ? live : catalogFakes[index - 1];
         },
@@ -78,14 +81,34 @@ void main() {
       });
     }
 
-    test("launches `muse acp` with the registry's experimental switch", () {
+    test("launches `muse acp` with the registry's experimental switch in a trusted workspace", () async {
       expect(MusePluginIdentity.id, "muse");
       expect(MusePluginIdentity.displayName, "Muse Code");
       expect(plugin.id, MusePluginIdentity.id);
       expect(plugin.launchSpec.command, "/opt/muse");
-      expect(plugin.launchSpec.args, ["acp"]);
+      expect(plugin.launchSpec.args, ["acp", "--trust-workspace"]);
       expect(plugin.launchSpec.cwd, "/repo");
       expect(plugin.launchSpec.environment, const {"HOME": "/home/user", "MUSE_EXPERIMENTAL_ACP": "on"});
+
+      final connecting = plugin.ensureConnected();
+      await answerInitialize(process: live);
+      expect(await connecting, isTrue);
+      final options = plugin.getSessionOptions(
+        projectId: "/repo",
+        discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
+      );
+      await completeLoggedInDiscovery(process: catalogFakes.first);
+      await options;
+
+      // Only the live process trusts the workspace; the catalog probe just lists models.
+      expect(spawnedArgs, [
+        ["acp", "--trust-workspace"],
+        ["acp"],
+      ]);
+    });
+
+    test("replays a session's history on the process that holds it", () {
+      expect(plugin.replaysResidentHistoryOnLiveProcess, isTrue);
     });
 
     test("logged out: connects without authenticate, and discovery asks for a local `muse login`", () async {
