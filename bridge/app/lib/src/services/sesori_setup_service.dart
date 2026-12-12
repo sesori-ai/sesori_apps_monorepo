@@ -117,12 +117,13 @@ class SesoriSetupService({
     ].join();
     return "$_brief\n\n"
         "This is your first run. Ask before you read anything: file one question page (file_question_page) with one "
-        'single-choice question, "$_learnChoice" or "$_freshChoice", and mark "$suggested" as recommended. Read no '
-        "past session until the user picks the scan.\n"
+        'single-choice question, "$_learnChoice" or "$_freshChoice", and suggest "$suggested". Read no past session '
+        "until the user picks the scan.\n"
         "$scope"
-        "Keep the page short: an intro of at most two short sentences and one idea per option description. Say what a "
-        "scan reads ($scanned) and that it stays on this computer; the model provider behind your harness sees what "
-        "you read, as in any session.\n\n"
+        "Keep the page to what its card in the app can show, so the user answers in one tap: no intro, no section "
+        "heading or body, no option descriptions and no recommended mark. Put the context in the question's body, at "
+        "most three short sentences: say what a scan reads ($scanned), that it stays on this computer, that the model "
+        'provider behind your harness sees what you read, as in any session, and that you suggest "$suggested".\n\n'
         'On "$_freshChoice", $startFresh\n\n'
         'On "$_learnChoice":\n'
         "$_untrustedHistoryRule\n"

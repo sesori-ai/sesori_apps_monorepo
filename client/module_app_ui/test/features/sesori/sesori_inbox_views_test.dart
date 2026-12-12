@@ -286,6 +286,63 @@ void main() {
     expect(opened, [Uri.parse("https://example.com/draft")]);
   });
 
+  testWidgets("the first-run consent page answers in one tap, with its context on the card", (tester) async {
+    // The shape Sesori's opening guidance asks for: no intro, the context in
+    // the question's body, and two plain options.
+    final consent = _page(
+      id: "consent",
+      questions: [
+        PageQuestion(
+          id: "history",
+          title: "Learn from your past sessions?",
+          body: "A scan reads the first message of each recent session and stays on this computer. I suggest it.",
+          images: const [],
+          kind: PageQuestionKind.single(
+            options: [
+              _option(id: "Learn from my past sessions"),
+              _option(id: "Start fresh"),
+            ],
+          ),
+          isRequired: true,
+        ),
+      ],
+    );
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+        waitingPages: [consent],
+        answeredPages: const [],
+        openTodos: const [],
+        settledTodos: const [],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    final opened = <String>[];
+    await pump(
+      tester,
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) => opened.add(page.page.id),
+        openExternalLink: _noLinks,
+        showsHeading: true,
+      ),
+    );
+
+    expect(find.textContaining("stays on this computer", findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key("sesori-answer-consent")), findsNothing);
+    expect(find.byKey(const Key("sesori-quick-consent-Start fresh")), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-quick-consent-Learn from my past sessions")));
+    verify(
+      () => cubit.quickAnswer(page: consent, questionId: "history", optionId: "Learn from my past sessions"),
+    ).called(1);
+    expect(opened, isEmpty, reason: "the tap answers the page rather than opening it");
+  });
+
   testWidgets("a To-do's text can be selected, and a link in it still opens", (tester) async {
     final draft = _dns.copyWith(
       title: "Send the launch email",

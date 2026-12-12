@@ -2458,7 +2458,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginOtherWaysToSignIn => 'Other ways to sign in';
 
   @override
-  String get desktopLoginTagline => 'Watch and steer your coding sessions from your desk or your phone.';
+  String get desktopLoginTagline =>
+      'Runs long-lived agents on your computer, gives them duties and brings you only what needs you.';
 
   @override
   String get desktopLoginTitle => 'Sign in';

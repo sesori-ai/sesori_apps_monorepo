@@ -1837,7 +1837,7 @@
   "@loginOtherWaysToSignIn": {
     "description": "Link under the email sign-in form that returns to the provider buttons."
   },
-  "desktopLoginTagline": "Watch and steer your coding sessions from your desk or your phone.",
+  "desktopLoginTagline": "Runs long-lived agents on your computer, gives them duties and brings you only what needs you.",
   "@desktopLoginTagline": {
     "description": "One-line pitch on the desktop sign-in window's brand panel."
   },

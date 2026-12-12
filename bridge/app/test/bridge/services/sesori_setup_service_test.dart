@@ -146,7 +146,12 @@ void main() {
       expect(notice.detail, const SesoriNotice.harnessSet(pluginId: "fake", harnessName: "fake"));
       expect(notice.guidance, startsWith("You are Sesori, the user's orchestrator on this computer."));
       expect(notice.guidance, contains('single-choice question, "Learn from my past sessions" or "Start fresh"'));
-      expect(notice.guidance, contains('mark "Learn from my past sessions" as recommended'));
+      expect(notice.guidance, contains('suggest "Learn from my past sessions"'));
+      // The app offers one-tap answers only for a page its card can show whole.
+      expect(
+        notice.guidance,
+        contains("no intro, no section heading or body, no option descriptions and no recommended mark"),
+      );
       expect(notice.guidance, contains("Read no past session until the user picks the scan."));
       expect(notice.guidance, isNot(contains("added beside the user's others")));
       expect(notice.guidance, contains("   - Claude Code: /home/user/.claude/projects (JSONL per session)\n"));
@@ -422,7 +427,7 @@ void main() {
       // A later profile is asked too, with a fresh start suggested and a scan kept to its name.
       final added = notices.delivered.last.notice.guidance;
       expect(added, contains('single-choice question, "Learn from my past sessions" or "Start fresh"'));
-      expect(added, contains('mark "Start fresh" as recommended'));
+      expect(added, contains('suggest "Start fresh"'));
       expect(added, contains('This profile, "Home", is added beside the user\'s others'));
       expect(added, contains('whose project folder fits "Home" by their folder alone, without opening the others'));
     });
