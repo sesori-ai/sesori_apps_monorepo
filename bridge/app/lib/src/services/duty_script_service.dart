@@ -1,7 +1,8 @@
 import "dart:async";
 import "dart:convert";
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show NetworkReachabilityApi, containsSessionNoticeMarker;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice;
 
@@ -19,7 +20,9 @@ import "session_notice_service.dart";
 /// Runs the scripts of script duties, each in its owner's folder with its
 /// own state folder, and fires a duty when its script exits 0 and prints
 /// something. Three failed runs in a row tell the profile's orchestrator once;
-/// it hears again only after a run that went well. The counts live in memory
+/// it hears again only after a run that went well. A run that failed while
+/// the computer was offline is no failure: it runs again once the computer is
+/// back online, once however many runs it missed. The counts live in memory
 /// and start over with the bridge.
 class DutyScriptService({
   required final DutyService _duties,
@@ -29,6 +32,7 @@ class DutyScriptService({
   required final ScheduledCommandService _commands,
   required final SessionNoticeService _notices,
   required final PermissionAutoApprovalService _autoApproval,
+  required final NetworkReachabilityApi _network,
 }) {
   static const Duration timeout = Duration(seconds: 60);
 
@@ -42,12 +46,23 @@ class DutyScriptService({
 
   /// Failed runs in a row, by duty id.
   final Map<String, int> _failures = {};
+
+  /// The duties whose last run failed while the computer was offline.
+  final Set<String> _offline = {};
   bool _disposing = false;
 
   /// Starts the script of every due script duty without waiting for it, so
   /// the timer pass is never held; a duty whose script still runs skips this
-  /// run.
+  /// run. Once the computer is back online, the duties whose run failed
+  /// while it was offline are due again first.
   Future<void> runDue() async {
+    // Asked only while a run waits for the network, so no pass probes it
+    // otherwise.
+    if (_offline.isNotEmpty && await _network.isOnline()) {
+      final dutyIds = {..._offline};
+      _offline.clear();
+      await _duties.makeScriptsDue(dutyIds: dutyIds);
+    }
     for (final due in await _duties.takeDueScripts()) {
       if (_disposing || _running.containsKey(due.duty.id)) continue;
       _running[due.duty.id] = _run(due: due).whenComplete(() => _running.remove(due.duty.id));
@@ -76,6 +91,9 @@ class DutyScriptService({
         // when next due, and the streak stays as it was.
         case ScheduledCommandStopped() || ScheduledCommandInterruptedBySleep():
           return;
+        // Neither does one that failed offline; it runs again once online.
+        case ScheduledCommandOffline():
+          _offline.add(duty.id);
         case _:
           final failures = (_failures[duty.id] ?? 0) + 1;
           _failures[duty.id] = failures;
@@ -153,6 +171,10 @@ class DutyScriptService({
       ScheduledCommandStopped(:final stdout, :final stderr) ||
       ScheduledCommandInterruptedBySleep(:final stdout, :final stderr) => [
         "Stopped.",
+        ...tail(stdout: stdout, stderr: stderr),
+      ],
+      ScheduledCommandOffline(:final stdout, :final stderr) => [
+        "Failed while the computer was offline.",
         ...tail(stdout: stdout, stderr: stderr),
       ],
       ScheduledCommandCouldNotStart(:final error) => ["Could not start: $error"],

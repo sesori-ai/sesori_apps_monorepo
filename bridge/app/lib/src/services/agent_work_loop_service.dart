@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show NetworkReachabilityApi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice, SesoriWorkItemRef;
 
@@ -22,7 +23,8 @@ import "session_notice_service.dart";
 /// running, or waits out a model's usage limit, and each wake needs
 /// [CheckInService.allowAutoWake]. When [wakesWithoutProgress] wakes in a
 /// row left its list unchanged, it is not woken again until the list
-/// changes, and its orchestrator is told once.
+/// changes, and its orchestrator is told once. While the computer is offline
+/// no wake could move an agent on, so it gets one more wake instead.
 ///
 /// All of it is kept in memory: a restart starts every agent's grace and
 /// count over, which costs at most a few extra wakes.
@@ -34,6 +36,7 @@ class AgentWorkLoopService({
   required final SessionContinuationRepository _continuations,
   required final CheckInService _checkIns,
   required final SessionNoticeService _notices,
+  required final NetworkReachabilityApi _network,
   required final Clock _clock,
 }) {
   static const Duration idleGrace = Duration(minutes: 10);
@@ -158,6 +161,15 @@ class AgentWorkLoopService({
     required SesoriAgent orchestrator,
     required _ListFingerprint fingerprint,
   }) async {
+    // Asked only once its wakes made no progress, so an agent at work costs
+    // no lookup.
+    if (!await _network.isOnline()) {
+      _noProgressTold.remove(agent.id);
+      _wakes[agent.id] = (fingerprint: fingerprint, count: wakesWithoutProgress - 1);
+      _idleSince[agent.id] = _clock.now();
+      Log.i("No-progress notice for agent ${agent.id}: held while offline");
+      return;
+    }
     final outcome = await _notices.deliver(
       sessionId: orchestrator.sessionId,
       timing: SessionNoticeTiming.afterTurn,

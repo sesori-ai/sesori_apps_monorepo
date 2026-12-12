@@ -76,6 +76,7 @@ import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fake_command_executor.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
+import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
@@ -2174,6 +2175,7 @@ PullRequestMonitorToolGroup _pullRequestMonitorGroup({required SesoriToolHost ho
     feedback: const PullRequestFeedbackBuilder(readiness: readiness),
     merges: PullRequestMergeService(actions: actions, readiness: readiness),
     configDescriptions: const PullRequestConfigDescriptionBuilder(),
+    network: FakeNetworkReachability(),
     clock: const Clock(),
   );
   return PullRequestMonitorToolGroup(

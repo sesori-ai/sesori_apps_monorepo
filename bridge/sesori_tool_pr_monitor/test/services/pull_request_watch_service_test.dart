@@ -37,6 +37,7 @@ class _Harness() {
   final FakeSnapshots snapshots = FakeSnapshots();
   final FakeActions actions = FakeActions();
   final FakeLinkedWork linkedWork = FakeLinkedWork();
+  final FakeNetworkReachability network = FakeNetworkReachability();
   late PullRequestWatchService service = build();
 
   /// A fresh service over the same store, as after a bridge restart.
@@ -52,6 +53,7 @@ class _Harness() {
     feedback: feedback,
     merges: PullRequestMergeService(actions: actions, readiness: readiness),
     configDescriptions: const PullRequestConfigDescriptionBuilder(),
+    network: network,
     clock: Clock(() => now),
   );
 
@@ -404,6 +406,27 @@ void main() {
     expect(h.host.sent, hasLength(1), reason: "one notice per streak");
     expect(h.store.sessionRecords["s1"], isNotEmpty);
     expect(h.service.statusOf(sessionId: "s1").watches.single.consecutiveFailures, 30);
+  });
+
+  test("polls that fail offline count no failure and tell nobody; reports resume once back online", () async {
+    await h.watch(sessionId: "s1");
+    h.network.online = false;
+    h.snapshots.enqueue(
+      const GhCliCommandFailedException(exitCode: 1, httpStatus: null, detail: "error connecting to api.github.com"),
+    );
+    for (var poll = 0; poll < 30; poll++) {
+      await h.poll();
+    }
+    expect(h.host.sent, isEmpty);
+    expect(h.service.statusOf(sessionId: "s1").watches.single.consecutiveFailures, 0);
+    expect(h.network.checks, 30, reason: "checked only after each failed poll");
+
+    h.network.online = true;
+    h.snapshots.enqueue(_withComment);
+    await h.poll();
+    await h.poll(after: const Duration(minutes: 2));
+    expect(h.host.sent.single.guidance, contains("1 new relevant since last flush"));
+    expect(h.network.checks, 30, reason: "a working poll checks nothing");
   });
 
   test("after an outage reports resume with what changed meanwhile, and a new streak tells again", () async {

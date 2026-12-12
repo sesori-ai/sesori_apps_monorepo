@@ -450,7 +450,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
   could not start) counts a failure; the third in a row sends Sesori one after-turn `dutyScriptFailing{dutyId,
   lastLines}` notice (how it ended, then up to 10 last lines of stderr, or stdout when stderr is empty, notice
   brackets softened), and the next comes only after a run that exits 0. The counts restart with the bridge, and a
-  shutdown stops a running script without firing or counting it. Script runs are not check-ins and never count
+  shutdown stops a running script without firing or counting it. A run that exits non-zero or times out while the
+  computer is offline (a DNS lookup made only after the failure finds no network) neither counts nor notifies; once a
+  later timer pass finds the computer online, the duty is due at once, so its script runs once however many runs it
+  missed. Script runs are not check-ins and never count
   against the check-in cap. Writing a script (create, or an update that gives `script` or `every_minutes`) needs
   the caller's session to approve everything, or `create_duty`/`update_duty` refuse it; each run first checks
   that the owner's session still approves everything, and a run it stops counts as a failure ("Could not start:
@@ -499,7 +502,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   it. After 2 wakes in a row that left its list unchanged (same item count and newest update), it is not woken again,
   and once the grace passes again its orchestrator gets one after-turn `agentStalled` notice ("<agent> made no
   progress on its open work") naming the items with ids; a stall notice that fails to send is tried again one grace
-  later. Right before the send, a wake is dropped once the agent waits out a model limit, and a stall notice once the
+  later. A stall notice due while the computer is offline is held, and the agent gets one more wake a grace later
+  instead. Right before the send, a wake is dropped once the agent waits out a model limit, and a stall notice once the
   agent's list changed or it left the profile. Any change to its list resets this and restarts its grace. The loop keeps its state in memory, so a bridge restart starts every
   grace and count over. Apps show both notices as the plain notice line with their summary.
 - The phone's Settings shows a "Sesori · <profile>" section, under Account, while a profile is open. "Sesori's AI"
@@ -733,7 +737,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   archived or deleted session's wake-up is removed without running, a one-shot's row is removed, and a repeating
   one has moved to its next time, so a restart during the command never runs it twice for one time. The notice then
   adds "Before this message, Sesori ran your command in <dir>:", the command, and its result: the exit code (or the
-  timeout or failure to start) first, then stdout and stderr in their own sections, each shown whole up to 500 words
+  timeout, failure to start, or "failed while the computer was offline" for a failure the lookup after it found
+  offline) first, then stdout and stderr in their own sections, each shown whole up to 500 words
   and otherwise as "<stream> 32,131 words; full output at <path>" with its last 20 lines. Output files live under
   `~/.sesori/command-output/<session>/<date>-<random>/`, readable only by the user, and are deleted with the session
   or after seven days. Commands are never logged.
@@ -897,7 +902,9 @@ task to its start and compare it with the app's view of the session. Use fixture
   at once, holds up the pass, or waits on its notice; or Sesori never hears about the adopted duties or hears about them
   again after the notice was stamped.
 - A duty's script runs twice at once, holds up the pass, runs without its state folder or id, fires on blank output
-  or a failure, or Sesori hears about a failing script other than once per three failures after a success.
+  or a failure, or Sesori hears about a failing script other than once per three failures after a success; a run
+  that failed offline counts as a failure, or its duty runs more than once when the computer is back online.
+- An agent's wakes while the computer is offline raise an `agentStalled` notice.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, waits for the turn
   to end after that question or permission is answered on a harness that steers, reaches an archived session, shows

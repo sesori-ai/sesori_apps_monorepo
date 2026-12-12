@@ -535,6 +535,7 @@ class Orchestrator({
           environment: Platform.environment,
         ),
         files: const FilesystemApi(),
+        network: const NetworkReachabilityApi(),
       ),
       outputs: commandOutputRepository,
       formatter: const ScheduledCommandResultFormatter(),
@@ -1054,6 +1055,7 @@ class Orchestrator({
       feedback: const PullRequestFeedbackBuilder(readiness: pullRequestReadiness),
       merges: PullRequestMergeService(actions: pullRequestActions, readiness: pullRequestReadiness),
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
+      network: const NetworkReachabilityApi(),
       clock: clock,
     );
     final workListService = WorkListService(
@@ -1114,6 +1116,7 @@ class Orchestrator({
         continuations: sessionContinuations,
         checkIns: checkInService,
         notices: sessionNoticeService,
+        network: const NetworkReachabilityApi(),
         clock: clock,
       ),
     );
@@ -1200,6 +1203,7 @@ class Orchestrator({
       commands: scheduledCommandService,
       notices: sessionNoticeService,
       autoApproval: permissionAutoApprovalService,
+      network: const NetworkReachabilityApi(),
     );
     final agentWorktreeRepository = AgentWorktreeRepository(
       dao: SesoriAgentWorktreeDao(database: _database),

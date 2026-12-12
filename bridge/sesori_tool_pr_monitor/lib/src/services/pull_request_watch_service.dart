@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show NetworkReachabilityApi;
 import "package:sesori_shared/sesori_shared.dart"
     show PullRequestMergeFailureReason, PullRequestWatchStatus, PullRequestWatchStatusMerged;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -56,13 +57,19 @@ class PullRequestWatchService({
   required final PullRequestFeedbackBuilder _feedback,
   required final PullRequestMergeService _merges,
   required final PullRequestConfigDescriptionBuilder _configDescriptions,
+  required final NetworkReachabilityApi _network,
   required final Clock _clock,
 }) {
   static const Duration pollInterval = Duration(seconds: 60);
 
   /// Failed polls in a row, about 10 minutes, after which the watchers hear
-  /// once that GitHub can't be reached. The watches go on.
+  /// once that GitHub can't be reached. The watches go on. A poll that fails
+  /// while the computer is offline does not count.
   static const int outageNoticeFailures = 10;
+
+  /// Whether the last failed poll found the computer offline, so the log
+  /// tells of an offline spell once.
+  bool _offline = false;
 
   /// By the PR's registry key.
   final Map<String, _PullRequestRuntime> _runtimes = {};
@@ -870,9 +877,17 @@ class PullRequestWatchService({
       );
       return;
     } on Exception catch (error, stackTrace) {
-      // Anything but not found may pass, such as a network outage, a GitHub
-      // server error or a rate limit, so the watches go on. The log holds a
-      // streak's first error and its notice, not every failed poll.
+      // Offline, no poll can work: it is no failure, and polling goes on as
+      // before. Asked only after a failure, so a working poll costs nothing.
+      if (!await _network.isOnline()) {
+        if (!_offline) Log.i("PR monitor: offline; failed polls do not count until it is back online");
+        _offline = true;
+        return;
+      }
+      _offline = false;
+      // Anything but not found may pass, such as a GitHub server error or a
+      // rate limit, so the watches go on. The log holds a streak's first
+      // error and its notice, not every failed poll.
       final failures = ++runtime.consecutiveFailures;
       final target = runtime.target.displayKey;
       if (failures == 1) Log.w("PR monitor: poll of $target failed; retrying each poll", error, stackTrace);
@@ -882,6 +897,7 @@ class PullRequestWatchService({
       }
       return;
     }
+    _offline = false;
     if (runtime.consecutiveFailures > 0) {
       Log.i(
         "PR monitor: poll of ${runtime.target.displayKey} works again after ${runtime.consecutiveFailures} failures",

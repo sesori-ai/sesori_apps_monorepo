@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:collection";
 
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show NetworkReachabilityApi;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_target.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_linked_work.dart";
@@ -9,6 +10,18 @@ import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_snap
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_action_repository.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_linked_work_repository.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_snapshot_repository.dart";
+
+/// Online until a test says otherwise; counts the checks.
+class FakeNetworkReachability() implements NetworkReachabilityApi {
+  bool online = true;
+  int checks = 0;
+
+  @override
+  Future<bool> isOnline() async {
+    checks++;
+    return online;
+  }
+}
 
 /// Answers each fetch with the next queued snapshot or error, or the last
 /// snapshot again once the queue is empty.
