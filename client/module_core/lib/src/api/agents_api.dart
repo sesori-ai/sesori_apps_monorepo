@@ -7,6 +7,10 @@ import "client/relay_http_client.dart";
 /// Sesori's agents: who they are, their work lists and what they know.
 @lazySingleton
 class AgentsApi({required final RelayHttpApiClient _client}) {
+  /// A harness move may start a dormant harness and open the agent's new session
+  /// before the bridge answers, as Sesori setup does.
+  static const _harnessMoveTimeout = Duration(seconds: 180);
+
   Future<ApiResponse<SesoriAgentList>> listAgents({required String profileId}) =>
       _client.get("/agents", fromJson: SesoriAgentList.fromJson, queryParameters: {"profile": profileId});
 
@@ -40,6 +44,7 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
     "${_agentPath(agentId: agentId)}/harness",
     fromJson: SesoriAgentSummary.fromJson,
     body: SetAgentHarnessRequest(pluginId: pluginId, model: model),
+    timeout: _harnessMoveTimeout,
   );
 
   String _agentPath({required String agentId}) => "/agents/${Uri.encodeComponent(agentId)}";
