@@ -622,14 +622,6 @@ class _RenderNestedSelectionHighlight({
     return boxes;
   }
 
-  /// Whether [selectable] lies in this box's render tree. A text a rebuild
-  /// drops, as a streamed message's does, stays registered until the frame
-  /// ends, after this paint, with its render object already out of the tree.
-  bool _inTree({required Selectable selectable}) => switch (selectable) {
-    State(:final Element context) => context.renderObject?.owner == owner,
-    _ => true,
-  };
-
   /// The extent of the topmost or bottommost line among [rects]: every box
   /// beside the outermost one, such as a bullet and its item's text.
   static Rect? _line({required List<Rect> rects, required bool atTop}) {
@@ -640,6 +632,15 @@ class _RenderNestedSelectionHighlight({
         .reduce((a, b) => a.expandToInclude(b));
   }
 }
+
+/// Whether [selectable] is still in the render tree, where it can be measured.
+/// A text a rebuild drops, as a streamed message's does, stays registered
+/// until the frame ends, after layout and paint, with its render object
+/// already out of the tree.
+bool _inTree({required Selectable selectable}) => switch (selectable) {
+  State(:final Element context) => context.renderObject?.attached ?? false,
+  _ => true,
+};
 
 /// The outermost [PregoReadableSelectionArea], which the areas nested in it
 /// join.
@@ -695,6 +696,7 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
   /// it has none laid out.
   Offset? get textAnchor {
     for (final selectable in selectables) {
+      if (!_inTree(selectable: selectable)) continue;
       if (selectable.boundingBoxes case [final box, ...]) {
         return MatrixUtils.transformPoint(selectable.getTransformTo(null), box.center);
       }
@@ -804,6 +806,7 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
   }
 
   ({Rect first, Rect last})? _screenBounds({required Selectable selectable}) {
+    if (!_inTree(selectable: selectable)) return null;
     final transform = selectable.getTransformTo(null);
     if (selectable.boundingBoxes case final boxes when boxes.isNotEmpty) {
       return (

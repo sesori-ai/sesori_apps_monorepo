@@ -367,6 +367,49 @@ void main() {
     });
   });
 
+  testWidgets("reading a selection in the frame a rebuild drops selected text skips that text", (tester) async {
+    final outer = GlobalKey<PregoReadableSelectionAreaState>();
+    final rebuilt = ValueNotifier(false);
+    addTearDown(rebuilt.dispose);
+    String? readInRebuildFrame;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PregoReadableSelectionArea(
+            key: outer,
+            child: ValueListenableBuilder(
+              valueListenable: rebuilt,
+              builder: (context, rebuilt, _) => CustomPaint(
+                // Reads the selection while the frame paints, before the
+                // dropped text unregisters.
+                foregroundPainter: _OnPaint(
+                  onPaint: rebuilt ? () => readInRebuildFrame = outer.currentState?.selectedText : null,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const PregoReadableSelectionArea(child: Text("First message.")),
+                    PregoReadableSelectionArea(child: Text("Last message.", key: ValueKey(rebuilt))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    outer.currentState?.selectAll();
+    await tester.pump();
+    final before = outer.currentState?.selectedText;
+    expect(before, contains("Last message."));
+
+    rebuilt.value = true;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(readInRebuildFrame, isNotNull);
+  });
+
   testWidgets(
     "up and down move a text field's caret on a selectable page",
     (tester) async {
@@ -461,4 +504,12 @@ Offset _textPosition({required RenderParagraph paragraph, required int offset}) 
         paragraph.getOffsetForCaret(TextPosition(offset: offset), caret) + Offset(0, paragraph.preferredLineHeight),
       ) +
       const Offset(0, -2);
+}
+
+class _OnPaint({required final VoidCallback? onPaint}) extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) => onPaint?.call();
+
+  @override
+  bool shouldRepaint(_OnPaint oldDelegate) => true;
 }
