@@ -3,6 +3,8 @@ import "dart:async";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
+import "package:sesori_dart_core/src/repositories/models/session_options_repository_result.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -70,6 +72,8 @@ const _report = SessionWakeUp(
 );
 const _recheck = SessionWakeUp(id: "w2", nextDueAt: 30, label: "Recheck the crawl", repeats: false, runsCommand: true);
 
+const _astra = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "high");
+
 const _skills = SesoriAgentSkills(instructions: "Keep reports short.", own: [], shared: []);
 
 class _MockSessionAbortService() extends Mock implements SessionAbortService;
@@ -113,7 +117,12 @@ void main() {
     pullRequestWatchRepository = MockPullRequestWatchRepository();
     sessionRepository = MockSessionRepository();
     when(() => sessionRepository.getSession(sessionId: "seo-session")).thenAnswer(
-      (_) async => ApiResponse.success(testSession(id: "seo-session").copyWith(wakeUps: const [_report, _recheck])),
+      (_) async => ApiResponse.success(
+        testSession(id: "seo-session").copyWith(
+          wakeUps: const [_report, _recheck],
+          promptDefaults: const SessionPromptDefaults(agent: null, model: _astra, fastMode: false),
+        ),
+      ),
     );
     events = PublishSubject();
     sseEventTracker = MockSseEventTracker();
@@ -131,6 +140,12 @@ void main() {
     );
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
     when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
+    when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true)),
+    );
+    when(
+      () => agentsRepository.loadAgentList(profileId: "work"),
+    ).thenAnswer((_) async => ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true)));
     when(() => agentsRepository.loadWork(agentId: "seo"))
         .thenAnswer((_) async => ApiResponse.success([_open, _blocked, _done]));
     when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
@@ -166,6 +181,8 @@ void main() {
       AgentDetailState.loaded(
         agent: _seo,
         projectId: "project-1",
+        model: _astra,
+        canSetModel: true,
         activity: const SesoriAgentActivity.idle(),
         openItems: [_open],
         blockedItems: [_blocked],
@@ -176,6 +193,50 @@ void main() {
         skills: _skills,
       ),
     );
+  });
+
+  test("sets the agent's model and shows it, or says it could not", () async {
+    const low = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "low");
+    when(() => agentsRepository.setModel(agentId: "seo", model: low)).thenAnswer(
+      (_) async => ApiResponse.success(const SessionPromptDefaults(agent: null, model: low, fastMode: false)),
+    );
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(await cubit.setModel(model: low), isTrue);
+    expect((cubit.state as AgentDetailLoaded).model, low);
+
+    when(
+      () => agentsRepository.setModel(agentId: "seo", model: _astra),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    expect(await cubit.setModel(model: _astra), isFalse);
+    expect((cubit.state as AgentDetailLoaded).model, low);
+  });
+
+  test("loads the models of the agent's harness the way the composer does", () async {
+    const providers = [ProviderInfo(id: "openai", name: "OpenAI", defaultModelID: null, models: {})];
+    when(
+      () => sessionRepository.loadSessionOptions(
+        projectId: "project-1",
+        pluginId: _seo.pluginId,
+        mode: SessionOptionsRequestMode.dynamic,
+      ),
+    ).thenAnswer(
+      (_) async => SessionOptionsRepositoryAvailable(
+        catalog: SessionOptionsCatalog(
+          agents: const <AgentInfo>[],
+          providers: providers,
+          providersConnectedOnly: true,
+          commands: const <CommandInfo>[],
+          lastUsedPromptDefaults: null,
+        ),
+        isStale: false,
+      ),
+    );
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(await cubit.loadModels(), providers);
   });
 
   test("cancels a wake-up and shows the ones the bridge has left, or says it could not", () async {

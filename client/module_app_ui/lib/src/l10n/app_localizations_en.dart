@@ -1754,6 +1754,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriToolCreatedAgent => 'Created an agent';
 
   @override
+  String get sesoriToolSetAgentModel => 'Changed an agent\'s model';
+
+  @override
   String get sesoriToolWatchingPr => 'Watching a PR';
 
   @override
@@ -4393,6 +4396,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriAgentOpenSession => 'Open session';
+
+  @override
+  String get sesoriAgentModel => 'Model and effort';
+
+  @override
+  String get sesoriAgentModelDefault => 'Harness default';
+
+  @override
+  String get sesoriAgentModelLoadFailed => 'Could not load the models. Reconnect and try again.';
+
+  @override
+  String get sesoriAgentModelSetFailed => 'Could not change the model. Reconnect and try again.';
+
+  @override
+  String sesoriAgentModelSet(String model) {
+    return 'Runs on $model from its next turn';
+  }
 
   @override
   String get sesoriAgentStopFailed => 'Could not stop the agent. Reconnect and try again.';

@@ -69,6 +69,10 @@ class AgentDetailCubit({
   /// the agent before the tap never undoes it.
   int _agentLoads = 0;
 
+  /// Bumped by every full load and every model set, so a load that read the
+  /// model before the pick never undoes it.
+  int _modelLoads = 0;
+
   /// The session activity last seen, to tell when a turn ends.
   late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
 
@@ -152,6 +156,30 @@ class AgentDetailCubit({
     }
   }
 
+  /// The models the agent's harness offers, as the composer's picker lists
+  /// them, or null when they cannot load.
+  Future<List<ProviderInfo>?> loadModels() async {
+    final current = state;
+    if (current is! AgentDetailLoaded) return null;
+    return await _agentsService.loadModels(projectId: current.projectId, pluginId: current.agent.pluginId);
+  }
+
+  /// Sets the model and effort the agent runs on from its next turn, its
+  /// duties, wake-ups and Sesori's messages included, and says whether that
+  /// took.
+  Future<bool> setModel({required AgentModel model}) async {
+    switch (await _agentsService.setModel(agentId: _agentId, model: model)) {
+      case SuccessResponse(data: final applied):
+        _modelLoads++;
+        final latest = state;
+        if (!isClosed && latest is AgentDetailLoaded) emit(latest.copyWith(model: applied));
+        return true;
+      case ErrorResponse(:final error):
+        logw("Could not set the model of Sesori's agent $_agentId", error);
+        return false;
+    }
+  }
+
   void _onComputer(SesoriComputerState computer) {
     final profileId = switch (computer) {
       SesoriComputerReady(:final openProfile) => openProfile.id,
@@ -194,6 +222,7 @@ class AgentDetailCubit({
     final workLoad = ++_workLoads;
     final wakeUpLoad = ++_wakeUpLoads;
     final agentLoad = ++_agentLoads;
+    final modelLoad = ++_modelLoads;
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
     final current = state;
@@ -205,6 +234,8 @@ class AgentDetailCubit({
         data: SesoriAgentPageFound(
           :final agent,
           :final projectId,
+          :final model,
+          :final canSetModel,
           :final work,
           :final wakeUps,
           :final pullRequests,
@@ -234,6 +265,12 @@ class AgentDetailCubit({
               _ => agent,
             },
             projectId: projectId,
+            // A model a newer pick already set keeps showing as it is.
+            model: switch (current) {
+              AgentDetailLoaded(model: final shown) when modelLoad != _modelLoads => shown,
+              _ => model,
+            },
+            canSetModel: canSetModel,
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
             openItems: items.open,
             blockedItems: items.blocked,

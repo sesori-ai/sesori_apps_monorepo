@@ -68,6 +68,8 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
     retiredAt: null,
   ),
   projectId: "project-1",
+  model: null,
+  canSetModel: false,
   activity: const SesoriAgentActivity.idle(),
   openItems: const [],
   blockedItems: const [],

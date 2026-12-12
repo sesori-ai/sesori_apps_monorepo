@@ -1348,6 +1348,7 @@
     }
   },
   "sesoriToolCreatedAgent": "Created an agent",
+  "sesoriToolSetAgentModel": "Changed an agent's model",
   "sesoriToolWatchingPr": "Watching a PR",
   "sesoriToolWatchingPrNumber": "Watching #{pr}",
   "@sesoriToolWatchingPrNumber": {
@@ -2883,6 +2884,17 @@
   "@sesoriAgentMoreActions": {"description": "Screen-reader label of the agent page's ⋯ button, which opens its menu."},
   "sesoriAgentOpenSession": "Open session",
   "@sesoriAgentOpenSession": {"description": "Agent page ⋯ menu entry that opens the agent's own session (its chat)."},
+  "sesoriAgentModel": "Model and effort",
+  "@sesoriAgentModel": {"description": "Agent page ⋯ menu entry, and the title of the sheet it opens, that sets the model and effort the agent runs on."},
+  "sesoriAgentModelDefault": "Harness default",
+  "@sesoriAgentModelDefault": {"description": "Subtitle of the agent page's Model and effort entry when the agent has no model stored yet."},
+  "sesoriAgentModelLoadFailed": "Could not load the models. Reconnect and try again.",
+  "sesoriAgentModelSetFailed": "Could not change the model. Reconnect and try again.",
+  "sesoriAgentModelSet": "Runs on {model} from its next turn",
+  "@sesoriAgentModelSet": {
+    "description": "Alert after the user picks a model and effort for an agent. model reads like `gpt-6.3-astra · High`.",
+    "placeholders": {"model": {"type": "String"}}
+  },
   "sesoriAgentStopFailed": "Could not stop the agent. Reconnect and try again.",
   "sesoriAgentPauseFailed": "Could not pause the agent. Reconnect and try again.",
   "sesoriAgentResumeFailed": "Could not resume the agent. Reconnect and try again.",
