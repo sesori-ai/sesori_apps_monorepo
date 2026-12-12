@@ -444,7 +444,7 @@ the harness cannot support this feature; do not mark it 🚫 without verificatio
   or malformed resets remain unknown. Synthetic-provider RPC probes on the
   then-current managed target (0.85.1) and PATH floor (0.84.1) confirmed that
   `agent_settled` follows final retry resolution; they have not been re-run on
-  the current target (1.9.1) or floor (0.99.0). Those probes did not exhaust a real account;
+  the current target (1.10.0) or floor (0.99.0). Those probes did not exhaust a real account;
   provider-format evidence comes from local errors and pinned upstream source.
   This evidence does not establish support for Oh My Pi's ACP seam.
 - Codex local rollouts and documented app-server account limits contain reset
@@ -479,7 +479,7 @@ Pi's installed 0.85.1 RPC `clear_queue` clears **all** steering/follow-up work,
 including extension-owned input, and carries no Sesori prompt IDs. It cannot
 safely implement deletion of one row; Sesori does not clear/replay that native
 queue. This limit is verified from installed 0.85.1 native source and has not
-been re-checked on the current target (1.9.1) or floor (0.99.0). Dispatch-state and
+been re-checked on the current target (1.10.0) or floor (0.99.0). Dispatch-state and
 cancellation evidence is synthetic plugin/bridge/core/widget coverage, not a new
 live authenticated run. Older public bridge payloads without dispatch ownership
 remain explicitly unknown and retain best-effort cancellation. Only a reported
@@ -1586,8 +1586,8 @@ Startup dialog fixtures and catalog discovery were verified on macOS arm64 with
 Pi 1.0.4 (npm) and managed Pi 0.85.1 and 0.84.4. Pi 1.0.4 also passed installed
 MCP adapter approvals, new/resume/fork RPC launches, and a full Sesori plugin
 session completing an authenticated GPT-6.1 request. Pi 1.0.4 awaits
-extension startup before reading stdin (1.8.0 through 1.9.1 source still attach the reader
-after startup `session_start`; not re-probed live on the current target 1.9.1
+extension startup before reading stdin (1.8.0 through 1.10.0 source still attach the reader
+after startup `session_start`; not re-probed live on the current target 1.10.0
 or floor 0.99.0); an unanswered startup dialog can
 otherwise exit or hang the process. Sesori forwards startup questions before
 waiting for initial history. A runtime already reading stdin uses its own
