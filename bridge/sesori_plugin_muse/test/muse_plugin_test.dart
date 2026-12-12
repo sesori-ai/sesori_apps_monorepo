@@ -94,6 +94,27 @@ void main() {
       expect(plugin.mapPromptFailure(sessionId: "s1", error: StateError("lost")), isEmpty);
     });
 
+    test("reading a stored session's history keeps the model catalog", () async {
+      await connect();
+      await discover();
+
+      plugin.primeSessionDirectory(sessionId: fixtureSessionId, directory: "/repo");
+      final replaying = plugin.getSessionMessages(fixtureSessionId);
+      await peers[2].initialize();
+      await peers[2].answer(method: "session/read", result: sessionReadResult());
+      await replaying;
+
+      final providers = await plugin.getProviders(projectId: "/repo");
+      expect(providers.providers.single.models.map((model) => model.id), ["test-oai"]);
+      await plugin.validateTurnSelection(
+        operation: "sendPrompt",
+        sessionId: fixtureSessionId,
+        model: (providerID: "muse", modelID: "test-oai"),
+        variant: null,
+        agent: null,
+      );
+    });
+
     test("replays a session's history on the process that holds it", () {
       expect(plugin.replaysResidentHistoryOnLiveProcess, isTrue);
     });

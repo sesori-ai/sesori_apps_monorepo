@@ -137,6 +137,8 @@ class MuseSessionOptionsService({
     required String? sessionId,
     required bool fromNewSession,
   }) {
+    // A read-only history replay reports no configuration; the catalog stays.
+    if (result.configOptions.isEmpty) return;
     final snapshot = MuseCatalogRepository.mapSessionResult(result: result);
     _snapshot = snapshot;
     // A probe or a fresh session reports the model's default level; a loaded
