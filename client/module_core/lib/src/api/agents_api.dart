@@ -25,5 +25,12 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<SesoriAgentSummary>> resumeAgent({required String agentId}) =>
       _client.post("${_agentPath(agentId: agentId)}/resume", fromJson: SesoriAgentSummary.fromJson, body: null);
 
+  Future<ApiResponse<SessionPromptDefaults>> setAgentModel({required String agentId, required AgentModel model}) =>
+      _client.post(
+        "${_agentPath(agentId: agentId)}/model",
+        fromJson: SessionPromptDefaults.fromJson,
+        body: SetAgentModelRequest(model: model),
+      );
+
   String _agentPath({required String agentId}) => "/agents/${Uri.encodeComponent(agentId)}";
 }

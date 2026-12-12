@@ -3046,6 +3046,12 @@ abstract class AppLocalizations {
   /// **'Created an agent'**
   String get sesoriToolCreatedAgent;
 
+  /// No description provided for @sesoriToolSetAgentModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed an agent\'s model'**
+  String get sesoriToolSetAgentModel;
+
   /// No description provided for @sesoriToolWatchingPr.
   ///
   /// In en, this message translates to:
@@ -7509,6 +7515,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open session'**
   String get sesoriAgentOpenSession;
+
+  /// Agent page ⋯ menu entry, and the title of the sheet it opens, that sets the model and effort the agent runs on.
+  ///
+  /// In en, this message translates to:
+  /// **'Model and effort'**
+  String get sesoriAgentModel;
+
+  /// Subtitle of the agent page's Model and effort entry when the agent has no model stored yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Harness default'**
+  String get sesoriAgentModelDefault;
+
+  /// No description provided for @sesoriAgentModelLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the models. Reconnect and try again.'**
+  String get sesoriAgentModelLoadFailed;
+
+  /// No description provided for @sesoriAgentModelSetFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the model. Reconnect and try again.'**
+  String get sesoriAgentModelSetFailed;
+
+  /// Alert after the user picks a model and effort for an agent. model reads like `gpt-6.3-astra · High`.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs on {model} from its next turn'**
+  String sesoriAgentModelSet(String model);
 
   /// No description provided for @sesoriAgentStopFailed.
   ///

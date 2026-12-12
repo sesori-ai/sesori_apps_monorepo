@@ -197,12 +197,17 @@ $SesoriAgentPageCopyWith(SesoriAgentPage _, $Res Function(SesoriAgentPage) __);
 
 
 class SesoriAgentPageFound implements SesoriAgentPage {
-  const SesoriAgentPageFound({required this.agent, required this.projectId, required  List<SesoriWorkItem> work, required  List<SessionWakeUp> wakeUps, required this.pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills}): _work = work,_wakeUps = wakeUps,_recurring = recurring;
+  const SesoriAgentPageFound({required this.agent, required this.projectId, required this.model, required this.canSetModel, required  List<SesoriWorkItem> work, required  List<SessionWakeUp> wakeUps, required this.pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills}): _work = work,_wakeUps = wakeUps,_recurring = recurring;
   
 
  final  SesoriAgentSummary agent;
 /// The project its session belongs to, which opens the session.
  final  String projectId;
+/// The model and effort its next turn runs on, or null when its session
+/// has none stored yet.
+ final  AgentModel? model;
+/// Whether the bridge can set [model] from the app.
+ final  bool canSetModel;
  final  List<SesoriWorkItem> _work;
  List<SesoriWorkItem> get work {
   if (_work is EqualUnmodifiableListView) return _work;
@@ -239,18 +244,18 @@ $SesoriAgentPageFoundCopyWith<SesoriAgentPageFound> get copyWith => _$SesoriAgen
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentPageFound&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&const DeepCollectionEquality().equals(other.work, _work)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&(identical(other.pullRequests, pullRequests) || other.pullRequests == pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentPageFound&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.model, model) || other.model == model)&&(identical(other.canSetModel, canSetModel) || other.canSetModel == canSetModel)&&const DeepCollectionEquality().equals(other.work, _work)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&(identical(other.pullRequests, pullRequests) || other.pullRequests == pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agent,projectId,const DeepCollectionEquality().hash(_work),const DeepCollectionEquality().hash(_wakeUps),pullRequests,const DeepCollectionEquality().hash(_recurring),skills);
+    return Object.hash(runtimeType,agent,projectId,model,canSetModel,const DeepCollectionEquality().hash(_work),const DeepCollectionEquality().hash(_wakeUps),pullRequests,const DeepCollectionEquality().hash(_recurring),skills);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentPage.found(agent: $agent, projectId: $projectId, work: $work, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills)';
+    return 'SesoriAgentPage.found(agent: $agent, projectId: $projectId, model: $model, canSetModel: $canSetModel, work: $work, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills)';
 }
 
 
@@ -261,11 +266,11 @@ abstract mixin class $SesoriAgentPageFoundCopyWith<$Res> implements $SesoriAgent
   factory $SesoriAgentPageFoundCopyWith(SesoriAgentPageFound value, $Res Function(SesoriAgentPageFound) _then) = _$SesoriAgentPageFoundCopyWithImpl;
 @useResult
 $Res call({
- SesoriAgentSummary agent, String projectId, List<SesoriWorkItem> work, List<SessionWakeUp> wakeUps, ApiResponse<List<SesoriPullRequest>> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills
+ SesoriAgentSummary agent, String projectId, AgentModel? model, bool canSetModel, List<SesoriWorkItem> work, List<SessionWakeUp> wakeUps, ApiResponse<List<SesoriPullRequest>> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills
 });
 
 
-$SesoriAgentSummaryCopyWith<$Res> get agent;$ApiResponseCopyWith<List<SesoriPullRequest>, $Res> get pullRequests;$SesoriAgentSkillsCopyWith<$Res> get skills;
+$SesoriAgentSummaryCopyWith<$Res> get agent;$AgentModelCopyWith<$Res>? get model;$ApiResponseCopyWith<List<SesoriPullRequest>, $Res> get pullRequests;$SesoriAgentSkillsCopyWith<$Res> get skills;
 
 }
 /// @nodoc
@@ -278,11 +283,13 @@ class _$SesoriAgentPageFoundCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentPage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? projectId = null,Object? work = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? projectId = null,Object? model = freezed,Object? canSetModel = null,Object? work = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,}) {
   return _then(SesoriAgentPageFound(
 agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
 as SesoriAgentSummary,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
-as String,work: null == work ? _self._work : work // ignore: cast_nullable_to_non_nullable
+as String,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as AgentModel?,canSetModel: null == canSetModel ? _self.canSetModel : canSetModel // ignore: cast_nullable_to_non_nullable
+as bool,work: null == work ? _self._work : work // ignore: cast_nullable_to_non_nullable
 as List<SesoriWorkItem>,wakeUps: null == wakeUps ? _self._wakeUps : wakeUps // ignore: cast_nullable_to_non_nullable
 as List<SessionWakeUp>,pullRequests: null == pullRequests ? _self.pullRequests : pullRequests // ignore: cast_nullable_to_non_nullable
 as ApiResponse<List<SesoriPullRequest>>,recurring: null == recurring ? _self._recurring : recurring // ignore: cast_nullable_to_non_nullable
@@ -299,6 +306,18 @@ $SesoriAgentSummaryCopyWith<$Res> get agent {
   
   return $SesoriAgentSummaryCopyWith<$Res>(_self.agent, (value) {
     return _then(_self.copyWith(agent: value));
+  });
+}/// Create a copy of SesoriAgentPage
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AgentModelCopyWith<$Res>? get model {
+    if (_self.model == null) {
+    return null;
+  }
+
+  return $AgentModelCopyWith<$Res>(_self.model!, (value) {
+    return _then(_self.copyWith(model: value));
   });
 }/// Create a copy of SesoriAgentPage
 /// with the given fields replaced by the non-null parameter values.

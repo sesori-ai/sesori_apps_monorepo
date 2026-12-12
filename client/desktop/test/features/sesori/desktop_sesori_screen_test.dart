@@ -104,6 +104,8 @@ void main() {
       initialState: const AgentDetailState.loaded(
         agent: seo,
         projectId: "project-1",
+        model: null,
+        canSetModel: false,
         activity: SesoriAgentActivity.idle(),
         openItems: [],
         blockedItems: [],
@@ -920,6 +922,8 @@ void main() {
       initialState: const AgentDetailState.loaded(
         agent: seo,
         projectId: "project-1",
+        model: null,
+        canSetModel: false,
         activity: SesoriAgentActivity.idle(),
         openItems: [],
         blockedItems: [],

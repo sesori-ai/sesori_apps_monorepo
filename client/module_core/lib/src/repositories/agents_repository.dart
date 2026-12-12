@@ -19,6 +19,15 @@ class AgentsRepository({required final AgentsApi _api}) {
     };
   }
 
+  /// [profileId]'s agents with what the bridge can do to them.
+  Future<ApiResponse<SesoriAgentList>> loadAgentList({required String profileId}) =>
+      _api.listAgents(profileId: profileId);
+
+  /// Sets the model and effort [agentId] runs on from its next turn, and
+  /// answers with its session's prompt defaults as they are now.
+  Future<ApiResponse<SessionPromptDefaults>> setModel({required String agentId, required AgentModel model}) =>
+      _api.setAgentModel(agentId: agentId, model: model);
+
   /// [agentId]'s work list: open items oldest first, then recently completed
   /// ones, newest first.
   Future<ApiResponse<List<SesoriWorkItem>>> loadWork({required String agentId}) async {

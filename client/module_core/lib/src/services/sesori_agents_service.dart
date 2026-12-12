@@ -2,9 +2,11 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../logging/logging.dart";
 import "../repositories/agents_repository.dart";
 import "../repositories/calendar_repository.dart";
+import "../repositories/models/session_options_repository_result.dart";
 import "../repositories/pull_request_watch_repository.dart";
 import "../repositories/session_repository.dart";
 import "models/sesori_agent_loads.dart";
@@ -60,13 +62,13 @@ class SesoriAgentsService({
   /// missing even when its other loads fail, since those answer 404 for it.
   /// Without its pull requests the page still loads, carrying why they failed.
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
-    final agentsLoad = _agentsRepository.listAgents(profileId: profileId);
-    final (agents, session, work, skills, calendar, watches) = await (
+    final agentsLoad = _agentsRepository.loadAgentList(profileId: profileId);
+    final (list, session, work, skills, calendar, watches) = await (
       agentsLoad,
-      // The agent's wake-ups are on its session, which the roster names.
+      // The agent's wake-ups and model are on its session, which the roster names.
       agentsLoad.then(
-        (agents) async => switch (agents) {
-          SuccessResponse(data: final agents) => switch (agents.where((agent) => agent.id == agentId).firstOrNull) {
+        (list) async => switch (list) {
+          SuccessResponse(data: final list) => switch (list.agents.where((agent) => agent.id == agentId).firstOrNull) {
             final agent? => await _sessionRepository.getSession(sessionId: agent.sessionId),
             null => null,
           },
@@ -78,12 +80,12 @@ class SesoriAgentsService({
       _calendarRepository.loadCalendar(profileId: profileId),
       _pullRequestWatchRepository.listProfileWatches(profileId: profileId),
     ).wait;
-    if (agents case SuccessResponse(data: final agents) when !agents.any((agent) => agent.id == agentId)) {
+    if (list case SuccessResponse(data: final list) when !list.agents.any((agent) => agent.id == agentId)) {
       return ApiResponse.success(const SesoriAgentPage.missing());
     }
-    return switch ((agents, session, work, skills, calendar)) {
+    return switch ((list, session, work, skills, calendar)) {
       (
-        SuccessResponse(data: final agents),
+        SuccessResponse(data: SesoriAgentList(:final agents, :final supportsSetModel)),
         SuccessResponse(data: final session),
         SuccessResponse(data: final work),
         SuccessResponse(data: final skills),
@@ -101,6 +103,8 @@ class SesoriAgentsService({
               ErrorResponse(:final error) => ApiResponse.error(error),
             },
             projectId: session.projectID,
+            model: session.promptDefaults?.model,
+            canSetModel: supportsSetModel,
             work: work,
             wakeUps: session.wakeUps,
             recurring: [
@@ -124,6 +128,40 @@ class SesoriAgentsService({
   /// [AgentsRepository.setPaused].
   Future<ApiResponse<SesoriAgentSummary>> setPaused({required String agentId, required bool paused}) =>
       _agentsRepository.setPaused(agentId: agentId, paused: paused);
+
+  /// Sets the model and effort [agentId] runs on from its next turn, and
+  /// answers with the model that now holds.
+  Future<ApiResponse<AgentModel?>> setModel({required String agentId, required AgentModel model}) async =>
+      switch (await _agentsRepository.setModel(agentId: agentId, model: model)) {
+        SuccessResponse(data: final defaults) => ApiResponse.success(defaults.model),
+        ErrorResponse(:final error) => ApiResponse.error(error),
+      };
+
+  /// The models [pluginId] offers in [projectId], as the composer's picker
+  /// lists them, or null when they cannot load.
+  Future<List<ProviderInfo>?> loadModels({required String projectId, required String pluginId}) async {
+    final result = await _sessionRepository.loadSessionOptions(
+      projectId: projectId,
+      pluginId: pluginId,
+      mode: SessionOptionsRequestMode.dynamic,
+    );
+    final what = "Could not load the models of harness $pluginId in project $projectId for an agent";
+    switch (result) {
+      case SessionOptionsRepositoryAvailable(:final catalog):
+        return catalog.providers;
+      case SessionOptionsRepositoryFailure(:final error) || SessionOptionsRepositoryProjectNotFound(:final error):
+        logw(what, error);
+      case SessionOptionsRepositoryAuthenticationRequired(:final actionHint):
+        logw("$what: the harness needs sign-in ($actionHint)");
+      case SessionOptionsRepositoryCacheUnavailable():
+        logw("$what: no cached list and the harness is offline");
+      case SessionOptionsRepositoryUnsupported():
+        logw("$what: the harness does not list models");
+      case SessionOptionsRepositoryRefreshFailedRetained() || SessionOptionsRepositoryRefreshFailedUnavailable():
+        logw("$what: the refresh failed");
+    }
+    return null;
+  }
 
   /// Cancels the wake-up [wakeUpId] of the agent session [sessionId], and
   /// returns the session's wake-ups left, soonest first.

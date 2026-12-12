@@ -13,6 +13,7 @@ import "../../platform/external_link_opener.dart";
 import "../../widgets/regroup_hold.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "../session_list/session_list_headings.dart";
+import "sesori_agent_model_sheet.dart";
 import "sesori_agent_parts.dart";
 import "sesori_collapsible_markdown.dart";
 import "sesori_pull_requests_view.dart";
@@ -21,7 +22,7 @@ import "sesori_work_sections.dart";
 
 /// An agent's page, read-only but for Stop, Pause and Resume and cancelling
 /// its wake-ups: its work, wake-ups and the pull requests it watches, and its
-/// skills. Its ⋯ menu opens the agent's session. A pull request opens the same detail card as on Sesori's PRs tab,
+/// skills. Its ⋯ menu opens the agent's session and sets its model and effort. A pull request opens the same detail card as on Sesori's PRs tab,
 /// through the [SesoriPullRequestsCubit] above.
 class const SesoriAgentView({
   super.key,
@@ -96,6 +97,26 @@ class _AgentPageState() extends State<_AgentPage> {
     presenter.show(title: title, variant: PregoPopupAlertsNotificationsVariant.error);
   }
 
+  /// Opens the composer's model picker for the agent, and sets the model
+  /// and effort picked there.
+  Future<void> _pickModel({required AgentModel? current}) async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    final cubit = context.read<AgentDetailCubit>();
+    final picked = await showSesoriAgentModelSheet(context: context, loadModels: cubit.loadModels, selected: current);
+    // An explicit pick is stored even when it matches the shown model, which
+    // Sesori may have changed meanwhile.
+    if (picked == null) return;
+    if (await cubit.setModel(model: picked)) {
+      presenter.show(
+        title: loc.sesoriAgentModelSet(sesoriAgentModelText(model: picked)),
+        variant: PregoPopupAlertsNotificationsVariant.success,
+      );
+      return;
+    }
+    presenter.show(title: loc.sesoriAgentModelSetFailed, variant: PregoPopupAlertsNotificationsVariant.error);
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -116,7 +137,7 @@ class _AgentPageState() extends State<_AgentPage> {
         _ => null,
       },
       actions: switch (state) {
-        AgentDetailLoaded(:final agent, :final activity, :final projectId) => [
+        AgentDetailLoaded(:final agent, :final activity, :final projectId, :final model, :final canSetModel) => [
           if (agent.retiredAt == null) ...[
             if (activity is! SesoriAgentIdle)
               PregoButtonsIconGlass(
@@ -157,6 +178,17 @@ class _AgentPageState() extends State<_AgentPage> {
                   readOnly: false,
                 ),
               ),
+              if (canSetModel && agent.retiredAt == null)
+                PregoMenuItem(
+                  key: const Key("sesori-agent-model"),
+                  title: loc.sesoriAgentModel,
+                  subtitle: model == null ? loc.sesoriAgentModelDefault : sesoriAgentModelText(model: model),
+                  isSelected: false,
+                  isEnabled: true,
+                  leadingIcon: TablerRegular.cpu,
+                  shortcutLabel: null,
+                  onTap: () => unawaited(_pickModel(current: model)),
+                ),
             ],
             triggerBuilder: (context, openMenu) => PregoButtonsIconGlass(
               icon: TablerRegular.dots,

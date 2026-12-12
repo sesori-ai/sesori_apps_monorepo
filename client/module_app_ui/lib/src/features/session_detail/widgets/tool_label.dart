@@ -66,6 +66,7 @@ String _sesoriToolLabel({
     _ => loc.sesoriToolCreatedDuty,
   },
   "create_agent" || "create_agent_from_session" => loc.sesoriToolCreatedAgent,
+  "set_agent_model" => loc.sesoriToolSetAgentModel,
   "watch_pr" => switch (detail) {
     SesoriToolDetailWatchPr(:final pr) => loc.sesoriToolWatchingPrNumber("$pr"),
     _ => loc.sesoriToolWatchingPr,

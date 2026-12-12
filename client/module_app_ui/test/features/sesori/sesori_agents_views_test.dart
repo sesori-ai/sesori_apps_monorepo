@@ -118,9 +118,13 @@ SesoriSkill _skill({required String id, required SesoriSkillAudience audience}) 
   text: [for (var step = 1; step <= 8; step++) "Step $step of $id"].join("\n\n"),
 );
 
+const _astra = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "high");
+
 final _page = AgentDetailState.loaded(
   agent: _seo,
   projectId: "project-1",
+  model: _astra,
+  canSetModel: true,
   activity: const SesoriAgentActivity.idle(),
   openItems: [_item(id: "open", state: const SesoriWorkItemState.open())],
   blockedItems: [
@@ -340,6 +344,77 @@ void main() {
 
     final AgentDetailLoaded(:agent) = _page as AgentDetailLoaded;
     expect(opened, [("project-1", agent.sessionId, agent.name, false)]);
+  });
+
+  testWidgets("an agent's ⋯ menu sets its model and effort with the composer's picker", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    when(cubit.loadModels).thenAnswer(
+      (_) async => const [
+        ProviderInfo(
+          id: "openai",
+          name: "OpenAI",
+          defaultModelID: "gpt-6.3-astra",
+          models: {
+            "gpt-6.3-astra": ProviderModel(
+              id: "gpt-6.3-astra",
+              providerID: "openai",
+              name: "GPT-6.3 Astra",
+              variants: ["low", "high"],
+              defaultVariant: "low",
+              family: null,
+              fastMode: null,
+              releaseDate: null,
+            ),
+          },
+        ),
+      ],
+    );
+    const low = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "low");
+    when(() => cubit.setModel(model: low)).thenAnswer((_) async => true);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel("More actions"));
+    await tester.pumpAndSettle();
+    expect(find.text("gpt-6.3-astra · High"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-agent-model")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Low"));
+    await tester.pumpAndSettle();
+
+    verify(() => cubit.setModel(model: low)).called(1);
+  });
+
+  testWidgets("an agent's ⋯ menu leaves out the model on a bridge that cannot set it", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn((_page as AgentDetailLoaded).copyWith(canSetModel: false));
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel("More actions"));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("sesori-agent-open-session")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-agent-model")), findsNothing);
   });
 
   testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {
