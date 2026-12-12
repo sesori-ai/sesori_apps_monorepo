@@ -7546,6 +7546,66 @@ abstract class AppLocalizations {
   /// **'Runs on {model} from its next turn'**
   String sesoriAgentModelSet(String model);
 
+  /// Agent page ⋯ menu entry, and the title of the sheet it opens, that moves the agent to another harness (the AI tool it runs on, such as Claude Code or Codex). Its subtitle names the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'Harness'**
+  String get sesoriAgentHarness;
+
+  /// Text above the harnesses in the agent page's Harness sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} moves to a new conversation on the harness you pick. Its work, wake-ups and pull requests move along.'**
+  String sesoriAgentHarnessIntro(String name);
+
+  /// Alert when the user taps a harness in the agent page's Harness sheet that cannot run now.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} cannot start now. Check it in Settings > Harnesses.'**
+  String sesoriAgentHarnessUnavailable(String harness);
+
+  /// Title of the dialog confirming an agent's move to another harness.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {name} to {harness}?'**
+  String sesoriAgentMoveTitle(String name, String harness);
+
+  /// Body of the dialog confirming an agent's move to another harness. model reads like `gpt-6.3-astra · High`, or Harness default.
+  ///
+  /// In en, this message translates to:
+  /// **'It starts a new conversation there on {model}. Its old conversation stays in your sessions.'**
+  String sesoriAgentMoveBody(String model);
+
+  /// Added to the move dialog's body while the agent is working.
+  ///
+  /// In en, this message translates to:
+  /// **'Its running turn will stop.'**
+  String get sesoriAgentMoveBusy;
+
+  /// No description provided for @sesoriAgentMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get sesoriAgentMove;
+
+  /// No description provided for @sesoriAgentMoveCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get sesoriAgentMoveCancel;
+
+  /// Alert after an agent moved to another harness.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} moved to {harness}'**
+  String sesoriAgentMoved(String name, String harness);
+
+  /// No description provided for @sesoriAgentMoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not move the agent. Reconnect and try again.'**
+  String get sesoriAgentMoveFailed;
+
   /// No description provided for @sesoriAgentStopFailed.
   ///
   /// In en, this message translates to:

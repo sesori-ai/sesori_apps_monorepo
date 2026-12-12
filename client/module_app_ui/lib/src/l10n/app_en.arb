@@ -2895,6 +2895,38 @@
     "description": "Alert after the user picks a model and effort for an agent. model reads like `gpt-6.3-astra · High`.",
     "placeholders": {"model": {"type": "String"}}
   },
+  "sesoriAgentHarness": "Harness",
+  "@sesoriAgentHarness": {"description": "Agent page ⋯ menu entry, and the title of the sheet it opens, that moves the agent to another harness (the AI tool it runs on, such as Claude Code or Codex). Its subtitle names the current one."},
+  "sesoriAgentHarnessIntro": "{name} moves to a new conversation on the harness you pick. Its work, wake-ups and pull requests move along.",
+  "@sesoriAgentHarnessIntro": {
+    "description": "Text above the harnesses in the agent page's Harness sheet.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "sesoriAgentHarnessUnavailable": "{harness} cannot start now. Check it in Settings > Harnesses.",
+  "@sesoriAgentHarnessUnavailable": {
+    "description": "Alert when the user taps a harness in the agent page's Harness sheet that cannot run now.",
+    "placeholders": {"harness": {"type": "String"}}
+  },
+  "sesoriAgentMoveTitle": "Move {name} to {harness}?",
+  "@sesoriAgentMoveTitle": {
+    "description": "Title of the dialog confirming an agent's move to another harness.",
+    "placeholders": {"name": {"type": "String"}, "harness": {"type": "String"}}
+  },
+  "sesoriAgentMoveBody": "It starts a new conversation there on {model}. Its old conversation stays in your sessions.",
+  "@sesoriAgentMoveBody": {
+    "description": "Body of the dialog confirming an agent's move to another harness. model reads like `gpt-6.3-astra · High`, or Harness default.",
+    "placeholders": {"model": {"type": "String"}}
+  },
+  "sesoriAgentMoveBusy": "Its running turn will stop.",
+  "@sesoriAgentMoveBusy": {"description": "Added to the move dialog's body while the agent is working."},
+  "sesoriAgentMove": "Move",
+  "sesoriAgentMoveCancel": "Cancel",
+  "sesoriAgentMoved": "{name} moved to {harness}",
+  "@sesoriAgentMoved": {
+    "description": "Alert after an agent moved to another harness.",
+    "placeholders": {"name": {"type": "String"}, "harness": {"type": "String"}}
+  },
+  "sesoriAgentMoveFailed": "Could not move the agent. Reconnect and try again.",
   "sesoriAgentStopFailed": "Could not stop the agent. Reconnect and try again.",
   "sesoriAgentPauseFailed": "Could not pause the agent. Reconnect and try again.",
   "sesoriAgentResumeFailed": "Could not resume the agent. Reconnect and try again.",

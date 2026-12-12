@@ -143,7 +143,7 @@ String toString() {
 
 
 class AgentDetailLoaded implements AgentDetailState {
-  const AgentDetailLoaded({required this.agent, required this.projectId, required this.model, required this.canSetModel, required this.activity, required  List<SesoriWorkItem> openItems, required  List<SesoriWorkItem> blockedItems, required  List<SesoriWorkItem> doneItems, required  List<SessionWakeUp> wakeUps, required  List<SesoriPullRequest> pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills}): _openItems = openItems,_blockedItems = blockedItems,_doneItems = doneItems,_wakeUps = wakeUps,_pullRequests = pullRequests,_recurring = recurring;
+  const AgentDetailLoaded({required this.agent, required this.projectId, required this.model, required this.canSetModel, required  List<SesoriEligibleHarness> harnesses, required this.activity, required  List<SesoriWorkItem> openItems, required  List<SesoriWorkItem> blockedItems, required  List<SesoriWorkItem> doneItems, required  List<SessionWakeUp> wakeUps, required  List<SesoriPullRequest> pullRequests, required  List<SesoriCalendarDuty> recurring, required this.skills}): _harnesses = harnesses,_openItems = openItems,_blockedItems = blockedItems,_doneItems = doneItems,_wakeUps = wakeUps,_pullRequests = pullRequests,_recurring = recurring;
   
 
  final  SesoriAgentSummary agent;
@@ -154,6 +154,17 @@ class AgentDetailLoaded implements AgentDetailState {
  final  AgentModel? model;
 /// Whether the bridge can set [model] from the app.
  final  bool canSetModel;
+/// The harnesses the agent can move to, its own included; empty from a
+/// bridge that cannot move it.
+ final  List<SesoriEligibleHarness> _harnesses;
+/// The harnesses the agent can move to, its own included; empty from a
+/// bridge that cannot move it.
+ List<SesoriEligibleHarness> get harnesses {
+  if (_harnesses is EqualUnmodifiableListView) return _harnesses;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_harnesses);
+}
+
  final  SesoriAgentActivity activity;
 /// Its open work items, oldest first.
  final  List<SesoriWorkItem> _openItems;
@@ -221,18 +232,18 @@ $AgentDetailLoadedCopyWith<AgentDetailLoaded> get copyWith => _$AgentDetailLoade
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentDetailLoaded&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.model, model) || other.model == model)&&(identical(other.canSetModel, canSetModel) || other.canSetModel == canSetModel)&&(identical(other.activity, activity) || other.activity == activity)&&const DeepCollectionEquality().equals(other.openItems, _openItems)&&const DeepCollectionEquality().equals(other.blockedItems, _blockedItems)&&const DeepCollectionEquality().equals(other.doneItems, _doneItems)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&const DeepCollectionEquality().equals(other.pullRequests, _pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentDetailLoaded&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.model, model) || other.model == model)&&(identical(other.canSetModel, canSetModel) || other.canSetModel == canSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses)&&(identical(other.activity, activity) || other.activity == activity)&&const DeepCollectionEquality().equals(other.openItems, _openItems)&&const DeepCollectionEquality().equals(other.blockedItems, _blockedItems)&&const DeepCollectionEquality().equals(other.doneItems, _doneItems)&&const DeepCollectionEquality().equals(other.wakeUps, _wakeUps)&&const DeepCollectionEquality().equals(other.pullRequests, _pullRequests)&&const DeepCollectionEquality().equals(other.recurring, _recurring)&&(identical(other.skills, skills) || other.skills == skills));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agent,projectId,model,canSetModel,activity,const DeepCollectionEquality().hash(_openItems),const DeepCollectionEquality().hash(_blockedItems),const DeepCollectionEquality().hash(_doneItems),const DeepCollectionEquality().hash(_wakeUps),const DeepCollectionEquality().hash(_pullRequests),const DeepCollectionEquality().hash(_recurring),skills);
+    return Object.hash(runtimeType,agent,projectId,model,canSetModel,const DeepCollectionEquality().hash(_harnesses),activity,const DeepCollectionEquality().hash(_openItems),const DeepCollectionEquality().hash(_blockedItems),const DeepCollectionEquality().hash(_doneItems),const DeepCollectionEquality().hash(_wakeUps),const DeepCollectionEquality().hash(_pullRequests),const DeepCollectionEquality().hash(_recurring),skills);
 }
 
 @override
 String toString() {
-    return 'AgentDetailState.loaded(agent: $agent, projectId: $projectId, model: $model, canSetModel: $canSetModel, activity: $activity, openItems: $openItems, blockedItems: $blockedItems, doneItems: $doneItems, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills)';
+    return 'AgentDetailState.loaded(agent: $agent, projectId: $projectId, model: $model, canSetModel: $canSetModel, harnesses: $harnesses, activity: $activity, openItems: $openItems, blockedItems: $blockedItems, doneItems: $doneItems, wakeUps: $wakeUps, pullRequests: $pullRequests, recurring: $recurring, skills: $skills)';
 }
 
 
@@ -243,7 +254,7 @@ abstract mixin class $AgentDetailLoadedCopyWith<$Res> implements $AgentDetailSta
   factory $AgentDetailLoadedCopyWith(AgentDetailLoaded value, $Res Function(AgentDetailLoaded) _then) = _$AgentDetailLoadedCopyWithImpl;
 @useResult
 $Res call({
- SesoriAgentSummary agent, String projectId, AgentModel? model, bool canSetModel, SesoriAgentActivity activity, List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems, List<SesoriWorkItem> doneItems, List<SessionWakeUp> wakeUps, List<SesoriPullRequest> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills
+ SesoriAgentSummary agent, String projectId, AgentModel? model, bool canSetModel, List<SesoriEligibleHarness> harnesses, SesoriAgentActivity activity, List<SesoriWorkItem> openItems, List<SesoriWorkItem> blockedItems, List<SesoriWorkItem> doneItems, List<SessionWakeUp> wakeUps, List<SesoriPullRequest> pullRequests, List<SesoriCalendarDuty> recurring, SesoriAgentSkills skills
 });
 
 
@@ -260,13 +271,14 @@ class _$AgentDetailLoadedCopyWithImpl<$Res>
 
 /// Create a copy of AgentDetailState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? projectId = null,Object? model = freezed,Object? canSetModel = null,Object? activity = null,Object? openItems = null,Object? blockedItems = null,Object? doneItems = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agent = null,Object? projectId = null,Object? model = freezed,Object? canSetModel = null,Object? harnesses = null,Object? activity = null,Object? openItems = null,Object? blockedItems = null,Object? doneItems = null,Object? wakeUps = null,Object? pullRequests = null,Object? recurring = null,Object? skills = null,}) {
   return _then(AgentDetailLoaded(
 agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
 as SesoriAgentSummary,projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
 as AgentModel?,canSetModel: null == canSetModel ? _self.canSetModel : canSetModel // ignore: cast_nullable_to_non_nullable
-as bool,activity: null == activity ? _self.activity : activity // ignore: cast_nullable_to_non_nullable
+as bool,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
+as List<SesoriEligibleHarness>,activity: null == activity ? _self.activity : activity // ignore: cast_nullable_to_non_nullable
 as SesoriAgentActivity,openItems: null == openItems ? _self._openItems : openItems // ignore: cast_nullable_to_non_nullable
 as List<SesoriWorkItem>,blockedItems: null == blockedItems ? _self._blockedItems : blockedItems // ignore: cast_nullable_to_non_nullable
 as List<SesoriWorkItem>,doneItems: null == doneItems ? _self._doneItems : doneItems // ignore: cast_nullable_to_non_nullable

@@ -4415,6 +4415,46 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriAgentHarness => 'Harness';
+
+  @override
+  String sesoriAgentHarnessIntro(String name) {
+    return '$name moves to a new conversation on the harness you pick. Its work, wake-ups and pull requests move along.';
+  }
+
+  @override
+  String sesoriAgentHarnessUnavailable(String harness) {
+    return '$harness cannot start now. Check it in Settings > Harnesses.';
+  }
+
+  @override
+  String sesoriAgentMoveTitle(String name, String harness) {
+    return 'Move $name to $harness?';
+  }
+
+  @override
+  String sesoriAgentMoveBody(String model) {
+    return 'It starts a new conversation there on $model. Its old conversation stays in your sessions.';
+  }
+
+  @override
+  String get sesoriAgentMoveBusy => 'Its running turn will stop.';
+
+  @override
+  String get sesoriAgentMove => 'Move';
+
+  @override
+  String get sesoriAgentMoveCancel => 'Cancel';
+
+  @override
+  String sesoriAgentMoved(String name, String harness) {
+    return '$name moved to $harness';
+  }
+
+  @override
+  String get sesoriAgentMoveFailed => 'Could not move the agent. Reconnect and try again.';
+
+  @override
   String get sesoriAgentStopFailed => 'Could not stop the agent. Reconnect and try again.';
 
   @override
