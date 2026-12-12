@@ -108,6 +108,8 @@ flutter:
   # PROPOSAL PROTOTYPE, NOT FOR MERGE: round-2 aurora background.
   shaders:
     - shaders/aurora.frag
+    - shaders/presence.frag
+    - shaders/halo_field.frag
 
   # Enable Swift Package Manager for iOS builds
   config:
