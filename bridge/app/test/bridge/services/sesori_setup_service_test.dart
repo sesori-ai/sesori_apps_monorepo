@@ -11,6 +11,7 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -744,6 +745,7 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
     required String pluginId,
     required String? projectId,
     required PromptModel? model,
+    required StoredSession? inFolderOf,
     required Future<void> Function({required String sessionId}) register,
   }) async {
     sawProfileFirst = profiles.hasProfiles;

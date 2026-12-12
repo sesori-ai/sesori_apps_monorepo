@@ -58,14 +58,16 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
 
   /// Moves the agent [id] from session [from] to session [to] on [pluginId],
   /// with what is kept per session for it: its wake-ups, its tool groups'
-  /// records (work list, pull request watches) and its pages. One
-  /// transaction, and it asks Sesori's next notice to tell it so.
+  /// records (work list, pull request watches) and its pages, each page's
+  /// JSON rewritten by [movePage]. One transaction, and it asks Sesori's next
+  /// notice to tell it so.
   Future<void> moveSession({
     required String id,
     required String from,
     required String to,
     required String pluginId,
     required SesoriOpeningNoticeKind notice,
+    required PendingPage Function({required PendingPage page}) movePage,
   }) => transaction(() async {
     await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
       SesoriAgentsTableCompanion(sessionId: Value(to), pluginId: Value(pluginId), pendingOpeningNotice: Value(notice)),
@@ -76,27 +78,15 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     await (update(sesoriToolSessionRecordsTable)..where((row) => row.sessionId.equals(from))).write(
       SesoriToolSessionRecordsTableCompanion(sessionId: Value(to)),
     );
-    // A page names its sessions inside its JSON too, which its lookups check.
-    String moved({required String sessionId}) => sessionId == from ? to : sessionId;
     final pages = await (select(
       agentPagesTable,
     )..where((row) => row.sessionId.equals(from) | row.rootSessionId.equals(from))).get();
     for (final page in pages) {
-      final displaySessionId = page.pageJson.displaySessionId;
       await (update(agentPagesTable)..where((row) => row.id.equals(page.id))).write(
         AgentPagesTableCompanion(
-          sessionId: Value(moved(sessionId: page.sessionId)),
-          rootSessionId: Value(moved(sessionId: page.rootSessionId)),
-          pageJson: Value(
-            PendingPage(
-              id: page.pageJson.id,
-              sessionId: moved(sessionId: page.pageJson.sessionId),
-              displaySessionId: displaySessionId == null ? null : moved(sessionId: displaySessionId),
-              title: page.pageJson.title,
-              intro: page.pageJson.intro,
-              sections: page.pageJson.sections,
-            ),
-          ),
+          sessionId: Value(page.sessionId == from ? to : page.sessionId),
+          rootSessionId: Value(page.rootSessionId == from ? to : page.rootSessionId),
+          pageJson: Value(movePage(page: page.pageJson)),
         ),
       );
     }

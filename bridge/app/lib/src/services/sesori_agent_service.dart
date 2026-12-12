@@ -267,6 +267,7 @@ class SesoriAgentService({
     }
 
     final session = await _sessionCreation.createSesoriSession(
+      inFolderOf: null,
       pluginId: pluginId,
       projectId: projectId,
       model: model,
@@ -699,6 +700,11 @@ class SesoriAgentService({
       pluginId: pluginId,
       projectId: projectId,
       model: model,
+      // Its unfinished work stays where it is: its worktree or scratch folder.
+      inFolderOf: await _sessions.requireStoredSession(
+        sessionId: agent.sessionId,
+        operation: SessionOperation.createSession,
+      ),
       register: ({required sessionId}) async {
         await _sessions.setApprovalOverride(sessionId: sessionId, approvalOverride: SessionApprovalMode.yolo);
         await _agents.moveSession(agent: agent, sessionId: sessionId, pluginId: pluginId);

@@ -370,6 +370,7 @@ class SesoriSetupService({
     required SesoriNotice detail,
   }) async {
     final session = await _sessionCreation.createSesoriSession(
+      inFolderOf: null,
       pluginId: pluginId,
       projectId: null,
       model: null,

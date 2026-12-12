@@ -203,7 +203,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   and another profile's agent. A model the harness reports itself does not replace it (#3263).
 - `set_agent_model` with another `harness`, and the app's `POST /agents/:id/harness` (body `SetAgentHarnessRequest`,
   answering the moved `SesoriAgentSummary`; `GET /agents` lists the eligible `harnesses`, empty from an older bridge),
-  move an agent to a new session on that harness, in its old session's project, as YOLO. Its running turn stops
+  move an agent to a new session on that harness, in its old session's project and folder (its dedicated worktree or
+  scratch folder, shared the way a fork shares it), as YOLO. Its running turn stops
   first; when it does not stop, the move is refused (tool failure, or 409) and the agent stays. A second move of
   the same agent while one runs is refused the same way. Its roster row, work list, wake-ups, pending pages and PR watches move to the new session in one
   transaction, pages with the session ids inside their JSON (the PR monitor re-keys its in-memory watches on `SesoriToolHost.sessionMoves`); name, instructions,

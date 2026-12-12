@@ -23,6 +23,7 @@ import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -679,6 +680,8 @@ void main() {
       expect(moved.pluginId, "other");
       expect(newSessionId, isNot(oldSessionId));
       expect(creation.created.last.pluginId, "other");
+      // It goes on in its old session's folder, where its unfinished work is.
+      expect(creation.inFoldersOf.last, oldSessionId);
       expect(agents.isPivotSession(sessionId: oldSessionId), isFalse);
       expect(agents.isPivotSession(sessionId: newSessionId), isTrue);
       expect(
@@ -2437,14 +2440,19 @@ void main() {
 class _SessionCreation({required final AppDatabase db}) implements SessionCreationService {
   final List<({String pluginId, String? projectId, PromptModel? model})> created = [];
 
+  /// The session each new one was asked to share its folder with.
+  final List<String?> inFoldersOf = [];
+
   @override
   Future<Session> createSesoriSession({
     required String pluginId,
     required String? projectId,
     required PromptModel? model,
+    required StoredSession? inFolderOf,
     required Future<void> Function({required String sessionId}) register,
   }) async {
     created.add((pluginId: pluginId, projectId: projectId, model: model));
+    inFoldersOf.add(inFolderOf?.id);
     final sessionId = "agent-session-${created.length}";
     final project = projectId ?? "/scratch";
     await db.transaction(() async {

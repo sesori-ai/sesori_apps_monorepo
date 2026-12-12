@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/tables/sesori_agents_table.dart";
+import "mappers/agent_page_mapper.dart";
 import "models/sesori_agent.dart";
 import "random_hex_id.dart";
 
@@ -131,6 +132,8 @@ class SesoriAgentRepository._({
       to: sessionId,
       pluginId: pluginId,
       notice: SesoriOpeningNoticeKind.harnessChanged,
+      // A page names its sessions inside its JSON too, which its lookups check.
+      movePage: ({required page}) => page.movedSession(from: agent.sessionId, to: sessionId),
     );
     _rolesBySession
       ..remove(agent.sessionId)

@@ -31,4 +31,18 @@ extension AgentPageMapper on PendingPage {
       interactionKind: QuestionInteractionKind.page,
     );
   }
+
+  /// This page with the session ids it names inside moved from [from] to [to].
+  PendingPage movedSession({required String from, required String to}) {
+    String moved({required String sessionId}) => sessionId == from ? to : sessionId;
+    final displaySessionId = this.displaySessionId;
+    return PendingPage(
+      id: id,
+      sessionId: moved(sessionId: sessionId),
+      displaySessionId: displaySessionId == null ? null : moved(sessionId: displaySessionId),
+      title: title,
+      intro: intro,
+      sections: sections,
+    );
+  }
 }

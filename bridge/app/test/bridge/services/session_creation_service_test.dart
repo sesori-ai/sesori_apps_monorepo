@@ -13,6 +13,7 @@ import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dar
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/models/project_not_found_exception.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/new_session_defaults_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
@@ -877,6 +878,7 @@ void main() {
       bool? rowStoredWhenRegistered;
 
       final created = await service.createSesoriSession(
+        inFolderOf: null,
         pluginId: "fake",
         projectId: null,
         model: null,
@@ -896,6 +898,7 @@ void main() {
 
     test("starts Sesori's own session in a catalog project on its model, in the project's folder", () async {
       final created = await service.createSesoriSession(
+        inFolderOf: null,
         pluginId: "fake",
         projectId: "/repo",
         model: const PromptModel(providerID: "provider", modelID: "model"),
@@ -912,9 +915,64 @@ void main() {
       expect(await defaultsRepository.read(pluginId: "fake"), isNull);
     });
 
+    test("starts Sesori's own session in another session's worktree or scratch folder, not a new one", () async {
+      final inWorktree = await service.createSesoriSession(
+        inFolderOf: const StoredSession(
+          id: "old-agent-session",
+          backendSessionId: "backend-old",
+          pluginId: "fake",
+          projectId: "/repo",
+          parentSessionId: null,
+          directory: "/repo/.worktrees/agent",
+          worktreePath: "/repo/.worktrees/agent",
+          branchName: "agent",
+          isDedicated: true,
+          archivedAt: null,
+          baseBranch: "main",
+          baseCommit: "abc123",
+        ),
+        pluginId: "fake",
+        projectId: "/repo",
+        model: null,
+        register: ({required sessionId}) async {},
+      );
+      expect(plugin.lastCreateDirectory, "/repo/.worktrees/agent");
+      final dedicated = await db.sessionDao.getSession(sessionId: inWorktree.id) ?? fail("missing stored session");
+      expect(dedicated.isDedicated, isTrue);
+      expect(dedicated.worktreePath, "/repo/.worktrees/agent");
+      expect(dedicated.baseBranch, "main");
+      expect(dedicated.baseCommit, "abc123");
+
+      final inScratch = await service.createSesoriSession(
+        inFolderOf: StoredSession(
+          id: "old-scratch-session",
+          backendSessionId: "backend-old-scratch",
+          pluginId: "fake",
+          projectId: scratchRoot,
+          parentSessionId: null,
+          directory: p.join(scratchRoot, "2026-03-07-agent"),
+          worktreePath: null,
+          branchName: null,
+          isDedicated: false,
+          archivedAt: null,
+          baseBranch: null,
+          baseCommit: null,
+        ),
+        pluginId: "fake",
+        projectId: null,
+        model: null,
+        register: ({required sessionId}) async {},
+      );
+      expect(plugin.lastCreateDirectory, p.join(scratchRoot, "2026-03-07-agent"));
+      final scratch = await db.sessionDao.getSession(sessionId: inScratch.id) ?? fail("missing stored session");
+      expect(scratch.directory, p.join(scratchRoot, "2026-03-07-agent"));
+      expect(scratch.isDedicated, isFalse);
+    });
+
     test("stores no session when registering Sesori's own session fails", () async {
       await expectLater(
         service.createSesoriSession(
+          inFolderOf: null,
           pluginId: "fake",
           projectId: null,
           model: null,
