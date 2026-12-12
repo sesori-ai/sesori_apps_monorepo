@@ -77,7 +77,9 @@
   4. Its path is under the bridge root.
 
   Removal is a non-forced `git worktree remove` followed by deleting the row. If a worktree's folder is already gone,
-  the pass runs `git worktree prune` and drops the row.
+  the pass drops only the row, or runs a `git worktree remove --force <path>` scoped to that one worktree. It never
+  runs a repo-wide `git worktree prune`, which would also drop an unrelated worktree's registration, such as a manual
+  worktree on an unmounted drive.
 - **Dry run first.** `list_worktrees` shows each tracked worktree with what the pass would do and why. It ships in
   step 2, one PR before anything is ever removed.
 
@@ -109,6 +111,9 @@
   its profile's worktrees. Each line has the branch, the path, and the verdict "would remove" or "kept: <reason>",
   computed by the same `AgentWorktreeCleanupCalculator` that step 3 runs. That calculator lands here, without the
   removal.
+  - As built: the calculator lives in `services/`, and `AgentWorktreeService.verdictOf` is the entry point step 3
+    reuses. A gone folder reads "would forget: its folder is gone", a failed `gh` call reads "kept: could not check
+    its PR", and the orchestrator's whole-profile list includes retired agents' worktrees.
 - Add `pullRequestForBranch` to the PR monitor's `GhCliApi` (`gh pr view <branch> --json state,headRefOid`, run in
   the worktree), and export it for the app.
 - Tell agents where worktrees go:
@@ -128,7 +133,8 @@
 - Add `remove_worktree(path)`. It lets an agent drop one of its own worktrees early and applies the same rule,
   except the "agent is live" check, because the caller is the agent itself.
 - Tests: every rule clause blocks removal on its own; a gone folder; a failed `gh` call keeps the worktree; a failed
-  removal keeps the row.
+  removal keeps the row. In the gone-folder case, a second missing worktree in the same repository that Sesori did not
+  make keeps its git registration.
 
 ### Complexity budget
 
