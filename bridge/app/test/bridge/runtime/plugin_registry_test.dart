@@ -60,7 +60,6 @@ void main() {
       "omp",
       "grok",
       "cursor",
-      "muse",
     ];
     late io.Directory home;
 
@@ -74,7 +73,8 @@ void main() {
     // Hermes joins only once a probe finds a release that supports them, and
     // then only while its profile has no MCP servers of its own; DeepSeek only
     // once a probe or its running adapter shows 0.3.0 or newer. Their
-    // descriptor tests cover both.
+    // descriptor tests cover both. Muse withholds Sesori's MCP server in the
+    // untrusted workspace it runs in, so it never carries them.
     test("excluding Hermes and DeepSeek before their versions are probed", () {
       expect(carrying(), unorderedEquals(carryingBeforeProbes));
     });

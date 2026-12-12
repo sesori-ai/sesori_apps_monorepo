@@ -80,6 +80,12 @@ class MusePlugin._({
   @override
   bool get authenticatesOnConnect => false;
 
+  /// Muse locks a session to the process that holds it: a second process's
+  /// `session/load` fails with -32021 "already in use" (1.4.28). The holding
+  /// process replays it.
+  @override
+  bool get replaysResidentHistoryOnLiveProcess => true;
+
   /// A login that expired after setup shows up here, on the live process.
   @override
   Future<PluginSession> createSession({

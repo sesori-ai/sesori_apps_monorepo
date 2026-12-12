@@ -84,9 +84,12 @@ final class const MusePluginDescriptor({
   @override
   bool get supportsPromptAttachments => true;
 
-  /// Muse 1.4.28 accepts MCP servers over `http`, the transport Sesori's tools use.
+  /// Muse 1.4.28 withholds every MCP server, the one Sesori passes over ACP
+  /// included, unless the workspace is trusted. Sesori never trusts it, since
+  /// that would also run a checkout's own hooks and `.mcp.json` servers
+  /// unsandboxed, so Muse sessions get no Sesori tools.
   @override
-  bool get injectsSesoriTools => true;
+  bool get injectsSesoriTools => false;
 
   @override
   List<PluginOption> get options => cliOptions;

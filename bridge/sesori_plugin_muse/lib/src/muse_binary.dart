@@ -39,6 +39,10 @@ abstract final class MuseBinary() {
     return AcpLaunchSpec(
       includeParentEnvironment: true,
       command: binary,
+      // Never `--trust-workspace`: it would let a checkout's own hooks and MCP
+      // servers (`.muse/hooks.json`, `.mcp.json`) run unsandboxed. Untrusted,
+      // Muse 1.4.28 also withholds the MCP server Sesori passes over ACP, so
+      // Muse sessions get no Sesori tools (`MusePluginDescriptor`).
       args: const ["acp"],
       cwd: cwd,
       environment: {...environment, acpEnvironmentKey: acpEnvironmentValue},

@@ -451,8 +451,9 @@ older than file uploads).
   loopback fake endpoint (see `docs/HARNESS_CAPABILITIES.md`, "Saved prompt
   files"). A real xAI model's handling and releases 1.0.5 to 1.0.29 are
   unverified, and the descriptor does not gate the capability by version.
-- Muse Code's image prompts are advertised in `initialize` but no image has
-  reached a real Muse model yet; the step 7 live run covers it.
+- Muse Code's image prompts reached a model in the step 7 live run on 1.4.28,
+  through a custom OpenAI-compatible endpoint. A Meta-served Muse model is
+  unverified.
 - Cursor path-only generated images are read locally inside its plugin and
   delivered as bounded attachments; the host path still never crosses the wire.
 - Older apps continue to request inline delivery by default, and newer apps

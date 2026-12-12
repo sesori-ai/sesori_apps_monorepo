@@ -13,11 +13,13 @@ void main() {
     late List<FakeAcpProcess> catalogFakes;
     late MusePlugin plugin;
     late Set<Map<String, dynamic>> handledFrames;
+    late List<List<String>> spawnedArgs;
 
     setUp(() {
       live = FakeAcpProcess();
       catalogFakes = [FakeAcpProcess(), FakeAcpProcess()];
       handledFrames = {};
+      spawnedArgs = [];
       var spawnCount = 0;
       plugin = MusePlugin(
         sesoriMcp: null,
@@ -25,6 +27,7 @@ void main() {
         launchDirectory: "/repo",
         environment: const {"HOME": "/home/user"},
         processFactory: (spec) async {
+          spawnedArgs.add(spec.args);
           final index = spawnCount++;
           return index == 0 ? live : catalogFakes[index - 1];
         },
@@ -78,7 +81,7 @@ void main() {
       });
     }
 
-    test("launches `muse acp` with the registry's experimental switch", () {
+    test("launches every `muse acp` process untrusted, with the registry's experimental switch", () async {
       expect(MusePluginIdentity.id, "muse");
       expect(MusePluginIdentity.displayName, "Muse Code");
       expect(plugin.id, MusePluginIdentity.id);
@@ -86,6 +89,37 @@ void main() {
       expect(plugin.launchSpec.args, ["acp"]);
       expect(plugin.launchSpec.cwd, "/repo");
       expect(plugin.launchSpec.environment, const {"HOME": "/home/user", "MUSE_EXPERIMENTAL_ACP": "on"});
+
+      final connecting = plugin.ensureConnected();
+      await answerInitialize(process: live);
+      expect(await connecting, isTrue);
+      final options = plugin.getSessionOptions(
+        projectId: "/repo",
+        discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
+      );
+      await completeLoggedInDiscovery(process: catalogFakes.first);
+      await options;
+
+      // A stored session the live process does not hold replays on its own process.
+      plugin.primeSessionDirectory(sessionId: "stored-session", directory: "/repo");
+      final replaying = plugin.getSessionMessages("stored-session");
+      final replay = catalogFakes[1];
+      await answerInitialize(process: replay);
+      final load = await waitForFrame(process: replay, method: "session/load");
+      replay.emit({"jsonrpc": "2.0", "id": load["id"], "result": <String, dynamic>{}});
+      expect(await replaying, isEmpty);
+
+      // `--trust-workspace` would run a checkout's hooks and `.mcp.json` servers
+      // unsandboxed, so the live, catalog-probe and replay processes all run untrusted.
+      expect(spawnedArgs, [
+        ["acp"],
+        ["acp"],
+        ["acp"],
+      ]);
+    });
+
+    test("replays a session's history on the process that holds it", () {
+      expect(plugin.replaysResidentHistoryOnLiveProcess, isTrue);
     });
 
     test("logged out: connects without authenticate, and discovery asks for a local `muse login`", () async {
