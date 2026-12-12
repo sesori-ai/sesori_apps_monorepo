@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_continuation_record.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/network_reachability_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_continuation_repository.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
@@ -19,6 +20,7 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
@@ -31,6 +33,7 @@ void main() {
   late SessionInterruptionRepository interruptions;
   late _Continuations continuations;
   late _Notices notices;
+  late FakeNetworkReachability network;
   late AgentWorkLoopService loop;
   late String profileId;
   late SesoriAgent sesori;
@@ -111,6 +114,7 @@ void main() {
     interruptions = SessionInterruptionRepository(dao: SessionInterruptionDao(database: db));
     continuations = _Continuations();
     notices = _Notices();
+    network = FakeNetworkReachability();
     final clock = Clock(() => now);
     loop = AgentWorkLoopService(
       profiles: profiles,
@@ -127,6 +131,7 @@ void main() {
         clock: clock,
       ),
       notices: notices,
+      network: NetworkReachabilityRepository(api: network),
       clock: clock,
     );
     profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake")).id;
@@ -330,6 +335,25 @@ void main() {
     expect(woken(), hasLength(4));
     expect(stalls(), hasLength(2));
   });
+
+  test(
+    "offline, wakes without progress raise no stall notice: the agent gets one more wake, then Sesori hears",
+    () async {
+      final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
+      await addWork(agent: seo);
+      network.online = false;
+
+      await passesFrom(0, to: 32);
+      expect(woken(), ["seo", "seo"]);
+      expect(stalls(), isEmpty);
+      expect(network.checks, 1, reason: "checked only once the wakes made no progress");
+
+      network.online = true;
+      await passesFrom(33, to: 60);
+      expect(woken(), ["seo", "seo", "seo"]);
+      expect(stalls(), hasLength(1));
+    },
+  );
 
   test("a wake that fails to send gives its turn back to the daily cap", () async {
     final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);

@@ -61,7 +61,7 @@ void main() {
     );
   });
 
-  test("says when a command timed out, was stopped, slept or could not start", () {
+  test("says when a command timed out, was stopped, slept, failed offline or could not start", () {
     expect(
       _formatter.format(
         result: const ScheduledCommandTimedOut(timeout: Duration(minutes: 10), stdout: _empty, stderr: _empty),
@@ -79,6 +79,12 @@ void main() {
         result: const ScheduledCommandInterruptedBySleep(stdout: _empty, stderr: _empty),
       ),
       startsWith("stopped because the computer slept while it ran\n\nstdout: empty"),
+    );
+    expect(
+      _formatter.format(
+        result: const ScheduledCommandOffline(stdout: _empty, stderr: _empty),
+      ),
+      startsWith("failed while the computer was offline\n\nstdout: empty"),
     );
     expect(
       _formatter.format(result: const ScheduledCommandCouldNotStart(error: "no such directory")),

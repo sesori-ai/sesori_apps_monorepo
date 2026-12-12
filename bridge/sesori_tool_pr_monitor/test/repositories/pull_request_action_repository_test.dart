@@ -9,6 +9,7 @@ import "package:sesori_tool_pr_monitor/src/repositories/pull_request_action_repo
 import "package:test/test.dart";
 
 import "../support/fake_command_executor.dart";
+import "../support/fake_network_reachability.dart";
 import "../support/pull_request_builders.dart";
 
 void main() {
@@ -17,7 +18,9 @@ void main() {
 
   setUp(() {
     executor = FakeCommandExecutor();
-    actions = PullRequestActionRepository(api: GhCliApi(commandExecutor: executor));
+    actions = PullRequestActionRepository(
+      api: GhCliApi(commandExecutor: executor, network: FakeNetworkReachability()),
+    );
   });
 
   void enqueuePullRequest({required String state, required bool merged, required String headSha}) =>

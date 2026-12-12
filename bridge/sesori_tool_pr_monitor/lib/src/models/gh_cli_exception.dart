@@ -50,6 +50,13 @@ final class const GhCliCommandFailedException({
   String get message => "GitHub CLI (gh) failed: $detail";
 }
 
+/// `gh` failed or timed out while this computer was offline, so the failure
+/// says nothing about GitHub.
+final class const GhCliOfflineException({required final GhCliException failure}) extends GhCliException {
+  @override
+  String get message => "This computer is offline, so GitHub CLI (gh) cannot reach GitHub (${failure.message})";
+}
+
 /// GitHub answered with a GraphQL `errors` array. It is retryable even when
 /// part of the data came back, because rate limits and transient service
 /// failures arrive this way.

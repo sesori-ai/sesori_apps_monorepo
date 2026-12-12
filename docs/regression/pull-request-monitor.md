@@ -74,7 +74,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   not found or not visible to the account. Any other poll failure (network, GitHub 5xx, rate limit, timeout, `gh` signed
   out or missing) keeps the watch and its schedule: after 10 failed polls in a row (about 10 minutes) each watcher gets
   one "GitHub can't be reached; still watching" notice with the last error's first line, and no other during that
-  streak. The first successful poll ends the streak, and the next report covers what changed meanwhile. The streak lives
+  streak. A poll that fails while the computer is offline (a DNS lookup made only after the failure finds no network)
+  neither counts nor sends that notice; polling goes on each minute, and the log notes the offline spell once. The
+  first successful poll ends the streak, and the next report covers what changed meanwhile. The streak lives
   in memory, so a restart starts it again. The log records a streak's first error, its notice and its end, not every
   failed poll. A closed PR's report is its last, and its record is deleted. A merged PR's stored status turns `merged`
   with its time at the poll that sees the merge, even while its report still waits for the agent's turn; a restart in
@@ -341,8 +343,8 @@ stand. Use only scratch repositories and fixture text.
   while a report waits, soon after a report, for a ready PR without auto-merge, or with reminders off.
 - An open watch outlives its archived or deleted session or its retired agent, or a merged PR stays Merges automatically
   while its report waits.
-- A network outage or other passing poll failure ends a watch, the outage notice repeats within one streak, or the
-  log gains a line for every failed poll.
+- A network outage or other passing poll failure ends a watch, the outage notice repeats within one streak, polls
+  that fail while the computer is offline send it, or the log gains a line for every failed poll.
 - A GitHub token or the Sesori MCP token reaches logs or argv.
 - The PRs tab shows another profile's PRs or a 1.x session's, shows before the profile has any, or vanishes while
   selected; a PR is listed twice for one owner.

@@ -16,13 +16,17 @@ import "package:sesori_bridge/src/repositories/scheduled_command_repository.dart
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:test/test.dart";
 
+import "../helpers/fake_network_reachability.dart";
+
 void main() {
   late Directory root;
   late Directory project;
   late ScheduledCommandRepository commands;
   late PromptUploadRepository outputs;
+  late FakeNetworkReachability network;
 
   setUp(() {
+    network = FakeNetworkReachability();
     root = Directory.systemTemp.createTempSync("scheduled_command_test_");
     addTearDown(() => root.deleteSync(recursive: true));
     project = Directory(p.join(root.path, "project"))..createSync();
@@ -35,6 +39,7 @@ void main() {
         environment: const {"SHELL": "/bin/sh"},
       ),
       files: const FilesystemApi(),
+      network: network,
     );
     outputs = PromptUploadRepository(filesystemApi: const FilesystemApi(), uploadsRoot: p.join(root.path, "output"));
   });
@@ -99,6 +104,23 @@ void main() {
     );
   });
 
+  test("a command that fails while the computer is offline reads as offline, not failed", () async {
+    network.online = false;
+
+    final result = await run(command: "echo fetching; exit 6");
+
+    expect(result, isA<ScheduledCommandOffline>().having((offline) => offline.stdout.text, "stdout", "fetching\n"));
+    expect(network.checks, 1);
+  });
+
+  test("a command that fails online stays a failure, and one that works asks nothing", () async {
+    expect(await run(command: "exit 0"), isA<ScheduledCommandExited>());
+    expect(network.checks, 0, reason: "a command that works costs no lookup");
+
+    expect(await run(command: "exit 6"), isA<ScheduledCommandExited>().having((exited) => exited.exitCode, "code", 6));
+    expect(network.checks, 1);
+  });
+
   test("a command the computer slept through is killed as interrupted by sleep, not failed", () async {
     var checks = 0;
     // Each reading is a minute after the last, as after a sleep.
@@ -111,6 +133,7 @@ void main() {
         environment: const {"SHELL": "/bin/sh"},
       ),
       files: const FilesystemApi(),
+      network: network,
     );
 
     final result = await sleepy
@@ -142,6 +165,7 @@ void main() {
         environment: const {"SHELL": "/bin/sh"},
       ),
       files: const FilesystemApi(),
+      network: network,
     );
 
     final result = await sleepy

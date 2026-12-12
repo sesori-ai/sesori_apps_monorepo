@@ -76,6 +76,7 @@ import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fake_command_executor.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
+import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
@@ -2157,7 +2158,10 @@ class _NoLinkedWork() implements PullRequestLinkedWorkRepository {
 
 /// The PR monitor as the Orchestrator builds it, over a gh that is never run.
 PullRequestMonitorToolGroup _pullRequestMonitorGroup({required SesoriToolHost host}) {
-  final api = GhCliApi(commandExecutor: FakeCommandExecutor(results: {}));
+  final api = GhCliApi(
+    commandExecutor: FakeCommandExecutor(results: {}),
+    network: FakeNetworkReachability(),
+  );
   const activity = PullRequestActivityCalculator();
   const readiness = PullRequestReadinessCalculator(activity: activity);
   final actions = PullRequestActionRepository(api: api);

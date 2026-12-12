@@ -4,6 +4,7 @@ import "dart:convert";
 import "dart:io" show FileSystemException, ProcessException, RandomAccessFile;
 
 import "package:path/path.dart" as p;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show NetworkReachabilityApi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../api/filesystem_api.dart";
@@ -12,8 +13,13 @@ import "models/scheduled_command_result.dart";
 
 /// Runs the shell commands wake-ups and tasks carry, writing each run's
 /// output as `stdout.txt` and `stderr.txt`, which only the user can open, in
-/// the folder it is given.
-class ScheduledCommandRepository({required final ShellCommandApi _shell, required final FilesystemApi _files}) {
+/// the folder it is given. A run that fails while the computer is offline
+/// reads as [ScheduledCommandOffline].
+class ScheduledCommandRepository({
+  required final ShellCommandApi _shell,
+  required final FilesystemApi _files,
+  required final NetworkReachabilityApi _network,
+}) {
   /// How long the streams may stay open after the shell ended or was killed:
   /// a process it started in the background can hold them.
   static const Duration _drainGrace = Duration(seconds: 5);
@@ -49,6 +55,12 @@ class ScheduledCommandRepository({required final ShellCommandApi _shell, require
       run.output.stdout.finish(grace: _drainGrace),
       run.output.stderr.finish(grace: _drainGrace),
     ).wait;
+    final failed = switch (run.ending) {
+      ShellCommandExited(exitCode: 0) || ShellCommandStopped() || ShellCommandInterruptedBySleep() => false,
+      ShellCommandExited() || ShellCommandTimedOut() => true,
+    };
+    // Asked only after a failure, so a command that works costs no lookup.
+    if (failed && !await _network.isOnline()) return ScheduledCommandOffline(stdout: stdout, stderr: stderr);
     return switch (run.ending) {
       ShellCommandExited(:final exitCode) => ScheduledCommandExited(exitCode: exitCode, stdout: stdout, stderr: stderr),
       ShellCommandTimedOut() => ScheduledCommandTimedOut(timeout: timeout, stdout: stdout, stderr: stderr),

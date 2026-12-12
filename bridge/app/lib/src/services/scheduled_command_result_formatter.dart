@@ -31,6 +31,11 @@ class const ScheduledCommandResultFormatter() {
         _stream(name: "stdout", output: stdout),
         _stream(name: "stderr", output: stderr),
       ].join("\n\n"),
+      ScheduledCommandOffline(:final stdout, :final stderr) => [
+        "failed while the computer was offline",
+        _stream(name: "stdout", output: stdout),
+        _stream(name: "stderr", output: stderr),
+      ].join("\n\n"),
       ScheduledCommandCouldNotStart(:final error) => "could not start: $error",
     };
   }

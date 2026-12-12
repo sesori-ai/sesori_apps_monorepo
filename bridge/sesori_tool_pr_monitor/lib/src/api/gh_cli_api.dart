@@ -1,7 +1,8 @@
 import "dart:async";
 import "dart:io" show ProcessException;
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandExecutor, CommandResult;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show CommandExecutor, CommandResult, NetworkReachabilityApi;
 import "package:sesori_shared/sesori_shared.dart" show asStringKeyedMap, jsonDecodeMap;
 
 import "../models/gh_cli_exception.dart";
@@ -15,7 +16,7 @@ import "models/gh_rest_pull_request_dto.dart";
 ///
 /// Each method is one `gh` call with a [commandTimeout]. Failures throw a
 /// [GhCliException]; following pagination is the caller's job.
-class GhCliApi({required final CommandExecutor _commandExecutor}) {
+class GhCliApi({required final CommandExecutor _commandExecutor, required final NetworkReachabilityApi _network}) {
   static const Duration commandTimeout = Duration(seconds: 60);
 
   // gh documents exit code 4 as "authentication required".
@@ -358,11 +359,21 @@ class GhCliApi({required final CommandExecutor _commandExecutor}) {
     } on ProcessException catch (error) {
       throw GhCliUnavailableException(innerError: error);
     } on TimeoutException catch (error) {
-      throw GhCliTimedOutException(timeout: commandTimeout, innerError: error);
+      throw await _offlineOr(
+        failure: GhCliTimedOutException(timeout: commandTimeout, innerError: error),
+      );
     }
     if (result.exitCode == 0) return result.stdout;
-    throw _failure(result: result);
+    throw switch (_failure(result: result)) {
+      final GhCliCommandFailedException failure => await _offlineOr(failure: failure),
+      final failure => failure,
+    };
   }
+
+  /// [failure], or [GhCliOfflineException] when this computer is offline.
+  /// Asked only after a failure, so a working call costs no lookup.
+  Future<GhCliException> _offlineOr({required GhCliException failure}) async =>
+      await _network.isOnline() ? failure : GhCliOfflineException(failure: failure);
 
   GhCliException _failure({required CommandResult result}) {
     final stderr = result.stderr.trim();

@@ -379,6 +379,21 @@ class DutyService({
     );
   }
 
+  /// Makes the script duties [dutyIds] due now, so the next pass runs their
+  /// scripts, as after runs that failed offline. Skips a duty deleted, turned
+  /// off or given a schedule meanwhile.
+  Future<void> makeScriptsDue({required Set<String> dutyIds}) {
+    return _duties.transaction(
+      action: () async {
+        for (final dutyId in dutyIds) {
+          final duty = await _duties.get(dutyId: dutyId);
+          if (duty == null || !duty.enabled || duty.cadence is! DutyCadenceScript) continue;
+          await _duties.advance(dutyId: dutyId, nextDueAt: _now());
+        }
+      },
+    );
+  }
+
   /// Fires the script duty [dutyId] because its script printed [output]:
   /// adds [output], in a section stamped with the time, to the item the duty
   /// added to its owner's list when that is not completed yet, otherwise

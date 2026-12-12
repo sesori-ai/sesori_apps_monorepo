@@ -406,6 +406,29 @@ void main() {
     expect(h.service.statusOf(sessionId: "s1").watches.single.consecutiveFailures, 30);
   });
 
+  test("polls that fail offline count no failure and tell nobody; reports resume once back online", () async {
+    await h.watch(sessionId: "s1");
+    h.snapshots.enqueue(
+      const GhCliOfflineException(
+        failure: GhCliCommandFailedException(
+          exitCode: 1,
+          httpStatus: null,
+          detail: "error connecting to api.github.com",
+        ),
+      ),
+    );
+    for (var poll = 0; poll < 30; poll++) {
+      await h.poll();
+    }
+    expect(h.host.sent, isEmpty);
+    expect(h.service.statusOf(sessionId: "s1").watches.single.consecutiveFailures, 0);
+
+    h.snapshots.enqueue(_withComment);
+    await h.poll();
+    await h.poll(after: const Duration(minutes: 2));
+    expect(h.host.sent.single.guidance, contains("1 new relevant since last flush"));
+  });
+
   test("after an outage reports resume with what changed meanwhile, and a new streak tells again", () async {
     await h.watch(sessionId: "s1");
     h.snapshots.enqueue(const GhCliTimedOutException(timeout: Duration(seconds: 60), innerError: "timeout"));

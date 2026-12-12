@@ -21,6 +21,7 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/network_reachability_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -45,6 +46,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 
+import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/scripted_session_notices.dart";
@@ -79,6 +81,7 @@ void main() {
   late SesoriAgent orchestrator;
   late SesoriAgent seo;
   late FakeAutoApproval autoApproval;
+  late FakeNetworkReachability network;
 
   String stateDirectoryOf({required String profileId, required String dutyId}) =>
       p.join(root.path, "state", profileId, dutyId);
@@ -94,6 +97,7 @@ void main() {
         commands: commands,
         notices: notices,
         autoApproval: autoApproval,
+        network: NetworkReachabilityRepository(api: network),
       );
 
   Future<SesoriDuty> createScript({required String script, required int everyMinutes}) => dutyService.createDuty(
@@ -126,6 +130,7 @@ void main() {
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
     autoApproval = FakeAutoApproval()..yoloSessionIds.addAll(["orchestrator-a", "seo"]);
+    network = FakeNetworkReachability();
     workList = WorkListService(
       agents: agents,
       work: work,
@@ -511,6 +516,51 @@ void main() {
     expect(notices.sent, hasLength(1), reason: "the third real failure");
   });
 
+  test("a regular run that works while the check still read offline uses up the retry", () async {
+    network.online = false;
+    await createScript(script: "./watch", everyMinutes: 60);
+    scripts.results.addAll([
+      const ScheduledCommandOffline(stdout: _empty, stderr: _empty),
+      _exited(exitCode: 0, stdout: "", stderr: ""),
+    ]);
+    await runDueAt(at: now);
+    // The check says offline, but the network is back by the time it runs.
+    await runDueAt(at: now.add(const Duration(hours: 1)));
+    expect(scripts.runs, hasLength(2));
+
+    network.online = true;
+    await runDueAt(at: now.add(const Duration(minutes: 1)));
+    expect(scripts.runs, hasLength(2), reason: "the run that worked was the retry");
+  });
+
+  test("a run that failed offline is no failure and runs again once, as soon as the computer is back online", () async {
+    network.online = false;
+    await createScript(script: "./watch", everyMinutes: 60);
+    const offline = ScheduledCommandOffline(stdout: _empty, stderr: _empty);
+    scripts.results.addAll([offline, offline, offline]);
+    await runDueAt(at: now);
+    // Two more hourly runs fail offline: the duty waits for one rerun only.
+    for (var hour = 1; hour <= 2; hour++) {
+      await runDueAt(at: now.add(const Duration(hours: 1)));
+    }
+    expect(scripts.runs, hasLength(3));
+    expect(notices.sent, isEmpty, reason: "offline runs are no failures");
+
+    await runDueAt(at: now.add(const Duration(minutes: 1)));
+    expect(scripts.runs, hasLength(3), reason: "still offline, so nothing runs before its time");
+
+    network.online = true;
+    scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+    final checks = network.checks;
+    await runDueAt(at: now.add(const Duration(minutes: 1)));
+    expect(scripts.runs, hasLength(4), reason: "runs once, a minute after its last run, not an hour");
+    expect(network.checks, checks + 1);
+
+    await runDueAt(at: now.add(const Duration(minutes: 1)));
+    expect(scripts.runs, hasLength(4), reason: "the missed runs do not stack");
+    expect(network.checks, checks + 1, reason: "no run waits for the network, so nothing is checked");
+  });
+
   test("a running script holds up neither the pass nor scheduled duties, and skips its own next run", () async {
     await createScript(script: "./slow", everyMinutes: 1);
     await duties.create(
@@ -567,7 +617,7 @@ void main() {
         environment: const {"SHELL": "/bin/sh"},
       );
       final commands = ScheduledCommandService(
-        commands: ScheduledCommandRepository(shell: shell, files: const FilesystemApi()),
+        commands: ScheduledCommandRepository(shell: shell, files: const FilesystemApi(), network: network),
         outputs: PromptUploadRepository(filesystemApi: const FilesystemApi(), uploadsRoot: p.join(root.path, "output")),
         formatter: const ScheduledCommandResultFormatter(),
         clock: const Clock(),

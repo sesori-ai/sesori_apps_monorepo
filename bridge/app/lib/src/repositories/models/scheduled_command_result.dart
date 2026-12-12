@@ -27,6 +27,13 @@ final class const ScheduledCommandInterruptedBySleep({
   required final CommandStreamOutput stderr,
 }) extends ScheduledCommandResult;
 
+/// Exited with an error or timed out while the computer was offline; it says
+/// nothing sure about the command, so it is no failure.
+final class const ScheduledCommandOffline({
+  required final CommandStreamOutput stdout,
+  required final CommandStreamOutput stderr,
+}) extends ScheduledCommandResult;
+
 /// The command did not start, for example because its folder is gone.
 final class const ScheduledCommandCouldNotStart({required final String error}) extends ScheduledCommandResult;
 
