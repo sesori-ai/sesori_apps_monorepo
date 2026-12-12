@@ -1833,7 +1833,7 @@ void main() {
       final added = await work.addItem(
         caller: _orchestrator,
         agentId: seo.id,
-        draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+        draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
       );
       await work.blockItem(
         caller: _orchestrator,
@@ -2105,7 +2105,7 @@ void main() {
       final added = await work.addItem(
         caller: const SesoriToolCaller(sessionId: "seo"),
         agentId: null,
-        draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: []),
+        draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: [], dutyId: null),
       );
 
       Future<void> refusedWith({required String pageId, required WorkListRefusal reason}) => expectLater(
@@ -2125,7 +2125,7 @@ void main() {
       final own = await work.addItem(
         caller: _orchestrator,
         agentId: null,
-        draft: const WorkItemDraft(name: "Plan the launch", summary: null, details: null, subtasks: []),
+        draft: const WorkItemDraft(name: "Plan the launch", summary: null, details: null, subtasks: [], dutyId: null),
       );
       await work.blockItem(
         caller: _orchestrator,

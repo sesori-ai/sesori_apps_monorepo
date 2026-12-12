@@ -1408,6 +1408,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriNoticeDutyOutputAddedBody(String itemName) {
+    return 'Added new output to “$itemName”.';
+  }
+
+  @override
   String sesoriNoticeReassignDuties(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

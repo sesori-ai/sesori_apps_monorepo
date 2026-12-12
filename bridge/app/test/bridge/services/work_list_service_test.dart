@@ -90,7 +90,7 @@ void main() {
     final added = await service.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
-      draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+      draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
     );
     await pumpEventQueue();
     return added.item.id;
@@ -491,14 +491,14 @@ void main() {
       final added = await service.addItem(
         caller: caller,
         agentId: null,
-        draft: WorkItemDraft(name: "Done $index", summary: null, details: null, subtasks: const []),
+        draft: WorkItemDraft(name: "Done $index", summary: null, details: null, subtasks: const [], dutyId: null),
       );
       await service.completeItem(caller: caller, agentId: null, itemId: added.item.id, note: null);
     }
     await service.addItem(
       caller: caller,
       agentId: null,
-      draft: const WorkItemDraft(name: "Open", summary: null, details: null, subtasks: []),
+      draft: const WorkItemDraft(name: "Open", summary: null, details: null, subtasks: [], dutyId: null),
     );
 
     final items = await workOf(agentId: seo.id);
@@ -553,7 +553,7 @@ void main() {
       final added = await service.addItem(
         caller: SesoriToolCaller(sessionId: sessionId),
         agentId: null,
-        draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+        draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
       );
       return added.item.id;
     }

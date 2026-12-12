@@ -34,7 +34,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
   @override
   String get instructions =>
       "A duty is recurring work: each time it is due, it adds one item to its owner's work list and the owner is "
-      "told after its turn. Sesori creates and assigns duties; an agent can adjust the ones it owns.";
+      "told after its turn. While a script duty's item is not completed, its new output is added to that item "
+      "instead. Sesori creates and assigns duties; an agent can adjust the ones it owns.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in DutyTool.values) tool.definition];

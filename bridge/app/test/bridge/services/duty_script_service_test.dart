@@ -20,6 +20,7 @@ import "package:sesori_bridge/src/repositories/models/scheduled_command_result.d
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
+import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -72,6 +73,7 @@ void main() {
   late DutyRepository duties;
   late ScriptedSessionNotices notices;
   late DutyService dutyService;
+  late WorkListService workList;
   late _ScriptCommands scripts;
   late DutyScriptService service;
   late SesoriAgent orchestrator;
@@ -124,6 +126,21 @@ void main() {
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
     autoApproval = FakeAutoApproval()..yoloSessionIds.addAll(["orchestrator-a", "seo"]);
+    workList = WorkListService(
+      agents: agents,
+      work: work,
+      pages: QuestionPageRepository(
+        dao: SesoriQuestionPageDao(database: db),
+        clock: testClock,
+      ),
+      todos: TodoRepository(
+        dao: SesoriTodoDao(database: db),
+        clock: testClock,
+      ),
+      pullRequests: FakePullRequestWatchService(),
+      notices: notices,
+      clock: testClock,
+    );
     dutyService = DutyService(
       agents: agents,
       sessions: _Sessions(directoryOf: (sessionId) => p.join(root.path, "work", sessionId)),
@@ -133,21 +150,7 @@ void main() {
         pathContext: p.context,
       ),
       duties: duties,
-      workList: WorkListService(
-        agents: agents,
-        work: work,
-        pages: QuestionPageRepository(
-          dao: SesoriQuestionPageDao(database: db),
-          clock: testClock,
-        ),
-        todos: TodoRepository(
-          dao: SesoriTodoDao(database: db),
-          clock: testClock,
-        ),
-        pullRequests: FakePullRequestWatchService(),
-        notices: notices,
-        clock: testClock,
-      ),
+      workList: workList,
       notices: notices,
       learning: LearningService(
         agents: agents,
@@ -216,7 +219,7 @@ void main() {
     });
     final item = (await work.itemsOf(sessionId: "seo")).single;
     expect(item.name, "Check the new prices");
-    expect(item.details, "Update the pricing page.\n\nIts script printed:\nPro plan: 12 → 15");
+    expect(item.details, "Update the pricing page.\n\nIts script printed (2026-12-08 06:00 UTC):\nPro plan: 12 → 15");
     expect(notices.sent.single.sessionId, "seo");
     expect(notices.sent.single.timing, SessionNoticeTiming.afterTurn);
     expect(
@@ -242,7 +245,7 @@ void main() {
     await runDueAt(at: now);
 
     final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
-    expect(details, endsWith("Its script printed:\n${"a" * DutyScriptService.maxOutputBytes}…"));
+    expect(details, endsWith("Its script printed (2026-12-08 06:00 UTC):\n${"a" * DutyScriptService.maxOutputBytes}…"));
   });
 
   test("output too large to keep, ending in blank lines, still fires", () async {
@@ -253,7 +256,155 @@ void main() {
     await runDueAt(at: now);
 
     final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
-    expect(details, endsWith("Its script printed:\n(It printed more than 16 KB.)"));
+    expect(details, endsWith("Its script printed (2026-12-08 06:00 UTC):\n(It printed more than 16 KB.)"));
+  });
+
+  test("a fire adds its output to the duty's item until that is completed, blocked or not", () async {
+    // An item added by hand, as items a duty added before they kept their
+    // duty, is never taken for the duty's.
+    final byHand = await work.add(
+      sessionId: "seo",
+      draft: const WorkItemDraft(
+        name: "Check the new prices",
+        summary: null,
+        details: null,
+        subtasks: [],
+        dutyId: null,
+      ),
+      now: now,
+    );
+    final duty = await createScript(script: "./check-prices", everyMinutes: 1);
+    Future<void> fireAt({required DateTime at, required String output}) async {
+      now = at;
+      await dutyService.fire(dutyId: duty.id, output: output);
+      await pumpEventQueue();
+    }
+
+    Future<WorkItem> dutyItem() async =>
+        (await work.itemsOf(sessionId: "seo")).lastWhere((item) => item.id != byHand.id);
+
+    await fireAt(at: now, output: "Pro: 15");
+    final first = await dutyItem();
+    expect(first.dutyId, duty.id);
+    await fireAt(at: now.add(const Duration(minutes: 1)), output: "Team: 40");
+
+    expect(await work.itemsOf(sessionId: "seo"), hasLength(2), reason: "the hand-added item and the duty's");
+    var item = await dutyItem();
+    expect(item.id, first.id);
+    expect(
+      item.details,
+      "Update the pricing page.\n\n"
+      "Its script printed (2026-12-08 06:00 UTC):\nPro: 15\n\n"
+      "Its script printed (2026-12-08 06:01 UTC):\nTeam: 40",
+    );
+    expect(notices.sent, hasLength(2), reason: "the owner is told of every fire");
+    expect(notices.sent.last.sessionId, "seo");
+    expect(notices.sent.last.timing, SessionNoticeTiming.afterTurn);
+    expect(notices.sent.last.notice.summary, "Duty “Price watch” added new output to “Check the new prices”.");
+    expect(notices.sent.last.notice.guidance, contains("(id: ${first.id})"));
+    expect(
+      notices.sent.last.notice.detail,
+      const SesoriNotice.dutyOutputAdded(dutyName: "Price watch", itemName: "Check the new prices"),
+    );
+
+    await work.put(
+      sessionId: "seo",
+      item: item.copyWith(
+        state: WorkItemState.blocked(
+          block: WorkBlock(reason: "Waits on review", blockedAt: now, until: const WorkUnblock.sesoriDecides()),
+        ),
+      ),
+    );
+    await fireAt(at: now.add(const Duration(minutes: 1)), output: "Free: 0");
+    item = await dutyItem();
+    expect(item.id, first.id, reason: "a blocked item is still open");
+    expect(item.state, isA<WorkItemBlocked>());
+    expect(item.details, endsWith("Its script printed (2026-12-08 06:02 UTC):\nFree: 0"));
+
+    await work.put(
+      sessionId: "seo",
+      item: item.copyWith(
+        state: WorkItemState.completed(completion: WorkCompletion(completedAt: now, note: null)),
+      ),
+    );
+    await fireAt(at: now.add(const Duration(minutes: 1)), output: "Pro: 16");
+    final next = await dutyItem();
+    expect(next.id, isNot(first.id), reason: "a completed item takes no more output");
+    expect(next.details, "Update the pricing page.\n\nIts script printed (2026-12-08 06:03 UTC):\nPro: 16");
+    expect(notices.sent.last.notice.summary, "Duty “Price watch” added “Check the new prices” to the work list.");
+  });
+
+  test("an item with output added since it was last read cannot complete until it is read again", () async {
+    const owner = SesoriToolCaller(sessionId: "seo");
+    final duty = await createScript(script: "./check-prices", everyMinutes: 1);
+    Future<void> fire({required String output}) async {
+      now = now.add(const Duration(minutes: 1));
+      await dutyService.fire(dutyId: duty.id, output: output);
+      await pumpEventQueue();
+    }
+
+    Future<WorkItem> complete({required String itemId}) async =>
+        (await workList.completeItem(caller: owner, agentId: null, itemId: itemId, note: null)).item;
+
+    await fire(output: "Pro: 15");
+    final itemId = (await work.itemsOf(sessionId: "seo")).single.id;
+    await workList.getItem(caller: owner, agentId: null, itemId: itemId);
+    await fire(output: "Team: 40");
+    // Sesori checking on the item shows the owner nothing.
+    await workList.getItem(caller: _sesori, agentId: seo.id, itemId: itemId);
+
+    await expectLater(
+      complete(itemId: itemId),
+      throwsA(
+        isA<WorkListRefusedException>().having((error) => error.reason, "reason", WorkListRefusal.unreadOutput),
+      ),
+    );
+    final read = await workList.getItem(caller: owner, agentId: null, itemId: itemId);
+    expect(read.item.details, endsWith("Team: 40"));
+    expect((await complete(itemId: itemId)).isCompleted, isTrue);
+
+    final byHand = await workList.addItem(
+      caller: owner,
+      agentId: null,
+      draft: const WorkItemDraft(name: "Hand-made", summary: null, details: "Notes", subtasks: [], dutyId: null),
+    );
+    expect((await complete(itemId: byHand.item.id)).isCompleted, isTrue, reason: "no duty output to read");
+  });
+
+  test("output past the details limit drops the oldest whole sections and keeps the item's own text", () async {
+    final duty = await createScript(script: "./long", everyMinutes: 1);
+    for (var run = 0; run < 7; run++) {
+      now = now.add(const Duration(minutes: 1));
+      await dutyService.fire(dutyId: duty.id, output: String.fromCharCode(0x61 + run) * 3000);
+      await pumpEventQueue();
+      if (run == 0) {
+        // The owner edits the item's own text, which trimming keeps.
+        final item = (await work.itemsOf(sessionId: "seo")).single;
+        final details = item.details ?? fail("no details");
+        await work.put(
+          sessionId: "seo",
+          item: item.copyWith(
+            details: details.replaceFirst(
+              "Update the pricing page.",
+              // Quoting the header's words is not output.
+              "Update the pricing page and FAQ.\nIts script printed lines are prices.",
+            ),
+          ),
+        );
+      }
+    }
+
+    final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
+    expect(details.length, lessThanOrEqualTo(WorkListService.maxDetailsLength));
+    expect(
+      details,
+      startsWith(
+        "Update the pricing page and FAQ.\nIts script printed lines are prices.\n\n(Older output was trimmed.)\n\nIts script printed (",
+      ),
+    );
+    expect(details, isNot(contains("a" * 3000)), reason: "the oldest output went");
+    expect(details, endsWith("Its script printed (2026-12-08 06:07 UTC):\n${"g" * 3000}"));
+    expect("Its script printed (".allMatches(details), hasLength(5), reason: "the five newest whole sections fit");
   });
 
   test("only sessions that approve everything write a script, and its owner's runs it", () async {
@@ -425,7 +576,7 @@ void main() {
       await runAndWait(at: now.add(const Duration(minutes: 1)));
 
       final item = (await work.itemsOf(sessionId: "seo")).single;
-      expect(item.details, endsWith("Its script printed:\nsecond run of ${duty.id} in seo"));
+      expect(item.details, endsWith("Its script printed (2026-12-08 06:01 UTC):\nsecond run of ${duty.id} in seo"));
       final state = File(p.join(root.path, "state", orchestrator.profileId, duty.id, "runs"));
       expect(state.readAsStringSync(), "2\n");
       expect(Directory(p.join(root.path, "output", "duty-script-${duty.id}")).existsSync(), isFalse);

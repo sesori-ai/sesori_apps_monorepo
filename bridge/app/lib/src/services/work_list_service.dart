@@ -56,6 +56,10 @@ enum WorkListRefusal() {
   /// Only a blocked item can be unblocked.
   notBlocked,
 
+  /// A duty added output to the item since it was last read in full, so it
+  /// cannot be completed before that is read.
+  unreadOutput,
+
   /// A link names a work item the profile does not have.
   unknownLinkedItem,
 
@@ -184,7 +188,19 @@ class WorkListService({
     required String itemId,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    return (owner: target.owner, item: await _item(owner: target.owner, itemId: itemId));
+    final item = await _work.transaction(
+      action: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        // Only the owner's own read counts: Sesori looking at an agent's item
+        // does not show the agent the output.
+        if (target.owner.id != target.editor.id || !current.hasUnreadOutput) return current;
+        // A read, not an edit: the item keeps its updatedAt.
+        final read = current.copyWith(lastReadAt: _now());
+        await _work.put(sessionId: target.owner.sessionId, item: read);
+        return read;
+      },
+    );
+    return (owner: target.owner, item: item);
   }
 
   Future<({SesoriAgent owner, WorkItem item})> addItem({
@@ -226,6 +242,7 @@ class WorkListService({
                 for (final subtask in item.subtasks)
                   if (subtask.completedAt == null) subtask.text,
               ],
+              dutyId: item.dutyId,
             );
             copies[item.id] = await add(owner: into, draft: draft);
           } on WorkListRefusedException catch (error) {
@@ -302,20 +319,39 @@ class WorkListService({
         summary: _optional(text: draft.summary, max: maxSummaryLength, refusal: WorkListRefusal.summaryTooLong),
         details: _optional(text: draft.details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong),
         subtasks: [for (final text in draft.subtasks) _subtaskText(text: text)],
+        dutyId: draft.dutyId,
       ),
       now: _now(),
     );
   }
 
-  /// Stores that the duty [dutyName] added [item] to the list of [agent],
-  /// which is paused and so was not told; the notice that follows its resume
-  /// says so with Sesori's changes.
-  Future<void> holdDutyAddition({required SesoriAgent agent, required WorkItem item, required String dutyName}) {
+  /// The item the duty [dutyId] added to [owner]'s list that is not
+  /// completed yet, blocked or not; null when there is none.
+  Future<WorkItem?> openDutyItem({required SesoriAgent owner, required String dutyId}) async => [
+    for (final item in await _work.itemsOf(sessionId: owner.sessionId))
+      if (item.dutyId == dutyId && !item.isCompleted) item,
+  ].lastOrNull;
+
+  /// Gives [item] of [owner]'s list [details] without telling anyone, as a
+  /// duty that tells its owner itself does.
+  Future<WorkItem> replaceDutyDetails({required SesoriAgent owner, required WorkItem item, required String details}) =>
+      _save(
+        owner: owner,
+        item: item.copyWith(
+          details: _optional(text: details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong),
+          outputAddedAt: _now(),
+        ),
+      );
+
+  /// Stores [text], what a duty did to [item] on the list of [agent], which
+  /// is paused and so was not told; the notice that follows its resume says
+  /// so with Sesori's changes.
+  Future<void> holdDutyChange({required SesoriAgent agent, required WorkItem item, required String text}) {
     return _work.addChange(
       sessionId: agent.sessionId,
       itemId: item.id,
       itemName: item.name,
-      text: "duty “$dutyName” added “${item.name}”",
+      text: text,
       waitEnded: false,
       now: _now(),
     );
@@ -368,6 +404,10 @@ class WorkListService({
       edit: () async {
         final current = await _item(owner: target.owner, itemId: itemId);
         if (current.isCompleted) return (item: current, change: null);
+        // Sesori completing an agent's item decides for it, read or not.
+        if (current.hasUnreadOutput && target.owner.id == target.editor.id) {
+          throw const WorkListRefusedException(reason: WorkListRefusal.unreadOutput);
+        }
         final item = await _save(
           owner: target.owner,
           item: current.copyWith(

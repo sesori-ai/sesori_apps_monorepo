@@ -47,6 +47,10 @@ sealed class SesoriNotice with _$SesoriNotice {
   const factory dutyFired({required String dutyName, required String itemName, required int subtaskCount}) =
       SesoriNoticeDutyFired;
 
+  /// The script duty [dutyName] fired and added its new output to the work
+  /// item [itemName] it added before, which is not completed yet.
+  const factory dutyOutputAdded({required String dutyName, required String itemName}) = SesoriNoticeDutyOutputAdded;
+
   /// The agent [agentName] ([agentId]) learned the new skill [name]
   /// ([skillId]), which only it loads. Sent to the profile's orchestrator.
   const factory skillLearned({

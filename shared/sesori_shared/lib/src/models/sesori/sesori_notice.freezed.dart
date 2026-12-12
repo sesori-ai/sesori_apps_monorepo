@@ -32,6 +32,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeDutyFired.fromJson(
             json
           );
+                case 'dutyOutputAdded':
+          return SesoriNoticeDutyOutputAdded.fromJson(
+            json
+          );
                 case 'skillLearned':
           return SesoriNoticeSkillLearned.fromJson(
             json
@@ -440,6 +444,83 @@ dutyName: null == dutyName ? _self.dutyName : dutyName // ignore: cast_nullable_
 as String,itemName: null == itemName ? _self.itemName : itemName // ignore: cast_nullable_to_non_nullable
 as String,subtaskCount: null == subtaskCount ? _self.subtaskCount : subtaskCount // ignore: cast_nullable_to_non_nullable
 as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeDutyOutputAdded implements SesoriNotice {
+  const SesoriNoticeDutyOutputAdded({required this.dutyName, required this.itemName,  String? $type}): $type = $type ?? 'dutyOutputAdded';
+  factory SesoriNoticeDutyOutputAdded.fromJson(Map<String, dynamic> json) => _$SesoriNoticeDutyOutputAddedFromJson(json);
+
+ final  String dutyName;
+ final  String itemName;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeDutyOutputAddedCopyWith<SesoriNoticeDutyOutputAdded> get copyWith => _$SesoriNoticeDutyOutputAddedCopyWithImpl<SesoriNoticeDutyOutputAdded>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeDutyOutputAddedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeDutyOutputAdded&&(identical(other.dutyName, dutyName) || other.dutyName == dutyName)&&(identical(other.itemName, itemName) || other.itemName == itemName));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,dutyName,itemName);
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.dutyOutputAdded(dutyName: $dutyName, itemName: $itemName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeDutyOutputAddedCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeDutyOutputAddedCopyWith(SesoriNoticeDutyOutputAdded value, $Res Function(SesoriNoticeDutyOutputAdded) _then) = _$SesoriNoticeDutyOutputAddedCopyWithImpl;
+@useResult
+$Res call({
+ String dutyName, String itemName
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeDutyOutputAddedCopyWithImpl<$Res>
+    implements $SesoriNoticeDutyOutputAddedCopyWith<$Res> {
+  _$SesoriNoticeDutyOutputAddedCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeDutyOutputAdded _self;
+  final $Res Function(SesoriNoticeDutyOutputAdded) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? dutyName = null,Object? itemName = null,}) {
+  return _then(SesoriNoticeDutyOutputAdded(
+dutyName: null == dutyName ? _self.dutyName : dutyName // ignore: cast_nullable_to_non_nullable
+as String,itemName: null == itemName ? _self.itemName : itemName // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

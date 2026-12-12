@@ -586,7 +586,7 @@ void main() {
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
+      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
     );
     await pumpEventQueue();
     // Only the opening notice reached it.
@@ -772,7 +772,13 @@ void main() {
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Ship the fix", summary: "Small", details: null, subtasks: ["One", "Two"]),
+      draft: const WorkItemDraft(
+        name: "Ship the fix",
+        summary: "Small",
+        details: null,
+        subtasks: ["One", "Two"],
+        dutyId: null,
+      ),
     );
     final item = (await work.openItemsOf(member: seo)).single;
     await work.completeSubtask(
@@ -827,7 +833,7 @@ void main() {
     final added = await work.addItem(
       caller: sesori,
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: []),
+      draft: const WorkItemDraft(name: "Publish the post", summary: null, details: null, subtasks: [], dutyId: null),
     );
     final blocked = await work.blockItem(
       caller: sesori,
@@ -857,7 +863,7 @@ void main() {
     Future<WorkItem> add({required SesoriAgent owner, required String name}) async => (await work.addItem(
       caller: sesori,
       agentId: owner.id,
-      draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const []),
+      draft: WorkItemDraft(name: name, summary: null, details: null, subtasks: const [], dutyId: null),
     )).item;
     final draft = await add(owner: seo, name: "Draft the post");
     final publish = await add(owner: seo, name: "Publish the post");
@@ -1071,7 +1077,7 @@ void main() {
     await work.addItem(
       caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
+      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: [], dutyId: null),
     );
     final item = (await work.openItemsOf(member: seo)).single;
 
@@ -1175,7 +1181,13 @@ void main() {
     final ship = await work.addItem(
       caller: sesori,
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: ["Test", "Merge"]),
+      draft: const WorkItemDraft(
+        name: "Ship the fix",
+        summary: null,
+        details: null,
+        subtasks: ["Test", "Merge"],
+        dutyId: null,
+      ),
     );
     await work.completeSubtask(
       caller: sesori,
@@ -1186,18 +1198,18 @@ void main() {
     final audit = await work.addItem(
       caller: sesori,
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Audit links", summary: null, details: null, subtasks: []),
+      draft: const WorkItemDraft(name: "Audit links", summary: null, details: null, subtasks: [], dutyId: null),
     );
     final done = await work.addItem(
       caller: sesori,
       agentId: seo.id,
-      draft: const WorkItemDraft(name: "Old step", summary: null, details: null, subtasks: []),
+      draft: const WorkItemDraft(name: "Old step", summary: null, details: null, subtasks: [], dutyId: null),
     );
     await work.completeItem(caller: sesori, agentId: seo.id, itemId: done.item.id, note: null);
     await work.addItem(
       caller: sesori,
       agentId: null,
-      draft: const WorkItemDraft(name: "Plan the week", summary: null, details: null, subtasks: []),
+      draft: const WorkItemDraft(name: "Plan the week", summary: null, details: null, subtasks: [], dutyId: null),
     );
 
     expect(

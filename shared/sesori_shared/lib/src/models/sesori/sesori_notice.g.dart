@@ -89,6 +89,21 @@ Map<String, dynamic> _$SesoriNoticeDutyFiredToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeDutyOutputAdded _$SesoriNoticeDutyOutputAddedFromJson(Map json) =>
+    SesoriNoticeDutyOutputAdded(
+      dutyName: json['dutyName'] as String,
+      itemName: json['itemName'] as String,
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeDutyOutputAddedToJson(
+  SesoriNoticeDutyOutputAdded instance,
+) => <String, dynamic>{
+  'dutyName': instance.dutyName,
+  'itemName': instance.itemName,
+  'kind': instance.$type,
+};
+
 SesoriNoticeSkillLearned _$SesoriNoticeSkillLearnedFromJson(Map json) =>
     SesoriNoticeSkillLearned(
       skillId: json['skillId'] as String,

@@ -222,6 +222,12 @@ Widget? sesoriNoticeRow({
       body: loc.sesoriNoticeDutyFiredBody(itemName, subtaskCount),
       onTap: null,
     ),
+    SesoriNoticeDutyOutputAdded(:final dutyName, :final itemName) => card(
+      icon: TablerRegular.calendar_time,
+      title: loc.sesoriNoticeDutyFired(dutyName),
+      body: loc.sesoriNoticeDutyOutputAddedBody(itemName),
+      onTap: null,
+    ),
     SesoriNoticeReassignDuties(:final dutyIds) => card(
       icon: TablerRegular.repeat,
       title: loc.sesoriNoticeReassignDuties(dutyIds.length),

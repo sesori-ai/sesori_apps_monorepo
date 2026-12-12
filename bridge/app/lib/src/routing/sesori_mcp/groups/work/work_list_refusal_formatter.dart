@@ -19,6 +19,8 @@ class const WorkListRefusalFormatter() {
       WorkListRefusal.noticeMarker =>
         "A name, subtask, reason or unblock note cannot contain [SESORI NOTICE], [FOR THE AGENT] or "
             "[END SESORI NOTICE]; reword it without them.",
+      WorkListRefusal.unreadOutput =>
+        "New output arrived since you last read this item; read it with get_work_item, then complete it.",
       WorkListRefusal.itemCompleted => "That item is completed; only an open or blocked item can be blocked.",
       WorkListRefusal.notBlocked => "That item is not blocked.",
       WorkListRefusal.unknownLinkedItem =>

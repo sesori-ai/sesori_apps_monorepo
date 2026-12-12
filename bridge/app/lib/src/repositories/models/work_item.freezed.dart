@@ -17,7 +17,12 @@ T _$identity<T>(T value) => value;
 mixin _$WorkItem {
 
  String get id; String get name; String? get summary; String? get details;/// In the order they were added.
- List<WorkSubtask> get subtasks; DateTime get createdAt; DateTime get updatedAt; WorkItemState get state;
+ List<WorkSubtask> get subtasks; DateTime get createdAt; DateTime get updatedAt; WorkItemState get state;/// The duty that added it; null for one added by hand, or by a duty
+/// before items kept it.
+ String? get dutyId;/// When a script duty last added output to it; null when none did.
+ DateTime? get outputAddedAt;/// When get_work_item last showed it in full to its owner after output
+/// was added; null when never.
+ DateTime? get lastReadAt;
 /// Create a copy of WorkItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -31,20 +36,20 @@ $WorkItemCopyWith<WorkItem> get copyWith => _$WorkItemCopyWithImpl<WorkItem>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as WorkItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.details, _this.details) || other.details == _this.details)&&const DeepCollectionEquality().equals(other.subtasks, _this.subtasks)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.state, _this.state) || other.state == _this.state));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.details, _this.details) || other.details == _this.details)&&const DeepCollectionEquality().equals(other.subtasks, _this.subtasks)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.dutyId, _this.dutyId) || other.dutyId == _this.dutyId)&&(identical(other.outputAddedAt, _this.outputAddedAt) || other.outputAddedAt == _this.outputAddedAt)&&(identical(other.lastReadAt, _this.lastReadAt) || other.lastReadAt == _this.lastReadAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as WorkItem;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.summary,_this.details,const DeepCollectionEquality().hash(_this.subtasks),_this.createdAt,_this.updatedAt,_this.state);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.summary,_this.details,const DeepCollectionEquality().hash(_this.subtasks),_this.createdAt,_this.updatedAt,_this.state,_this.dutyId,_this.outputAddedAt,_this.lastReadAt);
 }
 
 @override
 String toString() {
   final _this = this as WorkItem;
-  return 'WorkItem(id: ${_this.id}, name: ${_this.name}, summary: ${_this.summary}, details: ${_this.details}, subtasks: ${_this.subtasks}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, state: ${_this.state})';
+  return 'WorkItem(id: ${_this.id}, name: ${_this.name}, summary: ${_this.summary}, details: ${_this.details}, subtasks: ${_this.subtasks}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, state: ${_this.state}, dutyId: ${_this.dutyId}, outputAddedAt: ${_this.outputAddedAt}, lastReadAt: ${_this.lastReadAt})';
 }
 
 
@@ -55,7 +60,7 @@ abstract mixin class $WorkItemCopyWith<$Res>  {
   factory $WorkItemCopyWith(WorkItem value, $Res Function(WorkItem) _then) = _$WorkItemCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String? summary, String? details, List<WorkSubtask> subtasks, DateTime createdAt, DateTime updatedAt, WorkItemState state
+ String id, String name, String? summary, String? details, List<WorkSubtask> subtasks, DateTime createdAt, DateTime updatedAt, WorkItemState state, String? dutyId, DateTime? outputAddedAt, DateTime? lastReadAt
 });
 
 
@@ -72,7 +77,7 @@ class _$WorkItemCopyWithImpl<$Res>
 
 /// Create a copy of WorkItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? summary = freezed,Object? details = freezed,Object? subtasks = null,Object? createdAt = null,Object? updatedAt = null,Object? state = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? summary = freezed,Object? details = freezed,Object? subtasks = null,Object? createdAt = null,Object? updatedAt = null,Object? state = null,Object? dutyId = freezed,Object? outputAddedAt = freezed,Object? lastReadAt = freezed,}) {
   return _then(WorkItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -82,7 +87,10 @@ as String?,subtasks: null == subtasks ? _self.subtasks : subtasks // ignore: cas
 as List<WorkSubtask>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
-as WorkItemState,
+as WorkItemState,dutyId: freezed == dutyId ? _self.dutyId : dutyId // ignore: cast_nullable_to_non_nullable
+as String?,outputAddedAt: freezed == outputAddedAt ? _self.outputAddedAt : outputAddedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,lastReadAt: freezed == lastReadAt ? _self.lastReadAt : lastReadAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 
@@ -94,7 +102,7 @@ as WorkItemState,
 @JsonSerializable()
 
 class _WorkItem extends WorkItem {
-  const _WorkItem({required this.id, required this.name, required this.summary, required this.details, required  List<WorkSubtask> subtasks, required this.createdAt, required this.updatedAt, required this.state}): _subtasks = subtasks,super._();
+  const _WorkItem({required this.id, required this.name, required this.summary, required this.details, required  List<WorkSubtask> subtasks, required this.createdAt, required this.updatedAt, required this.state, required this.dutyId, required this.outputAddedAt, required this.lastReadAt}): _subtasks = subtasks,super._();
   factory _WorkItem.fromJson(Map<String, dynamic> json) => _$WorkItemFromJson(json);
 
 @override final  String id;
@@ -113,6 +121,14 @@ class _WorkItem extends WorkItem {
 @override final  DateTime createdAt;
 @override final  DateTime updatedAt;
 @override final  WorkItemState state;
+/// The duty that added it; null for one added by hand, or by a duty
+/// before items kept it.
+@override final  String? dutyId;
+/// When a script duty last added output to it; null when none did.
+@override final  DateTime? outputAddedAt;
+/// When get_work_item last showed it in full to its owner after output
+/// was added; null when never.
+@override final  DateTime? lastReadAt;
 
 /// Create a copy of WorkItem
 /// with the given fields replaced by the non-null parameter values.
@@ -127,18 +143,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkItem&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.details, details) || other.details == details)&&const DeepCollectionEquality().equals(other.subtasks, _subtasks)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.state, state) || other.state == state));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkItem&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.details, details) || other.details == details)&&const DeepCollectionEquality().equals(other.subtasks, _subtasks)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.state, state) || other.state == state)&&(identical(other.dutyId, dutyId) || other.dutyId == dutyId)&&(identical(other.outputAddedAt, outputAddedAt) || other.outputAddedAt == outputAddedAt)&&(identical(other.lastReadAt, lastReadAt) || other.lastReadAt == lastReadAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,summary,details,const DeepCollectionEquality().hash(_subtasks),createdAt,updatedAt,state);
+    return Object.hash(runtimeType,id,name,summary,details,const DeepCollectionEquality().hash(_subtasks),createdAt,updatedAt,state,dutyId,outputAddedAt,lastReadAt);
 }
 
 @override
 String toString() {
-    return 'WorkItem(id: $id, name: $name, summary: $summary, details: $details, subtasks: $subtasks, createdAt: $createdAt, updatedAt: $updatedAt, state: $state)';
+    return 'WorkItem(id: $id, name: $name, summary: $summary, details: $details, subtasks: $subtasks, createdAt: $createdAt, updatedAt: $updatedAt, state: $state, dutyId: $dutyId, outputAddedAt: $outputAddedAt, lastReadAt: $lastReadAt)';
 }
 
 
@@ -149,7 +165,7 @@ abstract mixin class _$WorkItemCopyWith<$Res> implements $WorkItemCopyWith<$Res>
   factory _$WorkItemCopyWith(_WorkItem value, $Res Function(_WorkItem) _then) = __$WorkItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String? summary, String? details, List<WorkSubtask> subtasks, DateTime createdAt, DateTime updatedAt, WorkItemState state
+ String id, String name, String? summary, String? details, List<WorkSubtask> subtasks, DateTime createdAt, DateTime updatedAt, WorkItemState state, String? dutyId, DateTime? outputAddedAt, DateTime? lastReadAt
 });
 
 
@@ -166,7 +182,7 @@ class __$WorkItemCopyWithImpl<$Res>
 
 /// Create a copy of WorkItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? summary = freezed,Object? details = freezed,Object? subtasks = null,Object? createdAt = null,Object? updatedAt = null,Object? state = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? summary = freezed,Object? details = freezed,Object? subtasks = null,Object? createdAt = null,Object? updatedAt = null,Object? state = null,Object? dutyId = freezed,Object? outputAddedAt = freezed,Object? lastReadAt = freezed,}) {
   return _then(_WorkItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -176,7 +192,10 @@ as String?,subtasks: null == subtasks ? _self._subtasks : subtasks // ignore: ca
 as List<WorkSubtask>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
-as WorkItemState,
+as WorkItemState,dutyId: freezed == dutyId ? _self.dutyId : dutyId // ignore: cast_nullable_to_non_nullable
+as String?,outputAddedAt: freezed == outputAddedAt ? _self.outputAddedAt : outputAddedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,lastReadAt: freezed == lastReadAt ? _self.lastReadAt : lastReadAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 

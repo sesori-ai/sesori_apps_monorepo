@@ -609,7 +609,7 @@ void main() {
       final now = DateTime.utc(2026, 12, 9);
       final item = await work.add(
         sessionId: "seo",
-        draft: const WorkItemDraft(name: "Check rankings", summary: null, details: null, subtasks: []),
+        draft: const WorkItemDraft(name: "Check rankings", summary: null, details: null, subtasks: [], dutyId: null),
         now: now,
       );
       expect((await listed("Work")).hasCompletedAgentWork, isFalse);

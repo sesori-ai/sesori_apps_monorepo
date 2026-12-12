@@ -18,6 +18,17 @@ sealed class const WorkItem._() with _$WorkItem {
     required DateTime createdAt,
     required DateTime updatedAt,
     required WorkItemState state,
+
+    /// The duty that added it; null for one added by hand, or by a duty
+    /// before items kept it.
+    required String? dutyId,
+
+    /// When a script duty last added output to it; null when none did.
+    required DateTime? outputAddedAt,
+
+    /// When get_work_item last showed it in full to its owner after output
+    /// was added; null when never.
+    required DateTime? lastReadAt,
   }) = _WorkItem;
 
   factory fromJson(Map<String, dynamic> json) => _$WorkItemFromJson(json);
@@ -31,6 +42,14 @@ sealed class const WorkItem._() with _$WorkItem {
   List<WorkLink> get links => switch (state) {
     WorkItemBlocked(block: WorkBlock(until: WorkUnblockLinks(:final links))) => links,
     _ => const [],
+  };
+
+  /// Whether a duty added output its owner has not read with get_work_item
+  /// since.
+  bool get hasUnreadOutput => switch ((outputAddedAt, lastReadAt)) {
+    (null, _) => false,
+    (_, null) => true,
+    (final added?, final read?) => added.isAfter(read),
   };
 }
 
@@ -212,11 +231,12 @@ sealed class WorkChange with _$WorkChange {
   factory fromJson(Map<String, dynamic> json) => _$WorkChangeFromJson(json);
 }
 
-/// A new item before it is stored: what an orchestrator, an agent or, later,
-/// a duty asks to add.
+/// A new item before it is stored: what an orchestrator, an agent or a duty
+/// asks to add. [dutyId] names the duty that adds it.
 final class const WorkItemDraft({
   required final String name,
   required final String? summary,
   required final String? details,
   required final List<String> subtasks,
+  required final String? dutyId,
 });

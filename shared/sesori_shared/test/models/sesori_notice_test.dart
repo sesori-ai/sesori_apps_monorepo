@@ -163,6 +163,14 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a dutyOutputAdded notice", () {
+      const notice = SesoriNotice.dutyOutputAdded(dutyName: "Price watch", itemName: "Check the new prices");
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {"kind": "dutyOutputAdded", "dutyName": "Price watch", "itemName": "Check the new prices"});
+      expect(SesoriNotice.fromJson(json), notice);
+    });
+
     test("round-trips a skillLearned notice", () {
       const notice = SesoriNotice.skillLearned(
         skillId: "check-search-console",
