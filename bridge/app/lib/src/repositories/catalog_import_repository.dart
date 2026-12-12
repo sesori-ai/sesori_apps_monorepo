@@ -965,8 +965,11 @@ class CatalogImportRepository({
   }) {
     if (existing != null && existing.projectionUpdatedAt > importStartedAt) return existing;
     final session = observation.session;
-    // The orchestrator's and agents' stored model wins over the backend's.
-    final selection = existing != null && keepsStoredModel(sessionId: sessionId) ? null : observation.selection;
+    // The orchestrator's and agents' stored model wins over the backend's;
+    // with none stored yet, they take the backend's as any session does.
+    final selection = existing?.lastAgentModel != null && keepsStoredModel(sessionId: sessionId)
+        ? null
+        : observation.selection;
     final time = session.time;
     final createdAt = existing?.createdAt ?? time?.created ?? importStartedAt;
     return SessionDto(

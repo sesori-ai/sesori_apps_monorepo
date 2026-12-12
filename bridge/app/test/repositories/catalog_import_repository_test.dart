@@ -2216,6 +2216,8 @@ void main() {
         sessions = [
           _pluginSession(id: "agent", directory: projectPath),
           _pluginSession(id: "plain", directory: projectPath),
+          // An agent started on the harness's default model stores none yet.
+          _pluginSession(id: "unset", directory: projectPath),
         ];
         var selections = const <String, PluginSessionSelection>{};
         final plugin = _NativeImportPlugin(
@@ -2241,10 +2243,12 @@ void main() {
           agent: "Build",
           model: PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null),
         );
-        selections = const {"agent": reported, "plain": reported};
+        final unsetRow = await database.sessionDao.getSessionByBinding(pluginId: plugin.id, backendSessionId: "unset");
+        final unsetId = unsetRow?.sessionId ?? fail("expected an imported unset row");
+        selections = const {"agent": reported, "plain": reported, "unset": reported};
         await _repository(database: database, plugin: plugin)
             .importCatalog(
-              keepsStoredModel: ({required sessionId}) => sessionId == sessionIds["agent"],
+              keepsStoredModel: ({required sessionId}) => sessionId == sessionIds["agent"] || sessionId == unsetId,
               pluginId: plugin.id,
               control: CatalogImportControl(rescanRequested: true, hydrationMarkerRequested: false),
             )
@@ -2257,6 +2261,12 @@ void main() {
         expect(plain?.lastAgent, "Build");
         expect(
           plain?.lastAgentModel,
+          const AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null),
+        );
+        final unset = await database.sessionDao.getSessionByBinding(pluginId: plugin.id, backendSessionId: "unset");
+        expect(unset?.lastAgent, "Build");
+        expect(
+          unset?.lastAgentModel,
           const AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null),
         );
       });
