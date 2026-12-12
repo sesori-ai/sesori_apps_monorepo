@@ -106,6 +106,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # PROPOSAL PROTOTYPE, NOT FOR MERGE: round-2 aurora background.
+  shaders:
+    - shaders/aurora.frag
+
   # Enable Swift Package Manager for iOS builds
   config:
     enable-swift-package-manager: true
