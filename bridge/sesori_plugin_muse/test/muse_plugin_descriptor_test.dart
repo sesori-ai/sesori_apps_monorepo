@@ -15,8 +15,8 @@ void main() {
     expect(descriptor.displayName, "Muse Code");
     expect(descriptor.replaysHistoryDuringTurn, isFalse);
     expect(descriptor.supportsPromptAttachments, isTrue);
-    // Muse withholds Sesori's MCP server in the untrusted workspace it runs in.
-    expect(descriptor.injectsSesoriTools, isFalse);
+    // `muse serve` admits Sesori's MCP server per session, without trusting the workspace.
+    expect(descriptor.injectsSesoriTools, isTrue);
     expect(descriptor.busyPromptHandling, PluginBusyPromptHandling.stopTurn);
   });
 

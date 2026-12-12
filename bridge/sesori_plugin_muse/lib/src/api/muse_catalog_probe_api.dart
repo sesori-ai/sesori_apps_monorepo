@@ -2,8 +2,6 @@ import "dart:async";
 
 import "package:acp_plugin/acp_plugin.dart";
 
-import "../muse_binary.dart";
-
 class MuseCatalogProbeApi({required final AcpStdioClient _client}) {
   AcpInitializeResult? _initializeResult;
   bool _disposed = false;
@@ -26,13 +24,8 @@ class MuseCatalogProbeApi({required final AcpStdioClient _client}) {
     );
   }
 
-  Future<AcpNewSessionResult> newSession({required String cwd, required Duration timeout}) async {
-    try {
-      return await _api().newSession(cwd: cwd, sesoriMcp: null, meta: null, timeout: timeout);
-    } on AcpRpcException catch (error, stack) {
-      Error.throwWithStackTrace(MuseBinary.mapSessionNewFailure(error: error), stack);
-    }
-  }
+  Future<AcpNewSessionResult> newSession({required String cwd, required Duration timeout}) =>
+      _api().newSession(cwd: cwd, sesoriMcp: null, meta: null, timeout: timeout);
 
   Future<AcpNewSessionResult?> setConfigOption({
     required String sessionId,

@@ -3,11 +3,14 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "api/muse_catalog_probe_api.dart";
 import "muse_binary.dart";
+import "muse_event_mapper.dart";
 import "muse_identity.dart";
 import "repositories/muse_catalog_repository.dart";
+import "serve/muse_serve_agent.dart";
 import "services/muse_session_options_service.dart";
 
-/// Muse Code backend over standard ACP v1.
+/// Muse Code backend: `muse serve` behind [MuseServeAgent], so the shared ACP
+/// machinery drives it.
 class MusePlugin._({
   required super.launchSpec,
   required super.launchDirectory,
@@ -16,6 +19,7 @@ class MusePlugin._({
   required super.commandTracker,
   required MuseSessionOptionsService museSessionOptionsService,
   required super.processFactory,
+  required final AcpProcessFactory _replayProcessFactory,
   required super.sesoriMcp,
 }) extends AcpPlugin {
   factory({
@@ -26,9 +30,10 @@ class MusePlugin._({
     required SesoriMcpAccess? sesoriMcp,
   }) {
     final configurationTracker = AcpSessionConfigurationTracker();
-    final commandTracker = AcpCommandTracker(selectionCommands: MuseCatalogRepository.selectionCommands);
+    final commandTracker = AcpCommandTracker(selectionCommands: const {});
     final childSessionTracker = AcpChildSessionTracker();
-    final launchSpec = MuseBinary.launchSpec(
+    final liveProcessFactory = MuseServeAgent.processFactory(spawn: processFactory, readOnly: false);
+    final launchSpec = MuseBinary.serveLaunchSpec(
       binary: binaryPath,
       cwd: launchDirectory,
       environment: environment,
@@ -40,7 +45,7 @@ class MusePlugin._({
         api: MuseCatalogProbeApi(
           client: AcpStdioClient(
             launchSpec: launchSpec,
-            processFactory: processFactory,
+            processFactory: liveProcessFactory,
             logTag: "muse-catalog",
           ),
         ),
@@ -52,7 +57,7 @@ class MusePlugin._({
       launchSpec: launchSpec,
       launchDirectory: launchDirectory,
       childSessionTracker: childSessionTracker,
-      eventMapper: AcpEventMapper(
+      eventMapper: MuseEventMapper(
         launchDirectory: launchDirectory,
         pluginId: MusePluginIdentity.id,
         configurationTracker: configurationTracker,
@@ -60,7 +65,8 @@ class MusePlugin._({
       ),
       commandTracker: commandTracker,
       museSessionOptionsService: museSessionOptionsService,
-      processFactory: processFactory,
+      processFactory: liveProcessFactory,
+      replayProcessFactory: MuseServeAgent.processFactory(spawn: processFactory, readOnly: true),
       sesoriMcp: sesoriMcp,
     );
   }
@@ -73,48 +79,33 @@ class MusePlugin._({
 
   final MuseSessionOptionsService _museSessionOptionsService = museSessionOptionsService;
 
-  /// Muse's only method, `muse-login`, is a browser device-code flow. While
-  /// logged out it mints a new device code at Meta and fails, because the
-  /// bridge cannot show the link; so the handshake skips it. Muse checks its
-  /// login itself and refuses `session/new` until `muse login` has run.
+  /// `MuseServeAgent` advertises no auth method: Muse checks its own login and
+  /// fails a logged-out turn with the login hint.
   @override
   bool get authenticatesOnConnect => false;
 
-  /// Muse locks a session to the process that holds it: a second process's
-  /// `session/load` fails with -32021 "already in use" (1.4.28). The holding
-  /// process replays it.
+  /// Muse locks a session to the process that holds it, so the holding
+  /// process replays it, reading it there without resuming it again.
   @override
   bool get replaysResidentHistoryOnLiveProcess => true;
 
-  /// A login that expired after setup shows up here, on the live process.
+  /// History for a session this process doesn't hold is read by a read-only
+  /// endpoint, which never resumes it.
   @override
-  Future<PluginSession> createSession({
-    required String directory,
-    required String? parentSessionId,
-    required List<PluginPromptPart> parts,
-    required PluginPromptOrigin origin,
-    required String? userVisibleText,
-    required PluginSessionVariant? variant,
-    required bool fastMode,
-    required String? agent,
-    required ({String providerID, String modelID})? model,
-  }) async {
-    try {
-      return await super.createSession(
-        directory: directory,
-        parentSessionId: parentSessionId,
-        parts: parts,
-        origin: origin,
-        userVisibleText: userVisibleText,
-        variant: variant,
-        fastMode: fastMode,
-        agent: agent,
-        model: model,
-      );
-    } on AcpRpcException catch (error, stack) {
-      Error.throwWithStackTrace(MuseBinary.mapSessionNewFailure(error: error), stack);
-    }
-  }
+  AcpProcessFactory get replayProcessFactory => _replayProcessFactory;
+
+  /// A logged-out Muse starts sessions but fails each turn as ACP
+  /// `auth_required`, so the turn's error comes with a login toast.
+  @override
+  Iterable<BridgeSseEvent> mapPromptFailure({required String sessionId, required Object error}) => [
+    if (error is AcpRpcException && error.isAuthRequired)
+      BridgeSseTuiToastShow(
+        sessionID: sessionId,
+        title: "Muse Code needs a login",
+        message: MuseBinary.loginActionHint,
+        variant: "warning",
+      ),
+  ];
 
   @override
   void captureSessionConfig(

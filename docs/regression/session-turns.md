@@ -113,8 +113,8 @@ defaults and queued client sends coherent.
   or the harness's own abort wording. Pi, OpenCode (v1 and v2), Claude Code and Codex mark their native stop record
   stopped (Claude Code's interrupt record by its uuid, with the CLI's "No response requested." filler hidden; Codex's
   interrupted turn by its turn id), so the line shows live and after a reload as one row, with no interrupt bubble. On
-  the ACP harnesses (Hermes, Cursor, DeepSeek, Grok, Copilot, Antigravity, OMP and Muse; Muse through the shared ACP
-  code, not yet verified live, pending the step 7 live run) the bridge adds one stopped row when
+  the ACP harnesses (Hermes, Cursor, DeepSeek, Grok, Copilot, Antigravity, OMP and Muse; Muse through its `muse serve`
+  adapter, whose Stop interrupts the turn and ends it cancelled, verified live with a custom endpoint) the bridge adds one stopped row when
   the agent ends a turn the user's Stop cancelled; they record no stop, so the bridge keeps that line after a reload
   while the replay holds the turn's prompt. An OMP stop before the reply produced anything is recorded as
   "Interrupted by user", which replays as the same one line. A shutdown, a plugin restart, a follow-up that

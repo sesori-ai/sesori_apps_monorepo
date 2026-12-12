@@ -7,16 +7,7 @@ import "../api/muse_catalog_probe_api.dart";
 import "../models/muse_session_options.dart";
 import "../muse_identity.dart";
 
-enum MuseConfigOptionKind({required final String category}) {
-  model(category: "model"),
-  thoughtLevel(category: "thought_level"),
-}
-
 class MuseCatalogRepository({required final MuseCatalogProbeApi _api}) {
-  /// Muse's `/manage-settings` changes the model and reasoning effort, which
-  /// the session selection owns.
-  static const Set<String> selectionCommands = {"manage-settings"};
-
   AcpCommandTracker? _commandTracker;
   StreamSubscription<AcpNotification>? _commandSubscription;
   Completer<void>? _commandSnapshot;
@@ -26,7 +17,7 @@ class MuseCatalogRepository({required final MuseCatalogProbeApi _api}) {
 
   Future<void> open({required Duration timeout}) async {
     await _api.open(timeout: timeout);
-    final tracker = AcpCommandTracker(selectionCommands: selectionCommands);
+    final tracker = AcpCommandTracker(selectionCommands: const {});
     _commandTracker = tracker;
     final snapshot = Completer<void>();
     _commandSnapshot = snapshot;

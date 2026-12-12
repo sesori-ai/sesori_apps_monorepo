@@ -229,11 +229,12 @@ reaches the backend so the turn continues.
   preservation, isolation, and cleanup remain unexecuted. Phone automation was
   blocked before any visible interaction, so no phone permission result is
   claimed. No native Grok question channel is claimed.
-- Muse Code sessions keep Muse's default ACP mode, an approval posture that
-  Sesori does not offer as a picker. Its permission requests go through the
-  shared ACP permission path and Sesori's approvals. It does not advertise form
-  elicitation, so no Muse question channel is claimed. Not verified live;
-  pending the step 7 live run.
+- Muse Code sessions keep Muse's default approval posture, which Sesori does
+  not offer as a picker. Muse `approval/request`s become ACP
+  `session/request_permission` through the shared ACP permission path; a
+  dismissed question picks Muse's deny choice, and an approval Muse settles
+  itself is withdrawn. Muse's user-input requests are refused, so no Muse
+  question channel is claimed. Not verified live.
 - A sessionless ACP request first resolves its top-level or nested
   `toolCall.toolCallId` against tracked calls. An exact match retains its session;
   an ambiguous match cancels rather than falling back to another active turn.

@@ -434,11 +434,14 @@ sub-agent parts.
   diff content then converge after `session/load`; permission
   decisions are process-local and are not part of replay. Backend tool names
   remain presentation data rather than shared behavior.
-- Muse Code uses the same standard ACP tool lifecycle through the shared ACP event
-  mapper, with no Muse-specific tool mapping. Sesori's tools reach it as a
-  streamable-HTTP MCP server on `session/new` and every load. How Muse names those
-  calls and whether its tool cards converge after `session/load` are not verified
-  live; pending the step 7 live run.
+- Muse Code uses the standard ACP tool lifecycle through the shared ACP event
+  mapper. Its adapter maps Muse tool items to `tool_call` / `tool_call_update`
+  (output shows when the call completes) and passes Muse's tool name in `_meta`,
+  so `mcp__sesori_bridge__*` calls show as Sesori tools. Sesori's tools reach it
+  as a session-admitted streamable-HTTP MCP server on every start and resume.
+  Verified live through a name-joining proxy: `list_tasks` succeeded. Muse 1.4.28
+  ignores the Responses `namespace` field, so this relies on the model endpoint
+  returning joined names, as Meta's endpoint is assumed to.
 - Grok uses that standard ACP lifecycle with exact live permission linkage.
   Root history replaces only metadata-identified `spawn_subagent` tools with one
   deterministic child-linked subtask tile, using the exact child's persisted
