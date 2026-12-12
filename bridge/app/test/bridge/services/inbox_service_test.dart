@@ -1870,11 +1870,11 @@ void main() {
       final filedPage =
           "Sesori filed the question page “Launch” (id: $page) for you in the user's inbox. The answer reaches you as a "
           "message once the user settles it. To wait on it, block your item with block_work_item, waiting_on "
-          '{"kind":"question_page","page_id":"$page"}.';
+          '[{"kind":"question_page","page_id":"$page"}].';
       final filedTodo =
           "Sesori filed the To-do “Set up the service account” (id: $todo) for you in the user's inbox. The outcome "
           "reaches you as a message once the user settles it. To wait on it, block your item with block_work_item, "
-          'waiting_on {"kind":"todo","todo_id":"$todo"}.';
+          'waiting_on [{"kind":"todo","todo_id":"$todo"}].';
       expect(await toSeo(), [filedPage, filedTodo]);
     });
 

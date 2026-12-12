@@ -154,13 +154,13 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
   String pageFiled({required QuestionPage page}) =>
       "Sesori filed the question page ${_text.plainText(text: page.page.title)} (id: ${page.page.id}) for you in "
       "the user's inbox. The answer reaches you as a message once the user settles it. To wait on it, block your "
-      'item with block_work_item, waiting_on {"kind":"question_page","page_id":"${page.page.id}"}.';
+      'item with block_work_item, waiting_on [{"kind":"question_page","page_id":"${page.page.id}"}].';
 
   /// The message for the agent [todo] was filed for as Sesori files it.
   String todoFiled({required Todo todo}) =>
       "Sesori filed the To-do ${_text.plainText(text: todo.title)} (id: ${todo.id}) for you in the user's inbox. "
       "The outcome reaches you as a message once the user settles it. To wait on it, block your item with "
-      'block_work_item, waiting_on {"kind":"todo","todo_id":"${todo.id}"}.';
+      'block_work_item, waiting_on [{"kind":"todo","todo_id":"${todo.id}"}].';
 
   /// The message for the agent [page] was filed for once the user answered
   /// or rejected it; null in any other state.
