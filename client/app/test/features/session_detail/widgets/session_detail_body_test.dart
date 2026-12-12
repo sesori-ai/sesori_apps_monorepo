@@ -6034,11 +6034,9 @@ void main() {
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(TablerRegular.chevron_right));
-    await tester.pumpAndSettle();
-
     expect(_tooltip("Attach image"), findsNothing);
-    // The accordion still opens for its other action.
+    // Its one other action shows directly, without a chevron.
+    expect(find.byIcon(TablerRegular.chevron_right), findsNothing);
     expect(find.byIcon(TablerRegular.slash), findsOneWidget);
   });
 

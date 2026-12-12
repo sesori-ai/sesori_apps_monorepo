@@ -305,7 +305,7 @@ void main() {
         final watched = <String, Finder>{
           "header": find.byKey(const Key("model row")),
           "trailing": find.byKey(const Key("trailing")),
-          "accordion": find.byIcon(TablerRegular.chevron_right),
+          "accordion": find.byIcon(TablerRegular.slash),
           "idle slot": switch (mode) {
             ChatInputMode.voiceFirst => find.textContaining("Hold to talk"),
             ChatInputMode.textFirst => find.text("Follow up..."),
@@ -999,7 +999,7 @@ void main() {
       final restingCentre = tester.getCenter(label).dx;
       // Centred between the actions, with or without the stop button beside the
       // keyboard one: the distance from each button's centre to the gap is equal.
-      final firstAction = tester.getCenter(find.byIcon(TablerRegular.chevron_right)).dx;
+      final firstAction = tester.getCenter(find.byIcon(TablerRegular.slash)).dx;
       final lastAction = tester.getCenter(find.byIcon(TablerRegular.keyboard)).dx;
       expect(restingCentre, closeTo((firstAction + lastAction) / 2, 0.5));
 
@@ -1227,7 +1227,7 @@ void main() {
         initialText: "line one\nline two\nline three",
       );
 
-      for (final label in ["Expand editor", "More actions"]) {
+      for (final label in ["Expand editor", "Slash commands"]) {
         expect(
           nodeNamed(label),
           isSemantics(label: label, tooltip: "", isButton: true, isEnabled: true, hasTapAction: true),
@@ -1416,7 +1416,7 @@ void main() {
         initialText: initialText,
       );
       // Centred between the actions as they rest, with the send button back.
-      final firstAction = tester.getCenter(find.byIcon(TablerRegular.chevron_right)).dx;
+      final firstAction = tester.getCenter(find.byIcon(TablerRegular.slash)).dx;
       final mic = find.byIcon(TablerRegular.microphone);
       final restingCentre = (firstAction + tester.getCenter(mic).dx) / 2;
       final restingY = tester.getCenter(mic).dy;
