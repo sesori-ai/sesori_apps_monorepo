@@ -9,6 +9,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
 import "../../widgets/regroup_hold.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
@@ -21,9 +22,9 @@ import "sesori_pull_requests_view.dart";
 import "sesori_status_view.dart";
 import "sesori_work_sections.dart";
 
-/// An agent's page, read-only but for Stop, Pause and Resume and cancelling
-/// its wake-ups: its work, wake-ups and the pull requests it watches, and its
-/// skills. Its ⋯ menu opens the agent's session, sets its model and effort,
+/// An agent's page, read-only but for Stop, Pause and Resume, cancelling its
+/// wake-ups and removing its worktrees: its work, wake-ups, the pull requests
+/// it watches and its worktrees, and its skills. Its ⋯ menu opens the agent's session, sets its model and effort,
 /// and moves it to another harness. A pull request opens the same detail
 /// card as on Sesori's PRs tab, through the [SesoriPullRequestsCubit] above.
 class const SesoriAgentView({
@@ -365,7 +366,15 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final AgentDetailLoaded(:openItems, :blockedItems, :doneItems, :wakeUps, :recurring, :pullRequests) = widget.loaded;
+    final AgentDetailLoaded(
+      :openItems,
+      :blockedItems,
+      :doneItems,
+      :wakeUps,
+      :recurring,
+      :pullRequests,
+      :worktrees,
+    ) = widget.loaded;
     // Arranged even when nothing shows, so pull requests that come back
     // join their groups afresh rather than where they last were.
     final sections = sesoriPullRequestSections(pullRequests: pullRequests, shown: _shownPullRequests);
@@ -385,7 +394,8 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
         doneItems.isEmpty &&
         wakeUps.isEmpty &&
         recurring.isEmpty &&
-        pullRequests.isEmpty) {
+        pullRequests.isEmpty &&
+        worktrees.isEmpty) {
       return _EmptyNote(text: loc.sesoriWorkEmpty);
     }
     final openPullRequests = [
@@ -458,10 +468,135 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
             doneItems: doneItems,
             isFirst: open.isEmpty && blocked.isEmpty && wakeUps.isEmpty && recurring.isEmpty && pullRequests.isEmpty,
           ),
+        // Last, since the worktrees load after the page shows: nothing above
+        // them moves when they arrive.
+        _WorktreeSection(
+          worktrees: worktrees,
+          isFirst:
+              open.isEmpty &&
+              blocked.isEmpty &&
+              wakeUps.isEmpty &&
+              recurring.isEmpty &&
+              pullRequests.isEmpty &&
+              doneItems.isEmpty,
+        ),
       ],
     );
   }
 }
+
+/// The worktrees the agent made with `create_worktree`, shown only while it
+/// has some: each one's branch, what the bridge's cleanup would do with it,
+/// and its folder, with a Remove that applies the cleanup's rule. A refused
+/// remove says why, a failed one says so, and a removed row closes.
+class const _WorktreeSection({required final List<SesoriAgentWorktree> worktrees, required final bool isFirst})
+    extends StatefulWidget {
+  @override
+  State<_WorktreeSection> createState() => _WorktreeSectionState();
+}
+
+class _WorktreeSectionState() extends State<_WorktreeSection> {
+  /// The worktrees whose remove is on its way, which show a spinner.
+  final Set<String> _removing = {};
+
+  Future<void> _remove({required String worktreeId}) async {
+    // The spinner already answers a second tap.
+    if (!_removing.add(worktreeId)) return;
+    setState(() {});
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    final outcome = await context.read<AgentDetailCubit>().removeWorktree(worktreeId: worktreeId);
+    if (mounted) setState(() => _removing.remove(worktreeId));
+    switch (outcome) {
+      case AgentWorktreeRemoveAnswered(verdict: SesoriAgentWorktreeVerdict.removable):
+        presenter.show(title: loc.sesoriWorktreeRemoved, variant: PregoPopupAlertsNotificationsVariant.success);
+      case AgentWorktreeRemoveAnswered(verdict: SesoriAgentWorktreeVerdict.folderGone):
+        presenter.show(title: loc.sesoriWorktreeForgotten, variant: PregoPopupAlertsNotificationsVariant.success);
+      case AgentWorktreeRemoveAnswered(:final verdict):
+        presenter.show(
+          title: loc.sesoriWorktreeKeptTitle,
+          content: PregoPopupAlertContent(
+            message: _keptReasonText(loc: loc, verdict: verdict),
+          ),
+          variant: PregoPopupAlertsNotificationsVariant.error,
+        );
+      case AgentWorktreeRemoveFailed():
+        presenter.show(title: loc.sesoriWorktreeRemoveFailed, variant: PregoPopupAlertsNotificationsVariant.error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final worktrees = widget.worktrees;
+    return PregoAnimatedSize(
+      duration: pregoAnimatedListItemDuration,
+      alignment: Alignment.topCenter,
+      child: worktrees.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SessionListHeading(heading: loc.sesoriWorktrees, isFirst: widget.isFirst, action: null, accent: null),
+                PregoGroupedRows(
+                  children: [
+                    PregoAnimatedList<SesoriAgentWorktree>(
+                      items: worktrees,
+                      itemKey: (worktree) => ValueKey(worktree.id),
+                      itemBuilder: (context, index, worktree) => PregoGroupedRowPosition(
+                        isLast: index == worktrees.length - 1,
+                        child: PregoGroupedRow(
+                          key: Key("sesori-agent-worktree-${worktree.id}"),
+                          icon: TablerRegular.git_fork,
+                          busy: _removing.contains(worktree.id),
+                          title: Text(worktree.branch),
+                          subtitle: Text("${_verdictText(loc: loc, verdict: worktree.verdict)}\n${worktree.path}"),
+                          trailing: PregoButtonsSolid(
+                            key: Key("sesori-agent-worktree-remove-${worktree.id}"),
+                            label: loc.sesoriWorktreeRemove,
+                            hierarchy: PregoButtonsSolidHierarchy.secondary,
+                            size: PregoButtonsSolidSize.xs,
+                            onPressed: () => unawaited(_remove(worktreeId: worktree.id)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// What the bridge's cleanup would do with a worktree, in `list_worktrees`'
+/// words.
+String _verdictText({required AppLocalizations loc, required SesoriAgentWorktreeVerdict verdict}) => switch (verdict) {
+  SesoriAgentWorktreeVerdict.removable => loc.sesoriWorktreeRemovable,
+  SesoriAgentWorktreeVerdict.folderGone => loc.sesoriWorktreeFolderGone,
+  _ => loc.sesoriWorktreeKept(_keptReasonText(loc: loc, verdict: verdict)),
+};
+
+/// Why the cleanup keeps a worktree.
+String _keptReasonText({required AppLocalizations loc, required SesoriAgentWorktreeVerdict verdict}) =>
+    switch (verdict) {
+      SesoriAgentWorktreeVerdict.outsideRoot => loc.sesoriWorktreeReasonOutsideRoot,
+      SesoriAgentWorktreeVerdict.agentPaused => loc.sesoriWorktreeReasonAgentPaused,
+      SesoriAgentWorktreeVerdict.agentRunning => loc.sesoriWorktreeReasonAgentRunning,
+      SesoriAgentWorktreeVerdict.agentHasOpenWork => loc.sesoriWorktreeReasonAgentHasOpenWork,
+      SesoriAgentWorktreeVerdict.uncommittedChanges => loc.sesoriWorktreeReasonUncommittedChanges,
+      SesoriAgentWorktreeVerdict.commitsOnNoBranch => loc.sesoriWorktreeReasonCommitsOnNoBranch,
+      SesoriAgentWorktreeVerdict.noPullRequest => loc.sesoriWorktreeReasonNoPullRequest,
+      SesoriAgentWorktreeVerdict.pullRequestOpen => loc.sesoriWorktreeReasonPullRequestOpen,
+      SesoriAgentWorktreeVerdict.pullRequestClosed => loc.sesoriWorktreeReasonPullRequestClosed,
+      SesoriAgentWorktreeVerdict.commitsAfterMerge => loc.sesoriWorktreeReasonCommitsAfterMerge,
+      SesoriAgentWorktreeVerdict.pullRequestUnchecked => loc.sesoriWorktreeReasonPullRequestUnchecked,
+      SesoriAgentWorktreeVerdict.removalFailed => loc.sesoriWorktreeReasonRemovalFailed,
+      // Removable and gone are never kept; an unknown verdict is a newer bridge's.
+      SesoriAgentWorktreeVerdict.removable ||
+      SesoriAgentWorktreeVerdict.folderGone ||
+      SesoriAgentWorktreeVerdict.unknown => loc.sesoriWorktreeReasonUnknown,
+    };
 
 /// The agent's wake-ups, soonest first: when each fires next, whether it
 /// repeats or runs a command, and its Cancel. A cancel that fails says so.

@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 import "dart:io";
 
 import "package:clock/clock.dart";
@@ -20,6 +21,8 @@ import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/routing/agent_worktree_handlers.dart";
+import "package:sesori_bridge/src/routing/request_handler.dart";
 import "package:sesori_bridge/src/services/agent_worktree_cleanup_calculator.dart";
 import "package:sesori_bridge/src/services/agent_worktree_cleanup_service.dart";
 import "package:sesori_bridge/src/services/agent_worktree_service.dart";
@@ -35,6 +38,7 @@ import "../../helpers/fake_command_executor.dart";
 import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
+import "../routing/routing_test_helpers.dart";
 
 void main() {
   late Directory temp;
@@ -569,6 +573,104 @@ void main() {
       expect(Directory(second.path).existsSync(), isFalse);
       expect(await tracked(), isEmpty);
       cleanup.dispose();
+    });
+
+    group("the app's routes", () {
+      Future<RelayResponse> route({required RequestHandlerBase handler, required RelayRequest request}) async {
+        expect(handler.canHandle(request), isTrue);
+        try {
+          return await handler.handleInternal(
+            request: request,
+            targetParams: handler.extractTargetParams(target: Uri.parse(request.path)),
+          );
+          // A body handler throws its error responses for the router to send.
+        } on RelayResponse catch (response) {
+          return response;
+        }
+      }
+
+      Future<SesoriAgentWorktreeList> list({required String agentId}) async {
+        final response = await route(
+          handler: GetAgentWorktreesHandler(worktrees: service),
+          request: makeRequest("GET", "/agents/$agentId/worktrees"),
+        );
+        expect(response.status, 200);
+        return SesoriAgentWorktreeList.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+      }
+
+      Future<RelayResponse> remove({required String agentId, required String worktreeId}) => route(
+        handler: PostAgentWorktreeRemoveHandler(worktrees: service),
+        request: makeRequest(
+          "POST",
+          "/agents/$agentId/worktrees/remove",
+          body: jsonEncode(RemoveAgentWorktreeRequest(worktreeId: worktreeId).toJson()),
+        ),
+      );
+
+      SesoriAgentWorktreeRemoval removal({required RelayResponse response}) {
+        expect(response.status, 200);
+        return SesoriAgentWorktreeRemoval.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+      }
+
+      test("GET lists an agent's worktrees with their verdicts, and 404s an unknown agent", () async {
+        final done = await merged(branch: "done");
+        final open = await service.createWorktree(caller: callerOf(builder), folder: null, branch: "open", base: null);
+        answerPullRequest(branch: "open", state: "OPEN", head: "x");
+
+        expect((await list(agentId: builder.id)).worktrees, [
+          SesoriAgentWorktree(
+            id: done.id,
+            path: done.path,
+            branch: "done",
+            verdict: SesoriAgentWorktreeVerdict.removable,
+          ),
+          SesoriAgentWorktree(
+            id: open.id,
+            path: open.path,
+            branch: "open",
+            verdict: SesoriAgentWorktreeVerdict.pullRequestOpen,
+          ),
+        ]);
+        expect((await list(agentId: orchestrator.id)).worktrees, isEmpty);
+        final missing = await route(
+          handler: GetAgentWorktreesHandler(worktrees: service),
+          request: makeRequest("GET", "/agents/agent-missing/worktrees"),
+        );
+        expect(missing.status, 404);
+      });
+
+      test("POST remove refuses an unsafe worktree with its reason and removes a safe one", () async {
+        final worktree = await merged(branch: "done");
+        await addOpenWork();
+
+        // Unlike remove_worktree, the user's remove keeps a working agent's worktree.
+        final refused = removal(
+          response: await remove(agentId: builder.id, worktreeId: worktree.id),
+        );
+        expect(refused.verdict, SesoriAgentWorktreeVerdict.agentHasOpenWork);
+        expect(refused.worktrees.single.verdict, SesoriAgentWorktreeVerdict.agentHasOpenWork);
+        expect(Directory(worktree.path).existsSync(), isTrue);
+
+        await work.delete(sessionId: builder.sessionId, itemId: "item-1");
+        File(p.join(worktree.path, "notes.txt")).writeAsStringSync("draft\n");
+        expect(
+          removal(
+            response: await remove(agentId: builder.id, worktreeId: worktree.id),
+          ).verdict,
+          SesoriAgentWorktreeVerdict.uncommittedChanges,
+        );
+        File(p.join(worktree.path, "notes.txt")).deleteSync();
+
+        final removed = removal(
+          response: await remove(agentId: builder.id, worktreeId: worktree.id),
+        );
+        expect(removed.verdict, SesoriAgentWorktreeVerdict.removable);
+        expect(removed.worktrees, isEmpty);
+        expect(Directory(worktree.path).existsSync(), isFalse);
+
+        expect((await remove(agentId: builder.id, worktreeId: worktree.id)).status, 404);
+        expect((await remove(agentId: orchestrator.id, worktreeId: worktree.id)).status, 404);
+      });
     });
   });
 }

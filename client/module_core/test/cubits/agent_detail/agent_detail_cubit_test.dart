@@ -79,6 +79,20 @@ const _claude = SesoriEligibleHarness(pluginId: "claude", name: "Claude", availa
 
 const _skills = SesoriAgentSkills(instructions: "Keep reports short.", own: [], shared: []);
 
+const _merged = SesoriAgentWorktree(
+  id: "wt-merged",
+  path: "/worktrees/repo/merged",
+  branch: "feat/merged",
+  verdict: SesoriAgentWorktreeVerdict.removable,
+);
+
+const _dirty = SesoriAgentWorktree(
+  id: "wt-dirty",
+  path: "/worktrees/repo/dirty",
+  branch: "feat/dirty",
+  verdict: SesoriAgentWorktreeVerdict.uncommittedChanges,
+);
+
 class _MockSessionAbortService() extends Mock implements SessionAbortService;
 
 void main() {
@@ -153,6 +167,9 @@ void main() {
     when(() => agentsRepository.loadWork(agentId: "seo"))
         .thenAnswer((_) async => ApiResponse.success([_open, _blocked, _done]));
     when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
+    when(
+      () => agentsRepository.loadWorktrees(agentId: "seo"),
+    ).thenAnswer((_) async => ApiResponse.success(const [_merged, _dirty]));
     when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
       (_) async => ApiResponse.success(
         SesoriCalendar(
@@ -196,8 +213,65 @@ void main() {
         pullRequests: const [_seoPullRequest],
         recurring: [_seoDuty],
         skills: _skills,
+        worktrees: const [_merged, _dirty],
       ),
     );
+  });
+
+  test("loads the worktrees once when the page opens and again on a pull to refresh, not on every turn", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    verify(() => agentsRepository.loadWorktrees(agentId: "seo")).called(1);
+
+    await cubit.refresh();
+    await pumpEventQueue();
+    verify(() => agentsRepository.loadWorktrees(agentId: "seo")).called(1);
+  });
+
+  test("a removed worktree leaves the list, a kept one says why, and a failed remove reloads the list", () async {
+    when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-dirty")).thenAnswer(
+      (_) async => ApiResponse.success(
+        const SesoriAgentWorktreeRemoval(
+          verdict: SesoriAgentWorktreeVerdict.uncommittedChanges,
+          worktrees: [_merged, _dirty],
+        ),
+      ),
+    );
+    when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-merged")).thenAnswer(
+      (_) async => ApiResponse.success(
+        const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.removable, worktrees: [_dirty]),
+      ),
+    );
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(
+      await cubit.removeWorktree(worktreeId: "wt-dirty"),
+      isA<AgentWorktreeRemoveAnswered>().having(
+        (outcome) => outcome.verdict,
+        "verdict",
+        SesoriAgentWorktreeVerdict.uncommittedChanges,
+      ),
+    );
+    expect((cubit.state as AgentDetailLoaded).worktrees, const [_merged, _dirty]);
+
+    expect(
+      await cubit.removeWorktree(worktreeId: "wt-merged"),
+      isA<AgentWorktreeRemoveAnswered>().having(
+        (outcome) => outcome.verdict,
+        "verdict",
+        SesoriAgentWorktreeVerdict.removable,
+      ),
+    );
+    expect((cubit.state as AgentDetailLoaded).worktrees, const [_dirty]);
+
+    when(
+      () => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-dirty"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    when(() => agentsRepository.loadWorktrees(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(const []));
+    expect(await cubit.removeWorktree(worktreeId: "wt-dirty"), isA<AgentWorktreeRemoveFailed>());
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).worktrees, isEmpty);
   });
 
   test("sets the agent's model and shows it, or says it could not", () async {

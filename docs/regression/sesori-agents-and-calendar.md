@@ -84,7 +84,15 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   recurring row shows its cadence, then "off" when disabled or "next <when>" for an enabled scheduled duty. A script
   duty reads "Checks every N min". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
   Open on GitHub, auto-merge, Stop watching); rows do not regroup under the user's finger, so an item that blocks or
-  unblocks keeps its card's place until the user lets go. Work items themselves open nothing. With nothing at all the tab says "No work yet."
+  unblocks keeps its card's place until the user lets go. Work items themselves open nothing. Last comes "Worktrees",
+  only while the agent has worktrees it made with `create_worktree` (no empty state): each row shows the branch, then
+  the verdict `list_worktrees` gives ("Merged, safe to remove", "Its folder is gone", or "Kept: <reason>", such as
+  "has local changes" or "agent working") and the folder, selectable on desktop. Its Remove applies the hourly
+  cleanup's full rule, agent liveness included, and never forces: a removed row closes with "Removed the worktree.
+  Its branch stays."; a refused one stays and an alert "Kept the worktree" gives the reason; an unreachable bridge
+  says "Could not remove the worktree…" and the list reloads. The worktrees load apart from the page (they ask GitHub),
+  when it first shows, on pull to refresh and after a remove, not on every turn end. With nothing at all the tab says
+  "No work yet."
 - Skills: Instructions first, then "<name>'s own" skills, then "From everyone". An own skill's subtitle says it is
   shared with other agents, or when the agent learned it, else its description. A skill row opens its text in a bottom
   sheet. With none of these the tab says the agent has no skills yet.
@@ -136,8 +144,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Not included | Not included | Not included | Not included |
-| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
-| L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item blocked on a To-do the user can't do, a watched PR and skills, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; open a PR row's card and Open on GitHub. On macOS: the agent page in the panel's Agents tab and a chat talk fold opening the page. |
+| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits; Worktrees hidden when none, verdicts, a refused and a successful Remove), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `agent_worktree_service_test` (the app's worktree list and remove routes), `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item blocked on a To-do the user can't do, a watched PR and skills, an agent with a merged clean worktree and a dirty one, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; open a PR row's card and Open on GitHub; Remove the dirty worktree (its reason shows) and the merged one (its row closes). On macOS: the agent page in the panel's Agents tab and a chat talk fold opening the page. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; a duty in a far time zone and across a daylight saving change; a chosen category or project that disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
 
@@ -166,7 +174,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 
 ## Known Limitations
 
-- Everything here is read-only; the user changes agents, duties and skills only by asking Sesori.
+- Beyond Stop, Pause, Resume, model and harness, cancelling wake-ups and removing worktrees, everything here is
+  read-only; the user changes duties and skills only by asking Sesori.
+- Worktrees made with plain `git worktree add` are not listed; cleaning those up is a later phase.
 - The Calendar refreshes only on reconnect, profile change and pull to refresh.
 - A check whose script keeps failing shows only as the `dutyScriptFailing` card in Sesori's chat; neither the Calendar
   nor the agent page marks it, since the wire carries no failing state per duty.
@@ -195,7 +205,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - `client/desktop/lib/features/sesori/desktop_sesori_side_panel.dart`
 - `client/app/lib/features/settings/check_ins_settings_screen.dart`, `skills_settings_screen.dart`
 - `bridge/app/lib/src/routing/get_agents_handler.dart`,
-  `get_agent_work_handler.dart`, `get_agent_skills_handler.dart`, `get_calendar_handler.dart`
+  `get_agent_work_handler.dart`, `get_agent_skills_handler.dart`, `get_calendar_handler.dart`,
+  `agent_worktree_handlers.dart` (with `services/agent_worktree_service.dart`)
 - `bridge/app/lib/src/services/duty_service.dart` (`calendar`, `_fires`)
 - `bridge/app/lib/src/services/sesori_setup_service.dart` (profile counts)
 - `bridge/app/lib/src/repositories/work_list_repository.dart` (`changedSessions`),

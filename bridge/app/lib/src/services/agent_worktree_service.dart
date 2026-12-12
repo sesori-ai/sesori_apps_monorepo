@@ -159,6 +159,36 @@ class AgentWorktreeService({
       }
       members = [agent];
     }
+    return await _listingsOf(members: members, askingSessionId: caller.sessionId);
+  }
+
+  /// The tracked worktrees of [agentId], for the user's app, as
+  /// [listWorktrees] lists them to an orchestrator; null when no member has
+  /// that id.
+  Future<List<AgentWorktreeListing>?> listForUser({required String agentId}) async {
+    final agent = await _agents.agentIncludingRetired(agentId: agentId);
+    if (agent == null) return null;
+    return await _listingsOf(members: [agent], askingSessionId: null);
+  }
+
+  /// Removes [agentId]'s worktree [worktreeId] for the user now, under the
+  /// full rule of the cleanup pass, its "agent is still working" check
+  /// included, and never forced. Returns what happened, or null when [agentId]
+  /// made no tracked worktree of that id.
+  Future<AgentWorktreeVerdict?> removeForUser({required String agentId, required String worktreeId}) async {
+    final agent = await _agents.agentIncludingRetired(agentId: agentId);
+    if (agent == null) return null;
+    final worktree = (await _agentWorktrees.ofAgents(agentIds: [agent.id]))
+        .where((it) => it.id == worktreeId)
+        .firstOrNull;
+    if (worktree == null) return null;
+    return await cleanUp(worktree: worktree, agent: agent, checkLiveness: true);
+  }
+
+  Future<List<AgentWorktreeListing>> _listingsOf({
+    required List<SesoriAgent> members,
+    required String? askingSessionId,
+  }) async {
     final membersById = {for (final member in members) member.id: member};
     return [
       for (final worktree in await _agentWorktrees.ofAgents(agentIds: membersById.keys.toList()))
@@ -170,7 +200,7 @@ class AgentWorktreeService({
               worktree: worktree,
               agent: agent,
               checkLiveness: true,
-              askingSessionId: caller.sessionId,
+              askingSessionId: askingSessionId,
             ),
           ),
     ];

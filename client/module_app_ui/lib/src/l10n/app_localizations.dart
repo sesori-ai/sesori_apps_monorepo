@@ -7720,6 +7720,138 @@ abstract class AppLocalizations {
   /// **'No work yet.'**
   String get sesoriWorkEmpty;
 
+  /// Heading on an agent's Work tab over the git worktrees it made with create_worktree. Shown only while it has some.
+  ///
+  /// In en, this message translates to:
+  /// **'Worktrees'**
+  String get sesoriWorktrees;
+
+  /// Button on one of an agent's worktrees. It removes the worktree only when it is safe to, under the same rule as the hourly cleanup, and never forces it.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get sesoriWorktreeRemove;
+
+  /// Status of a worktree whose pull request merged at its last commit, with nothing uncommitted and its agent done; the hourly cleanup removes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged, safe to remove'**
+  String get sesoriWorktreeRemovable;
+
+  /// Status of a worktree whose folder was deleted outside Sesori; Sesori only stops tracking it.
+  ///
+  /// In en, this message translates to:
+  /// **'Its folder is gone'**
+  String get sesoriWorktreeFolderGone;
+
+  /// Status of a worktree the cleanup keeps, with why.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept: {reason}'**
+  String sesoriWorktreeKept(String reason);
+
+  /// No description provided for @sesoriWorktreeReasonOutsideRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'outside Sesori\'s worktrees folder'**
+  String get sesoriWorktreeReasonOutsideRoot;
+
+  /// No description provided for @sesoriWorktreeReasonAgentPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'agent paused'**
+  String get sesoriWorktreeReasonAgentPaused;
+
+  /// No description provided for @sesoriWorktreeReasonAgentRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'agent working'**
+  String get sesoriWorktreeReasonAgentRunning;
+
+  /// No description provided for @sesoriWorktreeReasonAgentHasOpenWork.
+  ///
+  /// In en, this message translates to:
+  /// **'agent has open work'**
+  String get sesoriWorktreeReasonAgentHasOpenWork;
+
+  /// No description provided for @sesoriWorktreeReasonUncommittedChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'has local changes'**
+  String get sesoriWorktreeReasonUncommittedChanges;
+
+  /// No description provided for @sesoriWorktreeReasonCommitsOnNoBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'has commits on no branch'**
+  String get sesoriWorktreeReasonCommitsOnNoBranch;
+
+  /// No description provided for @sesoriWorktreeReasonNoPullRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'no PR for its branch'**
+  String get sesoriWorktreeReasonNoPullRequest;
+
+  /// No description provided for @sesoriWorktreeReasonPullRequestOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'PR not merged'**
+  String get sesoriWorktreeReasonPullRequestOpen;
+
+  /// No description provided for @sesoriWorktreeReasonPullRequestClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'PR closed without merging'**
+  String get sesoriWorktreeReasonPullRequestClosed;
+
+  /// No description provided for @sesoriWorktreeReasonCommitsAfterMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'commits after the PR merged'**
+  String get sesoriWorktreeReasonCommitsAfterMerge;
+
+  /// No description provided for @sesoriWorktreeReasonPullRequestUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'could not check its PR'**
+  String get sesoriWorktreeReasonPullRequestUnchecked;
+
+  /// No description provided for @sesoriWorktreeReasonRemovalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'git could not remove it'**
+  String get sesoriWorktreeReasonRemovalFailed;
+
+  /// Why a worktree is kept, when a newer bridge gave a reason this app does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'update Sesori to see why'**
+  String get sesoriWorktreeReasonUnknown;
+
+  /// No description provided for @sesoriWorktreeRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed the worktree. Its branch stays.'**
+  String get sesoriWorktreeRemoved;
+
+  /// No description provided for @sesoriWorktreeForgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'Its folder was already gone, so Sesori stopped tracking it.'**
+  String get sesoriWorktreeForgotten;
+
+  /// Title of the alert after Remove on a worktree that was not safe to remove; its message says why.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept the worktree'**
+  String get sesoriWorktreeKeptTitle;
+
+  /// No description provided for @sesoriWorktreeRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove the worktree. Reconnect and try again.'**
+  String get sesoriWorktreeRemoveFailed;
+
   /// Progress of a work item's steps.
   ///
   /// In en, this message translates to:

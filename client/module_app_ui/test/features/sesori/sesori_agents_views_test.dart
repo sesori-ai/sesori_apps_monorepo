@@ -177,7 +177,24 @@ final _page = AgentDetailState.loaded(
       ),
     ],
   ),
+  worktrees: const [],
 );
+
+const _mergedWorktree = SesoriAgentWorktree(
+  id: "wt-merged",
+  path: "/worktrees/site-1a2b/feat-titles",
+  branch: "feat/titles",
+  verdict: SesoriAgentWorktreeVerdict.removable,
+);
+
+const _dirtyWorktree = SesoriAgentWorktree(
+  id: "wt-dirty",
+  path: "/worktrees/site-1a2b/feat-sitemap",
+  branch: "feat/sitemap",
+  verdict: SesoriAgentWorktreeVerdict.uncommittedChanges,
+);
+
+final _pageWithWorktrees = (_page as AgentDetailLoaded).copyWith(worktrees: const [_mergedWorktree, _dirtyWorktree]);
 
 void main() {
   testWidgets("Agents lists Sesori and each agent with its state and label", (tester) async {
@@ -651,6 +668,119 @@ void main() {
 
     expect(find.text("Wake-ups"), findsNothing);
     expect(tester.getTopLeft(duty).dy, lessThan(midway), reason: "the rows below rise over time, not at once");
+  });
+
+  testWidgets("an agent's Work tab has no Worktrees section while it has no worktrees", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Worktrees"), findsNothing);
+    expect(find.byKey(const Key("sesori-agent-worktree-wt-merged")), findsNothing);
+  });
+
+  testWidgets("an agent's Work tab lists its worktrees last, with branch, verdict and folder", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_pageWithWorktrees);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final merged = find.byKey(const Key("sesori-agent-worktree-wt-merged"));
+    final dirty = find.byKey(const Key("sesori-agent-worktree-wt-dirty"));
+    await tester.ensureVisible(dirty);
+    await tester.pumpAndSettle();
+    expect(find.text("Worktrees"), findsOneWidget);
+    expect(find.descendant(of: merged, matching: find.text("feat/titles")), findsOneWidget);
+    expect(
+      find.descendant(of: merged, matching: find.text("Merged, safe to remove\n/worktrees/site-1a2b/feat-titles")),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dirty, matching: find.text("Kept: has local changes\n/worktrees/site-1a2b/feat-sitemap")),
+      findsOneWidget,
+    );
+    expect(tester.getTopLeft(merged).dy, lessThan(tester.getTopLeft(dirty).dy));
+  });
+
+  testWidgets("removing a worktree that is not safe to remove says why and keeps its row", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_pageWithWorktrees);
+    when(() => cubit.removeWorktree(worktreeId: "wt-dirty")).thenAnswer(
+      (_) async => const AgentWorktreeRemoveAnswered(verdict: SesoriAgentWorktreeVerdict.uncommittedChanges),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final remove = find.byKey(const Key("sesori-agent-worktree-remove-wt-dirty"));
+    await tester.ensureVisible(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+
+    verify(() => cubit.removeWorktree(worktreeId: "wt-dirty")).called(1);
+    expect(find.text("Kept the worktree"), findsOneWidget);
+    expect(find.text("has local changes"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-agent-worktree-wt-dirty")), findsOneWidget);
+  });
+
+  testWidgets("a removed worktree's row closes and the removal is confirmed", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    final states = StreamController<AgentDetailState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: _pageWithWorktrees);
+    when(() => cubit.removeWorktree(worktreeId: "wt-merged")).thenAnswer((_) async {
+      states.add(_pageWithWorktrees.copyWith(worktrees: const [_dirtyWorktree]));
+      return const AgentWorktreeRemoveAnswered(verdict: SesoriAgentWorktreeVerdict.removable);
+    });
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final remove = find.byKey(const Key("sesori-agent-worktree-remove-wt-merged"));
+    await tester.ensureVisible(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+
+    expect(find.text("Removed the worktree. Its branch stays."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-agent-worktree-wt-merged")), findsNothing);
+    expect(find.byKey(const Key("sesori-agent-worktree-wt-dirty")), findsOneWidget);
   });
 
   testWidgets("an agent's Work tab lists blocked work after open work, with what each item waits on", (tester) async {

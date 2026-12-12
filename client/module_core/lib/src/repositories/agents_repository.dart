@@ -48,6 +48,23 @@ class AgentsRepository({required final AgentsApi _api}) {
   /// [agentId]'s instructions, its own skills and the ones everyone shares.
   Future<ApiResponse<SesoriAgentSkills>> loadSkills({required String agentId}) => _api.getSkills(agentId: agentId);
 
+  /// The worktrees [agentId] made with `create_worktree`, oldest first, each
+  /// with what the bridge's cleanup would do with it now.
+  Future<ApiResponse<List<SesoriAgentWorktree>>> loadWorktrees({required String agentId}) async {
+    return switch (await _api.getWorktrees(agentId: agentId)) {
+      SuccessResponse(:final data) => ApiResponse.success(data.worktrees),
+      ErrorResponse(:final error) => ApiResponse.error(error),
+    };
+  }
+
+  /// Removes [agentId]'s worktree [worktreeId] when the bridge's cleanup rule
+  /// lets it go, never forced, and answers with what happened and the
+  /// agent's worktrees after it.
+  Future<ApiResponse<SesoriAgentWorktreeRemoval>> removeWorktree({
+    required String agentId,
+    required String worktreeId,
+  }) => _api.removeWorktree(agentId: agentId, worktreeId: worktreeId);
+
   /// Pauses [agentId] for the user, which stops its running turn, or resumes
   /// it, whoever paused it. Answers with the agent as it is now. Throws
   /// [SesoriAgentPauseUnavailableException] on a bridge without the routes.

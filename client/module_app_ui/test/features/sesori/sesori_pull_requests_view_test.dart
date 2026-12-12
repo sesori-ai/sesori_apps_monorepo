@@ -79,6 +79,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
   pullRequests: pullRequests,
   recurring: const [],
   skills: const SesoriAgentSkills(instructions: null, own: [], shared: []),
+  worktrees: const [],
 );
 
 void main() {

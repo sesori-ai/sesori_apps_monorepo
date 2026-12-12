@@ -55,6 +55,11 @@ sealed class AgentDetailState with _$AgentDetailState {
     /// The duties that add items to its list, oldest first.
     required List<SesoriCalendarDuty> recurring,
     required SesoriAgentSkills skills,
+
+    /// The worktrees it made with `create_worktree`, oldest first, each with
+    /// what the bridge's cleanup would do with it. Empty until they load,
+    /// after the page first shows.
+    required List<SesoriAgentWorktree> worktrees,
   }) = AgentDetailLoaded;
 }
 
@@ -78,3 +83,14 @@ enum AgentPauseOutcome() {
   /// The connected bridge cannot pause an agent from the app.
   olderBridge,
 }
+
+/// How a Remove tap on one of the agent's worktrees went.
+sealed class const AgentWorktreeRemoveOutcome();
+
+/// The bridge answered with what it did: removed the worktree, forgot it
+/// because its folder was gone, or kept it for the reason [verdict] names.
+final class const AgentWorktreeRemoveAnswered({required final SesoriAgentWorktreeVerdict verdict})
+    extends AgentWorktreeRemoveOutcome;
+
+/// The bridge could not be asked, or no longer tracks the worktree.
+final class const AgentWorktreeRemoveFailed() extends AgentWorktreeRemoveOutcome;

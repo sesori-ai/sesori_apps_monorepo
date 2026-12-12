@@ -4519,6 +4519,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriWorkEmpty => 'No work yet.';
 
   @override
+  String get sesoriWorktrees => 'Worktrees';
+
+  @override
+  String get sesoriWorktreeRemove => 'Remove';
+
+  @override
+  String get sesoriWorktreeRemovable => 'Merged, safe to remove';
+
+  @override
+  String get sesoriWorktreeFolderGone => 'Its folder is gone';
+
+  @override
+  String sesoriWorktreeKept(String reason) {
+    return 'Kept: $reason';
+  }
+
+  @override
+  String get sesoriWorktreeReasonOutsideRoot => 'outside Sesori\'s worktrees folder';
+
+  @override
+  String get sesoriWorktreeReasonAgentPaused => 'agent paused';
+
+  @override
+  String get sesoriWorktreeReasonAgentRunning => 'agent working';
+
+  @override
+  String get sesoriWorktreeReasonAgentHasOpenWork => 'agent has open work';
+
+  @override
+  String get sesoriWorktreeReasonUncommittedChanges => 'has local changes';
+
+  @override
+  String get sesoriWorktreeReasonCommitsOnNoBranch => 'has commits on no branch';
+
+  @override
+  String get sesoriWorktreeReasonNoPullRequest => 'no PR for its branch';
+
+  @override
+  String get sesoriWorktreeReasonPullRequestOpen => 'PR not merged';
+
+  @override
+  String get sesoriWorktreeReasonPullRequestClosed => 'PR closed without merging';
+
+  @override
+  String get sesoriWorktreeReasonCommitsAfterMerge => 'commits after the PR merged';
+
+  @override
+  String get sesoriWorktreeReasonPullRequestUnchecked => 'could not check its PR';
+
+  @override
+  String get sesoriWorktreeReasonRemovalFailed => 'git could not remove it';
+
+  @override
+  String get sesoriWorktreeReasonUnknown => 'update Sesori to see why';
+
+  @override
+  String get sesoriWorktreeRemoved => 'Removed the worktree. Its branch stays.';
+
+  @override
+  String get sesoriWorktreeForgotten => 'Its folder was already gone, so Sesori stopped tracking it.';
+
+  @override
+  String get sesoriWorktreeKeptTitle => 'Kept the worktree';
+
+  @override
+  String get sesoriWorktreeRemoveFailed => 'Could not remove the worktree. Reconnect and try again.';
+
+  @override
   String sesoriWorkSubtasksDone(int done, int total) {
     return '$done of $total done';
   }
