@@ -1,0 +1,225 @@
+import "package:clock/clock.dart";
+import "package:path/path.dart" as p;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart";
+import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
+import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart" show GhCliException;
+
+import "../repositories/agent_worktree_repository.dart";
+import "../repositories/models/agent_worktree.dart";
+import "../repositories/models/sesori_agent.dart";
+import "../repositories/project_catalog_identity_calculator.dart";
+import "../repositories/sesori_agent_repository.dart";
+import "../repositories/session_interruption_repository.dart";
+import "../repositories/session_repository.dart";
+import "../repositories/work_list_repository.dart";
+import "../repositories/worktree_repository.dart";
+import "agent_worktree_cleanup_calculator.dart";
+import "project_mutation_service.dart";
+
+/// Why [AgentWorktreeService] refused a call.
+enum AgentWorktreeRefusal() {
+  /// The caller is neither an orchestrator nor an agent.
+  notSesori,
+
+  /// Only an orchestrator may name another member.
+  orchestratorOnly,
+
+  /// The caller's profile has no member of that id.
+  unknownAgent,
+  blankBranch,
+  folderNotAbsolute,
+  folderNotFound,
+  folderNotDirectory,
+
+  /// No folder was given and the caller works in no project.
+  projectless,
+
+  /// The folder is not a git repository with at least one commit.
+  notGitRepository,
+
+  /// Something is already at the worktree's path.
+  pathTaken,
+
+  /// No base was given and the default branch could not be resolved.
+  noBase,
+
+  /// Git could not add the worktree.
+  gitFailed,
+}
+
+class const AgentWorktreeRefusedException({required final AgentWorktreeRefusal reason}) implements Exception {
+  @override
+  String toString() => "AgentWorktreeRefusedException: ${reason.name}";
+}
+
+/// A tracked worktree with the member that made it and what the cleanup
+/// pass would do with it now.
+final class const AgentWorktreeListing({
+  required final AgentWorktree worktree,
+  required final SesoriAgent agent,
+  required final AgentWorktreeVerdict verdict,
+});
+
+/// Creates the git worktrees Sesori's orchestrators and agents work in,
+/// under the bridge's worktrees root, and tracks each with the member that
+/// made it, so it can be removed once that member is done with it.
+class AgentWorktreeService({
+  required final SesoriAgentRepository _agents,
+  required final SessionRepository _sessions,
+  required final SessionInterruptionRepository _interruptions,
+  required final WorkListRepository _work,
+  required final ProjectMutationService _projects,
+  required final ProjectCatalogIdentityCalculator _projectIdentity,
+  required final WorktreeRepository _worktrees,
+  required final AgentWorktreeRepository _agentWorktrees,
+  required final AgentWorktreeCleanupCalculator _calculator,
+  required final Clock _clock,
+}) {
+  /// Adds a worktree on [branch] for the repository in [folder], or in the
+  /// caller's own project when null, and records it as the caller's. An
+  /// existing [branch] is checked out; a new one starts at [base], or at the
+  /// freshly fetched default branch when null.
+  Future<AgentWorktree> createWorktree({
+    required SesoriToolCaller caller,
+    required String? folder,
+    required String branch,
+    required String? base,
+  }) async {
+    final member = await _member(caller: caller);
+    final branchName = branch.trim();
+    if (branchName.isEmpty) throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.blankBranch);
+    final projectId = folder == null ? await _projectOfMember(member: member) : await _projectOf(folder: folder);
+    final projectPath = await _worktrees.resolveProjectPath(projectId: projectId);
+    if (!await _worktrees.isGitInitialized(projectPath: projectPath) ||
+        !await _worktrees.hasAtLeastOneCommit(projectPath: projectPath)) {
+      throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.notGitRepository);
+    }
+    final path = _worktrees.worktreePathFor(projectPath: projectPath, slug: branchName.replaceAll("/", "-"));
+    if (_worktrees.worktreePathExists(worktreePath: path)) {
+      throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.pathTaken);
+    }
+    final bool added;
+    if (await _worktrees.branchExists(projectPath: projectPath, branchName: branchName)) {
+      added = await _worktrees.addWorktreeOnBranch(
+        projectPath: projectPath,
+        worktreePath: path,
+        branchName: branchName,
+      );
+    } else {
+      final startPoint =
+          base ??
+          (await _worktrees.resolveBaseBranchAndCommit(
+            projectId: projectId,
+            projectPath: projectPath,
+            refreshOrigin: true,
+          ))?.startPoint ??
+          (throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.noBase));
+      added = await _worktrees.addWorktreeOnNewBranch(
+        projectPath: projectPath,
+        worktreePath: path,
+        branchName: branchName,
+        startPoint: startPoint,
+      );
+    }
+    if (!added) throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.gitFailed);
+    final worktree = await _agentWorktrees.record(
+      agentId: member.id,
+      projectId: projectId,
+      path: path,
+      branch: branchName,
+      now: _clock.now().toUtc(),
+    );
+    Log.i("Agent ${member.id} added worktree $path on $branchName");
+    return worktree;
+  }
+
+  /// The tracked worktrees the caller may see, oldest first, each with what
+  /// the cleanup pass would do with it now: an agent's own, or for an
+  /// orchestrator those of [agentId], or of its whole profile when null.
+  Future<List<AgentWorktreeListing>> listWorktrees({required SesoriToolCaller caller, required String? agentId}) async {
+    final member = await _member(caller: caller);
+    final List<SesoriAgent> members;
+    if (agentId == null) {
+      members = switch (member.role) {
+        SesoriAgentRole.orchestrator => await _agents.membersIncludingRetired(profileId: member.profileId),
+        SesoriAgentRole.agent => [member],
+      };
+    } else {
+      if (member.role != SesoriAgentRole.orchestrator) {
+        throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.orchestratorOnly);
+      }
+      final agent = await _agents.agentIncludingRetired(agentId: agentId);
+      if (agent == null || agent.profileId != member.profileId) {
+        throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.unknownAgent);
+      }
+      members = [agent];
+    }
+    final membersById = {for (final member in members) member.id: member};
+    return [
+      for (final worktree in await _agentWorktrees.ofAgents(agentIds: membersById.keys.toList()))
+        if (membersById[worktree.agentId] case final agent?)
+          AgentWorktreeListing(
+            worktree: worktree,
+            agent: agent,
+            verdict: await verdictOf(worktree: worktree, agent: agent),
+          ),
+    ];
+  }
+
+  /// What the cleanup pass would do with [worktree], made by [agent], now.
+  Future<AgentWorktreeVerdict> verdictOf({required AgentWorktree worktree, required SesoriAgent agent}) async {
+    final local = _calculator.localVerdict(
+      underRoot: _worktrees.isUnderWorktreesRoot(path: worktree.path),
+      folderExists: _worktrees.worktreePathExists(worktreePath: worktree.path),
+      agent: agent,
+      runningTurn: await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
+      items: await _work.itemsOf(sessionId: agent.sessionId),
+      safety: await _worktrees.checkWorktreeSafety(worktreePath: worktree.path, baseCommit: null),
+    );
+    if (local != null) return local;
+    final BranchPullRequest? pullRequest;
+    try {
+      pullRequest = await _agentWorktrees.pullRequestOf(worktree: worktree);
+    } on GhCliException catch (error, stackTrace) {
+      Log.w("Could not ask GitHub about the pull request of ${worktree.branch} in ${worktree.path}", error, stackTrace);
+      return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.pullRequestUnchecked);
+    }
+    return _calculator.pullRequestVerdict(
+      pullRequest: pullRequest,
+      head: await _worktrees.headCommit(worktreePath: worktree.path),
+    );
+  }
+
+  Future<SesoriAgent> _member({required SesoriToolCaller caller}) async =>
+      await _agents.agentForSession(sessionId: caller.sessionId) ??
+      (throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.notSesori));
+
+  /// The catalog project [member]'s session works in.
+  Future<String> _projectOfMember({required SesoriAgent member}) async {
+    final session =
+        await _sessions.getStoredSession(sessionId: member.sessionId) ??
+        (throw StateError("Session ${member.sessionId} of ${member.id} is not stored"));
+    if (_projectIdentity.isScratchRoot(path: session.projectId)) {
+      throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.projectless);
+    }
+    return session.projectId;
+  }
+
+  /// The catalog project of [folder], opened when it is not listed yet.
+  Future<String> _projectOf({required String folder}) async {
+    if (!p.isAbsolute(folder)) {
+      throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.folderNotAbsolute);
+    }
+    return switch (await _projects.openProject(path: folder, gitAction: OpenProjectGitAction.openWithoutGit)) {
+      OpenProjectSuccess(:final project) => project.id,
+      OpenProjectDirectoryNotFound() => throw const AgentWorktreeRefusedException(
+        reason: AgentWorktreeRefusal.folderNotFound,
+      ),
+      OpenProjectPathNotDirectory() => throw const AgentWorktreeRefusedException(
+        reason: AgentWorktreeRefusal.folderNotDirectory,
+      ),
+      OpenProjectGitChoiceRequired() => throw StateError("Opening without Git never asks about Git"),
+    };
+  }
+}

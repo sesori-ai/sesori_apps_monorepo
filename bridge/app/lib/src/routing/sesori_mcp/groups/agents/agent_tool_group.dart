@@ -1,10 +1,12 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/learning_repository.dart";
+import "../../../../repositories/models/agent_worktree.dart";
 import "../../../../repositories/models/harness_start_blocker.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
+import "../../../../services/agent_worktree_service.dart";
 import "../../../../services/outside_session_service.dart";
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
@@ -12,10 +14,12 @@ import "agent_tool.dart";
 import "sesori_playbook.dart";
 
 /// The roster of a profile: its orchestrator starts, lists, resumes and
-/// retires agents, an agent pauses itself, and both read their brief.
+/// retires agents, an agent pauses itself, and both read their brief and
+/// make the git worktrees they work in.
 class AgentToolGroup({
   required final SesoriAgentService _agents,
   required final OutsideSessionService _outsideSessions,
+  required final AgentWorktreeService _worktrees,
 }) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
 
@@ -31,7 +35,8 @@ class AgentToolGroup({
   @override
   String get instructions =>
       "In Sesori's own sessions, call get_brief when your conversation starts and again after every compaction: "
-      "it holds who you are and your instructions.";
+      "it holds who you are and your instructions. Make git worktrees with create_worktree, never with "
+      "`git worktree add`; Sesori removes them after their PR merges and your work list is empty.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in AgentTool.values) tool.definition];
@@ -66,6 +71,8 @@ class AgentToolGroup({
       return SesoriToolFailure(text: _outsideSessionRefusal(reason: error.reason));
     } on SesoriAgentMoveRefusedException catch (error) {
       return SesoriToolFailure(text: _moveRefusal(reason: error.reason));
+    } on AgentWorktreeRefusedException catch (error) {
+      return SesoriToolFailure(text: _worktreeRefusal(reason: error.reason));
     }
   }
 
@@ -181,6 +188,21 @@ class AgentToolGroup({
           label: optionalToolText(value: args.label),
         );
         return "${agent.name} (id: ${agent.id}) now owns that session. Its role is saved as its instructions.";
+      case AgentTool.createWorktree:
+        final args = _arguments.parse(json: arguments, fromJson: CreateWorktreeArguments.fromJson);
+        final worktree = await _worktrees.createWorktree(
+          caller: caller,
+          folder: optionalToolText(value: args.folder),
+          branch: args.branch,
+          base: optionalToolText(value: args.base),
+        );
+        return "Made a worktree on ${worktree.branch} at ${worktree.path}. Work there; Sesori removes it once its pull "
+            "request has merged and your work list is empty.";
+      case AgentTool.listWorktrees:
+        final args = _arguments.parse(json: arguments, fromJson: ListWorktreesArguments.fromJson);
+        final listings = await _worktrees.listWorktrees(caller: caller, agentId: optionalToolText(value: args.agentId));
+        if (listings.isEmpty) return "No worktrees made with create_worktree.";
+        return [for (final listing in listings) _worktreeLine(listing: listing)].join("\n");
       case AgentTool.pauseSelf:
         final args = _arguments.parse(json: arguments, fromJson: PauseSelfArguments.fromJson);
         final pause = await _agents.pauseSelf(
@@ -298,6 +320,55 @@ class AgentToolGroup({
       OutsideSessionRefusal.sessionArchived => "That session is archived.",
       OutsideSessionRefusal.sessionIsSesoris =>
         "That session is already Sesori's: an orchestrator's or an agent's, of this profile or another.",
+    };
+  }
+
+  String _worktreeLine({required AgentWorktreeListing listing}) {
+    return [
+      "- ${listing.worktree.branch}",
+      "  path: ${listing.worktree.path}",
+      "  made by: ${listing.agent.name}",
+      "  ${_verdictText(verdict: listing.verdict)}",
+    ].join("\n");
+  }
+
+  String _verdictText({required AgentWorktreeVerdict verdict}) => switch (verdict) {
+    AgentWorktreeRemovable() => "would remove",
+    AgentWorktreeFolderGone() => "would forget: its folder is gone",
+    AgentWorktreeKept(:final reason) => "kept: ${_keepReasonText(reason: reason)}",
+  };
+
+  String _keepReasonText({required AgentWorktreeKeepReason reason}) => switch (reason) {
+    AgentWorktreeKeepReason.outsideRoot => "outside Sesori's worktrees folder",
+    AgentWorktreeKeepReason.agentPaused => "its agent is paused",
+    AgentWorktreeKeepReason.agentRunning => "its agent is working",
+    AgentWorktreeKeepReason.agentHasOpenWork => "its agent has open work",
+    AgentWorktreeKeepReason.uncommittedChanges => "uncommitted changes",
+    AgentWorktreeKeepReason.commitsOnNoBranch => "commits on no branch",
+    AgentWorktreeKeepReason.noPullRequest => "no PR for its branch",
+    AgentWorktreeKeepReason.pullRequestOpen => "PR not merged",
+    AgentWorktreeKeepReason.pullRequestClosed => "PR closed without merging",
+    AgentWorktreeKeepReason.commitsAfterMerge => "commits after the PR merged",
+    AgentWorktreeKeepReason.pullRequestUnchecked => "could not check its PR",
+  };
+
+  String _worktreeRefusal({required AgentWorktreeRefusal reason}) {
+    return switch (reason) {
+      AgentWorktreeRefusal.notSesori => "Only Sesori and its agents use these tools.",
+      AgentWorktreeRefusal.orchestratorOnly => "Only Sesori, the orchestrator, can list another agent's worktrees.",
+      AgentWorktreeRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
+      AgentWorktreeRefusal.blankBranch => "branch is empty.",
+      AgentWorktreeRefusal.folderNotAbsolute => "folder must be an absolute path.",
+      AgentWorktreeRefusal.folderNotFound => "folder does not exist.",
+      AgentWorktreeRefusal.folderNotDirectory => "folder is not a directory.",
+      AgentWorktreeRefusal.projectless => "You work in no project; pass folder, the git repository to use.",
+      AgentWorktreeRefusal.notGitRepository => "That folder is not a git repository with at least one commit.",
+      AgentWorktreeRefusal.pathTaken =>
+        "Something is already at that branch's worktree path; list_worktrees shows the worktrees you made.",
+      AgentWorktreeRefusal.noBase => "The default branch could not be found; pass base.",
+      AgentWorktreeRefusal.gitFailed =>
+        "git could not add the worktree, for example because the branch is checked out in another worktree or "
+            "base is not a commit.",
     };
   }
 

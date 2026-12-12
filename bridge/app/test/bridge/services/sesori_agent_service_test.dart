@@ -34,6 +34,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_gr
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/sesori_playbook.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart" show PluginRuntimeBlocked, PluginRuntimeFailed;
+import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
@@ -290,7 +291,7 @@ void main() {
       autoApproval: approvals,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
-    tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions);
+    tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
 
     for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
       final profile = await profiles.createProfile(name: name, orchestratorPluginId: "fake");
@@ -2283,6 +2284,11 @@ class _Sends() implements SessionSendService {
     await afterTargetCheck?.call();
   }
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedAgentWorktreeService() implements AgentWorktreeService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
