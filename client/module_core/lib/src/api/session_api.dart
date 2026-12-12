@@ -476,8 +476,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     );
   }
 
-  /// Starts the session's harness process without running a turn. A bridge
-  /// that predates the route answers 404.
+  /// Starts the session's harness process without running a turn.
   Future<ApiResponse<StartSessionProcessResponse>> startSessionProcess({required String sessionId}) {
     return _client.post(
       "/session/process/start",
