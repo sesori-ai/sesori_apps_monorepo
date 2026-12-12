@@ -279,6 +279,137 @@ void main() {
     expect(await _copySelection(tester: tester), "message.\n• An item\nLast");
   });
 
+  group("a cross-message selection's highlight repaints after a rebuild drops", () {
+    // A rebuild that drops selected text, as a streamed message's or a list's
+    // does, leaves it registered until the frame ends, after the paint.
+    Future<void> selectAcrossAndRebuild({
+      required WidgetTester tester,
+      required Widget Function({required bool rebuilt}) lastMessage,
+    }) async {
+      const firstKey = Key("first");
+      final rebuilt = ValueNotifier(false);
+      addTearDown(rebuilt.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PregoReadableSelectionArea(
+              child: PregoNestedSelectionHighlight(
+                moved: rebuilt,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const PregoReadableSelectionArea(child: Text("First message.", key: firstKey)),
+                      const SizedBox(height: 40),
+                      ValueListenableBuilder(
+                        valueListenable: rebuilt,
+                        builder: (context, rebuilt, _) => lastMessage(rebuilt: rebuilt),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final first = _renderParagraph(tester: tester, textKey: firstKey);
+      final gesture = await tester.startGesture(
+        _textPosition(paragraph: first, offset: 6),
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await gesture.moveTo(tester.getBottomRight(find.byType(Scaffold)) - const Offset(30, 30));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      expect(find.byType(PregoNestedSelectionHighlight), paints..path());
+
+      rebuilt.value = true;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PregoNestedSelectionHighlight), paints..path());
+    }
+
+    testWidgets("a selected text in a message", (tester) async {
+      await selectAcrossAndRebuild(
+        tester: tester,
+        lastMessage: ({required rebuilt}) => PregoReadableSelectionArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text("Last message."),
+              // A new widget, not an update, as a markdown block's kind changes.
+              Text("Streamed text.", key: ValueKey(rebuilt)),
+            ],
+          ),
+        ),
+      );
+    });
+
+    testWidgets("a selected message", (tester) async {
+      await selectAcrossAndRebuild(
+        tester: tester,
+        lastMessage: ({required rebuilt}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const PregoReadableSelectionArea(child: Text("Middle message.")),
+            if (!rebuilt) const PregoReadableSelectionArea(child: Text("Last message.")),
+          ],
+        ),
+      );
+    });
+  });
+
+  testWidgets("reading a selection in the frame a rebuild drops selected text skips that text", (tester) async {
+    final outer = GlobalKey<PregoReadableSelectionAreaState>();
+    final rebuilt = ValueNotifier(false);
+    addTearDown(rebuilt.dispose);
+    String? readInRebuildFrame;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PregoReadableSelectionArea(
+            key: outer,
+            child: ValueListenableBuilder(
+              valueListenable: rebuilt,
+              builder: (context, rebuilt, _) => CustomPaint(
+                // Reads the selection while the frame paints, before the
+                // dropped text unregisters.
+                foregroundPainter: _OnPaint(
+                  onPaint: rebuilt ? () => readInRebuildFrame = outer.currentState?.selectedText : null,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const PregoReadableSelectionArea(child: Text("First message.")),
+                    PregoReadableSelectionArea(child: Text("Last message.", key: ValueKey(rebuilt))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    outer.currentState?.selectAll();
+    await tester.pump();
+    final before = outer.currentState?.selectedText;
+    expect(before, contains("Last message."));
+
+    rebuilt.value = true;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(readInRebuildFrame, isNotNull);
+  });
+
   testWidgets(
     "up and down move a text field's caret on a selectable page",
     (tester) async {
@@ -373,4 +504,12 @@ Offset _textPosition({required RenderParagraph paragraph, required int offset}) 
         paragraph.getOffsetForCaret(TextPosition(offset: offset), caret) + Offset(0, paragraph.preferredLineHeight),
       ) +
       const Offset(0, -2);
+}
+
+class _OnPaint({required final VoidCallback? onPaint}) extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) => onPaint?.call();
+
+  @override
+  bool shouldRepaint(_OnPaint oldDelegate) => true;
 }

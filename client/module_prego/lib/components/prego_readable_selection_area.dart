@@ -159,9 +159,23 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     }
   }
 
+  // An area a rebuild drops, as a list's does with a row, stays registered
+  // until the frame ends, after the paint, with its text already out of the
+  // render tree, where the outer area's highlight cannot measure it.
+  @override
+  void deactivate() {
+    _outer?._selectionDelegate.nested.remove(_selectionDelegate);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _outer?._selectionDelegate.nested.add(_selectionDelegate);
+  }
+
   @override
   void dispose() {
-    _outer?._selectionDelegate.nested.remove(_selectionDelegate);
     _selectionDelegate.dispose();
     _focusNode
       ..removeListener(_clearWhenFocusMovesIn)
@@ -598,7 +612,7 @@ class _RenderNestedSelectionHighlight({
     final boxes = <Rect>[];
     for (final selectable in area.selectables) {
       final rects = selectable.value.selectionRects;
-      if (rects.isEmpty) continue;
+      if (rects.isEmpty || !_inTree(selectable: selectable)) continue;
       final transform = selectable.getTransformTo(this);
       for (final rect in rects) {
         final box = MatrixUtils.transformRect(transform, rect);
@@ -618,6 +632,15 @@ class _RenderNestedSelectionHighlight({
         .reduce((a, b) => a.expandToInclude(b));
   }
 }
+
+/// Whether [selectable] is still in the render tree, where it can be measured.
+/// A text a rebuild drops, as a streamed message's does, stays registered
+/// until the frame ends, after layout and paint, with its render object
+/// already out of the tree.
+bool _inTree({required Selectable selectable}) => switch (selectable) {
+  State(:final Element context) => context.renderObject?.attached ?? false,
+  _ => true,
+};
 
 /// The outermost [PregoReadableSelectionArea], which the areas nested in it
 /// join.
@@ -673,6 +696,7 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
   /// it has none laid out.
   Offset? get textAnchor {
     for (final selectable in selectables) {
+      if (!_inTree(selectable: selectable)) continue;
       if (selectable.boundingBoxes case [final box, ...]) {
         return MatrixUtils.transformPoint(selectable.getTransformTo(null), box.center);
       }
@@ -782,6 +806,7 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
   }
 
   ({Rect first, Rect last})? _screenBounds({required Selectable selectable}) {
+    if (!_inTree(selectable: selectable)) return null;
     final transform = selectable.getTransformTo(null);
     if (selectable.boundingBoxes case final boxes when boxes.isNotEmpty) {
       return (
