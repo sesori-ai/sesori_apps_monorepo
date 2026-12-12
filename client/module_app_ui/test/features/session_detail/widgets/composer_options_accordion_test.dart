@@ -415,7 +415,7 @@ void main() {
     expect(picked, isEmpty);
   });
 
-  testWidgets("a Photos / Files choice made after the pill left the screen picks nothing", (tester) async {
+  testWidgets("a Photos / Files choice made after the pill left the screen still picks", (tester) async {
     final picked = <ComposerPickSource>[];
     Future<void> pump({required bool showPill}) => _pumpAccordion(
       tester: tester,
@@ -440,8 +440,8 @@ void main() {
     await tester.tap(find.text("Files"));
     await tester.pumpAndSettle();
 
-    expect(picked, isEmpty);
-    expect(find.text("Files"), findsNothing, reason: "The choice still closes the menu.");
+    expect(picked, [ComposerPickSource.files]);
+    expect(find.text("Files"), findsNothing, reason: "The choice closes the menu.");
   });
 
   testWidgets("an attach action whose support is unknown holds its place inert", (tester) async {

@@ -543,6 +543,41 @@ void main() {
       expect(find.byType(PregoFileAttachmentPreview), findsOneWidget);
     });
 
+    testWidgets("a Photos / Files choice made after the composer left the screen opens nothing", (tester) async {
+      final picker = _CountingComposerFilePicker();
+      await pumpRemote(
+        tester: tester,
+        attachKind: ComposerAttachKind.photosAndFiles,
+        dispatcher: remoteDispatcher(filePicker: picker),
+        clipboard: _NoOpImageClipboard(),
+        droppedPaths: null,
+        attachmentsSupported: true,
+        fileUploadsSupported: true,
+        onAttachmentsChanged: (_) {},
+        onSend: null,
+      );
+      await tester.tap(_tooltip("More actions"));
+      await tester.pumpAndSettle();
+      await tester.tap(_tooltip("Attach photos or files"));
+      await tester.pumpAndSettle();
+
+      // The screen drops the composer while its menu stays up.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(),
+        ),
+      );
+      expect(find.byType(PromptInput), findsNothing);
+      await tester.tap(find.text("Files"));
+      await tester.pumpAndSettle();
+
+      expect(picker.picks, 0);
+      expect(find.text("Files"), findsNothing);
+    });
+
     testWidgets("a Files pick the picker held back for its size shows the size notice for longer", (tester) async {
       final notice = find.text("An attachment wasn't added. Attachments are limited to 50 MB per message.");
       await pumpRemote(
