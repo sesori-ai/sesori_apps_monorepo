@@ -276,6 +276,7 @@ import "services/agent_page_answer_notice_builder.dart";
 import "services/agent_page_service.dart";
 import "services/agent_work_loop_service.dart";
 import "services/agent_worktree_cleanup_calculator.dart";
+import "services/agent_worktree_cleanup_service.dart";
 import "services/agent_worktree_service.dart";
 import "services/archived_session_validator.dart";
 import "services/bridge_startup_retry_service.dart";
@@ -1193,10 +1194,32 @@ class Orchestrator({
       notices: sessionNoticeService,
       autoApproval: permissionAutoApprovalService,
     );
+    final agentWorktreeRepository = AgentWorktreeRepository(
+      dao: SesoriAgentWorktreeDao(database: _database),
+      gh: ghCliApi,
+    );
+    final agentWorktreeService = AgentWorktreeService(
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      interruptions: sessionInterruptions,
+      work: workListRepository,
+      projects: projectMutationService,
+      projectIdentity: projectCatalogIdentityCalculator,
+      worktrees: worktreeRepository,
+      agentWorktrees: agentWorktreeRepository,
+      calculator: const AgentWorktreeCleanupCalculator(),
+      clock: clock,
+    );
     final scheduledTaskTimer = ScheduledTaskTimerListener(
       service: scheduledTaskRunService,
       duties: dutyService,
       scripts: dutyScriptService,
+      worktrees: AgentWorktreeCleanupService(
+        agentWorktrees: agentWorktreeRepository,
+        agents: _sesoriAgents,
+        worktrees: agentWorktreeService,
+        clock: clock,
+      ),
     );
     final inboxService = InboxService(
       agents: _sesoriAgents,
@@ -1263,21 +1286,7 @@ class Orchestrator({
       AgentToolGroup(
         agents: sesoriAgentService,
         outsideSessions: outsideSessionService,
-        worktrees: AgentWorktreeService(
-          agents: _sesoriAgents,
-          sessions: sessionRepository,
-          interruptions: sessionInterruptions,
-          work: workListRepository,
-          projects: projectMutationService,
-          projectIdentity: projectCatalogIdentityCalculator,
-          worktrees: worktreeRepository,
-          agentWorktrees: AgentWorktreeRepository(
-            dao: SesoriAgentWorktreeDao(database: _database),
-            gh: ghCliApi,
-          ),
-          calculator: const AgentWorktreeCleanupCalculator(),
-          clock: clock,
-        ),
+        worktrees: agentWorktreeService,
       ),
       MessageToolGroup(messages: sesoriMessageService),
       WorkToolGroup(work: workListService),

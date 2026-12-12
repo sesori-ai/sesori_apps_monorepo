@@ -495,6 +495,7 @@ void main() {
           "create_agent_from_session",
           "create_worktree",
           "list_worktrees",
+          "remove_worktree",
           "pause_self",
           "message_agent",
           "message_sesori",

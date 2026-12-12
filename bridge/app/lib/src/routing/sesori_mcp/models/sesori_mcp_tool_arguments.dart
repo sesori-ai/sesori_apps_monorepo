@@ -291,6 +291,14 @@ sealed class ListWorktreesArguments with _$ListWorktreesArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class RemoveWorktreeArguments with _$RemoveWorktreeArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({required String path}) = _RemoveWorktreeArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$RemoveWorktreeArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class MergeAgentArguments with _$MergeAgentArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({

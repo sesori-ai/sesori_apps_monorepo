@@ -75,4 +75,7 @@ enum AgentWorktreeKeepReason() {
 
   /// GitHub could not be asked about its branch's pull request.
   pullRequestUnchecked,
+
+  /// Every check let it go, but `git worktree remove` refused.
+  removalFailed,
 }

@@ -124,9 +124,10 @@ Each entry: what it is, where it lives, and why it is still needed.
   or sends either. Both go with phase 3.
 - Session worktrees: `WorktreeRepository`'s create methods (`addWorktreeOnBranch`,
   `addWorktreeOnNewBranch`, `resolveBaseBranchAndCommit`), its safety check
-  (`checkWorktreeSafety`), `removeWorktree` and `worktreePathFor` are shared with
-  agent worktrees (`AgentWorktreeService`, `.plan/active/agent-worktrees/`).
-  Removing 1.x session worktrees must keep them.
+  (`checkWorktreeSafety`), `GitCliApi.removeWorktree` and `worktreePathFor` are
+  shared with agent worktrees (`AgentWorktreeService`, `.plan/active/agent-worktrees/`).
+  Removing 1.x session worktrees must keep them. `WorktreeRepository.removeWorktree`
+  itself (with its repo-wide prune) serves only 1.x sessions.
 
 ## Client
 

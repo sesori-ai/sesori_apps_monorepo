@@ -129,7 +129,8 @@
 
 - Add `AgentWorktreeCleanupService.runDue()`. It loads the tracked rows, checks liveness and work lists from the
   database, then `inspectWorktreeSafety`, then `pullRequestForBranch` only for the candidates still left. It removes
-  through `WorktreeRepository.removeWorktree` and deletes the row. Every removal and every failure is logged with
+  through a new `WorktreeRepository.removeAgentWorktree` (a non-forced `git worktree remove`; the existing
+  `removeWorktree` runs a repo-wide prune first, so it is not used) and deletes the row. Every removal and every failure is logged with
   `Log`.
 - It runs from `ScheduledTaskTimerListener`, at most once an hour and once soon after start, so `gh` calls stay rare.
 - Add `remove_worktree(path)`. It lets an agent drop one of its own worktrees early and applies the same rule,

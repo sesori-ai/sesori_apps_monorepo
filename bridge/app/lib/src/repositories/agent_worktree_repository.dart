@@ -46,16 +46,23 @@ class AgentWorktreeRepository({required final SesoriAgentWorktreeDao _dao, requi
 
   /// The worktrees of [agentIds], oldest first.
   Future<List<AgentWorktree>> ofAgents({required List<String> agentIds}) async => [
-    for (final row in await _dao.listOfAgents(agentIds: agentIds))
-      AgentWorktree(
-        id: row.id,
-        agentId: row.agentId,
-        projectId: row.projectId,
-        path: row.path,
-        branch: row.branch,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
-      ),
+    for (final row in await _dao.listOfAgents(agentIds: agentIds)) _toWorktree(row: row),
   ];
+
+  /// Every tracked worktree, oldest first.
+  Future<List<AgentWorktree>> all() async => [for (final row in await _dao.listAll()) _toWorktree(row: row)];
+
+  /// Stops tracking [worktree].
+  Future<void> forget({required AgentWorktree worktree}) => _dao.deleteById(id: worktree.id);
+
+  static AgentWorktree _toWorktree({required SesoriAgentWorktreeDto row}) => AgentWorktree(
+    id: row.id,
+    agentId: row.agentId,
+    projectId: row.projectId,
+    path: row.path,
+    branch: row.branch,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
+  );
 
   /// The pull request of [worktree]'s branch, or null when it has none.
   /// Throws [BranchPullRequestUncheckedException] when GitHub cannot be asked.

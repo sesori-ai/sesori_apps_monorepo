@@ -206,6 +206,13 @@ class AgentToolGroup({
         );
         if (listings.isEmpty) return "No worktrees made with create_worktree.";
         return [for (final listing in listings) _worktreeLine(listing: listing)].join("\n");
+      case AgentTool.removeWorktree:
+        final args = _arguments.parse(json: arguments, fromJson: RemoveWorktreeArguments.fromJson);
+        return switch (await _worktrees.removeWorktree(caller: caller, path: args.path)) {
+          AgentWorktreeRemovable() => "Removed the worktree at ${args.path}. Its branch stays.",
+          AgentWorktreeFolderGone() => "Its folder was already gone, so Sesori stopped tracking it.",
+          AgentWorktreeKept(:final reason) => "Kept the worktree at ${args.path}: ${_keepReasonText(reason: reason)}.",
+        };
       case AgentTool.pauseSelf:
         final args = _arguments.parse(json: arguments, fromJson: PauseSelfArguments.fromJson);
         final pause = await _agents.pauseSelf(
@@ -353,6 +360,7 @@ class AgentToolGroup({
     AgentWorktreeKeepReason.pullRequestClosed => "PR closed without merging",
     AgentWorktreeKeepReason.commitsAfterMerge => "commits after the PR merged",
     AgentWorktreeKeepReason.pullRequestUnchecked => "could not check its PR",
+    AgentWorktreeKeepReason.removalFailed => "git could not remove it",
   };
 
   String _worktreeRefusal({required AgentWorktreeRefusal reason}) {
@@ -372,6 +380,8 @@ class AgentToolGroup({
       AgentWorktreeRefusal.gitFailed =>
         "git could not add the worktree, for example because the branch is checked out in another worktree or "
             "base is not a commit.",
+      AgentWorktreeRefusal.unknownWorktree =>
+        "You made no worktree at that path with create_worktree; list_worktrees shows the ones you made.",
     };
   }
 

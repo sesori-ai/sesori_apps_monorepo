@@ -45,6 +45,9 @@ enum AgentWorktreeRefusal() {
 
   /// Git could not add the worktree.
   gitFailed,
+
+  /// The caller made no tracked worktree at that path.
+  unknownWorktree,
 }
 
 class const AgentWorktreeRefusedException({required final AgentWorktreeRefusal reason}) implements Exception {
@@ -163,21 +166,73 @@ class AgentWorktreeService({
           AgentWorktreeListing(
             worktree: worktree,
             agent: agent,
-            verdict: await verdictOf(worktree: worktree, agent: agent),
+            verdict: await verdictOf(worktree: worktree, agent: agent, checkLiveness: true),
           ),
     ];
   }
 
+  /// Removes the caller's own worktree at [path] now, under the cleanup
+  /// rule without its "agent is still working" check, since the caller is
+  /// the one working. Returns what happened: removed, forgotten, or kept and why.
+  Future<AgentWorktreeVerdict> removeWorktree({required SesoriToolCaller caller, required String path}) async {
+    final member = await _member(caller: caller);
+    final worktree =
+        (await _agentWorktrees.ofAgents(agentIds: [member.id])).where((it) => p.equals(it.path, path)).firstOrNull ??
+        (throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.unknownWorktree));
+    return await cleanUp(worktree: worktree, agent: member, checkLiveness: false);
+  }
+
+  /// Removes [worktree], made by [agent], when the cleanup rule lets it go,
+  /// or only forgets it when its folder is gone, and returns the verdict
+  /// that was acted on.
+  Future<AgentWorktreeVerdict> cleanUp({
+    required AgentWorktree worktree,
+    required SesoriAgent agent,
+    required bool checkLiveness,
+  }) async {
+    final verdict = await verdictOf(worktree: worktree, agent: agent, checkLiveness: checkLiveness);
+    switch (verdict) {
+      case AgentWorktreeKept():
+        return verdict;
+      case AgentWorktreeFolderGone():
+        // Drops only this worktree's git registration; its result does not
+        // matter, since the folder is gone either way.
+        await _worktrees.removeAgentWorktree(
+          projectPath: await _worktrees.resolveProjectPath(projectId: worktree.projectId),
+          worktreePath: worktree.path,
+        );
+        await _agentWorktrees.forget(worktree: worktree);
+        Log.i("Forgot worktree ${worktree.path} of ${agent.id}: its folder is gone");
+        return verdict;
+      case AgentWorktreeRemovable():
+        // The agent may have resumed while GitHub was asked; non-forced
+        // removal only checks git state, so its liveness is checked again.
+        final current = await _agents.agentIncludingRetired(agentId: agent.id) ?? agent;
+        final recheck = await _localVerdict(worktree: worktree, agent: current, checkLiveness: checkLiveness);
+        if (recheck != null) return recheck;
+        final removed = await _worktrees.removeAgentWorktree(
+          projectPath: await _worktrees.resolveProjectPath(projectId: worktree.projectId),
+          worktreePath: worktree.path,
+        );
+        if (!removed) {
+          Log.w("git could not remove worktree ${worktree.path} of ${agent.id}; keeping it");
+          return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.removalFailed);
+        }
+        await _agentWorktrees.forget(worktree: worktree);
+        Log.i("Removed worktree ${worktree.path} of ${agent.id} on ${worktree.branch}: its PR merged");
+        return verdict;
+    }
+  }
+
   /// What the cleanup pass would do with [worktree], made by [agent], now.
-  Future<AgentWorktreeVerdict> verdictOf({required AgentWorktree worktree, required SesoriAgent agent}) async {
-    final local = _calculator.localVerdict(
-      underRoot: _worktrees.isUnderWorktreesRoot(path: worktree.path),
-      folderExists: _worktrees.worktreePathExists(worktreePath: worktree.path),
-      agent: agent,
-      runningTurn: await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
-      items: await _work.itemsOf(sessionId: agent.sessionId),
-      safety: await _worktrees.checkWorktreeSafety(worktreePath: worktree.path, baseCommit: null),
-    );
+  /// Without [checkLiveness], whether [agent] is still working counts for
+  /// nothing.
+  Future<AgentWorktreeVerdict> verdictOf({
+    required AgentWorktree worktree,
+    required SesoriAgent agent,
+    required bool checkLiveness,
+  }) async {
+    final local = await _localVerdict(worktree: worktree, agent: agent, checkLiveness: checkLiveness);
     if (local != null) return local;
     final BranchPullRequest? pullRequest;
     try {
@@ -190,6 +245,22 @@ class AgentWorktreeService({
       head: await _worktrees.headCommit(worktreePath: worktree.path),
     );
   }
+
+  /// The verdict [worktree]'s local state settles now, or null when only
+  /// its branch's pull request can.
+  Future<AgentWorktreeVerdict?> _localVerdict({
+    required AgentWorktree worktree,
+    required SesoriAgent agent,
+    required bool checkLiveness,
+  }) async => _calculator.localVerdict(
+    underRoot: _worktrees.isUnderWorktreesRoot(path: worktree.path),
+    folderExists: _worktrees.worktreePathExists(worktreePath: worktree.path),
+    agent: agent,
+    runningTurn: await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
+    items: await _work.itemsOf(sessionId: agent.sessionId),
+    safety: await _worktrees.checkWorktreeSafety(worktreePath: worktree.path, baseCommit: null),
+    checkLiveness: checkLiveness,
+  );
 
   Future<SesoriAgent> _member({required SesoriToolCaller caller}) async =>
       await _agents.agentForSession(sessionId: caller.sessionId) ??

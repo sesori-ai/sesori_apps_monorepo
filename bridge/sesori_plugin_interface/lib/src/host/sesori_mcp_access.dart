@@ -51,6 +51,7 @@ const Set<String> sesoriToolNames = {
   "list_wakeups",
   "list_work",
   "list_worktrees",
+  "remove_worktree",
   "mark_pr_ready",
   "merge_agent",
   "message_agent",
