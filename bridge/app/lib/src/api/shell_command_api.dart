@@ -77,6 +77,8 @@ sealed class ShellCommandApi._({
     operation: ({required process}) async {
       final output = capture(stdout: process.stdout, stderr: process.stderr);
       await process.closeStdin();
+      // ponytail: reads the wall clock, so a clock set forward by more than
+      // [sleepGap] also reads as a sleep; that run just runs again when due.
       final slept = Completer<ShellCommandEnding>();
       var lastCheck = _clock.now();
       final sleepChecks = Timer.periodic(sleepCheckInterval, (_) {
