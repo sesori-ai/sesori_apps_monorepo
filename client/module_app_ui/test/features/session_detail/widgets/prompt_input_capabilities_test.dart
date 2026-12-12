@@ -543,6 +543,41 @@ void main() {
       expect(find.byType(PregoFileAttachmentPreview), findsOneWidget);
     });
 
+    testWidgets("a Photos / Files choice made after the composer left the screen opens nothing", (tester) async {
+      final picker = _CountingComposerFilePicker();
+      await pumpRemote(
+        tester: tester,
+        attachKind: ComposerAttachKind.photosAndFiles,
+        dispatcher: remoteDispatcher(filePicker: picker),
+        clipboard: _NoOpImageClipboard(),
+        droppedPaths: null,
+        attachmentsSupported: true,
+        fileUploadsSupported: true,
+        onAttachmentsChanged: (_) {},
+        onSend: null,
+      );
+      await tester.tap(_tooltip("More actions"));
+      await tester.pumpAndSettle();
+      await tester.tap(_tooltip("Attach photos or files"));
+      await tester.pumpAndSettle();
+
+      // The screen drops the composer while its menu stays up.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(),
+        ),
+      );
+      expect(find.byType(PromptInput), findsNothing);
+      await tester.tap(find.text("Files"));
+      await tester.pumpAndSettle();
+
+      expect(picker.picks, 0);
+      expect(find.text("Files"), findsNothing);
+    });
+
     testWidgets("a Files pick the picker held back for its size shows the size notice for longer", (tester) async {
       final notice = find.text("An attachment wasn't added. Attachments are limited to 50 MB per message.");
       await pumpRemote(
@@ -1066,6 +1101,49 @@ void main() {
     voiceStates.add(const VoiceInputState.idle());
     await tester.pumpAndSettle();
     expect(drops.isPaused, isFalse);
+  });
+
+  testWidgets("a Files choice from a menu opened before recording started attaches nothing", (tester) async {
+    final voiceStates = StreamController<VoiceInputState>();
+    addTearDown(voiceStates.close);
+    final voiceCubit = _MockVoiceInputCubit();
+    whenListen(voiceCubit, voiceStates.stream, initialState: const VoiceInputState.idle());
+    when(() => voiceCubit.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
+    addTearDown(voiceCubit.close);
+    final picker = _CountingComposerFilePicker();
+    final reportedAttachments = <List<ComposerAttachment>>[];
+    await _pumpAttachComposer(
+      tester: tester,
+      attachKind: ComposerAttachKind.photosAndFiles,
+      dispatcher: composerAttachmentDispatcherForTest(
+        filePicker: picker,
+        downscaleBuilder: const ComposerImageDownscaleBuilder(),
+        bridgeIsLocal: false,
+      ),
+      clipboard: _NoOpImageClipboard(),
+      fileClipboard: null,
+      droppedPaths: null,
+      voiceCubit: voiceCubit,
+      attachmentsSupported: true,
+      fileUploadsSupported: true,
+      onAttachmentsChanged: reportedAttachments.add,
+      onSend: null,
+    );
+    await tester.tap(_tooltip("More actions"));
+    await tester.pumpAndSettle();
+    await tester.tap(_tooltip("Attach photos or files"));
+    await tester.pumpAndSettle();
+    expect(find.text("Files"), findsOneWidget);
+
+    voiceStates.add(const VoiceInputState.recording());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text("Files"), warnIfMissed: false);
+    await tester.pump();
+
+    expect(picker.picks, 0);
+    expect(reportedAttachments.expand((attachments) => attachments), isEmpty);
+    expect(find.text("Finish recording before adding files"), findsOneWidget);
   });
 
   testWidgets("two pasted images stage in paste order when the first downscales slower", (tester) async {

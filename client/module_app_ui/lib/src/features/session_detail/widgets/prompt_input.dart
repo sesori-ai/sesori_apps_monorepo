@@ -3062,7 +3062,13 @@ class _PromptInputState() extends State<PromptInput> {
   /// composer to the typing layout (via [_showsTypingLayout]) so the preview
   /// strip is visible, without raising the keyboard.
   Future<void> _handleAttach({required ComposerPickSource source}) async {
-    if (_refuseWhileLocked()) return;
+    // The Photos / Files menu can outlive the composer; then nothing takes the pick.
+    if (!mounted || _refuseWhileLocked()) return;
+    // A choice from a menu opened before recording started waits it out, like a drop.
+    if (_voicePresentation != _VoicePresentation.idle) {
+      _showComposerNotice(context.loc.sessionDetailFinishRecordingBeforeAddingFiles);
+      return;
+    }
     await _attach(
       outcome: (stagedAttachmentBytes) => _attachmentDispatcher.pick(
         source: source,
