@@ -43,6 +43,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
   PullRequestReadinessAssessment assess({required PullRequestSnapshot snapshot}) {
     final blockers = <String>[
       if (snapshot.state != PullRequestState.open) "PR is ${snapshot.state.name}",
+      ?stackedBlocker(snapshot: snapshot),
       if (!ciIsReady(snapshot: snapshot))
         _activity.ciPhase(snapshot: snapshot) == PullRequestCiPhase.running ? "CI is running" : "CI is failing",
       ?switch (snapshot.mergeable) {
@@ -79,6 +80,13 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
       awaitingUnthreadedReply: awaitingUnthreadedReply,
     );
   }
+
+  /// Why a PR stacked on another PR's branch is never ready, or null when it
+  /// targets the default branch. Merging it now would squash it into the
+  /// parent's branch; the retarget after the parent merges lifts this.
+  String? stackedBlocker({required PullRequestSnapshot snapshot}) => snapshot.baseBranch == snapshot.defaultBranch
+      ? null
+      : 'the PR is stacked on "${snapshot.baseBranch}" and can merge once retargeted to "${snapshot.defaultBranch}"';
 
   /// Why Codex holds readiness [at] a moment, or null when it does not. Only
   /// a PR Codex is active on is held: until Codex finished reviewing the head

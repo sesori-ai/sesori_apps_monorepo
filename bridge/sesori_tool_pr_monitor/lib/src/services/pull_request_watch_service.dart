@@ -446,8 +446,8 @@ class PullRequestWatchService({
   /// `mark_pr_ready` or `unmark_pr_ready`. On a watched PR it also settles
   /// readiness, and with auto-merge on a mark makes the one merge attempt; on
   /// any other PR it only changes the label. An open work item linked to the
-  /// PR, or Codex still reviewing its head, refuses a mark and changes
-  /// nothing. Throws when reading the PR or the label change fails.
+  /// PR, a base other than the default branch, or Codex still reviewing its
+  /// head, refuses a mark and changes nothing. Throws when reading the PR or the label change fails.
   Future<PullRequestReadyChange> setReady({
     required String sessionId,
     required PullRequestTarget target,
@@ -456,7 +456,7 @@ class PullRequestWatchService({
     if (ready) {
       final linkedWork = await _linkedWork.openWorkLinking(target: target);
       if (linkedWork.isNotEmpty) return PullRequestReadyHeldByWork(linkedWork: linkedWork);
-      if (await _codexBlocker(target: target) case final blocker?) return PullRequestReadyHeldByCodex(blocker: blocker);
+      if (await _markBlocker(target: target) case final held?) return held;
     }
     final runtime = _runtimes[target.registryKey];
     if (runtime == null) return await _merges.setStandaloneReady(target: target, ready: ready);
@@ -465,9 +465,15 @@ class PullRequestWatchService({
       operation: () async {
         if (runtime.watches.isEmpty) return await _merges.setStandaloneReady(target: target, ready: ready);
         if (!ready) return await _unmark(runtime: runtime, sessionId: sessionId);
+        // The mark and its merge use the last poll, which may differ from the
+        // fresh read checked above.
+        final current = await _currentSnapshot(runtime: runtime);
+        if (_readiness.stackedBlocker(snapshot: current) case final blocker?) {
+          return PullRequestReadyHeldByStackedBase(blocker: blocker);
+        }
         final result = await _merges.markReady(
           target: target,
-          snapshot: await _currentSnapshot(runtime: runtime),
+          snapshot: current,
           autoMerge: _autoMerge(runtime: runtime),
           state: runtime.merge,
         );
@@ -489,9 +495,9 @@ class PullRequestWatchService({
     );
   }
 
-  /// Why Codex holds [target]'s readiness now, read fresh from GitHub, or
-  /// null when it does not.
-  Future<String?> _codexBlocker({required PullRequestTarget target}) async {
+  /// Why `mark_pr_ready` must refuse [target] now, read fresh from GitHub:
+  /// a stacked base, or Codex still reviewing. Null when neither holds it.
+  Future<PullRequestReadyChange?> _markBlocker({required PullRequestTarget target}) async {
     final snapshot = await _snapshots.fetchSnapshot(
       target: target,
       selfLogin: await _actions.selfLogin(),
@@ -500,7 +506,13 @@ class PullRequestWatchService({
       requiredReviewers: const [],
       polledAt: _clock.now(),
     );
-    return _readiness.codexBlocker(snapshot: snapshot, at: snapshot.polledAt);
+    if (_readiness.stackedBlocker(snapshot: snapshot) case final blocker?) {
+      return PullRequestReadyHeldByStackedBase(blocker: blocker);
+    }
+    if (_readiness.codexBlocker(snapshot: snapshot, at: snapshot.polledAt) case final blocker?) {
+      return PullRequestReadyHeldByCodex(blocker: blocker);
+    }
+    return null;
   }
 
   /// Removes the label and holds readiness at the head GitHub shows now, not

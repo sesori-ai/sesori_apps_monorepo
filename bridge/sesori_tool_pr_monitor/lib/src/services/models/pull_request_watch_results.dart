@@ -108,6 +108,10 @@ final class const PullRequestReadyHeldByWork({required final List<PullRequestLin
 /// moments ago, as [blocker] says, so nothing changed.
 final class const PullRequestReadyHeldByCodex({required final String blocker}) extends PullRequestReadyChange;
 
+/// `mark_pr_ready` refused: the PR is stacked on another PR's branch, as
+/// [blocker] says, so nothing changed.
+final class const PullRequestReadyHeldByStackedBase({required final String blocker}) extends PullRequestReadyChange;
+
 /// How `set_pr_auto_merge` ended.
 sealed class const PullRequestAutoMergeResult();
 

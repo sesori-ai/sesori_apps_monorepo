@@ -8,6 +8,7 @@
         "mergeable": "MERGEABLE",
         "headRefOid": "0123456789abcdef0123456789abcdef01234567",
         "baseRefName": "main",
+        "repository": { "defaultBranchRef": { "name": "main" } },
         "commits": {
           "nodes": [
             {

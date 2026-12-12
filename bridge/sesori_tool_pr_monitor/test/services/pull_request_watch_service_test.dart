@@ -1137,6 +1137,22 @@ void main() {
       expect(h.host.sent.last.guidance, contains("- Ready: NO"));
     });
 
+    test("after a restart a ready label granted on a stacked PR is withdrawn, never merged", () async {
+      // An earlier bridge, which did not check the base, granted the label.
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(
+        snapshot: passing.copyWith(baseBranch: "feat/parent", defaultBranch: "feat/parent"),
+      );
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      h.actions.mergeOutcome = const PullRequestMerged(labelError: null);
+
+      h.service = h.build();
+      await h.service.resume();
+      await settle(snapshot: ready.copyWith(baseBranch: "feat/parent"));
+      expect(h.actions.calls, ["add label", "merge head-1", "remove label"]);
+    });
+
     test("a push withdraws the ready label at once, and a later quiet report adds it back", () async {
       await h.watch(sessionId: "s1");
       await settle(snapshot: ready);
@@ -1325,6 +1341,47 @@ void main() {
           ),
         );
         expect(h.actions.calls, isEmpty);
+      });
+    });
+
+    group("a PR stacked on another PR's branch", () {
+      final stacked = passing.copyWith(baseBranch: "feat/parent");
+      const blocker = 'the PR is stacked on "feat/parent" and can merge once retargeted to "main"';
+
+      test("holds automatic readiness, which lifts once the PR is retargeted to the default branch", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        await settle(snapshot: stacked);
+
+        expect(h.actions.calls, isEmpty, reason: "no label, so no merge into the parent's branch");
+        expect(h.host.sent.single.guidance, contains("- Automatic readiness blocked by: $blocker."));
+
+        await settle(snapshot: passing);
+        expect(h.actions.calls, ["add label", "merge head-1"]);
+        expect(h.host.sent.last.guidance, contains("- Ready: YES"));
+      });
+
+      test("refuses mark_pr_ready and changes nothing", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        h.snapshots.enqueue(stacked);
+
+        expect(
+          await h.service.setReady(sessionId: "s1", target: target, ready: true),
+          isA<PullRequestReadyHeldByStackedBase>().having((change) => change.blocker, "blocker", blocker),
+        );
+        expect(h.actions.calls, isEmpty);
+      });
+
+      test("refuses mark_pr_ready when the last poll saw it stacked, even if a fresh read does not", () async {
+        await h.watch(sessionId: "s1", autoMerge: true);
+        h.snapshots.enqueue(stacked);
+        await h.poll();
+        h.snapshots.enqueue(passing);
+
+        expect(
+          await h.service.setReady(sessionId: "s1", target: target, ready: true),
+          isA<PullRequestReadyHeldByStackedBase>().having((change) => change.blocker, "blocker", blocker),
+        );
+        expect(h.actions.calls, isEmpty, reason: "the merge would use the polled, stacked base");
       });
     });
 

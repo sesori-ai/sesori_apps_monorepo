@@ -119,12 +119,15 @@ other pending reviewers, draft state and the checks `configure_pr_monitor` lists
 new commit, a new relevant comment or review, a CI regression or a conflict withdraws readiness; resolving a thread
 does not. While a report says "waiting for <login> approval", don't call
 `mark_pr_ready` on your own: the review arrives by itself. Call it only when the user asks to go ahead without it.
+A PR stacked on another PR's branch (its base is not the default branch) is never marked ready, and `mark_pr_ready`
+refuses it; this lifts by itself once the PR is retargeted to the default branch after its parent merges.
 
 `mark_pr_ready` accepts everything the watch has seen so far and adds the label; only later activity withdraws it.
 Claim the handoff only after it confirms success. With auto-merge on it also makes one squash merge pinned to the
 current head, whose commit message is only the PR title. Never run your own merge after "Auto-merge succeeded".
 `unmark_pr_ready` removes the label now and holds automatic readiness off, across bridge restarts, until a new commit
-is pushed or you call `mark_pr_ready`.
+is pushed or you call `mark_pr_ready`. To hold a PR, use `unmark_pr_ready` or a linked work item (below); a PR comment
+saying "hold" holds nothing.
 
 An open work item that links the PR (a `pull_request` link in its block) and still has open subtasks holds the merge
 and the label, for any member's list: `mark_pr_ready` refuses and names the item and its owner, and reports show it
