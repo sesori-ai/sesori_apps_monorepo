@@ -50,7 +50,9 @@ enum AgentTool({
         "harness": {"type": "string", "description": "A harness id from list_harnesses."},
         "model": {
           "type": "string",
-          "description": "provider/model as the harness names it. The harness's default when left out.",
+          "description":
+              "provider/model as the harness names it. The harness's default when left out. Change it later "
+              "with set_agent_model.",
         },
         "folder": {
           "type": "string",
@@ -73,6 +75,27 @@ enum AgentTool({
     description:
         "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
     inputSchema: _noArguments,
+  ),
+  setAgentModel(
+    wireName: "set_agent_model",
+    readOnly: false,
+    description:
+        "Set the model and effort an agent of your profile runs on from its next turn, its duties, wake-ups and "
+        "notices included. It replaces what the user last picked in the agent's chat, and a later pick there "
+        "replaces it. A running turn keeps its model. Find ids with list_agents. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": {"type": "string"},
+        "model": {"type": "string", "description": "provider/model as the agent's harness names it."},
+        "effort": {
+          "type": "string",
+          "description": "The model's effort (variant) id. The model's default effort when left out.",
+        },
+      },
+      "required": ["agent_id", "model"],
+      "additionalProperties": false,
+    },
   ),
   pauseAgent(
     wireName: "pause_agent",

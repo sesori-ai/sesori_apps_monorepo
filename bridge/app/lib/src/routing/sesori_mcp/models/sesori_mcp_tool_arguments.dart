@@ -238,6 +238,19 @@ sealed class CreateAgentArguments with _$CreateAgentArguments {
   factory fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
 }
 
+/// `model` is `provider/model`; `effort` a variant id of that model.
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class SetAgentModelArguments with _$SetAgentModelArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "agent_id") required String agentId,
+    required String model,
+    required String? effort,
+  }) = _SetAgentModelArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$SetAgentModelArgumentsFromJson(json);
+}
+
 /// `harness` is a harness id; `folder` an absolute path.
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class ListOutsideSessionsArguments with _$ListOutsideSessionsArguments {
@@ -484,8 +497,11 @@ sealed class WithdrawTodoArguments with _$WithdrawTodoArguments {
 
 /// A `model` argument, `provider/model`; the model id may itself contain
 /// slashes. Null when it is left out.
-PromptModel? promptModelArgument({required String? text}) {
-  if (text == null) return null;
+PromptModel? promptModelArgument({required String? text}) =>
+    text == null ? null : requiredPromptModelArgument(text: text);
+
+/// A required `model` argument, `provider/model`.
+PromptModel requiredPromptModelArgument({required String text}) {
   final slash = text.indexOf("/");
   if (slash <= 0 || slash == text.length - 1) {
     throw const InvalidToolArguments(reason: "model must be provider/model.");

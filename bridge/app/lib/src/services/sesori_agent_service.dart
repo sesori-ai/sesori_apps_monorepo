@@ -36,6 +36,7 @@ import "session_creation_service.dart";
 import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
 import "session_options_service.dart";
+import "session_prompt_service.dart";
 import "session_send_rejected_exception.dart";
 import "session_send_service.dart";
 import "session_wake_up_service.dart";
@@ -67,6 +68,9 @@ enum SesoriAgentRefusal() {
 
   /// The harness does not offer the model asked for.
   modelNotOffered,
+
+  /// The model does not offer the effort asked for.
+  effortNotOffered,
   folderNotAbsolute,
   folderNotFound,
   folderNotDirectory,
@@ -202,6 +206,7 @@ class SesoriAgentService({
   required final SessionWakeUpService _wakeUps,
   required final SessionAbortService _abort,
   required final SessionSendService _sends,
+  required final SessionPromptService _prompts,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -524,6 +529,7 @@ class SesoriAgentService({
       for (final member in await _agents.membersIncludingRetired(profileId: profileId))
         if (member.role == SesoriAgentRole.agent) member.toSummary(),
     ],
+    supportsSetModel: true,
   );
 
   Future<List<SesoriAgent>> _agentsOf({required String profileId}) async => [
@@ -576,6 +582,68 @@ class SesoriAgentService({
     if (agent == null) return null;
     if (agent.pause != null) await _resume(agent: agent);
     return (await _rosterAgent(agentId: agentId))?.toSummary();
+  }
+
+  /// Sets the model and effort the agent [agentId] of the calling
+  /// orchestrator's profile runs its next turns on. A [variant] left out runs
+  /// the model at its default effort.
+  Future<SesoriAgent> setAgentModel({
+    required SesoriToolCaller caller,
+    required String agentId,
+    required PromptModel model,
+    required SessionVariant? variant,
+  }) async {
+    final agent = await _agentOfCaller(caller: caller, agentId: agentId);
+    await _selectModel(agent: agent, model: model, variant: variant);
+    return agent;
+  }
+
+  /// Sets the model and effort of the agent [agentId] for the user, from the
+  /// app, as [setAgentModel] does. Null when no agent on a roster has that id.
+  Future<SessionPromptDefaults?> setModelForUser({
+    required String agentId,
+    required PromptModel model,
+    required SessionVariant? variant,
+  }) async {
+    final agent = await _rosterAgent(agentId: agentId);
+    if (agent == null) return null;
+    return await _selectModel(agent: agent, model: model, variant: variant);
+  }
+
+  /// Checks [model] and [variant] against [agent]'s harness, then stores them
+  /// as its session's remembered selection, the one value every later turn
+  /// takes: notices, wake-ups, duties and the composer alike.
+  Future<SessionPromptDefaults> _selectModel({
+    required SesoriAgent agent,
+    required PromptModel model,
+    required SessionVariant? variant,
+  }) async {
+    final session = await _sessions.getCatalogSession(sessionId: agent.sessionId);
+    final String? defaultVariant;
+    switch (await _options.checkModelOffer(
+      pluginId: agent.pluginId,
+      projectId: session?.projectID ?? _projectIdentity.scratchRoot,
+      model: model,
+      variant: variant,
+      context: "set_agent_model",
+    )) {
+      case ModelOffered(defaultVariant: final offeredDefault):
+        defaultVariant = offeredDefault;
+      case ModelNotOffered():
+        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelNotOffered);
+      case EffortNotOffered():
+        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.effortNotOffered);
+    }
+    // The default is stored by name: a harness such as Pi keeps the effort it
+    // last ran at when a turn names none.
+    return await _prompts.selectModel(
+      sessionId: agent.sessionId,
+      model: AgentModel(
+        providerID: model.providerID,
+        modelID: model.modelID,
+        variant: variant?.id ?? defaultVariant,
+      ),
+    );
   }
 
   /// The reason a pause from the app carries, since the user gives none.

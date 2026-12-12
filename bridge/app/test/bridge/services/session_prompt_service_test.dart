@@ -193,6 +193,83 @@ void main() {
       });
     });
 
+    group("selectModel", () {
+      const chosen = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "high");
+
+      Future<void> sendBridgeTurn() async {
+        // As a notice, duty, wake-up or message does: the stored defaults, read at send time.
+        final stored = (await sessionRepository.getCatalogSession(sessionId: "s1"))?.promptDefaults;
+        await service.sendWithDefaults(
+          sessionId: "s1",
+          defaults: stored,
+          send: (settings) => service.sendPromptAlreadyReserved(
+            sessionId: "s1",
+            promptId: SessionPromptService.generatePromptId(),
+            parts: const [PromptPart.text(text: "Your duty is due.")],
+            variant: settings.variant,
+            fastMode: settings.fastMode,
+            agent: settings.agent,
+            model: settings.model,
+            command: null,
+            commandSource: null,
+            mark: null,
+            runContext: null,
+          ),
+        );
+      }
+
+      test("stores and publishes the model, keeping the agent and fast mode, for the next bridge turn", () async {
+        await sessionRepository.updateRequestedPromptDefaults(
+          sessionId: "s1",
+          agent: "Build",
+          agentModel: const AgentModel(providerID: "openai", modelID: "gpt-5", variant: "low"),
+          fastMode: true,
+        );
+        final published = <SessionPromptDefaultsChange>[];
+        final subscription = service.promptDefaultsChanges.listen(published.add);
+        addTearDown(subscription.cancel);
+
+        final defaults = await service.selectModel(sessionId: "s1", model: chosen);
+
+        const expected = SessionPromptDefaults(agent: "Build", model: chosen, fastMode: true);
+        expect(defaults, expected);
+        expect((await sessionRepository.getCatalogSession(sessionId: "s1"))?.promptDefaults, expected);
+        expect(published.single.promptDefaults, expected);
+
+        await sendBridgeTurn();
+
+        expect(plugin.lastSendPromptModel, (providerID: "openai", modelID: "gpt-6.3-astra"));
+        expect(plugin.lastSendPromptVariant, "high");
+        expect(plugin.lastSendPromptAgent, "Build");
+        expect(plugin.lastSendPromptFastMode, isTrue);
+      });
+
+      test("and a pick sent from the composer replace each other, the later one winning", () async {
+        await service.selectModel(sessionId: "s1", model: chosen);
+        await service.sendPrompt(
+          sessionId: "s1",
+          promptId: "user-1",
+          parts: const [PromptPart.text(text: "hi")],
+          variant: const SessionVariant(id: "low"),
+          fastMode: false,
+          agent: null,
+          model: const PromptModel(providerID: "openai", modelID: "gpt-5"),
+          command: null,
+          commandSource: null,
+          mark: null,
+        );
+
+        await sendBridgeTurn();
+        expect(plugin.lastSendPromptModel, (providerID: "openai", modelID: "gpt-5"));
+        expect(plugin.lastSendPromptVariant, "low");
+
+        await service.selectModel(sessionId: "s1", model: chosen);
+        await sendBridgeTurn();
+        expect(plugin.lastSendPromptModel, (providerID: "openai", modelID: "gpt-6.3-astra"));
+        expect(plugin.lastSendPromptVariant, "high");
+      });
+    });
+
     group("scheduled runs", () {
       late ScheduledTaskRepository tasks;
 

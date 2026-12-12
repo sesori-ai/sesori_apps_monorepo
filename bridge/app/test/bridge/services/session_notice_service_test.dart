@@ -66,6 +66,19 @@ void main() {
     expect(parseSessionNotice(text: sent.text)?.reference, isNull);
   });
 
+  test("a notice runs on the model and effort the session has stored when it is sent", () async {
+    sessions.promptDefaults = const SessionPromptDefaults(
+      agent: null,
+      model: AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "high"),
+    );
+
+    expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.sent);
+
+    final sent = prompts.sent.single;
+    expect(sent.model, const PromptModel(providerID: "openai", modelID: "gpt-6.3-astra"));
+    expect(sent.variant, const SessionVariant(id: "high"));
+  });
+
   test("a page notice carries its page reference into the frame", () async {
     await service.deliver(
       sessionId: "s1",
@@ -359,6 +372,7 @@ Future<SessionNoticeOutcome> _derived({required SessionNoticeService service, re
 final class _Sessions() implements SessionRepository {
   SessionQuietness quietness = SessionQuietness.quiet;
   bool archived = false;
+  SessionPromptDefaults? promptDefaults;
 
   @override
   Future<Session?> getCatalogSession({required String sessionId}) async => sessionId != "s1"
@@ -371,7 +385,7 @@ final class _Sessions() implements SessionRepository {
           parentID: null,
           title: null,
           time: SessionTime(created: 1, updated: 2, archived: archived ? 3 : null),
-          promptDefaults: null,
+          promptDefaults: promptDefaults,
           branchName: null,
           lastUserActivityAt: null,
           autoContinuation: null,
@@ -396,7 +410,7 @@ final class _Sessions() implements SessionRepository {
 }
 
 final class _Prompts() implements SessionPromptService {
-  final List<({String text, BridgePromptMark? mark})> sent = [];
+  final List<({String text, BridgePromptMark? mark, PromptModel? model, SessionVariant? variant})> sent = [];
 
   /// Thrown by every send while set.
   Object? failure;
@@ -429,6 +443,8 @@ final class _Prompts() implements SessionPromptService {
           if (part case PromptPartText(:final text)) text,
       ].join(),
       mark: mark,
+      model: model,
+      variant: variant,
     ));
   }
 

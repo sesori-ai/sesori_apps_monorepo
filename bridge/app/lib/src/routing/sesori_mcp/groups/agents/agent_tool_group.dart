@@ -1,3 +1,4 @@
+import "package:sesori_shared/sesori_shared.dart" show SessionVariant;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/learning_repository.dart";
@@ -122,6 +123,20 @@ class AgentToolGroup({
         final agents = await _agents.listAgents(caller: caller);
         if (agents.isEmpty) return "Your profile has no agents yet. Start one with create_agent.";
         return [for (final agent in agents) _agentLine(agent: agent)].join("\n");
+      case AgentTool.setAgentModel:
+        final args = _arguments.parse(json: arguments, fromJson: SetAgentModelArguments.fromJson);
+        final model = requiredPromptModelArgument(
+          text: requiredToolText(value: args.model, field: "model"),
+        );
+        final effort = optionalToolText(value: args.effort);
+        final agent = await _agents.setAgentModel(
+          caller: caller,
+          agentId: args.agentId,
+          model: model,
+          variant: effort == null ? null : SessionVariant(id: effort),
+        );
+        return "${agent.name} runs on ${model.providerID}/${model.modelID} at "
+            "${effort == null ? "the model's default effort" : "$effort effort"} from its next turn.";
       case AgentTool.pauseAgent:
         final args = _arguments.parse(json: arguments, fromJson: PauseAgentArguments.fromJson);
         final (:agent, :pause, :stopped) = await _agents.pauseAgent(
@@ -397,7 +412,9 @@ class AgentToolGroup({
       SesoriAgentRefusal.blankRole => "role is empty.",
       SesoriAgentRefusal.roleTooLong => "role is longer than ${LearningRepository.maxInstructionsBytes} bytes.",
       SesoriAgentRefusal.harnessNotEligible => "That harness cannot run an agent. Pick one from list_harnesses.",
-      SesoriAgentRefusal.modelNotOffered => "That harness does not offer that model. Leave model out for its default.",
+      SesoriAgentRefusal.modelNotOffered => "That harness does not offer that model.",
+      SesoriAgentRefusal.effortNotOffered =>
+        "That model does not offer that effort. Leave effort out for the model's default.",
       SesoriAgentRefusal.folderNotAbsolute => "folder must be an absolute path.",
       SesoriAgentRefusal.folderNotFound => "folder does not exist.",
       SesoriAgentRefusal.folderNotDirectory => "folder is not a directory.",
