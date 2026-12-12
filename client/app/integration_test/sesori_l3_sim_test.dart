@@ -34,7 +34,7 @@ void main() {
       LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
-    "walks the Questions, To-dos, chat card, Ask Sesori, live badges and an offline computer",
+    "walks the Questions, To-dos, chat card, live badges and an offline computer",
     (tester) async {
       final testErrorHandler = FlutterError.onError;
       _restoreTestErrorHandler = () => FlutterError.onError = testErrorHandler;

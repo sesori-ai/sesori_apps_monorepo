@@ -165,6 +165,7 @@ void main() {
       cubit.state,
       AgentDetailState.loaded(
         agent: _seo,
+        projectId: "project-1",
         activity: const SesoriAgentActivity.idle(),
         openItems: [_open],
         blockedItems: [_blocked],

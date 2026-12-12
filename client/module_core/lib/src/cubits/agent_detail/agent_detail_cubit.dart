@@ -204,6 +204,7 @@ class AgentDetailCubit({
       case SuccessResponse(
         data: SesoriAgentPageFound(
           :final agent,
+          :final projectId,
           :final work,
           :final wakeUps,
           :final pullRequests,
@@ -232,6 +233,7 @@ class AgentDetailCubit({
               AgentDetailLoaded(agent: final shown) when agentLoad != _agentLoads => shown,
               _ => agent,
             },
+            projectId: projectId,
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
             openItems: items.open,
             blockedItems: items.blocked,

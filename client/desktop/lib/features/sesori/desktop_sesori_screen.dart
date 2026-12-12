@@ -48,6 +48,9 @@ class const DesktopSesoriScreen({
   /// Opens harness settings, completing once they close.
   required final Future<void> Function() onOpenHarnessSettings,
   required final VoidCallback onNewProfile,
+
+  /// Opens a session, such as an agent's from its page.
+  required final SessionDetailSessionOpener onOpenSession,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -129,6 +132,7 @@ class const DesktopSesoriScreen({
           sseEventTracker: getIt<SseEventTracker>(),
           connectionService: getIt<ConnectionService>(),
         ),
+        openSession: onOpenSession,
       ),
     ),
   );
@@ -554,6 +558,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
               createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
               name: agentName,
               openExternalLink: openDesktopExternalLink,
+              openSession: widget.panelContent.openSession,
             ),
           ),
         ),
@@ -613,7 +618,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
                     openTodo: _openTodo,
                     openSettledTodos: _openSettledTodos,
                     undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
-                    // The user types next: Ask Sesori leaves the caret in the composer.
+                    // The user types next: text that lands in the composer leaves the caret there.
                     composerTakesKeyboard: true,
                     child: widget.chatBuilder(projectId: orchestrator.projectId, sessionId: orchestrator.sessionId),
                   ),

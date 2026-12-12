@@ -115,6 +115,17 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
           onOpenAccountSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.account),
           onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
           onNewProfile: () => _pushRoute(context: context, route: const AppRoute.sesoriNewProfile()),
+          onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
+              _pushRoute(
+                context: context,
+                route: AppRoute.sessionDetail(
+                  projectId: projectId,
+                  projectName: null,
+                  sessionId: sessionId,
+                  sessionTitle: sessionTitle,
+                  readOnly: readOnly,
+                ),
+              ),
         ),
       ),
       GoRoute(

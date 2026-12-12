@@ -11,6 +11,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../../platform/external_link_opener.dart";
 import "../../widgets/regroup_hold.dart";
+import "../session_detail/session_detail_presentation_scope.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
 import "sesori_collapsible_markdown.dart";
@@ -20,7 +21,7 @@ import "sesori_work_sections.dart";
 
 /// An agent's page, read-only but for Stop, Pause and Resume and cancelling
 /// its wake-ups: its work, wake-ups and the pull requests it watches, and its
-/// skills. A pull request opens the same detail card as on Sesori's PRs tab,
+/// skills. Its ⋯ menu opens the agent's session. A pull request opens the same detail card as on Sesori's PRs tab,
 /// through the [SesoriPullRequestsCubit] above.
 class const SesoriAgentView({
   super.key,
@@ -31,11 +32,14 @@ class const SesoriAgentView({
 
   /// Opens a pull request the agent watches, from its card.
   required final ExternalLinkOpener openExternalLink,
+
+  /// Opens the agent's session, from the ⋯ menu.
+  required final SessionDetailSessionOpener openSession,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => createCubit(),
-    child: _AgentPage(name: name, openExternalLink: openExternalLink),
+    child: _AgentPage(name: name, openExternalLink: openExternalLink, openSession: openSession),
   );
 }
 
@@ -47,6 +51,7 @@ enum _AgentTab() {
 class const _AgentPage({
   required final String? name,
   required final ExternalLinkOpener openExternalLink,
+  required final SessionDetailSessionOpener openSession,
 }) extends StatefulWidget {
   @override
   State<_AgentPage> createState() => _AgentPageState();
@@ -111,25 +116,54 @@ class _AgentPageState() extends State<_AgentPage> {
         _ => null,
       },
       actions: switch (state) {
-        AgentDetailLoaded(:final agent, :final activity) when agent.retiredAt == null => [
-          if (activity is! SesoriAgentIdle)
-            PregoButtonsIconGlass(
-              icon: TablerRegular.player_stop,
-              semanticLabel: loc.sesoriAgentStop,
-              onPressed: () => unawaited(_stop()),
+        AgentDetailLoaded(:final agent, :final activity, :final projectId) => [
+          if (agent.retiredAt == null) ...[
+            if (activity is! SesoriAgentIdle)
+              PregoButtonsIconGlass(
+                icon: TablerRegular.player_stop,
+                semanticLabel: loc.sesoriAgentStop,
+                onPressed: () => unawaited(_stop()),
+              ),
+            if (agent.pause == null)
+              PregoButtonsIconGlass(
+                icon: TablerRegular.player_pause,
+                semanticLabel: loc.sesoriAgentPause,
+                onPressed: () => unawaited(_setPaused(paused: true)),
+              )
+            else
+              PregoButtonsIconGlass(
+                icon: TablerRegular.player_play,
+                semanticLabel: loc.sesoriAgentResume,
+                onPressed: () => unawaited(_setPaused(paused: false)),
+              ),
+          ],
+          PregoAnchorMenu(
+            key: const Key("sesori-agent-menu"),
+            flat: true,
+            placement: PregoMenuPlacement.belowRightAligned,
+            entriesBuilder: () => [
+              PregoMenuItem(
+                key: const Key("sesori-agent-open-session"),
+                title: loc.sesoriAgentOpenSession,
+                subtitle: null,
+                isSelected: false,
+                isEnabled: true,
+                leadingIcon: TablerRegular.message_circle,
+                shortcutLabel: null,
+                onTap: () => widget.openSession(
+                  projectId: projectId,
+                  sessionId: agent.sessionId,
+                  sessionTitle: agent.name,
+                  readOnly: false,
+                ),
+              ),
+            ],
+            triggerBuilder: (context, openMenu) => PregoButtonsIconGlass(
+              icon: TablerRegular.dots,
+              semanticLabel: loc.sesoriAgentMoreActions,
+              onPressed: openMenu,
             ),
-          if (agent.pause == null)
-            PregoButtonsIconGlass(
-              icon: TablerRegular.player_pause,
-              semanticLabel: loc.sesoriAgentPause,
-              onPressed: () => unawaited(_setPaused(paused: true)),
-            )
-          else
-            PregoButtonsIconGlass(
-              icon: TablerRegular.player_play,
-              semanticLabel: loc.sesoriAgentResume,
-              onPressed: () => unawaited(_setPaused(paused: false)),
-            ),
+          ),
         ],
         _ => null,
       },

@@ -7498,6 +7498,18 @@ abstract class AppLocalizations {
   /// **'Resume'**
   String get sesoriAgentResume;
 
+  /// Screen-reader label of the agent page's ⋯ button, which opens its menu.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get sesoriAgentMoreActions;
+
+  /// Agent page ⋯ menu entry that opens the agent's own session (its chat).
+  ///
+  /// In en, this message translates to:
+  /// **'Open session'**
+  String get sesoriAgentOpenSession;
+
   /// No description provided for @sesoriAgentStopFailed.
   ///
   /// In en, this message translates to:

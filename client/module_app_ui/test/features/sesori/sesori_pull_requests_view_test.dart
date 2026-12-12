@@ -67,6 +67,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
     pause: null,
     retiredAt: null,
   ),
+  projectId: "project-1",
   activity: const SesoriAgentActivity.idle(),
   openItems: const [],
   blockedItems: const [],
@@ -348,6 +349,7 @@ void main() {
         child: SesoriAgentView(
           createCubit: () => cubit,
           name: "SEO",
+          openSession: _noSession,
 
           openExternalLink: ({required url, required mode}) async => true,
         ),
@@ -379,6 +381,7 @@ void main() {
           child: SesoriAgentView(
             createCubit: () => cubit,
             name: "SEO",
+            openSession: _noSession,
 
             openExternalLink: ({required url, required mode}) async {
               opened.add(url);
@@ -430,6 +433,7 @@ void main() {
             child: SesoriAgentView(
               createCubit: () => cubit,
               name: "SEO",
+              openSession: _noSession,
 
               openExternalLink: ({required url, required mode}) async => true,
             ),
@@ -499,6 +503,7 @@ void main() {
           child: SesoriAgentView(
             createCubit: () => cubit,
             name: "SEO",
+            openSession: _noSession,
 
             openExternalLink: ({required url, required mode}) async => true,
           ),
@@ -547,6 +552,7 @@ void main() {
         child: SesoriAgentView(
           createCubit: () => cubit,
           name: "SEO",
+          openSession: _noSession,
 
           openExternalLink: ({required url, required mode}) async => true,
         ),
@@ -609,6 +615,7 @@ void main() {
         child: SesoriAgentView(
           createCubit: () => cubit,
           name: "SEO",
+          openSession: _noSession,
 
           openExternalLink: ({required url, required mode}) async => true,
         ),
@@ -624,3 +631,10 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 }
+
+void _noSession({
+  required String projectId,
+  required String sessionId,
+  required String? sessionTitle,
+  required bool readOnly,
+}) {}

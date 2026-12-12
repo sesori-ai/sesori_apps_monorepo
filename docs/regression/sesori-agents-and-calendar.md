@@ -47,6 +47,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   running turn; a paused agent takes no messages from Sesori and starts no turn until resumed, and Sesori cannot
   resume an agent the user paused. A failed tap says so; an older bridge answers "Update your bridge to pause and
   resume agents." A retired agent has none of these.
+- The page's ⋯ menu has Open session, which opens the agent's own session (its chat), retired agents included. It is
+  the page's only way into that session.
 
 ### Agents list
 

@@ -120,6 +120,7 @@ SesoriSkill _skill({required String id, required SesoriSkillAudience audience}) 
 
 final _page = AgentDetailState.loaded(
   agent: _seo,
+  projectId: "project-1",
   activity: const SesoriAgentActivity.idle(),
   openItems: [_item(id: "open", state: const SesoriWorkItemState.open())],
   blockedItems: [
@@ -284,6 +285,7 @@ void main() {
         child: SesoriAgentView(
           createCubit: () => pageCubit,
           name: "SEO",
+          openSession: _noSession,
 
           openExternalLink: _noLink,
         ),
@@ -298,7 +300,12 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -309,12 +316,43 @@ void main() {
     expect(find.byKey(const Key("sesori-agent-work-open")), findsOneWidget);
   });
 
+  testWidgets("an agent's ⋯ menu opens its session", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    final opened = <(String, String, String?, bool)>[];
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
+              opened.add((projectId, sessionId, sessionTitle, readOnly)),
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel("More actions"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-agent-open-session")));
+    await tester.pumpAndSettle();
+
+    final AgentDetailLoaded(:agent) = _page as AgentDetailLoaded;
+    expect(opened, [("project-1", agent.sessionId, agent.name, false)]);
+  });
+
   testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -362,7 +400,12 @@ void main() {
     when(() => cubit.setPaused(paused: false)).thenAnswer((_) async => AgentPauseOutcome.failed);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -396,6 +439,7 @@ void main() {
           key: const ValueKey("paused"),
           createCubit: () => cubit,
           name: "SEO",
+          openSession: _noSession,
 
           openExternalLink: _noLink,
         ),
@@ -417,7 +461,12 @@ void main() {
     when(() => cubit.cancelWakeUp(wakeUpId: "report")).thenAnswer((_) async => false);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -452,7 +501,12 @@ void main() {
     whenListen(cubit, states.stream, initialState: _page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -478,7 +532,12 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -533,7 +592,12 @@ void main() {
     whenListen(cubit, states.stream, initialState: _page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -603,7 +667,12 @@ void main() {
     );
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -629,7 +698,12 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -648,7 +722,12 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", openExternalLink: _noLink),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -864,3 +943,10 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 }
+
+void _noSession({
+  required String projectId,
+  required String sessionId,
+  required String? sessionTitle,
+  required bool readOnly,
+}) {}
