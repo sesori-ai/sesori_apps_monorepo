@@ -1,275 +1,154 @@
 import "dart:async";
 
-import "package:acp_plugin/acp_testing.dart";
+import "package:acp_plugin/acp_plugin.dart";
 import "package:muse_plugin/muse_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
-import "fixtures/muse_acp_fixtures.dart";
+import "fixtures/muse_serve_fixtures.dart";
+import "support/muse_serve_peer.dart";
 
 void main() {
   group("MusePlugin", () {
-    late FakeAcpProcess live;
-    late List<FakeAcpProcess> catalogFakes;
+    late List<MuseServePeer> peers;
     late MusePlugin plugin;
-    late Set<Map<String, dynamic>> handledFrames;
-    late List<List<String>> spawnedArgs;
+    late List<AcpLaunchSpec> spawned;
+
+    MuseServePeer live() => peers[0];
+    MuseServePeer catalog() => peers[1];
 
     setUp(() {
-      live = FakeAcpProcess();
-      catalogFakes = [FakeAcpProcess(), FakeAcpProcess()];
-      handledFrames = {};
-      spawnedArgs = [];
-      var spawnCount = 0;
+      peers = [MuseServePeer(), MuseServePeer(), MuseServePeer()];
+      spawned = [];
       plugin = MusePlugin(
         sesoriMcp: null,
         binaryPath: "/opt/muse",
         launchDirectory: "/repo",
         environment: const {"HOME": "/home/user"},
         processFactory: (spec) async {
-          spawnedArgs.add(spec.args);
-          final index = spawnCount++;
-          return index == 0 ? live : catalogFakes[index - 1];
+          spawned.add(spec);
+          return peers[spawned.length - 1].process;
         },
       );
     });
 
     tearDown(() async {
       await plugin.dispose();
-      await live.close();
-      await Future.wait(catalogFakes.map((fake) => fake.close()));
+      await Future.wait(peers.map((peer) => peer.process.close()));
     });
 
-    Future<void> pump() => Future<void>.delayed(Duration.zero);
-
-    Future<Map<String, dynamic>> waitForFrame({required FakeAcpProcess process, required String method}) async {
-      for (var i = 0; i < 50; i++) {
-        final matches = process.written.where((frame) => frame["method"] == method && !handledFrames.contains(frame));
-        if (matches.isNotEmpty) {
-          final frame = matches.first;
-          handledFrames.add(frame);
-          return frame;
-        }
-        await pump();
-      }
-      throw StateError("agent never wrote a '$method' frame");
-    }
-
-    Future<void> answerInitialize({required FakeAcpProcess process}) async {
-      final initialize = await waitForFrame(process: process, method: "initialize");
-      process.emit({"jsonrpc": "2.0", "id": initialize["id"], "result": museInitializeResult});
-    }
-
-    Iterable<Map<String, dynamic>> authenticateFrames() => [
-      live,
-      ...catalogFakes,
-    ].expand((process) => process.written).where((frame) => frame["method"] == "authenticate");
-
-    Future<void> completeLoggedInDiscovery({required FakeAcpProcess process}) async {
-      await answerInitialize(process: process);
-      final newSession = await waitForFrame(process: process, method: "session/new");
-      process.emit(museAvailableCommandsUpdate(sessionId: "catalog-session"));
-      process.emit({
-        "jsonrpc": "2.0",
-        "id": newSession["id"],
-        "result": museLoggedInSessionNewResult(
-          sessionId: "catalog-session",
-          model: "muse-spark-1.2",
-          thoughtLevels: const ["low", "medium", "high"],
-          selectedThoughtLevel: "medium",
-        ),
-      });
-    }
-
-    test("launches every `muse acp` process untrusted, with the registry's experimental switch", () async {
-      expect(MusePluginIdentity.id, "muse");
-      expect(MusePluginIdentity.displayName, "Muse Code");
-      expect(plugin.id, MusePluginIdentity.id);
-      expect(plugin.launchSpec.command, "/opt/muse");
-      expect(plugin.launchSpec.args, ["acp"]);
-      expect(plugin.launchSpec.cwd, "/repo");
-      expect(plugin.launchSpec.environment, const {"HOME": "/home/user", "MUSE_EXPERIMENTAL_ACP": "on"});
-
+    Future<void> connect() async {
       final connecting = plugin.ensureConnected();
-      await answerInitialize(process: live);
+      await live().initialize();
       expect(await connecting, isTrue);
+    }
+
+    /// The catalog probe: a throwaway session whose models Muse lists.
+    Future<void> answerDiscovery({required MuseServePeer peer}) async {
+      await peer.initialize();
+      await peer.answer(method: "session/start", result: sessionStartResult());
+      await peer.answer(method: "model/list", result: modelListResult());
+    }
+
+    Future<PluginSessionOptions> discover() async {
       final options = plugin.getSessionOptions(
         projectId: "/repo",
         discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
       );
-      await completeLoggedInDiscovery(process: catalogFakes.first);
-      await options;
+      await answerDiscovery(peer: catalog());
+      final result = await options;
+      return (result as PluginSessionOptionsDiscoveryObserved).options;
+    }
 
-      // A stored session the live process does not hold replays on its own process.
-      plugin.primeSessionDirectory(sessionId: "stored-session", directory: "/repo");
-      final replaying = plugin.getSessionMessages("stored-session");
-      final replay = catalogFakes[1];
-      await answerInitialize(process: replay);
-      final load = await waitForFrame(process: replay, method: "session/load");
-      replay.emit({"jsonrpc": "2.0", "id": load["id"], "result": <String, dynamic>{}});
-      expect(await replaying, isEmpty);
+    test("launches every process as an untrusted `muse serve` with session MCP admission on", () async {
+      expect(MusePluginIdentity.id, "muse");
+      expect(MusePluginIdentity.displayName, "Muse Code");
+      expect(plugin.id, MusePluginIdentity.id);
+      await connect();
+      await discover();
+
+      // A stored session the live process does not hold is read on its own process.
+      plugin.primeSessionDirectory(sessionId: fixtureSessionId, directory: "/repo");
+      final replaying = plugin.getSessionMessages(fixtureSessionId);
+      final replay = peers[2];
+      await replay.initialize();
+      final read = await replay.answer(method: "session/read", result: sessionReadResult());
+      expect(read["excludeItems"], isFalse);
+      expect(await replaying, hasLength(1));
+      expect(replay.methods, isNot(contains("session/resume")));
 
       // `--trust-workspace` would run a checkout's hooks and `.mcp.json` servers
       // unsandboxed, so the live, catalog-probe and replay processes all run untrusted.
-      expect(spawnedArgs, [
-        ["acp"],
-        ["acp"],
-        ["acp"],
-      ]);
+      for (final spec in spawned) {
+        expect(spec.command, "/opt/muse");
+        expect(spec.args, ["serve"]);
+        expect(spec.environment, const {"HOME": "/home/user", "MUSE_EXPERIMENTAL_SESSION_MCP_ADMISSION": "on"});
+      }
+      expect(spawned, hasLength(3));
+    });
+
+    test("a logged-out turn comes with a login toast", () {
+      final loggedOut = AcpRpcException(method: "<response>", code: AcpRpcException.authRequiredCode, message: "x");
+      final toast = plugin.mapPromptFailure(sessionId: "s1", error: loggedOut).single as BridgeSseTuiToastShow;
+      expect(toast.message, contains("muse login"));
+      expect(plugin.mapPromptFailure(sessionId: "s1", error: StateError("lost")), isEmpty);
     });
 
     test("replays a session's history on the process that holds it", () {
       expect(plugin.replaysResidentHistoryOnLiveProcess, isTrue);
     });
 
-    test("logged out: connects without authenticate, and discovery asks for a local `muse login`", () async {
-      final connecting = plugin.ensureConnected();
-      await answerInitialize(process: live);
-      expect(await connecting, isTrue);
+    test("discovers Muse's models, reasoning levels and the compact command", () async {
+      await connect();
+      final discovered = await discover();
 
-      final providers = plugin.getProviders(projectId: "/repo");
-      final catalog = catalogFakes.first;
-      await answerInitialize(process: catalog);
-      final newSession = await waitForFrame(process: catalog, method: "session/new");
-      catalog.emit({"jsonrpc": "2.0", "id": newSession["id"], "error": museLoggedOutSessionNewError});
-
-      await expectLater(
-        providers,
-        throwsA(
-          isA<PluginAuthenticationRequiredException>()
-              .having((error) => error.actionHint, "action hint", contains("muse login"))
-              .having((error) => error.recovery, "recovery", PluginAuthenticationRecovery.login),
-        ),
-      );
-      expect(authenticateFrames(), isEmpty);
-    });
-
-    test("logged in: discovers Muse's models and reasoning levels without authenticate", () async {
-      final connecting = plugin.ensureConnected();
-      await answerInitialize(process: live);
-      expect(await connecting, isTrue);
-
-      final options = plugin.getSessionOptions(
-        projectId: "/repo",
-        discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
-      );
-      await completeLoggedInDiscovery(process: catalogFakes.first);
-      final result = await options;
-
-      expect(result, isA<PluginSessionOptionsDiscoveryObserved>());
-      final discovered = (result as PluginSessionOptionsDiscoveryObserved).options;
       expect(discovered.agents.map((agent) => agent.name), ["Muse Code"]);
       final provider = discovered.providers.providers.single;
       expect(provider.id, "muse");
-      expect(provider.defaultModelID, "muse-spark-1.2");
-      expect(provider.models.map((model) => model.id), containsAll(["muse-spark-1.2", "muse-spark-1.2-mini"]));
-      final spark = provider.models.singleWhere((model) => model.id == "muse-spark-1.2");
-      expect(spark.variants, containsAll(["low", "medium", "high"]));
-      // The level the probe session selected, not the first-listed one.
-      expect(spark.defaultVariant, "medium");
-      expect(discovered.commands.map((command) => command.name), ["compact", "import", "resume-codex"]);
-      expect(authenticateFrames(), isEmpty);
-      expect(catalogFakes.first.written.where((frame) => frame["method"] == "session/close"), isEmpty);
-    });
-
-    test("logged out on the live process: creating a session asks for a local `muse login`", () async {
-      final connecting = plugin.ensureConnected();
-      await answerInitialize(process: live);
-      expect(await connecting, isTrue);
-
-      final creating = plugin.createSession(
-        origin: PluginPromptOrigin.user,
-        fastMode: false,
-        directory: "/repo",
-        parentSessionId: null,
-        parts: const [],
-        userVisibleText: null,
-        variant: null,
-        agent: null,
-        model: null,
-      );
-      final newSession = await waitForFrame(process: live, method: "session/new");
-      live.emit({"jsonrpc": "2.0", "id": newSession["id"], "error": museLoggedOutSessionNewError});
-
-      await expectLater(
-        creating,
-        throwsA(
-          isA<PluginAuthenticationRequiredException>().having(
-            (error) => error.actionHint,
-            "action hint",
-            contains("muse login"),
-          ),
-        ),
-      );
+      expect(provider.defaultModelID, "test-oai");
+      final model = provider.models.single;
+      expect(model.variants, unorderedEquals(["minimal", "low", "medium", "high", "xhigh"]));
+      expect(model.defaultVariant, "high");
+      expect(discovered.commands.map((command) => command.name), ["compact"]);
     });
 
     test("a refresh in flight keeps the published reasoning levels valid", () async {
-      final connecting = plugin.ensureConnected();
-      await answerInitialize(process: live);
-      await connecting;
-      final first = plugin.getSessionOptions(
-        projectId: "/repo",
-        discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
-      );
-      await completeLoggedInDiscovery(process: catalogFakes.first);
-      await first;
+      await connect();
+      await discover();
 
       final refreshing = plugin.getSessionOptions(
         projectId: "/repo",
         discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
       );
-      await waitForFrame(process: catalogFakes.last, method: "initialize");
+      final probe = peers[2];
+      await probe.next(method: "initialize");
       var validated = false;
       unawaited(
         plugin
             .validateTurnSelection(
               operation: "sendPrompt",
               sessionId: "session",
-              model: (providerID: "muse", modelID: "muse-spark-1.2"),
-              variant: const PluginSessionVariant(id: "high"),
+              model: (providerID: "muse", modelID: "test-oai"),
+              variant: const PluginSessionVariant(id: "low"),
               agent: null,
             )
             .then((_) => validated = true),
       );
-      for (var i = 0; i < 10; i++) {
-        await pump();
-      }
+      await pumpEventQueue();
       expect(validated, isTrue, reason: "the queued selection must not wait on or fail against the refresh");
 
-      final initialize = catalogFakes.last.written.firstWhere((frame) => frame["method"] == "initialize");
-      catalogFakes.last.emit({"jsonrpc": "2.0", "id": initialize["id"], "result": museInitializeResult});
-      final newSession = await waitForFrame(process: catalogFakes.last, method: "session/new");
-      catalogFakes.last.emit(museAvailableCommandsUpdate(sessionId: "catalog-session-2"));
-      catalogFakes.last.emit({
-        "jsonrpc": "2.0",
-        "id": newSession["id"],
-        "result": museLoggedInSessionNewResult(
-          sessionId: "catalog-session-2",
-          model: "muse-spark-1.2",
-          thoughtLevels: const ["low", "medium", "high"],
-          selectedThoughtLevel: "medium",
-        ),
-      });
+      final initialize = probe.process.written.firstWhere((frame) => frame["method"] == "initialize");
+      probe.process.emit({"jsonrpc": "2.0", "id": initialize["id"], "result": initializeResult()});
+      await probe.next(method: "initialized");
+      await probe.answer(method: "session/start", result: sessionStartResult());
+      await probe.answer(method: "model/list", result: modelListResult());
       await refreshing;
     });
 
     test("a live turn's reasoning override does not move the advertised default", () async {
-      final connecting = plugin.ensureConnected();
-      await answerInitialize(process: live);
-      await connecting;
-      final discovering = plugin.getSessionOptions(
-        projectId: "/repo",
-        discoveryMode: PluginSessionOptionsDiscoveryMode.refresh,
-      );
-      await completeLoggedInDiscovery(process: catalogFakes.first);
-      await discovering;
+      await connect();
+      await discover();
 
-      Map<String, dynamic> sessionState({required String selected}) => museLoggedInSessionNewResult(
-        sessionId: "session-a",
-        model: "muse-spark-1.2",
-        thoughtLevels: const ["low", "medium", "high"],
-        selectedThoughtLevel: selected,
-      );
       final creating = plugin.createSession(
         origin: PluginPromptOrigin.user,
         fastMode: false,
@@ -281,36 +160,33 @@ void main() {
         agent: null,
         model: null,
       );
-      final newSession = await waitForFrame(process: live, method: "session/new");
-      live.emit({"jsonrpc": "2.0", "id": newSession["id"], "result": sessionState(selected: "medium")});
+      await live().answer(method: "session/start", result: sessionStartResult());
+      await live().answer(method: "model/list", result: modelListResult());
       await creating;
 
       await plugin.sendPrompt(
         origin: PluginPromptOrigin.user,
         fastMode: false,
-        sessionId: "session-a",
+        sessionId: fixtureSessionId,
         promptId: "prompt-1",
         parts: const [PluginPromptPart.text(text: "hello")],
-        variant: const PluginSessionVariant(id: "high"),
+        variant: const PluginSessionVariant(id: "low"),
         agent: null,
-        model: (providerID: "muse", modelID: "muse-spark-1.2"),
+        model: (providerID: "muse", modelID: "test-oai"),
       );
-      final selectModel = await waitForFrame(process: live, method: "session/set_config_option");
-      live.emit({"jsonrpc": "2.0", "id": selectModel["id"], "result": sessionState(selected: "medium")});
-      final selectEffort = await waitForFrame(process: live, method: "session/set_config_option");
-      expect((selectEffort["params"] as Map)["value"], "high");
-      live.emit({"jsonrpc": "2.0", "id": selectEffort["id"], "result": sessionState(selected: "high")});
-      await waitForFrame(process: live, method: "session/prompt");
+      await live().answer(method: "session/setModel", result: const <String, dynamic>{});
+      await live().answer(method: "model/list", result: modelListResult());
+      final effort = await live().answer(method: "session/setReasoningEffort", result: const <String, dynamic>{});
+      expect(effort["reasoningEffort"], "low");
+      await live().answer(method: "model/list", result: modelListResult());
+      await live().next(method: "turn/start");
 
       final providers = await plugin.getProviders(projectId: "/repo");
-      final spark = providers.providers.single.models.singleWhere((model) => model.id == "muse-spark-1.2");
-      expect(spark.defaultVariant, "medium");
+      expect(providers.providers.single.models.single.defaultVariant, "high");
     });
 
     test("an approval mode is not an agent: selecting one is stale", () async {
-      final connecting = plugin.ensureConnected();
-      await answerInitialize(process: live);
-      await connecting;
+      await connect();
 
       final validating = plugin.validateTurnSelection(
         operation: "sendPrompt",
@@ -319,7 +195,7 @@ void main() {
         variant: null,
         agent: "Ask on request",
       );
-      await completeLoggedInDiscovery(process: catalogFakes.first);
+      await answerDiscovery(peer: catalog());
 
       await expectLater(validating, throwsA(isA<PluginStaleOptionsException>()));
     });

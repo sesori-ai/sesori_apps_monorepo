@@ -88,13 +88,14 @@
     `session/load` for an attached session with the same roster maps to `session/read`, which works on the connection
     that holds the writer (checked live after a turn). A changed roster, the tool-token refresh, maps to
     `session/resume`.
-- **D3b: the catalog probe asks MSP directly.** The Muse-owned probe calls `model/list` without starting a session.
-  MSP lists unprompted sessions (checked live), so probing through `session/start` would leave ghost sessions.
+- **D3b: the catalog probe runs through the endpoint.** As built in step 3, the shared ACP probe stays and the endpoint
+  maps its `session/new` to `session/start` plus `model/list`. The unprompted probe session is listed only by the
+  process that started it, which exits after the probe; a later process does not list it (checked live), so it leaves
+  no ghost session.
 - **D3c: process lifecycle.** The endpoint's `stdin` is a real `IOSink` split into lines; closing it shuts the `muse
   serve` child down. `exitCode` completes with the child's exit, or when the endpoint itself fails. The inner MSP client
-  already listens to the child's stderr, so it copies it into the endpoint's `stderr` through a `stderrInterceptor`
-  (the stream can't be listened to twice). `kill()` signals the child through the handle the wrapping factory
-  captured. The MSP `initialize` runs on the ACP `initialize`, so failures come back as
+  logs the child's stderr itself, so the endpoint's `stderr` stays empty. `kill()` disposes the inner client, which
+  closes stdin, then signals the child. The MSP `initialize` runs on the ACP `initialize`, so failures come back as
   JSON-RPC errors under the existing timeouts.
 - **D4: typed models both ways.** MSP params, results and notifications are freezed models with `unknown` enum
   fallbacks. The ACP frames the endpoint writes use typed models with `toJson`, reusing the shared ACP DTOs where they
@@ -133,7 +134,8 @@ unverified. Step 4 records the docs and retires the plan.
 - `lib/src/serve/muse_serve_agent.dart`: the `AcpProcessHandle` that `MusePlugin`'s process factories return. It owns
   one `muse serve` child, through the host-backed factory as today, and implements D3, D3a and D3c. Item mapping:
   `agentMessage` text deltas → message chunks, `reasoning` summary deltas → thought chunks, `toolCall` start, output
-  deltas and completion → `tool_call` / `tool_call_update` (title from `displayLabel`, raw input from `args`). Other
+  and completion → `tool_call` / `tool_call_update` (title from `displayLabel`, raw input from `args`; output shows on
+  completion, not as deltas). Other
   item kinds are dropped, as Muse's own ACP facade dropped them.
 - `MusePlugin` and the catalog probe use the serve factory. `MuseBinary.launchSpec` (`muse acp`) and the ACP environment
   switch go away.
