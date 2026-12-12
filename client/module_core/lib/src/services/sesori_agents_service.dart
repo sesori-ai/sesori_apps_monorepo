@@ -145,8 +145,21 @@ class SesoriAgentsService({
       pluginId: pluginId,
       mode: SessionOptionsRequestMode.dynamic,
     );
-    if (result case SessionOptionsRepositoryAvailable(:final catalog)) return catalog.providers;
-    logw("Could not load the models of harness $pluginId for an agent: $result");
+    final what = "Could not load the models of harness $pluginId in project $projectId for an agent";
+    switch (result) {
+      case SessionOptionsRepositoryAvailable(:final catalog):
+        return catalog.providers;
+      case SessionOptionsRepositoryFailure(:final error) || SessionOptionsRepositoryProjectNotFound(:final error):
+        logw(what, error);
+      case SessionOptionsRepositoryAuthenticationRequired(:final actionHint):
+        logw("$what: the harness needs sign-in ($actionHint)");
+      case SessionOptionsRepositoryCacheUnavailable():
+        logw("$what: no cached list and the harness is offline");
+      case SessionOptionsRepositoryUnsupported():
+        logw("$what: the harness does not list models");
+      case SessionOptionsRepositoryRefreshFailedRetained() || SessionOptionsRepositoryRefreshFailedUnavailable():
+        logw("$what: the refresh failed");
+    }
     return null;
   }
 
