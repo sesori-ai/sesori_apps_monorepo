@@ -1213,6 +1213,7 @@ void main() {
       final reviewing = passing.copyWith(
         codexReview: PullRequestCodexReview(
           completedSha: "head-0",
+          failedSha: null,
           lastActivityAt: DateTime.utc(2026, 11, 25, 11, 50),
           headCommittedAt: DateTime.utc(2026, 11, 25, 12),
         ),

@@ -135,8 +135,8 @@ On a PR Codex reviews (it posted its review summary), the merge also waits for C
 finished reviewing the head commit, and then 3 more minutes after its last comment, because its inline comments can
 land after the summary. Reports show this under "Automatic readiness blocked by:" with the time it lifts, and
 `mark_pr_ready` refuses with the same text; call it again then, or let the monitor mark the PR ready by itself. If
-Codex has not finished the head 30 minutes after its commit, it counts as hung and no longer holds anything. Its
-inline comments need replies like any other thread.
+Codex has not finished the head 30 minutes after its commit, it counts as hung and no longer holds anything; if its
+review of the head failed, it holds nothing at once. Its inline comments need replies like any other thread.
 
 ## 6. Don't acknowledge an acknowledgement
 

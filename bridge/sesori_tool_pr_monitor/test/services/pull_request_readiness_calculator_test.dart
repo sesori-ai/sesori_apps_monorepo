@@ -404,6 +404,7 @@ void main() {
         emptySnapshot.copyWith(
           codexReview: PullRequestCodexReview(
             completedSha: completedSha,
+            failedSha: null,
             lastActivityAt: lastActivityAt,
             headCommittedAt: committedAt,
           ),
@@ -433,6 +434,28 @@ void main() {
         readiness.codexBlocker(snapshot: snapshot, at: snapshot.polledAt),
         "waiting for Codex to finish reviewing f2640fa (lifts at 12:10 UTC if it hangs)",
       );
+    });
+
+    /// emptySnapshot with Codex's latest review failed on [failedSha] at 11:59.
+    PullRequestSnapshot withFailedCodex({required String failedSha}) => emptySnapshot.copyWith(
+      codexReview: PullRequestCodexReview(
+        completedSha: null,
+        failedSha: failedSha,
+        lastActivityAt: DateTime.utc(2026, 11, 20, 11, 59),
+        headCommittedAt: committedAt,
+      ),
+    );
+
+    test("a review that failed on the head holds nothing, with no quiet window", () {
+      expect(readiness.assess(snapshot: withFailedCodex(failedSha: "head-1")).eligible, isTrue);
+    });
+
+    test("a review that failed on an older head holds until the head's window ends", () {
+      final snapshot = withFailedCodex(failedSha: "head-0");
+
+      expect(readiness.assess(snapshot: snapshot).blockers, [
+        "waiting for Codex to finish reviewing head-1 (lifts at 12:10 UTC if it hangs)",
+      ]);
     });
 
     test("a finished review of the head holds for 3 minutes after Codex's last activity", () {

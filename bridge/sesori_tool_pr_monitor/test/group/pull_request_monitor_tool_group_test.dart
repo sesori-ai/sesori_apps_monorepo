@@ -332,6 +332,7 @@ void main() {
       emptySnapshot.copyWith(
         codexReview: PullRequestCodexReview(
           completedSha: "head-1",
+          failedSha: null,
           lastActivityAt: DateTime.utc(2026, 11, 25, 11, 58),
           headCommittedAt: DateTime.utc(2026, 11, 25, 11, 40),
         ),
