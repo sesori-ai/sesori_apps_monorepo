@@ -1271,7 +1271,10 @@ class Orchestrator({
           projects: projectMutationService,
           projectIdentity: projectCatalogIdentityCalculator,
           worktrees: worktreeRepository,
-          agentWorktrees: AgentWorktreeRepository(dao: SesoriAgentWorktreeDao(database: _database), gh: ghCliApi),
+          agentWorktrees: AgentWorktreeRepository(
+            dao: SesoriAgentWorktreeDao(database: _database),
+            gh: ghCliApi,
+          ),
           calculator: const AgentWorktreeCleanupCalculator(),
           clock: clock,
         ),

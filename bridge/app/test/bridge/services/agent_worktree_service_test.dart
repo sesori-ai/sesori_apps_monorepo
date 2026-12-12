@@ -189,7 +189,7 @@ void main() {
       expect(listings.map((listing) => listing.worktree.path), [worktree.path]);
     });
 
-    test("checks out an existing branch for a folder the orchestrator names", () async {
+    test("checks out an existing branch for a folder a project-less orchestrator names", () async {
       await git(["branch", "existing"], directory: repo);
 
       final worktree = await service.createWorktree(
@@ -201,6 +201,28 @@ void main() {
 
       expect(worktree.agentId, orchestrator.id);
       expect(await git(["rev-parse", "--abbrev-ref", "HEAD"], directory: worktree.path), "existing");
+    });
+
+    test("continues a branch that exists only on origin", () async {
+      final origin = p.join(p.dirname(repo), "origin.git");
+      await git(["init", "--bare", origin], directory: repo);
+      await git(["remote", "add", "origin", origin], directory: repo);
+      await git(["checkout", "-b", "pushed"], directory: repo);
+      File(p.join(repo, "README.md")).writeAsStringSync("pushed\n");
+      await git(["commit", "-am", "pushed"], directory: repo);
+      final pushed = await git(["rev-parse", "HEAD"], directory: repo);
+      await git(["push", "origin", "main", "pushed"], directory: repo);
+      await git(["checkout", "main"], directory: repo);
+      await git(["branch", "-D", "pushed"], directory: repo);
+
+      final worktree = await service.createWorktree(
+        caller: callerOf(builder),
+        folder: null,
+        branch: "pushed",
+        base: null,
+      );
+
+      expect(await git(["rev-parse", "HEAD"], directory: worktree.path), pushed);
     });
 
     test("starts a new branch at the given base", () async {

@@ -3,7 +3,6 @@ import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
-import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart" show GhCliException;
 
 import "../repositories/agent_worktree_repository.dart";
 import "../repositories/models/agent_worktree.dart";
@@ -100,7 +99,9 @@ class AgentWorktreeService({
       throw const AgentWorktreeRefusedException(reason: AgentWorktreeRefusal.pathTaken);
     }
     final bool added;
-    if (await _worktrees.branchExists(projectPath: projectPath, branchName: branchName)) {
+    // A branch only on origin is checked out too, so it continues where it was pushed.
+    if (await _worktrees.branchExists(projectPath: projectPath, branchName: branchName) ||
+        (base == null && await _worktrees.originHasBranch(projectPath: projectPath, branchName: branchName))) {
       added = await _worktrees.addWorktreeOnBranch(
         projectPath: projectPath,
         worktreePath: path,
@@ -181,8 +182,7 @@ class AgentWorktreeService({
     final BranchPullRequest? pullRequest;
     try {
       pullRequest = await _agentWorktrees.pullRequestOf(worktree: worktree);
-    } on GhCliException catch (error, stackTrace) {
-      Log.w("Could not ask GitHub about the pull request of ${worktree.branch} in ${worktree.path}", error, stackTrace);
+    } on BranchPullRequestUncheckedException {
       return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.pullRequestUnchecked);
     }
     return _calculator.pullRequestVerdict(

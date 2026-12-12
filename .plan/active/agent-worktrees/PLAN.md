@@ -104,7 +104,8 @@
   - If `branch` already exists, the worktree checks it out (`addWorktreeOnBranch`). This is how stacked steps work.
   - Otherwise it makes a new branch from `base`, or from the freshly fetched default branch
     (`resolveBaseBranchAndCommit(refreshOrigin: true)`), through `addWorktreeOnNewBranch`.
-  - It refuses a project-less caller, a folder that is not a git repository with a commit, a taken path, and git
+  - It refuses a call with no `folder` from a project-less caller (the orchestrator's session has no project, so it
+    passes a `folder`), a folder that is not a git repository with a commit, a taken path, and git
     failures. Each refusal has its own message.
   - It returns the path.
 - `list_worktrees(agent_id?)` lists the caller's own worktrees. The orchestrator can pass an agent id, or list all of

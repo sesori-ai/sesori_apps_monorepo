@@ -1,7 +1,8 @@
 import "dart:math";
 
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart"
-    show GhBranchPullRequestDto, GhCliApi, GhPullRequestStateDto;
+    show GhBranchPullRequestDto, GhCliApi, GhCliException, GhPullRequestStateDto;
 
 import "../api/database/daos/sesori_agent_worktree_dao.dart";
 import "../api/database/database.dart";
@@ -57,9 +58,15 @@ class AgentWorktreeRepository({required final SesoriAgentWorktreeDao _dao, requi
   ];
 
   /// The pull request of [worktree]'s branch, or null when it has none.
-  /// Throws a `GhCliException` when GitHub cannot be asked.
+  /// Throws [BranchPullRequestUncheckedException] when GitHub cannot be asked.
   Future<BranchPullRequest?> pullRequestOf({required AgentWorktree worktree}) async {
-    final dto = await _gh.pullRequestForBranch(branch: worktree.branch, workingDirectory: worktree.path);
+    final GhBranchPullRequestDto? dto;
+    try {
+      dto = await _gh.pullRequestForBranch(branch: worktree.branch, workingDirectory: worktree.path);
+    } on GhCliException catch (error, stackTrace) {
+      Log.w("Could not ask GitHub about the pull request of ${worktree.branch} in ${worktree.path}", error, stackTrace);
+      throw const BranchPullRequestUncheckedException();
+    }
     return dto == null ? null : _toPullRequest(dto: dto);
   }
 

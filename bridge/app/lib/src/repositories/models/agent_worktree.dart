@@ -18,6 +18,9 @@ enum BranchPullRequestState() {
   merged,
 }
 
+/// GitHub could not be asked about a worktree's branch.
+final class const BranchPullRequestUncheckedException() implements Exception;
+
 /// The pull request whose head is a worktree's branch.
 final class const BranchPullRequest({
   required final BranchPullRequestState state,

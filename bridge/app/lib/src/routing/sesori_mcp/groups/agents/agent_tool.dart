@@ -235,8 +235,9 @@ enum AgentTool({
     wireName: "create_worktree",
     readOnly: false,
     description:
-        "Make a git worktree to work in, under Sesori's worktrees folder, and get its path. An existing branch is "
-        "checked out there; a new one starts at base, or at the freshly fetched default branch. Sesori removes it "
+        "Make a git worktree to work in, under Sesori's worktrees folder, and get its path. An existing branch, local "
+        "or fetched from origin, is checked out there; a new one starts at base, or at the freshly fetched default "
+        "branch. Sesori removes it "
         "once its branch's pull request has merged and your work list is empty. Sesori and its agents only.",
     inputSchema: {
       "type": "object",

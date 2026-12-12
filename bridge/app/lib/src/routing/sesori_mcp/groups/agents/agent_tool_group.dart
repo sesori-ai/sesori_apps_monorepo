@@ -200,7 +200,10 @@ class AgentToolGroup({
             "request has merged and your work list is empty.";
       case AgentTool.listWorktrees:
         final args = _arguments.parse(json: arguments, fromJson: ListWorktreesArguments.fromJson);
-        final listings = await _worktrees.listWorktrees(caller: caller, agentId: optionalToolText(value: args.agentId));
+        final listings = await _worktrees.listWorktrees(
+          caller: caller,
+          agentId: optionalToolText(value: args.agentId),
+        );
         if (listings.isEmpty) return "No worktrees made with create_worktree.";
         return [for (final listing in listings) _worktreeLine(listing: listing)].join("\n");
       case AgentTool.pauseSelf:

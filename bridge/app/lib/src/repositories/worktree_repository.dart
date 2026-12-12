@@ -112,6 +112,10 @@ class WorktreeRepository({
   Future<bool> branchExists({required String projectPath, required String branchName}) =>
       _gitApi.branchExists(projectPath: projectPath, branchName: branchName);
 
+  /// Whether the last fetch saw [branchName] on origin.
+  Future<bool> originHasBranch({required String projectPath, required String branchName}) async =>
+      await _gitApi.resolveCommit(projectPath: projectPath, ref: "refs/remotes/origin/$branchName") != null;
+
   Future<bool> addWorktreeOnBranch({
     required String projectPath,
     required String worktreePath,
