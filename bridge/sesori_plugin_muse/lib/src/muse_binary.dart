@@ -17,7 +17,8 @@ abstract final class MuseBinary() {
 
   /// Muse withholds every MCP server, Sesori's included, and skips the
   /// project's rules and skills in an untrusted workspace. Sesori sessions run
-  /// in projects the user opened, so each session's workspace is trusted.
+  /// in projects the user opened, so the live process trusts each session's
+  /// workspace. The catalog probe only lists models, so it runs untrusted.
   static const String trustWorkspaceFlag = "--trust-workspace";
 
   static const String loginActionHint = "Run `muse login` on the bridge machine, then retry Muse Code.";
@@ -40,11 +41,12 @@ abstract final class MuseBinary() {
     required String binary,
     required String cwd,
     required Map<String, String> environment,
+    required bool trustWorkspace,
   }) {
     return AcpLaunchSpec(
       includeParentEnvironment: true,
       command: binary,
-      args: const ["acp", trustWorkspaceFlag],
+      args: trustWorkspace ? const ["acp", trustWorkspaceFlag] : const ["acp"],
       cwd: cwd,
       environment: {...environment, acpEnvironmentKey: acpEnvironmentValue},
     );
