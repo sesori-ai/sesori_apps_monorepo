@@ -104,7 +104,9 @@ class _AgentPageState() extends State<_AgentPage> {
     final loc = context.loc;
     final cubit = context.read<AgentDetailCubit>();
     final picked = await showSesoriAgentModelSheet(context: context, loadModels: cubit.loadModels, selected: current);
-    if (picked == null || picked == current) return;
+    // An explicit pick is stored even when it matches the shown model, which
+    // Sesori may have changed meanwhile.
+    if (picked == null) return;
     if (await cubit.setModel(model: picked)) {
       presenter.show(
         title: loc.sesoriAgentModelSet(sesoriAgentModelText(model: picked)),

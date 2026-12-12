@@ -39,6 +39,7 @@ class AgentDetailCubit({
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
   late final StreamSubscription<SseEvent> _pullRequestsSubscription;
   late final StreamSubscription<SseEvent> _workSubscription;
+  late final StreamSubscription<SseEvent> _promptDefaultsSubscription;
 
   /// The open profile's id, or null while the computer has none.
   String? _profileId;
@@ -95,6 +96,8 @@ class AgentDetailCubit({
           },
         )
         .listen((_) => unawaited(_loadWork()));
+    // Sesori's set_agent_model, or the agent's composer, changing the model.
+    _promptDefaultsSubscription = _connectionService.events.listen(_onPromptDefaults);
   }
 
   /// Loads the page again, such as after a failed first load. A failed first
@@ -177,6 +180,16 @@ class AgentDetailCubit({
       case ErrorResponse(:final error):
         logw("Could not set the model of Sesori's agent $_agentId", error);
         return false;
+    }
+  }
+
+  void _onPromptDefaults(SseEvent event) {
+    final current = state;
+    if (current is! AgentDetailLoaded) return;
+    if (event.data case SesoriSessionPromptDefaultsChanged(:final sessionID, :final promptDefaults)
+        when sessionID == current.agent.sessionId) {
+      _modelLoads++;
+      emit(current.copyWith(model: promptDefaults.model));
     }
   }
 
@@ -380,6 +393,7 @@ class AgentDetailCubit({
     await _statusSubscription.cancel();
     await _pullRequestsSubscription.cancel();
     await _workSubscription.cancel();
+    await _promptDefaultsSubscription.cancel();
     await super.close();
   }
 }

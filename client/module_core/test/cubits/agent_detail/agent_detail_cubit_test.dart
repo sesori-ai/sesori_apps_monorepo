@@ -213,6 +213,34 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).model, low);
   });
 
+  test("shows a model Sesori sets for the agent while its page is open", () async {
+    const flash = AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null);
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    events.add(
+      SseEvent(
+        data: const SesoriSseEvent.sessionPromptDefaultsChanged(
+          sessionID: "other-session",
+          promptDefaults: SessionPromptDefaults(agent: null, model: flash, fastMode: false),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).model, _astra);
+
+    events.add(
+      SseEvent(
+        data: const SesoriSseEvent.sessionPromptDefaultsChanged(
+          sessionID: "seo-session",
+          promptDefaults: SessionPromptDefaults(agent: null, model: flash, fastMode: false),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).model, flash);
+  });
+
   test("loads the models of the agent's harness the way the composer does", () async {
     const providers = [ProviderInfo(id: "openai", name: "OpenAI", defaultModelID: null, models: {})];
     when(
