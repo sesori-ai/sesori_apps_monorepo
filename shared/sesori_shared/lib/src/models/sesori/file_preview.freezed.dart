@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$FilePreviewRequest {
 
- String get path; bool get acceptsPdf;
+ String get path; bool get acceptsPdf; bool get acceptsVideo;
 /// Create a copy of FilePreviewRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $FilePreviewRequestCopyWith<FilePreviewRequest> get copyWith => _$FilePreviewReq
 @override
 bool operator ==(Object other) {
   final _this = this as FilePreviewRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePreviewRequest&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.acceptsPdf, _this.acceptsPdf) || other.acceptsPdf == _this.acceptsPdf));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePreviewRequest&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.acceptsPdf, _this.acceptsPdf) || other.acceptsPdf == _this.acceptsPdf)&&(identical(other.acceptsVideo, _this.acceptsVideo) || other.acceptsVideo == _this.acceptsVideo));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as FilePreviewRequest;
-  return Object.hash(runtimeType,_this.path,_this.acceptsPdf);
+  return Object.hash(runtimeType,_this.path,_this.acceptsPdf,_this.acceptsVideo);
 }
 
 @override
 String toString() {
   final _this = this as FilePreviewRequest;
-  return 'FilePreviewRequest(path: ${_this.path}, acceptsPdf: ${_this.acceptsPdf})';
+  return 'FilePreviewRequest(path: ${_this.path}, acceptsPdf: ${_this.acceptsPdf}, acceptsVideo: ${_this.acceptsVideo})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $FilePreviewRequestCopyWith<$Res>  {
   factory $FilePreviewRequestCopyWith(FilePreviewRequest value, $Res Function(FilePreviewRequest) _then) = _$FilePreviewRequestCopyWithImpl;
 @useResult
 $Res call({
- String path, bool acceptsPdf
+ String path, bool acceptsPdf, bool acceptsVideo
 });
 
 
@@ -71,10 +71,11 @@ class _$FilePreviewRequestCopyWithImpl<$Res>
 
 /// Create a copy of FilePreviewRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? acceptsPdf = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? acceptsPdf = null,Object? acceptsVideo = null,}) {
   return _then(FilePreviewRequest(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,acceptsPdf: null == acceptsPdf ? _self.acceptsPdf : acceptsPdf // ignore: cast_nullable_to_non_nullable
+as bool,acceptsVideo: null == acceptsVideo ? _self.acceptsVideo : acceptsVideo // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -87,11 +88,12 @@ as bool,
 @JsonSerializable()
 
 class _FilePreviewRequest implements FilePreviewRequest {
-  const _FilePreviewRequest({required this.path, this.acceptsPdf = false});
+  const _FilePreviewRequest({required this.path, this.acceptsPdf = false, this.acceptsVideo = false});
   factory _FilePreviewRequest.fromJson(Map<String, dynamic> json) => _$FilePreviewRequestFromJson(json);
 
 @override final  String path;
 @override@JsonKey() final  bool acceptsPdf;
+@override@JsonKey() final  bool acceptsVideo;
 
 /// Create a copy of FilePreviewRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -106,18 +108,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FilePreviewRequest&&(identical(other.path, path) || other.path == path)&&(identical(other.acceptsPdf, acceptsPdf) || other.acceptsPdf == acceptsPdf));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FilePreviewRequest&&(identical(other.path, path) || other.path == path)&&(identical(other.acceptsPdf, acceptsPdf) || other.acceptsPdf == acceptsPdf)&&(identical(other.acceptsVideo, acceptsVideo) || other.acceptsVideo == acceptsVideo));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,path,acceptsPdf);
+    return Object.hash(runtimeType,path,acceptsPdf,acceptsVideo);
 }
 
 @override
 String toString() {
-    return 'FilePreviewRequest(path: $path, acceptsPdf: $acceptsPdf)';
+    return 'FilePreviewRequest(path: $path, acceptsPdf: $acceptsPdf, acceptsVideo: $acceptsVideo)';
 }
 
 
@@ -128,7 +130,7 @@ abstract mixin class _$FilePreviewRequestCopyWith<$Res> implements $FilePreviewR
   factory _$FilePreviewRequestCopyWith(_FilePreviewRequest value, $Res Function(_FilePreviewRequest) _then) = __$FilePreviewRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String path, bool acceptsPdf
+ String path, bool acceptsPdf, bool acceptsVideo
 });
 
 
@@ -145,10 +147,11 @@ class __$FilePreviewRequestCopyWithImpl<$Res>
 
 /// Create a copy of FilePreviewRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? acceptsPdf = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? acceptsPdf = null,Object? acceptsVideo = null,}) {
   return _then(_FilePreviewRequest(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,acceptsPdf: null == acceptsPdf ? _self.acceptsPdf : acceptsPdf // ignore: cast_nullable_to_non_nullable
+as bool,acceptsVideo: null == acceptsVideo ? _self.acceptsVideo : acceptsVideo // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -170,6 +173,10 @@ FilePreviewResponse _$FilePreviewResponseFromJson(
           );
                 case 'pdf':
           return FilePreviewPdf.fromJson(
+            json
+          );
+                case 'video':
+          return FilePreviewVideo.fromJson(
             json
           );
                 case 'missing':
@@ -455,6 +462,83 @@ class _$FilePreviewPdfCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') $Res call({Object? base64 = null,}) {
   return _then(FilePreviewPdf(
 base64: null == base64 ? _self.base64 : base64 // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class FilePreviewVideo implements FilePreviewResponse {
+  const FilePreviewVideo({required this.mime, required this.base64,  String? $type}): $type = $type ?? 'video';
+  factory FilePreviewVideo.fromJson(Map<String, dynamic> json) => _$FilePreviewVideoFromJson(json);
+
+ final  String mime;
+ final  String base64;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of FilePreviewResponse
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FilePreviewVideoCopyWith<FilePreviewVideo> get copyWith => _$FilePreviewVideoCopyWithImpl<FilePreviewVideo>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FilePreviewVideoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FilePreviewVideo&&(identical(other.mime, mime) || other.mime == mime)&&(identical(other.base64, base64) || other.base64 == base64));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,mime,base64);
+}
+
+@override
+String toString() {
+    return 'FilePreviewResponse.video(mime: $mime, base64: $base64)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FilePreviewVideoCopyWith<$Res> implements $FilePreviewResponseCopyWith<$Res> {
+  factory $FilePreviewVideoCopyWith(FilePreviewVideo value, $Res Function(FilePreviewVideo) _then) = _$FilePreviewVideoCopyWithImpl;
+@useResult
+$Res call({
+ String mime, String base64
+});
+
+
+
+
+}
+/// @nodoc
+class _$FilePreviewVideoCopyWithImpl<$Res>
+    implements $FilePreviewVideoCopyWith<$Res> {
+  _$FilePreviewVideoCopyWithImpl(this._self, this._then);
+
+  final FilePreviewVideo _self;
+  final $Res Function(FilePreviewVideo) _then;
+
+/// Create a copy of FilePreviewResponse
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? mime = null,Object? base64 = null,}) {
+  return _then(FilePreviewVideo(
+mime: null == mime ? _self.mime : mime // ignore: cast_nullable_to_non_nullable
+as String,base64: null == base64 ? _self.base64 : base64 // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

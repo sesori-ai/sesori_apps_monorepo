@@ -18,5 +18,11 @@ final class const FilePreviewShowsImage({
 /// A PDF, decoded from the bridge's base64.
 final class const FilePreviewShowsPdf({required final Uint8List bytes}) extends FilePreviewState;
 
+/// A video, decoded from the bridge's base64.
+final class const FilePreviewShowsVideo({
+  required final Uint8List bytes,
+  required final String mime,
+}) extends FilePreviewState;
+
 /// Nothing to show, for [reason].
 final class const FilePreviewUnavailable({required final FilePreviewUnavailableReason reason}) extends FilePreviewState;

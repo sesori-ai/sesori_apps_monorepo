@@ -172,7 +172,7 @@ Future<void> _pumpScreen(
       openExternalLink: openExternalLink,
       child: BlocProvider<FilePreviewCubit>.value(
         value: cubit,
-        child: FilePreviewScreen(reference: reference, onClose: () {}),
+        child: FilePreviewScreen(reference: reference, openExternalLink: openExternalLink, onClose: () {}),
       ),
     ),
   );

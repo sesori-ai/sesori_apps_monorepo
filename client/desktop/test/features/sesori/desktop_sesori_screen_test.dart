@@ -273,6 +273,7 @@ void main() {
                     onOpenHarnessSettings: () async {},
                     onNewProfile: () {},
                     createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
+                    createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
                     panelContent: DesktopSesoriPanelContent(
                       createAgentCubit: ({required agentId}) => agent,
                       createCalendarCubit: () => calendar,

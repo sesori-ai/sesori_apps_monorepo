@@ -107,4 +107,23 @@ void main() {
       expect(looksLikeFileReference(raw: "foo()"), isFalse);
     });
   });
+
+  group("parseAbsoluteFileReference", () {
+    test("reads an absolute path or a file:// URI, and refuses a relative path", () {
+      expect(
+        parseAbsoluteFileReference(raw: "/Users/me/prototypes/calm.mp4"),
+        const FileReference(absolutePath: "/Users/me/prototypes/calm.mp4", line: null),
+      );
+      expect(
+        parseAbsoluteFileReference(raw: "file:///Users/me/My%20notes.md:4"),
+        const FileReference(absolutePath: "/Users/me/My notes.md", line: 4),
+      );
+      expect(
+        parseAbsoluteFileReference(raw: r"C:\work\a.pdf"),
+        const FileReference(absolutePath: r"C:\work\a.pdf", line: null),
+      );
+      expect(parseAbsoluteFileReference(raw: "prototypes/calm.mp4"), isNull);
+      expect(parseAbsoluteFileReference(raw: "https://example.com/a.mp4"), isNull);
+    });
+  });
 }

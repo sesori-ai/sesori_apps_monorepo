@@ -77,6 +77,7 @@ class MessageComposerRestoreService({
       case FilePreviewTextContent() ||
           FilePreviewImageContent() ||
           FilePreviewPdfContent() ||
+          FilePreviewVideoContent() ||
           FilePreviewContentUnavailable() ||
           FilePreviewBridgeTooOld():
         break;

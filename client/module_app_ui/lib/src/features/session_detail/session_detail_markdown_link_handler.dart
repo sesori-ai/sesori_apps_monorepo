@@ -19,31 +19,49 @@ import "session_detail_presentation_scope.dart";
 MarkdownTapLinkCallback buildSessionDetailMarkdownLinkTapHandler({required BuildContext context}) {
   // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
   return (String text, String? href, String title) {
-    if (href == null || _isWebOrMailLink(href: href) || !looksLikeFileReference(raw: href)) {
+    if (href == null || !isFileLink(href: href)) {
       buildMarkdownLinkTapHandler(
         context: context,
         openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,
       )(text, href, title);
       return;
     }
-    unawaited(_openFileReference(context: context, raw: href));
+    unawaited(
+      openFileLink(
+        context: context,
+        open: () => context.read<SessionDetailCubit>().openFileReference(raw: href),
+        showPreview: ({required reference}) => showFilePreview(context: context, reference: reference),
+        cantOpenReason: null,
+      ),
+    );
   };
 }
+
+/// Whether [href] reads as a file reference rather than a web or mail link.
+bool isFileLink({required String href}) => !_isWebOrMailLink(href: href) && looksLikeFileReference(raw: href);
 
 bool _isWebOrMailLink({required String href}) {
   final scheme = Uri.tryParse(href)?.scheme.toLowerCase();
   return scheme == "http" || scheme == "https" || scheme == "mailto";
 }
 
-Future<void> _openFileReference({required BuildContext context, required String raw}) async {
-  final outcome = await context.read<SessionDetailCubit>().openFileReference(raw: raw);
+/// Opens a file link through [open]: in this computer's default app, or in
+/// [showPreview]. When [open] can't open it, an alert says so, with
+/// [cantOpenReason] when there is one.
+Future<void> openFileLink({
+  required BuildContext context,
+  required Future<FileReferenceOpenOutcome?> Function() open,
+  required Future<void> Function({required FileReference reference}) showPreview,
+  required String? cantOpenReason,
+}) async {
+  final outcome = await open();
   if (!context.mounted) return;
   switch (outcome) {
     case null:
-      showLinkCantOpen(context: context);
+      showLinkCantOpen(context: context, reason: cantOpenReason);
     case FileReferenceOpenedLocally():
       return;
     case FileReferenceNeedsPreview(:final reference):
-      await showFilePreview(context: context, reference: reference);
+      await showPreview(reference: reference);
   }
 }

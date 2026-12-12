@@ -364,6 +364,11 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
           drafts: getIt<PageDraftRepository>(),
           filePreviews: getIt<FilePreviewRepository>(),
           connectionService: getIt<ConnectionService>(),
+          fileReferenceOpener: getIt<FileReferenceOpenService>(),
+        ),
+        createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+          repository: getIt<FilePreviewRepository>(),
+          reference: reference,
         ),
         title: page.page.title,
         source: page.forAgent?.name,

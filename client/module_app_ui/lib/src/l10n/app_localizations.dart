@@ -8302,6 +8302,12 @@ abstract class AppLocalizations {
   /// **'This link can\'t be opened'**
   String get sesoriLinkCantOpen;
 
+  /// Under the can't-open alert after tapping a file link with a relative path on a question page Sesori filed, which has no folder to find the file in.
+  ///
+  /// In en, this message translates to:
+  /// **'A file link here needs the file\'s full path.'**
+  String get questionPageFileLinkNeedsFullPath;
+
   /// Alert after tapping a card in Sesori's chat whose To-do the loaded To-dos lists no longer hold, such as one closed long ago.
   ///
   /// In en, this message translates to:

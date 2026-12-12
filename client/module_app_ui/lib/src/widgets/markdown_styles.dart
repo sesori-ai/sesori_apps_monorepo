@@ -21,19 +21,21 @@ MarkdownTapLinkCallback buildMarkdownLinkTapHandler({
   return (String text, String? href, String title) {
     final uri = Uri.tryParse(href ?? "");
     if (uri == null || !isAllowedExternalLinkUri(uri: uri)) {
-      showLinkCantOpen(context: context);
+      showLinkCantOpen(context: context, reason: null);
       return;
     }
     unawaited(openExternalLink(url: uri, mode: UrlLaunchMode.externalApp).then<void>((_) {}));
   };
 }
 
-/// Answers a tap on a link the app can't open.
-void showLinkCantOpen({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
-  title: context.loc.sesoriLinkCantOpen,
-  content: const PregoPopupAlertContent(),
-  variant: PregoPopupAlertsNotificationsVariant.error,
-);
+/// Answers a tap on a link the app can't open, saying why when [reason] is
+/// given.
+void showLinkCantOpen({required BuildContext context, required String? reason}) =>
+    PregoPopupAlertPresenter.of(context).show(
+      title: context.loc.sesoriLinkCantOpen,
+      content: PregoPopupAlertContent(message: reason),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
 
 /// One line of Markdown as plain text: without a leading list or heading
 /// marker, with links as their text, and without bold or code marks.

@@ -42,6 +42,12 @@ class FilePreviewRepository({required final FilesystemApi _api}) {
         } on FormatException catch (error, stackTrace) {
           return FilePreviewFailed(innerError: error, stackTrace: stackTrace);
         }
+      case FilePreviewVideo(:final mime, :final base64):
+        try {
+          return FilePreviewVideoContent(bytes: await Isolate.run(() => base64Decode(base64)), mime: mime);
+        } on FormatException catch (error, stackTrace) {
+          return FilePreviewFailed(innerError: error, stackTrace: stackTrace);
+        }
       case FilePreviewMissing():
         return const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing);
       case FilePreviewTooLarge():

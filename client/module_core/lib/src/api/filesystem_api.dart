@@ -17,10 +17,10 @@ class FilesystemApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<FilePreviewResponse>> readFilePreview({required String path}) {
     return _client.postDecodedInBackground(
       path: "/filesystem/file",
-      // A bridge that predates PDF previews ignores acceptsPdf and answers
-      // unsupported for a PDF, so the app shows it as it shows any other
-      // binary file: "This file can't be previewed".
-      body: FilePreviewRequest(path: path, acceptsPdf: true),
+      // A bridge that predates PDF or video previews ignores the opt-in and
+      // answers unsupported for such a file, so the app shows it as it shows
+      // any other binary file: "This file can't be previewed".
+      body: FilePreviewRequest(path: path, acceptsPdf: true, acceptsVideo: true),
       fromJson: FilePreviewResponse.fromJson,
       sensitiveResponse: true,
       timeout: _previewTimeout,

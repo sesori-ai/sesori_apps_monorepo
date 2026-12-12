@@ -10,10 +10,15 @@ _FilePreviewRequest _$FilePreviewRequestFromJson(Map json) =>
     _FilePreviewRequest(
       path: json['path'] as String,
       acceptsPdf: json['acceptsPdf'] as bool? ?? false,
+      acceptsVideo: json['acceptsVideo'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$FilePreviewRequestToJson(_FilePreviewRequest instance) =>
-    <String, dynamic>{'path': instance.path, 'acceptsPdf': instance.acceptsPdf};
+    <String, dynamic>{
+      'path': instance.path,
+      'acceptsPdf': instance.acceptsPdf,
+      'acceptsVideo': instance.acceptsVideo,
+    };
 
 FilePreviewText _$FilePreviewTextFromJson(Map json) => FilePreviewText(
   content: json['content'] as String,
@@ -45,6 +50,19 @@ FilePreviewPdf _$FilePreviewPdfFromJson(Map json) => FilePreviewPdf(
 
 Map<String, dynamic> _$FilePreviewPdfToJson(FilePreviewPdf instance) =>
     <String, dynamic>{'base64': instance.base64, 'type': instance.$type};
+
+FilePreviewVideo _$FilePreviewVideoFromJson(Map json) => FilePreviewVideo(
+  mime: json['mime'] as String,
+  base64: json['base64'] as String,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$FilePreviewVideoToJson(FilePreviewVideo instance) =>
+    <String, dynamic>{
+      'mime': instance.mime,
+      'base64': instance.base64,
+      'type': instance.$type,
+    };
 
 FilePreviewMissing _$FilePreviewMissingFromJson(Map json) =>
     FilePreviewMissing($type: json['type'] as String?);

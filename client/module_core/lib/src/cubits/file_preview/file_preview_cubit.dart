@@ -22,6 +22,7 @@ class FilePreviewCubit({
       FilePreviewTextContent(:final content) => FilePreviewShowsText(content: content),
       FilePreviewImageContent(:final bytes, :final mime) => FilePreviewShowsImage(bytes: bytes, mime: mime),
       FilePreviewPdfContent(:final bytes) => FilePreviewShowsPdf(bytes: bytes),
+      FilePreviewVideoContent(:final bytes, :final mime) => FilePreviewShowsVideo(bytes: bytes, mime: mime),
       FilePreviewContentUnavailable(:final reason) => FilePreviewUnavailable(reason: reason),
       FilePreviewBridgeTooOld() => const FilePreviewUnavailable(reason: FilePreviewUnavailableReason.bridgeTooOld),
       FilePreviewFailed(:final innerError, :final stackTrace) => _failed(error: innerError, stackTrace: stackTrace),

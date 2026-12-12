@@ -105,6 +105,17 @@ bool _isSchemelessUrl({required String path}) {
 /// against a session's directory.
 bool looksLikeFileReference({required String raw}) => recognizeFilePath(raw: raw) != null;
 
+/// Parses [raw] as a [FileReference] when it names an absolute path, for text
+/// with no session directory to resolve a relative path against. Returns
+/// `null` when [raw] is not a file reference or is relative.
+FileReference? parseAbsoluteFileReference({required String raw}) {
+  final recognized = recognizeFilePath(raw: raw);
+  if (recognized == null) return null;
+  final context = _pathContextFor(path: recognized.path);
+  if (!context.isAbsolute(recognized.path)) return null;
+  return FileReference(absolutePath: context.normalize(recognized.path), line: recognized.line);
+}
+
 /// Parses [raw] as a [FileReference], resolving a relative path against
 /// [sessionDirectory], with the path semantics of that directory's host.
 /// Returns `null` when [raw] is not a file reference.

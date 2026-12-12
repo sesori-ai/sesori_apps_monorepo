@@ -3,6 +3,7 @@ import "dart:math" as math;
 
 import "package:flutter/services.dart" show LogicalKeyboardKey;
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -14,6 +15,7 @@ import "../../../l10n/app_localizations.dart";
 import "../../../platform/external_link_opener.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../../../widgets/top_bar_leading_clearance.dart";
+import "../file_preview/file_preview_screen.dart";
 import "../session_detail_markdown_link_handler.dart";
 import "../session_detail_presentation_scope.dart";
 import "question_page_image.dart";
@@ -91,10 +93,14 @@ Future<void> showQuestionPage({
 /// Slides a page Sesori filed up over Sesori's home, as [showQuestionPage]
 /// does over a session. [createCubit] makes the page's cubit, which lives as
 /// long as the route; the page slides down once its own Submit is accepted.
-/// Web and mail links in its Markdown open through [openExternalLink].
+/// Web and mail links in its Markdown open through [openExternalLink]. A link
+/// to a file by its full path opens in this computer's default app when the
+/// bridge runs here, and otherwise in a preview [createFilePreviewCubit] loads
+/// from the bridge.
 Future<void> showInboxQuestionPage({
   required BuildContext context,
   required PendingPageCubit Function() createCubit,
+  required FilePreviewCubitFactory createFilePreviewCubit,
   required String title,
   required String? source,
   required ExternalLinkOpener openExternalLink,
@@ -102,15 +108,50 @@ Future<void> showInboxQuestionPage({
   context: context,
   content: ({required close, required leave}) => BlocProvider(
     create: (_) => createCubit(),
-    // The route's own context, so a blocked link's alert shows over the page.
+    // The route's own context, so a blocked link's alert and a file's preview
+    // show over the page.
     child: Builder(
       builder: (context) => QuestionPageLinks(
-        onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
+        onTapLink: _buildInboxPageLinkTapHandler(
+          context: context,
+          openExternalLink: openExternalLink,
+          createFilePreviewCubit: createFilePreviewCubit,
+        ),
         child: QuestionPageScreen(title: title, source: source, onClose: close, onSettledHere: leave),
       ),
     ),
   ),
 );
+
+/// Web and mail links open through [openExternalLink]; a file link opens
+/// through the page's cubit, which needs its full path.
+MarkdownTapLinkCallback _buildInboxPageLinkTapHandler({
+  required BuildContext context,
+  required ExternalLinkOpener openExternalLink,
+  required FilePreviewCubitFactory createFilePreviewCubit,
+}) {
+  final openLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink);
+  // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
+  return (String text, String? href, String title) {
+    if (href == null || !isFileLink(href: href)) {
+      openLink(text, href, title);
+      return;
+    }
+    unawaited(
+      openFileLink(
+        context: context,
+        open: () => context.read<PendingPageCubit>().openFileReference(raw: href),
+        showPreview: ({required reference}) => showPageFilePreview(
+          context: context,
+          reference: reference,
+          createCubit: createFilePreviewCubit,
+          openExternalLink: openExternalLink,
+        ),
+        cantOpenReason: context.loc.questionPageFileLinkNeedsFullPath,
+      ),
+    );
+  };
+}
 
 /// Pushes a page's route. [content] gets [close], which pops it, and [leave],
 /// which takes it away whether it is on top or not: the page may already be

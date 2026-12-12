@@ -3150,6 +3150,8 @@
   "@sesoriTodoReloading": {"description": "Under a To-do's disabled actions while the To-do lists load."},
   "sesoriLinkCantOpen": "This link can't be opened",
   "@sesoriLinkCantOpen": {"description": "Alert after tapping a link whose address the app doesn't open, such as a local file or an unknown scheme."},
+  "questionPageFileLinkNeedsFullPath": "A file link here needs the file's full path.",
+  "@questionPageFileLinkNeedsFullPath": {"description": "Under the can't-open alert after tapping a file link with a relative path on a question page Sesori filed, which has no folder to find the file in."},
   "sesoriChatTodoGone": "This To-do is no longer in your lists",
   "@sesoriChatTodoGone": {"description": "Alert after tapping a card in Sesori's chat whose To-do the loaded To-dos lists no longer hold, such as one closed long ago."},
   "sesoriTodoKnownClosed": "This To-do is closed.",

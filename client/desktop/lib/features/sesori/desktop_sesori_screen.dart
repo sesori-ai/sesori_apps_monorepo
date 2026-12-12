@@ -112,6 +112,11 @@ class const DesktopSesoriScreen({
         drafts: getIt<PageDraftRepository>(),
         filePreviews: getIt<FilePreviewRepository>(),
         connectionService: getIt<ConnectionService>(),
+        fileReferenceOpener: getIt<FileReferenceOpenService>(),
+      ),
+      createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+        repository: getIt<FilePreviewRepository>(),
+        reference: reference,
       ),
       panelContent: DesktopSesoriPanelContent(
         createAgentCubit: ({required agentId}) => AgentDetailCubit(
@@ -153,6 +158,7 @@ class const DesktopSesoriView({
   required final Future<void> Function() onOpenHarnessSettings,
   required final VoidCallback onNewProfile,
   required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
+  required final FilePreviewCubitFactory createFilePreviewCubit,
   required final DesktopSesoriPanelContent panelContent,
 }) extends StatelessWidget {
   @override
@@ -230,6 +236,7 @@ class const DesktopSesoriView({
         chatBuilder: chatBuilder,
         onNewProfile: onNewProfile,
         createPendingPageCubit: createPendingPageCubit,
+        createFilePreviewCubit: createFilePreviewCubit,
         panelContent: panelContent,
       ),
     };
@@ -342,6 +349,7 @@ class const _SesoriChat({
   required final DesktopSesoriChatBuilder chatBuilder,
   required final VoidCallback onNewProfile,
   required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
+  required final FilePreviewCubitFactory createFilePreviewCubit,
   required final DesktopSesoriPanelContent panelContent,
 }) extends StatefulWidget {
   @override
@@ -441,6 +449,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
       showInboxQuestionPage(
         context: context,
         createCubit: () => widget.createPendingPageCubit(profileId: profileId, pageId: page.page.id),
+        createFilePreviewCubit: widget.createFilePreviewCubit,
         title: page.page.title,
         source: page.forAgent?.name,
         openExternalLink: openDesktopExternalLink,

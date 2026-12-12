@@ -64,6 +64,17 @@ void main() {
     );
   });
 
+  test("decodes a video with its MIME type", () async {
+    answer(ApiResponse.success(FilePreviewResponse.video(mime: "video/mp4", base64: base64Encode([0, 0, 0, 24]))));
+
+    expect(
+      await repository.load(path: "/a/b.txt"),
+      isA<FilePreviewVideoContent>()
+          .having((r) => r.bytes, "bytes", [0, 0, 0, 24])
+          .having((r) => r.mime, "mime", "video/mp4"),
+    );
+  });
+
   test("fails a PDF that does not decode", () async {
     answer(ApiResponse.success(const FilePreviewResponse.pdf(base64: "not base64!")));
 

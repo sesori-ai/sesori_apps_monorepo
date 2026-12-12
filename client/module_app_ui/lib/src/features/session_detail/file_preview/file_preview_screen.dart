@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 import "dart:math" as math;
 import "dart:typed_data";
 
@@ -9,6 +10,8 @@ import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:markdown/markdown.dart" as md;
 import "package:material_ui/material_ui.dart";
 import "package:mermaid_flutter/mermaid_flutter.dart";
+import "package:path/path.dart" as p;
+import "package:path_provider/path_provider.dart";
 import "package:pdfrx/pdfrx.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
@@ -52,20 +55,56 @@ final _nonAscii = RegExp(r"[^\x00-\x7F]");
 /// session's [SessionDetailPresentationScope] and lives as long as the route.
 Future<void> showFilePreview({required BuildContext context, required FileReference reference}) {
   final scope = SessionDetailPresentationScope.read(context);
-  final reducedMotion = context.isReducedMotion;
-  // ignore: no_slop_linter/avoid_navigator_of, the preview is a transient route over the session page
-  final navigator = Navigator.of(context);
-  final route = PageRouteBuilder<void>(
-    transitionDuration: reducedMotion ? Duration.zero : _openDuration,
-    reverseTransitionDuration: reducedMotion ? Duration.zero : _closeDuration,
-    pageBuilder: (_, _, _) => scope.around(
+  return _pushFilePreview(
+    context: context,
+    reference: reference,
+    createCubit: () => scope.createFilePreviewCubit(reference: reference),
+    openExternalLink: scope.openExternalLink,
+    around: ({required navigator, required child}) => scope.around(
       openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {
         navigator.pop();
         scope.openSession(projectId: projectId, sessionId: sessionId, sessionTitle: sessionTitle, readOnly: readOnly);
       },
+      child: child,
+    ),
+  );
+}
+
+/// Slides [reference]'s preview up over a page shown outside any session, such
+/// as a question page Sesori filed. [createCubit] makes its cubit, which lives
+/// as long as the route. Its images show without the session's save and share
+/// actions.
+Future<void> showPageFilePreview({
+  required BuildContext context,
+  required FileReference reference,
+  required FilePreviewCubitFactory createCubit,
+  required ExternalLinkOpener openExternalLink,
+}) => _pushFilePreview(
+  context: context,
+  reference: reference,
+  createCubit: () => createCubit(reference: reference),
+  openExternalLink: openExternalLink,
+  around: ({required navigator, required child}) => child,
+);
+
+Future<void> _pushFilePreview({
+  required BuildContext context,
+  required FileReference reference,
+  required FilePreviewCubit Function() createCubit,
+  required ExternalLinkOpener openExternalLink,
+  required Widget Function({required NavigatorState navigator, required Widget child}) around,
+}) {
+  final reducedMotion = context.isReducedMotion;
+  // ignore: no_slop_linter/avoid_navigator_of, the preview is a transient route over the page below
+  final navigator = Navigator.of(context);
+  final route = PageRouteBuilder<void>(
+    transitionDuration: reducedMotion ? Duration.zero : _openDuration,
+    reverseTransitionDuration: reducedMotion ? Duration.zero : _closeDuration,
+    pageBuilder: (_, _, _) => around(
+      navigator: navigator,
       child: BlocProvider(
-        create: (_) => scope.createFilePreviewCubit(reference: reference),
-        child: FilePreviewScreen(reference: reference, onClose: navigator.pop),
+        create: (_) => createCubit(),
+        child: FilePreviewScreen(reference: reference, openExternalLink: openExternalLink, onClose: navigator.pop),
       ),
     ),
     transitionsBuilder: (_, animation, _, child) => SlideTransition(
@@ -80,11 +119,13 @@ Future<void> showFilePreview({required BuildContext context, required FileRefere
 }
 
 /// A read-only view of one file from the bridge's computer: highlighted text
-/// with line numbers, rendered Markdown or HTML with a source toggle, or an
-/// image in the image viewer. Every other outcome is a one-line message.
+/// with line numbers, rendered Markdown or HTML with a source toggle, an image
+/// in the image viewer, a PDF, or a video. Every other outcome is a one-line
+/// message. Web and mail links in the file open through [openExternalLink].
 class const FilePreviewScreen({
   super.key,
   required final FileReference reference,
+  required final ExternalLinkOpener openExternalLink,
   required final VoidCallback onClose,
 }) extends StatefulWidget {
   @override
@@ -137,7 +178,11 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
     final state = context.watch<FilePreviewCubit>().state;
     final rendering = switch (state) {
       FilePreviewShowsText(:final content) => _renderingOf(content: content),
-      FilePreviewLoading() || FilePreviewShowsImage() || FilePreviewShowsPdf() || FilePreviewUnavailable() => null,
+      FilePreviewLoading() ||
+      FilePreviewShowsImage() ||
+      FilePreviewShowsPdf() ||
+      FilePreviewShowsVideo() ||
+      FilePreviewUnavailable() => null,
     };
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -214,7 +259,10 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
   /// its source.
   Widget _body({required FilePreviewState state, required _Rendering? rendering}) => switch (state) {
     FilePreviewLoading() => const Center(child: PregoActivityIndicator(color: null)),
-    FilePreviewShowsText(:final content) when rendering == _Rendering.markdown => _MarkdownPreview(content: content),
+    FilePreviewShowsText(:final content) when rendering == _Rendering.markdown => _MarkdownPreview(
+      content: content,
+      openExternalLink: widget.openExternalLink,
+    ),
     // The page fills to the bottom edge, under the home indicator, as in
     // Safari, with room at its end to scroll its last line out from under it.
     FilePreviewShowsText(:final content) when rendering == _Rendering.html => Stack(
@@ -226,7 +274,7 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
           child: WebViewWidget(
             controller: _htmlPage ??= _loadHtmlPage(
               page: _withBottomRoom(content: content, bottomInset: MediaQuery.viewPaddingOf(context).bottom),
-              openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,
+              openExternalLink: widget.openExternalLink,
               justTouched: () => _htmlPageJustTouched,
               onLoaded: () {
                 if (mounted && !_htmlPageLoaded) setState(() => _htmlPageLoaded = true);
@@ -248,25 +296,36 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       line: widget.reference.line,
     ),
     FilePreviewShowsImage(:final bytes, :final mime) => _ImagePreview(
-      image: LoadedMessageImage(
-        bytes: bytes,
-        // Bounded like the chat's attachment viewer, so a huge image cannot
-        // exhaust memory when decoded.
-        provider: ResizeImage(
-          MemoryImage(bytes),
-          width: _maxDecodedImageDimension,
-          height: _maxDecodedImageDimension,
-          policy: ResizeImagePolicy.fit,
-        ),
-        mime: mime,
-        actionFilename: widget.reference.fileName,
-        originalUri: null,
-      ),
+      image: _imageOf(bytes: bytes, mime: mime),
       fileName: widget.reference.fileName,
     ),
     FilePreviewShowsPdf(:final bytes) => _PdfPreview(bytes: bytes, path: widget.reference.absolutePath),
+    FilePreviewShowsVideo(:final bytes) => _VideoPreview(bytes: bytes, fileName: widget.reference.fileName),
     FilePreviewUnavailable(:final reason) => _UnavailableMessage(reason: reason),
   };
+
+  /// The image for the viewer, with the session's copy, share and save
+  /// actions when the preview opened from a session, which provides them.
+  MessageImageViewerImage _imageOf({required Uint8List bytes, required String mime}) {
+    // Bounded like the chat's attachment viewer, so a huge image cannot
+    // exhaust memory when decoded.
+    final provider = ResizeImage(
+      MemoryImage(bytes),
+      width: _maxDecodedImageDimension,
+      height: _maxDecodedImageDimension,
+      policy: ResizeImagePolicy.fit,
+    );
+    if (context.getInheritedWidgetOfExactType<SessionDetailPresentationScope>() == null) {
+      return ViewOnlyMessageImage(provider: provider, originalUri: null);
+    }
+    return LoadedMessageImage(
+      bytes: bytes,
+      provider: provider,
+      mime: mime,
+      actionFilename: widget.reference.fileName,
+      originalUri: null,
+    );
+  }
 
   static String? _languageOf({required String fileName}) {
     final dot = fileName.lastIndexOf(".");
@@ -334,11 +393,13 @@ class const _Header({
   }
 }
 
-class const _MarkdownPreview({required final String content}) extends StatelessWidget {
+class const _MarkdownPreview({
+  required final String content,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final scope = SessionDetailPresentationScope.read(context);
-    final onTapLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: scope.openExternalLink);
+    final onTapLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink);
     // Its own selection: an island under any area around it, though as an
     // overlay route it sits outside the desktop page's.
     return SelectionContainer.disabled(
@@ -769,7 +830,7 @@ List<TextSpan> splitSpanIntoLines({required TextSpan span}) {
 /// flying it from here. Closing the viewer comes back to the image here, which
 /// opens it again.
 class const _ImagePreview({
-  required final LoadedMessageImage image,
+  required final MessageImageViewerImage image,
   required final String fileName,
 }) extends StatefulWidget {
   @override
@@ -889,6 +950,92 @@ class const _PdfPreview({required final Uint8List bytes, required final String p
     ),
   );
 }
+
+/// A video in a web view, which plays it with the platform's own controls.
+/// The bytes go to a temporary folder beside a page holding the video, as a
+/// web view plays a local video only from a file; the folder goes when the
+/// preview closes. Windows and Linux have no web view, so there it is a file
+/// that can't be previewed.
+class const _VideoPreview({required final Uint8List bytes, required final String fileName}) extends StatefulWidget {
+  @override
+  State<_VideoPreview> createState() => _VideoPreviewState();
+}
+
+class _VideoPreviewState() extends State<_VideoPreview> {
+  static final _hasWebView = switch (defaultTargetPlatform) {
+    TargetPlatform.iOS || TargetPlatform.android || TargetPlatform.macOS => true,
+    TargetPlatform.windows || TargetPlatform.linux || TargetPlatform.fuchsia => false,
+  };
+
+  final _controller = WebViewController();
+  Directory? _folder;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_hasWebView) unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final folder = _folder = await (await getTemporaryDirectory()).createTemp("sesori_video_");
+      // Only the extension is taken from the file's name, so the page's
+      // reference to the video needs no escaping.
+      final video = "video${p.extension(widget.fileName).toLowerCase()}";
+      await File(p.join(folder.path, video)).writeAsBytes(widget.bytes, flush: true);
+      final page = File(p.join(folder.path, "index.html"));
+      await page.writeAsString(_videoPage(video: video), flush: true);
+      if (!mounted) return;
+      await _controller.setBackgroundColor(Colors.black);
+      await _controller.loadFile(page.path);
+    } on Object catch (error, stackTrace) {
+      loge("Failed to show the video preview of ${widget.fileName}", error, stackTrace);
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    final folder = _folder;
+    if (folder != null) {
+      unawaited(
+        folder
+            .delete(recursive: true)
+            .then<void>(
+              (_) {},
+              onError: (Object error, StackTrace stackTrace) =>
+                  logw("Failed to delete ${folder.path}", error, stackTrace),
+            ),
+      );
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_hasWebView) return const _UnavailableMessage(reason: FilePreviewUnavailableReason.unsupported);
+    if (_failed) return const _UnavailableMessage(reason: FilePreviewUnavailableReason.failed);
+    return ColoredBox(
+      color: Colors.black,
+      child: WebViewWidget(controller: _controller),
+    );
+  }
+}
+
+/// A page that shows [video], a file beside it, fitted to the view, with the
+/// platform's playback controls.
+String _videoPage({required String video}) =>
+    """
+<!doctype html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%;object-fit:contain}</style>
+</head>
+<body><video src="$video" controls playsinline></video></body>
+</html>
+""";
 
 class const _UnavailableMessage({required final FilePreviewUnavailableReason reason}) extends StatelessWidget {
   @override
