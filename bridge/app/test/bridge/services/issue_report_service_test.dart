@@ -317,6 +317,26 @@ void main() {
     );
   });
 
+  test("update_todo's refusal on a report tells each caller how to replace it", () async {
+    final todo = await filed();
+    final group = InboxToolGroup(inbox: inbox, reports: service);
+    Future<String> refusal({required SesoriToolCaller caller}) async {
+      final result = await group.call(
+        tool: "update_todo",
+        caller: caller,
+        arguments: {"todo_id": todo.id, "details": "Something else"},
+      );
+      expect(result, isA<SesoriToolFailure>());
+      return result.text;
+    }
+
+    final fromAgent = await refusal(caller: _agent);
+    expect(fromAgent, contains("ask Sesori to withdraw it, then file a new one"));
+    expect(fromAgent, isNot(contains("withdraw_todo")));
+    expect(await refusal(caller: _orchestrator), contains("withdraw it with withdraw_todo"));
+    expect((await todos.find(id: todo.id))?.details, "Scheduled it for 9:00.");
+  });
+
   group("outcome", () {
     Future<List<String>> toAgent() async => [
       for (final SesoriMessage message in await messages.unsent(

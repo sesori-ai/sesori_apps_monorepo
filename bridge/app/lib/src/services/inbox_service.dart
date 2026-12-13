@@ -88,6 +88,10 @@ enum InboxRefusal() {
   /// The To-do is an issue report, which only the user edits, so no edit
   /// skips its redaction.
   issueReport,
+
+  /// An agent tried to change its own issue report, which only the user
+  /// edits; only Sesori can withdraw it.
+  agentIssueReport,
 }
 
 class const InboxRefusedException({required final InboxRefusal reason}) implements Exception {
@@ -508,7 +512,8 @@ class InboxService({
   /// open question, which it must name by [questionRevision], with a short
   /// [reply] when given. The user sees it marked updated; no earlier version
   /// is kept. Refused once the To-do settled, and for an issue report, which
-  /// only the user edits.
+  /// only the user edits; an agent trying to change its own report hears how
+  /// to replace it.
   Future<Todo> updateTodo({
     required SesoriToolCaller caller,
     required String todoId,
@@ -517,6 +522,13 @@ class InboxService({
     required String? reply,
     required int? questionRevision,
   }) async {
+    final member = await _agents.agentForSession(sessionId: caller.sessionId);
+    if (member != null && member.role == SesoriAgentRole.agent) {
+      final own = await _todos.find(id: todoId);
+      if (own != null && own.forAgentId == member.id && own.kind is TodoIssueReport) {
+        throw const InboxRefusedException(reason: InboxRefusal.agentIssueReport);
+      }
+    }
     final todo = await _ownOpenTodo(caller: caller, todoId: todoId);
     if (todo.kind is TodoIssueReport) throw const InboxRefusedException(reason: InboxRefusal.issueReport);
     _requireSummaryLength(summary: summary);

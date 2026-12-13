@@ -405,6 +405,9 @@ class InboxToolGroup({required final InboxService _inbox, required final IssueRe
       InboxRefusal.issueReport =>
         "That To-do is an issue report: only the user edits it, so no change skips its redaction. Nothing changed. "
             "If it is wrong, withdraw it with withdraw_todo and file a new one with report_issue.",
+      InboxRefusal.agentIssueReport =>
+        "That To-do is your issue report: only the user edits it, so no change skips its redaction. Nothing "
+            "changed. If it is wrong, ask Sesori to withdraw it, then file a new one with report_issue.",
     };
   }
 }
