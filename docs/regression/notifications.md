@@ -60,6 +60,11 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   registration-token rows so an upgraded install does not receive each push twice. When the device ID cannot be read the
   FID is not registered at all, since a row without one could not replace the old token row: the failure is logged and
   the next FID report, login or launch retries.
+- Registration also sends the OS notification permission as `notificationPermission`: `granted` (iOS provisional
+  counts as granted), `denied`, or `unknown` (not asked yet, or the read failed). The server keeps it per device to tell
+  a send nobody can see from a delivered one. On every resume the app re-reads it and re-sends the registration when it
+  changed or the last send is over 24 hours old, which also keeps the server's "last seen" for the device fresh. A
+  resume while signed out or during logout sends nothing.
 - Foreground rendering needs the category enabled plus title and body; an unknown category and a preference read
   failure both default to enabled. Preferences are per account and cleared on account switch.
 - The mobile notification settings page starts with a **Sesori** section: a **Questions and To-dos** row showing this
@@ -68,6 +73,11 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   (`agentUrgent`) switches, both on by default. Picking a threshold closes the sheet, shows a spinner on the row until
   the server confirms, and then shows the confirmed choice; a failed write keeps the previous one. A threshold the app
   does not know (from a newer server) shows no choice. The settings response's retired `sessionMessage` is ignored.
+- While the OS blocks Sesori's notifications, the settings page shows one notice above the Sesori section: "Notifications
+  are off for Sesori" / "If you'd like alerts on this phone, you can turn them on in Settings." with **Open settings**,
+  which opens the OS notification settings for Sesori. The page re-reads the permission when it opens and on every
+  resume, so the notice leaves once the user allows notifications and comes back. The preferences stay usable below it.
+  There is no prompt anywhere else and no launch nag.
 - A notification opened while unauthenticated defers until authentication, then routes to its session; viewing a
   session cancels its notifications. Both apps open the session page on top of Sesori's home (`/sesori`) through one
   shared routing function, so Back from it returns to Sesori's chat. A notification is one way into a 1.x session's
@@ -144,7 +154,10 @@ logout settle-before-cancel ordering.
 L2 mobile settings coverage (module_core and widget tests): the settings record parses `inboxThreshold` (an unknown
 value as `unknown`) and the agent toggles, the threshold patch sends its wire value, the cubit shows a pending threshold
 write and keeps the previous value when it fails, and the screen's Sesori section toggles `agentUrgent` and saves a
-picked threshold.
+picked threshold. Permission coverage: the Firebase status maps to `granted`/`denied`/`unknown`, registration sends the
+permission read at that time (`unknown` when the read fails), a resume re-sends only a changed permission or a day-old
+registration and nothing while signed out, and the settings notice appears only while denied, calls Open settings, and
+leaves after a resume with permission granted.
 
 Native macOS L2 coverage starts and disposes the bundled observer without sleeping the machine. A separate deterministic
 native-source child-process fixture checks early versus completed wake messages and forces disposal before the run loop

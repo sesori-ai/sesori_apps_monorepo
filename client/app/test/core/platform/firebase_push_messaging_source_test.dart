@@ -15,6 +15,10 @@ class MockFirebaseInstallations() extends Mock implements FirebaseInstallations;
 
 class FakeNotificationSettings() extends Fake implements NotificationSettings;
 
+class _StatusNotificationSettings({@override required final AuthorizationStatus authorizationStatus})
+    extends Fake
+    implements NotificationSettings;
+
 void main() {
   late FirebasePushMessagingSource source;
   late MockFirebaseMessaging messaging;
@@ -240,6 +244,22 @@ void main() {
       request.target,
       const NotificationOpenTarget.session(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
     );
+  });
+
+  test("notificationPermission maps the OS status to what the server stores", () async {
+    const expected = {
+      AuthorizationStatus.authorized: NotificationPermission.granted,
+      AuthorizationStatus.provisional: NotificationPermission.granted,
+      AuthorizationStatus.denied: NotificationPermission.denied,
+      AuthorizationStatus.deniedPermanently: NotificationPermission.denied,
+      AuthorizationStatus.notDetermined: NotificationPermission.unknown,
+    };
+    for (final MapEntry(key: status, value: permission) in expected.entries) {
+      when(
+        () => messaging.getNotificationSettings(),
+      ).thenAnswer((_) async => _StatusNotificationSettings(authorizationStatus: status));
+      expect(await source.notificationPermission(), permission, reason: status.name);
+    }
   });
 
   group("register", () {

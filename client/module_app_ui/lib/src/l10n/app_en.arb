@@ -1078,6 +1078,15 @@
   "notificationAgentRequestedDescription": "When an agent finds something you asked to hear about",
   "notificationAgentUrgent": "Urgent alerts",
   "notificationAgentUrgentDescription": "When an agent sees something critical that can't wait",
+  "notificationPermissionOffTitle": "Notifications are off for Sesori",
+  "@notificationPermissionOffTitle": {
+    "description": "Notice at the top of notification settings when the OS blocks Sesori's notifications."
+  },
+  "notificationPermissionOffDescription": "If you'd like alerts on this phone, you can turn them on in Settings.",
+  "notificationPermissionOpenSettings": "Open settings",
+  "@notificationPermissionOpenSettings": {
+    "description": "Button that opens the OS notification settings for Sesori."
+  },
   "sessionListUnknownDate": "Unknown date",
   "@sessionListUnknownDate": {
     "description": "Heading for sessions whose updated or archive timestamp is unavailable."

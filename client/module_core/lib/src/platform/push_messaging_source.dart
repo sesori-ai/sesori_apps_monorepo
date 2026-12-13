@@ -1,5 +1,6 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../foundation/models/notification_permission.dart";
 import "notification_open_request.dart";
 import "push_notification_message.dart";
 
@@ -21,6 +22,10 @@ abstract interface class PushMessagingSource() {
   /// Emits the FID each time this installation is registered, whether a
   /// [register] call or the provider itself started the registration.
   Stream<String> get registeredFidStream;
+
+  /// Reads the OS notification permission now; the user can change it in OS
+  /// settings at any time.
+  Future<NotificationPermission> notificationPermission();
 
   Stream<PushNotificationMessage> get foregroundMessageStream;
 

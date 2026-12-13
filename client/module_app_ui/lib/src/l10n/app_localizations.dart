@@ -2530,6 +2530,24 @@ abstract class AppLocalizations {
   /// **'When an agent sees something critical that can\'t wait'**
   String get notificationAgentUrgentDescription;
 
+  /// Notice at the top of notification settings when the OS blocks Sesori's notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for Sesori'**
+  String get notificationPermissionOffTitle;
+
+  /// No description provided for @notificationPermissionOffDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'If you\'d like alerts on this phone, you can turn them on in Settings.'**
+  String get notificationPermissionOffDescription;
+
+  /// Button that opens the OS notification settings for Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get notificationPermissionOpenSettings;
+
   /// Heading for sessions whose updated or archive timestamp is unavailable.
   ///
   /// In en, this message translates to:

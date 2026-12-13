@@ -37,6 +37,9 @@ class NoOpPushMessagingSource() implements PushMessagingSource {
   Stream<String> get registeredFidStream => const Stream<String>.empty();
 
   @override
+  Future<NotificationPermission> notificationPermission() async => NotificationPermission.unknown;
+
+  @override
   Stream<PushNotificationMessage> get foregroundMessageStream => const Stream<PushNotificationMessage>.empty();
 
   @override

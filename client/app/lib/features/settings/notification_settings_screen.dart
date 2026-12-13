@@ -10,10 +10,20 @@ import "../../core/routing/app_router.dart";
 class const NotificationSettingsScreen({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => NotificationPreferencesCubit(
-        service: getIt<NotificationPreferencesService>(),
-      ),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => NotificationPreferencesCubit(
+            service: getIt<NotificationPreferencesService>(),
+          ),
+        ),
+        BlocProvider(
+          create: (_) => NotificationPermissionCubit(
+            service: getIt<NotificationRegistrationService>(),
+            lifecycleSource: getIt<LifecycleSource>(),
+          ),
+        ),
+      ],
       child: NotificationSettingsView(
         connectionBanner: ConnectionBanner.maybeFor(context),
         onClose: () => context.goRoute(const AppRoute.sesori()),

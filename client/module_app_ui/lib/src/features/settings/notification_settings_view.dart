@@ -28,6 +28,7 @@ class const NotificationSettingsView({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final state = context.watch<NotificationPreferencesCubit>().state;
+    final permission = context.watch<NotificationPermissionCubit>().state;
 
     return PregoGlassScaffold(
       title: loc.settingsNotificationsTitle,
@@ -41,6 +42,11 @@ class const NotificationSettingsView({
         ),
       ],
       slivers: [
+        if (permission == NotificationPermission.denied)
+          const SliverPadding(
+            padding: EdgeInsetsDirectional.only(start: PregoSpacing.xl, end: PregoSpacing.xl, top: _contentTopPadding),
+            sliver: SliverToBoxAdapter(child: _NotificationPermissionOffNotice()),
+          ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -144,6 +150,28 @@ class const _NotificationPreferencesUnavailable() extends StatelessWidget {
       icon: TablerRegular.info_circle,
       title: Text(context.loc.notificationPreferencesUnavailableTitle),
       subtitle: Text(context.loc.notificationPreferencesUnavailableDescription),
+    );
+  }
+}
+
+/// Shown only while the OS blocks Sesori's notifications; leaves the choice to
+/// the user.
+class const _NotificationPermissionOffNotice() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return PregoGroupedNoticeRow(
+      key: const Key("notification_permission_off"),
+      icon: TablerRegular.bell_off,
+      title: Text(loc.notificationPermissionOffTitle),
+      subtitle: Text(loc.notificationPermissionOffDescription),
+      trailing: PregoButtonsSolid(
+        key: const Key("notification_permission_open_settings"),
+        label: loc.notificationPermissionOpenSettings,
+        hierarchy: PregoButtonsSolidHierarchy.tertiary,
+        size: PregoButtonsSolidSize.sm,
+        onPressed: () => unawaited(context.read<NotificationPermissionCubit>().openSettings()),
+      ),
     );
   }
 }

@@ -66,7 +66,7 @@ import 'package:sesori_mobile/core/platform/firebase_feedback_prompt_config_sour
 import 'package:sesori_mobile/core/platform/firebase_founder_call_config_source.dart'
     as _i680;
 import 'package:sesori_mobile/core/platform/firebase_push_messaging_source.dart'
-    as _i1042;
+    as _i1043;
 import 'package:sesori_mobile/core/platform/firebase_remote_config_client.dart'
     as _i617;
 import 'package:sesori_mobile/core/platform/firebase_voice_mode_config_source.dart'
@@ -83,6 +83,8 @@ import 'package:sesori_mobile/core/platform/flutter_persistence_directory.dart'
     as _i512;
 import 'package:sesori_mobile/core/platform/flutter_plugin_authentication_browser.dart'
     as _i987;
+import 'package:sesori_mobile/core/platform/flutter_system_settings_opener.dart'
+    as _i1042;
 import 'package:sesori_mobile/core/platform/flutter_url_launcher.dart' as _i10;
 import 'package:sesori_mobile/core/platform/flutter_web_auth_client.dart'
     as _i489;
@@ -185,6 +187,9 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i948.SystemSettingsOpener>(
+      () => _i1042.FlutterSystemSettingsOpener(),
+    );
     gh.lazySingleton<_i903.PersistenceDirectory>(
       () => _i512.FlutterPersistenceDirectory(
         directories: gh<_i441.ApplicationSupportDirectoryClient>(),
@@ -256,7 +261,7 @@ extension GetItInjectableX on _i174.GetIt {
       registerFor: {_firebaseDisabled},
     );
     gh.lazySingleton<_i948.PushMessagingSource>(
-      () => _i1042.FirebasePushMessagingSource(
+      () => _i1043.FirebasePushMessagingSource(
         messaging: gh<_i892.FirebaseMessaging>(),
         installations: gh<_i22.FirebaseInstallations>(),
         staticAdapter: gh<_i178.FirebaseMessagingStaticAdapter>(),
