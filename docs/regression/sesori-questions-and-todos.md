@@ -122,6 +122,8 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - An open To-do has one multi-line "Note (optional)" field above Done, Reject and Refine; each button sends the
   note. Done needs no note and no confirmation. A note over 4,000 characters once trimmed is pointed out under the
   field and not sent. While a send is in flight, its button spins and the others and the field are disabled.
+- An issue report To-do offers **Review and send** and **Discard** instead of Done, Reject and Refine; see
+  `issue-reports.md`.
 - Done and Reject close the detail once the bridge takes them, and only the detail's own route. Refine keeps it open,
   clears the note, and shows the request with a Refining tag; a failed Refine keeps the note.
 - A failed send says "Couldn't reach your computer. Try again." and keeps the To-do open. A To-do Sesori closed

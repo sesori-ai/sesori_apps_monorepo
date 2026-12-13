@@ -1,0 +1,104 @@
+# Issue Reports
+
+## Capability
+
+A user reports a Sesori problem (bridge, app, relay or a Sesori tool) to the Sesori team, either from
+Settings → **Report an issue** or by reviewing a draft an agent filed with the `report_issue` MCP tool. Only the
+app sends, and only after the user approves the exact, redacted payload. The auth server stores the report and
+mirrors it to the private triage repo `sesori-ai/issue-reports`.
+
+The bridge side of `report_issue` (callers, limits, storage, notices) is specified in `sesori-mcp.md`; this file
+covers the user's journey and the send.
+
+## Required Behavior
+
+### Entry points
+
+- Settings has a **Report an issue** row in the Support section, on mobile and desktop. It opens an empty editor:
+  a page on mobile, a subpage inside the desktop settings window.
+- An open issue report To-do (a To-do with `issueReport`) shows **Review and send** and **Discard** under its
+  optional note, with "Nothing is sent until you review the report. Discard closes it and sends your note to the
+  agent." It never offers Done, Reject or Refine.
+  - **Review and send** opens the same editor in a sheet on the phone and a dialog under a pointer, pre-filled with
+    the To-do's title, details and excerpt.
+  - **Discard** is the To-do's Reject: it settles it "can't do" with the note, sends nothing, and closes the
+    detail as Reject does.
+- Older apps show a report To-do as an ordinary To-do; `POST /todo/ask` answers 409 for it.
+
+### Editor
+
+- Fields: **Title** (required, at most 200 characters), **Description** (required, at most 8,000), and, for an
+  agent draft only, **Error excerpt** (at most 16,000). An empty or too long field is pointed out under it on
+  **Send** and nothing is sent.
+- **Attachments:** **Versions**, ticked by default, with its full preview (App, OS, and for an agent draft also
+  Bridge and Harness; the OS line holds the phone's and the agent's computer's, as `iOS …; computer: …`). An agent
+  draft's **Error excerpt** is unticked by default and shows its full text.
+- "You may email me about this report" is unticked by default. "Your report goes to the Sesori team with your
+  account." is always shown.
+- **Send** opens "Send this report?" with exactly what will be posted: the text redacted again on the phone (the
+  connected computer's project paths and names, the sign-in user name, and the shared patterns: emails, tokens,
+  keys, home folders), the platform, the ticked attachments only, and the email choice. Only that sheet's **Send**
+  posts; **Keep editing** returns to the draft unchanged.
+- Sent: "Report sent" and "Thank you. The Sesori team reads every report." with **Done**, which leaves the editor.
+- Failures keep the draft and say why: a 429 "You've sent several reports in the last hour. Try again later.", a
+  400 "The report wasn't accepted. Shorten its fields and try again.", anything else "The report wasn't sent. Check
+  your connection and try again."
+
+### Send and settle
+
+- Every request carries a `submissionId`: a new id per Settings editor (kept across its retries) or the report
+  To-do's id for an agent draft. The server answers a repeated `submissionId` for the same account as a duplicate,
+  with no second document or issue, and the app shows it as sent.
+- After an agent draft is sent, the app settles its To-do done with the note "Sent to the Sesori team" (the
+  agent and Sesori hear that it was sent, per `sesori-mcp.md`) and counts it as a finished To-do in analytics. The
+  settle happens even if the user closed the editor. The To-do detail underneath turns read-only on the next inbox
+  reload; it does not close itself.
+- If that settle fails (computer offline) the report still counts as sent and the To-do stays open; sending it
+  again is answered as a duplicate, even with an edited title.
+- The auth server rate limits `POST /issue-reports` to 10 per hour per account, never logs the report's text,
+  and mirrors each report to one private issue carrying the report id, title, description, included attachments,
+  source and platform, never the user id or email. If GitHub fails, the report stays stored and a sweep at start
+  and every 10 minutes mirrors it.
+
+## Regression Levels
+
+| Level | Additional coverage |
+|---|---|
+| L1 Smoke | Automated. `shared/sesori_shared` redactor tests prove each pattern, idempotence and no false hits on prose or short hex. Bridge tests (`issue_report_service_test.dart`, the migration test) prove the refusals, redaction before storage and the stored column. `client/module_core` service, repository, API and cubit tests prove the second redaction, the clamp to the server limits, the attachment ticks, the `submissionId` per origin, the failure mapping, a duplicate answered as sent, and the To-do settle (and its analytics event) only after a sent agent draft. `client/module_app_ui` tests prove the editor, the confirmation, the sent panel, the failures, and the To-do detail's Review and send / Discard with Done, Reject and Refine hidden. |
+| L2 Routine | Client end to end on a headless iOS simulator against a dev auth server: Settings → Report an issue → edit → the confirmation shows the exact payload → Send → one stored document. |
+| L3 Release | Client end to end on a headless iOS simulator with a local bridge and auth server, mirror pointed at a scratch repo: an agent's `report_issue` with a home path, a project name, an email and a `ghp_` token shows all four redacted; Review and send settles the To-do done and the agent hears it was sent; Discard with a note sends nothing and the agent hears it was discarded; a resend after a failed settle with an edited title answers `duplicate: true` with no second issue; two Settings reports with the same title make two issues; no issue holds the user id or email. |
+| L4 Extended | GitHub unreachable at send: the report is stored with no issue, and a server restart (or the 10-minute sweep) mirrors it once. The 11th send in an hour shows the rate-limit failure and keeps the draft. |
+| L5 Full | No additional coverage. |
+
+## Failure Signals
+
+- Anything reaches the auth server before the user taps **Send** in the confirmation, or the bridge posts a report
+  itself.
+- The confirmation shows text that differs from what is posted, or an unticked attachment is posted.
+- A home path, project path or name, user name, email or token reaches the server or the private issue.
+- The excerpt is ticked by default, or the email box is.
+- A report To-do offers Done, Reject or Refine, or Discard sends the report.
+- A sent agent draft leaves its To-do open while the computer is online, or a failed settle shows the send as
+  failed.
+- A resend creates a second document or issue.
+- A private issue holds the user id or email, or the report text appears in a log.
+- A failed send clears the draft.
+
+## Known Limitations
+
+- Logs and screenshots are not attachable (phase 2).
+- If reading the versions fails, the Versions preview keeps showing "Reading versions…".
+- `issue_report_sent` and `issue_report_discarded` analytics events are not reported; they need an auth-server
+  analytics schema change.
+
+## Sources
+
+- `client/module_app_ui/lib/src/features/issue_report/`
+- `client/module_app_ui/lib/src/features/sesori/sesori_inbox_views.dart` (`SesoriTodoDetail`)
+- `client/module_core/lib/src/services/issue_report_service.dart`
+- `client/module_core/lib/src/cubits/issue_report/`
+- `shared/sesori_shared/lib/src/issue_report/`
+- `bridge/app/lib/src/services/issue_report_service.dart`
+- `sesori_auth_server` `src/routes/issue-reports.ts`, `src/services/issue-report-service.ts`,
+  `src/clients/github-issues-client.ts` (sesori-ai/sesori_auth_server#136)
+- `.plan/active/report-issue/PLAN.md`
