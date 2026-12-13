@@ -137,6 +137,10 @@ final class const AgentTalkFromSesori({
   /// The work item the message handed the agent, or null when it handed none
   /// or the bridge did not say.
   required final SesoriWorkItemRef? workItem,
+
+  /// Whether [message]'s text is only the start of what Sesori sent: the
+  /// bridge's preview of it, which a longer message fills to the limit.
+  required final bool isPreview,
   required final TranscriptStepStatus status,
 }) extends AgentTalkLine;
 
@@ -263,6 +267,11 @@ class const TranscriptBuilder() {
                   SesoriToolDetailMessageAgent(:final workItem) => workItem,
                   _ => null,
                 },
+                // ponytail: a message of exactly the limit reads as cut too.
+                isPreview: switch (sesoriDetail) {
+                  SesoriToolDetailMessageAgent(:final preview) => preview.runes.length >= _bridgePreviewLength,
+                  _ => false,
+                },
                 status: status,
               ),
             );
@@ -357,6 +366,10 @@ class const TranscriptBuilder() {
   /// The bridge's name for Sesori's tool that messages one of its agents.
   static const _messageAgentTool = "message_agent";
 
+  /// How many characters of Sesori's message to an agent the bridge's
+  /// `message_agent` detail keeps as its preview.
+  static const _bridgePreviewLength = 200;
+
   /// One line per message of an agent-message notice. Its summary joins the
   /// messages with a rule; when the pieces do not match the messages, the
   /// summary is one line.
@@ -389,6 +402,7 @@ class const TranscriptBuilder() {
             message: (agentId: notice.agentId, agentName: notice.agentName, text: text),
             // A notice names no work item; Sesori's own call does.
             workItem: null,
+            isPreview: false,
             status: TranscriptStepStatus.finished,
           ),
         },

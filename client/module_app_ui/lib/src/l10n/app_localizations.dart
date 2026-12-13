@@ -2560,6 +2560,12 @@ abstract class AppLocalizations {
   /// **'Message actions'**
   String get agentMessageActions;
 
+  /// Tag beside a message in a message's sheet when the app has only the start of what Sesori sent, not the whole message.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get agentMessagePreview;
+
   /// Item in a message's ⋯ menu that opens the agent's page.
   ///
   /// In en, this message translates to:

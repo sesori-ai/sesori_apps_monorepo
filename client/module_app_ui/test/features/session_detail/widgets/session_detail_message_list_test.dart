@@ -2072,6 +2072,68 @@ void main() {
       expect(find.byType(AgentMessageSheetBody), findsNothing);
     });
 
+    testWidgets("in Sesori's chat, Sesori's message the app has only the start of is tagged Preview", (tester) async {
+      final long = "a" * 200;
+      Widget chat({required List<MessageWithParts> messages}) => _presented(
+        createPendingPageCubit: _unusedPage,
+        child: SesoriAgentLinks(
+          openAgent: ({required agentId, required agentName}) {},
+          child: _SessionDetailMessageListHarness(initialMessages: messages, initialStreamingText: const {}),
+        ),
+      );
+      MessageWithParts ask(String preview) => sesoriRow(
+        "turn",
+        notice: null,
+        parts: [
+          sesoriTool(
+            "ask",
+            name: "message_agent",
+            detail: SesoriToolDetail.messageAgent(agentId: "seo", agentName: "SEO", preview: preview, workItem: null),
+          ),
+        ],
+      );
+      final reply = sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]);
+
+      // As the message itself, and not on the agent's whole reply.
+      await tester.pumpWidget(chat(messages: [ask(long), reply]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.text("Sesori → SEO"), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(AgentMessageSheetBody.replyKey),
+          matching: find.byKey(AgentMessageSheetBody.previewKey),
+        ),
+        findsNothing,
+      );
+      expect(find.text("Preview"), findsOneWidget);
+
+      // As the reply to the agent's message.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(chat(messages: [reply, ask(long)]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.text("SEO → Sesori"), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(AgentMessageSheetBody.replyKey),
+          matching: find.byKey(AgentMessageSheetBody.previewKey),
+        ),
+        findsOneWidget,
+      );
+
+      // A message shorter than the preview's limit is whole.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(chat(messages: [ask("Check /pricing."), reply]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsNothing);
+    });
+
     testWidgets("in Sesori's chat, an agent's message without a reply opens its sheet alone", (tester) async {
       await tester.pumpWidget(
         _presented(

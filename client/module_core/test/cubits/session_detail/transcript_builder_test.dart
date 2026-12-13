@@ -145,6 +145,7 @@ MessagePart _messageAgent(
   ToolStatus status = ToolStatus.completed,
   String? to,
   SesoriWorkItemRef? workItem,
+  String? preview,
 }) => MessagePart.tool(
   id: id,
   sessionID: "s",
@@ -154,7 +155,12 @@ MessagePart _messageAgent(
   sesoriTool: "message_agent",
   sesoriDetail: to == null
       ? null
-      : SesoriToolDetail.messageAgent(agentId: "$to-id", agentName: to, preview: "to $to", workItem: workItem),
+      : SesoriToolDetail.messageAgent(
+          agentId: "$to-id",
+          agentName: to,
+          preview: preview ?? "to $to",
+          workItem: workItem,
+        ),
 );
 
 /// An agent's messages to Sesori, as the bridge's notice row.
@@ -510,6 +516,23 @@ void main() {
         [
           item,
           null,
+        ],
+      );
+    });
+
+    test("Sesori's message is a preview when the bridge's preview fills its limit", () {
+      final transcript = _build([
+        _assistant("m1", [
+          _messageAgent("a1", to: "SEO", preview: "a" * 200),
+          _messageAgent("a2", to: "SEO", preview: "a" * 199),
+        ]),
+      ]);
+
+      expect(
+        [for (final line in _onlyTalk(transcript, "m1").lines) (line as AgentTalkFromSesori).isPreview],
+        [
+          true,
+          false,
         ],
       );
     });

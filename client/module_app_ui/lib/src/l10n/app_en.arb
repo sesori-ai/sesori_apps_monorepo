@@ -1092,6 +1092,8 @@
   "@agentMessageReplyFrom": {"description": "Label above the reply in a message's sheet: the next message the other way between Sesori and the agent. name is the agent's name or 'Sesori'.", "placeholders": {"name": {"type": "String"}}},
   "agentMessageActions": "Message actions",
   "@agentMessageActions": {"description": "Screen-reader label of the ⋯ menu button in a message's sheet."},
+  "agentMessagePreview": "Preview",
+  "@agentMessagePreview": {"description": "Tag beside a message in a message's sheet when the app has only the start of what Sesori sent, not the whole message."},
   "agentMessageOpenAgent": "Open {agentName}",
   "@agentMessageOpenAgent": {"description": "Item in a message's ⋯ menu that opens the agent's page.", "placeholders": {"agentName": {"type": "String"}}},
   "sesoriTalkSesori": "Sesori",
