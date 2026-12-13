@@ -82,4 +82,17 @@ void main() {
 
     expect(detail.toJson().containsKey("workItem"), isFalse);
   });
+
+  test("copyWith keeps truncated when omitted and clears it when set false", () {
+    const detail = SesoriToolDetailMessageAgent(
+      agentId: "a1",
+      agentName: "SEO",
+      preview: "Fix the",
+      workItem: null,
+      truncated: true,
+    );
+
+    expect(detail.copyWith(preview: "Fix").truncated, isTrue);
+    expect(detail.copyWith(truncated: false).truncated, isFalse);
+  });
 }

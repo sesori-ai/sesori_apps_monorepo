@@ -154,7 +154,7 @@ agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_n
 as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
 as String,preview: null == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
 as String,workItem: freezed == workItem ? _self.workItem : workItem // ignore: cast_nullable_to_non_nullable
-as SesoriWorkItemRef?,truncated: false == truncated ? _self.truncated : truncated // ignore: cast_nullable_to_non_nullable
+as SesoriWorkItemRef?,truncated: null == truncated ? _self.truncated : truncated // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
