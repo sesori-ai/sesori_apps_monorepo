@@ -2536,11 +2536,35 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 message} other{{count} messages}}'**
   String sesoriTalkMessages(int count);
 
-  /// Link at the end of an opened fold where Sesori talked with several agents: opens that agent's page on its Messages tab.
+  /// Title of the sheet showing one message Sesori sent to its agent agentName.
   ///
   /// In en, this message translates to:
-  /// **'{name}\'s messages'**
-  String sesoriTalkOpenAgent(String name);
+  /// **'Sesori → {agentName}'**
+  String agentMessageFromSesori(String agentName);
+
+  /// Title of the sheet showing one message Sesori's agent agentName sent to Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'{agentName} → Sesori'**
+  String agentMessageToSesori(String agentName);
+
+  /// Label above the reply in a message's sheet: the next message the other way between Sesori and the agent. name is the agent's name or 'Sesori'.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply from {name}'**
+  String agentMessageReplyFrom(String name);
+
+  /// Screen-reader label of the ⋯ menu button in a message's sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Message actions'**
+  String get agentMessageActions;
+
+  /// Item in a message's ⋯ menu that opens the agent's page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {agentName}'**
+  String agentMessageOpenAgent(String agentName);
 
   /// Speaker name before a message Sesori sent to one of its agents, in an opened talk fold.
   ///

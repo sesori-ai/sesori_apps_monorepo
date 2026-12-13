@@ -673,6 +673,13 @@ defaults and queued client sends coherent.
     group right after it. A user message, Sesori's text or another notice ends it.
   - Tapping the fold opens it in place, one line per message, without moving the rows above it. A message that
     arrives while it is open, or a Sending line that gets its text, eases it taller.
+  - In Sesori's chat a message opens its sheet (a dialog on desktop): "Sesori → SEO" or "SEO → Sesori", its time,
+    the text and, below it, "Reply from …" with the next message the other way between Sesori and that agent,
+    anywhere later in the chat, when there is one. A fold holding only one message, or one and its reply, opens
+    the sheet straight away; a longer fold opens in place and each known line opens its sheet. The sheet's ⋯ menu
+    has "Open SEO", which closes it and opens the agent's page. A Sending, unknown-recipient or failed line opens
+    no sheet and is never a reply. Sesori's own message reads the `message_agent` detail's preview, the first 200
+    characters.
   - Sesori's lines and the share card read `sesoriDetail`, which a `message_agent` or `share_skill` part carries
     only when its output starts with a valid detail line. Without it Sesori's line says Sending, Sent or Couldn't
     send, and a `share_skill` call shows as an ordinary step with no card.

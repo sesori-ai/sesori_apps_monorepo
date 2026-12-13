@@ -1371,8 +1371,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sesoriTalkOpenAgent(String name) {
-    return '$name\'s messages';
+  String agentMessageFromSesori(String agentName) {
+    return 'Sesori → $agentName';
+  }
+
+  @override
+  String agentMessageToSesori(String agentName) {
+    return '$agentName → Sesori';
+  }
+
+  @override
+  String agentMessageReplyFrom(String name) {
+    return 'Reply from $name';
+  }
+
+  @override
+  String get agentMessageActions => 'Message actions';
+
+  @override
+  String agentMessageOpenAgent(String agentName) {
+    return 'Open $agentName';
   }
 
   @override

@@ -451,6 +451,47 @@ void main() {
       );
     });
 
+    test("each message's reply is the next one the other way with the same agent, across talks", () {
+      final transcript = _build([
+        _assistant("m1", [
+          _messageAgent("a1", to: "SEO"),
+          _messageAgent("a2", to: "Billing"),
+          _messageAgent("a3", to: "SEO"),
+          _text("x1"),
+        ]),
+        _agentNotice("n1", agent: "SEO", texts: ["Done.", "Also this."]),
+        _assistant("m2", [_messageAgent("a4", status: ToolStatus.error, to: "SEO"), _messageAgent("a5", to: "SEO")]),
+      ]);
+
+      final asked = _onlyTalk(transcript, "m1");
+      final answered = _onlyTalk(transcript, "n1");
+      String? replyTo(TranscriptAgentTalkBlock talk, String id) => talk.repliesByLineId[id]?.id;
+      // Both messages to SEO get its first reply; Billing never answered.
+      expect(replyTo(asked, "a1"), "n1-0");
+      expect(replyTo(asked, "a3"), "n1-0");
+      expect(replyTo(asked, "a2"), isNull);
+      // SEO's messages get Sesori's next sent message, not the failed one.
+      expect(replyTo(answered, "n1-0"), "a5");
+      expect(replyTo(answered, "n1-1"), "a5");
+      expect(replyTo(answered, "a4"), isNull);
+      expect(replyTo(answered, "a5"), isNull);
+    });
+
+    test("a line carries its message's creation time", () {
+      final notice = _agentNotice("n1", agent: "SEO", texts: ["Done."]);
+      final transcript = _build([
+        MessageWithParts(
+          info: switch (notice.info) {
+            final MessageAssistant info => info.copyWith(time: const MessageTime(created: 42, completed: null)),
+            final info => info,
+          },
+          parts: notice.parts,
+        ),
+      ]);
+
+      expect(_onlyTalk(transcript, "n1").lines.single.sentAt, 42);
+    });
+
     test("a shared skill is a block of its own that ends the talk", () {
       final share = MessagePart.tool(
         id: "s1",
