@@ -286,7 +286,7 @@ void main() {
         expect(harness.rateLimiter.retainedKeyCount, equals(0));
         expect(
           logOutput,
-          contains("[push] maintenance: pruned 1 idle roots; tracking 0 sessions, 0 message roles, 0 rate-limit keys"),
+          contains("[push] maintenance: pruned 1 idle roots; tracking 0 sessions, 0 rate-limit keys"),
         );
       });
     });
@@ -307,7 +307,7 @@ void main() {
 
       expect(logOutput, contains("[push] maintenance step 'root-prune' failed"));
       expect(logOutput, contains("findPrunableRoots boom"));
-      expect(logOutput, contains("pruned 0 idle roots; tracking 0 sessions, 0 message roles, 1 rate-limit keys"));
+      expect(logOutput, contains("pruned 0 idle roots; tracking 0 sessions, 1 rate-limit keys"));
     });
   });
 }

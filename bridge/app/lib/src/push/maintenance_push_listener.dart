@@ -39,11 +39,10 @@ class MaintenancePushListener({
       },
     );
 
-    _runMaintenanceStep(label: "message-role-prune", action: _tracker.pruneMessageRoleMetadata);
     _runMaintenanceStep(label: "rate-limiter-prune", action: _rateLimiter.pruneStaleEntries);
     Log.d(
       "[push] maintenance: pruned $prunedRootCount idle roots; tracking ${_tracker.sessionCount} sessions, "
-      "${_tracker.messageRoleCount} message roles, ${_rateLimiter.retainedKeyCount} rate-limit keys "
+      "${_rateLimiter.retainedKeyCount} rate-limit keys "
       "(${stopwatch.elapsedMilliseconds} ms)",
     );
   }
