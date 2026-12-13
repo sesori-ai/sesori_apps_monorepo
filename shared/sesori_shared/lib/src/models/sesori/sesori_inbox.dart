@@ -181,9 +181,49 @@ sealed class SesoriInboxTodo with _$SesoriInboxTodo {
     // COMPATIBILITY 2026-12-11 (v2.0.0): bridges before MCP sign-in To-dos
     // omit it, which reads as null.
     required SesoriInboxTodoMcpSignIn? mcpSignIn,
+
+    /// The draft's attachments when the To-do is an issue report an agent drafted
+    /// for the user to review and send; null for any other To-do. The draft's
+    /// title and description are [title] and [details].
+    // COMPATIBILITY 2026-12-13 (v2.0.0): bridges before issue-report To-dos
+    // omit it, which reads as null.
+    required SesoriInboxIssueReport? issueReport,
   }) = _SesoriInboxTodo;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoFromJson(json);
+}
+
+/// What an agent-drafted issue report attaches besides its title and
+/// description. Both are already redacted by the bridge.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxIssueReport with _$SesoriInboxIssueReport {
+  const factory({
+    /// The error output the agent quoted; null when it quoted none.
+    required String? excerpt,
+    required IssueReportVersions versions,
+  }) = _SesoriInboxIssueReport;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxIssueReportFromJson(json);
+}
+
+/// The versions in play when an agent drafted an issue report.
+@Freezed(fromJson: true, toJson: true)
+sealed class IssueReportVersions with _$IssueReportVersions {
+  const factory({
+    required String bridgeVersion,
+
+    /// The plugin id of the agent's harness, such as `claude`. A string, not
+    /// a `Harness`, so a newer bridge's harness reaches an older app intact.
+    required String harness,
+
+    /// Null when the harness did not report its version.
+    required String? harnessVersion,
+
+    /// The bridge computer's operating system and version.
+    required String os,
+  }) = _IssueReportVersions;
+
+  factory fromJson(Map<String, dynamic> json) => _$IssueReportVersionsFromJson(json);
 }
 
 /// The MCP server an MCP sign-in To-do asks the user to sign in to: [serverKey]

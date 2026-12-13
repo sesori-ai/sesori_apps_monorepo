@@ -22,6 +22,7 @@ lib/
     │   └── sesori/      Backend-neutral client↔bridge wire models (sessions, projects,
     │                    messages, plugins, MCP, settings, …)
     ├── auth/            JWT claim parsing
+    ├── issue_report/    Issue-report redactor (known values and credential patterns to placeholders)
     ├── transcript/      Prompt-turn and transcript search helpers
     ├── voice/           Dictation and project-glossary types
     ├── notifications/   Session notification identifiers

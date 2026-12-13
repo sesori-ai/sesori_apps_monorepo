@@ -102,6 +102,8 @@ extension TodoMapper on Todo {
       ),
       _ => null,
     },
+    // Bridge-side issue-report To-dos come with the report_issue tool.
+    issueReport: null,
   );
 }
 

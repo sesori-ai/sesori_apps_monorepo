@@ -80,6 +80,7 @@ SesoriInboxTodo _todo({
   question: null,
   state: state,
   mcpSignIn: null,
+  issueReport: null,
 );
 
 final _answered = _page(
