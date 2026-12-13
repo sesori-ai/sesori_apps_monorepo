@@ -284,7 +284,17 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     return [
       "${item.name} (id: ${item.id})",
       switch (item.state) {
-        WorkItemOpen() => "Open, added ${item.createdAt.toIso8601String()}.",
+        WorkItemOpen(:final waitedOn) => [
+          "Open, added ${item.createdAt.toIso8601String()}.",
+          if (waitedOn.isNotEmpty) ...[
+            "Before its block lifted, it waited on:",
+            for (final link in waitedOn) ...[
+              "- ${_linkText.status(link: link)}",
+              if (link case WorkLinkQuestionPage(:final pageId))
+                if (pages[pageId] case final page?) ?_pageAnswers(page: page),
+            ],
+          ],
+        ].join("\n"),
         WorkItemBlocked(:final block) => [
           "Blocked since ${block.blockedAt.toIso8601String()}: ${block.reason}",
           switch (block.until) {

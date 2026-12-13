@@ -37,8 +37,15 @@ seeded default skills. The source is the audit's cross-reference (kept outside t
 | Duty-due, check-in, first-run notices | `duty_service.dart`, `check_in_service.dart`, `sesori_setup_service.dart` | 29, 30; errors 16, 24, 25 |
 | Preferences seed | new `services/sesori_preferences_skill.dart`, `learning_service.dart`, `learning_repository.dart` | 10, 15, 24 (§5.2) |
 
-Not changed: the PR format seed (user decision); §3 Drop items; storage-level link keeping on unblocked items (error
-15 gets the interim wording only); per-project audiences for preference skills (later product work, §5.6).
+Not changed: the PR format seed (user decision); §3 Drop items; per-project audiences for preference skills (later
+product work, §5.6).
+
+## Follow-ups
+
+| Step | Change | Audit rows |
+|---|---|---|
+| 2/3: links survive unblock | The open state keeps an optional `waitedOn` list (defaults to empty, so v1.16.0 data parses and v1.16.0 ignores it); auto-resolution and `unblock_work_item` both fill it; `get_work_item` shows it with settled page answers. The interim "put the decisions needed to resume in the details" wording in the answer notices is replaced. The wire state is unchanged. | error 15 |
+| 3/3: worktree cleanup | Make cleanup match the MCP worktree text from step 1. Retire this plan. | error 23 |
 
 ## Complexity budget
 

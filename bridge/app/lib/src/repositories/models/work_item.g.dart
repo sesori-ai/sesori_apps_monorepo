@@ -38,9 +38,19 @@ Map<String, dynamic> _$WorkItemToJson(_WorkItem instance) => <String, dynamic>{
   'lastReadAt': ?instance.lastReadAt?.toIso8601String(),
 };
 
-WorkItemOpen _$WorkItemOpenFromJson(Map json) => WorkItemOpen($type: json['kind'] as String?);
+WorkItemOpen _$WorkItemOpenFromJson(Map json) => WorkItemOpen(
+  waitedOn:
+      (json['waitedOn'] as List<dynamic>?)
+          ?.map((e) => WorkLink.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList() ??
+      const <WorkLink>[],
+  $type: json['kind'] as String?,
+);
 
-Map<String, dynamic> _$WorkItemOpenToJson(WorkItemOpen instance) => <String, dynamic>{'kind': instance.$type};
+Map<String, dynamic> _$WorkItemOpenToJson(WorkItemOpen instance) => <String, dynamic>{
+  'waitedOn': instance.waitedOn.map((e) => e.toJson()).toList(),
+  'kind': instance.$type,
+};
 
 WorkItemBlocked _$WorkItemBlockedFromJson(Map json) => WorkItemBlocked(
   block: WorkBlock.fromJson(Map<String, dynamic>.from(json['block'] as Map)),

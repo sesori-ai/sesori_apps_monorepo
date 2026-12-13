@@ -2040,7 +2040,7 @@ void main() {
       await service.resumePending();
       await pumpEventQueue();
 
-      expect((await seoItem(itemId: itemId)).state, const WorkItemState.open());
+      expect((await seoItem(itemId: itemId)).state, isA<WorkItemOpen>());
       expect(await relayed(), isEmpty);
       final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
       expect(guidance, isNot(contains("already sent to it:")));
@@ -2084,7 +2084,7 @@ void main() {
         agentId: null,
         itemId: itemId,
       );
-      expect(stored.item.state, const WorkItemState.open());
+      expect(stored.item.state, isA<WorkItemOpen>());
       expect(stored.item.toString(), isNot(contains("Private profile note")));
       expect(await relayed(), isEmpty);
       final toSeo = [

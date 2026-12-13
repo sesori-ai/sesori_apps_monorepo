@@ -19,8 +19,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "because text you only write in your reply reaches no agent.";
 
   static const String _closing =
-      "Act on each item as its line says, and acknowledge them in one short line. Before acting, put the decisions "
-      "needed to resume in the waiting item's details. Then add any lasting rule these answers show to "
+      "Act on each item as its line says, and acknowledge them in one short line. Once its block lifts, the waiting "
+      "item keeps these answers: get_work_item shows them. Then add any lasting rule these answers show to "
       "sesori-preferences.";
 
   /// [pages] the user answered or rejected and [todos] the user settled, each oldest
@@ -255,8 +255,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "such as telling another agent, is Sesori's. Act only on what was answered; if a question you need was left "
       "unanswered, block your item on Sesori with block_work_item. After a rejection or a can't do, act on none of "
       "it and leave your item blocked for Sesori; send any alternative the note suggests to Sesori with "
-      "message_sesori. Before acting on an answer, put the decisions needed to resume in your item's details. It was "
-      "filed at ${filedAt.toUtc().toIso8601String()}: re-check the current state "
+      "message_sesori. Your item keeps this answer once its block lifts: get_work_item shows it. It was filed at ${filedAt.toUtc().toIso8601String()}: re-check the current state "
       "before acting, and if the answer no longer fits, tell Sesori with message_sesori instead of acting. A later "
       "message from Sesori wins over your reading of this.";
 

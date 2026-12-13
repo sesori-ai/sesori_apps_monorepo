@@ -207,7 +207,7 @@ class WorkListService({
       owner: target.owner,
       item: item,
       settledPages: [
-        for (final link in item.links)
+        for (final link in item.waitedOn)
           if (link case WorkLinkQuestionPage(:final pageId, resolution: _?))
             if (await _pages.find(id: pageId) case final page? when page.profileId == target.owner.profileId) page,
       ],
@@ -525,7 +525,7 @@ class WorkListService({
         if (current.state is! WorkItemBlocked) throw const WorkListRefusedException(reason: WorkListRefusal.notBlocked);
         final item = await _save(
           owner: target.owner,
-          item: current.copyWith(state: const WorkItemState.open()),
+          item: current.copyWith(state: WorkItemState.open(waitedOn: current.links)),
         );
         return (item: item, change: ["unblocked “${item.name}”", ?checkedNote].join(": "));
       },
@@ -825,7 +825,9 @@ class WorkListService({
     final cleared = !kept.waitsOnSesori && links.every((link) => link.resolution != null);
     await _save(
       owner: owner,
-      item: item.copyWith(state: cleared ? const WorkItemState.open() : WorkItemState.blocked(block: kept)),
+      item: item.copyWith(
+        state: cleared ? WorkItemState.open(waitedOn: links) : WorkItemState.blocked(block: kept),
+      ),
     );
     if (cleared) return "Unblocked: “${item.name}” (${item.id}) — ${_linkText.statuses(links: links)}";
     final refusals = [

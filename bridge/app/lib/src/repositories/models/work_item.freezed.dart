@@ -264,9 +264,15 @@ String toString() {
 @JsonSerializable()
 
 class WorkItemOpen implements WorkItemState {
-  const WorkItemOpen({ String? $type}): $type = $type ?? 'open';
+  const WorkItemOpen({ List<WorkLink> waitedOn = const <WorkLink>[],  String? $type}): _waitedOn = waitedOn,$type = $type ?? 'open';
   factory WorkItemOpen.fromJson(Map<String, dynamic> json) => _$WorkItemOpenFromJson(json);
 
+ final  List<WorkLink> _waitedOn;
+@JsonKey() List<WorkLink> get waitedOn {
+  if (_waitedOn is EqualUnmodifiableListView) return _waitedOn;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_waitedOn);
+}
 
 
 @JsonKey(name: 'kind')
@@ -281,16 +287,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkItemOpen);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkItemOpen&&const DeepCollectionEquality().equals(other.waitedOn, _waitedOn));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_waitedOn));
+}
 
 @override
 String toString() {
-    return 'WorkItemState.open()';
+    return 'WorkItemState.open(waitedOn: $waitedOn)';
 }
 
 
