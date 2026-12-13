@@ -29,6 +29,12 @@ class _MockPullRequestWatchRepository() extends Mock implements PullRequestWatch
 
 class _MockSessionRepository() extends Mock implements SessionRepository;
 
+const SesoriComputerState _currentComputerReady = SesoriComputerState.ready(
+  bridgeId: "br_current",
+  sesori: SesoriState(profiles: [mainProfile, workProfile], eligibleHarnesses: []),
+  openProfile: mainProfile,
+);
+
 void main() {
   group("NotificationOpenDispatcher", () {
     late FakeAuthSession authSession;
@@ -50,7 +56,7 @@ void main() {
       routeSource = FakeRouteSource();
       selectedComputerService = RecordingSelectedComputerService(routeDispatcher: routeDispatcher)
         ..target = "br_current";
-      computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
+      computer = BehaviorSubject.seeded(_currentComputerReady);
       profileService = MockSesoriProfileService();
       when(() => profileService.computer).thenAnswer((_) => computer.stream);
       when(() => profileService.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
@@ -106,6 +112,48 @@ void main() {
 
         verify(() => profileService.select(profileId: "work")).called(1);
         expect(routeDispatcher.replacedStacks.single.paths.last, agentPage);
+      });
+
+      test("a newer tap while it waits for Sesori drops it", () async {
+        when(
+          () => agentsRepository.listAgents(profileId: any(named: "profileId")),
+        ).thenAnswer((_) async => ApiResponse.success([agentSummary(id: "ops", pause: null)]));
+        computer.add(const SesoriComputerState.pending());
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request);
+        await Future<void>.delayed(Duration.zero);
+
+        pushMessagingSource.emitOpen(
+          const NotificationOpenRequest(
+            target: NotificationOpenTarget.session(projectId: "project-1", sessionId: "session-1", sessionTitle: null),
+            accountId: null,
+            bridgeId: "br_other",
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        computer.add(_currentComputerReady);
+        await Future<void>.delayed(Duration.zero);
+
+        verifyNever(() => profileService.select(profileId: any(named: "profileId")));
+        expect(routeDispatcher.replacedStacks.last.paths.last, contains("session-1"));
+        expect(routeDispatcher.replacedStacks.any((stack) => stack.paths.last == agentPage), isFalse);
+      });
+
+      test("a switch to another computer while it waits for Sesori drops it", () async {
+        when(
+          () => agentsRepository.listAgents(profileId: any(named: "profileId")),
+        ).thenAnswer((_) async => ApiResponse.success([agentSummary(id: "ops", pause: null)]));
+        computer.add(const SesoriComputerState.pending());
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request);
+        await Future<void>.delayed(Duration.zero);
+
+        selectedComputerService.target = "br_other";
+        computer.add(_currentComputerReady);
+        await Future<void>.delayed(Duration.zero);
+
+        verifyNever(() => profileService.select(profileId: any(named: "profileId")));
+        expect(routeDispatcher.replacedStacks, isEmpty);
       });
 
       test("keeps the open profile when it holds the agent", () async {

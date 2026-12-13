@@ -38,6 +38,10 @@ class NotificationOpenDispatcher({
   StreamSubscription<NotificationOpenRequest>? _pushOpenSubscription;
   StreamSubscription<NotificationOpenRequest>? _localOpenSubscription;
   NotificationOpenRequest? _pendingOpenRequest;
+
+  /// Counts dispatches, so one still waiting for an agent's profile can tell
+  /// that a newer tap took over.
+  int _dispatches = 0;
   bool _started = false;
   bool _disposed = false;
 
@@ -116,6 +120,7 @@ class NotificationOpenDispatcher({
   }
 
   Future<void> _dispatch(NotificationOpenRequest request) async {
+    final dispatch = ++_dispatches;
     final bridgeId = request.bridgeId;
     final bool switchedComputer;
     if (bridgeId != null && bridgeId != await _selectedComputerService.targetBridgeId()) {
@@ -128,7 +133,15 @@ class NotificationOpenDispatcher({
       switchedComputer = false;
     }
     if (request.target case NotificationOpenAgent(:final agentId)) {
-      await _openProfileOfAgent(agentId: agentId, bridgeId: bridgeId);
+      final computerId = await _selectedComputerService.targetBridgeId();
+      final profileId = await _profileOfAgent(agentId: agentId, bridgeId: computerId);
+      // A newer tap, or a switch to another computer, during the wait owns
+      // the screen now.
+      if (dispatch != _dispatches || await _selectedComputerService.targetBridgeId() != computerId) {
+        logw("Dropped the open of agent $agentId: the app moved on while finding its profile");
+        return;
+      }
+      if (profileId != null) await _profileService.select(profileId: profileId);
     }
     openNotificationTarget(
       request: request,
@@ -138,12 +151,11 @@ class NotificationOpenDispatcher({
     );
   }
 
-  /// Opens the profile whose roster holds [agentId] on computer [bridgeId]
-  /// (any, when null): an agent's page loads from the open profile, and the
-  /// agent may belong to another. Keeps the open profile when it holds the
-  /// agent, when no roster answers with it, or when Sesori there does not
-  /// load in time.
-  Future<void> _openProfileOfAgent({required String agentId, required String? bridgeId}) async {
+  /// The profile to open on computer [bridgeId] (any, when null) for
+  /// [agentId]'s page, which loads from the open profile, when the agent
+  /// belongs to another. Null keeps the open profile: it holds the agent, no
+  /// roster answers with it, or Sesori there does not load in time.
+  Future<String?> _profileOfAgent({required String agentId, required String? bridgeId}) async {
     final SesoriComputerReady ready;
     try {
       ready = await _profileService.computer
@@ -152,16 +164,16 @@ class NotificationOpenDispatcher({
           .timeout(_sesoriReadyWait);
     } on TimeoutException {
       logw("Sesori did not load in time to find agent $agentId's profile; opening it in the open one");
-      return;
+      return null;
     }
     final openId = ready.openProfile.id;
     final others = [
       for (final profile in ready.sesori.profiles)
         if (profile.id != openId) profile.id,
     ];
-    if (others.isEmpty) return;
+    if (others.isEmpty) return null;
     final profileId = await _agentsService.profileOfAgent(agentId: agentId, profileIds: [openId, ...others]);
-    if (profileId != null && profileId != openId) await _profileService.select(profileId: profileId);
+    return profileId == openId ? null : profileId;
   }
 
   // ignore: no_slop_linter/prefer_required_named_parameters

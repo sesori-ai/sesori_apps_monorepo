@@ -923,6 +923,7 @@ class const SesoriTodoDetail({
 
   /// Opens the issue report editor on an agent's report To-do's draft.
   required final IssueReportEditorOpener openIssueReportEditor,
+
   /// Opens the chat of the agent, or Sesori, that sent a notification To-do.
   required final SesoriSenderOpener openSender,
 }) extends StatefulWidget {
