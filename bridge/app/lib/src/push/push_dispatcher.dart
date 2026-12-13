@@ -7,13 +7,11 @@ import "../auth/bridge_id_provider.dart";
 import "../auth/token_refresh_exception.dart";
 import "push_notification_client.dart";
 import "push_notification_content_builder.dart";
-import "push_rate_limiter.dart";
 import "push_send_exception.dart";
 import "push_session_state_tracker.dart";
 
 class PushDispatcher({
   required final PushNotificationClient _client,
-  required final PushRateLimiter _rateLimiter,
   required final PushSessionStateTracker _tracker,
   required final PushNotificationContentBuilder _contentBuilder,
   required final BridgeIdProvider _bridgeIdProvider,
@@ -96,16 +94,9 @@ class PushDispatcher({
     required String? taskId,
 
     /// What a push without a session is about, such as its task, so two
-    /// tasks failing at the same time are neither throttled nor collapsed
-    /// into one. Null for a push about nothing narrower than its category.
+    /// tasks failing at the same time are not collapsed into one. Null for a push about nothing narrower than its category.
     required String? scope,
   }) {
-    // Cooldowns are per category + session or scope.
-    final rateLimitKey = "${category.id}-${sessionId ?? scope ?? "global"}";
-    if (!_rateLimiter.shouldSend(category: category, rateLimitKey: rateLimitKey)) {
-      return;
-    }
-
     // Session-scoped identity: every notification for a session collapses to one
     // (replace + dismiss key), independent of category. The auth server maps this
     // collapseKey to the Android notification.tag and the iOS apns-collapse-id, and

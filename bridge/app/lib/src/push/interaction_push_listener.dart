@@ -1,6 +1,5 @@
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../repositories/models/sesori_agent.dart";
 import "push_dispatcher.dart";
 import "push_session_state_tracker.dart";
 
@@ -11,7 +10,7 @@ class InteractionPushListener({
   required final PushDispatcher _dispatcher,
   // Sesori's agents push no question or permission: questions are refused,
   // and agents run in YOLO.
-  required final SesoriAgentRole? Function({required String sessionId}) _sesoriRoleOfSession,
+  required final bool Function({required String sessionId}) _isSesoriAgentSession,
 }) {
   void handleSseEvent({required SesoriSseEvent event}) {
     _tracker.handleEvent(event: event);
@@ -24,6 +23,6 @@ class InteractionPushListener({
       SesoriPermissionAsked(:final sessionID, :final displaySessionId) => displaySessionId ?? sessionID,
       _ => null,
     };
-    return rootSessionId != null && _sesoriRoleOfSession(sessionId: rootSessionId) == SesoriAgentRole.agent;
+    return rootSessionId != null && _isSesoriAgentSession(sessionId: rootSessionId);
   }
 }

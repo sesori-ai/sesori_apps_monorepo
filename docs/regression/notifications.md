@@ -19,17 +19,17 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - Session notifications exist only for question-asked and permission-asked events, plus installation-update events.
   No session, 1.x or Sesori's, pushes when a turn finishes, and the app has no "Session messages" setting. Pushes an
   older bridge still sends under the retired `session_message` category decode as `unknown` in the app.
-- A child prompt is attributed to its display (root) session. Question and permission notifications bypass bridge
-  cooldowns: a rapid follow-up must still be sent, including after an answered permission or question and when child
+- A child prompt is attributed to its display (root) session. The bridge has no push cooldown: a rapid
+  question or permission follow-up must still be sent, including after an answered permission or question and when child
   prompts share a root. Every notification for a session collapses to one identity derived identically by bridge,
   server, and client.
 - Sesori's agents push no question or permission notification; questions and permissions in Sesori's own session
   still push.
 - A send failure is logged well enough to separate auth from transport failure and never fails the session flow that
   produced it.
-- Bridge push maintenance runs every ten minutes and prunes roots idle for 30 minutes and expired cooldown
-  keys. A failing step is logged and does not stop the other steps. Each pass logs one debug summary
-  line: the pruned-root count, the tracked sessions and cooldown keys left, and the pass duration.
+- Bridge push maintenance runs every ten minutes and prunes roots idle for 30 minutes. A failing step is
+  logged and does not stop the other steps. Each pass logs one debug summary line: the pruned-root count, the
+  tracked sessions left, and the pass duration.
 - On macOS, public system-power callbacks suppress only connection-status pushes while a system-sleep episode has not
   produced a completed-wake callback (`kIOMessageSystemHasPoweredOn`, not `kIOMessageSystemWillPowerOn`). DarkWake never
   gates relay transport, requests, pings, reconnects, or plugin/session
@@ -154,7 +154,7 @@ provider because current payload content leaves the encrypted channel.
   tap for the session already on screen reloads it.
 - A tap on another computer's push opens the session on the current computer, fails to load it because the session
   screen started before the switch, or a push without a computer id switches computers.
-- A question or permission is suppressed by an earlier interaction cooldown.
+- A rapid question or permission follow-up is not sent.
 - Delivery continues after logout, or a new account receives the prior account's notifications. A mobile FID never
   reaches the server (a missing platform opt-in or APNs token), or an upgraded install receives each push twice through
   its old token and its FID. Desktop registers for push, alerts while focused or disabled, fails to reconsider

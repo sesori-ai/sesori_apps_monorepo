@@ -2,12 +2,10 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
-import "push_rate_limiter.dart";
 import "push_session_state_tracker.dart";
 
 class MaintenancePushListener({
   required final PushSessionStateTracker _tracker,
-  required final PushRateLimiter _rateLimiter,
   final Duration _maintenanceInterval = const Duration(minutes: 10),
 }) {
   Timer? _timer;
@@ -39,10 +37,8 @@ class MaintenancePushListener({
       },
     );
 
-    _runMaintenanceStep(label: "rate-limiter-prune", action: _rateLimiter.pruneStaleEntries);
     Log.d(
-      "[push] maintenance: pruned $prunedRootCount idle roots; tracking ${_tracker.sessionCount} sessions, "
-      "${_rateLimiter.retainedKeyCount} rate-limit keys "
+      "[push] maintenance: pruned $prunedRootCount idle roots; tracking ${_tracker.sessionCount} sessions "
       "(${stopwatch.elapsedMilliseconds} ms)",
     );
   }

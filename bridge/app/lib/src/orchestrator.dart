@@ -81,7 +81,6 @@ import "push/maintenance_push_listener.dart";
 import "push/push_dispatcher.dart";
 import "push/push_notification_client.dart";
 import "push/push_notification_content_builder.dart";
-import "push/push_rate_limiter.dart";
 import "push/push_session_state_tracker.dart";
 import "push/scheduled_task_failure_push_listener.dart";
 import "repositories/accepted_prompts_repository.dart";
@@ -109,6 +108,7 @@ import "repositories/mcp_repository.dart";
 import "repositories/models/agent_approval.dart";
 import "repositories/models/agent_page.dart";
 import "repositories/models/normalized_bridge_event.dart";
+import "repositories/models/sesori_agent.dart";
 import "repositories/models/sesori_tool_group_ids.dart";
 import "repositories/network_reachability_repository.dart";
 import "repositories/new_session_defaults_repository.dart";
@@ -603,7 +603,6 @@ class Orchestrator({
       now: () => clock.now().millisecondsSinceEpoch,
     );
     final pushTracker = PushSessionStateTracker(now: clock.now);
-    final pushRateLimiter = PushRateLimiter(now: clock.now);
     const pushContentBuilder = PushNotificationContentBuilder();
     final pushDispatcher = PushDispatcher(
       client: PushNotificationClient(
@@ -611,7 +610,6 @@ class Orchestrator({
         tokenRefreshManager: _tokenRefresher,
         client: _httpClient,
       ),
-      rateLimiter: pushRateLimiter,
       tracker: pushTracker,
       contentBuilder: pushContentBuilder,
       bridgeIdProvider: _bridgeRegistrationService,
@@ -619,11 +617,11 @@ class Orchestrator({
     final interactionPushListener = InteractionPushListener(
       tracker: pushTracker,
       dispatcher: pushDispatcher,
-      sesoriRoleOfSession: _sesoriAgents.roleOfSession,
+      isSesoriAgentSession: ({required sessionId}) =>
+          _sesoriAgents.roleOfSession(sessionId: sessionId) == SesoriAgentRole.agent,
     );
     final maintenanceListener = MaintenancePushListener(
       tracker: pushTracker,
-      rateLimiter: pushRateLimiter,
     );
     final pullRequestRefreshSettingsService = PullRequestRefreshSettingsService(
       bridgeSettingsRepository: _bridgeSettingsRepository,

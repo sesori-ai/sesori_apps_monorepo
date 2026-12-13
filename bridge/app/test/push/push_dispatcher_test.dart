@@ -9,7 +9,6 @@ import "package:sesori_bridge/src/push/maintenance_push_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_notification_client.dart";
 import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
-import "package:sesori_bridge/src/push/push_rate_limiter.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:sesori_shared/sesori_shared.dart";
@@ -256,7 +255,7 @@ void main() {
       expect(payloads.first.data?.taskId, isNull);
     });
 
-    test("M2: prunable roots trigger tracker prune and rate-limiter stale cleanup", () {
+    test("M2: prunable roots trigger tracker prune", () {
       fakeAsync((async) {
         final harness = _newHarness(
           now: () => DateTime(2026, 4, 16).add(async.elapsed),
@@ -270,44 +269,31 @@ void main() {
             info: _session(id: "child", parentID: "root"),
           ),
         );
-        harness.rateLimiter.shouldSend(
-          category: NotificationCategory.connectionStatus,
-          rateLimitKey: "connection_status-global",
-        );
-
-        expect(harness.rateLimiter.retainedKeyCount, equals(1));
-
         async.elapse(const Duration(minutes: 40));
         async.flushMicrotasks();
         final logOutput = _captureLogOutput(level: LogLevel.debug, action: harness.maintenanceListener.runNow);
 
         expect(harness.tracker.sessionCount, equals(0));
         expect(harness.tracker.findPrunableRoots(), isEmpty);
-        expect(harness.rateLimiter.retainedKeyCount, equals(0));
         expect(
           logOutput,
-          contains("[push] maintenance: pruned 1 idle roots; tracking 0 sessions, 0 rate-limit keys"),
+          contains("[push] maintenance: pruned 1 idle roots; tracking 0 sessions"),
         );
       });
     });
 
-    test("M3b: maintenance continues when root pruning throws", () {
+    test("M3b: maintenance still logs its summary when root pruning throws", () {
       final tracker = ThrowingPushSessionStateTracker(
         now: DateTime.now,
         throwFindPrunableRoots: true,
       );
       final harness = _newHarness(tracker: tracker);
 
-      harness.rateLimiter.shouldSend(
-        category: NotificationCategory.connectionStatus,
-        rateLimitKey: "connection_status-global",
-      );
-
       final logOutput = _captureLogOutput(level: LogLevel.debug, action: harness.maintenanceListener.runNow);
 
       expect(logOutput, contains("[push] maintenance step 'root-prune' failed"));
       expect(logOutput, contains("findPrunableRoots boom"));
-      expect(logOutput, contains("pruned 0 idle roots; tracking 0 sessions, 1 rate-limit keys"));
+      expect(logOutput, contains("pruned 0 idle roots; tracking 0 sessions"));
     });
   });
 }
@@ -318,21 +304,17 @@ void main() {
   PushSessionStateTracker tracker,
   InteractionPushListener listener,
   MaintenancePushListener maintenanceListener,
-  FakePushRateLimiter rateLimiter,
 })
 _newHarness({
   FakePushNotificationClient? client,
-  FakePushRateLimiter? rateLimiter,
   PushSessionStateTracker? tracker,
   DateTime Function()? now,
 }) {
   final resolvedClient = client ?? FakePushNotificationClient();
   final resolvedTracker = tracker ?? PushSessionStateTracker(now: now ?? DateTime.now);
-  final resolvedRateLimiter = rateLimiter ?? FakePushRateLimiter(now: now ?? DateTime.now);
   const contentBuilder = PushNotificationContentBuilder();
   final dispatcher = PushDispatcher(
     client: resolvedClient,
-    rateLimiter: resolvedRateLimiter,
     tracker: resolvedTracker,
     contentBuilder: contentBuilder,
     bridgeIdProvider: FakeBridgeIdProvider("br_this_computer"),
@@ -340,12 +322,9 @@ _newHarness({
   final listener = InteractionPushListener(
     tracker: resolvedTracker,
     dispatcher: dispatcher,
-    sesoriRoleOfSession: ({required String sessionId}) => null,
+    isSesoriAgentSession: ({required String sessionId}) => false,
   );
-  final maintenanceListener = MaintenancePushListener(
-    tracker: resolvedTracker,
-    rateLimiter: resolvedRateLimiter,
-  );
+  final maintenanceListener = MaintenancePushListener(tracker: resolvedTracker);
 
   return (
     dispatcher: dispatcher,
@@ -353,7 +332,6 @@ _newHarness({
     tracker: resolvedTracker,
     listener: listener,
     maintenanceListener: maintenanceListener,
-    rateLimiter: resolvedRateLimiter,
   );
 }
 
@@ -382,20 +360,6 @@ class FakePushNotificationClient() extends PushNotificationClient {
   @override
   Future<void> sendNotification({required SendNotificationPayload payload}) async {
     sentPayloads.add(payload);
-  }
-}
-
-class FakePushRateLimiter({var bool shouldAllowSend = true, required super.now}) extends PushRateLimiter {
-  @override
-  bool shouldSend({
-    required NotificationCategory category,
-    required String rateLimitKey,
-  }) {
-    if (!shouldAllowSend) {
-      return false;
-    }
-
-    return super.shouldSend(category: category, rateLimitKey: rateLimitKey);
   }
 }
 

@@ -1,7 +1,6 @@
 import "package:sesori_bridge/src/push/interaction_push_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
-import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -27,9 +26,7 @@ void main() {
     });
 
     test("an agent's question pushes nothing; Sesori's own still does", () {
-      final harness = _newHarness(
-        sesoriRoles: {"agent": SesoriAgentRole.agent, "sesori": SesoriAgentRole.orchestrator},
-      );
+      final harness = _newHarness(agentSessionIds: {"agent"});
 
       for (final sessionId in ["agent", "sesori"]) {
         harness.listener.handleSseEvent(
@@ -56,13 +53,13 @@ typedef _Harness = ({
   _FakePushDispatcher dispatcher,
 });
 
-_Harness _newHarness({Map<String, SesoriAgentRole> sesoriRoles = const {}}) {
+_Harness _newHarness({Set<String> agentSessionIds = const {}}) {
   final tracker = PushSessionStateTracker(now: DateTime.now);
   final dispatcher = _FakePushDispatcher();
   final listener = InteractionPushListener(
     tracker: tracker,
     dispatcher: dispatcher,
-    sesoriRoleOfSession: ({required String sessionId}) => sesoriRoles[sessionId],
+    isSesoriAgentSession: ({required String sessionId}) => agentSessionIds.contains(sessionId),
   );
   return (tracker: tracker, listener: listener, dispatcher: dispatcher);
 }

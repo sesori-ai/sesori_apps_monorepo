@@ -1,6 +1,5 @@
 import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/push/maintenance_push_listener.dart";
-import "package:sesori_bridge/src/push/push_rate_limiter.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
 import "package:test/test.dart";
 
@@ -12,15 +11,15 @@ void main() {
         addTearDown(harness.listener.dispose);
 
         async.elapse(const Duration(minutes: 3));
-        expect(harness.rateLimiter.pruneCount, 0);
+        expect(harness.tracker.passCount, 0);
 
         harness.listener.start();
 
         async.elapse(const Duration(minutes: 1, seconds: 59));
-        expect(harness.rateLimiter.pruneCount, 0);
+        expect(harness.tracker.passCount, 0);
 
         async.elapse(const Duration(seconds: 1));
-        expect(harness.rateLimiter.pruneCount, 1);
+        expect(harness.tracker.passCount, 1);
       });
     });
 
@@ -34,7 +33,7 @@ void main() {
 
         async.elapse(const Duration(minutes: 2));
 
-        expect(harness.rateLimiter.pruneCount, 2);
+        expect(harness.tracker.passCount, 2);
       });
     });
 
@@ -44,7 +43,7 @@ void main() {
 
       harness.listener.runNow();
 
-      expect(harness.rateLimiter.pruneCount, 1);
+      expect(harness.tracker.passCount, 1);
     });
 
     test("dispose cancels the periodic timer", () {
@@ -53,36 +52,31 @@ void main() {
 
         harness.listener.start();
         async.elapse(const Duration(minutes: 1));
-        expect(harness.rateLimiter.pruneCount, 1);
+        expect(harness.tracker.passCount, 1);
 
         harness.listener.dispose();
         async.elapse(const Duration(minutes: 5));
 
-        expect(harness.rateLimiter.pruneCount, 1);
+        expect(harness.tracker.passCount, 1);
       });
     });
   });
 }
 
-class _CountingRateLimiter({required super.now}) extends PushRateLimiter {
-  int pruneCount = 0;
+class _CountingTracker({required super.now}) extends PushSessionStateTracker {
+  int passCount = 0;
 
   @override
-  void pruneStaleEntries() {
-    pruneCount += 1;
-    super.pruneStaleEntries();
+  List<String> findPrunableRoots() {
+    passCount += 1;
+    return super.findPrunableRoots();
   }
 }
 
-({MaintenancePushListener listener, _CountingRateLimiter rateLimiter}) _newHarness({
+({MaintenancePushListener listener, _CountingTracker tracker}) _newHarness({
   Duration maintenanceInterval = const Duration(minutes: 10),
 }) {
-  final tracker = PushSessionStateTracker(now: DateTime.now);
-  final rateLimiter = _CountingRateLimiter(now: DateTime.now);
-  final listener = MaintenancePushListener(
-    tracker: tracker,
-    rateLimiter: rateLimiter,
-    maintenanceInterval: maintenanceInterval,
-  );
-  return (listener: listener, rateLimiter: rateLimiter);
+  final tracker = _CountingTracker(now: DateTime.now);
+  final listener = MaintenancePushListener(tracker: tracker, maintenanceInterval: maintenanceInterval);
+  return (listener: listener, tracker: tracker);
 }
