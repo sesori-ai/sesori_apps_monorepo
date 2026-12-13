@@ -241,6 +241,42 @@ void main() {
     expect(item, isA<Map<String, Object?>>().having((item) => item["name"], "name", "n" * 60));
   });
 
+  test("message_agent shortens the preview until the escaped detail line fits the kept tool output", () async {
+    await addSession(sessionId: "long-name");
+    final longName = await agents.addAgent(
+      profileId: seo.profileId,
+      role: SesoriAgentRole.agent,
+      name: "N" * 40,
+      label: null,
+      sessionId: "long-name",
+      pluginId: "fake",
+    );
+    await agents.markOpeningNoticeSent(agentId: longName.id);
+    // Quotes, backslashes and newlines each take two characters once encoded.
+    final text = List.filled(100, '"\\\n').join();
+
+    final output = await callSuccess(
+      arguments: {
+        "agent_id": longName.id,
+        "text": text,
+        "work_item": {"name": "i" * 60},
+      },
+    );
+
+    final line = output.split("\n").first;
+    expect(line.runes.length, lessThanOrEqualTo(maxToolOutputLength));
+    final payload = parseSesoriToolDetail(output: line)?.detail.payload;
+    final detail = SesoriToolDetail.fromJson({...?payload, "kind": "messageAgent"});
+    expect(
+      detail,
+      isA<SesoriToolDetailMessageAgent>()
+          .having((detail) => detail.agentName, "agentName", "N" * 40)
+          .having((detail) => detail.workItem?.name, "workItem", "i" * 60)
+          .having((detail) => text.startsWith(detail.preview), "preview is the text's start", isTrue)
+          .having((detail) => detail.preview.length, "preview", greaterThan(0)),
+    );
+  });
+
   test("message_agent with an invalid work_item, or a text too long with its closing line, stores nothing", () async {
     Future<String> refused({required Map<String, Object?> arguments}) async {
       final result = await call(tool: "message_agent", sessionId: "orchestrator-a", arguments: arguments);

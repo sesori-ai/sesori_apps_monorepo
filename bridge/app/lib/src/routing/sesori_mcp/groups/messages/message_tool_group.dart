@@ -1,3 +1,6 @@
+import "dart:math" as math;
+
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show maxToolOutputLength;
 import "package:sesori_shared/sesori_shared.dart" show SesoriToolDetail, SesoriWorkItemRef;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
@@ -21,9 +24,10 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
   );
   static const WorkListRefusalFormatter _workRefusals = WorkListRefusalFormatter();
 
-  /// How much of a message to an agent its result repeats for the app's line.
-  /// Short enough that the detail line, JSON escaping included, stays within
-  /// the 500 runes plugins keep of a tool's output for any ordinary message.
+  /// How much of a message to an agent its result repeats for the app's line,
+  /// at most: [_fitted] shortens it further when the encoded detail line
+  /// would pass the [maxToolOutputLength] runes plugins keep of a tool's
+  /// output, which would lose the whole line.
   static const _previewLength = 200;
 
   /// How much of a handed-over work item's name the detail line repeats, so
@@ -78,6 +82,23 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
     }
   }
 
+  /// The detail [detailOf] makes from the longest start of [preview] whose
+  /// encoded line, escaping included, fits the runes plugins keep.
+  static SesoriToolDetail _fitted({
+    required List<int> preview,
+    required SesoriToolDetail Function({required String preview}) detailOf,
+  }) {
+    var kept = preview;
+    while (true) {
+      final detail = detailOf(preview: String.fromCharCodes(kept));
+      // The line ends where the result text, here none, would start.
+      final over = detail.leading(text: "").runes.length - 1 - maxToolOutputLength;
+      if (over <= 0 || kept.isEmpty) return detail;
+      // Each dropped rune shortens the line by at least one.
+      kept = kept.sublist(0, math.max(0, kept.length - over));
+    }
+  }
+
   /// Why a paused agent takes no message, naming who paused it and how it
   /// goes on.
   static String _pausedRefusal({required SesoriAgent agent, required SesoriAgentPause pause}) {
@@ -119,17 +140,21 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
           },
         );
         final agent = sent.agent;
-        final detail = SesoriToolDetail.messageAgent(
-          agentId: agent.id,
-          agentName: agent.name,
-          preview: String.fromCharCodes(text.trim().runes.take(_previewLength)),
-          workItem: switch (sent.item) {
-            final item? => SesoriWorkItemRef(
-              id: item.id,
-              name: String.fromCharCodes(item.name.runes.take(_itemNameLength)),
-            ),
-            null => null,
-          },
+        final workItem = switch (sent.item) {
+          final item? => SesoriWorkItemRef(
+            id: item.id,
+            name: String.fromCharCodes(item.name.runes.take(_itemNameLength)),
+          ),
+          null => null,
+        };
+        final detail = _fitted(
+          preview: text.trim().runes.take(_previewLength).toList(),
+          detailOf: ({required preview}) => SesoriToolDetail.messageAgent(
+            agentId: agent.id,
+            agentName: agent.name,
+            preview: preview,
+            workItem: workItem,
+          ),
         );
         final sending = "Your message to ${agent.name} is on its way.";
         return detail.leading(
