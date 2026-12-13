@@ -16,7 +16,7 @@ void main() {
         agentName: "SEO",
         preview: "Revert it.",
         workItem: null,
-        messageId: null,
+        messageId: "msg-1",
         text: null,
       ),
     );
@@ -49,14 +49,14 @@ void main() {
       agentName: "SEO",
       preview: "Fix the titles.",
       workItem: SesoriWorkItemRef(id: "w1", name: "Pricing titles"),
-      messageId: null,
+      messageId: "msg-1",
       text: null,
     );
 
     expect(SesoriToolDetail.fromJson(detail.toJson()), detail);
   });
 
-  test("a message from a bridge that sends no work item decodes without one", () {
+  test("a message that names no work item decodes without one", () {
     expect(
       SesoriToolDetail.fromJson({
         "kind": "messageAgent",
@@ -64,6 +64,7 @@ void main() {
         "agentName": "SEO",
         "preview": "Hi.",
         "truncated": false,
+        "messageId": "msg-1",
       }),
       const SesoriToolDetail.messageAgent(
         truncated: false,
@@ -71,7 +72,7 @@ void main() {
         agentName: "SEO",
         preview: "Hi.",
         workItem: null,
-        messageId: null,
+        messageId: "msg-1",
         text: null,
       ),
     );
@@ -84,7 +85,7 @@ void main() {
       agentName: "SEO",
       preview: "Hi.",
       workItem: null,
-      messageId: null,
+      messageId: "msg-1",
       text: null,
     );
 

@@ -91,7 +91,7 @@ class SesoriToolDetailMessageAgent implements SesoriToolDetail {
  final  SesoriWorkItemRef? workItem;
 /// Whether [preview] stops short of the message.
  final  bool truncated;
- final  String? messageId;
+ final  String messageId;
  final  String? text;
 
 @JsonKey(name: 'kind')
@@ -133,7 +133,7 @@ abstract mixin class $SesoriToolDetailMessageAgentCopyWith<$Res> implements $Ses
   factory $SesoriToolDetailMessageAgentCopyWith(SesoriToolDetailMessageAgent value, $Res Function(SesoriToolDetailMessageAgent) _then) = _$SesoriToolDetailMessageAgentCopyWithImpl;
 @useResult
 $Res call({
- String agentId, String agentName, String preview, SesoriWorkItemRef? workItem, bool truncated, String? messageId, String? text
+ String agentId, String agentName, String preview, SesoriWorkItemRef? workItem, bool truncated, String messageId, String? text
 });
 
 
@@ -150,15 +150,15 @@ class _$SesoriToolDetailMessageAgentCopyWithImpl<$Res>
 
 /// Create a copy of SesoriToolDetail
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? preview = null,Object? workItem = freezed,Object? truncated = null,Object? messageId = freezed,Object? text = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? preview = null,Object? workItem = freezed,Object? truncated = null,Object? messageId = null,Object? text = freezed,}) {
   return _then(SesoriToolDetailMessageAgent(
 agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
 as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
 as String,preview: null == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
 as String,workItem: freezed == workItem ? _self.workItem : workItem // ignore: cast_nullable_to_non_nullable
 as SesoriWorkItemRef?,truncated: null == truncated ? _self.truncated : truncated // ignore: cast_nullable_to_non_nullable
-as bool,messageId: freezed == messageId ? _self.messageId : messageId // ignore: cast_nullable_to_non_nullable
-as String?,text: freezed == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as bool,messageId: null == messageId ? _self.messageId : messageId // ignore: cast_nullable_to_non_nullable
+as String,text: freezed == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

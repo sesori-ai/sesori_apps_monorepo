@@ -61,7 +61,7 @@ void main() {
         agentName: "VESPR",
         preview: "Hi",
         workItem: null,
-        messageId: null,
+        messageId: "msg-1",
         text: null,
       );
       expect(

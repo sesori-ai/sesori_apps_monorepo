@@ -358,21 +358,19 @@ void main() {
     );
   });
 
-  test("Sesori's message stays its preview for a detail from an older bridge or a message no longer kept", () async {
+  test("Sesori's message stays its preview once the store no longer keeps it", () async {
     final history = createTestChatHistory(sesoriMessages: repository).service;
-    for (final messageId in [null, "msg-dropped"]) {
-      final detail = SesoriToolDetail.messageAgent(
-        agentId: seo.id,
-        agentName: "SEO",
-        preview: "Audit the pricing page.",
-        workItem: null,
-        messageId: messageId,
-        text: null,
-        truncated: false,
-      );
+    const detail = SesoriToolDetail.messageAgent(
+      agentId: "seo",
+      agentName: "SEO",
+      preview: "Audit the pricing page.",
+      workItem: null,
+      messageId: "msg-dropped",
+      text: null,
+      truncated: false,
+    );
 
-      expect(detailOf(await history.withSesoriMessageText(part: partWith(detail: detail))), detail);
-    }
+    expect(detailOf(await history.withSesoriMessageText(part: partWith(detail: detail))), detail);
   });
 
   test("message_agent with an invalid work_item, or a text too long with its closing line, stores nothing", () async {

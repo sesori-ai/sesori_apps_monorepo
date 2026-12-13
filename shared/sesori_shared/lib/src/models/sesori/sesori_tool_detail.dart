@@ -16,14 +16,13 @@ part "sesori_tool_detail.g.dart";
 sealed class SesoriToolDetail with _$SesoriToolDetail {
   /// Sesori's orchestrator sent its agent [agentName] ([agentId]) a message
   /// that starts with [preview], handing it [workItem] when the message added
-  /// one to the agent's work list. A bridge that predates [workItem] sends
-  /// none.
+  /// one to the agent's work list.
   ///
   /// [messageId] is the bridge's id of the stored message, which the tool's
   /// output carries. The bridge reads the message's whole [text] by it when it
   /// hands the part to apps; the output never carries [text], as plugins keep
-  /// only its start. Both are null from a bridge that predates them, and
-  /// [text] once the bridge no longer keeps the message.
+  /// only its start. [text] is null once the bridge no longer keeps the
+  /// message.
   const factory messageAgent({
     required String agentId,
     required String agentName,
@@ -32,7 +31,7 @@ sealed class SesoriToolDetail with _$SesoriToolDetail {
 
     /// Whether [preview] stops short of the message.
     required bool truncated,
-    required String? messageId,
+    required String messageId,
     required String? text,
   }) = SesoriToolDetailMessageAgent;
 

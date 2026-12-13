@@ -430,7 +430,7 @@ void main() {
           preview: "Fix the titles.",
           workItem: SesoriWorkItemRef(id: "w1", name: "Pricing titles"),
           truncated: false,
-          messageId: null,
+          messageId: "msg-1",
           text: null,
         ),
         "watch_pr": SesoriToolDetail.watchPr(pr: 3160),
@@ -454,7 +454,7 @@ void main() {
         preview: "a" * 280,
         workItem: null,
         truncated: true,
-        messageId: null,
+        messageId: "msg-1",
         text: null,
       );
       final part = toolPart(

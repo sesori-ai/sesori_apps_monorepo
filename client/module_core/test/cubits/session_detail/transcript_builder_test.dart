@@ -163,7 +163,7 @@ MessagePart _messageAgent(
           agentName: to,
           preview: preview ?? "to $to",
           workItem: workItem,
-          messageId: null,
+          messageId: "msg-1",
           text: text,
         ),
 );

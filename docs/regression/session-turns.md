@@ -683,7 +683,7 @@ defaults and queued client sends coherent.
     would push its detail line past those 500. When the detail's `truncated` says the preview was cut, the
     message, as the sheet's message or as a reply, carries a "Preview" tag. When that message handed the agent a work item, the detail names it (its name cut to 60
     characters) and the sheet shows it as a chip under the text, which also closes the sheet and opens the agent's
-    page on its Work tab. A bridge that predates the field sends no item and the sheet shows no chip.
+    page on its Work tab.
   - Sesori's lines and the share card read `sesoriDetail`, which a `message_agent` or `share_skill` part carries
     only when its output starts with a valid detail line. Without it Sesori's line says Sending, Sent or Couldn't
     send, and a `share_skill` call shows as an ordinary step with no card.
