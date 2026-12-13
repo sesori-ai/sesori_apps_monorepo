@@ -1625,7 +1625,7 @@ class ChatHistoryRepository({
   /// A stored tool part decodes directly: output and error never hold
   /// attachments, so a `stored_file` attachment reading as unknown is unused.
   ToolOutputLookup _toolOutputOf({required Map<String, dynamic> json}) {
-    if (MessagePart.fromJson(json) case MessagePartTool(state: ToolStateFull(:final output, :final error))) {
+    if (_decodeStoredPart(json: json) case MessagePartTool(state: ToolStateFull(:final output, :final error))) {
       return ToolOutputFound(output: output, error: error);
     }
     return const ToolOutputMissing();
