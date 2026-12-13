@@ -6,7 +6,6 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "../push/push_dispatcher.dart";
 import "../push/push_send_outcome.dart";
 import "../repositories/models/sesori_agent.dart";
-import "../repositories/models/todo.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/todo_repository.dart";
 import "inbox_service.dart";
@@ -14,10 +13,8 @@ import "inbox_service.dart";
 /// What [UserNotificationService.notify] did.
 sealed class const UserNotificationResult();
 
-/// The notification was kept as the To-do [todo], and its push went out with
-/// [outcome].
-final class const UserNotificationFiled({required final Todo todo, required final PushSendOutcome outcome})
-    extends UserNotificationResult;
+/// The notification was kept as a To-do, and its push went out with [outcome].
+final class const UserNotificationFiled({required final PushSendOutcome outcome}) extends UserNotificationResult;
 
 final class const UserNotificationRefused({required final UserNotificationRefusal reason})
     extends UserNotificationResult;
@@ -129,6 +126,6 @@ class UserNotificationService({
       PushSent(:final devices) => "${sender.name}'s notification ${todo.id} went to $devices devices",
       PushNotDelivered(:final reason) => "${sender.name}'s notification ${todo.id} was not delivered: ${reason.name}",
     });
-    return UserNotificationFiled(todo: todo, outcome: outcome);
+    return UserNotificationFiled(outcome: outcome);
   }
 }
