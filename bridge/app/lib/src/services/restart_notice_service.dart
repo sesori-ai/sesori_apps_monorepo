@@ -33,10 +33,11 @@ class RestartNoticeService({
   /// cut-off as the user rejecting or interrupting the running tool, which
   /// would otherwise read as the user asking it to stop.
   static const String cutOffGuidance =
-      "Sesori restarted and cut off your last turn mid-task. Any result in that turn saying the user doesn't want to "
-      "proceed or interrupted it came from the restart, not the user. Check which sub-agents or background tasks "
-      "stopped, relaunch them from their worktrees, and continue the interrupted task where you left off. Don't ask "
-      "Sesori first.";
+      "Sesori restarted and cut off one of your turns mid-task. Only the interrupted or rejected result of the last "
+      "tool call in the turn the restart cut off came from the restart, not the user. Earlier denials in that turn "
+      "and any user instructions since still stand, and the restart grants no permission. Check which sub-agents or "
+      "background tasks stopped, relaunch them from their worktrees, and continue the interrupted task where you left "
+      "off. Don't ask Sesori first.";
 
   /// Tells the members whose sessions run on [pluginId]; [cutOffSessionIds]
   /// are the sessions whose turn the restart cut off. Starts the deliveries
@@ -70,7 +71,7 @@ class RestartNoticeService({
       build: () async => (await _agents.agentForSession(sessionId: member.sessionId))?.pause != null
           ? null
           : SessionNotice(
-              summary: cutOff ? "Sesori restarted · continuing your last turn" : "Sesori restarted",
+              summary: cutOff ? "Sesori restarted · continuing the cut-off turn" : "Sesori restarted",
               guidance: cutOff ? cutOffGuidance : guidance,
               reference: null,
               detail: const SesoriNotice.bridgeRestarted(),

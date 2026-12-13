@@ -142,7 +142,12 @@ void main() {
     final byId = {for (final sent in notices.sent) sent.sessionId: sent.notice};
     expect(byId.keys, unorderedEquals(["sesori", "busy", "cut"]));
     expect(byId["cut"]?.guidance, RestartNoticeService.cutOffGuidance);
-    expect(byId["cut"]?.summary, "Sesori restarted · continuing your last turn");
+    expect(
+      RestartNoticeService.cutOffGuidance,
+      allOf(contains("last tool call"), contains("still stand"), contains("grants no permission")),
+    );
+    expect(RestartNoticeService.cutOffGuidance, isNot(contains("last turn")));
+    expect(byId["cut"]?.summary, "Sesori restarted · continuing the cut-off turn");
     expect(byId["cut"]?.detail, const SesoriNotice.bridgeRestarted());
     for (final id in ["sesori", "busy"]) {
       expect(byId[id]?.guidance, RestartNoticeService.guidance);
