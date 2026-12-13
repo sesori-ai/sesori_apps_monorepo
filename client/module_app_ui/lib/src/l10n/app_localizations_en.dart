@@ -5456,6 +5456,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get issueReportFailedUnavailable => 'The report wasn\'t sent. Check your connection and try again.';
 
   @override
+  String get issueReportFailedServerError =>
+      'The report wasn\'t sent because of a problem on our side. Try again later.';
+
+  @override
   String get issueReportSentTitle => 'Report sent';
 
   @override

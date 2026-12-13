@@ -10,12 +10,17 @@ The open choices were answered on 2026-12-13 (all recommended options); see [PLA
 | 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | merged (#3289) |
 | 5 | monorepo | ⚙️ [report-issue] Report an issue editor and Settings entry [step 5/8] | merged (#3293, #3294) |
 | 6 | monorepo | 🌿 [report-issue] Review and send on report To-dos [step 6/8] | merged (#3298) |
-| 7 | monorepo | 🌱 [report-issue] Regression docs for issue reports [step 7/8] | in PR (#3300) |
+| 7 | monorepo | 🌱 [report-issue] Regression docs for issue reports [step 7/8] | merged (#3300) |
 | 8 | monorepo | 🌱 [report-issue] Record the L3 run and retire the plan [step 8/8] | not started |
 
 Companion tasks (no PR, before step 2 deploys): owner creates `sesori-ai/issue-reports` (private) and a dedicated
 GitHub App with `issues: write` on it only, key into the auth server SOPS env; Sesori Eng updates
 `check_issues.py` and the issue duty prompt.
+
+Gate: until sesori_auth_server#136 is deployed, `issueReportsEnabled` in
+`shared/sesori_shared/lib/src/issue_report/issue_reports_enabled.dart` is false, hiding Settings › Report an issue
+and the `report_issue` tool. Once #136 deploys, set it to true (regenerate the bridge `tools_list.json` golden with
+`SESORI_UPDATE_GOLDENS=1`), then run step 8.
 
 Steps 3 and 4 can run in parallel with step 2. Step 5 needs 2 and 3; step 6 needs 4 and 5.
 

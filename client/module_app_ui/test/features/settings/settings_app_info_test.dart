@@ -1,6 +1,7 @@
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_shared/sesori_shared.dart" show issueReportsEnabled;
 import "package:theme_prego/module_prego.dart";
 
 void main() {
@@ -52,7 +53,14 @@ void main() {
 
     await tester.tap(find.byKey(const Key("settings_support_report_issue")));
     expect(taps, 1);
-  });
+  }, skip: !issueReportsEnabled);
+
+  testWidgets("hides the Report an issue row until the server takes issue reports", (tester) async {
+    await pumpAppInfo(tester: tester, onBookCall: null, onReportIssue: () {});
+
+    expect(find.byKey(const Key("settings_support_report_issue")), findsNothing);
+    expect(find.text("Email"), findsOneWidget);
+  }, skip: issueReportsEnabled);
 
   testWidgets("states the locked privacy wording above the Privacy policy row", (tester) async {
     await pumpAppInfo(tester: tester, onBookCall: null, onReportIssue: () {});

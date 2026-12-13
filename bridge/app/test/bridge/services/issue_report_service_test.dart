@@ -515,5 +515,17 @@ void main() {
     final duplicate = await call(caller: _agent);
     expect(duplicate, isA<SesoriToolFailure>());
     expect(duplicate.text, contains("already waits for the user's review"));
-  });
+  }, skip: !issueReportsEnabled);
+
+  test("the inbox tools refuse report_issue until the server takes issue reports", () async {
+    final group = InboxToolGroup(inbox: inbox, reports: service, notifications: UnusedUserNotificationService());
+
+    expect(group.tools.map((tool) => tool.name), isNot(contains("report_issue")));
+    final result = await group.call(
+      tool: "report_issue",
+      caller: _agent,
+      arguments: {"title": "Wake-up never fires", "description": "Scheduled it for 9:00."},
+    );
+    expect(result, isA<SesoriToolFailure>());
+  }, skip: issueReportsEnabled);
 }

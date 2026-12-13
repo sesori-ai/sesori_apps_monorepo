@@ -253,6 +253,7 @@ class const _EditorFields({
                 switch (failure) {
                   IssueReportSendFailure.rateLimited => loc.issueReportFailedRateLimited,
                   IssueReportSendFailure.rejected => loc.issueReportFailedRejected,
+                  IssueReportSendFailure.serverError => loc.issueReportFailedServerError,
                   IssueReportSendFailure.unavailable => loc.issueReportFailedUnavailable,
                 },
                 key: const Key("issue-report-failure"),
