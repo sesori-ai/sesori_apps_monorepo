@@ -119,6 +119,14 @@ void main() {
       verifyNever(projectRepository.listProjects);
     });
 
+    test("keeps a title within the server's limit when a placeholder makes it longer", () async {
+      // 195 characters; each address grows by one as <email>.
+      final request = await prepare(title: ("a@b.co " * 28).trim());
+
+      expect(request.title.length, issueReportTitleMaxLength);
+      expect(request.title, startsWith("<email> <email>"));
+    });
+
     test("leaves out unticked versions and a blank excerpt", () async {
       final request = await prepare(origin: _agentDraft, excerpt: "  ", includeVersions: false);
 

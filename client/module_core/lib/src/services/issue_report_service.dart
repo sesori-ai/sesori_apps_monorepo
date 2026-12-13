@@ -51,11 +51,24 @@ class IssueReportService({
     required bool contactAllowed,
   }) async {
     final redactor = IssueReportRedactor(context: await _redactionContext());
-    final redactedExcerpt = excerpt == null ? null : redactor.redact(text: excerpt);
+    // Placeholders can be longer than what they replace, so clamp to the
+    // server's limits again after redacting.
+    final redactedExcerpt = excerpt == null
+        ? null
+        : _clamp(
+            text: redactor.redact(text: excerpt),
+            maxLength: issueReportExcerptMaxLength,
+          );
     return IssueReportSubmitRequest(
       submissionId: submissionId,
-      title: redactor.redact(text: title).trim(),
-      description: redactor.redact(text: description).trim(),
+      title: _clamp(
+        text: redactor.redact(text: title).trim(),
+        maxLength: issueReportTitleMaxLength,
+      ),
+      description: _clamp(
+        text: redactor.redact(text: description).trim(),
+        maxLength: issueReportDescriptionMaxLength,
+      ),
       source: switch (origin) {
         IssueReportFromSettings() => IssueReportSource.settings,
         IssueReportFromAgent() => IssueReportSource.agent,
