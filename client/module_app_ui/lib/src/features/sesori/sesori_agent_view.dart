@@ -581,6 +581,7 @@ String _verdictText({required AppLocalizations loc, required SesoriAgentWorktree
 String _keptReasonText({required AppLocalizations loc, required SesoriAgentWorktreeVerdict verdict}) =>
     switch (verdict) {
       SesoriAgentWorktreeVerdict.outsideRoot => loc.sesoriWorktreeReasonOutsideRoot,
+      SesoriAgentWorktreeVerdict.otherAgentInside => loc.sesoriWorktreeReasonOtherAgentInside,
       SesoriAgentWorktreeVerdict.agentPaused => loc.sesoriWorktreeReasonAgentPaused,
       SesoriAgentWorktreeVerdict.agentRunning => loc.sesoriWorktreeReasonAgentRunning,
       SesoriAgentWorktreeVerdict.agentHasOpenWork => loc.sesoriWorktreeReasonAgentHasOpenWork,

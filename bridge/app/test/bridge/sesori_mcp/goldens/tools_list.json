@@ -1350,7 +1350,7 @@
     },
     {
       "name": "create_worktree",
-      "description": "Make a git worktree to work in, under Sesori's worktrees folder, and get its path. An existing branch, local or fetched from origin, is checked out there; a new one starts at base, or at the freshly fetched default branch. Sesori removes it once its branch's pull request has merged and your work list is empty. Don't use git stash in it: all worktrees of a repository share one stash list. Sesori and its agents only.",
+      "description": "Make a git worktree to work in, under Sesori's worktrees folder, and get its path. An existing branch, local or fetched from origin, is checked out there; a new one starts at base, or at the freshly fetched default branch. Sesori removes it once its branch's pull request merged, it is clean and your work is done. Don't use git stash in it: all worktrees of a repository share one stash list. Sesori and its agents only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1395,7 +1395,7 @@
     },
     {
       "name": "remove_worktree",
-      "description": "Remove a worktree you made with create_worktree now, instead of waiting for Sesori's hourly cleanup. It is removed only when it is clean and its branch's pull request merged at its HEAD; otherwise it is kept and the reply says why. Its branch stays. Before removing it, check nothing still works in it. Sesori and its agents only.",
+      "description": "Remove a worktree you made with create_worktree now, instead of waiting for Sesori's hourly cleanup. It is removed only when it is clean, no other agent's session works in it and its branch's pull request merged at its HEAD; otherwise it is kept and the reply says why. Its branch stays. Before removing it, check nothing still works in it. Sesori and its agents only.",
       "inputSchema": {
         "type": "object",
         "properties": {

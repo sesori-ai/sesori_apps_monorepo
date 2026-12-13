@@ -320,12 +320,27 @@ class AgentWorktreeService({
   }) async => _calculator.localVerdict(
     underRoot: _worktrees.isUnderWorktreesRoot(path: worktree.path),
     folderExists: _worktrees.worktreePathExists(worktreePath: worktree.path),
+    otherAgentInside: await _otherAgentInside(worktree: worktree, agent: agent),
     agent: agent,
     runningTurn: agent.sessionId != askingSessionId && await _interruptions.hasRunningTurn(sessionId: agent.sessionId),
     items: await _work.itemsOf(sessionId: agent.sessionId),
     safety: await _worktrees.checkWorktreeSafety(worktreePath: worktree.path, baseCommit: null),
     checkLiveness: checkLiveness,
   );
+
+  /// Whether a member of [agent]'s roster other than [agent] has its session
+  /// in [worktree], so removing it would strand that session.
+  Future<bool> _otherAgentInside({required AgentWorktree worktree, required SesoriAgent agent}) async {
+    for (final member in await _agents.membersOfProfile(profileId: agent.profileId)) {
+      if (member.id == agent.id) continue;
+      final session = await _sessions.getStoredSession(sessionId: member.sessionId);
+      if (session == null) continue;
+      for (final folder in [session.directory, ?session.worktreePath]) {
+        if (p.equals(folder, worktree.path) || p.isWithin(worktree.path, folder)) return true;
+      }
+    }
+    return false;
+  }
 
   Future<SesoriAgent> _member({required SesoriToolCaller caller}) async =>
       await _agents.agentForSession(sessionId: caller.sessionId) ??

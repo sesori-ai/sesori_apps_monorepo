@@ -48,6 +48,7 @@ const _$SesoriAgentWorktreeVerdictEnumMap = {
   SesoriAgentWorktreeVerdict.removable: 'removable',
   SesoriAgentWorktreeVerdict.folderGone: 'folderGone',
   SesoriAgentWorktreeVerdict.outsideRoot: 'outsideRoot',
+  SesoriAgentWorktreeVerdict.otherAgentInside: 'otherAgentInside',
   SesoriAgentWorktreeVerdict.agentPaused: 'agentPaused',
   SesoriAgentWorktreeVerdict.agentRunning: 'agentRunning',
   SesoriAgentWorktreeVerdict.agentHasOpenWork: 'agentHasOpenWork',

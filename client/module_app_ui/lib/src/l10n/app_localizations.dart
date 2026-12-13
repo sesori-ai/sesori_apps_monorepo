@@ -7870,6 +7870,12 @@ abstract class AppLocalizations {
   /// **'outside Sesori\'s worktrees folder'**
   String get sesoriWorktreeReasonOutsideRoot;
 
+  /// No description provided for @sesoriWorktreeReasonOtherAgentInside.
+  ///
+  /// In en, this message translates to:
+  /// **'another agent works in it'**
+  String get sesoriWorktreeReasonOtherAgentInside;
+
   /// No description provided for @sesoriWorktreeReasonAgentPaused.
   ///
   /// In en, this message translates to:

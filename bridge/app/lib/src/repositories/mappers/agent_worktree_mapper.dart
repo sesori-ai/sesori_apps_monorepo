@@ -15,6 +15,7 @@ extension AgentWorktreeVerdictMapper on AgentWorktreeVerdict {
     AgentWorktreeFolderGone() => SesoriAgentWorktreeVerdict.folderGone,
     AgentWorktreeKept(:final reason) => switch (reason) {
       AgentWorktreeKeepReason.outsideRoot => SesoriAgentWorktreeVerdict.outsideRoot,
+      AgentWorktreeKeepReason.otherAgentInside => SesoriAgentWorktreeVerdict.otherAgentInside,
       AgentWorktreeKeepReason.agentPaused => SesoriAgentWorktreeVerdict.agentPaused,
       AgentWorktreeKeepReason.agentRunning => SesoriAgentWorktreeVerdict.agentRunning,
       AgentWorktreeKeepReason.agentHasOpenWork => SesoriAgentWorktreeVerdict.agentHasOpenWork,

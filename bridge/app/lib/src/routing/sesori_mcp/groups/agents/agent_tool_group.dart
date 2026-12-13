@@ -37,7 +37,8 @@ class AgentToolGroup({
   String get instructions =>
       "In Sesori's own sessions, call get_brief when your conversation starts and again after every compaction: "
       "it holds who you are and your instructions. Prefer create_worktree for git worktrees; Sesori removes one once "
-      "its PR merged, it is clean and your work is done. If your instructions name another worktree folder, follow them.";
+      "its PR merged, it is clean and your work is done. If your instructions name another worktree folder, follow "
+      "them.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in AgentTool.values) tool.definition];
@@ -219,7 +220,7 @@ class AgentToolGroup({
           base: optionalToolText(value: args.base),
         );
         return "Made a worktree on ${worktree.branch} at ${worktree.path}. Work there; Sesori removes it once its pull "
-            "request has merged and your work list is empty.";
+            "request merged, it is clean and your work is done.";
       case AgentTool.listWorktrees:
         final args = _arguments.parse(json: arguments, fromJson: ListWorktreesArguments.fromJson);
         final listings = await _worktrees.listWorktrees(
@@ -379,6 +380,7 @@ class AgentToolGroup({
 
   String _keepReasonText({required AgentWorktreeKeepReason reason}) => switch (reason) {
     AgentWorktreeKeepReason.outsideRoot => "outside Sesori's worktrees folder",
+    AgentWorktreeKeepReason.otherAgentInside => "another agent's session works in it",
     AgentWorktreeKeepReason.agentPaused => "its agent is paused",
     AgentWorktreeKeepReason.agentRunning => "its agent is working",
     AgentWorktreeKeepReason.agentHasOpenWork => "its agent has open work",
