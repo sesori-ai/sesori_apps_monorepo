@@ -81,6 +81,11 @@ final class const TranscriptAgentTalkBlock({
   /// The first line's id, stable while the talk grows.
   required final String id,
   required final List<AgentTalkLine> lines,
+
+  /// The reply to each of [lines] that has one, by the line's id: the next
+  /// message the other way between Sesori and the same agent, anywhere later
+  /// in the transcript.
+  required final Map<String, AgentTalkLine> repliesByLineId,
 }) extends TranscriptBlock {
   /// The agents Sesori talked with, in the order they first appear.
   List<({String id, String name})> get agents {
@@ -103,11 +108,18 @@ final class const TranscriptAgentTalkBlock({
 
 /// One message inside a [TranscriptAgentTalkBlock].
 @immutable
-sealed class const AgentTalkLine({required final String id});
+sealed class const AgentTalkLine({
+  required final String id,
+
+  /// When the transcript message holding it was created, in epoch ms, or null
+  /// when the backend gave no time.
+  required final int? sentAt,
+});
 
 /// An agent's message to Sesori.
 final class const AgentTalkFromAgent({
   required super.id,
+  required super.sentAt,
   required final String agentId,
   required final String agentName,
   required final String text,
@@ -116,6 +128,7 @@ final class const AgentTalkFromAgent({
 /// Sesori's message to an agent.
 final class const AgentTalkFromSesori({
   required super.id,
+  required super.sentAt,
 
   /// Who it went to and what it said, or null while the call runs or when the
   /// bridge sent no detail for it.
@@ -233,6 +246,7 @@ class const TranscriptBuilder() {
             open.lines.add(
               AgentTalkFromSesori(
                 id: part.id,
+                sentAt: message.info.time?.created,
                 message: switch (sesoriDetail) {
                   SesoriToolDetailMessageAgent(:final agentId, :final agentName, :final preview) => (
                     agentId: agentId,
@@ -280,6 +294,13 @@ class const TranscriptBuilder() {
       if (!leavesGroupOpen) group = talk = null;
     }
 
+    final replies = _replies(
+      lines: [
+        for (final blocks in pendingByMessageId.values)
+          for (final block in blocks)
+            if (block case _OpenTalk(:final lines)) ...lines,
+      ],
+    );
     return Transcript(
       liveStep: liveStep,
       endsInOpenGroup: group != null || talk != null,
@@ -290,12 +311,39 @@ class const TranscriptBuilder() {
               switch (block) {
                 _PendingParts(:final parts) => TranscriptPartsBlock(parts: List.unmodifiable(parts)),
                 _OpenGroup() => block.close(),
-                _OpenTalk() => block.close(),
+                _OpenTalk() => block.close(replies: replies),
                 _Ready(:final block) => block,
               },
           ],
       },
     );
+  }
+
+  /// The reply to each of [lines], in transcript order, that has one: the
+  /// next line the other way with the same agent. A message Sesori failed to
+  /// send, or whose recipient is not known, neither has nor is a reply.
+  static Map<String, AgentTalkLine> _replies({required List<AgentTalkLine> lines}) {
+    final replies = <String, AgentTalkLine>{};
+    // Each agent's lines still waiting for a reply, all going one way.
+    final waiting = <String, List<AgentTalkLine>>{};
+    for (final line in lines) {
+      final agentId = switch (line) {
+        AgentTalkFromAgent(:final agentId) => agentId,
+        AgentTalkFromSesori(status: TranscriptStepStatus.failed) || AgentTalkFromSesori(message: null) => null,
+        AgentTalkFromSesori(message: (:final agentId, agentName: _, text: _)?) => agentId,
+      };
+      if (agentId == null) continue;
+      final open = waiting[agentId] ?? [];
+      if (open.firstOrNull case final first? when (first is AgentTalkFromAgent) != (line is AgentTalkFromAgent)) {
+        for (final asked in open) {
+          replies[asked.id] = line;
+        }
+        open.clear();
+      }
+      open.add(line);
+      waiting[agentId] = open;
+    }
+    return replies;
   }
 
   /// The bridge's name for Sesori's tool that messages one of its agents.
@@ -316,17 +364,20 @@ class const TranscriptBuilder() {
     final messages = pieces.length == notice.messageIds.length
         ? [for (final (index, id) in notice.messageIds.indexed) (id: id, text: pieces[index])]
         : [(id: message.info.id, text: summary)];
+    final sentAt = message.info.time?.created;
     return [
       for (final (:id, :text) in messages)
         switch (notice.direction) {
           SesoriMessageDirection.toSesori => AgentTalkFromAgent(
             id: id,
+            sentAt: sentAt,
             agentId: notice.agentId,
             agentName: notice.agentName,
             text: text,
           ),
           SesoriMessageDirection.toAgent => AgentTalkFromSesori(
             id: id,
+            sentAt: sentAt,
             message: (agentId: notice.agentId, agentName: notice.agentName, text: text),
             status: TranscriptStepStatus.finished,
           ),
@@ -457,7 +508,13 @@ final class _OpenGroup({required final String id}) extends _PendingBlock {
 final class _OpenTalk({required final String id, required final List<_PendingBlock> row}) extends _PendingBlock {
   final List<AgentTalkLine> lines = [];
 
-  TranscriptAgentTalkBlock close() => TranscriptAgentTalkBlock(id: id, lines: List.unmodifiable(lines));
+  TranscriptAgentTalkBlock close({required Map<String, AgentTalkLine> replies}) => TranscriptAgentTalkBlock(
+    id: id,
+    lines: List.unmodifiable(lines),
+    repliesByLineId: {
+      for (final line in lines) line.id: ?replies[line.id],
+    },
+  );
 }
 
 /// A block that is complete as soon as it is read.

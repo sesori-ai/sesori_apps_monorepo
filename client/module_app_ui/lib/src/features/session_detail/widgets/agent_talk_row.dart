@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
@@ -5,20 +7,21 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
 import "../../sesori/sesori_agent_links.dart";
+import "agent_message_sheet.dart";
 import "transcript_disclosure.dart";
 import "transcript_live_row.dart";
 
 /// The transcript's folded line for a run of messages between Sesori and its
 /// agents: "Sesori talked with SEO and Billing · 5 messages", a step row like
-/// a tool's. In Sesori's chat, a talk with one known agent opens that agent's
-/// Messages tab. Otherwise a tap eases the messages open in place below it,
-/// one line each, led by who said it, and in Sesori's chat each agent's
-/// Messages tab is a link at the end.
+/// a tool's. In Sesori's chat, a talk one message sheet shows whole, a single
+/// message or one with its reply, opens that sheet. Otherwise a tap eases the
+/// messages open in place below it, one line each, led by who said it, and in
+/// Sesori's chat each line opens its message's sheet.
 class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock talk}) extends StatefulWidget {
   /// Finds the line that folds the talk open and shut in widget tests.
   static const toggleKey = ValueKey("agentTalk.toggle");
 
-  /// Finds the line that opens the one agent's Messages tab in widget tests.
+  /// Finds the line that opens the talk's message sheet in widget tests.
   static const openKey = ValueKey("agentTalk.open");
 
   @override
@@ -26,8 +29,8 @@ class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock tal
 }
 
 class _AgentTalkRowState() extends State<AgentTalkRow> {
-  /// Whether the talk is open in place, so a recipient becoming known doesn't
-  /// swap the messages being read for the link.
+  /// Whether the talk is open in place, so a line arriving doesn't swap the
+  /// messages being read for the sheet's link.
   bool _open = false;
 
   @override
@@ -47,19 +50,21 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
       color: null,
       trailing: null,
     );
-    // A message whose recipient the bridge hasn't named yet may be to another
-    // agent, so such a talk keeps opening in place. One already open stays
-    // open until it has closed.
-    final knowsEveryRecipient = talk.lines.every((line) => line is! AgentTalkFromSesori || line.message != null);
-    if ((links, agents) case (final links?, [final agent]) when knowsEveryRecipient && !_open) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
-        child: _LinkRow(
-          key: AgentTalkRow.openKey,
-          onTap: () => links.openAgent(agentId: agent.id, agentName: agent.name),
-          child: header,
-        ),
-      );
+    // A message Sesori is still sending, or whose recipient the bridge hasn't
+    // named, shows in place until it is known.
+    if ((links, talk.lines) case (final links?, [final first, ...final rest])
+        when !_open && (rest.isEmpty || (rest.length == 1 && talk.repliesByLineId[first.id]?.id == rest.single.id))) {
+      if (agentMessageOf(line: first) case final message?) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
+          child: _LinkRow(
+            key: AgentTalkRow.openKey,
+            selectableText: false,
+            onTap: () => _openMessage(links: links, line: first, message: message),
+            child: header,
+          ),
+        );
+      }
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
@@ -94,22 +99,33 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: prego.spacing.sm,
                 children: [
-                  for (final line in talk.lines) _Line(line: line),
-                  if (links != null)
-                    for (final agent in agents)
-                      _LinkRow(
-                        key: ValueKey("agentTalk.open.${agent.id}"),
-                        onTap: () => links.openAgent(agentId: agent.id, agentName: agent.name),
-                        child: Text(
-                          loc.sesoriTalkOpenAgent(agent.name),
-                          style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary),
-                        ),
+                  for (final line in talk.lines)
+                    switch ((links, agentMessageOf(line: line))) {
+                      (final links?, final message?) => _LinkRow(
+                        key: ValueKey("agentTalk.line.${line.id}"),
+                        selectableText: true,
+                        onTap: () => _openMessage(links: links, line: line, message: message),
+                        child: _Line(line: line),
                       ),
+                      _ => _Line(line: line),
+                    },
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _openMessage({required SesoriAgentLinks links, required AgentTalkLine line, required AgentMessage message}) {
+    final reply = widget.talk.repliesByLineId[line.id];
+    unawaited(
+      showAgentMessageSheet(
+        context: context,
+        message: message,
+        reply: reply == null ? null : agentMessageOf(line: reply),
+        openAgent: links.openAgent,
       ),
     );
   }
@@ -125,33 +141,42 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
   }
 }
 
-/// [child] with a chevron after it, opening an agent's page on a tap.
-class const _LinkRow({super.key, required final VoidCallback onTap, required final Widget child})
-    extends StatelessWidget {
+/// [child] with a chevron after it, opening a message's sheet on a tap. A
+/// message line's text is worth copying, so it stays selectable under a
+/// pointer when [selectableText].
+class const _LinkRow({
+  super.key,
+  required final bool selectableText,
+  required final VoidCallback onTap,
+  required final Widget child,
+}) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: Material(
-      type: MaterialType.transparency,
-      child: SelectionContainer.disabled(
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          borderRadius: BorderRadius.circular(PregoRadius.xs),
-          onTap: onTap,
-          // A button's minimum tap target, which the step row already has.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(
-              children: [
-                Expanded(child: child),
-                Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: context.prego.colors.textSecondary),
-              ],
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final target = InkWell(
+      mouseCursor: WidgetStateMouseCursor.clickable,
+      borderRadius: BorderRadius.circular(PregoRadius.xs),
+      onTap: onTap,
+      // A button's minimum tap target, which the step row already has.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          children: [
+            Expanded(child: child),
+            Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: context.prego.colors.textSecondary),
+          ],
         ),
       ),
-    ),
-  );
+    );
+    return Semantics(
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: selectableText
+            ? PregoSelectableTapTarget(tappable: true, child: target)
+            : SelectionContainer.disabled(child: target),
+      ),
+    );
+  }
 }
 
 class const _Line({required final AgentTalkLine line}) extends StatelessWidget {

@@ -12,6 +12,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/agent_message_sheet.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/agent_talk_row.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/compaction_part_widget.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/handoff_card.dart";
@@ -1963,31 +1964,36 @@ void main() {
       expect(find.textContaining("Billing · Needs a tax ID.", findRichText: true), findsOneWidget);
     });
 
-    testWidgets("in Sesori's chat, a talk with one agent opens that agent's Messages tab", (tester) async {
+    testWidgets("in Sesori's chat, a message and its reply open in one sheet, whose menu opens the agent", (
+      tester,
+    ) async {
       final opened = <(String, String)>[];
       await tester.pumpWidget(
-        SesoriAgentLinks(
-          openAgent: ({required agentId, required agentName}) => opened.add((agentId, agentName)),
-          child: _SessionDetailMessageListHarness(
-            initialMessages: [
-              sesoriRow(
-                "turn",
-                notice: null,
-                parts: [
-                  sesoriTool(
-                    "ask",
-                    name: "message_agent",
-                    detail: const SesoriToolDetail.messageAgent(
-                      agentId: "seo",
-                      agentName: "SEO",
-                      preview: "Check /pricing.",
+        _presented(
+          createPendingPageCubit: _unusedPage,
+          child: SesoriAgentLinks(
+            openAgent: ({required agentId, required agentName}) => opened.add((agentId, agentName)),
+            child: _SessionDetailMessageListHarness(
+              initialMessages: [
+                sesoriRow(
+                  "turn",
+                  notice: null,
+                  parts: [
+                    sesoriTool(
+                      "ask",
+                      name: "message_agent",
+                      detail: const SesoriToolDetail.messageAgent(
+                        agentId: "seo",
+                        agentName: "SEO",
+                        preview: "Check /pricing.",
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
-            ],
-            initialStreamingText: const {},
+                  ],
+                ),
+                sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
+              ],
+              initialStreamingText: const {},
+            ),
           ),
         ),
       );
@@ -1997,8 +2003,46 @@ void main() {
       await tester.tap(find.byKey(AgentTalkRow.openKey));
       await tester.pumpAndSettle();
 
+      expect(find.text("Sesori → SEO"), findsOneWidget);
+      expect(find.text("Check /pricing."), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.replyKey), findsOneWidget);
+      expect(find.textContaining("Reply from SEO", findRichText: true), findsOneWidget);
+      expect(find.text("Dropped 4."), findsOneWidget);
+      expect(opened, isEmpty);
+
+      await tester.tap(find.bySemanticsLabel("Message actions"));
+      await tester.pumpAndSettle();
+      expect(find.text("Open SEO"), findsOneWidget);
+      await tester.tap(find.byKey(AgentMessageSheetBody.openAgentKey));
+      await tester.pumpAndSettle();
+
       expect(opened, [("seo", "SEO")]);
-      expect(find.textContaining("SEO · Dropped 4.", findRichText: true), findsNothing);
+      expect(find.byType(AgentMessageSheetBody), findsNothing);
+    });
+
+    testWidgets("in Sesori's chat, an agent's message without a reply opens its sheet alone", (tester) async {
+      await tester.pumpWidget(
+        _presented(
+          createPendingPageCubit: _unusedPage,
+          child: SesoriAgentLinks(
+            openAgent: ({required agentId, required agentName}) {},
+            child: _SessionDetailMessageListHarness(
+              initialMessages: [
+                sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
+              ],
+              initialStreamingText: const {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text("SEO → Sesori"), findsOneWidget);
+      expect(find.text("Dropped 4."), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.replyKey), findsNothing);
     });
 
     testWidgets("in Sesori's chat, a talk with a recipient not yet known opens in place", (tester) async {
@@ -2115,17 +2159,26 @@ void main() {
       expect(find.textContaining("SEO · Dropped 4.", findRichText: true), findsNothing);
     });
 
-    testWidgets("in Sesori's chat, a talk with several agents opens in place with a link to each", (tester) async {
+    testWidgets("in Sesori's chat, a longer talk opens in place and each line opens its message's sheet", (
+      tester,
+    ) async {
       final opened = <String>[];
       await tester.pumpWidget(
-        SesoriAgentLinks(
-          openAgent: ({required agentId, required agentName}) => opened.add(agentId),
-          child: _SessionDetailMessageListHarness(
-            initialMessages: [
-              sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
-              sesoriRow("billing", notice: fromAgent("Billing", count: 1), parts: [text("billing", "Needs a tax ID.")]),
-            ],
-            initialStreamingText: const {},
+        _presented(
+          createPendingPageCubit: _unusedPage,
+          child: SesoriAgentLinks(
+            openAgent: ({required agentId, required agentName}) => opened.add(agentId),
+            child: _SessionDetailMessageListHarness(
+              initialMessages: [
+                sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
+                sesoriRow(
+                  "billing",
+                  notice: fromAgent("Billing", count: 1),
+                  parts: [text("billing", "Needs a tax ID.")],
+                ),
+              ],
+              initialStreamingText: const {},
+            ),
           ),
         ),
       );
@@ -2134,8 +2187,15 @@ void main() {
       expect(find.byKey(AgentTalkRow.openKey), findsNothing);
       await tester.tap(find.byKey(AgentTalkRow.toggleKey));
       await tester.pumpAndSettle();
-      expect(find.text("SEO's messages"), findsOneWidget);
-      await tester.tap(find.text("Billing's messages"));
+      await tester.tap(find.byKey(const ValueKey("agentTalk.line.Billing-0")));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Billing → Sesori"), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.replyKey), findsNothing);
+      await tester.tap(find.bySemanticsLabel("Message actions"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentMessageSheetBody.openAgentKey));
+      await tester.pumpAndSettle();
 
       expect(opened, ["billing"]);
     });

@@ -113,8 +113,9 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 ### Where the agent page opens
 
 - On desktop the agent page opens inside the side panel's Agents tab through a nested navigator, so the chat stays in
-  view. A talk fold in Sesori's chat opens that agent's page in the panel, revealing a hidden panel; a window too
-  narrow for the panel opens it over the chat. On the phone the same talk link pushes the agent page above the chat.
+  view. "Open <agent>" in the ⋯ menu of a message's sheet in Sesori's chat opens that agent's page in the panel,
+  revealing a hidden panel; a window too narrow for the panel opens it over the chat. On the phone the same menu
+  item pushes the agent page above the chat.
 
 ### Calendar
 
@@ -145,14 +146,14 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 |---|---|---|---|---|
 | L1 Smoke | Not included | Not included | Not included | Not included |
 | L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `sesori_work_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test` (blocked section, each wait label, ended and refused waits; Worktrees hidden when none, verdicts, a refused and a successful Remove), `sesori_work_view_test`, `sesori_collapsible_markdown_test` (instructions collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`, `sesori_work_list_test` (item states, unknown link kinds and outcomes). Bridge routes and counts: `agent_worktree_service_test` (the app's worktree list and remove routes), `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
-| L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item blocked on a To-do the user can't do, a watched PR and skills, an agent with a merged clean worktree and a dirty one, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; open a PR row's card and Open on GitHub; Remove the dirty worktree (its reason shows) and the merged one (its row closes). On macOS: the agent page in the panel's Agents tab and a chat talk fold opening the page. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a blocked item waiting on a PR, an item, a page and a time (one wait ended), an item blocked on a To-do the user can't do, a watched PR and skills, an agent with a merged clean worktree and a dirty one, plus a retired agent: open Agents (the retired one under Retired, its page still opening), an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; open a PR row's card and Open on GitHub; Remove the dirty worktree (its reason shows) and the merged one (its row closes). On macOS: the agent page in the panel's Agents tab and a chat message sheet's ⋯ Open opening the page. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; a duty in a far time zone and across a daylight saving change; a chosen category or project that disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
 
 ## Exploration Guidance
 
-- Vary which entry opens the agent page: the Agents list, a talk fold in the chat, Settings' Check-ins or Skills, and
-  on desktop the panel.
+- Vary which entry opens the agent page: the Agents list, a chat message sheet's ⋯ menu, Settings' Check-ins or
+  Skills, and on desktop the panel.
 - Change state from Sesori's chat (create, pause or resume an agent, add a duty or a skill) and watch which screens
   follow without a refresh.
 - Try zones whose offset puts the next fire on another day or hour of the phone's clock.

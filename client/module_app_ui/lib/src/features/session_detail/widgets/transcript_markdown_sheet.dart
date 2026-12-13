@@ -19,29 +19,43 @@ Future<void> showTranscriptMarkdownSheet({
     context: context,
     title: title,
     width: PregoModalWidth.reading,
-    builder: (modalContext) {
-      final prego = modalContext.prego;
-      // The sheet's route does not inherit the page's scope, which its images
-      // and their viewer read.
-      return scope.around(
-        openSession: scope.openSession,
-        child: DeferUntilRouteOpen(
-          contentLength: markdown.length,
-          child: PregoReadableSelectionArea(
-            child: MarkdownBody(
-              data: markdown,
-              selectable: false,
-              blockSyntaxes: sessionMarkdownBlockSyntaxes,
-              imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt),
-              onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: scope.openExternalLink),
-              styleSheet: buildSessionMarkdownStyleSheet(
-                prego: prego,
-                paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-              ),
-            ),
+    // The sheet's route does not inherit the page's scope, which its images
+    // and their viewer read.
+    builder: (modalContext) => scope.around(
+      openSession: scope.openSession,
+      child: DeferUntilRouteOpen(
+        contentLength: markdown.length,
+        child: PregoReadableSelectionArea(
+          child: TranscriptSheetMarkdown(
+            markdown: markdown,
+            onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: scope.openExternalLink),
           ),
         ),
-      );
-    },
+      ),
+    ),
   );
+}
+
+/// [markdown] as a transcript sheet reads it, with the transcript's blocks
+/// and images. Its images read the [SessionDetailPresentationScope] above it.
+class const TranscriptSheetMarkdown({
+  super.key,
+  required final String markdown,
+  required final MarkdownTapLinkCallback onTapLink,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return MarkdownBody(
+      data: markdown,
+      selectable: false,
+      blockSyntaxes: sessionMarkdownBlockSyntaxes,
+      imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt),
+      onTapLink: onTapLink,
+      styleSheet: buildSessionMarkdownStyleSheet(
+        prego: prego,
+        paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+      ),
+    );
+  }
 }
