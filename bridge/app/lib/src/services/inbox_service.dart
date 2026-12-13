@@ -156,6 +156,9 @@ class InboxService({
   required final InboxRelayRepository _relays,
 }) {
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
+
+  /// The urgent push for an issue report, in place of its draft title.
+  static const String issueReportPushTitle = "An issue report is ready to review";
   static const int maxTodoDetailsLength = 16000;
   static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
   static const int maxRejectNoteLength = 4000;
@@ -497,7 +500,9 @@ class InboxService({
       kind: TodoIssueReport(report: report),
     );
     Log.i("${reporter.name} filed issue report To-do ${todo.id}");
-    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: title);
+    // The push passes the auth server before the user approved anything, so
+    // it carries no report content.
+    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: issueReportPushTitle);
     return todo;
   }
 

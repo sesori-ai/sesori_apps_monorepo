@@ -7,6 +7,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
@@ -284,6 +285,36 @@ void main() {
     expect(response.status, 409);
     expect(response.body, contains("can't be sent back to refine"));
     expect((await todos.find(id: todo.id))?.question, isNull);
+  });
+
+  test("an urgent report's push carries no report content", () async {
+    final pushes = <InboxUrgentPush>[];
+    final counts = <InboxCounts>[];
+    final subscriptions = [inbox.urgentItems.listen(pushes.add), inbox.countChanges.listen(counts.add)];
+    addTearDown(() => Future.wait([for (final subscription in subscriptions) subscription.cancel()]));
+
+    final result = await service.file(
+      caller: _agent,
+      title: "Wake-up never fires",
+      description: "Scheduled it for 9:00.",
+      excerpt: "wakeup.ts:12 timer dropped",
+      priority: SesoriInboxPriority.urgent,
+    );
+    expect(result, isA<IssueReportFiled>());
+    await pumpEventQueue();
+
+    final push = pushes.single;
+    expect(push.title, InboxService.issueReportPushTitle);
+    final payload = const PushNotificationContentBuilder().inboxUrgent(
+      profileName: push.profileName,
+      itemTitle: push.title,
+    );
+    for (final text in [payload.title, payload.body]) {
+      for (final content in ["Wake-up", "never fires", "9:00", "wakeup.ts"]) {
+        expect(text, isNot(contains(content)));
+      }
+    }
+    expect(counts.last.todos, 1);
   });
 
   test("Sesori's own report is for no agent", () async {

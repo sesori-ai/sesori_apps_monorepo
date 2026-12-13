@@ -553,7 +553,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   whitespace collapsed, case ignored) a waiting report or one discarded in the last 7 days is refused with that
   To-do's id. One profile's checks and insert run one filing at a time. `update_todo` refuses a report, so only
   the user edits it (an agent is told to ask Sesori to withdraw it); `withdraw_todo` still works. `POST /todo/ask`
-  answers 409 for a report, which an older app offers Refine on. Filing tells no
+  answers 409 for a report, which an older app offers Refine on.
+  An urgent report's push says only "An issue report is ready to review": no report content passes the auth
+  server before the user approves it. The inbox counts update as for any To-do. Filing tells no
   one; on Done the agent and Sesori hear it was sent to the Sesori team, on Reject that it was discarded and nothing
   was sent.
 - The To-do's Sign in button first starts the agent's session without running a turn (`POST /session/process/start`
