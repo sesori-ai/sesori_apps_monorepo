@@ -79,6 +79,40 @@ void main() {
 
     expect(lookup, isA<ToolOutputFound>().having((found) => found.output, "output", "Sent."));
   });
+
+  test("the prompt index lists prompts when a stored part no longer decodes", () async {
+    final history = createTestChatHistory();
+    await history.service.captureMessage(
+      sessionId: _sessionId,
+      message: const Message.user(
+        invocation: null,
+        handoff: null,
+        id: "u1",
+        sessionID: _sessionId,
+        agent: null,
+        time: MessageTime(created: 0, completed: null),
+        promptId: null,
+      ),
+    );
+    await history.service.capturePart(
+      sessionId: _sessionId,
+      part: const MessagePart.text(id: "u1-text", sessionID: _sessionId, messageID: "u1", text: "Revert it"),
+    );
+    await history.service.captureMessage(sessionId: _sessionId, message: _assistant);
+    await history.service.capturePart(
+      sessionId: _sessionId,
+      part: _messageAgentPart(id: "p1", output: null),
+    );
+    await _rewritePartJson(
+      history: history,
+      partId: "p1",
+      rewrite: (json) => json["state"] = 42,
+    );
+
+    final entries = await history.repository.getPromptIndex(sessionId: _sessionId, turnEndMessageIds: const {});
+
+    expect([for (final entry in entries) (entry.messageId, entry.preview)], [("u1", "Revert it")]);
+  });
 }
 
 const _assistant = Message.assistant(
