@@ -52,7 +52,10 @@ class const IssueReportConfirmation({
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: PregoSpacing.xs,
-        children: [Text(heading, style: headingStyle), child],
+        children: [
+          Text(heading, style: headingStyle),
+          child,
+        ],
       ),
     );
 
@@ -81,7 +84,7 @@ class const IssueReportConfirmation({
                 if (excerpt != null)
                   field(
                     heading: loc.issueReportExcerpt,
-                    child: Text(excerpt, style: prego.textTheme.textSm.regular.copyWith(fontFamily: "monospace")),
+                    child: Text(excerpt, style: prego.textTheme.textSm.regular.monospace),
                   ),
                 if (versions != null)
                   field(
