@@ -79,8 +79,7 @@ SesoriInboxTodo _todo({
   updatedAt: null,
   question: null,
   state: state,
-  mcpSignIn: null,
-  issueReport: null,
+  kind: const SesoriInboxTodoOrdinary(),
 );
 
 final _answered = _page(

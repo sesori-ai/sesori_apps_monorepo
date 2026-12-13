@@ -22,9 +22,10 @@ import "issue_report_redaction_context.dart";
 ///
 /// Placeholders never match a rule, so redacting twice changes nothing.
 ///
-/// Accepted gaps: a password or key value of fewer than 8 characters, or one
-/// made only of letters, stays in the text after `password=`; so does a
-/// credential in a format none of the patterns knows.
+/// Accepted gaps: an unquoted password or key value of fewer than 8
+/// characters, or one made only of letters, stays in the text after
+/// `password=` (a quoted one is always redacted); so does a credential in a
+/// format none of the patterns knows.
 class IssueReportRedactor({required IssueReportRedactionContext context}) {
   final List<_Rule> _knownValueRules = _knownValueRulesFor(context: context);
 
@@ -43,6 +44,22 @@ const String _secret = "<secret>";
 
 String _replaceWithSecret(Match match) => _secret;
 
+/// A key, token, secret or password name and its `:` or `=`, as group 1.
+const String _secretNameAndSeparator =
+    r"""\b([A-Za-z0-9_.-]*(?:key|token|secret|password|passwd|pwd)[A-Za-z0-9_-]*["']?[ \t]*[:=][ \t]*)""";
+
+/// A non-empty double- or single-quoted string, as group 2.
+const String _quotedValue = r"""("(?:\\.|[^"\\\r\n])+"|'(?:\\.|[^'\\\r\n])+')""";
+
+/// An unquoted run of 8+ characters with a digit or symbol in it.
+const String _unquotedSecretLikeValue = r"""(?!["'])(?=[^\s"'<>,;&}\]]*[^A-Za-z\s"'<>,;&}\]])[^\s"'<>,;&}\]]{8,}""";
+
+/// Keeps group 1 and the quotes of the quoted value in group 2.
+String _replaceQuotedValueWithSecret(Match match) {
+  final quote = match[2]?.substring(0, 1) ?? "";
+  return "${match[1] ?? ""}$quote$_secret$quote";
+}
+
 final List<_Rule> _credentialRules = [
   // PEM private-key blocks; one cut off before its END line runs to the end.
   (
@@ -54,7 +71,13 @@ final List<_Rule> _credentialRules = [
     pattern: RegExp(r"\b([A-Za-z][A-Za-z0-9+.-]*://)[^\s/:@<>]+:[^\s/@<>]+@"),
     replace: (match) => "${match[1] ?? ""}$_secret@",
   ),
-  // Authorization headers, to the end of the line, whatever the scheme.
+  // Quoted Authorization headers, as in JSON or a dict, whatever the scheme:
+  // the value up to its closing quote, so the fields beside it stay.
+  (
+    pattern: RegExp("""(["'](?:proxy-)?authorization["'][ \t]*[:=][ \t]*)$_quotedValue""", caseSensitive: false),
+    replace: _replaceQuotedValueWithSecret,
+  ),
+  // Other Authorization headers, to the end of the line, whatever the scheme.
   (
     pattern: RegExp(r"\b((?:proxy-)?authorization)[ \t]*[:=][ \t]*[^\r\n]+", caseSensitive: false),
     replace: (match) => "${match[1] ?? ""}: $_secret",
@@ -74,12 +97,20 @@ final List<_Rule> _credentialRules = [
   (pattern: RegExp(r"\bxox[abposr]-[A-Za-z0-9-]{10,}"), replace: _replaceWithSecret),
   // AWS access key ids.
   (pattern: RegExp(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"), replace: _replaceWithSecret),
-  // A value of 8+ characters with a digit or symbol after a key, token, secret
-  // or password name: `API_KEY=...`, `"token": "..."`, `password: ...`.
+  // Any quoted value after a key, token, secret or password name, through its
+  // closing quote: `"password": "..."`, `token = '...'`.
   (
     pattern: RegExp(
-      r"""\b([A-Za-z0-9_.-]*(?:key|token|secret|password|passwd|pwd)[A-Za-z0-9_-]*["']?[ \t]*[:=][ \t]*["']?)"""
-      r"""(?=[^\s"'<>,;&}\]]*[^A-Za-z\s"'<>,;&}\]])[^\s"'<>,;&}\]]{8,}""",
+      "$_secretNameAndSeparator$_quotedValue",
+      caseSensitive: false,
+    ),
+    replace: _replaceQuotedValueWithSecret,
+  ),
+  // An unquoted value of 8+ characters with a digit or symbol after such a
+  // name: `API_KEY=...`, `password: ...`.
+  (
+    pattern: RegExp(
+      "$_secretNameAndSeparator$_unquotedSecretLikeValue",
       caseSensitive: false,
     ),
     replace: (match) => "${match[1] ?? ""}$_secret",

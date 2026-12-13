@@ -101,8 +101,7 @@ const _dns = SesoriInboxTodo(
   updatedAt: null,
   question: null,
   state: SesoriInboxTodoState.open(),
-  mcpSignIn: null,
-  issueReport: null,
+  kind: SesoriInboxTodoOrdinary(),
 );
 
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
@@ -863,7 +862,7 @@ void main() {
       ),
       serverKey: "linear",
     );
-    final mcp = _dns.copyWith(mcpSignIn: signIn);
+    final mcp = _dns.copyWith(kind: signIn);
     when(() => cubit.state).thenReturn(loaded(open: [mcp], settled: const []));
     final started = Completer<SessionProcessStartResult>();
     when(() => cubit.prepareMcpSignIn(inventory: signIn.inventory)).thenAnswer((_) => started.future);
@@ -898,7 +897,7 @@ void main() {
       ),
       serverKey: "linear",
     );
-    final mcp = _dns.copyWith(mcpSignIn: signIn);
+    final mcp = _dns.copyWith(kind: signIn);
     when(() => cubit.state).thenReturn(loaded(open: [mcp], settled: const []));
     when(
       () => cubit.prepareMcpSignIn(inventory: signIn.inventory),

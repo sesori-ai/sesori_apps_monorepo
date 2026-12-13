@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart"
         SesoriInboxPageState,
         SesoriInboxTodo,
         SesoriInboxTodoMcpSignIn,
+        SesoriInboxTodoOrdinary,
         SesoriInboxTodoQuestion,
         SesoriInboxTodoState,
         SesoriTodoCantDo,
@@ -92,7 +93,8 @@ extension TodoMapper on Todo {
         settledAt: settledAt.millisecondsSinceEpoch,
       ),
     },
-    mcpSignIn: switch ((mcpServerKey, mcpSession)) {
+    // Issue-report To-dos come with the report_issue tool.
+    kind: switch ((mcpServerKey, mcpSession)) {
       (final serverKey?, final session?) => SesoriInboxTodoMcpSignIn(
         inventory: McpInventoryRequest(
           pluginId: session.pluginId,
@@ -100,10 +102,8 @@ extension TodoMapper on Todo {
         ),
         serverKey: serverKey,
       ),
-      _ => null,
+      _ => const SesoriInboxTodoOrdinary(),
     },
-    // Bridge-side issue-report To-dos come with the report_issue tool.
-    issueReport: null,
   );
 }
 

@@ -966,7 +966,8 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
               ),
             ),
             // The To-do settles by itself once the sign-in succeeds.
-            if (todo.mcpSignIn case final signIn? when todo.state is SesoriInboxTodoOpen && !widget.knownClosed) ...[
+            if (todo.kind case final SesoriInboxTodoMcpSignIn signIn
+                when todo.state is SesoriInboxTodoOpen && !widget.knownClosed) ...[
               const SizedBox(height: PregoSpacing.lg),
               PregoButtonsSolid(
                 key: const Key("sesori-todo-mcp-sign-in"),

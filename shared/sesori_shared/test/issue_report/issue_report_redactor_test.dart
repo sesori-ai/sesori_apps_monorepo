@@ -73,6 +73,16 @@ void main() {
         "Authorization: <secret>\nnext line",
       ),
       (
+        "quoted Authorization header in JSON",
+        '{"Authorization": "Basic EXAMPLEvalue0123456789==", "Accept": "application/json"}',
+        '{"Authorization": "<secret>", "Accept": "application/json"}',
+      ),
+      (
+        "quoted Proxy-Authorization header in a dict",
+        "{'proxy-authorization': 'Digest user=x', 'host': 'example.com'}",
+        "{'proxy-authorization': '<secret>', 'host': 'example.com'}",
+      ),
+      (
         "PEM private key",
         "before\n-----BEGIN RSA PRIVATE KEY-----\nMIIEow\nIBAAK\n-----END RSA PRIVATE KEY-----\nafter",
         "before\n<secret>\nafter",
@@ -82,6 +92,14 @@ void main() {
       ("env assignment", "OPENAI_API_KEY=abc123def456 next", "OPENAI_API_KEY=<secret> next"),
       ("JSON assignment", '{"access_token": "Zq81.mm-Q2x"}', '{"access_token": "<secret>"}'),
       ("password assignment", "password: hunter22!", "password: <secret>"),
+      (
+        "quoted value through its closing quote",
+        '{"password":"hunter22!;private-suffix"}',
+        '{"password":"<secret>"}',
+      ),
+      ("quoted value with spaces", 'secret = "alpha beta123456"', 'secret = "<secret>"'),
+      ("short single-quoted value", "api_key='abc'", "api_key='<secret>'"),
+      ("quoted value with an escaped quote", r'"token": "ab\"cd;ef" next', '"token": "<secret>" next'),
       ("macOS home", "at /Users/someone/x.dart", "at ~/x.dart"),
       ("Linux home", "at /home/someone/x.dart", "at ~/x.dart"),
       ("Windows home", r"at C:\Users\Someone\x.dart", r"at ~\x.dart"),

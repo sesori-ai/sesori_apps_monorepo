@@ -204,16 +204,7 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
   state: SesoriInboxTodoState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
-  mcpSignIn: json['mcpSignIn'] == null
-      ? null
-      : SesoriInboxTodoMcpSignIn.fromJson(
-          Map<String, dynamic>.from(json['mcpSignIn'] as Map),
-        ),
-  issueReport: json['issueReport'] == null
-      ? null
-      : SesoriInboxIssueReport.fromJson(
-          Map<String, dynamic>.from(json['issueReport'] as Map),
-        ),
+  kind: _todoKindFromJson(_readTodoKindKeys(json, 'kind') as Map),
 );
 
 Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
@@ -228,8 +219,6 @@ Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
       'updatedAt': ?instance.updatedAt,
       'question': ?instance.question?.toJson(),
       'state': instance.state.toJson(),
-      'mcpSignIn': ?instance.mcpSignIn?.toJson(),
-      'issueReport': ?instance.issueReport?.toJson(),
     };
 
 _SesoriInboxIssueReport _$SesoriInboxIssueReportFromJson(Map json) =>

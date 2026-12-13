@@ -1256,39 +1256,36 @@ mixin _$SesoriInboxTodo {
  int get createdAt;/// When Sesori last changed the To-do in place, in UTC milliseconds. Null
 /// for a To-do Sesori never updated.
  int? get updatedAt;/// The user's latest question about the To-do; null if they never asked.
- SesoriInboxTodoQuestion? get question; SesoriInboxTodoState get state;/// What to sign in to when the To-do asks the user to sign in to an MCP
-/// server; null for any other To-do, and once its agent is gone.
- SesoriInboxTodoMcpSignIn? get mcpSignIn;/// The draft's attachments when the To-do is an issue report an agent drafted
-/// for the user to review and send; null for any other To-do. The draft's
-/// title and description are [title] and [details].
- SesoriInboxIssueReport? get issueReport;
+ SesoriInboxTodoQuestion? get question; SesoriInboxTodoState get state;/// What the To-do asks of the user besides Done or Can't do. On the wire an
+/// ordinary To-do has neither key, an MCP sign-in has `mcpSignIn` and an
+/// issue report has `issueReport`, so apps that only know `mcpSignIn` keep
+/// reading it.
+@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind get kind;
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $SesoriInboxTodoCopyWith<SesoriInboxTodo> get copyWith => _$SesoriInboxTodoCopyWithImpl<SesoriInboxTodo>(this as SesoriInboxTodo, _$identity);
 
-  /// Serializes this SesoriInboxTodo to a JSON map.
-  Map<String, dynamic> toJson();
 
 
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInboxTodo;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodo&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.details, _this.details) || other.details == _this.details)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.question, _this.question) || other.question == _this.question)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mcpSignIn, _this.mcpSignIn) || other.mcpSignIn == _this.mcpSignIn)&&(identical(other.issueReport, _this.issueReport) || other.issueReport == _this.issueReport));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodo&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.details, _this.details) || other.details == _this.details)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.question, _this.question) || other.question == _this.question)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.kind, _this.kind) || other.kind == _this.kind));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInboxTodo;
-  return Object.hash(runtimeType,_this.id,_this.title,_this.details,_this.summary,_this.priority,_this.forAgent,_this.createdAt,_this.updatedAt,_this.question,_this.state,_this.mcpSignIn,_this.issueReport);
+  return Object.hash(runtimeType,_this.id,_this.title,_this.details,_this.summary,_this.priority,_this.forAgent,_this.createdAt,_this.updatedAt,_this.question,_this.state,_this.kind);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInboxTodo;
-  return 'SesoriInboxTodo(id: ${_this.id}, title: ${_this.title}, details: ${_this.details}, summary: ${_this.summary}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, question: ${_this.question}, state: ${_this.state}, mcpSignIn: ${_this.mcpSignIn}, issueReport: ${_this.issueReport})';
+  return 'SesoriInboxTodo(id: ${_this.id}, title: ${_this.title}, details: ${_this.details}, summary: ${_this.summary}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, question: ${_this.question}, state: ${_this.state}, kind: ${_this.kind})';
 }
 
 
@@ -1299,11 +1296,11 @@ abstract mixin class $SesoriInboxTodoCopyWith<$Res>  {
   factory $SesoriInboxTodoCopyWith(SesoriInboxTodo value, $Res Function(SesoriInboxTodo) _then) = _$SesoriInboxTodoCopyWithImpl;
 @useResult
 $Res call({
- String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state, SesoriInboxTodoMcpSignIn? mcpSignIn, SesoriInboxIssueReport? issueReport
+ String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state,@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind kind
 });
 
 
-$SesoriInboxAgentTagCopyWith<$Res>? get forAgent;$SesoriInboxTodoQuestionCopyWith<$Res>? get question;$SesoriInboxTodoStateCopyWith<$Res> get state;$SesoriInboxTodoMcpSignInCopyWith<$Res>? get mcpSignIn;$SesoriInboxIssueReportCopyWith<$Res>? get issueReport;
+$SesoriInboxAgentTagCopyWith<$Res>? get forAgent;$SesoriInboxTodoQuestionCopyWith<$Res>? get question;$SesoriInboxTodoStateCopyWith<$Res> get state;
 
 }
 /// @nodoc
@@ -1316,7 +1313,7 @@ class _$SesoriInboxTodoCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,Object? mcpSignIn = freezed,Object? issueReport = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,Object? kind = null,}) {
   return _then(SesoriInboxTodo(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -1328,9 +1325,8 @@ as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : created
 as int,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int?,question: freezed == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
 as SesoriInboxTodoQuestion?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
-as SesoriInboxTodoState,mcpSignIn: freezed == mcpSignIn ? _self.mcpSignIn : mcpSignIn // ignore: cast_nullable_to_non_nullable
-as SesoriInboxTodoMcpSignIn?,issueReport: freezed == issueReport ? _self.issueReport : issueReport // ignore: cast_nullable_to_non_nullable
-as SesoriInboxIssueReport?,
+as SesoriInboxTodoState,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxTodoKind,
   ));
 }
 /// Create a copy of SesoriInboxTodo
@@ -1366,40 +1362,16 @@ $SesoriInboxTodoStateCopyWith<$Res> get state {
   return $SesoriInboxTodoStateCopyWith<$Res>(_self.state, (value) {
     return _then(_self.copyWith(state: value));
   });
-}/// Create a copy of SesoriInboxTodo
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$SesoriInboxTodoMcpSignInCopyWith<$Res>? get mcpSignIn {
-    if (_self.mcpSignIn == null) {
-    return null;
-  }
-
-  return $SesoriInboxTodoMcpSignInCopyWith<$Res>(_self.mcpSignIn!, (value) {
-    return _then(_self.copyWith(mcpSignIn: value));
-  });
-}/// Create a copy of SesoriInboxTodo
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$SesoriInboxIssueReportCopyWith<$Res>? get issueReport {
-    if (_self.issueReport == null) {
-    return null;
-  }
-
-  return $SesoriInboxIssueReportCopyWith<$Res>(_self.issueReport!, (value) {
-    return _then(_self.copyWith(issueReport: value));
-  });
 }
 }
 
 
 
 /// @nodoc
-@JsonSerializable()
 
-class _SesoriInboxTodo implements SesoriInboxTodo {
-  const _SesoriInboxTodo({required this.id, required this.title, required this.details, required this.summary, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.updatedAt, required this.question, required this.state, required this.mcpSignIn, required this.issueReport});
+@JsonSerializable(createToJson: true)
+class _SesoriInboxTodo extends SesoriInboxTodo {
+  const _SesoriInboxTodo({required this.id, required this.title, required this.details, required this.summary, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.updatedAt, required this.question, required this.state, @JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) required this.kind}): super._();
   factory _SesoriInboxTodo.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoFromJson(json);
 
 @override final  String id;
@@ -1420,13 +1392,11 @@ class _SesoriInboxTodo implements SesoriInboxTodo {
 /// The user's latest question about the To-do; null if they never asked.
 @override final  SesoriInboxTodoQuestion? question;
 @override final  SesoriInboxTodoState state;
-/// What to sign in to when the To-do asks the user to sign in to an MCP
-/// server; null for any other To-do, and once its agent is gone.
-@override final  SesoriInboxTodoMcpSignIn? mcpSignIn;
-/// The draft's attachments when the To-do is an issue report an agent drafted
-/// for the user to review and send; null for any other To-do. The draft's
-/// title and description are [title] and [details].
-@override final  SesoriInboxIssueReport? issueReport;
+/// What the To-do asks of the user besides Done or Can't do. On the wire an
+/// ordinary To-do has neither key, an MCP sign-in has `mcpSignIn` and an
+/// issue report has `issueReport`, so apps that only know `mcpSignIn` keep
+/// reading it.
+@override@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) final  SesoriInboxTodoKind kind;
 
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
@@ -1434,25 +1404,22 @@ class _SesoriInboxTodo implements SesoriInboxTodo {
 @pragma('vm:prefer-inline')
 _$SesoriInboxTodoCopyWith<_SesoriInboxTodo> get copyWith => __$SesoriInboxTodoCopyWithImpl<_SesoriInboxTodo>(this, _$identity);
 
-@override
-Map<String, dynamic> toJson() {
-  return _$SesoriInboxTodoToJson(this, );
-}
+
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodo&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.details, details) || other.details == details)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.question, question) || other.question == question)&&(identical(other.state, state) || other.state == state)&&(identical(other.mcpSignIn, mcpSignIn) || other.mcpSignIn == mcpSignIn)&&(identical(other.issueReport, issueReport) || other.issueReport == issueReport));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodo&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.details, details) || other.details == details)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.question, question) || other.question == question)&&(identical(other.state, state) || other.state == state)&&(identical(other.kind, kind) || other.kind == kind));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,title,details,summary,priority,forAgent,createdAt,updatedAt,question,state,mcpSignIn,issueReport);
+    return Object.hash(runtimeType,id,title,details,summary,priority,forAgent,createdAt,updatedAt,question,state,kind);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxTodo(id: $id, title: $title, details: $details, summary: $summary, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, updatedAt: $updatedAt, question: $question, state: $state, mcpSignIn: $mcpSignIn, issueReport: $issueReport)';
+    return 'SesoriInboxTodo(id: $id, title: $title, details: $details, summary: $summary, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, updatedAt: $updatedAt, question: $question, state: $state, kind: $kind)';
 }
 
 
@@ -1463,11 +1430,11 @@ abstract mixin class _$SesoriInboxTodoCopyWith<$Res> implements $SesoriInboxTodo
   factory _$SesoriInboxTodoCopyWith(_SesoriInboxTodo value, $Res Function(_SesoriInboxTodo) _then) = __$SesoriInboxTodoCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state, SesoriInboxTodoMcpSignIn? mcpSignIn, SesoriInboxIssueReport? issueReport
+ String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state,@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind kind
 });
 
 
-@override $SesoriInboxAgentTagCopyWith<$Res>? get forAgent;@override $SesoriInboxTodoQuestionCopyWith<$Res>? get question;@override $SesoriInboxTodoStateCopyWith<$Res> get state;@override $SesoriInboxTodoMcpSignInCopyWith<$Res>? get mcpSignIn;@override $SesoriInboxIssueReportCopyWith<$Res>? get issueReport;
+@override $SesoriInboxAgentTagCopyWith<$Res>? get forAgent;@override $SesoriInboxTodoQuestionCopyWith<$Res>? get question;@override $SesoriInboxTodoStateCopyWith<$Res> get state;
 
 }
 /// @nodoc
@@ -1480,7 +1447,7 @@ class __$SesoriInboxTodoCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,Object? mcpSignIn = freezed,Object? issueReport = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,Object? kind = null,}) {
   return _then(_SesoriInboxTodo(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -1492,9 +1459,8 @@ as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : created
 as int,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int?,question: freezed == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
 as SesoriInboxTodoQuestion?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
-as SesoriInboxTodoState,mcpSignIn: freezed == mcpSignIn ? _self.mcpSignIn : mcpSignIn // ignore: cast_nullable_to_non_nullable
-as SesoriInboxTodoMcpSignIn?,issueReport: freezed == issueReport ? _self.issueReport : issueReport // ignore: cast_nullable_to_non_nullable
-as SesoriInboxIssueReport?,
+as SesoriInboxTodoState,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxTodoKind,
   ));
 }
 
@@ -1530,30 +1496,6 @@ $SesoriInboxTodoStateCopyWith<$Res> get state {
   
   return $SesoriInboxTodoStateCopyWith<$Res>(_self.state, (value) {
     return _then(_self.copyWith(state: value));
-  });
-}/// Create a copy of SesoriInboxTodo
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$SesoriInboxTodoMcpSignInCopyWith<$Res>? get mcpSignIn {
-    if (_self.mcpSignIn == null) {
-    return null;
-  }
-
-  return $SesoriInboxTodoMcpSignInCopyWith<$Res>(_self.mcpSignIn!, (value) {
-    return _then(_self.copyWith(mcpSignIn: value));
-  });
-}/// Create a copy of SesoriInboxTodo
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$SesoriInboxIssueReportCopyWith<$Res>? get issueReport {
-    if (_self.issueReport == null) {
-    return null;
-  }
-
-  return $SesoriInboxIssueReportCopyWith<$Res>(_self.issueReport!, (value) {
-    return _then(_self.copyWith(issueReport: value));
   });
 }
 }
