@@ -676,9 +676,12 @@ defaults and queued client sends coherent.
     anywhere later in the chat, when there is one. A fold holding only one message, or one and its reply, opens
     the sheet straight away; a longer fold opens in place and each known line opens its sheet. The sheet's ⋯ menu
     has "Open SEO", which closes it and opens the agent's page. A Sending, unknown-recipient or failed line opens
-    no sheet and is never a reply. Sesori's own message reads the `message_agent` detail's preview, the first 200
-    characters, shorter when escaping would push its detail line past the 500 characters plugins keep. When the
-    detail's `truncated` says the preview was cut, the message, as the sheet's message or as a reply, carries a "Preview" tag. When that message handed the agent a work item, the detail names it (its name cut to 60
+    no sheet and is never a reply. Sesori's own message reads its whole text: the tool's output names the stored
+    message by `messageId`, and the bridge fills the detail's `text` from its store when it serves the part, live
+    and on reload, past the 500 characters plugins keep of the output. For a message the store no longer keeps (it
+    keeps an agent's newest 200) the sheet reads the preview, the first 200 characters, shorter when escaping
+    would push its detail line past those 500. When the detail's `truncated` says the preview was cut, the
+    message, as the sheet's message or as a reply, carries a "Preview" tag. When that message handed the agent a work item, the detail names it (its name cut to 60
     characters) and the sheet shows it as a chip under the text, which also closes the sheet and opens the agent's
     page on its Work tab. A bridge that predates the field sends no item and the sheet shows no chip.
   - Sesori's lines and the share card read `sesoriDetail`, which a `message_agent` or `share_skill` part carries

@@ -2142,6 +2142,42 @@ void main() {
         findsOneWidget,
       );
 
+      // The whole text, when the bridge sent it, shows untagged in place of
+      // the preview.
+      final whole = "${"a" * 200} and the rest of it.";
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        chat(
+          messages: [
+            sesoriRow(
+              "turn",
+              notice: null,
+              parts: [
+                sesoriTool(
+                  "ask",
+                  name: "message_agent",
+                  detail: SesoriToolDetail.messageAgent(
+                    agentId: "seo",
+                    agentName: "SEO",
+                    preview: long,
+                    workItem: null,
+                    messageId: "msg-1",
+                    truncated: true,
+                    text: whole,
+                  ),
+                ),
+              ],
+            ),
+            reply,
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.text(whole), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsNothing);
+
       // A message shorter than the preview's limit is whole.
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(chat(messages: [ask("Check /pricing."), reply]));
