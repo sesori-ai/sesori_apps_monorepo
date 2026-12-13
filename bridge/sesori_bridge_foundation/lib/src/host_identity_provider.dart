@@ -17,34 +17,29 @@ final class const HostIdentity({
 });
 
 /// Reads [HostIdentity] from the running process.
-class const HostIdentityProvider() {
+class const HostIdentityProvider({
+  /// The stable machine name the bridge registers with (macOS `LocalHostName`,
+  /// else the host name); null when only the generic fallback name is known.
+  required final String? _machineName,
+}) {
   HostIdentity read() {
     final environment = Platform.environment;
     return HostIdentity(
       homeDirectory: resolveUserHomeDirectory(environment: environment),
       userName: _nonBlank(environment["USER"]) ?? _nonBlank(environment["USERNAME"]),
-      hostName: _hostName(),
-      os:
-          const OsVersionFormatter().format(
-            operatingSystem: Platform.operatingSystem,
-            operatingSystemVersion: Platform.operatingSystemVersion,
-            osReleaseContents: _linuxOsRelease(),
-          ) ??
-          Platform.operatingSystem,
+      hostName: _nonBlank(_machineName),
+      os: osVersion() ?? Platform.operatingSystem,
     );
   }
 
-  /// `Platform.localHostname` throws where the host name cannot resolve, such
-  /// as in some containers.
-  static String? _hostName() {
-    try {
-      return _nonBlank(Platform.localHostname);
-    } on SocketException catch (error) {
-      Log.w("Could not read the host name", error);
-      return null;
-    }
-  }
+  /// Such as `macOS 15.2`; null when no version reads.
+  String? osVersion() => const OsVersionFormatter().format(
+    operatingSystem: Platform.operatingSystem,
+    operatingSystemVersion: Platform.operatingSystemVersion,
+    osReleaseContents: _linuxOsRelease(),
+  );
 
+  /// `/etc/os-release` holds the Linux distro name and version.
   static String? _linuxOsRelease() {
     if (!Platform.isLinux) return null;
     try {

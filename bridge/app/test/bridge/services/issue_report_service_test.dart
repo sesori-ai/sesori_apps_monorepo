@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io";
 
 import "package:clock/clock.dart";
@@ -61,6 +62,9 @@ class _FakeHost() implements HostIdentityProvider {
     hostName: "alexd-mbp.local",
     os: "macOS 15.2",
   );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakePlugins() implements PluginLifecycleService {
@@ -363,6 +367,30 @@ void main() {
         "it again.\nTheir note: “Expected”",
       );
       expect(notices.sent.single.notice.summary, "You discarded “Wake-up never fires”.");
+    });
+
+    test("a report settled with an ordinary To-do is told apart from it", () async {
+      final report = await filed();
+      final todo = await inbox.fileTodo(
+        caller: _orchestrator,
+        title: "Renew the domain",
+        details: "Pay the invoice.",
+        summary: null,
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+        mcpServerKey: null,
+      );
+      final turnEnds = Completer<void>();
+      notices.turnEnds = turnEnds.future;
+      await inbox.settleTodo(todoId: report.id, outcome: const TodoOutcomeDone(note: null));
+      await inbox.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
+      turnEnds.complete();
+      await pumpEventQueue();
+
+      expect(
+        notices.sent.single.notice.summary,
+        "You did “Renew the domain”. You sent “Wake-up never fires” to the Sesori team.",
+      );
     });
   });
 

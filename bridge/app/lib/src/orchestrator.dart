@@ -1255,7 +1255,7 @@ class Orchestrator({
       agents: _sesoriAgents,
       todos: todoRepository,
       projects: projectRepository,
-      host: const HostIdentityProvider(),
+      host: HostIdentityProvider(machineName: _bridgeRegistrationService.machineName),
       plugins: _pluginLifecycleService,
       inbox: inboxService,
     );

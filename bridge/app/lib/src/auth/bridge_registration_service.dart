@@ -49,6 +49,10 @@ class BridgeRegistrationService({
     return trimmed.length <= 120 ? trimmed : trimmed.substring(0, 120);
   }
 
+  /// The machine name the bridge registers with; null when it is only the
+  /// generic [fallbackName].
+  String? get machineName => _hostName == fallbackName ? null : _hostName;
+
   @override
   String? get bridgeId => _bridgeId;
 

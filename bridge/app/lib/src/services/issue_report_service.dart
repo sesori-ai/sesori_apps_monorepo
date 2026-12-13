@@ -82,7 +82,17 @@ class IssueReportService({
   }) async {
     final reporter = await _agents.agentForSession(sessionId: caller.sessionId);
     if (reporter == null) return const IssueReportRefused(reason: IssueReportNotSesori());
-    final tooLong = switch ((title.length, description.length, excerpt?.length ?? 0)) {
+    // Limits apply to the redacted text, which is what gets stored; a
+    // placeholder can be longer than what it replaced.
+    final host = _host.read();
+    final redactor = IssueReportRedactor(context: await _redactionContext(host: host));
+    final redactedTitle = redactor.redact(text: title);
+    final redactedDescription = redactor.redact(text: description);
+    final redactedExcerpt = switch (excerpt) {
+      final excerpt? => redactor.redact(text: excerpt),
+      null => null,
+    };
+    final tooLong = switch ((redactedTitle.length, redactedDescription.length, redactedExcerpt?.length ?? 0)) {
       (> maxTitleLength, _, _) => const IssueReportTooLong(field: IssueReportField.title, maxLength: maxTitleLength),
       (_, > maxDescriptionLength, _) => const IssueReportTooLong(
         field: IssueReportField.description,
@@ -97,6 +107,8 @@ class IssueReportService({
     if (tooLong != null) return IssueReportRefused(reason: tooLong);
 
     final profileId = reporter.profileId;
+    final duplicate = await _duplicateOf(profileId: profileId, title: redactedTitle);
+    if (duplicate != null) return IssueReportRefused(reason: duplicate);
     if (await _todos.countOpenIssueReports(profileId: profileId) >= maxWaiting) {
       return const IssueReportRefused(reason: IssueReportTooManyWaiting());
     }
@@ -104,22 +116,13 @@ class IssueReportService({
       return const IssueReportRefused(reason: IssueReportTooManyToday());
     }
 
-    final host = _host.read();
-    final redactor = IssueReportRedactor(context: await _redactionContext(host: host));
-    final redactedTitle = redactor.redact(text: title);
-    final duplicate = await _duplicateOf(profileId: profileId, title: redactedTitle);
-    if (duplicate != null) return IssueReportRefused(reason: duplicate);
-
     final todo = await _inbox.fileIssueReport(
       reporter: reporter,
       title: redactedTitle,
-      description: redactor.redact(text: description),
+      description: redactedDescription,
       priority: priority,
       report: SesoriInboxIssueReport(
-        excerpt: switch (excerpt) {
-          final excerpt? => redactor.redact(text: excerpt),
-          null => null,
-        },
+        excerpt: redactedExcerpt,
         versions: IssueReportVersions(
           bridgeVersion: bridgeVersion,
           harness: reporter.pluginId,
