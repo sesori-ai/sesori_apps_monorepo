@@ -1706,6 +1706,18 @@ void main() {
     );
   });
 
+  test("the playbook schedules a team split review that slows from a week to a month to a quarter", () {
+    expect(
+      sesoriPlaybook,
+      allOf([
+        contains("change how work is split across agents, schedule a once duty you own"),
+        contains("“Team split review (1 week)” a week out (create_duty)"),
+        contains("“Team split review (1 month)” a month after the 1-week one"),
+        contains("“Team split review (quarterly)” three months after any later one"),
+      ]),
+    );
+  });
+
   test("get_brief lists the caller's own open work, and leaves the section out when there is none", () async {
     const sesori = SesoriToolCaller(sessionId: "orchestrator-a");
     final seo = await createAgent(name: "SEO");
