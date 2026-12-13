@@ -82,21 +82,28 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
     }
   }
 
-  /// The detail [detailOf] makes from the longest start of [preview] whose
-  /// encoded line, escaping included, fits the runes plugins keep.
+  /// The detail for the longest start of [text], up to [_previewLength]
+  /// runes, whose encoded line fits the kept tool output.
   static SesoriToolDetail _fitted({
-    required List<int> preview,
-    required SesoriToolDetail Function({required String preview}) detailOf,
+    required List<int> text,
+    required SesoriToolDetail Function({required String preview, required bool truncated}) detailOf,
   }) {
-    var kept = preview;
-    while (true) {
-      final detail = detailOf(preview: String.fromCharCodes(kept));
-      // The line ends where the result text, here none, would start.
-      final over = detail.leading(text: "").runes.length - 1 - maxToolOutputLength;
-      if (over <= 0 || kept.isEmpty) return detail;
-      // Each dropped rune shortens the line by at least one.
-      kept = kept.sublist(0, math.max(0, kept.length - over));
+    SesoriToolDetail kept({required int length}) =>
+        detailOf(preview: String.fromCharCodes(text.take(length)), truncated: length < text.length);
+    // The line ends where the result text, here none, would start.
+    bool fits({required int length}) => kept(length: length).leading(text: "").runes.length - 1 <= maxToolOutputLength;
+    // The line only grows with the preview, so the longest fit is searched.
+    var low = 0;
+    var high = math.min(text.length, _previewLength);
+    while (low < high) {
+      final mid = (low + high + 1) ~/ 2;
+      if (fits(length: mid)) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
     }
+    return kept(length: low);
   }
 
   /// Why a paused agent takes no message, naming who paused it and how it
@@ -148,12 +155,13 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
           null => null,
         };
         final detail = _fitted(
-          preview: text.trim().runes.take(_previewLength).toList(),
-          detailOf: ({required preview}) => SesoriToolDetail.messageAgent(
+          text: text.trim().runes.toList(),
+          detailOf: ({required preview, required truncated}) => SesoriToolDetail.messageAgent(
             agentId: agent.id,
             agentName: agent.name,
             preview: preview,
             workItem: workItem,
+            truncated: truncated,
           ),
         );
         final sending = "Your message to ${agent.name} is on its way.";

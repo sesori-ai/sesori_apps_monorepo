@@ -11,6 +11,7 @@ void main() {
       state: ToolState(status: ToolStatus.completed, title: null, shellCommand: null, output: null, error: null),
       sesoriTool: "message_agent",
       sesoriDetail: SesoriToolDetail.messageAgent(
+        truncated: null,
         agentId: "a1",
         agentName: "SEO",
         preview: "Revert it.",
@@ -39,8 +40,9 @@ void main() {
     expect(SesoriToolDetail.fromJson({"kind": "fromANewerBridge", "x": 1}), const SesoriToolDetail.unknown());
   });
 
-  test("a message's handed-over work item survives the wire", () {
+  test("a message's handed-over work item and cut survive the wire", () {
     const detail = SesoriToolDetail.messageAgent(
+      truncated: true,
       agentId: "a1",
       agentName: "SEO",
       preview: "Fix the titles.",
@@ -53,12 +55,24 @@ void main() {
   test("a message from a bridge that sends no work item decodes without one", () {
     expect(
       SesoriToolDetail.fromJson({"kind": "messageAgent", "agentId": "a1", "agentName": "SEO", "preview": "Hi."}),
-      const SesoriToolDetail.messageAgent(agentId: "a1", agentName: "SEO", preview: "Hi.", workItem: null),
+      const SesoriToolDetail.messageAgent(
+        truncated: null,
+        agentId: "a1",
+        agentName: "SEO",
+        preview: "Hi.",
+        workItem: null,
+      ),
     );
   });
 
   test("a message without a work item writes no work item key", () {
-    const detail = SesoriToolDetail.messageAgent(agentId: "a1", agentName: "SEO", preview: "Hi.", workItem: null);
+    const detail = SesoriToolDetail.messageAgent(
+      truncated: null,
+      agentId: "a1",
+      agentName: "SEO",
+      preview: "Hi.",
+      workItem: null,
+    );
 
     expect(detail.toJson().containsKey("workItem"), isFalse);
   });

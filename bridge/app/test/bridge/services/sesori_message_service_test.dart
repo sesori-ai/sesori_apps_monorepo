@@ -5,6 +5,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/mappers/plugin_to_shared_mapping.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -162,7 +163,12 @@ void main() {
     expect(result?.text, "Your message to SEO is on its way.");
     // The app shows the call as a line of the talk, so it names the agent.
     expect(result?.detail.kind, "messageAgent");
-    expect(result?.detail.payload, {"agentId": seo.id, "agentName": "SEO", "preview": "Audit the pricing page."});
+    expect(result?.detail.payload, {
+      "agentId": seo.id,
+      "agentName": "SEO",
+      "preview": "Audit the pricing page.",
+      "truncated": false,
+    });
 
     final delivery = notices.sent.single;
     expect(delivery.sessionId, "seo");
@@ -218,6 +224,7 @@ void main() {
       "agentName": "SEO",
       "preview": "Audit the pricing page.",
       "workItem": {"id": item.id, "name": "Pricing audit"},
+      "truncated": false,
     });
     final text = "Audit the pricing page.\n\nAdded to your work list: “Pricing audit” (id: ${item.id})";
     expect((await conversationOf(agent: seo)).single.text, text);
@@ -273,8 +280,22 @@ void main() {
           .having((detail) => detail.agentName, "agentName", "N" * 40)
           .having((detail) => detail.workItem?.name, "workItem", "i" * 60)
           .having((detail) => text.startsWith(detail.preview), "preview is the text's start", isTrue)
-          .having((detail) => detail.preview.length, "preview", greaterThan(0)),
+          .having((detail) => detail.preview.length, "preview", greaterThan(0))
+          .having((detail) => detail.truncated, "truncated", isTrue),
     );
+    // The longest start that fits: one rune more would not.
+    final longer = switch (detail) {
+      SesoriToolDetailMessageAgent(:final agentId, :final agentName, :final preview, :final workItem) =>
+        SesoriToolDetail.messageAgent(
+          agentId: agentId,
+          agentName: agentName,
+          preview: String.fromCharCodes(text.runes.take(preview.runes.length + 1)),
+          workItem: workItem,
+          truncated: true,
+        ),
+      _ => fail("not a message_agent detail"),
+    };
+    expect(longer.leading(text: "").runes.length - 1, greaterThan(maxToolOutputLength));
   });
 
   test("message_agent with an invalid work_item, or a text too long with its closing line, stores nothing", () async {

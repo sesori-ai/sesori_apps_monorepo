@@ -82,13 +82,16 @@ $SesoriToolDetailCopyWith(SesoriToolDetail _, $Res Function(SesoriToolDetail) __
 @JsonSerializable()
 
 class SesoriToolDetailMessageAgent implements SesoriToolDetail {
-  const SesoriToolDetailMessageAgent({required this.agentId, required this.agentName, required this.preview, required this.workItem,  String? $type}): $type = $type ?? 'messageAgent';
+  const SesoriToolDetailMessageAgent({required this.agentId, required this.agentName, required this.preview, required this.workItem, required this.truncated,  String? $type}): $type = $type ?? 'messageAgent';
   factory SesoriToolDetailMessageAgent.fromJson(Map<String, dynamic> json) => _$SesoriToolDetailMessageAgentFromJson(json);
 
  final  String agentId;
  final  String agentName;
  final  String preview;
  final  SesoriWorkItemRef? workItem;
+/// Whether [preview] stops short of the message; null from a bridge that
+/// predates it.
+ final  bool? truncated;
 
 @JsonKey(name: 'kind')
 final String $type;
@@ -107,18 +110,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailMessageAgent&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName)&&(identical(other.preview, preview) || other.preview == preview)&&(identical(other.workItem, workItem) || other.workItem == workItem));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailMessageAgent&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName)&&(identical(other.preview, preview) || other.preview == preview)&&(identical(other.workItem, workItem) || other.workItem == workItem)&&(identical(other.truncated, truncated) || other.truncated == truncated));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agentId,agentName,preview,workItem);
+    return Object.hash(runtimeType,agentId,agentName,preview,workItem,truncated);
 }
 
 @override
 String toString() {
-    return 'SesoriToolDetail.messageAgent(agentId: $agentId, agentName: $agentName, preview: $preview, workItem: $workItem)';
+    return 'SesoriToolDetail.messageAgent(agentId: $agentId, agentName: $agentName, preview: $preview, workItem: $workItem, truncated: $truncated)';
 }
 
 
@@ -129,7 +132,7 @@ abstract mixin class $SesoriToolDetailMessageAgentCopyWith<$Res> implements $Ses
   factory $SesoriToolDetailMessageAgentCopyWith(SesoriToolDetailMessageAgent value, $Res Function(SesoriToolDetailMessageAgent) _then) = _$SesoriToolDetailMessageAgentCopyWithImpl;
 @useResult
 $Res call({
- String agentId, String agentName, String preview, SesoriWorkItemRef? workItem
+ String agentId, String agentName, String preview, SesoriWorkItemRef? workItem, bool? truncated
 });
 
 
@@ -146,13 +149,14 @@ class _$SesoriToolDetailMessageAgentCopyWithImpl<$Res>
 
 /// Create a copy of SesoriToolDetail
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? preview = null,Object? workItem = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? preview = null,Object? workItem = freezed,Object? truncated = freezed,}) {
   return _then(SesoriToolDetailMessageAgent(
 agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
 as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
 as String,preview: null == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
 as String,workItem: freezed == workItem ? _self.workItem : workItem // ignore: cast_nullable_to_non_nullable
-as SesoriWorkItemRef?,
+as SesoriWorkItemRef?,truncated: freezed == truncated ? _self.truncated : truncated // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 

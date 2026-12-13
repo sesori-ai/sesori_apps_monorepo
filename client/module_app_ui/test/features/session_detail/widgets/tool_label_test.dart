@@ -56,6 +56,7 @@ void main() {
   group("toolLabel", () {
     test("names the agent a message went to, or says an agent", () {
       const detail = SesoriToolDetail.messageAgent(
+        truncated: null,
         agentId: "agent-1",
         agentName: "VESPR",
         preview: "Hi",

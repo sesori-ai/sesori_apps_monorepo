@@ -267,9 +267,11 @@ class const TranscriptBuilder() {
                   SesoriToolDetailMessageAgent(:final workItem) => workItem,
                   _ => null,
                 },
-                // ponytail: a message of exactly the limit reads as cut too.
                 isPreview: switch (sesoriDetail) {
-                  SesoriToolDetailMessageAgent(:final preview) => preview.runes.length >= _bridgePreviewLength,
+                  // ponytail: from an older bridge, a message of exactly the
+                  // limit reads as cut too.
+                  SesoriToolDetailMessageAgent(:final truncated, :final preview) =>
+                    truncated ?? preview.runes.length >= _bridgePreviewLength,
                   _ => false,
                 },
                 status: status,

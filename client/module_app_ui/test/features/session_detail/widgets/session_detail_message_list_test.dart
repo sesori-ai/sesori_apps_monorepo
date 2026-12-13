@@ -1929,6 +1929,7 @@ void main() {
                   "ask",
                   name: "message_agent",
                   detail: const SesoriToolDetail.messageAgent(
+                    truncated: null,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
@@ -1984,6 +1985,7 @@ void main() {
                       "ask",
                       name: "message_agent",
                       detail: const SesoriToolDetail.messageAgent(
+                        truncated: null,
                         agentId: "seo",
                         agentName: "SEO",
                         preview: "Check /pricing.",
@@ -2042,6 +2044,7 @@ void main() {
                       "ask",
                       name: "message_agent",
                       detail: const SesoriToolDetail.messageAgent(
+                        truncated: null,
                         agentId: "seo",
                         agentName: "SEO",
                         preview: "Fix the pricing titles.",
@@ -2081,14 +2084,20 @@ void main() {
           child: _SessionDetailMessageListHarness(initialMessages: messages, initialStreamingText: const {}),
         ),
       );
-      MessageWithParts ask(String preview) => sesoriRow(
+      MessageWithParts ask(String preview, {bool? truncated}) => sesoriRow(
         "turn",
         notice: null,
         parts: [
           sesoriTool(
             "ask",
             name: "message_agent",
-            detail: SesoriToolDetail.messageAgent(agentId: "seo", agentName: "SEO", preview: preview, workItem: null),
+            detail: SesoriToolDetail.messageAgent(
+              truncated: truncated,
+              agentId: "seo",
+              agentName: "SEO",
+              preview: preview,
+              workItem: null,
+            ),
           ),
         ],
       );
@@ -2132,6 +2141,14 @@ void main() {
       await tester.tap(find.byKey(AgentTalkRow.openKey));
       await tester.pumpAndSettle();
       expect(find.byKey(AgentMessageSheetBody.previewKey), findsNothing);
+
+      // A preview the bridge shortened to fit its line, and says it cut.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(chat(messages: [ask('"Fix" the titles', truncated: true), reply]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsOneWidget);
     });
 
     testWidgets("in Sesori's chat, Sesori's message shows its work item's chip as the message and as a reply", (
@@ -2153,7 +2170,13 @@ void main() {
           sesoriTool(
             "ask",
             name: "message_agent",
-            detail: SesoriToolDetail.messageAgent(agentId: "seo", agentName: "SEO", preview: preview, workItem: item),
+            detail: SesoriToolDetail.messageAgent(
+              truncated: null,
+              agentId: "seo",
+              agentName: "SEO",
+              preview: preview,
+              workItem: item,
+            ),
           ),
         ],
       );
@@ -2309,6 +2332,7 @@ void main() {
                   "ask",
                   name: "message_agent",
                   detail: const SesoriToolDetail.messageAgent(
+                    truncated: null,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
@@ -2385,6 +2409,7 @@ void main() {
                   name: "message_agent",
                   status: ToolStatus.error,
                   detail: const SesoriToolDetail.messageAgent(
+                    truncated: null,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
