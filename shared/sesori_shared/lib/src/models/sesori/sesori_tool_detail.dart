@@ -19,7 +19,7 @@ sealed class SesoriToolDetail with _$SesoriToolDetail {
   /// one to the agent's work list.
   ///
   /// [messageId] is the bridge's id of the stored message, which the tool's
-  /// output carries. The bridge reads the message's whole [text] by it when it
+  /// output carries; null for calls stored before it did. The bridge reads the message's whole [text] by it when it
   /// hands the part to apps; the output never carries [text], as plugins keep
   /// only its start. [text] is null once the bridge no longer keeps the
   /// message.
@@ -30,8 +30,11 @@ sealed class SesoriToolDetail with _$SesoriToolDetail {
     required SesoriWorkItemRef? workItem,
 
     /// Whether [preview] stops short of the message.
-    required bool truncated,
-    required String messageId,
+    // COMPATIBILITY 2026-12-13 (v2.0.0): message_agent calls stored before
+    // the message sheet omit truncated and messageId; they read as an
+    // untruncated preview with no message to look up.
+    @Default(false) bool truncated,
+    required String? messageId,
     required String? text,
   }) = SesoriToolDetailMessageAgent;
 

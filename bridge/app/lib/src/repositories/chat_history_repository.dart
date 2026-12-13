@@ -1625,7 +1625,7 @@ class ChatHistoryRepository({
   /// A stored tool part decodes directly: output and error never hold
   /// attachments, so a `stored_file` attachment reading as unknown is unused.
   ToolOutputLookup _toolOutputOf({required Map<String, dynamic> json}) {
-    if (MessagePart.fromJson(json) case MessagePartTool(state: ToolStateFull(:final output, :final error))) {
+    if (_decodeStoredPart(json: json) case MessagePartTool(state: ToolStateFull(:final output, :final error))) {
       return ToolOutputFound(output: output, error: error);
     }
     return const ToolOutputMissing();
@@ -2172,7 +2172,27 @@ class ChatHistoryRepository({
         state["attachments"] = projectedAttachments;
       }
     }
-    return (part: MessagePart.fromJson(json), remainingInlineBytes: remaining);
+    return (part: _decodeStoredPart(json: json), remainingInlineBytes: remaining);
+  }
+
+  /// A stored part this bridge can no longer decode must not fail its whole
+  /// page: it shows without its Sesori detail, or as an empty step when even
+  /// that fails.
+  static MessagePart _decodeStoredPart({required Map<String, dynamic> json}) {
+    try {
+      return MessagePart.fromJson(json);
+    } on Object catch (error, stackTrace) {
+      Log.w("Showing stored part ${json["id"]} without what this bridge cannot decode", error, stackTrace);
+    }
+    try {
+      return MessagePart.fromJson({...json, "sesoriDetail": null});
+    } on Object {
+      return MessagePart.stepStart(
+        id: json["id"].toString(),
+        sessionID: json["sessionID"].toString(),
+        messageID: json["messageID"].toString(),
+      );
+    }
   }
 
   Future<({Map<String, dynamic> attachment, int remainingInlineBytes})> _rehydrateAttachment({

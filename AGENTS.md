@@ -157,6 +157,10 @@ eagerly "just in case."
   wire contracts with honest defaults or graceful degradation where possible;
   when an older peer cannot support new behavior, surface that limitation
   explicitly instead of silently breaking an existing flow.
+- A field added to a model that is stored as JSON (such as chat history parts)
+  or sent over the wire must be optional or defaulted: rows stored before it,
+  even by internal builds, and older peers lack it, and one undecodable row
+  can fail a whole transcript.
 - Compatibility baselines include only public production releases. Internal,
   prerelease, development, and otherwise unpublished builds do not create a
   compatibility obligation. Breaking changes between internal releases are
