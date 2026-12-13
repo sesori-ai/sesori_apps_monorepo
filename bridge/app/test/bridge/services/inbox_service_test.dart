@@ -1925,7 +1925,10 @@ void main() {
           contains("\n- q1 “Question q1”: “Use Postgres”\n"),
           contains("It was filed at 2026-12-08T09:00:"),
           contains("tell Sesori with message_sesori instead of acting"),
-          contains("keeps this answer once its block lifts, until it is blocked again: get_work_item shows it."),
+          contains(
+            "Before acting, save the decisions you need in your item's details. If an item waited on this page, "
+            "get_work_item shows the answer until it is blocked again.",
+          ),
         ),
       );
       final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
@@ -1953,7 +1956,7 @@ void main() {
         (await relayed()).single,
         allOf(
           contains("Before acting, save the decisions you need in your item's details."),
-          isNot(contains("get_work_item shows it")),
+          isNot(contains("get_work_item")),
         ),
       );
     });

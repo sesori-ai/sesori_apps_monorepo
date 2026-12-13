@@ -19,10 +19,9 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "because text you only write in your reply reaches no agent.";
 
   static const String _closing =
-      "Act on each item as its line says, and acknowledge them in one short line. Once its block lifts, the waiting "
-      "item keeps its question-page answers until it is blocked again: get_work_item shows them. Before acting on a "
-      "To-do, and before blocking an item again, save the decisions you need in the item's details. Then add any "
-      "lasting rule these answers show to sesori-preferences.";
+      "Act on each item as its line says, and acknowledge them in one short line. Before acting, save the decisions "
+      "you need in the item's details. If an item waited on a question page, get_work_item shows the answer until it "
+      "is blocked again. Then add any lasting rule these answers show to sesori-preferences.";
 
   /// [pages] the user answered or rejected and [todos] the user settled, each oldest
   /// first. [agentNames] maps the ids of the profile's members to their
@@ -250,14 +249,13 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     };
   }
 
-  /// What a relayed page answer leaves on the waiting item: its links
-  /// survive only the most recent block.
-  static const String _pageKeeping =
-      "Your item keeps this answer once its block lifts, until it is blocked again: get_work_item shows it. Before "
-      "blocking it again, save the decisions you need in its details.";
-
   /// A To-do's note is not kept on the waiting item.
   static const String _todoKeeping = "Before acting, save the decisions you need in your item's details.";
+
+  /// A page's answer is kept only on an item that waited on it, and only
+  /// until that item is blocked again.
+  static const String _pageKeeping =
+      "$_todoKeeping If an item waited on this page, get_work_item shows the answer until it is blocked again.";
 
   /// How an agent acts on an answer relayed to it; [keeping] says what the
   /// waiting item keeps of it.
