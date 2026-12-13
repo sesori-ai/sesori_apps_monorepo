@@ -214,6 +214,10 @@ class PluginLifecycleService({
   /// presentation order. A disabled harness is not offered anywhere.
   List<PluginMetadata> get metadataSnapshot => _orderedMetadata();
 
+  /// The version of [pluginId]'s harness its last setup check read; null
+  /// when it read none or the plugin is not registered.
+  String? runtimeVersion({required String pluginId}) => _setupById[pluginId]?.runtimeVersion;
+
   /// Why [pluginId]'s harness cannot start a session now, or null when it
   /// can, read from the state the bridge already tracks.
   HarnessStartBlocker? startBlocker({required String pluginId}) {

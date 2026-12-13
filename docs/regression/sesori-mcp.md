@@ -67,6 +67,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_todos` | Orchestrator: the To-dos waiting for the user, oldest first, with their ids and any open refine request. |
 | `update_todo` | Orchestrator: changes a waiting To-do in place: `details` (replace) or `append_details`, `summary`, and a short `reply` to the user's refine request. While a refine request is open, every update must name it by `question_revision`, even one that only changes details or summary. The app marks it Updated. Refused once the To-do is done, rejected or withdrawn. |
 | `withdraw_todo` | Orchestrator: withdraws a waiting To-do by `todo_id` with a one-line `reason` the user sees. Refused once it is done, rejected or withdrawn. |
+| `report_issue` | Sesori or an agent: files an issue report To-do about a Sesori problem (bridge, app, relay or a Sesori tool, never the user's own project) from `title`, `description`, an optional `excerpt` (at most 16,000 characters) and `priority`. The user reviews it and may edit, send or discard it; nothing leaves the computer without their approval. Refused outside Sesori sessions, past the limits, and for a duplicate title (see the inbox notes below). |
 | `list_duties` | Orchestrator: every duty of its profile; agent: the duties it owns. Each with id, category, projects, owner, schedule and time zone (or script and interval), next fire (or off, or done) and the item it adds; then the categories in use and the known projects (the folders of the profile's agents' sessions, scratch folders excluded). |
 | `create_duty` | Orchestrator: a duty from `name`, either `schedule` with `time_zone` or `script` with `every_minutes` (1 or more; both kinds or a half of one is refused), and optional `category` (up to 40 characters), `projects` (known projects only; an unknown one is refused with the known list; default the owner agent's project, or none for Sesori), `owner` (an agent id or `sesori`, the default) and the item's `item_name` (default the duty's name), `item_summary`, `item_details` and `item_subtasks`. Answers with the next fire. |
 | `update_duty` | Orchestrator, or the agent that owns the duty: change any of `create_duty`'s fields and `enabled` by `duty_id`; left-out fields keep their value, including `category` and `projects` (a new `projects` list replaces the old one); turning a duty from one kind to the other takes both fields of the new kind. Only the orchestrator changes `owner`. |
@@ -544,6 +545,15 @@ active Hermes profile has no MCP servers of its own, because a session given one
   session runs on the same harness and is covered by the sign-in's effect scope (any session for a harness-wide
   sign-in, only that session for a session one, none for a project-wide sign-in made from a project) settles as done with the note "Signed in from the app.", and Sesori hears it like
   a user's Done. `list_todos` names the server.
+- An issue report To-do (`report_issue`) stores its excerpt and versions (bridge, harness, harness version, os) as
+  JSON in `sesori_todos.issue_report` (schema v49) and lists it as `issueReport`; the title and description are the
+  To-do's title and details. Title, description and excerpt are redacted before storage (home folder, user and host
+  name, project folders and names, repository slugs, emails, tokens). It is for its agent, or for no agent when
+  Sesori files it. Limits per profile: at most 3 waiting, at most 5 filed in 24 hours, and a title matching (trimmed,
+  whitespace collapsed, case ignored) a waiting report or one discarded in the last 7 days is refused with that
+  To-do's id. `update_todo` refuses a report, so only the user edits it; `withdraw_todo` still works. Filing tells no
+  one; on Done the agent and Sesori hear it was sent to the Sesori team, on Reject that it was discarded and nothing
+  was sent.
 - The To-do's Sign in button first starts the agent's session without running a turn (`POST /session/process/start`
   with a `SessionIdRequest`), then opens the session's MCP inventory, so a Claude Code or Codex session whose process
   stopped while idle lists its servers instead of asking to be started. The button shows a spinner while it starts;

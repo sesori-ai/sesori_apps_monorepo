@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxIssueReport, SesoriInboxPriority;
 
 /// A To-do Sesori filed for the user in one profile: something only the
 /// user can do.
@@ -26,11 +26,24 @@ final class const Todo({
   required final TodoQuestion? question,
   required final TodoState state,
 
-  /// For a To-do asking the user to sign in to an MCP server: the server's key
-  /// in the MCP inventory of its agent's session, or of Sesori's own session
-  /// when it is for no agent. Null for any other To-do.
-  required final String? mcpServerKey,
+  required final TodoKind kind,
 });
+
+/// What a To-do asks of the user besides Done or Can't do.
+sealed class const TodoKind();
+
+/// A To-do the user settles with Done or Can't do alone.
+final class const TodoOrdinary() extends TodoKind;
+
+/// Asks the user to sign in to the MCP server [serverKey]: its key in the MCP
+/// inventory of the To-do's agent's session, or of Sesori's own session when
+/// it is for no agent.
+final class const TodoMcpSignIn({required final String serverKey}) extends TodoKind;
+
+/// An issue report an agent drafted, for the user to review and send or
+/// discard. The To-do's title and details are the report's title and
+/// description; [report] holds the rest. All of it is already redacted.
+final class const TodoIssueReport({required final SesoriInboxIssueReport report}) extends TodoKind;
 
 sealed class const TodoState();
 

@@ -4,10 +4,10 @@ The open choices were answered on 2026-12-13 (all recommended options); see [PLA
 
 | Step | Repo | Title | Status |
 |---|---|---|---|
-| 1 | monorepo | 🌱 [report-issue] Raise the plan [step 1/8] | in PR |
-| 2 | auth server | ⚙️ [report-issue] POST /issue-reports with private-repo mirror [step 2/8] | not started |
-| 3 | monorepo | ⚙️ [report-issue] Shared issue-report redactor and wire model [step 3/8] | not started |
-| 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | not started |
+| 1 | monorepo | 🌱 [report-issue] Raise the plan [step 1/8] | merged (#3282) |
+| 2 | auth server | ⚙️ [report-issue] POST /issue-reports with private-repo mirror [step 2/8] | approved, held until the GitHub App keys are set (sesori_auth_server#136) |
+| 3 | monorepo | ⚙️ [report-issue] Shared issue-report redactor and wire model [step 3/8] | merged (#3283) |
+| 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | in PR |
 | 5 | monorepo | ⚙️ [report-issue] Report an issue editor and Settings entry [step 5/8] | not started |
 | 6 | monorepo | 🌿 [report-issue] Review and send on report To-dos [step 6/8] | not started |
 | 7 | monorepo | 🌱 [report-issue] Regression docs for issue reports [step 7/8] | not started |
@@ -18,3 +18,10 @@ GitHub App with `issues: write` on it only, key into the auth server SOPS env; S
 `check_issues.py` and the issue duty prompt.
 
 Steps 3 and 4 can run in parallel with step 2. Step 5 needs 2 and 3; step 6 needs 4 and 5.
+
+Deviations:
+
+- Step 2: the mirror sweep runs at start and every 10 minutes, not only at start (PLAN E9).
+- Step 3: one sealed `SesoriInboxTodoKind` on the wire model instead of two nullable fields (PLAN Data shapes).
+- Step 4: bridge schema 48 → 49 (the `issue_report` column); the bridge `Todo` gets a sealed `TodoKind`; the 7-day
+  duplicate rule counts reports the user rejected (discarded), not ones Sesori withdrew.

@@ -6,14 +6,17 @@ import "../../../../repositories/models/question_page.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/todo.dart";
 import "../../../../services/inbox_service.dart";
+import "../../../../services/issue_report_service.dart";
 import "../../../../services/page_answer_text_builder.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../pages/page_draft_arguments_mapper.dart";
 import "inbox_tool.dart";
 
-/// Question pages and To-dos Sesori's orchestrator files for the user.
-class InboxToolGroup({required final InboxService _inbox}) implements SesoriToolGroup {
+/// Question pages and To-dos Sesori's orchestrator files for the user, and
+/// the issue reports Sesori and its agents draft for the user to send.
+class InboxToolGroup({required final InboxService _inbox, required final IssueReportService _reports})
+    implements SesoriToolGroup {
   static const PageDraftArgumentsMapper _drafts = PageDraftArgumentsMapper();
   static const PageAnswerTextBuilder _text = PageAnswerTextBuilder();
 
@@ -37,7 +40,8 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
   String get instructions =>
       "Sesori asks the user with file_question_page and hands them work only they can do with file_todo. "
       "Neither blocks: answers, outcomes and the user's questions about To-dos come back later as Sesori notices. "
-      "Keep waiting pages and To-dos current: update or withdraw one that went stale.";
+      "Keep waiting pages and To-dos current: update or withdraw one that went stale. Sesori and its agents report "
+      "problems with Sesori itself with report_issue, for the user to review and send.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in InboxTool.values) tool.definition];
@@ -180,8 +184,45 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
               "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn."
               "${_waiters(waiters: waiters)}",
         );
+      case InboxTool.reportIssue:
+        final args = _arguments.parse(json: arguments, fromJson: ReportIssueArguments.fromJson);
+        final result = await _reports.file(
+          caller: caller,
+          title: requiredToolText(value: args.title, field: "title"),
+          description: requiredToolText(value: args.description, field: "description"),
+          excerpt: optionalToolText(value: args.excerpt),
+          priority: _priority(value: args.priority),
+        );
+        return switch (result) {
+          IssueReportFiled(:final todo) => SesoriToolSuccess(
+            text:
+                "Filed issue report To-do ${todo.id} (“${todo.title}”) for the user to review. They may edit, send "
+                "or discard it; nothing is sent without their approval. Whether they sent or discarded it comes back "
+                "to you as a Sesori notice; don't wait for it.",
+          ),
+          IssueReportRefused(:final reason) => SesoriToolFailure(text: _reportRefusal(reason: reason)),
+        };
     }
   }
+
+  static String _reportRefusal({required IssueReportRefusal reason}) => switch (reason) {
+    IssueReportNotSesori() =>
+      "report_issue is only for Sesori and its agents. Tell the user they can report a problem with Sesori "
+          "themselves in the Sesori app, under Settings → Report an issue.",
+    IssueReportTooLong(:final field, :final maxLength) => "${field.name} is longer than $maxLength characters.",
+    IssueReportTooManyWaiting() =>
+      "${IssueReportService.maxWaiting} issue reports already wait for the user's review, so nothing was filed. "
+          "Mention the problem in your reply instead, or wait until the user sent or discarded one.",
+    IssueReportTooManyToday() =>
+      "${IssueReportService.maxPerDay} issue reports were filed in the last 24 hours, so nothing was filed. Mention "
+          "the problem in your reply instead.",
+    IssueReportDuplicate(:final todoId, discarded: false) =>
+      "An issue report with the same title already waits for the user's review: To-do $todoId. Nothing was filed.",
+    IssueReportDuplicate(:final todoId, discarded: true) =>
+      "The user discarded an issue report with the same title in the last "
+          "${IssueReportService.discardedDuplicateWindow.inDays} days (To-do $todoId), so nothing was filed. Don't "
+          "report it again.",
+  };
 
   static const String _relink =
       "Tell each agent what replaced it with message_agent, and relink each item with block_work_item, or lift its "
@@ -307,11 +348,12 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       TodoQuestionAnswered() || null => "",
     };
     final updated = todo.updatedAt == null ? "" : ", changed by you since filing";
-    final mcp = switch (todo.mcpServerKey) {
-      final server? => ", sign-in to MCP server ${_text.plainText(text: server)}",
-      null => "",
+    final kind = switch (todo.kind) {
+      TodoMcpSignIn(:final serverKey) => ", sign-in to MCP server ${_text.plainText(text: serverKey)}",
+      TodoIssueReport() => ", issue report for the user to send (update_todo is refused)",
+      TodoOrdinary() => "",
     };
-    return "- ${todo.id}: “${todo.title}”, ${todo.priority.name}$mcp$updated$question";
+    return "- ${todo.id}: “${todo.title}”, ${todo.priority.name}$kind$updated$question";
   }
 
   String _refusal({required InboxRefusal reason}) {
@@ -360,6 +402,9 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxRefusal.bridgePage =>
         "The bridge filed that page to ask the user's approval, so only the user can answer it; you cannot update, "
             "extend or dismiss it. You get a notice once they decide.",
+      InboxRefusal.issueReport =>
+        "That To-do is an issue report: only the user edits it, so no change skips its redaction. Nothing changed. "
+            "If it is wrong, withdraw it with withdraw_todo and file a new one with report_issue.",
     };
   }
 }

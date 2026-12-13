@@ -33,6 +33,53 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     )..where((row) => row.mcpServerKey.equals(serverKey) & row.status.equalsValue(SesoriTodoStatus.open))).get();
   }
 
+  /// How many of [profileId]'s open To-dos are issue reports.
+  Future<int> countOpenIssueReports({required String profileId}) {
+    return _count(
+      where:
+          sesoriTodosTable.profileId.equals(profileId) &
+          sesoriTodosTable.issueReport.isNotNull() &
+          sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open),
+    );
+  }
+
+  /// How many issue-report To-dos [profileId] got at or after [since], in UTC
+  /// milliseconds, whatever their state.
+  Future<int> countIssueReportsCreatedSince({required String profileId, required int since}) {
+    return _count(
+      where:
+          sesoriTodosTable.profileId.equals(profileId) &
+          sesoriTodosTable.issueReport.isNotNull() &
+          sesoriTodosTable.createdAt.isBiggerOrEqualValue(since),
+    );
+  }
+
+  /// [profileId]'s issue-report To-dos that are open, or that the user marked
+  /// can't do at or after [cantDoSince], in UTC milliseconds.
+  Future<List<SesoriTodoDto>> listOpenOrRecentlyCantDoIssueReports({
+    required String profileId,
+    required int cantDoSince,
+  }) async {
+    return await (select(sesoriTodosTable)..where(
+          (row) =>
+              row.profileId.equals(profileId) &
+              row.issueReport.isNotNull() &
+              (row.status.equalsValue(SesoriTodoStatus.open) |
+                  (row.status.equalsValue(SesoriTodoStatus.cantDo) & row.settledAt.isBiggerOrEqualValue(cantDoSince))),
+        ))
+        .get();
+  }
+
+  Future<int> _count({required Expression<bool> where}) async {
+    final count = sesoriTodosTable.id.count();
+    final query = selectOnly(sesoriTodosTable)
+      ..addColumns([count])
+      ..where(where);
+    final row = await query.getSingle();
+    final value = row.read(count);
+    return value ?? 0;
+  }
+
   /// [profileId]'s newest [limit] settled To-dos, most recently settled first.
   Future<List<SesoriTodoDto>> listSettled({
     required String profileId,

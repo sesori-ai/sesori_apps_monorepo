@@ -21,7 +21,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     required String? summary,
     required SesoriInboxPriority priority,
     required String? forAgentId,
-    required String? mcpServerKey,
+    required TodoKind kind,
   }) async {
     final row = SesoriTodoDto(
       id: generateRandomHexId(secureRandom: _secureRandom, prefix: "todo-", byteLength: 16),
@@ -43,7 +43,14 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       answeredAt: null,
       reply: null,
       withdrawReason: null,
-      mcpServerKey: mcpServerKey,
+      mcpServerKey: switch (kind) {
+        TodoMcpSignIn(:final serverKey) => serverKey,
+        TodoOrdinary() || TodoIssueReport() => null,
+      },
+      issueReport: switch (kind) {
+        TodoIssueReport(:final report) => report,
+        TodoOrdinary() || TodoMcpSignIn() => null,
+      },
     );
     await _dao.insertTodo(row: row);
     return _fromRow(row: row);
@@ -57,6 +64,31 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// Every open To-do asking the user to sign in to the MCP server [serverKey].
   Future<List<Todo>> openMcpSignIns({required String serverKey}) async {
     return [for (final row in await _dao.listOpenMcpSignIns(serverKey: serverKey)) _fromRow(row: row)];
+  }
+
+  /// How many of [profileId]'s issue reports wait for the user.
+  Future<int> countOpenIssueReports({required String profileId}) => _dao.countOpenIssueReports(profileId: profileId);
+
+  /// How many issue reports [profileId] got in the last [window], whatever
+  /// became of them.
+  Future<int> countIssueReportsFiledWithin({required String profileId, required Duration window}) {
+    return _dao.countIssueReportsCreatedSince(
+      profileId: profileId,
+      since: _clock.now().subtract(window).millisecondsSinceEpoch,
+    );
+  }
+
+  /// [profileId]'s issue reports that wait for the user, and those the user
+  /// discarded (marked can't do) in the last [discardedWithin].
+  Future<List<Todo>> openOrRecentlyDiscardedIssueReports({
+    required String profileId,
+    required Duration discardedWithin,
+  }) async {
+    final rows = await _dao.listOpenOrRecentlyCantDoIssueReports(
+      profileId: profileId,
+      cantDoSince: _clock.now().subtract(discardedWithin).millisecondsSinceEpoch,
+    );
+    return [for (final row in rows) _fromRow(row: row)];
   }
 
   /// [profileId]'s open To-dos, oldest first.
@@ -276,7 +308,11 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         // the repository always withdraws with a reason.
         _ => const TodoOpen(),
       },
-      mcpServerKey: row.mcpServerKey,
+      kind: switch ((row.mcpServerKey, row.issueReport)) {
+        (final serverKey?, _) => TodoMcpSignIn(serverKey: serverKey),
+        (null, final report?) => TodoIssueReport(report: report),
+        (null, null) => const TodoOrdinary(),
+      },
     );
   }
 

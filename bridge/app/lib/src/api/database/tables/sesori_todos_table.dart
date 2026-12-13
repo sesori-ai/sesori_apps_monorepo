@@ -1,6 +1,7 @@
 import "package:drift/drift.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../converters/issue_report_converter.dart";
 import "sesori_agents_table.dart";
 import "sesori_profiles_table.dart";
 
@@ -82,6 +83,11 @@ class SesoriTodosTable() extends Table {
   /// in the MCP inventory of [forAgentId]'s session, which settles the To-do
   /// once a sign-in to it succeeds. Null for any other To-do.
   TextColumn get mcpServerKey => text().nullable()();
+
+  /// For an issue report an agent drafted: its excerpt and versions, already
+  /// redacted; its title and description are [title] and [details]. Null for
+  /// any other To-do.
+  TextColumn get issueReport => text().nullable().map(const IssueReportConverter())();
 
   @override
   Set<Column> get primaryKey => {id};
