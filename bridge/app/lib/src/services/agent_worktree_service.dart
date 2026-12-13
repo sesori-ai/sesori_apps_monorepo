@@ -328,10 +328,11 @@ class AgentWorktreeService({
     checkLiveness: checkLiveness,
   );
 
-  /// Whether a member of [agent]'s roster other than [agent] has its session
-  /// in [worktree], so removing it would strand that session.
+  /// Whether a roster member other than [agent], on any profile, has its
+  /// session in [worktree], so removing it would strand that session. An
+  /// agent moved to another profile still counts; only the answer leaves here.
   Future<bool> _otherAgentInside({required AgentWorktree worktree, required SesoriAgent agent}) async {
-    for (final member in await _agents.membersOfProfile(profileId: agent.profileId)) {
+    for (final member in await _agents.activeMembers()) {
       if (member.id == agent.id) continue;
       final session = await _sessions.getStoredSession(sessionId: member.sessionId);
       if (session == null) continue;

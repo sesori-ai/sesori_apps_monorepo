@@ -102,6 +102,11 @@ class SesoriAgentRepository._({
     ];
   }
 
+  /// The members on every profile's roster.
+  Future<List<SesoriAgent>> activeMembers() async => [
+    for (final row in await _dao.listActive()) _fromRow(row: row),
+  ];
+
   /// [membersOfProfile] with its retired agents among them, for reading
   /// their history.
   Future<List<SesoriAgent>> membersIncludingRetired({required String profileId}) async {
