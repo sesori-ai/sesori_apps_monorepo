@@ -1,8 +1,9 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../helpers/test_helpers.dart";
 
 class _MockIssueReportRepository() extends Mock implements IssueReportRepository;
 
@@ -41,9 +42,11 @@ void main() {
   late MockProjectRepository projectRepository;
   late MockConnectionService connectionService;
   late _MockInboxRepository inboxRepository;
+  late MockProductAnalyticsService analytics;
   late IssueReportService service;
 
   setUpAll(() {
+    registerAllFallbackValues();
     registerFallbackValue(
       const IssueReportSubmitRequest(
         submissionId: "fallback",
@@ -63,6 +66,7 @@ void main() {
     projectRepository = MockProjectRepository();
     connectionService = MockConnectionService();
     inboxRepository = _MockInboxRepository();
+    analytics = stubbedProductAnalyticsService();
     when(() => repository.devicePlatform).thenReturn(DevicePlatform.ios);
     when(repository.readAppVersions).thenAnswer((_) async => _appVersions);
     when(() => connectionService.currentStatus).thenReturn(const ConnectionStatus.disconnected());
@@ -72,6 +76,7 @@ void main() {
       connectionService: connectionService,
       authSession: FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser())),
       inboxRepository: inboxRepository,
+      productAnalyticsService: analytics,
     );
   });
 
@@ -187,6 +192,13 @@ void main() {
 
         expect(await service.send(origin: _agentDraft, request: request), isA<IssueReportSent>());
         verify(() => inboxRepository.settleTodo(todoId: "todo-1", outcome: sentOutcome)).called(1);
+        final reported = verify(
+          () => analytics.logEvent(
+            event: captureAny(named: "event"),
+            occurredAtUtc: any(named: "occurredAtUtc"),
+          ),
+        ).captured;
+        expect(reported, [const ProductAnalyticsEvent.inboxTodoFinished(outcome: AnalyticsInboxTodoOutcome.done)]);
       });
 
       test("still counts as sent when the To-do cannot settle", () async {

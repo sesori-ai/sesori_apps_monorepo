@@ -949,6 +949,16 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i349.McpRepository>(
       () => _i349.McpRepository(api: gh<_i187.McpApi>()),
     );
+    gh.lazySingleton<_i399.IssueReportService>(
+      () => _i399.IssueReportService(
+        repository: gh<_i137.IssueReportRepository>(),
+        projectRepository: gh<_i80.ProjectRepository>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        authSession: gh<_i442.AuthSession>(),
+        inboxRepository: gh<_i771.InboxRepository>(),
+        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
+      ),
+    );
     gh.lazySingleton<_i704.ProjectListService>(
       () => _i704.ProjectListService(repository: gh<_i80.ProjectRepository>()),
     );
@@ -998,15 +1008,6 @@ extension GetItInjectableX on _i174.GetIt {
         calendarRepository: gh<_i10.CalendarRepository>(),
         pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
         sessionRepository: gh<_i7.SessionRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i399.IssueReportService>(
-      () => _i399.IssueReportService(
-        repository: gh<_i137.IssueReportRepository>(),
-        projectRepository: gh<_i80.ProjectRepository>(),
-        connectionService: gh<_i369.ConnectionService>(),
-        authSession: gh<_i442.AuthSession>(),
-        inboxRepository: gh<_i771.InboxRepository>(),
       ),
     );
     gh.lazySingleton<_i572.CatalogRescanService>(

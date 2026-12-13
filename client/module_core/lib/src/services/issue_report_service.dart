@@ -9,11 +9,14 @@ import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../foundation/models/issue_report/issue_report_origin.dart";
 import "../foundation/models/issue_report/issue_report_source.dart";
+import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../logging/logging.dart";
 import "../repositories/inbox_repository.dart";
 import "../repositories/issue_report_repository.dart";
+import "../repositories/models/analytics_delivery_result.dart";
 import "../repositories/project_repository.dart";
 import "models/issue_report_send_result.dart";
+import "product_analytics_service.dart";
 
 /// Turns an edited issue report into the payload the user approves, and sends
 /// it. Only the app sends reports, and only from that approval.
@@ -24,6 +27,7 @@ class IssueReportService({
   required final ConnectionService _connectionService,
   required final AuthSession _authSession,
   required final InboxRepository _inboxRepository,
+  required final ProductAnalyticsService _productAnalyticsService,
 }) {
   /// The note an agent's report To-do settles with once its report was sent.
   static const sentTodoNote = "Sent to the Sesori team";
@@ -116,7 +120,32 @@ class IssueReportService({
       todoId: todoId,
       outcome: const SesoriTodoOutcome.done(note: sentTodoNote),
     );
-    if (response case ErrorResponse(:final error)) logw("Could not settle a sent issue report's To-do", error);
+    switch (response) {
+      case SuccessResponse(data: TodoSettleAccepted()):
+        // Counted as the To-dos Done closes are.
+        _reportTodoFinished();
+      case SuccessResponse(data: TodoSettleAlreadySettled() || TodoSettleUnknown()):
+        break;
+      case ErrorResponse(:final error):
+        logw("Could not settle a sent issue report's To-do", error);
+    }
+  }
+
+  /// Best effort: a failed report never changes what the user sent.
+  void _reportTodoFinished() {
+    const event = ProductAnalyticsEvent.inboxTodoFinished(outcome: AnalyticsInboxTodoOutcome.done);
+    unawaited(
+      _productAnalyticsService
+          .logEvent(event: event, occurredAtUtc: DateTime.now().toUtc())
+          .then<void>((delivery) {
+            if (delivery == AnalyticsDeliveryResult.failed && _productAnalyticsService.state.isActive) {
+              logw("Failed to deliver ${event.wireName} analytics event");
+            }
+          })
+          .catchError((Object error, StackTrace stackTrace) {
+            logw("Failed to report ${event.wireName} analytics event", error, stackTrace);
+          }),
+    );
   }
 
   /// What the app knows that the patterns cannot: the connected computer's
