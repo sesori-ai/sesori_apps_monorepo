@@ -5,7 +5,7 @@
 - **Plan slug:** `notifications-rework`
 - **Created:** 2026-12-13, from origin/main `e05b907603` (monorepo) and origin/master `9204d34`
   (`sesori-ai/sesori_auth_server`).
-- **State:** active, waiting on the design questions at the end before step 2 starts.
+- **State:** completed 2026-12-13 (L3 run recorded in TRACKER.md).
 - **Review:** architecture plan review (sub-agent, 2026-12-13) approved with changes; all ten findings applied
   (cap as a To-do query, top-level `priority`, `agentId` forwarding, typed send response, named storage column,
   client switch arms in step 4, settings typing, permission read layering, single Sesori-session callback).
