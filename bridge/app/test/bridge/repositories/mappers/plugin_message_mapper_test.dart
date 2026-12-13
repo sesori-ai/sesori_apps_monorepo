@@ -422,8 +422,14 @@ void main() {
       expect(detailOf(part.toShared(sessionId: "s1")), detail);
     });
 
-    test("reads the detail of watch_pr, file_question_page and create_duty", () {
+    test("reads the detail of message_agent, watch_pr, file_question_page and create_duty", () {
       const details = {
+        "message_agent": SesoriToolDetail.messageAgent(
+          agentId: "seo",
+          agentName: "SEO",
+          preview: "Fix the titles.",
+          workItem: SesoriWorkItemRef(id: "w1", name: "Pricing titles"),
+        ),
         "watch_pr": SesoriToolDetail.watchPr(pr: 3160),
         "file_question_page": SesoriToolDetail.filedQuestionPage(title: "Pick a launch date"),
         "create_duty": SesoriToolDetail.createdDuty(name: "Weekly deps"),
@@ -439,7 +445,7 @@ void main() {
     });
 
     test("the live path reads it past the output limit", () {
-      final long = SesoriToolDetail.messageAgent(agentId: "seo", agentName: "SEO", preview: "a" * 280);
+      final long = SesoriToolDetail.messageAgent(agentId: "seo", agentName: "SEO", preview: "a" * 280, workItem: null);
       final part = toolPart(
         sesoriTool: "message_agent",
         output: long.leading(text: "b" * maxToolOutputLength),

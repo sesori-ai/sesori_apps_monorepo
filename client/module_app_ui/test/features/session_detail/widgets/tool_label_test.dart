@@ -55,7 +55,12 @@ void main() {
 
   group("toolLabel", () {
     test("names the agent a message went to, or says an agent", () {
-      const detail = SesoriToolDetail.messageAgent(agentId: "agent-1", agentName: "VESPR", preview: "Hi");
+      const detail = SesoriToolDetail.messageAgent(
+        agentId: "agent-1",
+        agentName: "VESPR",
+        preview: "Hi",
+        workItem: null,
+      );
       expect(
         label(tool: "mcp__sesori_bridge__message_agent", sesoriTool: "message_agent", detail: detail),
         "Messaged VESPR",

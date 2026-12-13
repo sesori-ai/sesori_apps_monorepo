@@ -1,5 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "sesori_work_list.dart";
+
 part "sesori_tool_detail.freezed.dart";
 
 part "sesori_tool_detail.g.dart";
@@ -13,9 +15,15 @@ part "sesori_tool_detail.g.dart";
 @Freezed(unionKey: "kind", fallbackUnion: "unknown", fromJson: true, toJson: true)
 sealed class SesoriToolDetail with _$SesoriToolDetail {
   /// Sesori's orchestrator sent its agent [agentName] ([agentId]) a message
-  /// that starts with [preview].
-  const factory messageAgent({required String agentId, required String agentName, required String preview}) =
-      SesoriToolDetailMessageAgent;
+  /// that starts with [preview], handing it [workItem] when the message added
+  /// one to the agent's work list. A bridge that predates [workItem] sends
+  /// none.
+  const factory messageAgent({
+    required String agentId,
+    required String agentName,
+    required String preview,
+    required SesoriWorkItemRef? workItem,
+  }) = SesoriToolDetailMessageAgent;
 
   /// Sesori's orchestrator shared the skill [name] ([skillId]) with everyone
   /// in its profile, which the user can undo.

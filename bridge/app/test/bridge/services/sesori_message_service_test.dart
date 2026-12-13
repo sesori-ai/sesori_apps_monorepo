@@ -17,6 +17,7 @@ import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show maxToolOutputLength;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -210,13 +211,34 @@ void main() {
       result?.text,
       "Your message to SEO is on its way. Added “Pricing audit” (id: ${item.id}) to SEO's work list.",
     );
-    // The app's line previews what Sesori wrote, not the closing line.
-    expect(result?.detail.payload, {"agentId": seo.id, "agentName": "SEO", "preview": "Audit the pricing page."});
+    // The app's line previews what Sesori wrote, not the closing line, and
+    // names the item for the message's chip.
+    expect(result?.detail.payload, {
+      "agentId": seo.id,
+      "agentName": "SEO",
+      "preview": "Audit the pricing page.",
+      "workItem": {"id": item.id, "name": "Pricing audit"},
+    });
     final text = "Audit the pricing page.\n\nAdded to your work list: “Pricing audit” (id: ${item.id})";
     expect((await conversationOf(agent: seo)).single.text, text);
     // One notice, the message: the item needs no work-change notice of its own.
     expect(notices.sent.single.notice.summary, text);
     expect(await work.changesOf(sessionId: "seo"), isEmpty);
+  });
+
+  test("message_agent's detail line fits the kept tool output with a long message and item name", () async {
+    final output = await callSuccess(
+      arguments: {
+        "agent_id": seo.id,
+        "text": "t" * 400,
+        "work_item": {"name": "n" * 200},
+      },
+    );
+
+    final line = output.split("\n").first;
+    expect(line.runes.length, lessThanOrEqualTo(maxToolOutputLength));
+    final item = parseSesoriToolDetail(output: line)?.detail.payload["workItem"];
+    expect(item, isA<Map<String, Object?>>().having((item) => item["name"], "name", "n" * 60));
   });
 
   test("message_agent with an invalid work_item, or a text too long with its closing line, stores nothing", () async {

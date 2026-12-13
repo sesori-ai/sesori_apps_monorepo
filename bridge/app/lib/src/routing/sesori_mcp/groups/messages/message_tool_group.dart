@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriToolDetail;
+import "package:sesori_shared/sesori_shared.dart" show SesoriToolDetail, SesoriWorkItemRef;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
@@ -25,6 +25,10 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
   /// Short enough that the detail line, JSON escaping included, stays within
   /// the 500 runes plugins keep of a tool's output for any ordinary message.
   static const _previewLength = 200;
+
+  /// How much of a handed-over work item's name the detail line repeats, so
+  /// the line stays within that limit with the preview beside it.
+  static const _itemNameLength = 60;
 
   @override
   SesoriToolGroupId get id => SesoriToolGroupIds.messages;
@@ -119,6 +123,13 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
           agentId: agent.id,
           agentName: agent.name,
           preview: String.fromCharCodes(text.trim().runes.take(_previewLength)),
+          workItem: switch (sent.item) {
+            final item? => SesoriWorkItemRef(
+              id: item.id,
+              name: String.fromCharCodes(item.name.runes.take(_itemNameLength)),
+            ),
+            null => null,
+          },
         );
         final sending = "Your message to ${agent.name} is on its way.";
         return detail.leading(

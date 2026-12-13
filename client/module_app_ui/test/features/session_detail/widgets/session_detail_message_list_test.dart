@@ -1932,6 +1932,7 @@ void main() {
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
+                    workItem: null,
                   ),
                 ),
               ],
@@ -1986,6 +1987,7 @@ void main() {
                         agentId: "seo",
                         agentName: "SEO",
                         preview: "Check /pricing.",
+                        workItem: null,
                       ),
                     ),
                   ],
@@ -2008,12 +2010,62 @@ void main() {
       expect(find.byKey(AgentMessageSheetBody.replyKey), findsOneWidget);
       expect(find.textContaining("Reply from SEO", findRichText: true), findsOneWidget);
       expect(find.text("Dropped 4."), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.workItemKey), findsNothing);
       expect(opened, isEmpty);
 
       await tester.tap(find.bySemanticsLabel("Message actions"));
       await tester.pumpAndSettle();
       expect(find.text("Open SEO"), findsOneWidget);
       await tester.tap(find.byKey(AgentMessageSheetBody.openAgentKey));
+      await tester.pumpAndSettle();
+
+      expect(opened, [("seo", "SEO")]);
+      expect(find.byType(AgentMessageSheetBody), findsNothing);
+    });
+
+    testWidgets("in Sesori's chat, a message that handed over a work item shows its chip, which opens the agent", (
+      tester,
+    ) async {
+      final opened = <(String, String)>[];
+      await tester.pumpWidget(
+        _presented(
+          createPendingPageCubit: _unusedPage,
+          child: SesoriAgentLinks(
+            openAgent: ({required agentId, required agentName}) => opened.add((agentId, agentName)),
+            child: _SessionDetailMessageListHarness(
+              initialMessages: [
+                sesoriRow(
+                  "turn",
+                  notice: null,
+                  parts: [
+                    sesoriTool(
+                      "ask",
+                      name: "message_agent",
+                      detail: const SesoriToolDetail.messageAgent(
+                        agentId: "seo",
+                        agentName: "SEO",
+                        preview: "Fix the pricing titles.",
+                        workItem: SesoriWorkItemRef(id: "w1", name: "Pricing titles"),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              initialStreamingText: const {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(of: find.byKey(AgentMessageSheetBody.workItemKey), matching: find.text("Pricing titles")),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(AgentMessageSheetBody.workItemKey));
       await tester.pumpAndSettle();
 
       expect(opened, [("seo", "SEO")]);
@@ -2141,6 +2193,7 @@ void main() {
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
+                    workItem: null,
                   ),
                 ),
               ],
@@ -2216,6 +2269,7 @@ void main() {
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
+                    workItem: null,
                   ),
                 ),
               ],

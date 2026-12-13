@@ -12,13 +12,15 @@ import "../session_detail_presentation_scope.dart";
 import "transcript_markdown_sheet.dart";
 
 /// One message between Sesori and its agent [agentName] ([agentId]), going
-/// [direction], whose recipient and text are known.
+/// [direction], whose recipient and text are known, with the [workItem] it
+/// handed the agent, if any.
 typedef AgentMessage = ({
   String agentId,
   String agentName,
   String text,
   int? sentAt,
   SesoriMessageDirection direction,
+  SesoriWorkItemRef? workItem,
 });
 
 /// [line] as a message the sheet shows, or null for one Sesori is still
@@ -30,21 +32,24 @@ AgentMessage? agentMessageOf({required AgentTalkLine line}) => switch (line) {
     text: text,
     sentAt: sentAt,
     direction: SesoriMessageDirection.toSesori,
+    workItem: null,
   ),
   AgentTalkFromSesori(status: TranscriptStepStatus.failed) || AgentTalkFromSesori(message: null) => null,
-  AgentTalkFromSesori(message: (:final agentId, :final agentName, :final text)?, :final sentAt) => (
+  AgentTalkFromSesori(message: (:final agentId, :final agentName, :final text)?, :final sentAt, :final workItem) => (
     agentId: agentId,
     agentName: agentName,
     text: text,
     sentAt: sentAt,
     direction: SesoriMessageDirection.toAgent,
+    workItem: workItem,
   ),
 };
 
 /// Opens [message] in a sheet on touch or a dialog under a pointer: who sent
 /// it to whom and when, its text, and below it [reply], the next message the
-/// other way, when there is one. Its ⋯ menu opens the agent's page through
-/// [openAgent], as tapping the talk did before.
+/// other way, when there is one. Its ⋯ menu, and the chip of a work item the
+/// message handed over, open the agent's page through [openAgent], which
+/// shows its work.
 Future<void> showAgentMessageSheet({
   required BuildContext context,
   required AgentMessage message,
@@ -91,6 +96,9 @@ class const AgentMessageSheetBody({
 }) extends StatelessWidget {
   /// Finds the ⋯ menu's Open item in widget tests.
   static const openAgentKey = ValueKey("agentMessage.openAgent");
+
+  /// Finds the handed-over work item's chip in widget tests.
+  static const workItemKey = ValueKey("agentMessage.workItem");
 
   /// Finds the reply in widget tests.
   static const replyKey = ValueKey("agentMessage.reply");
@@ -147,6 +155,20 @@ class const AgentMessageSheetBody({
               spacing: prego.spacing.md,
               children: [
                 TranscriptSheetMarkdown(markdown: message.text, onTapLink: onTapLink),
+                if (message.workItem case final item?)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SelectionContainer.disabled(
+                      child: PregoButtonsSolid(
+                        key: workItemKey,
+                        label: item.name,
+                        leadingIcon: TablerRegular.checklist,
+                        hierarchy: PregoButtonsSolidHierarchy.secondary,
+                        size: PregoButtonsSolidSize.sm,
+                        onPressed: onOpenAgent,
+                      ),
+                    ),
+                  ),
                 if (reply != null)
                   Container(
                     key: replyKey,
