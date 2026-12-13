@@ -7,8 +7,8 @@ The open choices were answered on 2026-12-13 (all recommended options); see [PLA
 | 1 | monorepo | 🌱 [report-issue] Raise the plan [step 1/8] | merged (#3282) |
 | 2 | auth server | ⚙️ [report-issue] POST /issue-reports with private-repo mirror [step 2/8] | approved, held until the GitHub App keys are set (sesori_auth_server#136) |
 | 3 | monorepo | ⚙️ [report-issue] Shared issue-report redactor and wire model [step 3/8] | merged (#3283) |
-| 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | in PR |
-| 5 | monorepo | ⚙️ [report-issue] Report an issue editor and Settings entry [step 5/8] | not started |
+| 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | merged (#3289) |
+| 5 | monorepo | ⚙️ [report-issue] Report an issue editor and Settings entry [step 5/8] | in PR (split 5.a core, 5.b UI) |
 | 6 | monorepo | 🌿 [report-issue] Review and send on report To-dos [step 6/8] | not started |
 | 7 | monorepo | 🌱 [report-issue] Regression docs for issue reports [step 7/8] | not started |
 | 8 | monorepo | 🌱 [report-issue] Record the L3 run and retire the plan [step 8/8] | not started |
@@ -25,3 +25,8 @@ Deviations:
 - Step 3: one sealed `SesoriInboxTodoKind` on the wire model instead of two nullable fields (PLAN Data shapes).
 - Step 4: bridge schema 48 → 49 (the `issue_report` column); the bridge `Todo` gets a sealed `TodoKind`; the 7-day
   duplicate rule counts reports the user rejected (discarded), not ones Sesori withdrew.
+- Step 5: split into stacked 5.a (API, repository, service, cubit) and 5.b (editor, confirmation, Settings entry)
+  for size. Desktop settings has no routes, so its editor opens as an in-window page over the General tab; mobile
+  gets `/settings/report-issue`. The OS line comes from the OAuth device descriptor; an agent draft's `os` joins
+  the app's and the computer's OS. Submission ids are `isr_` plus 32 random hex. No analytics events (they need an
+  auth-server schema change); the route counts as the Settings screen.
