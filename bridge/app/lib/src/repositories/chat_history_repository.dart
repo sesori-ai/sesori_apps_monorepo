@@ -299,7 +299,7 @@ class ChatHistoryRepository({
         info: marked,
         parts: [
           for (final row in partRows)
-            if (MessagePart.fromJson(jsonDecodeMap(row.partJson)) case final MessagePartText text) text,
+            if (_decodeStoredPart(json: jsonDecodeMap(row.partJson)) case final MessagePartText text) text,
         ],
       );
     }
@@ -1585,13 +1585,15 @@ class ChatHistoryRepository({
   /// attachment, which the shared union would read as unknown, becomes its
   /// metadata, as a page shows it when its spill file is gone, so an
   /// image-only prompt stays listed.
-  MessagePart _indexPart({required Map<String, dynamic> json}) => MessagePart.fromJson(switch (json["attachment"]) {
-    final Map<String, dynamic> attachment when attachment["source"] == "stored_file" => {
-      ...json,
-      "attachment": _metadataAttachment(attachment: attachment),
+  MessagePart _indexPart({required Map<String, dynamic> json}) => _decodeStoredPart(
+    json: switch (json["attachment"]) {
+      final Map<String, dynamic> attachment when attachment["source"] == "stored_file" => {
+        ...json,
+        "attachment": _metadataAttachment(attachment: attachment),
+      },
+      _ => json,
     },
-    _ => json,
-  });
+  );
 
   /// The output and error of the stored tool part [partId] of message
   /// [messageId], read by its primary key.
