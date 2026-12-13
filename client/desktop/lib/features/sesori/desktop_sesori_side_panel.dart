@@ -9,7 +9,7 @@ import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriIn
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/external_link.dart";
-import "desktop_mcp_inventory.dart";
+import "desktop_todo_openers.dart";
 
 /// Makes the cubits of the panel's Calendar tab, agent pages and Sesori's
 /// work list. The Agents tab reads the [AgentsCubit] above it, which the page
@@ -125,6 +125,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
       createFilePreviewCubit: widget.content.createFilePreviewCubit,
       knownClosed: knownClosed,
       openMcpInventory: openDesktopMcpInventory,
+      openIssueReportEditor: openDesktopIssueReportEditor,
     ),
   );
 

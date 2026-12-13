@@ -22,8 +22,8 @@ import "../../core/widgets/desktop_panel_resize_handle.dart";
 import "../../core/widgets/desktop_title_line.dart";
 import "desktop_disconnected_pane.dart";
 import "desktop_file_access_card.dart";
-import "desktop_mcp_inventory.dart";
 import "desktop_sesori_side_panel.dart";
+import "desktop_todo_openers.dart";
 
 /// Builds Sesori's chat with a profile's orchestrator session; the router
 /// passes the session page in, so this feature does not import it.
@@ -524,6 +524,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
         createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
         knownClosed: knownClosed,
         openMcpInventory: openDesktopMcpInventory,
+        openIssueReportEditor: openDesktopIssueReportEditor,
       ),
     );
   }
@@ -547,6 +548,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
             createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
             knownClosed: false,
             openMcpInventory: openDesktopMcpInventory,
+            openIssueReportEditor: openDesktopIssueReportEditor,
           ),
         ),
       ),

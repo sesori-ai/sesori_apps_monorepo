@@ -105,7 +105,12 @@ void main() {
   });
 
   testWidgets("confirms the redacted payload, sends it, and closes from the sent panel", (tester) async {
-    when(() => service.send(request: any(named: "request"))).thenAnswer((_) async => const IssueReportSent());
+    when(
+      () => service.send(
+        origin: any(named: "origin"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => const IssueReportSent());
     await pumpEditor(tester: tester);
 
     await fillAndSend(tester: tester);
@@ -119,7 +124,12 @@ void main() {
     await tester.tap(find.byKey(const Key("issue-report-confirm-send")));
     await tester.pumpAndSettle();
 
-    final sent = verify(() => service.send(request: captureAny(named: "request"))).captured.single;
+    final sent = verify(
+      () => service.send(
+        origin: any(named: "origin"),
+        request: captureAny(named: "request"),
+      ),
+    ).captured.single;
     expect((sent as IssueReportSubmitRequest).title, "Sessions vanish in <project-1>");
     expect(find.text("Report sent"), findsOneWidget);
 
@@ -136,12 +146,20 @@ void main() {
 
     expect(find.byKey(const Key("issue-report-confirmation")), findsNothing);
     expect(find.text("Sessions vanish"), findsOneWidget);
-    verifyNever(() => service.send(request: any(named: "request")));
+    verifyNever(
+      () => service.send(
+        origin: any(named: "origin"),
+        request: any(named: "request"),
+      ),
+    );
   });
 
   testWidgets("a failed send keeps the draft and says why", (tester) async {
     when(
-      () => service.send(request: any(named: "request")),
+      () => service.send(
+        origin: any(named: "origin"),
+        request: any(named: "request"),
+      ),
     ).thenAnswer((_) async => const IssueReportSendFailed(failure: IssueReportSendFailure.rateLimited));
     await pumpEditor(tester: tester);
     await fillAndSend(tester: tester);

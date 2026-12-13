@@ -1,10 +1,13 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/test_helpers.dart";
+
 class _MockIssueReportRepository() extends Mock implements IssueReportRepository;
+
+class _MockInboxRepository() extends Mock implements InboxRepository;
 
 const _appVersions = IssueReportVersionsAttachment(
   appVersion: "2.0.0",
@@ -38,9 +41,12 @@ void main() {
   late _MockIssueReportRepository repository;
   late MockProjectRepository projectRepository;
   late MockConnectionService connectionService;
+  late _MockInboxRepository inboxRepository;
+  late MockProductAnalyticsService analytics;
   late IssueReportService service;
 
   setUpAll(() {
+    registerAllFallbackValues();
     registerFallbackValue(
       const IssueReportSubmitRequest(
         submissionId: "fallback",
@@ -59,6 +65,8 @@ void main() {
     repository = _MockIssueReportRepository();
     projectRepository = MockProjectRepository();
     connectionService = MockConnectionService();
+    inboxRepository = _MockInboxRepository();
+    analytics = stubbedProductAnalyticsService();
     when(() => repository.devicePlatform).thenReturn(DevicePlatform.ios);
     when(repository.readAppVersions).thenAnswer((_) async => _appVersions);
     when(() => connectionService.currentStatus).thenReturn(const ConnectionStatus.disconnected());
@@ -67,6 +75,8 @@ void main() {
       projectRepository: projectRepository,
       connectionService: connectionService,
       authSession: FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser())),
+      inboxRepository: inboxRepository,
+      productAnalyticsService: analytics,
     );
   });
 
@@ -167,7 +177,45 @@ void main() {
     test("a completed submit counts as sent", () async {
       when(() => repository.submit(request: any(named: "request"))).thenAnswer((_) async {});
 
-      expect(await service.send(request: request), isA<IssueReportSent>());
+      expect(await service.send(origin: const IssueReportFromSettings(), request: request), isA<IssueReportSent>());
+      verifyZeroInteractions(inboxRepository);
+    });
+
+    group("from an agent's To-do", () {
+      const sentOutcome = SesoriTodoOutcome.done(note: IssueReportService.sentTodoNote);
+
+      test("settles the To-do once the report was sent", () async {
+        when(() => repository.submit(request: any(named: "request"))).thenAnswer((_) async {});
+        when(
+          () => inboxRepository.settleTodo(todoId: "todo-1", outcome: sentOutcome),
+        ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+
+        expect(await service.send(origin: _agentDraft, request: request), isA<IssueReportSent>());
+        verify(() => inboxRepository.settleTodo(todoId: "todo-1", outcome: sentOutcome)).called(1);
+        final reported = verify(
+          () => analytics.logEvent(
+            event: captureAny(named: "event"),
+            occurredAtUtc: any(named: "occurredAtUtc"),
+          ),
+        ).captured;
+        expect(reported, [const ProductAnalyticsEvent.inboxTodoFinished(outcome: AnalyticsInboxTodoOutcome.done)]);
+      });
+
+      test("still counts as sent when the To-do cannot settle", () async {
+        when(() => repository.submit(request: any(named: "request"))).thenAnswer((_) async {});
+        when(
+          () => inboxRepository.settleTodo(todoId: "todo-1", outcome: sentOutcome),
+        ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+
+        expect(await service.send(origin: _agentDraft, request: request), isA<IssueReportSent>());
+      });
+
+      test("leaves the To-do open when the report failed", () async {
+        when(() => repository.submit(request: any(named: "request"))).thenThrow(ApiError.generic());
+
+        expect(await service.send(origin: _agentDraft, request: request), isA<IssueReportSendFailed>());
+        verifyZeroInteractions(inboxRepository);
+      });
     });
 
     for (final (error, failure) in [
@@ -179,7 +227,7 @@ void main() {
       test("maps $error to $failure", () async {
         when(() => repository.submit(request: any(named: "request"))).thenThrow(error);
 
-        final result = await service.send(request: request);
+        final result = await service.send(origin: const IssueReportFromSettings(), request: request);
 
         expect(result, isA<IssueReportSendFailed>().having((failed) => failed.failure, "failure", failure));
       });

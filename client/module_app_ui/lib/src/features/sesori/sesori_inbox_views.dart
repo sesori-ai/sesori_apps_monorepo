@@ -13,6 +13,7 @@ import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
 import "../../widgets/markdown_styles.dart";
+import "../issue_report/issue_report_editor_view.dart";
 import "../mcp/mcp_inventory_view.dart";
 import "../session_detail/question_page/question_page_question.dart";
 import "../session_detail/question_page/question_page_screen.dart";
@@ -762,6 +763,7 @@ Future<void> showSesoriTodo({
   /// As [SesoriTodoDetail.knownClosed].
   required bool knownClosed,
   required McpInventoryOpener openMcpInventory,
+  required IssueReportEditorOpener openIssueReportEditor,
 }) {
   final cubit = context.read<InboxCubit>();
   return showPregoModal<void>(
@@ -777,6 +779,7 @@ Future<void> showSesoriTodo({
           createFilePreviewCubit: createFilePreviewCubit,
           knownClosed: knownClosed,
           openMcpInventory: openMcpInventory,
+          openIssueReportEditor: openIssueReportEditor,
         ),
       ),
     ),
@@ -838,6 +841,7 @@ class const SesoriTodoPage({
   /// As [SesoriTodoDetail.knownClosed].
   required final bool knownClosed,
   required final McpInventoryOpener openMcpInventory,
+  required final IssueReportEditorOpener openIssueReportEditor,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -855,6 +859,7 @@ class const SesoriTodoPage({
               createFilePreviewCubit: createFilePreviewCubit,
               knownClosed: knownClosed,
               openMcpInventory: openMcpInventory,
+              openIssueReportEditor: openIssueReportEditor,
             ),
           ),
         ),
@@ -867,7 +872,8 @@ class const SesoriTodoPage({
 /// links, a Sign in button while an MCP sign-in To-do is open, the user's
 /// refine request and Sesori's reply, then, while it is
 /// open, an optional note and Done, Reject and Refine, which each send the
-/// note; or who closed it. It follows the [InboxCubit]'s copy of [todo], and
+/// note (an agent's issue report offers Review and send, and Discard); or who
+/// closed it. It follows the [InboxCubit]'s copy of [todo], and
 /// closes its own route once the user closed the To-do.
 class const SesoriTodoDetail({
   super.key,
@@ -882,6 +888,9 @@ class const SesoriTodoDetail({
 
   /// Opens the MCP inventory where an MCP sign-in To-do's server signs in.
   required final McpInventoryOpener openMcpInventory,
+
+  /// Opens the issue report editor on an agent's report To-do's draft.
+  required final IssueReportEditorOpener openIssueReportEditor,
 }) extends StatefulWidget {
   @override
   State<SesoriTodoDetail> createState() => _SesoriTodoDetailState();
@@ -929,6 +938,10 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
       InboxSendFailed() || InboxSendChanged() || null => null,
     };
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    final issueReport = switch (todo.kind) {
+      final SesoriInboxIssueReport report => report,
+      _ => null,
+    };
     return QuestionPageLinks(
       onTapLink: _inboxLinkTapHandler(
         context: context,
@@ -1047,7 +1060,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
               ),
               const SizedBox(height: PregoSpacing.sm),
               Text(
-                loc.sesoriTodoNoteHelp,
+                issueReport == null ? loc.sesoriTodoNoteHelp : loc.sesoriTodoIssueReportHelp,
                 style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
               ),
               const SizedBox(height: PregoSpacing.xl),
@@ -1055,30 +1068,63 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                 spacing: PregoSpacing.md,
                 runSpacing: PregoSpacing.md,
                 children: [
-                  PregoButtonsSolid(
-                    key: Key("sesori-todo-done-${todo.id}"),
-                    label: loc.sesoriTodoDone,
-                    hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                    size: PregoButtonsSolidSize.md,
-                    isLoading: sending == TodoOutcomeKind.done,
-                    onPressed: sending != null || blocked != null ? null : () => unawaited(_markDone(context: context)),
-                  ),
-                  PregoButtonsSolid(
-                    key: Key("sesori-todo-reject-${todo.id}"),
-                    label: loc.sesoriTodoReject,
-                    hierarchy: PregoButtonsSolidHierarchy.secondary,
-                    size: PregoButtonsSolidSize.md,
-                    isLoading: sending == TodoOutcomeKind.reject,
-                    onPressed: sending != null || blocked != null ? null : () => unawaited(_reject(context: context)),
-                  ),
-                  PregoButtonsSolid(
-                    key: Key("sesori-todo-refine-${todo.id}"),
-                    label: loc.sesoriTodoRefine,
-                    hierarchy: PregoButtonsSolidHierarchy.secondary,
-                    size: PregoButtonsSolidSize.md,
-                    isLoading: sending == TodoOutcomeKind.refine,
-                    onPressed: sending != null || blocked != null ? null : () => unawaited(_refine(context: context)),
-                  ),
+                  // The report goes out from the editor, which settles the To-do.
+                  if (issueReport != null) ...[
+                    PregoButtonsSolid(
+                      key: Key("sesori-todo-review-report-${todo.id}"),
+                      label: loc.sesoriTodoReviewAndSend,
+                      hierarchy: PregoButtonsSolidHierarchy.primary,
+                      size: PregoButtonsSolidSize.md,
+                      onPressed: sending != null || blocked != null
+                          ? null
+                          : () => unawaited(
+                              widget.openIssueReportEditor(
+                                context: context,
+                                origin: IssueReportFromAgent(
+                                  todoId: todo.id,
+                                  title: todo.title,
+                                  description: todo.details,
+                                  report: issueReport,
+                                ),
+                              ),
+                            ),
+                    ),
+                    PregoButtonsSolid(
+                      key: Key("sesori-todo-discard-${todo.id}"),
+                      label: loc.sesoriTodoDiscard,
+                      hierarchy: PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.md,
+                      isLoading: sending == TodoOutcomeKind.reject,
+                      onPressed: sending != null || blocked != null ? null : () => unawaited(_reject(context: context)),
+                    ),
+                  ] else ...[
+                    PregoButtonsSolid(
+                      key: Key("sesori-todo-done-${todo.id}"),
+                      label: loc.sesoriTodoDone,
+                      hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                      size: PregoButtonsSolidSize.md,
+                      isLoading: sending == TodoOutcomeKind.done,
+                      onPressed: sending != null || blocked != null
+                          ? null
+                          : () => unawaited(_markDone(context: context)),
+                    ),
+                    PregoButtonsSolid(
+                      key: Key("sesori-todo-reject-${todo.id}"),
+                      label: loc.sesoriTodoReject,
+                      hierarchy: PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.md,
+                      isLoading: sending == TodoOutcomeKind.reject,
+                      onPressed: sending != null || blocked != null ? null : () => unawaited(_reject(context: context)),
+                    ),
+                    PregoButtonsSolid(
+                      key: Key("sesori-todo-refine-${todo.id}"),
+                      label: loc.sesoriTodoRefine,
+                      hierarchy: PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.md,
+                      isLoading: sending == TodoOutcomeKind.refine,
+                      onPressed: sending != null || blocked != null ? null : () => unawaited(_refine(context: context)),
+                    ),
+                  ],
                 ],
               ),
               PregoAnimatedSize(

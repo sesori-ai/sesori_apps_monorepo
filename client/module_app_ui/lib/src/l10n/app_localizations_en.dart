@@ -5011,6 +5011,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoNoteHelp => 'Each button sends your note. Refine sends the To-do back to Sesori to change it.';
 
   @override
+  String get sesoriTodoReviewAndSend => 'Review and send';
+
+  @override
+  String get sesoriTodoDiscard => 'Discard';
+
+  @override
+  String get sesoriTodoIssueReportHelp =>
+      'Nothing is sent until you review the report. Discard closes it and sends your note to the agent.';
+
+  @override
   String get sesoriTodoTitle => 'To-do';
 
   @override
