@@ -455,6 +455,22 @@ void main() {
       expect(response.body, isEmpty);
     });
 
+    test("report_issue is neither listed nor run until the server takes issue reports", () async {
+      final listed = ((await rpc(method: "tools/list", params: null))["result"] as Map<String, dynamic>)["tools"];
+      final names = [for (final tool in listed as List<dynamic>) (tool as Map<String, dynamic>)["name"]];
+      expect(names, isNot(contains("report_issue")));
+      expect(
+        (await rpc(
+          method: "tools/call",
+          params: {
+            "name": "report_issue",
+            "arguments": {"title": "Fixture", "description": "Fixture"},
+          },
+        ))["error"],
+        containsPair("code", -32602),
+      );
+    }, skip: issueReportsEnabled);
+
     test("ping answers and tools/list names every tool", () async {
       expect((await rpc(method: "ping", params: null))["result"], <String, dynamic>{});
 
@@ -527,7 +543,7 @@ void main() {
           "list_todos",
           "update_todo",
           "withdraw_todo",
-          "report_issue",
+          if (issueReportsEnabled) "report_issue",
           "notify_user",
           "list_duties",
           "create_duty",

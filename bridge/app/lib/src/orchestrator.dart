@@ -1326,7 +1326,7 @@ class Orchestrator({
         SesoriMcpRequestDispatcher.getGuideTool,
         for (final group in toolGroups)
           for (final tool in group.tools) tool.name,
-      }, sesoriToolNames),
+      }, issueReportsEnabled ? sesoriToolNames : sesoriToolNames.difference({"report_issue"})),
       "The orchestrator's tool groups must offer exactly sesoriToolNames.",
     );
     final toolGroupSettingsService = ToolGroupSettingsService(settings: _bridgeSettingsRepository, groups: toolGroups);

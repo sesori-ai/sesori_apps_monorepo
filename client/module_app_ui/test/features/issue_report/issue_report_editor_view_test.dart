@@ -172,6 +172,28 @@ void main() {
     expect(find.text("The list went empty."), findsOneWidget);
   });
 
+  for (final (failure, message) in [
+    (IssueReportSendFailure.serverError, "The report wasn't sent because of a problem on our side. Try again later."),
+    (IssueReportSendFailure.unavailable, "The report wasn't sent. Check your connection and try again."),
+  ]) {
+    testWidgets("a $failure send says so and keeps the draft", (tester) async {
+      when(
+        () => service.send(
+          origin: any(named: "origin"),
+          request: any(named: "request"),
+        ),
+      ).thenAnswer((_) async => IssueReportSendFailed(failure: failure));
+      await pumpEditor(tester: tester);
+      await fillAndSend(tester: tester);
+
+      await tester.tap(find.byKey(const Key("issue-report-confirm-send")));
+      await tester.pumpAndSettle();
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.text("Sessions vanish"), findsOneWidget);
+    });
+  }
+
   testWidgets("the confirmation lists the excerpt and the denied contact when present", (tester) async {
     await tester.pumpWidget(
       MaterialApp(

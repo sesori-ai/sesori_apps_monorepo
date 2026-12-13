@@ -11,6 +11,7 @@ export "src/crypto/sha256.dart";
 export "src/extensions/sugar_dart.dart";
 export "src/issue_report/issue_report_redaction_context.dart";
 export "src/issue_report/issue_report_redactor.dart";
+export "src/issue_report/issue_reports_enabled.dart";
 export "src/models/auth/account_status.dart";
 export "src/models/auth/auth_client_type.dart";
 export "src/models/auth/auth_device_info_builder.dart";

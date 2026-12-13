@@ -16,6 +16,9 @@ enum IssueReportSendFailure() {
   /// The server refused the report's content.
   rejected,
 
-  /// The server could not be reached or failed.
+  /// The server answered with another error, such as a 404 or a 5xx.
+  serverError,
+
+  /// The server could not be reached.
   unavailable,
 }

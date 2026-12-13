@@ -104,6 +104,7 @@ class IssueReportService({
         failure: switch (error) {
           NonSuccessCodeError(errorCode: 429) => IssueReportSendFailure.rateLimited,
           NonSuccessCodeError(errorCode: 400) => IssueReportSendFailure.rejected,
+          NonSuccessCodeError() => IssueReportSendFailure.serverError,
           _ => IssueReportSendFailure.unavailable,
         },
       );

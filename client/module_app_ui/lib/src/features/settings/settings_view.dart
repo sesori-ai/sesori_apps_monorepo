@@ -230,13 +230,14 @@ class const SettingsAppInfo({
                   trailing: const Icon(TablerRegular.external_link),
                   onTap: onBookCall,
                 ),
-              PregoGroupedRow(
-                key: const Key("settings_support_report_issue"),
-                icon: TablerRegular.bug,
-                title: Text(loc.settingsSupportReportIssue),
-                trailing: const Icon(TablerRegular.chevron_right),
-                onTap: onReportIssue,
-              ),
+              if (issueReportsEnabled)
+                PregoGroupedRow(
+                  key: const Key("settings_support_report_issue"),
+                  icon: TablerRegular.bug,
+                  title: Text(loc.settingsSupportReportIssue),
+                  trailing: const Icon(TablerRegular.chevron_right),
+                  onTap: onReportIssue,
+                ),
               _SupportRow(
                 icon: TablerRegular.mail,
                 title: loc.settingsSupportEmail,

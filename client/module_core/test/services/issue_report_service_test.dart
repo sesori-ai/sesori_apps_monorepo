@@ -1,3 +1,6 @@
+import "dart:async";
+import "dart:io";
+
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -221,7 +224,10 @@ void main() {
     for (final (error, failure) in [
       (ApiError.nonSuccessCode(errorCode: 429, rawErrorString: null), IssueReportSendFailure.rateLimited),
       (ApiError.nonSuccessCode(errorCode: 400, rawErrorString: null), IssueReportSendFailure.rejected),
-      (ApiError.nonSuccessCode(errorCode: 503, rawErrorString: null), IssueReportSendFailure.unavailable),
+      (ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null), IssueReportSendFailure.serverError),
+      (ApiError.nonSuccessCode(errorCode: 503, rawErrorString: null), IssueReportSendFailure.serverError),
+      (ApiError.dartHttpClient(const SocketException("offline")), IssueReportSendFailure.unavailable),
+      (ApiError.dartHttpClient(TimeoutException("slow")), IssueReportSendFailure.unavailable),
       (ApiError.generic(), IssueReportSendFailure.unavailable),
     ]) {
       test("maps $error to $failure", () async {

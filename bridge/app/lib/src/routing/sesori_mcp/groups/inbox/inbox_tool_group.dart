@@ -1,4 +1,5 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority, SesoriNotificationKind, SesoriToolDetail;
+import "package:sesori_shared/sesori_shared.dart"
+    show SesoriInboxPriority, SesoriNotificationKind, SesoriToolDetail, issueReportsEnabled;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../push/push_send_outcome.dart";
@@ -46,12 +47,16 @@ class InboxToolGroup({
   String get instructions =>
       "Sesori asks the user with file_question_page and hands them work only they can do with file_todo. "
       "Neither blocks: answers, outcomes and the user's questions about To-dos come back later as Sesori notices. "
-      "Keep waiting pages and To-dos current: update or withdraw one that went stale. Sesori and its agents report "
-      "problems with Sesori itself with report_issue, for the user to review and send, and notify the user's phone "
-      "with notify_user only when the user asked to be told or something critical can't wait.";
+      "Keep waiting pages and To-dos current: update or withdraw one that went stale. "
+      "${issueReportsEnabled ? "Sesori and its agents report problems with Sesori itself with report_issue, for the user to review and send. " : ""}"
+      "Sesori and its agents notify the user's phone with notify_user only when the user asked to be told or "
+      "something critical can't wait.";
 
   @override
-  List<SesoriToolDefinition> get tools => [for (final tool in InboxTool.values) tool.definition];
+  List<SesoriToolDefinition> get tools => [
+    for (final tool in InboxTool.values)
+      if (issueReportsEnabled || tool != InboxTool.reportIssue) tool.definition,
+  ];
 
   /// None: the tool descriptions say enough.
   @override
@@ -191,6 +196,9 @@ class InboxToolGroup({
               "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn."
               "${_waiters(waiters: waiters)}",
         );
+      // Unlisted while the server takes no reports, but a client may still call it.
+      case InboxTool.reportIssue when !issueReportsEnabled:
+        return const SesoriToolFailure(text: "report_issue is not available yet.");
       case InboxTool.reportIssue:
         final args = _arguments.parse(json: arguments, fromJson: ReportIssueArguments.fromJson);
         final result = await _reports.file(

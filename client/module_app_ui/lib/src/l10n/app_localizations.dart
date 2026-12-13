@@ -9256,11 +9256,17 @@ abstract class AppLocalizations {
   /// **'The report wasn\'t accepted. Shorten its fields and try again.'**
   String get issueReportFailedRejected;
 
-  /// Shown when an issue report could not be sent
+  /// Shown when an issue report could not reach the server (no connection or a timeout). The draft is kept.
   ///
   /// In en, this message translates to:
   /// **'The report wasn\'t sent. Check your connection and try again.'**
   String get issueReportFailedUnavailable;
+
+  /// Shown under the issue report editor when the server answered the send with an error other than a rate limit or a refused report, such as a 404 or a 5xx. The draft is kept.
+  ///
+  /// In en, this message translates to:
+  /// **'The report wasn\'t sent because of a problem on our side. Try again later.'**
+  String get issueReportFailedServerError;
 
   /// Heading shown after an issue report was sent
   ///
