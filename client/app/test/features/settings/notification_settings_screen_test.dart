@@ -42,7 +42,6 @@ void main() {
     when(() => service.getAll()).thenAnswer(
       (_) async => {
         NotificationCategory.aiInteraction: true,
-        NotificationCategory.sessionMessage: true,
         NotificationCategory.connectionStatus: true,
         NotificationCategory.systemUpdate: true,
       },
@@ -71,6 +70,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
+    expect(find.text("Session messages"), findsNothing);
     await tester.tap(find.text("AI interactions"));
     await tester.pumpAndSettle();
 
@@ -121,17 +121,17 @@ void main() {
 
     expect(find.byKey(const ValueKey("notification_preference_loading_aiInteraction")), findsOneWidget);
     expect(find.byKey(const ValueKey("notification_preference_switch_aiInteraction")), findsNothing);
-    expect(find.byKey(const ValueKey("notification_preference_switch_sessionMessage")), findsOneWidget);
+    expect(find.byKey(const ValueKey("notification_preference_switch_connectionStatus")), findsOneWidget);
 
     await tester.tap(find.text("AI interactions"));
-    await tester.tap(find.text("Session messages"));
+    await tester.tap(find.text("Connection status"));
     await tester.pump();
 
     verify(
       () => service.setEnabled(category: NotificationCategory.aiInteraction, enabled: false),
     ).called(1);
     verify(
-      () => service.setEnabled(category: NotificationCategory.sessionMessage, enabled: false),
+      () => service.setEnabled(category: NotificationCategory.connectionStatus, enabled: false),
     ).called(1);
 
     aiResponse.complete(false);
@@ -150,7 +150,6 @@ void main() {
       if (attempt == 1) throw Exception("network unavailable");
       return {
         NotificationCategory.aiInteraction: true,
-        NotificationCategory.sessionMessage: true,
         NotificationCategory.connectionStatus: true,
         NotificationCategory.systemUpdate: true,
       };

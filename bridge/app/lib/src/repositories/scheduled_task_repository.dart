@@ -302,13 +302,6 @@ class ScheduledTaskRepository({required final ScheduledTaskDao _dao}) {
     return upcoming;
   }
 
-  /// Whether [sessionId]'s newest run has gone without a prompt of the
-  /// user's own since it started. False for a session no run went to.
-  Future<bool> isUnattendedRun({required String sessionId}) async {
-    final run = await _dao.getLatestRunOfSession(sessionId: sessionId);
-    return run != null && run.userPromptedAt == null;
-  }
-
   /// Records that the user sent their own prompt into [sessionId], on its
   /// newest run, unless that run already has one.
   Future<void> recordUserPrompted({required String sessionId, required DateTime at}) =>

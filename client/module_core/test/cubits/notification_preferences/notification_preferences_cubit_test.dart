@@ -11,12 +11,11 @@ class MockNotificationPreferencesService() extends Mock implements NotificationP
 void main() {
   late MockNotificationPreferencesService mockService;
   late Completer<bool> aiResponse;
-  late Completer<bool> sessionResponse;
+  late Completer<bool> systemResponse;
   final initialPreferences = <NotificationCategory, bool>{
     NotificationCategory.aiInteraction: true,
-    NotificationCategory.sessionMessage: false,
     NotificationCategory.connectionStatus: true,
-    NotificationCategory.systemUpdate: true,
+    NotificationCategory.systemUpdate: false,
   };
 
   setUp(() {
@@ -69,7 +68,7 @@ void main() {
       when(() => mockService.getAll()).thenAnswer((_) async => initialPreferences);
       when(
         () => mockService.setEnabled(
-          category: NotificationCategory.sessionMessage,
+          category: NotificationCategory.systemUpdate,
           enabled: true,
         ),
       ).thenAnswer((_) async => true);
@@ -78,7 +77,7 @@ void main() {
     act: (cubit) async {
       await Future<void>.delayed(Duration.zero);
       await cubit.toggle(
-        NotificationCategory.sessionMessage,
+        NotificationCategory.systemUpdate,
         enabled: true,
       );
     },
@@ -89,12 +88,12 @@ void main() {
       ),
       NotificationPreferencesState.loaded(
         preferences: initialPreferences,
-        updatingCategories: const {NotificationCategory.sessionMessage},
+        updatingCategories: const {NotificationCategory.systemUpdate},
       ),
       NotificationPreferencesState.loaded(
         preferences: {
           ...initialPreferences,
-          NotificationCategory.sessionMessage: true,
+          NotificationCategory.systemUpdate: true,
         },
         updatingCategories: const {},
       ),
@@ -103,7 +102,7 @@ void main() {
       verify(() => mockService.getAll()).called(1);
       verify(
         () => mockService.setEnabled(
-          category: NotificationCategory.sessionMessage,
+          category: NotificationCategory.systemUpdate,
           enabled: true,
         ),
       ).called(1);
@@ -116,7 +115,7 @@ void main() {
       when(() => mockService.getAll()).thenAnswer((_) async => initialPreferences);
       when(
         () => mockService.setEnabled(
-          category: NotificationCategory.sessionMessage,
+          category: NotificationCategory.systemUpdate,
           enabled: true,
         ),
       ).thenThrow(Exception("storage unavailable"));
@@ -125,7 +124,7 @@ void main() {
     act: (cubit) async {
       await Future<void>.delayed(Duration.zero);
       await cubit.toggle(
-        NotificationCategory.sessionMessage,
+        NotificationCategory.systemUpdate,
         enabled: true,
       );
     },
@@ -136,7 +135,7 @@ void main() {
       ),
       NotificationPreferencesState.loaded(
         preferences: initialPreferences,
-        updatingCategories: const {NotificationCategory.sessionMessage},
+        updatingCategories: const {NotificationCategory.systemUpdate},
       ),
       NotificationPreferencesState.loaded(
         preferences: initialPreferences,
@@ -174,7 +173,7 @@ void main() {
     "different categories update independently and keep confirmed values while loading",
     setUp: () {
       aiResponse = Completer<bool>();
-      sessionResponse = Completer<bool>();
+      systemResponse = Completer<bool>();
       when(() => mockService.getAll()).thenAnswer((_) async => initialPreferences);
       when(
         () => mockService.setEnabled(
@@ -185,9 +184,8 @@ void main() {
         final category = invocation.namedArguments[#category] as NotificationCategory;
         return switch (category) {
           NotificationCategory.aiInteraction => aiResponse.future,
-          NotificationCategory.sessionMessage => sessionResponse.future,
+          NotificationCategory.systemUpdate => systemResponse.future,
           NotificationCategory.connectionStatus ||
-          NotificationCategory.systemUpdate ||
           NotificationCategory.unknown => throw StateError("Unexpected category"),
         };
       });
@@ -196,12 +194,12 @@ void main() {
     act: (cubit) async {
       await Future<void>.delayed(Duration.zero);
       final aiUpdate = cubit.toggle(NotificationCategory.aiInteraction, enabled: false);
-      final sessionUpdate = cubit.toggle(NotificationCategory.sessionMessage, enabled: true);
+      final systemUpdateToggle = cubit.toggle(NotificationCategory.systemUpdate, enabled: true);
       await Future<void>.delayed(Duration.zero);
       aiResponse.complete(false);
       await Future<void>.delayed(Duration.zero);
-      sessionResponse.complete(true);
-      await Future.wait([aiUpdate, sessionUpdate]);
+      systemResponse.complete(true);
+      await Future.wait([aiUpdate, systemUpdateToggle]);
     },
     expect: () => [
       NotificationPreferencesState.loaded(
@@ -216,7 +214,7 @@ void main() {
         preferences: initialPreferences,
         updatingCategories: const {
           NotificationCategory.aiInteraction,
-          NotificationCategory.sessionMessage,
+          NotificationCategory.systemUpdate,
         },
       ),
       NotificationPreferencesState.loaded(
@@ -224,13 +222,13 @@ void main() {
           ...initialPreferences,
           NotificationCategory.aiInteraction: false,
         },
-        updatingCategories: const {NotificationCategory.sessionMessage},
+        updatingCategories: const {NotificationCategory.systemUpdate},
       ),
       NotificationPreferencesState.loaded(
         preferences: {
           ...initialPreferences,
           NotificationCategory.aiInteraction: false,
-          NotificationCategory.sessionMessage: true,
+          NotificationCategory.systemUpdate: true,
         },
         updatingCategories: const {},
       ),
@@ -254,7 +252,7 @@ void main() {
     accountStatuses.add(NotificationPreferencesAccountStatus.unavailable);
     accountStatuses.add(NotificationPreferencesAccountStatus.available);
     await Future<void>.delayed(Duration.zero);
-    secondLoad.complete({...initialPreferences, NotificationCategory.sessionMessage: true});
+    secondLoad.complete({...initialPreferences, NotificationCategory.systemUpdate: true});
     await Future<void>.delayed(Duration.zero);
     firstLoad.complete(initialPreferences);
     await Future<void>.delayed(Duration.zero);
@@ -262,7 +260,7 @@ void main() {
     expect(
       cubit.state,
       NotificationPreferencesState.loaded(
-        preferences: {...initialPreferences, NotificationCategory.sessionMessage: true},
+        preferences: {...initialPreferences, NotificationCategory.systemUpdate: true},
         updatingCategories: const {},
       ),
     );

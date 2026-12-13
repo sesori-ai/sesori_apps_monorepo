@@ -1306,12 +1306,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Questions and permission requests from active AI sessions';
 
   @override
-  String get notificationCategorySessionMessage => 'Session messages';
-
-  @override
-  String get notificationCategorySessionMessageDescription => 'New assistant messages from running sessions';
-
-  @override
   String get notificationCategoryConnectionStatus => 'Connection status';
 
   @override

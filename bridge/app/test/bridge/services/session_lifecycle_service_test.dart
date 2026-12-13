@@ -648,16 +648,13 @@ void main() {
         plugin.onAbort = () async {
           stateWhenStopped.add((archivedAt: await storedArchivedAt(), archiveNotified: plugin.lastArchivedSessionId));
         };
-        // Stop's own push suppression applies too.
+        // Stop's own announcement applies too.
         final started = <String>[];
-        final aborted = <String>[];
         abortService.abortStartedSessions.listen(started.add);
-        abortService.abortedSessions.listen(aborted.add);
 
         final update = await archive();
 
         expect(started, ["root-session"]);
-        expect(aborted, ["root-session"]);
         expect(plugin.abortCalls, [
           (sessionId: "backend-session", subAgents: PluginAbortSubAgentPolicy.stop, useAtomicStop: true),
         ]);

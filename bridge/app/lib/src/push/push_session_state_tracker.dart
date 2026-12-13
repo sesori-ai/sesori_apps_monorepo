@@ -4,17 +4,15 @@ import "package:sesori_shared/sesori_shared.dart";
 
 class PushSessionMaintenancePolicy() {
   static const rootIdlePruneTtl = Duration(minutes: 30);
-  static const messageRoleTtl = Duration(minutes: 30);
-  static const messageRoleHardCap = 10000;
 }
 
+/// Tracks what an immediate push needs from a session: its project. Parent
+/// links, busy state and open questions or permissions only decide when an
+/// idle subtree can be forgotten.
 class PushSessionStateTracker({required final DateTime Function() _now}) {
   final Map<String, _PushTrackedSessionState> _sessions = {};
-  final Map<String, _PushTrackedMessageRole> _messageRoles = {};
 
   int get sessionCount => _sessions.length;
-
-  int get messageRoleCount => _messageRoles.length;
 
   void handleEvent({required SesoriSseEvent event}) {
     final now = _now();
@@ -29,50 +27,17 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
         final sessionState = _stateForSession(sessionId: sessionID, touchedAt: now);
         switch (status) {
           case SessionStatusIdle():
-            sessionState.status = null;
+            sessionState.busy = false;
           case SessionStatusBusy():
           case SessionStatusRetry():
-            sessionState.status = status;
-            sessionState.previouslyBusy = true;
+            sessionState.busy = true;
         }
       case SesoriMessageUpdated(:final info):
-        _messageRoles[info.id] = _PushTrackedMessageRole(
-          role: switch (info) {
-            MessageAssistant(sender: MessageSender.agent) => _PushMessageRole.assistant,
-            MessageAssistant() => _PushMessageRole.system,
-            MessageUser() => _PushMessageRole.user,
-            MessageError() => _PushMessageRole.error,
-          },
-          sessionId: info.sessionID,
-          updatedAt: now,
-        );
-        final isNewMessage = !(_sessions[info.sessionID]?.messageIds.contains(info.id) ?? false);
-        _trackMessageForSession(
-          sessionId: info.sessionID,
-          messageId: info.id,
-          touchedAt: now,
-        );
-        final sessionState = _stateForSession(sessionId: info.sessionID, touchedAt: now);
-        // A notice Sesori sends shows as a Sesori row, not a user message, so
-        // only the user's own prompts count, whether they start a turn or
-        // steer one a notice started.
-        if (info is MessageUser && isNewMessage) sessionState.userPromptedSinceTurnEnd = true;
-      case SesoriMessageRemoved(:final messageID):
-        final sessionId = _untrackMessage(messageId: messageID);
-        if (sessionId != null) {
-          _stateForSession(sessionId: sessionId, touchedAt: now);
-        }
+        _stateForSession(sessionId: info.sessionID, touchedAt: now);
+      case SesoriMessageRemoved(:final sessionID):
+        _stateForSession(sessionId: sessionID, touchedAt: now);
       case SesoriMessagePartUpdated(:final part):
-        final messageRole = _messageRoles[part.messageID];
-        if (messageRole != null) {
-          _messageRoles[part.messageID] = _PushTrackedMessageRole(
-            role: messageRole.role,
-            sessionId: messageRole.sessionId,
-            updatedAt: now,
-          );
-        }
         _stateForSession(sessionId: part.sessionID, touchedAt: now);
-        _updateLatestAssistantText(part: part);
       case SesoriQuestionAsked(:final id, :final sessionID):
         _stateForSession(sessionId: sessionID, touchedAt: now).pendingQuestionIds.add(id);
       case SesoriQuestionReplied(:final requestID, :final sessionID):
@@ -123,41 +88,8 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
     }
   }
 
-  bool isSessionGroupFullyIdle({required String sessionId}) {
-    return _collectSubtreeStates(
-      rootSessionId: sessionId,
-    ).every((sessionState) => sessionState.status == null);
-  }
-
-  bool hasPendingInteraction({required String sessionId}) {
-    return _collectSubtreeStates(rootSessionId: sessionId).any(
-      (sessionState) =>
-          sessionState.pendingQuestionIds.isNotEmpty || sessionState.pendingPermissionRequestIds.isNotEmpty,
-    );
-  }
-
-  bool wasPreviouslyBusy({required String sessionId}) {
-    return _collectSubtreeStates(
-      rootSessionId: sessionId,
-    ).any((sessionState) => sessionState.previouslyBusy);
-  }
-
   String? getSessionProjectId({required String sessionId}) {
     return _sessions[sessionId]?.projectId;
-  }
-
-  /// Whether the user prompted [sessionId] since its last turn ended, with a
-  /// completion or a successful stop, and starts counting afresh.
-  bool takeUserPromptedSinceTurnEnd({required String sessionId}) {
-    final sessionState = _sessions[sessionId];
-    if (sessionState == null) return false;
-    final prompted = sessionState.userPromptedSinceTurnEnd;
-    sessionState.userPromptedSinceTurnEnd = false;
-    return prompted;
-  }
-
-  String? getLatestAssistantText({required String sessionId}) {
-    return _sessions[sessionId]?.latestAssistantText;
   }
 
   /// Root session ids whose whole subtree has been idle for at least
@@ -178,10 +110,6 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
     if (subtreeSessionIds.isEmpty) {
       return const <String>[];
     }
-    final subtreeMessageIds = subtreeSessionIds
-        .expand((sessionId) => _sessions[sessionId]?.messageIds ?? const <String>{})
-        .toList(growable: false);
-
     final rootParentId = _sessions[rootSessionId]?.parentId;
     _sessions[rootParentId]?.childIds.remove(rootSessionId);
     subtreeSessionIds.forEach(_sessions.remove);
@@ -190,55 +118,7 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
       sessionState.childIds.removeWhere(subtreeSessionIds.contains);
     }
 
-    subtreeMessageIds.forEach(_messageRoles.remove);
-
     return subtreeSessionIds.toList(growable: false);
-  }
-
-  void clearLatestAssistantTextForRootSubtree({required String rootSessionId}) {
-    for (final sessionId in _collectSubtreeSessionIds(rootSessionId: rootSessionId)) {
-      _sessions[sessionId]?.latestAssistantText = null;
-    }
-  }
-
-  void pruneMessageRoleMetadata() {
-    final cutoff = _now().subtract(PushSessionMaintenancePolicy.messageRoleTtl);
-    final expiredMessageIds = _messageRoles.entries
-        .where((entry) => entry.value.updatedAt.isBefore(cutoff))
-        .map((entry) => entry.key)
-        .toList(growable: false);
-    for (final messageId in expiredMessageIds) {
-      _untrackMessage(messageId: messageId);
-    }
-
-    if (_messageRoles.length <= PushSessionMaintenancePolicy.messageRoleHardCap) {
-      return;
-    }
-
-    final staleEntries = _messageRoles.entries.toList()
-      ..sort((left, right) => left.value.updatedAt.compareTo(right.value.updatedAt));
-    final overflow = _messageRoles.length - PushSessionMaintenancePolicy.messageRoleHardCap;
-    for (final entry in staleEntries.take(overflow)) {
-      _untrackMessage(messageId: entry.key);
-    }
-  }
-
-  String resolveRootSessionId({required String sessionId}) {
-    var current = sessionId;
-    final visited = <String>{};
-
-    while (true) {
-      if (!visited.add(current)) {
-        return current;
-      }
-
-      final parentId = _sessions[current]?.parentId;
-      if (parentId == null || !_sessions.containsKey(parentId)) {
-        return current;
-      }
-
-      current = parentId;
-    }
   }
 
   void _applyProjectsSummaryChildLinks({
@@ -288,12 +168,6 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
     return visited;
   }
 
-  Iterable<_PushTrackedSessionState> _collectSubtreeStates({required String rootSessionId}) {
-    return _collectSubtreeSessionIds(
-      rootSessionId: rootSessionId,
-    ).map((sessionId) => _sessions[sessionId]).nonNulls;
-  }
-
   void _clearPendingPermission({
     required String sessionId,
     required String requestId,
@@ -331,8 +205,6 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
       if (removedSessionState.parentId != null) {
         _sessions[removedSessionState.parentId]?.childIds.remove(sessionId);
       }
-
-      removedSessionState.messageIds.forEach(_messageRoles.remove);
     }
 
     for (final childId in orphanedChildIds) {
@@ -378,7 +250,7 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
       if (sessionState == null) {
         continue;
       }
-      if (sessionState.status != null ||
+      if (sessionState.busy ||
           sessionState.pendingQuestionIds.isNotEmpty ||
           sessionState.pendingPermissionRequestIds.isNotEmpty) {
         return null;
@@ -396,44 +268,14 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
     return latestTouch;
   }
 
-  _PushTrackedSessionState _stateForSession({required String sessionId, required DateTime? touchedAt}) {
-    final sessionState = _sessions.putIfAbsent(sessionId, _PushTrackedSessionState.new);
-    if (touchedAt != null) {
-      sessionState.lastTouchedAt = touchedAt;
-    }
-    return sessionState;
+  _PushTrackedSessionState _stateForSession({required String sessionId, required DateTime touchedAt}) {
+    return _sessions.putIfAbsent(sessionId, _PushTrackedSessionState.new)..lastTouchedAt = touchedAt;
   }
 
   _PushTrackedSessionState _summaryStateForSession({required String sessionId, required DateTime seededAt}) {
     final sessionState = _sessions.putIfAbsent(sessionId, _PushTrackedSessionState.new);
     sessionState.lastTouchedAt ??= seededAt;
     return sessionState;
-  }
-
-  void _trackMessageForSession({
-    required String sessionId,
-    required String messageId,
-    required DateTime touchedAt,
-  }) {
-    _stateForSession(sessionId: sessionId, touchedAt: touchedAt).messageIds.add(messageId);
-  }
-
-  String? _untrackMessage({required String messageId}) {
-    final sessionId = _messageRoles.remove(messageId)?.sessionId;
-    if (sessionId != null) {
-      _sessions[sessionId]?.messageIds.remove(messageId);
-    }
-    return sessionId;
-  }
-
-  void _updateLatestAssistantText({required MessagePart part}) {
-    final messageRole = _messageRoles[part.messageID];
-    if (part is! MessagePartText || messageRole == null) {
-      return;
-    }
-    if (messageRole.role != _PushMessageRole.assistant) return;
-
-    _stateForSession(sessionId: part.sessionID, touchedAt: null).latestAssistantText = part.text;
   }
 
   void _upsertSession({required Session session, required DateTime touchedAt}) {
@@ -458,26 +300,9 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
 final class _PushTrackedSessionState() {
   String? parentId;
   String? projectId;
-  SessionStatus? status;
-  bool previouslyBusy = false;
+  bool busy = false;
   final Set<String> childIds = <String>{};
-  final Set<String> messageIds = <String>{};
-  String? latestAssistantText;
-  bool userPromptedSinceTurnEnd = false;
   final Set<String> pendingQuestionIds = <String>{};
   final Set<String> pendingPermissionRequestIds = <String>{};
   DateTime? lastTouchedAt;
 }
-
-enum _PushMessageRole() {
-  user,
-  assistant,
-  system,
-  error,
-}
-
-final class const _PushTrackedMessageRole({
-  required final _PushMessageRole role,
-  required final String sessionId,
-  required final DateTime updatedAt,
-});

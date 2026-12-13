@@ -3,12 +3,12 @@
 ## Capability
 
 The bridge turns session activity into push notifications so a mobile user away from the app learns that an agent asked
-a question, requested permission, finished a turn, or that a bridge update exists. Mobile registers its device, honors
+a question, requested permission, or that a bridge update exists. A finished turn never pushes. Mobile registers its device, honors
 per-category preferences, renders foreground messages, and opens the right session on tap. Desktop never registers for
 push: while the window is hidden or unfocused, it derives question and permission attention locally from its
 authenticated relay stream and presents it through the desktop OS. Mobile provider delivery through Apple and Google is
 external. Every mobile push's title and body travel in plaintext (for example a question's text, a permission request's
-description, a To-do title, a finished turn's preview, a scheduled task's name or an urgent item's title) through
+description, a To-do title, a scheduled task's name or an urgent item's title) through
 Sesori's push service (the auth server) and Apple or Google, outside the end-to-end encrypted channel. The in-app
 explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payload carries must keep them accurate.
 
@@ -16,31 +16,20 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 
 - Mobile Settings places the Notifications entry first under Preferences, above Default input. Tapping it opens the
   existing notification settings page without changing notification preferences.
-- Immediate notifications exist only for question-asked, permission-asked, and installation-update events. Completion
-  fires after a debounced busy-to-idle transition, is blocked while a question or permission is pending, and is
-  suppressed for a user abort until the group is busy again. A Claude session
-  with background sub-agents stays busy until the last one and its wake-up turn
-  settle, so completion fires once for the whole span; a main-agent-only stop
-  (`keep`) does not suppress the completion the kept sub-agents later earn,
-  while a full stop does. A Codex root likewise defers idle and completion while
-  any tracked child runs, then releases them once after the last child settles.
-  Codex `keep` leaves retained descendants eligible for that later completion;
-  full scoped stop suppresses the next completion for the root session group,
-  including when the stopped scope is a named child.
-- A child prompt is attributed to its display (root) session. Question and permission notifications bypass bridge
-  cooldowns: a rapid follow-up must still be sent, including after an answered permission or question and when child
-  prompts share a root. Completion notifications retain their 30-second per-session cooldown. Every notification for
-  a session collapses to one identity derived identically by bridge, server, and client.
-- Sesori's sessions push by role. Its agents never push: no completion and no immediate question or permission
-  notification. Its orchestrator pushes a completion only when the user prompted it since its last turn ended (with a
-  completion or a successful stop). Notices are not user prompts, so a turn notices alone started completes silently,
-  and a notice steered into the user's turn does not take that turn's push away. Questions and permissions in the
-  orchestrator session still push. Ordinary sessions are unchanged.
+- Session notifications exist only for question-asked and permission-asked events, plus installation-update events.
+  No session, 1.x or Sesori's, pushes when a turn finishes, and the app has no "Session messages" setting. Pushes an
+  older bridge still sends under the retired `session_message` category decode as `unknown` in the app.
+- A child prompt is attributed to its display (root) session. The bridge has no push cooldown: a rapid
+  question or permission follow-up must still be sent, including after an answered permission or question and when child
+  prompts share a root. Every notification for a session collapses to one identity derived identically by bridge,
+  server, and client.
+- Sesori's agents push no question or permission notification; questions and permissions in Sesori's own session
+  still push.
 - A send failure is logged well enough to separate auth from transport failure and never fails the session flow that
   produced it.
-- Bridge push maintenance runs every ten minutes and prunes roots idle for 30 minutes, stale message roles, and
-  expired cooldown keys. A failing step is logged and does not stop the other steps. Each pass logs one debug summary
-  line: the pruned-root count, the tracked sessions, message roles and cooldown keys left, and the pass duration.
+- Bridge push maintenance runs every ten minutes and prunes roots idle for 30 minutes. A failing step is
+  logged and does not stop the other steps. Each pass logs one debug summary line: the pruned-root count, the
+  tracked sessions left, and the pass duration.
 - On macOS, public system-power callbacks suppress only connection-status pushes while a system-sleep episode has not
   produced a completed-wake callback (`kIOMessageSystemHasPoweredOn`, not `kIOMessageSystemWillPowerOn`). DarkWake never
   gates relay transport, requests, pings, reconnects, or plugin/session
@@ -89,10 +78,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   v1.9.1 bridge, or sent while the bridge was not registered, such as between a revocation and its re-registration),
   opens on the current computer as before. A foreground push keeps its computer id in the local
   notification it renders.
-- A 1.x scheduled run's completion push is suppressed until the user sends their own prompt into that session; each
-  new run suppresses it again, and its question and permission pushes are unchanged. A scheduled run that can't start
-  (not a v1.16 app's Run now, which answers in that app's alert) pushes the task name and a short reason under the
-  session-message category with event type `scheduled_task_run_failed` and the task id, limited and collapsed per task.
+- A 1.x scheduled run that can't start (not a v1.16 app's Run now, which answers in that app's alert) pushes the task
+  name and a short reason under the AI-interaction category with event type `scheduled_task_run_failed` and the task
+  id, collapsed per task.
   These pushes exist only while 1.x tasks still run, before Sesori is set up. See [Scheduled tasks](scheduled-tasks.md).
 - A push that names no session, such as a scheduled task's can't-start push or an `inbox_urgent` one, opens Sesori's
   home when tapped, from the foreground banner or the system tray. A push naming a 1.x session opens that session's
@@ -121,29 +109,22 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   cannot fail session work or desktop startup.
 - Mobile payloads carry category, event type, session, project, and computer (bridge id) identity, and user-visible
   event content. Question and
-  permission bodies use backend text; update bodies may include the version; completion uses the bounded session title
-  and up to ten whitespace-delimited words of the latest assistant text. The completion title is read from the stored
-  session at send time, so a session whose in-memory push state was pruned for idleness or lost to a bridge restart
-  still names itself; only a session with no stored title falls back to generic completion copy.
+  permission bodies use backend text; update bodies may include the version.
 
 ## Regression Levels
 
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included because external notification delivery is not a product heartbeat. |
-| L2 Routine | Bridge-push, Codex lifecycle, and desktop attention coverage detailed below. |
+| L2 Routine | Bridge-push and desktop attention coverage detailed below. |
 | L3 Release | Mobile client end to end on the release-target platform with a fake messaging source: FID registration including the device ID, a changed FID, logout, preference-gated foreground rendering, per-account persistence, notification-open routing including deferral and a switch to another computer, cancellation on open. Desktop automated coverage: hidden/unfocused local alert, click-to-focus/session navigation, resolve cancellation, toggle silence, logout isolation, and no push registration. |
-| L4 Extended | Packaged or external on the release-target client platform: real background or terminated-app delivery, disabling a category on one device suppressing its remote delivery there while another device still receives it, completion from another production plugin, account switch and logout isolation, a child prompt opening its root, a tap on another computer's push opening that computer and its session. |
+| L4 Extended | Packaged or external on the release-target client platform: real background or terminated-app delivery, disabling a category on one device suppressing its remote delivery there while another device still receives it, a question from another production plugin, account switch and logout isolation, a child prompt opening its root, a tap on another computer's push opening that computer and its session. |
 | L5 Full | Both mobile platforms end to end: OS permission denied then granted, collapse and replace across repeated notifications for one session, system-update notifications, and long-run maintenance pruning under many sessions. |
 
 L2 bridge-push coverage uses automated and headless bridge tests, a representative plugin, and a fake push client:
-current event-to-payload content mapping, collapse identity, project attribution, the computer id, completion debounce,
-pending-interaction blocking, abort suppression, completion cooldowns, rapid permission/question sends sharing a display
-session, maintenance step isolation, scheduled-run completion suppression lifted by a user prompt, and the per-task
-can't-start push.
-
-L2 Codex live write-path lifecycle coverage: the root stays busy while children run and emits one deferred idle after
-the last child settles.
+current event-to-payload content mapping, collapse identity, project attribution, the computer id, rapid
+permission/question sends sharing a display session, no push for a finished turn, maintenance step isolation, and the
+per-task can't-start push.
 
 L2 desktop unit/widget coverage: focused/disabled suppression and resume, asked/resolved classification, title lookup,
 category-only content, serialized multi-request writes and in-flight cancellation, initialization retry/Linux callback
@@ -159,9 +140,8 @@ identity, timestamping, notarization, or managed-device library-validation polic
 
 ## Exploration Guidance
 
-Vary which event arrives first and how tightly events cluster, since debounce, blocking, and rate limits interact: a
-question mid-turn, an abort just before idle, two sessions completing together, a child prompt on a busy root. Vary
-app state, per-category preferences, and auth transitions around the tap. Use
+Vary which event arrives first and how tightly events cluster: a question mid-turn, two sessions asking together, a
+child prompt on a busy root. Vary app state, per-category preferences, and auth transitions around the tap. Use
 benign question, permission, assistant, title, and project fixtures with a real
 provider because current payload content leaves the encrypted channel.
 
@@ -169,18 +149,12 @@ provider because current payload content leaves the encrypted channel.
 
 - Native power-observer disposal hangs when shutdown races run-loop startup, or the bundled observer cannot register
   for public system-power callbacks.
-- A completion arrives while a question or permission is pending, or after a
-  full abort; a Claude session with a running background sub-agent fires a
-  completion before the sub-agent's wake-up turn settles, or fires twice; a
-  main-agent-only stop suppresses the completion of the kept sub-agents; a
-  Codex `keep` suppresses retained-child completion, a full scoped stop emits
-  completion for cancelled work, or a Codex root completes while a tracked
-  child still runs or completes twice when its deferred idle is released.
+- Any session pushes when a turn finishes, or the app shows a "Session messages" setting.
 - Notifications for one session do not collapse, a tap opens the wrong session or a child instead of its root, or a
   tap for the session already on screen reloads it.
 - A tap on another computer's push opens the session on the current computer, fails to load it because the session
   screen started before the switch, or a push without a computer id switches computers.
-- A question or permission is suppressed by an earlier interaction or completion cooldown.
+- A rapid question or permission follow-up is not sent.
 - Delivery continues after logout, or a new account receives the prior account's notifications. A mobile FID never
   reaches the server (a missing platform opt-in or APNs token), or an upgraded install receives each push twice through
   its old token and its FID. Desktop registers for push, alerts while focused or disabled, fails to reconsider
@@ -212,9 +186,8 @@ provider because current payload content leaves the encrypted channel.
   completion delivery, suppression, collapse, or open routing. No DeepSeek push
   pass is claimed.
 - Current provider payloads can include question or permission text, a session
-  title, an assistant-response prefix, an update version, and a project identity
-  that may be a local path. The ten-word completion limit has no character bound
-  for one long token. This is a known privacy limitation, not the desired target.
+  title, an update version, and a project identity that may be a local path. This
+  is a known privacy limitation, not the desired target.
 - Desktop attention alerts carry no computer id. One clicked after the desktop switched to another computer opens on
   the computer now viewed.
 - Fakes cannot prove background or terminated-app handling, OS permission behavior, or collapse rendering.

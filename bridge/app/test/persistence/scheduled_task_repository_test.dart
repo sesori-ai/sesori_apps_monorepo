@@ -295,27 +295,23 @@ void main() {
       ]);
     });
 
-    test("a run is unattended until the user prompts its session, and each new run starts unattended", () async {
+    test("the user's first prompt is recorded on the session's newest run only", () async {
       final task = await repository.create(definition: definition, nextDueAt: null, now: now, command: null);
       await runSession(sessionId: "ses_1", taskId: task.id);
-      expect(await repository.isUnattendedRun(sessionId: "ses_1"), isFalse, reason: "no run went to it yet");
-
-      await startedRun(taskId: task.id, sessionId: "ses_1", minute: 1);
-      expect(await repository.isUnattendedRun(sessionId: "ses_1"), isTrue);
-
+      final firstRunId = await startedRun(taskId: task.id, sessionId: "ses_1", minute: 1);
       await repository.recordUserPrompted(sessionId: "ses_1", at: now);
-      expect(await repository.isUnattendedRun(sessionId: "ses_1"), isFalse);
 
       final nextRunId = await startedRun(taskId: task.id, sessionId: "ses_1", minute: 2);
-      expect(await repository.isUnattendedRun(sessionId: "ses_1"), isTrue);
-
       await repository.recordUserPrompted(sessionId: "ses_1", at: now.add(const Duration(minutes: 3)));
       await repository.recordUserPrompted(sessionId: "ses_1", at: now.add(const Duration(minutes: 9)));
       final runs = await ScheduledTaskDao(database: db).listRunsForTasks(taskIds: {task.id});
       expect(
         {for (final (:run, sessionProjectId: _) in runs) run.id: run.userPromptedAt},
-        containsPair(nextRunId, now.add(const Duration(minutes: 3)).millisecondsSinceEpoch),
-        reason: "the first prompt of the user's own is kept",
+        allOf(
+          containsPair(firstRunId, now.millisecondsSinceEpoch),
+          containsPair(nextRunId, now.add(const Duration(minutes: 3)).millisecondsSinceEpoch),
+        ),
+        reason: "each run keeps the first prompt of the user's own",
       );
     });
 

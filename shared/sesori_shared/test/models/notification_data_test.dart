@@ -5,7 +5,7 @@ void main() {
   group("NotificationData", () {
     test("round-trips a can't-start push with its task", () {
       const data = NotificationData(
-        category: NotificationCategory.sessionMessage,
+        category: NotificationCategory.aiInteraction,
         eventType: NotificationEventType.scheduledTaskRunFailed,
         sessionId: null,
         projectId: null,
@@ -19,7 +19,7 @@ void main() {
 
     test("reads a push without a task, and an event type from a newer bridge as unknown", () {
       final data = NotificationData.fromJson({
-        "category": "session_message",
+        "category": "ai_interaction",
         "eventType": "something_newer",
         "sessionId": "session-1",
         "projectId": "project-1",
@@ -43,7 +43,7 @@ void main() {
       expect(NotificationData.fromJson(data.toJson()), data);
     });
 
-    test("reads a push from a bridge that does not send the computer id", () {
+    test("reads an older bridge's turn-finished push, without a computer id, as unknown", () {
       final data = NotificationData.fromJson({
         "category": "session_message",
         "eventType": "agent_turn_completed",
@@ -51,6 +51,8 @@ void main() {
         "projectId": "project-1",
       });
 
+      expect(data.category, NotificationCategory.unknown);
+      expect(data.eventType, NotificationEventType.unknown);
       expect(data.sessionId, "session-1");
       expect(data.bridgeId, isNull);
     });

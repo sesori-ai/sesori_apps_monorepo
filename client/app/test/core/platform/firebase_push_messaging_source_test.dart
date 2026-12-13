@@ -63,7 +63,7 @@ void main() {
     test("opens Sesori's home for a task run that could not start, which names no session", () {
       const message = RemoteMessage(
         data: {
-          "category": "session_message",
+          "category": "ai_interaction",
           "eventType": "scheduled_task_run_failed",
           "taskId": "stk_1",
           "bridgeId": "br_workstation",
@@ -102,7 +102,7 @@ void main() {
   test("pushNotificationMessageFromRemoteMessage preserves typed data", () {
     const message = RemoteMessage(
       data: {
-        "category": "session_message",
+        "category": "ai_interaction",
         "eventType": "message_posted",
         "projectId": "proj_2",
       },

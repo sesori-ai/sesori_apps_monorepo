@@ -46,7 +46,7 @@ void main() {
 
       final enabled = await repository.isEnabled(
         userId: _userA,
-        category: NotificationCategory.sessionMessage,
+        category: NotificationCategory.systemUpdate,
       );
 
       expect(enabled, isFalse);
@@ -93,7 +93,7 @@ void main() {
         async.flushMicrotasks();
 
         async.elapse(const Duration(seconds: 1));
-        repository.isEnabled(userId: _userA, category: NotificationCategory.sessionMessage).onError((error, _) {
+        repository.isEnabled(userId: _userA, category: NotificationCategory.systemUpdate).onError((error, _) {
           secondFailure = error;
           return false;
         });
@@ -153,7 +153,7 @@ void main() {
         isFalse,
       );
       expect(
-        await repository.isEnabled(userId: _userA, category: NotificationCategory.sessionMessage),
+        await repository.isEnabled(userId: _userA, category: NotificationCategory.systemUpdate),
         isFalse,
       );
     });
@@ -175,7 +175,7 @@ void main() {
         () => api.updatePreference(
           userId: _userA,
           deviceId: _deviceId,
-          request: const NotificationPreferencePatchApiRequest.sessionMessage(enabled: true),
+          request: const NotificationPreferencePatchApiRequest.systemUpdate(enabled: true),
         ),
       ).thenAnswer((_) => sessionResponse.future);
       await repository.getAll(userId: _userA);
@@ -187,7 +187,7 @@ void main() {
       );
       final sessionUpdate = repository.setEnabled(
         userId: _userA,
-        category: NotificationCategory.sessionMessage,
+        category: NotificationCategory.systemUpdate,
         enabled: true,
       );
       aiResponse.complete(_record(notifications: _updatedNotifications));
@@ -200,7 +200,7 @@ void main() {
         isFalse,
       );
       expect(
-        await repository.isEnabled(userId: _userA, category: NotificationCategory.sessionMessage),
+        await repository.isEnabled(userId: _userA, category: NotificationCategory.systemUpdate),
         isTrue,
       );
     });
@@ -357,7 +357,7 @@ void main() {
         () => api.updatePreference(
           userId: _userA,
           deviceId: _deviceId,
-          request: const NotificationPreferencePatchApiRequest.sessionMessage(enabled: true),
+          request: const NotificationPreferencePatchApiRequest.systemUpdate(enabled: true),
         ),
       ).thenThrow(ApiError.generic());
       await repository.getAll(userId: _userA);
@@ -365,14 +365,14 @@ void main() {
       await expectLater(
         repository.setEnabled(
           userId: _userA,
-          category: NotificationCategory.sessionMessage,
+          category: NotificationCategory.systemUpdate,
           enabled: true,
         ),
         throwsA(isA<GenericError>()),
       );
 
       expect(
-        await repository.isEnabled(userId: _userA, category: NotificationCategory.sessionMessage),
+        await repository.isEnabled(userId: _userA, category: NotificationCategory.systemUpdate),
         isFalse,
       );
     });
@@ -423,12 +423,12 @@ void main() {
 
       final enabledForUserB = await repository.isEnabled(
         userId: _userB,
-        category: NotificationCategory.sessionMessage,
+        category: NotificationCategory.systemUpdate,
       );
 
       expect(enabledForUserB, isTrue);
       expect(
-        await repository.isEnabled(userId: _userA, category: NotificationCategory.sessionMessage),
+        await repository.isEnabled(userId: _userA, category: NotificationCategory.systemUpdate),
         isFalse,
       );
       verify(() => api.getPreferences(userId: _userB, deviceId: _deviceId)).called(1);
@@ -489,28 +489,24 @@ void main() {
 
 const _preferences = <NotificationCategory, bool>{
   NotificationCategory.aiInteraction: true,
-  NotificationCategory.sessionMessage: false,
   NotificationCategory.connectionStatus: true,
-  NotificationCategory.systemUpdate: true,
+  NotificationCategory.systemUpdate: false,
 };
 
 const _notifications = NotificationPreferencesApiNotifications(
   aiInteraction: true,
-  sessionMessage: false,
   connectionStatus: true,
-  systemUpdate: true,
+  systemUpdate: false,
 );
 
 const _updatedNotifications = NotificationPreferencesApiNotifications(
   aiInteraction: false,
-  sessionMessage: true,
   connectionStatus: true,
   systemUpdate: true,
 );
 
 const _userBNotifications = NotificationPreferencesApiNotifications(
   aiInteraction: true,
-  sessionMessage: true,
   connectionStatus: true,
   systemUpdate: true,
 );

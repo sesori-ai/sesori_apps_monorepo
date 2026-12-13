@@ -203,15 +203,6 @@ class ScheduledTaskDao({required AppDatabase database})
     ];
   }
 
-  /// The newest run that went to [sessionId].
-  Future<ScheduledTaskRunDto?> getLatestRunOfSession({required String sessionId}) {
-    return (select(scheduledTaskRunsTable)
-          ..where((row) => row.sessionId.equals(sessionId))
-          ..orderBy(_newestFirst)
-          ..limit(1))
-        .getSingleOrNull();
-  }
-
   /// Sets the user-prompted time of the newest run that went to [sessionId],
   /// unless it is already set. Returns the rows changed.
   Future<int> setLatestRunUserPromptedAt({required String sessionId, required int userPromptedAt}) {

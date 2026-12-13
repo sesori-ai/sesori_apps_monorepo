@@ -7,13 +7,11 @@ import "../auth/bridge_id_provider.dart";
 import "../auth/token_refresh_exception.dart";
 import "push_notification_client.dart";
 import "push_notification_content_builder.dart";
-import "push_rate_limiter.dart";
 import "push_send_exception.dart";
 import "push_session_state_tracker.dart";
 
 class PushDispatcher({
   required final PushNotificationClient _client,
-  required final PushRateLimiter _rateLimiter,
   required final PushSessionStateTracker _tracker,
   required final PushNotificationContentBuilder _contentBuilder,
   required final BridgeIdProvider _bridgeIdProvider,
@@ -22,29 +20,11 @@ class PushDispatcher({
     _sendImmediateNotificationIfApplicable(event);
   }
 
-  void dispatchCompletion({
-    required String rootSessionId,
-    required String title,
-    required String body,
-    required String? projectId,
-  }) {
-    _sendNotification(
-      category: NotificationCategory.sessionMessage,
-      eventType: NotificationEventType.agentTurnCompleted,
-      title: title,
-      body: body,
-      sessionId: rootSessionId,
-      projectId: projectId,
-      taskId: null,
-      scope: null,
-    );
-  }
-
   /// A scheduled task run that could not start. It names no session, so it
-  /// is rate-limited and collapsed per task.
+  /// is collapsed per task.
   void dispatchScheduledTaskFailure({required String taskId, required String title, required String body}) {
     _sendNotification(
-      category: NotificationCategory.sessionMessage,
+      category: NotificationCategory.aiInteraction,
       eventType: NotificationEventType.scheduledTaskRunFailed,
       title: title,
       body: body,
@@ -114,17 +94,9 @@ class PushDispatcher({
     required String? taskId,
 
     /// What a push without a session is about, such as its task, so two
-    /// tasks failing at the same time are neither throttled nor collapsed
-    /// into one. Null for a push about nothing narrower than its category.
+    /// tasks failing at the same time are not collapsed into one. Null for a push about nothing narrower than its category.
     required String? scope,
   }) {
-    // Completion cooldowns stay per category + session. Blocking questions and
-    // permissions bypass cooldowns in the limiter.
-    final rateLimitKey = "${category.id}-${sessionId ?? scope ?? "global"}";
-    if (!_rateLimiter.shouldSend(category: category, rateLimitKey: rateLimitKey)) {
-      return;
-    }
-
     // Session-scoped identity: every notification for a session collapses to one
     // (replace + dismiss key), independent of category. The auth server maps this
     // collapseKey to the Android notification.tag and the iOS apns-collapse-id, and

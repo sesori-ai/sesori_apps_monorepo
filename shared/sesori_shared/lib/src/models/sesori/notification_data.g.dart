@@ -35,7 +35,6 @@ Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) =>
 
 const _$NotificationCategoryEnumMap = {
   NotificationCategory.aiInteraction: 'ai_interaction',
-  NotificationCategory.sessionMessage: 'session_message',
   NotificationCategory.connectionStatus: 'connection_status',
   NotificationCategory.systemUpdate: 'system_update',
   NotificationCategory.unknown: 'unknown',
@@ -46,7 +45,6 @@ const _$NotificationEventTypeEnumMap = {
   NotificationEventType.permissionAsked: 'permission_asked',
   NotificationEventType.installationUpdateAvailable:
       'installation_update_available',
-  NotificationEventType.agentTurnCompleted: 'agent_turn_completed',
   NotificationEventType.scheduledTaskRunFailed: 'scheduled_task_run_failed',
   NotificationEventType.inboxUrgent: 'inbox_urgent',
   NotificationEventType.unknown: 'unknown',

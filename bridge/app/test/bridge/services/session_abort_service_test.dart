@@ -58,9 +58,8 @@ void main() {
       expect(stopped, isTrue);
     });
 
-    test("emits aborted session only after repository abort succeeds", () async {
+    test("announces the stop before the repository abort finishes", () async {
       final startedSessionIds = <String>[];
-      final emittedSessionIds = <String>[];
       final abortStarted = Completer<void>();
       sessionRepository.onAbort = ({required String sessionId}) async {
         abortStarted.complete();
@@ -68,9 +67,7 @@ void main() {
       };
 
       final startedSubscription = service.abortStartedSessions.listen(startedSessionIds.add);
-      final subscription = service.abortedSessions.listen(emittedSessionIds.add);
       addTearDown(startedSubscription.cancel);
-      addTearDown(subscription.cancel);
 
       final abortFuture = service.abortSession(
         sessionId: "session-1",
@@ -80,28 +77,19 @@ void main() {
       await abortStarted.future;
 
       expect(startedSessionIds, equals(["session-1"]));
-      expect(emittedSessionIds, isEmpty);
 
       sessionRepository.abortCompleter.complete();
       await abortFuture;
-
-      expect(emittedSessionIds, equals(["session-1"]));
     });
 
-    test("does not emit aborted session when repository abort fails", () async {
+    test("passes a failed repository abort through", () async {
       final startedSessionIds = <String>[];
-      final emittedSessionIds = <String>[];
-      final failedSessionIds = <String>[];
       sessionRepository.onAbort = ({required String sessionId}) async {
         throw StateError("abort failed for $sessionId");
       };
 
       final startedSubscription = service.abortStartedSessions.listen(startedSessionIds.add);
-      final subscription = service.abortedSessions.listen(emittedSessionIds.add);
-      final failedSubscription = service.abortFailedSessions.listen(failedSessionIds.add);
       addTearDown(startedSubscription.cancel);
-      addTearDown(subscription.cancel);
-      addTearDown(failedSubscription.cancel);
 
       await expectLater(
         service.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.stop, useAtomicStop: false),
@@ -109,20 +97,14 @@ void main() {
       );
 
       expect(startedSessionIds, equals(["session-1"]));
-      expect(emittedSessionIds, isEmpty);
-      expect(failedSessionIds, equals(["session-1"]));
     });
 
-    test("marks typed not-performed result as failed without an aborted signal", () async {
+    test("returns a typed not-performed result", () async {
       sessionRepository.abortResult = const SessionAbortNotPerformed(
         refusal: SessionAbortNotPerformedRefusal(
           reason: SessionAbortRefusalReason.residentWorkCompletionUnknown,
         ),
       );
-      final aborted = <String>[];
-      final failed = <String>[];
-      addTearDown(service.abortedSessions.listen(aborted.add).cancel);
-      addTearDown(service.abortFailedSessions.listen(failed.add).cancel);
 
       expect(
         await service.abortSession(
@@ -132,18 +114,13 @@ void main() {
         ),
         sessionRepository.abortResult,
       );
-      expect(aborted, isEmpty);
-      expect(failed, ["session-1"]);
     });
 
-    test("emits abort failure when family resolution fails before execution", () async {
+    test("passes a family resolution failure through", () async {
       final startedSessionIds = <String>[];
-      final failedSessionIds = <String>[];
       sessionRepository.resolutionError = StateError("family unavailable");
       final startedSubscription = service.abortStartedSessions.listen(startedSessionIds.add);
-      final failedSubscription = service.abortFailedSessions.listen(failedSessionIds.add);
       addTearDown(startedSubscription.cancel);
-      addTearDown(failedSubscription.cancel);
 
       await expectLater(
         service.abortSession(sessionId: "missing", subAgents: SessionAbortSubAgentPolicy.stop, useAtomicStop: false),
@@ -151,7 +128,6 @@ void main() {
       );
 
       expect(startedSessionIds, ["missing"]);
-      expect(failedSessionIds, ["missing"]);
     });
   });
 }

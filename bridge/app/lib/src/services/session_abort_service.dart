@@ -19,18 +19,10 @@ class SessionAbortService({
   required final SessionMutationDispatcher _mutations,
 }) {
   final StreamController<String> _abortStartedSessionsController = StreamController<String>.broadcast(sync: true);
-  final StreamController<String> _abortedSessionsController = StreamController<String>.broadcast(sync: true);
-  final StreamController<String> _abortFailedSessionsController = StreamController<String>.broadcast(sync: true);
 
   Stream<String> get abortStartedSessions => _abortStartedSessionsController.stream;
-  Stream<String> get abortedSessions => _abortedSessionsController.stream;
-  Stream<String> get abortFailedSessions => _abortFailedSessionsController.stream;
 
   /// Stops [sessionId] with the given sub-agent scope.
-  ///
-  /// Push suppression follows the outcome: only a full stop marks the session
-  /// aborted; a rejection or a main-agent-only stop clears the pending mark,
-  /// because work that keeps running still earns its completion push.
   Future<SessionAbortResult> abortSession({
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
@@ -42,7 +34,7 @@ class SessionAbortService({
       body: () => _abort(sessionId: sessionId, subAgents: subAgents, useAtomicStop: useAtomicStop),
     );
     _abortStartedSessionsController.add(sessionId);
-    return _reportFailure(sessionId: sessionId, operation: operation);
+    return operation;
   }
 
   /// The same stop, inside a session-family operation the caller (archive)
@@ -53,10 +45,7 @@ class SessionAbortService({
     required bool useAtomicStop,
   }) {
     _abortStartedSessionsController.add(sessionId);
-    return _reportFailure(
-      sessionId: sessionId,
-      operation: _abort(sessionId: sessionId, subAgents: subAgents, useAtomicStop: useAtomicStop),
-    );
+    return _abort(sessionId: sessionId, subAgents: subAgents, useAtomicStop: useAtomicStop);
   }
 
   Future<SessionAbortResult> _abort({
@@ -71,37 +60,14 @@ class SessionAbortService({
         Log.w("Could not publish quota cancellation before Stop for session $sessionId", error, stackTrace);
       }
     }
-    final result = await _sessionRepository.abortSession(
+    return await _sessionRepository.abortSession(
       sessionId: sessionId,
       subAgents: subAgents,
       useAtomicStop: useAtomicStop,
-    );
-    // Decided by what the plugin actually did, not by the requested policy:
-    // a `keep` with nothing to keep is a full stop.
-    if (result case SessionAborted(workKept: false)) {
-      _abortedSessionsController.add(sessionId);
-    } else {
-      _abortFailedSessionsController.add(sessionId);
-    }
-    return result;
-  }
-
-  Future<SessionAbortResult> _reportFailure({
-    required String sessionId,
-    required Future<SessionAbortResult> operation,
-  }) {
-    return operation.then<SessionAbortResult>(
-      (result) => result,
-      onError: (Object error, StackTrace stackTrace) {
-        _abortFailedSessionsController.add(sessionId);
-        Error.throwWithStackTrace(error, stackTrace);
-      },
     );
   }
 
   Future<void> dispose() async {
     await _abortStartedSessionsController.close();
-    await _abortedSessionsController.close();
-    await _abortFailedSessionsController.close();
   }
 }

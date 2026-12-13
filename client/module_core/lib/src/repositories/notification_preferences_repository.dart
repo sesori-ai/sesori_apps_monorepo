@@ -198,7 +198,6 @@ class NotificationPreferencesRepository({
     required NotificationPreferencesApiNotifications notifications,
   }) => Map.unmodifiable({
     NotificationCategory.aiInteraction: notifications.aiInteraction,
-    NotificationCategory.sessionMessage: notifications.sessionMessage,
     NotificationCategory.connectionStatus: notifications.connectionStatus,
     NotificationCategory.systemUpdate: notifications.systemUpdate,
   });
@@ -208,7 +207,6 @@ class NotificationPreferencesRepository({
     required NotificationCategory category,
   }) => switch (category) {
     NotificationCategory.aiInteraction => notifications.aiInteraction,
-    NotificationCategory.sessionMessage => notifications.sessionMessage,
     NotificationCategory.connectionStatus => notifications.connectionStatus,
     NotificationCategory.systemUpdate => notifications.systemUpdate,
     NotificationCategory.unknown => throw ArgumentError.value(
@@ -223,7 +221,6 @@ class NotificationPreferencesRepository({
     required bool enabled,
   }) => switch (category) {
     NotificationCategory.aiInteraction => NotificationPreferencePatchApiRequest.aiInteraction(enabled: enabled),
-    NotificationCategory.sessionMessage => NotificationPreferencePatchApiRequest.sessionMessage(enabled: enabled),
     NotificationCategory.connectionStatus => NotificationPreferencePatchApiRequest.connectionStatus(enabled: enabled),
     NotificationCategory.systemUpdate => NotificationPreferencePatchApiRequest.systemUpdate(enabled: enabled),
     NotificationCategory.unknown => throw ArgumentError.value(

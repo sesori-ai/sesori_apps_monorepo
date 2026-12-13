@@ -24,9 +24,8 @@ const _userB = AuthUser(
 );
 const _preferences = <NotificationCategory, bool>{
   NotificationCategory.aiInteraction: true,
-  NotificationCategory.sessionMessage: false,
   NotificationCategory.connectionStatus: true,
-  NotificationCategory.systemUpdate: true,
+  NotificationCategory.systemUpdate: false,
 };
 
 void main() {
@@ -54,7 +53,7 @@ void main() {
     when(() => repository.getAll(userId: _userA.id)).thenAnswer((_) => userAResponse.future);
     when(
       () => repository.getAll(userId: _userB.id),
-    ).thenAnswer((_) async => {..._preferences, NotificationCategory.sessionMessage: true});
+    ).thenAnswer((_) async => {..._preferences, NotificationCategory.systemUpdate: true});
 
     final obsolete = service.getAll();
     authStates.add(const AuthState.authenticated(user: _userB));
@@ -64,7 +63,7 @@ void main() {
     await expectLater(obsolete, throwsA(isA<NotAuthenticatedError>()));
     expect(
       await service.getAll(),
-      {..._preferences, NotificationCategory.sessionMessage: true},
+      {..._preferences, NotificationCategory.systemUpdate: true},
     );
     verify(() => repository.clearCache(userId: _userA.id)).called(1);
     verify(() => repository.getAll(userId: _userB.id)).called(1);
