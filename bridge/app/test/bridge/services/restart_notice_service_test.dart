@@ -131,6 +131,30 @@ void main() {
     expect(told(), unorderedEquals(["sesori", "cut", "cut-with-work"]));
   });
 
+  test("tells a cut-off member its interruption came from the restart, and others the usual guidance", () async {
+    await addWork(
+      agent: await addMember(sessionId: "busy", role: SesoriAgentRole.agent),
+    );
+    await addMember(sessionId: "cut", role: SesoriAgentRole.agent);
+
+    await notify(cutOff: const {"cut"});
+
+    final byId = {for (final sent in notices.sent) sent.sessionId: sent.notice};
+    expect(byId.keys, unorderedEquals(["sesori", "busy", "cut"]));
+    expect(byId["cut"]?.guidance, RestartNoticeService.cutOffGuidance);
+    expect(
+      RestartNoticeService.cutOffGuidance,
+      allOf(contains("last tool call"), contains("still stand"), contains("grants no permission")),
+    );
+    expect(RestartNoticeService.cutOffGuidance, isNot(contains("last turn")));
+    expect(byId["cut"]?.summary, "Sesori restarted · continuing the cut-off turn");
+    expect(byId["cut"]?.detail, const SesoriNotice.bridgeRestarted());
+    for (final id in ["sesori", "busy"]) {
+      expect(byId[id]?.guidance, RestartNoticeService.guidance);
+      expect(byId[id]?.summary, "Sesori restarted");
+    }
+  });
+
   test("tells only the members on the plugin that became ready", () async {
     await addWork(
       agent: await addMember(sessionId: "other", role: SesoriAgentRole.agent, pluginId: "codex"),
