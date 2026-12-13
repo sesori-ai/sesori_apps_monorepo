@@ -61,6 +61,15 @@ class ProjectRepository({
     ];
   }
 
+  /// Every stored project, hidden ones included, with its display name. For
+  /// redaction, which must know projects the UI no longer lists.
+  Future<List<({String id, String path, String name})>> getAllStoredProjects() async {
+    final rows = await _projectsDao.getAllProjects();
+    return [
+      for (final row in rows) (id: row.projectId, path: row.path, name: _projectCatalogMapper.name(row: row)),
+    ];
+  }
+
   /// Whether [projectId] has at least one non-archived session with unseen
   /// changes. Child activity remains owned by its root and does not contribute
   /// independently to the project aggregate.

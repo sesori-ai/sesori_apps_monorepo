@@ -811,7 +811,11 @@ class InboxService({
     if (trimmed.length > maxTodoQuestionLength) {
       throw const InboxRefusedException(reason: InboxRefusal.questionTooLong);
     }
-    if (await _todos.find(id: todoId) == null) return null;
+    final todo = await _todos.find(id: todoId);
+    if (todo == null) return null;
+    // Only the user edits a report, so Sesori could never answer a refine
+    // request on one; an older app still offers Refine there.
+    if (todo.kind is TodoIssueReport) throw const InboxRefusedException(reason: InboxRefusal.issueReport);
     final asked = await _todos.ask(id: todoId, question: trimmed);
     if (asked == null) return const TodoSettleAlreadySettled();
     Log.i("The user sent To-do $todoId back to refine");

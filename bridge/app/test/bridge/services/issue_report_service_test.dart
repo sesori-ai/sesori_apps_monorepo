@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 import "dart:io";
 
 import "package:clock/clock.dart";
@@ -7,15 +8,15 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
-import "package:sesori_bridge/src/repositories/mappers/git_remote_identity_parser.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
-import "package:sesori_bridge/src/repositories/project_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
+import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/routing/ask_todo_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
@@ -32,27 +33,16 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
+import "../../helpers/fake_filesystem_api.dart";
+import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
+import "../routing/routing_test_helpers.dart";
 
 const _orchestrator = SesoriToolCaller(sessionId: "orchestrator-a");
 const _agent = SesoriToolCaller(sessionId: "seo");
-
-class _FakeProjects() implements ProjectRepository {
-  @override
-  Future<List<ProjectSummary>> getProjects() async => const [
-    ProjectSummary(id: "p1", name: "acme-billing", path: "/Users/alexd/code/acme-billing", time: null),
-  ];
-
-  @override
-  Future<GitRemoteIdentity?> getRemoteIdentity({required String projectId}) async =>
-      (host: "github.com", slug: "acme-corp/billing-service");
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _FakeHost() implements HostIdentityProvider {
   @override
@@ -155,10 +145,22 @@ void main() {
       relays: InboxRelayRepository(dao: records, clock: testClock),
     );
     addTearDown(inbox.dispose);
+    await db.projectsDao.insertProjectIfMissing(
+      projectId: "/Users/alexd/code/acme-billing",
+      path: "/Users/alexd/code/acme-billing",
+      hidden: false,
+      displayName: null,
+    );
     service = IssueReportService(
       agents: agents,
       todos: todos,
-      projects: _FakeProjects(),
+      projects: singlePluginProjectRepository(
+        projectsDao: db.projectsDao,
+        sessionDao: db.sessionDao,
+        unseenCalculator: const SessionUnseenCalculator(),
+        filesystemApi: FakeFilesystemApi(),
+        gitCliApi: FakeGitCliApi(remoteUrl: "git@github.com:acme-corp/billing-service.git"),
+      ),
       host: _FakeHost(),
       plugins: _FakePlugins(),
       inbox: inbox,
@@ -235,6 +237,53 @@ void main() {
     // The app reads it as a report To-do.
     final listed = (await inbox.inbox(profileId: seo.profileId, settledLimit: 0)).todos.single;
     expect(listed.kind, kind.report);
+  });
+
+  test("a hidden project is redacted too", () async {
+    await db.projectsDao.insertProjectIfMissing(
+      projectId: "/Users/alexd/work/secret-ledger",
+      path: "/Users/alexd/work/secret-ledger",
+      hidden: true,
+      displayName: null,
+    );
+    final result = await file(
+      title: "secret-ledger fails to open",
+      description: "Opening /Users/alexd/work/secret-ledger/src/app.ts from ~/work/secret-ledger fails",
+    );
+    final todo = switch (result) {
+      IssueReportFiled(:final todo) => todo,
+      IssueReportRefused(:final reason) => fail("Refused: $reason"),
+    };
+    expect(todo.title, isNot(contains("secret-ledger")));
+    expect(todo.details, isNot(contains("secret-ledger")));
+    expect(todo.title, matches(RegExp(r"^<project-\d+> fails to open$")));
+  });
+
+  test("two filings at once with one title file one report", () async {
+    final results = await Future.wait([file(title: "Same title"), file(title: "Same title")]);
+    expect(results.whereType<IssueReportFiled>(), hasLength(1));
+    expect(
+      results.whereType<IssueReportRefused>().single.reason,
+      isA<IssueReportDuplicate>().having((refusal) => refusal.discarded, "discarded", false),
+    );
+  });
+
+  test("two filings at once past the waiting limit file one report", () async {
+    await filed(title: "One");
+    await filed(title: "Two");
+    final results = await Future.wait([file(title: "Three"), file(title: "Four")]);
+    expect(results.whereType<IssueReportFiled>(), hasLength(1));
+    expect(results.whereType<IssueReportRefused>().single.reason, const IssueReportTooManyWaiting());
+  });
+
+  test("the user cannot send a report back to refine", () async {
+    final todo = await filed();
+    final response = await AskTodoHandler(inbox: inbox).routeForTest(
+      makeRequest("POST", "/todo/ask", body: jsonEncode({"todoId": todo.id, "question": "Shorter?"})),
+    );
+    expect(response.status, 409);
+    expect(response.body, contains("can't be sent back to refine"));
+    expect((await todos.find(id: todo.id))?.question, isNull);
   });
 
   test("Sesori's own report is for no agent", () async {

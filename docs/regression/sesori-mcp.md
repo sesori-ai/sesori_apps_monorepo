@@ -548,10 +548,12 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - An issue report To-do (`report_issue`) stores its excerpt and versions (bridge, harness, harness version, os) as
   JSON in `sesori_todos.issue_report` (schema v49) and lists it as `issueReport`; the title and description are the
   To-do's title and details. Title, description and excerpt are redacted before storage (home folder, user and host
-  name, project folders and names, repository slugs, emails, tokens). It is for its agent, or for no agent when
+  name, the folders, names and repository slugs of every stored project, hidden ones included, emails, tokens). It is for its agent, or for no agent when
   Sesori files it. Limits per profile: at most 3 waiting, at most 5 filed in 24 hours, and a title matching (trimmed,
   whitespace collapsed, case ignored) a waiting report or one discarded in the last 7 days is refused with that
-  To-do's id. `update_todo` refuses a report, so only the user edits it; `withdraw_todo` still works. Filing tells no
+  To-do's id. One profile's checks and insert run one filing at a time. `update_todo` refuses a report, so only
+  the user edits it (an agent is told to ask Sesori to withdraw it); `withdraw_todo` still works. `POST /todo/ask`
+  answers 409 for a report, which an older app offers Refine on. Filing tells no
   one; on Done the agent and Sesori hear it was sent to the Sesori team, on Reject that it was discarded and nothing
   was sent.
 - The To-do's Sign in button first starts the agent's session without running a turn (`POST /session/process/start`

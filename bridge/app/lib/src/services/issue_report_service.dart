@@ -1,5 +1,5 @@
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show HostIdentity, HostIdentityProvider, bridgeVersion;
+    show HostIdentity, HostIdentityProvider, KeyedParallelLock, bridgeVersion;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
@@ -71,6 +71,10 @@ class IssueReportService({
 
   static final RegExp _whitespace = RegExp(r"\s+");
 
+  /// Runs one profile's limit checks and insert at a time, so two filings
+  /// at once cannot both pass them.
+  final KeyedParallelLock<String> _filing = KeyedParallelLock<String>();
+
   /// Files the report [title], [description] and optional [excerpt] that
   /// [caller] drafted, redacted, with the versions in play.
   Future<IssueReportFileResult> file({
@@ -106,32 +110,40 @@ class IssueReportService({
     };
     if (tooLong != null) return IssueReportRefused(reason: tooLong);
 
-    final profileId = reporter.profileId;
-    final duplicate = await _duplicateOf(profileId: profileId, title: redactedTitle);
-    if (duplicate != null) return IssueReportRefused(reason: duplicate);
-    if (await _todos.countOpenIssueReports(profileId: profileId) >= maxWaiting) {
-      return const IssueReportRefused(reason: IssueReportTooManyWaiting());
-    }
-    if (await _todos.countIssueReportsFiledWithin(profileId: profileId, window: const Duration(days: 1)) >= maxPerDay) {
-      return const IssueReportRefused(reason: IssueReportTooManyToday());
-    }
-
-    final todo = await _inbox.fileIssueReport(
-      reporter: reporter,
-      title: redactedTitle,
-      description: redactedDescription,
-      priority: priority,
-      report: SesoriInboxIssueReport(
-        excerpt: redactedExcerpt,
-        versions: IssueReportVersions(
-          bridgeVersion: bridgeVersion,
-          harness: reporter.pluginId,
-          harnessVersion: _plugins.runtimeVersion(pluginId: reporter.pluginId),
-          os: host.os,
-        ),
+    final report = SesoriInboxIssueReport(
+      excerpt: redactedExcerpt,
+      versions: IssueReportVersions(
+        bridgeVersion: bridgeVersion,
+        harness: reporter.pluginId,
+        harnessVersion: _plugins.runtimeVersion(pluginId: reporter.pluginId),
+        os: host.os,
       ),
     );
-    return IssueReportFiled(todo: todo);
+    return await _filing.use(
+      key: reporter.profileId,
+      operation: () async {
+        final profileId = reporter.profileId;
+        final duplicate = await _duplicateOf(profileId: profileId, title: redactedTitle);
+        if (duplicate != null) return IssueReportRefused(reason: duplicate);
+        if (await _todos.countOpenIssueReports(profileId: profileId) >= maxWaiting) {
+          return const IssueReportRefused(reason: IssueReportTooManyWaiting());
+        }
+        final filedToday = await _todos.countIssueReportsFiledWithin(
+          profileId: profileId,
+          window: const Duration(days: 1),
+        );
+        if (filedToday >= maxPerDay) return const IssueReportRefused(reason: IssueReportTooManyToday());
+
+        final todo = await _inbox.fileIssueReport(
+          reporter: reporter,
+          title: redactedTitle,
+          description: redactedDescription,
+          priority: priority,
+          report: report,
+        );
+        return IssueReportFiled(todo: todo);
+      },
+    );
   }
 
   /// The waiting report titled [title] after normalizing, or the one the
@@ -153,14 +165,11 @@ class IssueReportService({
   static String _normalized({required String title}) => title.trim().replaceAll(_whitespace, " ").toLowerCase();
 
   /// What the redactor replaces: this computer's home, user and host, and
-  /// every project the bridge knows with its git remote, since a profile
-  /// holds no projects of its own.
+  /// every project the bridge has stored, hidden ones included, with its git
+  /// remote, since a profile holds no projects of its own.
   Future<IssueReportRedactionContext> _redactionContext({required HostIdentity host}) async {
-    final projects = await _projects.getProjects();
-    final slugs = await Future.wait([
-      for (final project in projects)
-        if (!project.directoryMissing) _remoteSlug(projectId: project.id),
-    ]);
+    final projects = await _projects.getAllStoredProjects();
+    final slugs = await Future.wait([for (final project in projects) _remoteSlug(projectId: project.id)]);
     return IssueReportRedactionContext(
       homeDirectory: host.homeDirectory,
       userNames: [?host.userName],
