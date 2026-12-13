@@ -82,6 +82,21 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     );
   }
 
+  /// Whether the agent [forAgentId], or Sesori when it is null, filed an
+  /// urgent notification in [profileId] in the last [window].
+  Future<bool> hasUrgentNotificationWithin({
+    required String profileId,
+    required String? forAgentId,
+    required Duration window,
+  }) async {
+    final count = await _dao.countUrgentNotificationsCreatedSince(
+      profileId: profileId,
+      forAgentId: forAgentId,
+      since: _clock.now().subtract(window).millisecondsSinceEpoch,
+    );
+    return count > 0;
+  }
+
   /// [profileId]'s issue reports that wait for the user, and those the user
   /// discarded (marked can't do) in the last [discardedWithin].
   Future<List<Todo>> openOrRecentlyDiscardedIssueReports({

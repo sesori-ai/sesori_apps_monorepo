@@ -24,6 +24,8 @@ class _FakeTokenRefreshManager(final String _token, {final String? _forceRefresh
   }
 }
 
+const String _sentReply = '{"ok":true,"devicesNotified":1,"outcome":"sent"}';
+
 void main() {
   group("PushNotificationClient", () {
     test("sends POST request with auth header and payload", () async {
@@ -40,7 +42,9 @@ void main() {
             authorization: request.headers.value(HttpHeaders.authorizationHeader),
             path: request.uri.path,
           ));
-          request.response.statusCode = HttpStatus.ok;
+          request.response
+            ..statusCode = HttpStatus.ok
+            ..write(_sentReply);
           await request.response.close();
         }).asFuture<void>(),
       );
@@ -128,7 +132,9 @@ void main() {
         server.listen((request) async {
           requestCount++;
           await utf8.decoder.bind(request).join();
-          request.response.statusCode = HttpStatus.ok;
+          request.response
+            ..statusCode = HttpStatus.ok
+            ..write(_sentReply);
           await request.response.close();
         }).asFuture<void>(),
       );
@@ -140,7 +146,7 @@ void main() {
         client: http.Client(),
       );
 
-      await client.sendNotification(
+      final response = await client.sendNotification(
         payload: const SendNotificationPayload(
           category: NotificationCategory.aiInteraction,
           title: "Test",
@@ -161,6 +167,7 @@ void main() {
 
       expect(requestCount, equals(1));
       expect(fakeManager.forceRefreshCalled, isFalse);
+      expect(response, const SendNotificationResponse(devicesNotified: 1, outcome: NotificationSendOutcome.sent));
     });
 
     test("401 → force refresh → retry → 200 → success", () async {
@@ -178,6 +185,7 @@ void main() {
           await utf8.decoder.bind(request).join();
           // First request → 401, second → 200
           request.response.statusCode = requestCount == 1 ? HttpStatus.unauthorized : HttpStatus.ok;
+          if (requestCount > 1) request.response.write(_sentReply);
           await request.response.close();
         }).asFuture<void>(),
       );
@@ -192,7 +200,7 @@ void main() {
         client: http.Client(),
       );
 
-      await client.sendNotification(
+      final response = await client.sendNotification(
         payload: const SendNotificationPayload(
           category: NotificationCategory.aiInteraction,
           title: "Test",
@@ -213,6 +221,7 @@ void main() {
 
       expect(requestCount, equals(2));
       expect(fakeManager.forceRefreshCalled, isTrue);
+      expect(response.outcome, NotificationSendOutcome.sent);
       expect(receivedTokens[0], equals("Bearer old-token"));
       expect(receivedTokens[1], equals("Bearer new-token"));
     });

@@ -37,6 +37,7 @@ import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
+import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
@@ -400,7 +401,7 @@ void main() {
 
   test("update_todo's refusal on a report tells each caller how to replace it", () async {
     final todo = await filed();
-    final group = InboxToolGroup(inbox: inbox, reports: service);
+    final group = InboxToolGroup(inbox: inbox, reports: service, notifications: UnusedUserNotificationService());
     Future<String> refusal({required SesoriToolCaller caller}) async {
       final result = await group.call(
         tool: "update_todo",
@@ -496,7 +497,7 @@ void main() {
   });
 
   test("report_issue answers through the inbox tools", () async {
-    final group = InboxToolGroup(inbox: inbox, reports: service);
+    final group = InboxToolGroup(inbox: inbox, reports: service, notifications: UnusedUserNotificationService());
     Future<SesoriToolResult> call({required SesoriToolCaller caller}) => group.call(
       tool: "report_issue",
       caller: caller,

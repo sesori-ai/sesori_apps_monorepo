@@ -1,5 +1,6 @@
 import "package:sesori_bridge/src/push/interaction_push_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
+import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -81,6 +82,18 @@ class _FakePushDispatcher() implements PushDispatcher {
   void dispatchInboxItem({
     required String itemId,
     required SesoriInboxPriority priority,
+    required String title,
+    required String body,
+  }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<PushSendOutcome> sendAgentNotification({
+    required String todoId,
+    required SesoriNotificationKind kind,
+    required String? agentId,
+    required String senderName,
     required String title,
     required String body,
   }) {

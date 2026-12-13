@@ -95,6 +95,7 @@ export "src/models/sesori/rewind_session_request.dart";
 export "src/models/sesori/scheduled_task.dart";
 export "src/models/sesori/scheduled_task_requests.dart";
 export "src/models/sesori/send_notification_payload.dart";
+export "src/models/sesori/send_notification_response.dart";
 export "src/models/sesori/send_prompt_error_response.dart";
 export "src/models/sesori/send_prompt_request.dart";
 export "src/models/sesori/send_to_session_error_response.dart";

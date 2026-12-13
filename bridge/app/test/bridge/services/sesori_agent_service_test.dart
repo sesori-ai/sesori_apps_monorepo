@@ -2389,7 +2389,11 @@ void main() {
       );
       expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
 
-      final inboxTools = InboxToolGroup(inbox: inbox, reports: UnusedIssueReportService());
+      final inboxTools = InboxToolGroup(
+        inbox: inbox,
+        reports: UnusedIssueReportService(),
+        notifications: UnusedUserNotificationService(),
+      );
       Future<SesoriToolResult> inboxCall({required String tool, required Map<String, Object?> arguments}) =>
           inboxTools.call(
             tool: tool,

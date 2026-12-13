@@ -8,6 +8,7 @@ import "../auth/token_refresh_exception.dart";
 import "push_notification_client.dart";
 import "push_notification_content_builder.dart";
 import "push_send_exception.dart";
+import "push_send_outcome.dart";
 import "push_session_state_tracker.dart";
 
 class PushDispatcher({
@@ -60,6 +61,60 @@ class PushDispatcher({
     );
   }
 
+  /// A notification an agent ([agentId]) or Sesori (null), named
+  /// [senderName], sent the user through notify_user, kept as the To-do
+  /// [todoId]. Unlike every other push
+  /// it waits for the auth server, so the sender learns whether it reached a
+  /// device. Never throws: a failed send is a [PushUndeliveredReason.pushError].
+  Future<PushSendOutcome> sendAgentNotification({
+    required String todoId,
+    required SesoriNotificationKind kind,
+    required String? agentId,
+    required String senderName,
+    required String title,
+    required String body,
+  }) async {
+    final content = _contentBuilder.agentNotification(senderName: senderName, title: title, body: body);
+    final category = switch (kind) {
+      SesoriNotificationKind.urgent => NotificationCategory.agentUrgent,
+      SesoriNotificationKind.requested || SesoriNotificationKind.unknown => NotificationCategory.agentRequested,
+    };
+    final payload = _payload(
+      category: category,
+      eventType: NotificationEventType.agentNotification,
+      title: content.title,
+      body: content.body,
+      sessionId: null,
+      projectId: null,
+      taskId: null,
+      agentId: agentId,
+      scope: todoId,
+      priority: null,
+    );
+    try {
+      final response = await _client.sendNotification(payload: payload);
+      return switch (response.outcome) {
+        NotificationSendOutcome.sent => PushSent(devices: response.devicesNotified),
+        NotificationSendOutcome.noDevice => const PushNotDelivered(reason: PushUndeliveredReason.noDevice),
+        NotificationSendOutcome.turnedOff => const PushNotDelivered(reason: PushUndeliveredReason.turnedOff),
+        NotificationSendOutcome.pushError => const PushNotDelivered(reason: PushUndeliveredReason.pushError),
+        NotificationSendOutcome.permissionDenied => const PushNotDelivered(
+          reason: PushUndeliveredReason.permissionDenied,
+        ),
+        NotificationSendOutcome.inactiveDevices => const PushNotDelivered(
+          reason: PushUndeliveredReason.inactiveDevices,
+        ),
+        NotificationSendOutcome.unknown when response.devicesNotified > 0 => PushSent(
+          devices: response.devicesNotified,
+        ),
+        NotificationSendOutcome.unknown => const PushNotDelivered(reason: PushUndeliveredReason.pushError),
+      };
+    } on Object catch (error, stackTrace) {
+      _logSendError(error: error, stackTrace: stackTrace);
+      return const PushNotDelivered(reason: PushUndeliveredReason.pushError);
+    }
+  }
+
   void _sendImmediateNotificationIfApplicable(SesoriSseEvent event) {
     final notificationData = _contentBuilder.extractNotificationData(event: event);
     if (notificationData == null) {
@@ -101,6 +156,40 @@ class PushDispatcher({
     required String? sessionId,
     required String? projectId,
     required String? taskId,
+    required String? scope,
+    required SesoriInboxPriority? priority,
+  }) {
+    final payload = _payload(
+      category: category,
+      eventType: eventType,
+      title: title,
+      body: body,
+      sessionId: sessionId,
+      projectId: projectId,
+      taskId: taskId,
+      agentId: null,
+      scope: scope,
+      priority: priority,
+    );
+    unawaited(
+      _client
+          .sendNotification(payload: payload)
+          .then<void>(
+            (_) {},
+            onError: (Object error, StackTrace stackTrace) => _logSendError(error: error, stackTrace: stackTrace),
+          ),
+    );
+  }
+
+  SendNotificationPayload _payload({
+    required NotificationCategory category,
+    required NotificationEventType eventType,
+    required String title,
+    required String body,
+    required String? sessionId,
+    required String? projectId,
+    required String? taskId,
+    required String? agentId,
 
     /// What a push without a session is about, such as its task, so two
     /// tasks failing at the same time are not collapsed into one. Null for a push about nothing narrower than its category.
@@ -117,7 +206,7 @@ class PushDispatcher({
         ? sessionNotificationId(sessionId: sessionId).toString()
         : "${category.id}-${scope ?? "global"}";
 
-    final payload = _contentBuilder.buildNotificationPayload(
+    return _contentBuilder.buildNotificationPayload(
       category: category,
       eventType: eventType,
       title: title,
@@ -128,17 +217,16 @@ class PushDispatcher({
       // Names this computer, so tapping the push opens it on the phone.
       bridgeId: _bridgeIdProvider.bridgeId,
       taskId: taskId,
+      agentId: agentId,
       priority: priority,
     );
+  }
 
-    unawaited(
-      _client.sendNotification(payload: payload).catchError((Object e, StackTrace stackTrace) {
-        if (e is TokenRefreshException || (e is PushSendException && e.statusCode == 401)) {
-          Log.e("[push] auth failure, credentials may need re-authentication", e, stackTrace);
-        } else {
-          Log.w("[push] send error", e, stackTrace);
-        }
-      }),
-    );
+  static void _logSendError({required Object error, required StackTrace stackTrace}) {
+    if (error is TokenRefreshException || (error is PushSendException && error.statusCode == 401)) {
+      Log.e("[push] auth failure, credentials may need re-authentication", error, stackTrace);
+    } else {
+      Log.w("[push] send error", error, stackTrace);
+    }
   }
 }

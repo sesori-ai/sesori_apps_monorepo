@@ -753,6 +753,27 @@ _ReportIssueArguments _$ReportIssueArgumentsFromJson(Map json) =>
       return val;
     });
 
+_NotifyUserArguments _$NotifyUserArgumentsFromJson(Map json) =>
+    $checkedCreate('_NotifyUserArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['kind', 'title', 'body', 'reason']);
+      final val = _NotifyUserArguments(
+        kind: $checkedConvert(
+          'kind',
+          (v) => $enumDecode(_$SesoriNotificationKindEnumMap, v),
+        ),
+        title: $checkedConvert('title', (v) => v as String),
+        body: $checkedConvert('body', (v) => v as String),
+        reason: $checkedConvert('reason', (v) => v as String),
+      );
+      return val;
+    });
+
+const _$SesoriNotificationKindEnumMap = {
+  SesoriNotificationKind.requested: 'requested',
+  SesoriNotificationKind.urgent: 'urgent',
+  SesoriNotificationKind.unknown: 'unknown',
+};
+
 _UpdateTodoArguments _$UpdateTodoArgumentsFromJson(Map json) => $checkedCreate(
   '_UpdateTodoArguments',
   json,

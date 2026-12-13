@@ -2,11 +2,12 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../../../../services/inbox_service.dart";
 import "../../../../services/issue_report_service.dart";
+import "../../../../services/user_notification_service.dart";
 import "../pages/page_tool.dart";
 
 /// The tools Sesori's orchestrator files questions and To-dos for the user
-/// with, and the one Sesori and its agents report Sesori's own problems
-/// with.
+/// with, and the ones Sesori and its agents report Sesori's own problems and
+/// notify the user's phone with.
 enum InboxTool({
   required final String wireName,
   required final String description,
@@ -287,6 +288,52 @@ enum InboxTool({
         "priority": _prioritySchema,
       },
       "required": ["title", "description"],
+      "additionalProperties": false,
+    },
+  ),
+  notifyUser(
+    wireName: "notify_user",
+    readOnly: false,
+    description:
+        "Notify the user's phone. Rare by design: most work never needs it. Use kind `requested` only when the user "
+        "asked to be told about exactly this, and name their request in `reason`. Use kind `urgent` only when "
+        "something critical can't wait for them to open the app, such as production being down. Never for "
+        "progress, done messages, summaries or FYIs: those go in your normal report. Each notification also lands in the "
+        "user's To-dos and opens your chat. The result says whether it reached a device and, if not, why. Never "
+        "send a notification again because it was not delivered, and never retry in a loop: an undelivered urgent "
+        "one waits as an urgent To-do the user sees when they open the app, and an undelivered requested one "
+        "belongs in one line of your next report. One urgent notification per sender every 10 minutes. Sesori and "
+        "its agents only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["requested", "urgent"],
+          "description": "requested: the user asked to be told. urgent: critical, and it can't wait.",
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": UserNotificationService.maxTitleLength,
+          "description": "Shown on the lock screen after your name: what happened, in a few words.",
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": UserNotificationService.maxBodyLength,
+          "description": "One or two short sentences with the detail the user needs. Plain text.",
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": UserNotificationService.maxReasonLength,
+          "description":
+              "Shown to the user as why you notified them. For requested, the request they made, such as "
+              "\"You asked to hear when a flight to Lisbon is under €500\"; for urgent, why it can't wait.",
+        },
+      },
+      "required": ["kind", "title", "body", "reason"],
       "additionalProperties": false,
     },
   );

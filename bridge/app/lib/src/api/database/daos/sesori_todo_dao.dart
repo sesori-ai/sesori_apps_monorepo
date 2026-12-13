@@ -1,4 +1,5 @@
 import "package:drift/drift.dart";
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority;
 
 import "../database.dart";
 import "../tables/sesori_todos_table.dart";
@@ -51,6 +52,28 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
           sesoriTodosTable.profileId.equals(profileId) &
           sesoriTodosTable.issueReport.isNotNull() &
           sesoriTodosTable.createdAt.isBiggerOrEqualValue(since),
+    );
+  }
+
+  /// How many urgent notification To-dos [profileId] got after [since],
+  /// in UTC milliseconds, from the agent [forAgentId], or from Sesori when it
+  /// is null, whatever their state. A notification's priority is fixed by its
+  /// kind, so an urgent one is an urgent notification.
+  Future<int> countUrgentNotificationsCreatedSince({
+    required String profileId,
+    required String? forAgentId,
+    required int since,
+  }) {
+    return _count(
+      where:
+          sesoriTodosTable.profileId.equals(profileId) &
+          sesoriTodosTable.notification.isNotNull() &
+          sesoriTodosTable.priority.equalsValue(SesoriInboxPriority.urgent) &
+          switch (forAgentId) {
+            final agentId? => sesoriTodosTable.forAgentId.equals(agentId),
+            null => sesoriTodosTable.forAgentId.isNull(),
+          } &
+          sesoriTodosTable.createdAt.isBiggerThanValue(since),
     );
   }
 

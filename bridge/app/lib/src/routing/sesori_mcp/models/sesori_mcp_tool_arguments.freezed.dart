@@ -2066,6 +2066,57 @@ String toString() {
 
 
 /// @nodoc
+mixin _$NotifyUserArguments {
+
+ SesoriNotificationKind get kind; String get title; String get body; String get reason;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as NotifyUserArguments;
+  return 'NotifyUserArguments(kind: ${_this.kind}, title: ${_this.title}, body: ${_this.body}, reason: ${_this.reason})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _NotifyUserArguments implements NotifyUserArguments {
+  const _NotifyUserArguments({required this.kind, required this.title, required this.body, required this.reason});
+  factory _NotifyUserArguments.fromJson(Map<String, dynamic> json) => _$NotifyUserArgumentsFromJson(json);
+
+@override final  SesoriNotificationKind kind;
+@override final  String title;
+@override final  String body;
+@override final  String reason;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'NotifyUserArguments(kind: $kind, title: $title, body: $body, reason: $reason)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$UpdateTodoArguments {
 
 @JsonKey(name: "todo_id") String get todoId; String? get details;@JsonKey(name: "append_details") String? get appendDetails; String? get summary; String? get reply;@JsonKey(name: "question_revision") int? get questionRevision;

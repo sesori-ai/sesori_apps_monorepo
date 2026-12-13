@@ -819,7 +819,11 @@ void main() {
   });
 
   test("the inbox tools file, list and extend pages and To-dos for the orchestrator only", () async {
-    final group = InboxToolGroup(inbox: service, reports: UnusedIssueReportService());
+    final group = InboxToolGroup(
+      inbox: service,
+      reports: UnusedIssueReportService(),
+      notifications: UnusedUserNotificationService(),
+    );
     Future<SesoriToolResult> call(String tool, Map<String, Object?> arguments, {String sessionId = "orchestrator-a"}) {
       return group.call(
         tool: tool,
@@ -903,7 +907,11 @@ void main() {
   });
 
   test("list_question_pages finds settled pages and their answers by status and query", () async {
-    final group = InboxToolGroup(inbox: service, reports: UnusedIssueReportService());
+    final group = InboxToolGroup(
+      inbox: service,
+      reports: UnusedIssueReportService(),
+      notifications: UnusedUserNotificationService(),
+    );
     Future<String> list(Map<String, Object?> arguments) async {
       final result = await group.call(tool: "list_question_pages", caller: _orchestrator, arguments: arguments);
       expect(result, isA<SesoriToolSuccess>(), reason: result.text);
@@ -1009,7 +1017,11 @@ void main() {
   });
 
   test("Sesori lists, updates and withdraws waiting To-dos with the tools, until they settle", () async {
-    final group = InboxToolGroup(inbox: service, reports: UnusedIssueReportService());
+    final group = InboxToolGroup(
+      inbox: service,
+      reports: UnusedIssueReportService(),
+      notifications: UnusedUserNotificationService(),
+    );
     Future<SesoriToolResult> call(String tool, Map<String, Object?> arguments) =>
         group.call(tool: tool, caller: _orchestrator, arguments: arguments);
     Future<SesoriInboxTodo> wire(String id) async => (await service.inbox(
@@ -1601,7 +1613,11 @@ void main() {
       await service.resumePending();
       expect(notices.sent, hasLength(1));
 
-      final group = InboxToolGroup(inbox: service, reports: UnusedIssueReportService());
+      final group = InboxToolGroup(
+        inbox: service,
+        reports: UnusedIssueReportService(),
+        notifications: UnusedUserNotificationService(),
+      );
       Future<SesoriToolResult> update(Map<String, Object?> arguments) =>
           group.call(tool: "update_todo", caller: _orchestrator, arguments: {"todo_id": todo, ...arguments});
       // The multi-line note stays on the To-do's one line.
@@ -1684,7 +1700,11 @@ void main() {
 
     test("concurrent appends that each fit cannot together pass the details limit", () async {
       final todo = await fileTodo(title: "Set up the store account");
-      final group = InboxToolGroup(inbox: service, reports: UnusedIssueReportService());
+      final group = InboxToolGroup(
+        inbox: service,
+        reports: UnusedIssueReportService(),
+        notifications: UnusedUserNotificationService(),
+      );
       final half = "x" * (InboxService.maxTodoDetailsLength ~/ 2);
       final results = await Future.wait([
         for (var i = 0; i < 2; i++)
@@ -2115,11 +2135,16 @@ void main() {
         waitingOn: [WorkLinkRequestTodo(todoId: todo)],
       );
 
-      final result = await InboxToolGroup(inbox: service, reports: UnusedIssueReportService()).call(
-        tool: "withdraw_todo",
-        caller: _orchestrator,
-        arguments: {"todo_id": todo, "reason": "Replaced"},
-      );
+      final result =
+          await InboxToolGroup(
+            inbox: service,
+            reports: UnusedIssueReportService(),
+            notifications: UnusedUserNotificationService(),
+          ).call(
+            tool: "withdraw_todo",
+            caller: _orchestrator,
+            arguments: {"todo_id": todo, "reason": "Replaced"},
+          );
 
       expect(
         result.text,

@@ -5,6 +5,8 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/push/push_dispatcher.dart";
+import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
@@ -19,6 +21,7 @@ import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
+import "package:sesori_bridge/src/services/user_notification_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -39,6 +42,9 @@ void main() {
   late ScriptedSessionNotices notices;
   late SesoriAgent sesori;
   late SesoriAgent seo;
+  late DateTime now;
+  late _FakePushDispatcher push;
+  late InboxToolGroup tools;
 
   Future<Todo> notify({
     required SesoriAgent sender,
@@ -64,7 +70,8 @@ void main() {
     addTearDown(db.close);
     final imagesRoot = Directory.systemTemp.createTempSync("notification_todo_test_");
     addTearDown(() => imagesRoot.deleteSync(recursive: true));
-    final testClock = Clock.fixed(DateTime.utc(2026, 12, 13, 9));
+    now = DateTime.utc(2026, 12, 13, 9);
+    final testClock = Clock(() => now);
     final profiles = await loadTestSesoriProfiles(database: db);
     final agents = await loadTestSesoriAgents(database: db);
     notices = ScriptedSessionNotices();
@@ -101,6 +108,12 @@ void main() {
       relays: InboxRelayRepository(dao: records, clock: testClock),
     );
     addTearDown(inbox.dispose);
+    push = _FakePushDispatcher();
+    tools = InboxToolGroup(
+      inbox: inbox,
+      reports: UnusedIssueReportService(),
+      notifications: UserNotificationService(agents: agents, todos: todos, inbox: inbox, push: push),
+    );
 
     final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "claude");
     for (final (sessionId, role, name) in [
@@ -183,11 +196,16 @@ void main() {
   test("list_todos names a waiting notification's kind", () async {
     final todo = await notify(sender: seo, kind: SesoriNotificationKind.requested);
 
-    final result = await InboxToolGroup(inbox: inbox, reports: UnusedIssueReportService()).call(
-      tool: "list_todos",
-      caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
-      arguments: const {},
-    );
+    final result =
+        await InboxToolGroup(
+          inbox: inbox,
+          reports: UnusedIssueReportService(),
+          notifications: UnusedUserNotificationService(),
+        ).call(
+          tool: "list_todos",
+          caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+          arguments: const {},
+        );
 
     expect(result.text, contains("- ${todo.id}: “Production is down”, high, requested notification to the user"));
   });
@@ -237,4 +255,101 @@ void main() {
     await pumpEventQueue();
     expect(notices.sent.single.notice.summary, "You did “Renew the domain”.");
   });
+
+  group("notify_user", () {
+    Future<SesoriToolResult> notifyUser({
+      required String sessionId,
+      String kind = "urgent",
+      String title = "Production is down",
+    }) => tools.call(
+      tool: "notify_user",
+      caller: SesoriToolCaller(sessionId: sessionId),
+      arguments: {"kind": kind, "title": title, "body": "The API answers 502.", "reason": "Every request fails."},
+    );
+
+    test("an agent's urgent notification is pushed under its name and filed as its To-do", () async {
+      final result = await notifyUser(sessionId: "seo");
+
+      expect(result, isA<SesoriToolSuccess>());
+      expect(result.text, startsWith("Sent to the user's phone."));
+      final sent = push.sent.single;
+      expect(sent.kind, SesoriNotificationKind.urgent);
+      expect(sent.agentId, seo.id);
+      expect(sent.senderName, "SEO");
+      final todo = await todos.find(id: sent.todoId);
+      expect(todo?.priority, SesoriInboxPriority.urgent);
+      expect(todo?.forAgentId, seo.id);
+    });
+
+    test("Sesori's notification is sent as Sesori for no agent", () async {
+      await notifyUser(sessionId: "orchestrator-a", kind: "requested");
+
+      expect(push.sent.single.senderName, "Sesori");
+      expect(push.sent.single.agentId, isNull);
+    });
+
+    test("an undelivered notification keeps its To-do and says why and what to do", () async {
+      push.outcome = const PushNotDelivered(reason: PushUndeliveredReason.permissionDenied);
+
+      final urgent = await notifyUser(sessionId: "seo");
+      final requested = await notifyUser(sessionId: "seo", kind: "requested");
+
+      expect(
+        urgent.text,
+        "Not delivered: notifications for Sesori are turned off in the phone's settings. Do not send it again. "
+        "It waits as an urgent To-do in the Sesori app, which the user sees when they open it.",
+      );
+      expect(requested.text, endsWith("mention it once in your next report to the user."));
+      expect(await todos.find(id: push.sent.first.todoId), isNotNull);
+    });
+
+    test("one urgent notification per sender every 10 minutes; requested ones are not capped", () async {
+      await notifyUser(sessionId: "seo");
+      now = now.add(const Duration(minutes: 9));
+
+      final tooSoon = await notifyUser(sessionId: "seo", title: "Still down");
+      expect(tooSoon, isA<SesoriToolFailure>());
+      expect(tooSoon.text, contains("less than 10 minutes ago"));
+      expect(push.sent, hasLength(1));
+
+      expect(await notifyUser(sessionId: "orchestrator-a"), isA<SesoriToolSuccess>());
+      expect(await notifyUser(sessionId: "seo", kind: "requested"), isA<SesoriToolSuccess>());
+
+      now = now.add(const Duration(minutes: 1));
+      expect(await notifyUser(sessionId: "seo", title: "Still down"), isA<SesoriToolSuccess>());
+      expect(push.sent, hasLength(4));
+    });
+
+    test("refuses a title that is too long and a caller outside Sesori, without filing", () async {
+      final long = await notifyUser(sessionId: "seo", title: "x" * 81);
+      final outsider = await notifyUser(sessionId: "outside");
+
+      expect(long.text, "title is longer than 80 characters.");
+      expect(outsider.text, startsWith("notify_user is only for Sesori and its agents."));
+      expect(push.sent, isEmpty);
+    });
+  });
+}
+
+typedef _SentNotification = ({String todoId, SesoriNotificationKind kind, String? agentId, String senderName});
+
+class _FakePushDispatcher() implements PushDispatcher {
+  final List<_SentNotification> sent = [];
+  PushSendOutcome outcome = const PushSent(devices: 1);
+
+  @override
+  Future<PushSendOutcome> sendAgentNotification({
+    required String todoId,
+    required SesoriNotificationKind kind,
+    required String? agentId,
+    required String senderName,
+    required String title,
+    required String body,
+  }) async {
+    sent.add((todoId: todoId, kind: kind, agentId: agentId, senderName: senderName));
+    return outcome;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
