@@ -83,8 +83,7 @@ class IssueReportService({
 
   Future<IssueReportSendResult> send({required IssueReportSubmitRequest request}) async {
     try {
-      final response = await _repository.submit(request: request);
-      if (response.duplicate) logi("The Sesori team already had this issue report");
+      await _repository.submit(request: request);
       return const IssueReportSent();
     } on Object catch (error, stackTrace) {
       // The report's text is never logged.

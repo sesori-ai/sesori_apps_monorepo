@@ -164,10 +164,8 @@ void main() {
       excerpt: null,
     );
 
-    test("a duplicate counts as sent", () async {
-      when(
-        () => repository.submit(request: any(named: "request")),
-      ).thenAnswer((_) async => const IssueReportSubmitResponse(duplicate: true));
+    test("a completed submit counts as sent", () async {
+      when(() => repository.submit(request: any(named: "request"))).thenAnswer((_) async {});
 
       expect(await service.send(request: request), isA<IssueReportSent>());
     });

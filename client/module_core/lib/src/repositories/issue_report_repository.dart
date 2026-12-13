@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../api/installed_app_build_api.dart";
 import "../api/issue_report_api.dart";
 import "../capabilities/issue_report/issue_report_submit_request.dart";
+import "../logging/logging.dart";
 
 @lazySingleton
 class IssueReportRepository({
@@ -29,6 +30,10 @@ class IssueReportRepository({
     );
   }
 
-  Future<IssueReportSubmitResponse> submit({required IssueReportSubmitRequest request}) =>
-      _api.submit(request: request);
+  /// Sends [request]. A report the server already had (same submission id)
+  /// counts as sent.
+  Future<void> submit({required IssueReportSubmitRequest request}) async {
+    final response = await _api.submit(request: request);
+    if (response.duplicate) logi("The Sesori team already had this issue report");
+  }
 }
