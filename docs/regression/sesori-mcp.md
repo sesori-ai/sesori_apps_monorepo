@@ -186,8 +186,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   (reason "in use by another agent", which stays after that agent moves to another profile and ends once it retires),
   its agent is paused, mid-turn or has open or blocked work (a retired agent never counts as live), it has uncommitted
   changes or commits on no branch, its branch has no PR or an open or closed one, its HEAD moved past the merged PR's
-  head, or `gh` could not be asked. `list_worktrees` shows that verdict, where an agent's own asking turn does not count as working, and refuses `agent_id` from an agent and an
-  id outside the orchestrator's profile.
+  head, or `gh` could not be asked. `list_worktrees` shows that verdict, where an agent's own asking turn does not
+  count as working, and refuses `agent_id` from an agent and an id outside the orchestrator's profile.
 - The cleanup pass runs at bridge start and then at most once an hour, from the scheduled-task timer, without holding
   up tasks or duties. It removes each worktree the rule lets go with a non-forced `git worktree remove` and drops its
   row; the branch stays. The local checks run again right before that removal, so an agent that resumed during the
