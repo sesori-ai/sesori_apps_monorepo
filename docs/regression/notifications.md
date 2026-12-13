@@ -8,7 +8,7 @@ per-category preferences, renders foreground messages, and opens the right sessi
 push: while the window is hidden or unfocused, it derives question and permission attention locally from its
 authenticated relay stream and presents it through the desktop OS. Mobile provider delivery through Apple and Google is
 external. Every mobile push's title and body travel in plaintext (for example a question's text, a permission request's
-description, a To-do title, a scheduled task's name or an urgent item's title) through
+description, a To-do title, a scheduled task's name or a question page's or To-do's title) through
 Sesori's push service (the auth server) and Apple or Google, outside the end-to-end encrypted channel. The in-app
 explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payload carries must keep them accurate.
 
@@ -82,13 +82,17 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   name and a short reason under the AI-interaction category with event type `scheduled_task_run_failed` and the task
   id, collapsed per task.
   These pushes exist only while 1.x tasks still run, before Sesori is set up. See [Scheduled tasks](scheduled-tasks.md).
-- A push that names no session, such as a scheduled task's can't-start push or an `inbox_urgent` one, opens Sesori's
+- A push that names no session, such as a scheduled task's can't-start push or an `inbox_item` one, opens Sesori's
   home when tapped, from the foreground banner or the system tray. A push naming a 1.x session opens that session's
   page over Sesori's home.
-- When Sesori files an urgent question page or To-do, it pushes `Sesori · <profile>` and `Urgent: <item title>`
-  under the AI-interaction category with event type `inbox_urgent`, no session and no task, collapsed per item so two
-  urgent items both stay on screen. Lower priorities never push. A tap opens Sesori's home; apps that predate the type
-  decode it as `unknown`. See [Sesori MCP](sesori-mcp.md).
+- When Sesori files a question page or To-do, at any priority, it pushes `Sesori · <profile>` and the item title
+  (`Urgent: <item title>` for an urgent one) under the `sesori_inbox` category with event type `inbox_item`, no
+  session and no task, collapsed per item so two items both stay on screen. The item's priority travels as the send
+  body's top-level `priority`; the bridge never filters, and the auth server sends it only to devices whose inbox
+  threshold (`off`, `urgent`, `high` by default, `normal`, `all`) lets that priority through. The send is fire and
+  forget: the bridge ignores the server's `outcome`. A tap opens Sesori's home; apps that predate the category or type
+  decode them as `unknown`. The app shows an inbox push in the foreground without its own preference check, since the
+  server already filtered it. See [Sesori MCP](sesori-mcp.md).
 - Desktop attention listens directly to relay SSE without registering a push token. A permission-asked or
   question-asked event uses `displaySessionId` when present, resolves that session's title/project, and shows only while
   the desktop window is hidden or unfocused and the desktop-owned Settings → Notifications switch is enabled.

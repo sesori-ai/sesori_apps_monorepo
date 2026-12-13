@@ -554,7 +554,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   To-do's id. One profile's checks and insert run one filing at a time. `update_todo` refuses a report, so only
   the user edits it (an agent is told to ask Sesori to withdraw it); `withdraw_todo` still works. `POST /todo/ask`
   answers 409 for a report, which an older app offers Refine on.
-  An urgent report's push says only "An issue report is ready to review": no report content passes the auth
+  A report's push, at any priority, says only "An issue report is ready to review": no report content passes the auth
   server before the user approves it. The inbox counts update as for any To-do. Filing tells no
   one; on Done the agent and Sesori hear it was sent to the Sesori team, on Reject that it was discarded and nothing
   was sent.
@@ -586,9 +586,12 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - Refine is not an outcome: the To-do stays open and Sesori gets its own `todoQuestion{todoId, todoTitle, question}`
   notice, "You sent “<title>” back to refine", quoting the note or saying none was left, with the `question_revision`
   to name in `update_todo`.
-- An urgent page or To-do sends one push titled `Sesori · <profile>` with the item title, event type
-  `inbox_urgent`, collapsed per item; other priorities never push. A v1.16 app decodes the type as `unknown` and a tap
-  just opens the app.
+- Every filed page and To-do sends one push titled `Sesori · <profile>` with the item title (prefixed `Urgent: `
+  when urgent), category `sesori_inbox`, event type `inbox_item` and the item's `priority`, collapsed per item. The
+  auth server drops it on each device whose threshold is above that priority (high and urgent by default); see
+  [Notifications](notifications.md). The `file_question_page` and `file_todo` texts and the `priority` description
+  say the user picks in settings which priorities notify their phone. A v1.16 app decodes the category and type as
+  `unknown` and a tap just opens the app.
 - Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
   orchestrator; when that start fails, the profile reports no `orchestrator` session. At each start the bridge gives every
   such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's
