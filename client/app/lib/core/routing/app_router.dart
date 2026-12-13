@@ -18,6 +18,7 @@ import "../../features/settings/check_ins_settings_screen.dart";
 import "../../features/settings/computers_screen.dart";
 import "../../features/settings/default_input_settings_screen.dart";
 import "../../features/settings/harnesses_settings_screen.dart";
+import "../../features/settings/issue_report_screen.dart";
 import "../../features/settings/notification_settings_screen.dart";
 import "../../features/settings/profile_screen.dart";
 import "../../features/settings/settings_screen.dart";
@@ -41,6 +42,7 @@ const _settingsProfileRouteSegment = "profile";
 const _settingsComputersRouteSegment = "computers";
 const _settingsCheckInsRouteSegment = "check-ins";
 const _settingsSkillsRouteSegment = "skills";
+const _settingsReportIssueRouteSegment = "report-issue";
 const _sesoriAgentsRouteSegment = "agents";
 const _sesoriWorkRouteSegment = "work";
 const _sesoriCalendarRouteSegment = "calendar";
@@ -128,6 +130,7 @@ extension on AppRoute {
       AppRouteSettingsComputers() => const ComputersScreen(),
       AppRouteSettingsCheckIns() => const CheckInsSettingsScreen(),
       AppRouteSettingsSkills() => const SkillsSettingsScreen(),
+      AppRouteSettingsReportIssue() => const IssueReportScreen(),
       AppRouteSessionDetail(
         :final projectId,
         :final projectName,
@@ -426,6 +429,10 @@ List<RouteBase> _buildSignedInRoutes() {
         GoRoute(
           path: _settingsSkillsRouteSegment,
           builder: (context, state) => AppRouteDef.settingsSkills._buildScreen(context: context, state: state),
+        ),
+        GoRoute(
+          path: _settingsReportIssueRouteSegment,
+          builder: (context, state) => AppRouteDef.settingsReportIssue._buildScreen(context: context, state: state),
         ),
       ],
     ),

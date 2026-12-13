@@ -70,6 +70,7 @@ class const _MobileSettingsView() extends StatelessWidget {
         const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.pushed),
       ),
       onOpenDefaultInput: () => context.pushRoute(const AppRoute.settingsDefaultInput()),
+      onReportIssue: () => context.pushRoute(const AppRoute.settingsReportIssue()),
       onOpenRateSesori: () => unawaited(_openRateSesori(context: context)),
       // The dispatcher lands on the new computer's home, which
       // replaces this page.

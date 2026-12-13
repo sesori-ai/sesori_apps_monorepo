@@ -166,6 +166,10 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
   /// Picking any tab, including the Bridge tab again, leaves it.
   late _BridgeSubpage? _bridgeSubpage = widget.initialBridgeSubpage;
 
+  /// Whether the General tab shows the issue report editor over its own page.
+  /// Picking any tab leaves it, like [_bridgeSubpage].
+  bool _reportingIssue = false;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.prego.colors;
@@ -272,6 +276,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                           onPressed: () => setState(() {
                                             _tab = tab;
                                             _bridgeSubpage = null;
+                                            _reportingIssue = false;
                                           }),
                                         ),
                                     ],
@@ -285,7 +290,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                   KeyedSubtree(key: ValueKey(_tab), child: _page()),
                                   // The page's name, at one height on every tab, with the page
                                   // scrolling beneath it. A pushed page brings its own bar.
-                                  if (_bridgeSubpage == null)
+                                  if (_bridgeSubpage == null && !_reportingIssue)
                                     PositionedDirectional(
                                       start: 0,
                                       end: 0,
@@ -357,9 +362,9 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
   }
 
   Widget _page() => switch (_tab) {
-    DesktopSettingsTab.general => BlocProvider(
-      create: (_) => DesktopUpdateCubit(service: getIt<DesktopUpdateService>()),
-      child: const DesktopGeneralSettingsScreen(),
+    DesktopSettingsTab.general => _DesktopGeneralSettingsTab(
+      reportingIssue: _reportingIssue,
+      onShowReportIssue: ({required show}) => setState(() => _reportingIssue = show),
     ),
     DesktopSettingsTab.bridge => MultiBlocProvider(
       providers: [
@@ -458,6 +463,48 @@ class const _SettingsTabRow({
       ),
     );
   }
+}
+
+/// The General tab: its settings page, with the issue report editor pushed
+/// over it from the Support section's Report an issue row.
+class const _DesktopGeneralSettingsTab({
+  required final bool reportingIssue,
+  required final void Function({required bool show}) onShowReportIssue,
+}) extends StatelessWidget {
+  static const _reportIssueKey = ValueKey("report-issue");
+
+  void _back() => onShowReportIssue(show: false);
+
+  @override
+  Widget build(BuildContext context) => _FadeThroughPages(
+    child: Navigator(
+      onDidRemovePage: (page) {
+        if (page.key == _reportIssueKey) _back();
+      },
+      pages: [
+        MaterialPage<void>(
+          child: BlocProvider(
+            create: (_) => DesktopUpdateCubit(service: getIt<DesktopUpdateService>()),
+            child: DesktopGeneralSettingsScreen(onReportIssue: () => onShowReportIssue(show: true)),
+          ),
+        ),
+        if (reportingIssue)
+          MaterialPage<void>(
+            key: _reportIssueKey,
+            child: BlocProvider(
+              create: (_) => IssueReportCubit(
+                service: getIt<IssueReportService>(),
+                origin: const IssueReportFromSettings(),
+              ),
+              child: IssueReportEditorView(
+                chrome: SettingsPageInWindowSubpage(title: context.loc.issueReportPageTitle, onBack: _back),
+                onDone: _back,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// The Bridge tab: its settings page, with the Harnesses page pushed over it

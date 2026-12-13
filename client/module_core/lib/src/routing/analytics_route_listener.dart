@@ -118,6 +118,7 @@ class AnalyticsRouteListener {
     AppRouteDef.settingsComputers ||
     AppRouteDef.settingsCheckIns ||
     AppRouteDef.settingsSkills ||
+    AppRouteDef.settingsReportIssue ||
     AppRouteDef.settingsHarnesses ||
     AppRouteDef.settingsHarnessDetail => AnalyticsScreen.settings,
     AppRouteDef.settingsDefaultInput => AnalyticsScreen.settingsDefaultInput,

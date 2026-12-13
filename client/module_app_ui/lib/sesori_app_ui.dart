@@ -9,6 +9,8 @@ export "src/features/feedback/feedback_prompt_listener.dart";
 export "src/features/feedback/feedback_sheet.dart";
 export "src/features/founder_call/founder_call_prompt_listener.dart";
 export "src/features/founder_call/founder_call_sheet.dart";
+export "src/features/issue_report/issue_report_confirmation_sheet.dart";
+export "src/features/issue_report/issue_report_editor_view.dart";
 export "src/features/login/email_login_form.dart";
 export "src/features/mcp/mcp_inventory_view.dart";
 export "src/features/mcp/mcp_server_controls_view.dart";

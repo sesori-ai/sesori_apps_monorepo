@@ -54,6 +54,9 @@ class const SettingsView({
 
   /// Opens the CEO's booking page; null hides the Support row.
   required final VoidCallback? onBookCall,
+
+  /// Opens the Report an issue editor.
+  required final VoidCallback onReportIssue,
   required final Future<void> Function({required Uri url}) openSupportLink,
   required final Future<void> Function({required LegalDocument document}) openLegalDocument,
   required final Future<AppVersionInfo?> Function() loadAppVersionInfo,
@@ -175,6 +178,7 @@ class const SettingsView({
                 const SizedBox(height: PregoSpacing.xl),
                 SettingsAppInfo(
                   onBookCall: onBookCall,
+                  onReportIssue: onReportIssue,
                   openSupportLink: openSupportLink,
                   openLegalDocument: openLegalDocument,
                   loadAppVersionInfo: loadAppVersionInfo,
@@ -199,6 +203,9 @@ class const SettingsAppInfo({
 
   /// Opens the CEO's booking page; null hides the Support row.
   required final VoidCallback? onBookCall,
+
+  /// Opens the Report an issue editor.
+  required final VoidCallback onReportIssue,
   required final Future<void> Function({required Uri url}) openSupportLink,
   required final Future<void> Function({required LegalDocument document}) openLegalDocument,
   required final Future<AppVersionInfo?> Function() loadAppVersionInfo,
@@ -223,6 +230,13 @@ class const SettingsAppInfo({
                   trailing: const Icon(TablerRegular.external_link),
                   onTap: onBookCall,
                 ),
+              PregoGroupedRow(
+                key: const Key("settings_support_report_issue"),
+                icon: TablerRegular.bug,
+                title: Text(loc.settingsSupportReportIssue),
+                trailing: const Icon(TablerRegular.chevron_right),
+                onTap: onReportIssue,
+              ),
               _SupportRow(
                 icon: TablerRegular.mail,
                 title: loc.settingsSupportEmail,
