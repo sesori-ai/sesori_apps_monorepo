@@ -358,6 +358,7 @@ import "services/side_question_service.dart";
 import "services/sleep_prevention_service.dart";
 import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
+import "services/user_notification_service.dart";
 import "services/wake_up_command_description_builder.dart";
 import "services/work_list_service.dart";
 import "services/worktree_service.dart";
@@ -1244,6 +1245,12 @@ class Orchestrator({
       plugins: _pluginLifecycleService,
       inbox: inboxService,
     );
+    final userNotificationService = UserNotificationService(
+      agents: _sesoriAgents,
+      todos: todoRepository,
+      inbox: inboxService,
+      push: pushDispatcher,
+    );
     final inboxPushListener = InboxPushListener(
       source: inboxService.filedItems.map(
         (item) => (profileName: item.profileName, itemId: item.itemId, title: item.title, priority: item.priority),
@@ -1302,7 +1309,7 @@ class Orchestrator({
       ),
       MessageToolGroup(messages: sesoriMessageService),
       WorkToolGroup(work: workListService),
-      InboxToolGroup(inbox: inboxService, reports: issueReportService),
+      InboxToolGroup(inbox: inboxService, reports: issueReportService, notifications: userNotificationService),
       DutyToolGroup(duties: dutyService),
       LearningToolGroup(learning: learningService),
     ];

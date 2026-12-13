@@ -1,6 +1,7 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority, SesoriToolDetail;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority, SesoriNotificationKind, SesoriToolDetail;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
+import "../../../../push/push_send_outcome.dart";
 import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 import "../../../../repositories/models/question_page.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
@@ -8,15 +9,20 @@ import "../../../../repositories/models/todo.dart";
 import "../../../../services/inbox_service.dart";
 import "../../../../services/issue_report_service.dart";
 import "../../../../services/page_answer_text_builder.dart";
+import "../../../../services/user_notification_service.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../pages/page_draft_arguments_mapper.dart";
 import "inbox_tool.dart";
 
-/// Question pages and To-dos Sesori's orchestrator files for the user, and
-/// the issue reports Sesori and its agents draft for the user to send.
-class InboxToolGroup({required final InboxService _inbox, required final IssueReportService _reports})
-    implements SesoriToolGroup {
+/// Question pages and To-dos Sesori's orchestrator files for the user, the
+/// issue reports Sesori and its agents draft for the user to send, and the
+/// notifications they send the user's phone.
+class InboxToolGroup({
+  required final InboxService _inbox,
+  required final IssueReportService _reports,
+  required final UserNotificationService _notifications,
+}) implements SesoriToolGroup {
   static const PageDraftArgumentsMapper _drafts = PageDraftArgumentsMapper();
   static const PageAnswerTextBuilder _text = PageAnswerTextBuilder();
 
@@ -41,7 +47,8 @@ class InboxToolGroup({required final InboxService _inbox, required final IssueRe
       "Sesori asks the user with file_question_page and hands them work only they can do with file_todo. "
       "Neither blocks: answers, outcomes and the user's questions about To-dos come back later as Sesori notices. "
       "Keep waiting pages and To-dos current: update or withdraw one that went stale. Sesori and its agents report "
-      "problems with Sesori itself with report_issue, for the user to review and send.";
+      "problems with Sesori itself with report_issue, for the user to review and send, and notify the user's phone "
+      "with notify_user only when the user asked to be told or something critical can't wait.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in InboxTool.values) tool.definition];
@@ -202,8 +209,58 @@ class InboxToolGroup({required final InboxService _inbox, required final IssueRe
           ),
           IssueReportRefused(:final reason) => SesoriToolFailure(text: _reportRefusal(reason: reason)),
         };
+      case InboxTool.notifyUser:
+        final args = _arguments.parse(json: arguments, fromJson: NotifyUserArguments.fromJson);
+        if (args.kind == SesoriNotificationKind.unknown) {
+          throw const InvalidToolArguments(reason: "kind must be requested or urgent.");
+        }
+        final result = await _notifications.notify(
+          caller: caller,
+          kind: args.kind,
+          title: requiredToolText(value: args.title, field: "title"),
+          body: requiredToolText(value: args.body, field: "body"),
+          reason: requiredToolText(value: args.reason, field: "reason"),
+        );
+        return switch (result) {
+          UserNotificationFiled(:final outcome) => SesoriToolSuccess(
+            text: _notificationOutcome(kind: args.kind, outcome: outcome),
+          ),
+          UserNotificationRefused(:final reason) => SesoriToolFailure(text: _notificationRefusal(reason: reason)),
+        };
     }
   }
+
+  static String _notificationOutcome({required SesoriNotificationKind kind, required PushSendOutcome outcome}) {
+    return switch (outcome) {
+      PushSent() =>
+        "Sent to the user's phone. It is also in their To-dos in the Sesori app. Delivery to the phone is not "
+            "confirmed beyond that.",
+      PushNotDelivered(:final reason) => [
+        "Not delivered: ${switch (reason) {
+          PushUndeliveredReason.noDevice => "the user has no phone registered for notifications",
+          PushUndeliveredReason.permissionDenied => "notifications for Sesori are turned off in the phone's settings",
+          PushUndeliveredReason.turnedOff => "the user turned this kind of notification off in Sesori's settings",
+          PushUndeliveredReason.inactiveDevices => "the user's phone has not opened Sesori in over 30 days",
+          PushUndeliveredReason.pushError => "the push service failed",
+        }}. Do not send it again.",
+        switch (kind) {
+          SesoriNotificationKind.urgent =>
+            "It waits as an urgent To-do in the Sesori app, which the user sees when they open it.",
+          SesoriNotificationKind.requested || SesoriNotificationKind.unknown =>
+            "It is in the user's To-dos; mention it once in your next report to the user.",
+        },
+      ].join(" "),
+    };
+  }
+
+  static String _notificationRefusal({required UserNotificationRefusal reason}) => switch (reason) {
+    UserNotificationNotSesori() =>
+      "notify_user is only for Sesori and its agents. Tell the user in your reply instead.",
+    UserNotificationTooLong(:final field, :final maxLength) => "${field.name} is longer than $maxLength characters.",
+    UserNotificationUrgentTooSoon() =>
+      "Refused: you sent an urgent notification less than ${UserNotificationService.urgentWindow.inMinutes} minutes "
+          "ago. Nothing was sent or filed. Do not retry; put this in your next report.",
+  };
 
   static String _reportRefusal({required IssueReportRefusal reason}) => switch (reason) {
     IssueReportNotSesori() =>

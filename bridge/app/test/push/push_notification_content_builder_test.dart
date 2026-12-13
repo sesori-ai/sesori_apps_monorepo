@@ -63,6 +63,7 @@ void main() {
         projectId: null,
         bridgeId: "br_this_computer",
         taskId: null,
+        agentId: null,
         priority: null,
       );
 
@@ -90,6 +91,7 @@ void main() {
         projectId: null,
         bridgeId: "br_this_computer",
         taskId: null,
+        agentId: null,
         priority: null,
       );
 
@@ -100,6 +102,21 @@ void main() {
         payload.data?.eventType,
         equals(NotificationEventType.installationUpdateAvailable),
       );
+    });
+  });
+
+  group("agentNotification", () {
+    test("names the sender before the title", () {
+      expect(
+        contentBuilder.agentNotification(senderName: "SEO", title: "Production is down", body: " It fails. "),
+        (title: "SEO: Production is down", body: "It fails."),
+      );
+    });
+
+    test("keeps a long name and a long title without spaces whole", () {
+      final name = "n" * 40;
+      final title = "t" * 80;
+      expect(contentBuilder.agentNotification(senderName: name, title: title, body: "Body").title, "$name: $title");
     });
   });
 

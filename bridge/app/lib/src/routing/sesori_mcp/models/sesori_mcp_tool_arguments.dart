@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart"
     show
         PromptModel,
         SesoriInboxPriority,
+        SesoriNotificationKind,
         TaskApprovalMode,
         TaskMissedRunPolicy,
         TaskRunMode,
@@ -481,6 +482,19 @@ sealed class ReportIssueArguments with _$ReportIssueArguments {
   }) = _ReportIssueArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$ReportIssueArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class NotifyUserArguments with _$NotifyUserArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required SesoriNotificationKind kind,
+    required String title,
+    required String body,
+    required String reason,
+  }) = _NotifyUserArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$NotifyUserArgumentsFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)

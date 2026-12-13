@@ -112,6 +112,7 @@ class const PushNotificationContentBuilder() {
     required String? projectId,
     required String? bridgeId,
     required String? taskId,
+    required String? agentId,
     required SesoriInboxPriority? priority,
   }) {
     final data = NotificationData(
@@ -121,7 +122,7 @@ class const PushNotificationContentBuilder() {
       projectId: projectId,
       bridgeId: bridgeId,
       taskId: taskId,
-      agentId: null,
+      agentId: agentId,
     );
 
     return SendNotificationPayload(
@@ -162,6 +163,13 @@ class const PushNotificationContentBuilder() {
       body: priority == SesoriInboxPriority.urgent ? "Urgent: $itemLine" : itemLine,
     );
   }
+
+  /// A notify_user notification: its sender, [senderName], before its title.
+  ({String title, String body}) agentNotification({
+    required String senderName,
+    required String title,
+    required String body,
+  }) => (title: "$senderName: ${title.trim()}", body: body.trim());
 
   /// A permission description is Markdown rendered by the app; the OS shows
   /// the push body verbatim. Drop the code-block indentation and fences and

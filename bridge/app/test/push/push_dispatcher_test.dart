@@ -9,6 +9,8 @@ import "package:sesori_bridge/src/push/maintenance_push_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_notification_client.dart";
 import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
+import "package:sesori_bridge/src/push/push_send_exception.dart";
+import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel;
 import "package:sesori_shared/sesori_shared.dart";
@@ -272,6 +274,116 @@ void main() {
       expect(payloads.first.data?.taskId, isNull);
     });
 
+    group("agent notification", () {
+      Future<PushSendOutcome> send({required PushDispatcher dispatcher}) {
+        return dispatcher.sendAgentNotification(
+          todoId: "todo-${"c" * 32}",
+          kind: SesoriNotificationKind.urgent,
+          agentId: "agent-1",
+          senderName: "SEO",
+          title: "Production is down",
+          body: "The API answers 502 since 09:00.",
+        );
+      }
+
+      test("carries its sender and is collapsed per To-do under its kind's category", () async {
+        final harness = _newHarness();
+        expect(
+          await send(dispatcher: harness.dispatcher),
+          isA<PushSent>().having((sent) => sent.devices, "devices", 1),
+        );
+
+        final payload = harness.client.sentPayloads.single;
+        expect((payload.title, payload.body), ("SEO: Production is down", "The API answers 502 since 09:00."));
+        expect(payload.category, NotificationCategory.agentUrgent);
+        expect(payload.priority, isNull);
+        expect(payload.collapseKey, "${NotificationCategory.agentUrgent.id}-todo-${"c" * 32}");
+        expect(payload.collapseKey?.length, lessThanOrEqualTo(64));
+        expect(payload.data?.eventType, NotificationEventType.agentNotification);
+        expect(payload.data?.agentId, "agent-1");
+        expect(payload.data?.sessionId, isNull);
+      });
+
+      test("a requested one goes under its own category", () async {
+        final harness = _newHarness();
+        await harness.dispatcher.sendAgentNotification(
+          todoId: "todo-1",
+          kind: SesoriNotificationKind.requested,
+          agentId: null,
+          senderName: "Sesori",
+          title: "Flight under €500",
+          body: "Lisbon, 12 March, €420.",
+        );
+        final payload = harness.client.sentPayloads.single;
+        expect(payload.category, NotificationCategory.agentRequested);
+        expect(payload.data?.agentId, isNull);
+      });
+
+      test("each outcome of the auth server maps to a result", () async {
+        final cases = <(SendNotificationResponse, PushSendOutcome)>[
+          (
+            const SendNotificationResponse(devicesNotified: 2, outcome: NotificationSendOutcome.sent),
+            const PushSent(devices: 2),
+          ),
+          for (final (outcome, reason) in [
+            (NotificationSendOutcome.noDevice, PushUndeliveredReason.noDevice),
+            (NotificationSendOutcome.turnedOff, PushUndeliveredReason.turnedOff),
+            (NotificationSendOutcome.pushError, PushUndeliveredReason.pushError),
+            (NotificationSendOutcome.permissionDenied, PushUndeliveredReason.permissionDenied),
+            (NotificationSendOutcome.inactiveDevices, PushUndeliveredReason.inactiveDevices),
+          ])
+            (
+              SendNotificationResponse(devicesNotified: 0, outcome: outcome),
+              PushNotDelivered(reason: reason),
+            ),
+          // An outcome this bridge doesn't know counts as sent only when a device took it.
+          (
+            const SendNotificationResponse(devicesNotified: 1, outcome: NotificationSendOutcome.unknown),
+            const PushSent(devices: 1),
+          ),
+          (
+            const SendNotificationResponse(devicesNotified: 0, outcome: NotificationSendOutcome.unknown),
+            const PushNotDelivered(reason: PushUndeliveredReason.pushError),
+          ),
+        ];
+        for (final (response, expected) in cases) {
+          final harness = _newHarness(client: FakePushNotificationClient()..reply = response);
+          final outcome = await send(dispatcher: harness.dispatcher);
+          switch ((outcome, expected)) {
+            case (PushSent(devices: final got), PushSent(devices: final want)):
+              expect(got, want, reason: "${response.outcome}");
+            case (PushNotDelivered(reason: final got), PushNotDelivered(reason: final want)):
+              expect(got, want, reason: "${response.outcome}");
+            case _:
+              fail("${response.outcome}: got $outcome, expected $expected");
+          }
+        }
+      });
+
+      test("a send with no answer is a push error after the timeout, sent once", () {
+        fakeAsync((async) {
+          final client = FakePushNotificationClient()..hang = true;
+          final harness = _newHarness(client: client);
+          PushSendOutcome? outcome;
+          unawaited(send(dispatcher: harness.dispatcher).then((value) => outcome = value));
+
+          async.elapse(PushDispatcher.agentNotificationTimeout - const Duration(milliseconds: 1));
+          expect(outcome, isNull);
+          async.elapse(const Duration(milliseconds: 1));
+          expect(outcome, isA<PushNotDelivered>().having((x) => x.reason, "reason", PushUndeliveredReason.pushError));
+          expect(client.sentPayloads, hasLength(1));
+        });
+      });
+
+      test("a failed request is a push error, never a throw", () async {
+        final harness = _newHarness(
+          client: FakePushNotificationClient()..reply = const PushSendException(statusCode: 500),
+        );
+        final outcome = await send(dispatcher: harness.dispatcher);
+        expect(outcome, isA<PushNotDelivered>().having((x) => x.reason, "reason", PushUndeliveredReason.pushError));
+      });
+    });
+
     test("M2: prunable roots trigger tracker prune", () {
       fakeAsync((async) {
         final harness = _newHarness(
@@ -367,6 +479,12 @@ class ThrowingPushSessionStateTracker({required super.now, final bool throwFindP
 class FakePushNotificationClient() extends PushNotificationClient {
   final List<SendNotificationPayload> sentPayloads = [];
 
+  /// What the next sends answer, or throw when it is an error.
+  Object reply = const SendNotificationResponse(devicesNotified: 1, outcome: NotificationSendOutcome.sent);
+
+  /// Whether sends never answer.
+  bool hang = false;
+
   this
     : super(
         authBackendURL: "https://example.com",
@@ -375,8 +493,13 @@ class FakePushNotificationClient() extends PushNotificationClient {
       );
 
   @override
-  Future<void> sendNotification({required SendNotificationPayload payload}) async {
+  Future<SendNotificationResponse> sendNotification({required SendNotificationPayload payload}) async {
     sentPayloads.add(payload);
+    if (hang) return await Completer<SendNotificationResponse>().future;
+    return switch (reply) {
+      final SendNotificationResponse response => response,
+      final error => throw error,
+    };
   }
 }
 

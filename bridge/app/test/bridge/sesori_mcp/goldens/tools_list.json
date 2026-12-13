@@ -2616,6 +2616,51 @@
       }
     },
     {
+      "name": "notify_user",
+      "description": "Notify the user's phone. Rare by design: most work never needs it. Use kind `requested` only when the user asked to be told about exactly this, and name their request in `reason`. Use kind `urgent` only when something critical can't wait for them to open the app, such as production being down. Never for progress, done messages, summaries or FYIs: those go in your normal report. Each notification also lands in the user's To-dos and opens your chat. The result says whether it reached a device and, if not, why. Never send a notification again because it was not delivered, and never retry in a loop: an undelivered urgent one waits as an urgent To-do the user sees when they open the app, and an undelivered requested one belongs in one line of your next report. One urgent notification per sender every 10 minutes. Sesori and its agents only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "urgent"
+            ],
+            "description": "requested: the user asked to be told. urgent: critical, and it can't wait."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Shown on the lock screen after your name: what happened, in a few words."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "One or two short sentences with the detail the user needs. Plain text."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Shown to the user as why you notified them. For requested, the request they made, such as \"You asked to hear when a flight to Lisbon is under €500\"; for urgent, why it can't wait."
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "body",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "list_duties",
       "description": "List duties with their ids, categories, projects, owners, schedules or scripts and next fire: every duty of your profile for Sesori, the duties you own for an agent. Also lists the categories in use and the known projects.",
       "inputSchema": {
