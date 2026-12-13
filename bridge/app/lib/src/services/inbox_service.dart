@@ -808,8 +808,8 @@ class InboxService({
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
     await _emitCounts(profileId: settled.profileId);
+    // Sesori's answers notices never list a notification, settled or not.
     if (settled.kind is TodoNotification) {
-      await _todos.markNotified(ids: [todoId]);
       await _resolveTodoLinks(todo: settled);
       return const TodoSettleAccepted();
     }

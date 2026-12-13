@@ -563,7 +563,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   `notification`; the title and body are the To-do's title and details. It is urgent for `urgent`, high for
   `requested`, and for its sending agent, or for no agent when Sesori sent it. Filing it sends no inbox push (the
   notification is the push) and tells no one; settling it, Done or Reject, tells neither its sender nor Sesori and
-  never appears in a `pagesAnswered` notice. `list_todos` names its kind. Older apps that only know the other kinds
+  never appears in a `pagesAnswered` notice, not even from the recovery after a restart. `list_todos` names its kind. Older apps that only know the other kinds
   show it as an ordinary To-do.
 - The To-do's Sign in button first starts the agent's session without running a turn (`POST /session/process/start`
   with a `SessionIdRequest`), then opens the session's MCP inventory, so a Claude Code or Codex session whose process

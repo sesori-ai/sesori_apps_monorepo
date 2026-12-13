@@ -122,7 +122,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   Future<int> countOpen({required String profileId}) => _dao.countOpen(profileId: profileId);
 
   /// [profileId]'s settled To-dos its orchestrator has not been told about,
-  /// in the order they were settled.
+  /// in the order they were settled. Notifications are never told.
   Future<List<Todo>> unnotified({required String profileId}) async {
     return [for (final row in await _dao.listUnnotified(profileId: profileId)) _fromRow(row: row)];
   }

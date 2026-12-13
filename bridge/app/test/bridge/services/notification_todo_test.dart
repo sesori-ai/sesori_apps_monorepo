@@ -192,6 +192,18 @@ void main() {
     expect(result.text, contains("- ${todo.id}: “Production is down”, high, requested notification to the user"));
   });
 
+  test("a notification settled just before a restart sends Sesori no notice on recovery", () async {
+    final todo = await notify(sender: seo);
+    // The settle's own write, as left by a restart right after it.
+    await todos.settle(id: todo.id, outcome: const TodoOutcomeDone(note: null));
+
+    await inbox.resumePending();
+    await pumpEventQueue();
+
+    expect(notices.sent, isEmpty);
+    expect(await toAgent(), isEmpty);
+  });
+
   test("settling a notification tells neither its sender nor Sesori", () async {
     final done = await notify(sender: seo);
     final cantDo = await notify(sender: seo, kind: SesoriNotificationKind.requested);
