@@ -28,8 +28,12 @@ User decisions (2026-12-13), on the [Open Choices](#open-choices) below:
 
 - **C1 — Destination:** option 1. The auth server `POST /issue-reports` stores reports in MongoDB and mirrors them to
   the private repo `sesori-ai/issue-reports` (E9). Chosen by the user.
-- **C6 — Public issues:** option 1. Sesori Eng opens public issues for confirmed bugs, in its own words. Chosen by
-  the user.
+- **C6 — Public issues:** option 1, as amended below. Sesori Eng follows up confirmed bugs with public issues in
+  its own words. Chosen by the user.
+- **Amendment (2026-12-13), user rule:** any new public communication needs the user's explicit approval. Sesori Eng
+  therefore **drafts** each public issue for a confirmed bug (no user text, paths or versions copied verbatim) and
+  sends the draft to Sesori for the user's approval; it opens the issue only with the exact approved text, and
+  links it from the private issue. Replies on existing GitHub issues as sesori-bot need no approval.
 - **Go:** the user approved implementing phase 1.
 - **C2 — Attachments:** option 1. Versions ticked by default, the agent's error excerpt unticked, logs and
   screenshots in phase 2. Decided by Sesori on the recommendation.
@@ -86,9 +90,12 @@ Engineering decisions made in this plan (no user input needed):
   - at most 5 report To-dos filed per profile in 24 hours;
   - a draft whose normalized title (lowercase, collapsed whitespace) matches a waiting report To-do, or one the
     user discarded in the last 7 days, is refused with that To-do's id.
-  - Server side: `POST /issue-reports` is rate limited to 10 per hour per account (the `/feedback` pattern), and a
-    report whose normalized title matches one from the same account in the last 24 hours is acknowledged as a
-    duplicate without a new document or mirrored issue, which also covers a resend after a To-do settle failed.
+  - Server side: `POST /issue-reports` is rate limited to 10 per hour per account (the `/feedback` pattern).
+  - Server-side resends are deduplicated by a stable submission key, never by title: each request carries a
+    `submissionId`, the report To-do's id for an agent draft and a UUID created when the Settings editor opens (kept
+    for that editor's retries). A unique index on `{ userId, submissionId }` makes a resend (for example after a
+    To-do settle failed, even with an edited title) answer `duplicate: true` without a new document or issue. Two
+    different reports with the same title are both stored and mirrored.
 - **E8 — Server shape follows `/feedback`.** New route, zod model, service, repository and collection, mirroring
   `sesori_auth_server` `src/routes/feedback.ts`, `src/models/feedback.ts`, `src/services/feedback-service.ts`,
   `src/repositories/feedback-repo.ts`. The report body is never logged.
@@ -98,6 +105,12 @@ Engineering decisions made in this plan (no user input needed):
   body carries the report id, title, description, included attachments, source and platform; never the user id or
   email. The token setting is required configuration (no "off when unset" path). If GitHub fails, the report stays
   stored with no issue number and is mirrored again on the next server start; nothing retries in between.
+- **E9b — One mirror claim for both paths.** The inline mirror and the startup sweep use the same lease field,
+  `mirrorClaimedUntil`. The request inserts its document already claimed (now + 5 minutes) and mirrors inline; the
+  sweep claims only documents with no issue number whose lease has expired (`findOneAndUpdate` sets a new lease).
+  So an old instance mid-request and a new instance's sweep in a rolling deploy never both post the same report,
+  and a crash mid-mirror leaves a lease that the next sweep after expiry reclaims. Accepted: if GitHub creates the
+  issue but storing its number fails, a later sweep opens a second issue.
 
 ## Open Choices
 
@@ -202,11 +215,13 @@ alternatives stay here as the record of what was weighed.
 - **Send request (client → auth server):** Freezed `IssueReportSubmitRequest`: `title` (1–200), `description`
   (1–8,000), `source` (`settings` | `agent`), `platform` (the shared `DevicePlatform`, extended with `windows` and
   `linux` after checking its users; today it has ios, android and macos only), `contactAllowed`
-  (C5), `versions: IssueReportVersionsAttachment?` (present only when ticked; app version + OS always, bridge and
+  (C5), `submissionId` (E7), `versions: IssueReportVersionsAttachment?` (present only when ticked; app version + OS always, bridge and
   harness fields when the draft had them), `excerpt: String?` (present only when ticked, up to 16,000).
-- **Server:** `issue_reports` documents `{ _id, userId, ...request, titleKey, createdAt, githubIssueNumber? }`,
-  indexes `{ userId: 1, titleKey: 1, createdAt: -1 }` (dedupe) and `{ githubIssueNumber: 1 }` partial on missing
-  (startup sweep). Response `{ ok: true, duplicate: boolean }`.
+- **Server:** `issue_reports` documents `{ _id, userId, ...request, createdAt, mirrorClaimedUntil,
+  githubIssueNumber? }`, indexes `{ userId: 1, submissionId: 1 }` unique (resend dedupe) and a regular
+  `{ githubIssueNumber: 1, mirrorClaimedUntil: 1 }` for the sweep, which queries `githubIssueNumber: null` (matches
+  missing). No partial index: MongoDB partial filters do not support `$exists: false`. Response
+  `{ ok: true, duplicate: boolean }`.
 
 ### Steps
 
@@ -214,21 +229,24 @@ alternatives stay here as the record of what was weighed.
    Decisions.
 2. **⚙️ Auth server `POST /issue-reports`** (`sesori_auth_server`).
    - Route, zod model, service, repository and `AuthDbCollection.IssueReports` following the `/feedback` files
-     (E8); `requireAuth`; rate limit 10 per hour with `buildAccountRateLimitKey`; 24-hour title dedupe (E7).
+     (E8); `requireAuth`; rate limit 10 per hour with `buildAccountRateLimitKey`; `submissionId` dedupe (E7).
    - A GitHub issues client in `src/clients/` (beside `src/clients/auth/github-client.ts`): GitHub App
      installation token signed with `jose` (already a dependency), then `POST /repos/sesori-ai/issue-reports/issues`
      with labels `needs-triage`, `source:<source>`, `platform:<platform>`.
    - The service decides mirroring: inline after the insert with a short timeout; a failure is logged (without the
-     body) and left for the startup sweep (E9). The sweep claims each unmirrored document atomically
-     (`findOneAndUpdate` on a claim field) before creating its issue, so two instances starting in a rolling deploy
-     never open the same issue twice.
+     body) and left for the startup sweep (E9). Inline and sweep share one lease (E9b), so a rolling deploy never
+     opens the same issue twice and a crashed mirror is reclaimed after the lease expires.
    - Config: app id, private key and repo in the SOPS env, required.
-   - Tests: route validation, rate limit, dedupe, mirror success and failure (fake GitHub client), sweep.
+   - Tests (against the local MongoDB, so index creation is exercised): route validation, rate limit,
+     `submissionId` dedupe, same title with a new `submissionId` stored twice, mirror success and failure (fake
+     GitHub client), sweep, a held-open inline request while the sweep runs (one create), and an expired lease
+     reclaimed.
    - Companion tasks outside any PR, done before this deploys:
      - Owner To-do: create the private repo and the dedicated GitHub App, install it there, and put its key in the
        SOPS env.
      - Sesori Eng: let `check_issues.py` report issues in `sesori-ai/issue-reports` whatever their author, and add
-       the triage policy (C6) to the issue duty's prompt.
+       the triage policy (C6 as amended: draft public issues, send them to Sesori for the user's approval, open
+       only the approved text) to the issue duty's prompt.
    - About 600 lines.
 3. **⚙️ Shared redactor and wire model** (`shared/sesori_shared`).
    - `IssueReportRedactor({required IssueReportRedactionContext context})` with `redact({required String text})`;
@@ -265,7 +283,7 @@ alternatives stay here as the record of what was weighed.
      patterns apply) and the sign-in `AuthUser.providerUsername`. The app has no account email, and the `<email>`
      pattern covers any that appear.
    - `IssueReportCubit`, created per editor route, calls only that service. State: the editable fields, the
-     attachment ticks, and a sealed send status (editing, confirming with the final redacted payload, sending,
+     attachment ticks, the `submissionId` (E7, created once per editor), and a sealed send status (editing, confirming with the final redacted payload, sending,
      sent, failed).
    - `IssueReportEditorView` (title, description, excerpt fields; attachment rows each with a tick and a full
      preview; the C5 contact box; one line saying the report goes to the Sesori team with the account).
@@ -285,7 +303,8 @@ alternatives stay here as the record of what was weighed.
      callback both shells pass in, the way #3231 wired `McpInventoryOpener` through
      `client/app/.../sesori_home_screen.dart` and the desktop sesori screens.
    - A successful send settles the To-do `TodoOutcomeDone(note: "Sent to the Sesori team")`. If the settle fails
-     (bridge offline), the To-do stays open; sending again is a server-side duplicate (E7), so no extra state.
+     (bridge offline), the To-do stays open; sending again reuses the To-do id as `submissionId`, so
+     the server answers it as a duplicate (E7) even if the title was edited; no extra state.
    - **Discard** settles `TodoOutcomeCantDo` with the user's optional note.
    - About 400 lines.
 7. **🌱 Regression docs** — add `docs/regression/issue-reports.md`, reconcile `sesori-mcp.md` and
@@ -307,7 +326,7 @@ is an L3 end-to-end run:
 | iOS simulator, Settings | Report an issue → edit → tick versions → confirm shows the exact payload → Send → one document and one scratch-repo issue, with no user id or email in the issue. |
 | iOS simulator, agent draft | A Sesori agent calls `report_issue` with text holding a home path, a project name, an email and a `ghp_` token → the To-do shows all four redacted → Review and send → To-do settles done and the agent's notice says sent. |
 | iOS simulator, discard | Discard with a note → nothing sent (no document, no issue) → agent notice says discarded; the same title is refused for 7 days. |
-| Limits | 4th waiting draft refused; a duplicate title refused; resend after a failed settle → `duplicate: true`, no second issue. |
+| Limits | 4th waiting draft refused; a duplicate draft title refused by the bridge; resend after a failed settle (title edited) → `duplicate: true`, no second issue; two Settings reports with the same title → two issues. |
 | Mirror failure | GitHub unreachable at send → report stored, no issue; restart server → issue created. |
 
 - One harness is enough: `report_issue` is a bridge MCP tool and no harness code changes.
