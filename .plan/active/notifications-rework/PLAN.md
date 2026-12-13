@@ -109,7 +109,10 @@ question Q1).
 - Push copy: title `Sesori · <profile>`; body `Urgent: <title>` for urgent, `<title>` otherwise.
 - Auth server: device setting `inboxThreshold` = `off | urgent | high | normal | all`, default `high`. A
   `sesori_inbox` push reaches a device only when its priority is at or above the device threshold (`all` includes
-  `whenever`).
+  `whenever`). The existing `#selectOptedInTokens` fallbacks (tokens with no `deviceId`, unmatched tokens, or a
+  failed settings lookup) send unfiltered today. For `sesori_inbox` and the two agent categories they instead apply
+  the defaults (threshold `high`, agent toggles on) to such tokens, and a settings lookup error drops the send with
+  `push_error` rather than sending unfiltered. Test a `whenever` item to a legacy token and on a settings error.
 - Tool text: "Only urgent pages notify the user's phone" becomes "The user picks in settings which priorities notify
   their phone; high and urgent by default." `_prioritySchema` description changes to match, keeping "use urgent only
   when work is blocked on it".
@@ -170,9 +173,11 @@ question Q1).
   1. no device rows → `no_device`;
   2. every device filtered by its settings (category toggle, or inbox threshold) → `turned_off`;
   3. FCM accepted none → `push_error` (`no_device` if every row was deleted as stale);
-  4. every accepting device has permission `denied` → `permission_denied`;
-  5. every accepting device was last seen (`updatedAt`) more than 30 days ago → `inactive_devices`;
-  6. otherwise `sent` with `devicesNotified`.
+  4. no accepting device is both permitted (not `denied`) and seen (`updatedAt`) in the last 30 days: if every
+     accepting device is `denied` → `permission_denied`; otherwise → `inactive_devices` (this covers a mix of one
+     denied fresh device and one permitted stale device);
+  5. otherwise `sent` with `devicesNotified`.
+  Test the mixed-device case.
   Devices with permission denied are still sent to: the state can be stale when the user flips it in OS settings
   without opening the app.
 - Route reply: `{ ok: true, devicesNotified, outcome }`. Older bridges ignore the body.
@@ -287,6 +292,9 @@ Each step lists the files it touches. Line estimates are authored lines plus tes
    `routing/notification_session_route.dart`, `client/app/lib/core/platform/firebase_push_messaging_source.dart`
    (`notificationOpenFromMessage` reads `agentId`), `client/app/lib/core/platform/flutter_local_notification_client.dart`
    (foreground payload keeps it), `client/module_core/lib/src/platform/local_notification_payload.dart`,
+   `ForegroundNotificationDispatcher` and `LocalNotificationClient.show` (both pass `agentId` through; today they
+   pick fields and drop it, so a foreground tap would open home), with a test of a foreground message through local
+   display and tap routing,
    `client/module_app_ui/lib/src/features/sesori/sesori_inbox_views.dart` (`SesoriTodoDetail` notification branch),
    `client/module_core/lib/src/cubits/inbox/inbox_cubit.dart` if Dismiss needs a call, l10n, tests. Needs 7; can run
    beside 8.
