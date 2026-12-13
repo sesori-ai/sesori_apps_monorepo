@@ -194,7 +194,7 @@ question Q1).
 
 - **Settings screen.** New section "Sesori" above "AI": a **Questions and To-dos** row that opens the existing
   settings picker pattern with Off / Urgent only / High and urgent (default) / Normal and above / All; then two
-  toggles, **When you asked to be told** (`agentRequested`) and **Urgent from agents** (`agentUrgent`), reusing
+  toggles, **Alerts you asked for** (`agentRequested`) and **Urgent alerts** (`agentUrgent`), reusing
   `_NotificationToggleRow`. State: `NotificationPreferencesLoaded` gains `inboxThreshold`; the patch request gains an
   `inboxThreshold` variant; the API record parses it. Foreground rendering (`ForegroundNotificationDispatcher`
   → `isEnabled`) treats `sesoriInbox` as enabled, since the server already filtered by threshold; the agent

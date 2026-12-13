@@ -2509,25 +2509,25 @@ abstract class AppLocalizations {
   /// Toggle for notifications an agent sends because the user asked to hear about something.
   ///
   /// In en, this message translates to:
-  /// **'When you asked to be told'**
+  /// **'Alerts you asked for'**
   String get notificationAgentRequested;
 
   /// No description provided for @notificationAgentRequestedDescription.
   ///
   /// In en, this message translates to:
-  /// **'An agent lets you know about something you asked for'**
+  /// **'When an agent finds something you asked to hear about'**
   String get notificationAgentRequestedDescription;
 
   /// No description provided for @notificationAgentUrgent.
   ///
   /// In en, this message translates to:
-  /// **'Urgent alerts from agents'**
+  /// **'Urgent alerts'**
   String get notificationAgentUrgent;
 
   /// No description provided for @notificationAgentUrgentDescription.
   ///
   /// In en, this message translates to:
-  /// **'Something critical that can\'t wait'**
+  /// **'When an agent sees something critical that can\'t wait'**
   String get notificationAgentUrgentDescription;
 
   /// Heading for sessions whose updated or archive timestamp is unavailable.

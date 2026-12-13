@@ -1342,16 +1342,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationInboxThresholdDefault => 'Default';
 
   @override
-  String get notificationAgentRequested => 'When you asked to be told';
+  String get notificationAgentRequested => 'Alerts you asked for';
 
   @override
-  String get notificationAgentRequestedDescription => 'An agent lets you know about something you asked for';
+  String get notificationAgentRequestedDescription => 'When an agent finds something you asked to hear about';
 
   @override
-  String get notificationAgentUrgent => 'Urgent alerts from agents';
+  String get notificationAgentUrgent => 'Urgent alerts';
 
   @override
-  String get notificationAgentUrgentDescription => 'Something critical that can\'t wait';
+  String get notificationAgentUrgentDescription => 'When an agent sees something critical that can\'t wait';
 
   @override
   String get sessionListUnknownDate => 'Unknown date';

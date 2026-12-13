@@ -1071,13 +1071,13 @@
   "@notificationInboxThresholdDefault": {
     "description": "Subtitle on the threshold option the app starts with."
   },
-  "notificationAgentRequested": "When you asked to be told",
+  "notificationAgentRequested": "Alerts you asked for",
   "@notificationAgentRequested": {
     "description": "Toggle for notifications an agent sends because the user asked to hear about something."
   },
-  "notificationAgentRequestedDescription": "An agent lets you know about something you asked for",
-  "notificationAgentUrgent": "Urgent alerts from agents",
-  "notificationAgentUrgentDescription": "Something critical that can't wait",
+  "notificationAgentRequestedDescription": "When an agent finds something you asked to hear about",
+  "notificationAgentUrgent": "Urgent alerts",
+  "notificationAgentUrgentDescription": "When an agent sees something critical that can't wait",
   "sessionListUnknownDate": "Unknown date",
   "@sessionListUnknownDate": {
     "description": "Heading for sessions whose updated or archive timestamp is unavailable."

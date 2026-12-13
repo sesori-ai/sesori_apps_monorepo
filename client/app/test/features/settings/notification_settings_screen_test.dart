@@ -186,10 +186,10 @@ void main() {
     expect(find.text("Sesori"), findsOneWidget);
     expect(find.text("Questions and To-dos"), findsOneWidget);
     expect(find.text("High and urgent"), findsOneWidget);
-    expect(find.text("When you asked to be told"), findsOneWidget);
-    expect(find.text("Urgent alerts from agents"), findsOneWidget);
+    expect(find.text("Alerts you asked for"), findsOneWidget);
+    expect(find.text("Urgent alerts"), findsOneWidget);
 
-    await tester.tap(find.text("Urgent alerts from agents"));
+    await tester.tap(find.text("Urgent alerts"));
     await tester.pumpAndSettle();
 
     verify(() => service.setEnabled(category: NotificationCategory.agentUrgent, enabled: false)).called(1);

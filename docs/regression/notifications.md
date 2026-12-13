@@ -64,7 +64,7 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   failure both default to enabled. Preferences are per account and cleared on account switch.
 - The mobile notification settings page starts with a **Sesori** section: a **Questions and To-dos** row showing this
   device's inbox threshold, which opens a sheet with Off / Urgent only / High and urgent (marked Default) / Normal and
-  above / All, then the **When you asked to be told** (`agentRequested`) and **Urgent alerts from agents**
+  above / All, then the **Alerts you asked for** (`agentRequested`) and **Urgent alerts**
   (`agentUrgent`) switches, both on by default. Picking a threshold closes the sheet, shows a spinner on the row until
   the server confirms, and then shows the confirmed choice; a failed write keeps the previous one. A threshold the app
   does not know (from a newer server) shows no choice. The settings response's retired `sessionMessage` is ignored.
