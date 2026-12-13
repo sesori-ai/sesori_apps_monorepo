@@ -169,7 +169,7 @@ class const PushNotificationContentBuilder() {
     required String senderName,
     required String title,
     required String body,
-  }) => (title: truncateTitle(title: "$senderName: $title", maxChars: 100), body: body.trim());
+  }) => (title: "$senderName: ${title.trim()}", body: body.trim());
 
   /// A permission description is Markdown rendered by the app; the OS shows
   /// the push body verbatim. Drop the code-block indentation and fences and

@@ -116,7 +116,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   `agent_urgent` or `agent_requested` category with event type `agent_notification`, the sending agent's id (none for
   Sesori) and no session, collapsed per To-do. Unlike other pushes, the bridge waits for the send and reads the
   server's `outcome`: `sent` is delivered; `no_device`, `permission_denied`, `turned_off`, `inactive_devices` and
-  `push_error` (also a failed request or an unknown outcome with no device notified) are not, and the tool says why.
+  `push_error` (also a failed request, no answer within 15 seconds, or an unknown outcome with no device notified) are
+  not, and the tool says why.
 - Desktop attention listens directly to relay SSE without registering a push token. A permission-asked or
   question-asked event uses `displaySessionId` when present, resolves that session's title/project, and shows only while
   the desktop window is hidden or unfocused and the desktop-owned Settings → Notifications switch is enabled.

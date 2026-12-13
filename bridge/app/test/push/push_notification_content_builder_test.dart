@@ -106,14 +106,17 @@ void main() {
   });
 
   group("agentNotification", () {
-    test("names the sender before the title and keeps a long title under 100 characters", () {
+    test("names the sender before the title", () {
       expect(
         contentBuilder.agentNotification(senderName: "SEO", title: "Production is down", body: " It fails. "),
         (title: "SEO: Production is down", body: "It fails."),
       );
-      final long = contentBuilder.agentNotification(senderName: "Sesori", title: "word " * 30, body: "Body");
-      expect(long.title.length, lessThanOrEqualTo(103));
-      expect(long.title, startsWith("Sesori: word"));
+    });
+
+    test("keeps a long name and a long title without spaces whole", () {
+      final name = "n" * 40;
+      final title = "t" * 80;
+      expect(contentBuilder.agentNotification(senderName: name, title: title, body: "Body").title, "$name: $title");
     });
   });
 

@@ -61,11 +61,15 @@ class PushDispatcher({
     );
   }
 
+  /// How long [sendAgentNotification] waits for the auth server.
+  static const Duration agentNotificationTimeout = Duration(seconds: 15);
+
   /// A notification an agent ([agentId]) or Sesori (null), named
   /// [senderName], sent the user through notify_user, kept as the To-do
   /// [todoId]. Unlike every other push
   /// it waits for the auth server, so the sender learns whether it reached a
-  /// device. Never throws: a failed send is a [PushUndeliveredReason.pushError].
+  /// device. Never throws: a failed send, or one with no answer within
+  /// [agentNotificationTimeout], is a [PushUndeliveredReason.pushError].
   Future<PushSendOutcome> sendAgentNotification({
     required String todoId,
     required SesoriNotificationKind kind,
@@ -92,7 +96,7 @@ class PushDispatcher({
       priority: null,
     );
     try {
-      final response = await _client.sendNotification(payload: payload);
+      final response = await _client.sendNotification(payload: payload).timeout(agentNotificationTimeout);
       return switch (response.outcome) {
         NotificationSendOutcome.sent => PushSent(devices: response.devicesNotified),
         NotificationSendOutcome.noDevice => const PushNotDelivered(reason: PushUndeliveredReason.noDevice),

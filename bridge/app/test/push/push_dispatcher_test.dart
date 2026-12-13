@@ -360,6 +360,21 @@ void main() {
         }
       });
 
+      test("a send with no answer is a push error after the timeout, sent once", () {
+        fakeAsync((async) {
+          final client = FakePushNotificationClient()..hang = true;
+          final harness = _newHarness(client: client);
+          PushSendOutcome? outcome;
+          unawaited(send(dispatcher: harness.dispatcher).then((value) => outcome = value));
+
+          async.elapse(PushDispatcher.agentNotificationTimeout - const Duration(milliseconds: 1));
+          expect(outcome, isNull);
+          async.elapse(const Duration(milliseconds: 1));
+          expect(outcome, isA<PushNotDelivered>().having((x) => x.reason, "reason", PushUndeliveredReason.pushError));
+          expect(client.sentPayloads, hasLength(1));
+        });
+      });
+
       test("a failed request is a push error, never a throw", () async {
         final harness = _newHarness(
           client: FakePushNotificationClient()..reply = const PushSendException(statusCode: 500),
@@ -467,6 +482,9 @@ class FakePushNotificationClient() extends PushNotificationClient {
   /// What the next sends answer, or throw when it is an error.
   Object reply = const SendNotificationResponse(devicesNotified: 1, outcome: NotificationSendOutcome.sent);
 
+  /// Whether sends never answer.
+  bool hang = false;
+
   this
     : super(
         authBackendURL: "https://example.com",
@@ -477,6 +495,7 @@ class FakePushNotificationClient() extends PushNotificationClient {
   @override
   Future<SendNotificationResponse> sendNotification({required SendNotificationPayload payload}) async {
     sentPayloads.add(payload);
+    if (hang) return await Completer<SendNotificationResponse>().future;
     return switch (reply) {
       final SendNotificationResponse response => response,
       final error => throw error,
