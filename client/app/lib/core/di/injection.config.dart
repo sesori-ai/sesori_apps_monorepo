@@ -31,6 +31,7 @@ import 'package:sesori_mobile/core/di/firebase_register_module.dart' as _i677;
 import 'package:sesori_mobile/core/di/register_module.dart' as _i124;
 import 'package:sesori_mobile/core/platform/app_lifecycle_observer.dart'
     as _i875;
+import 'package:sesori_mobile/core/platform/app_settings_client.dart' as _i273;
 import 'package:sesori_mobile/core/platform/application_support_directory_client.dart'
     as _i441;
 import 'package:sesori_mobile/core/platform/channel_on_device_speech_source.dart'
@@ -147,6 +148,7 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.LegacyNativeStorage>(
       () => registerModule.legacyNativeStorage(),
     );
+    gh.lazySingleton<_i273.AppSettingsClient>(() => _i273.AppSettingsClient());
     gh.lazySingleton<_i441.ApplicationSupportDirectoryClient>(
       () => _i441.ApplicationSupportDirectoryClient(),
     );
@@ -178,6 +180,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.ImageSaver>(
       () => _i481.MobilePhotoImageSaver(galClient: gh<_i227.GalClient>()),
     );
+    gh.lazySingleton<_i948.SystemSettingsOpener>(
+      () => _i1042.FlutterSystemSettingsOpener(
+        client: gh<_i273.AppSettingsClient>(),
+      ),
+    );
     gh.lazySingleton<_i948.ActiveBridgeLocality>(
       () => _i877.MobileActiveBridgeLocality(),
     );
@@ -186,9 +193,6 @@ extension GetItInjectableX on _i174.GetIt {
         plugin: gh<_i163.FlutterLocalNotificationsPlugin>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i948.SystemSettingsOpener>(
-      () => _i1042.FlutterSystemSettingsOpener(),
     );
     gh.lazySingleton<_i903.PersistenceDirectory>(
       () => _i512.FlutterPersistenceDirectory(

@@ -14,6 +14,9 @@ import "widgets/settings_section.dart";
 /// Vertical inset between the nav bar and the first section.
 const double _contentTopPadding = 10.0;
 
+/// How long the OS-permission notice takes to appear or leave.
+const Duration _noticeTransition = Duration(milliseconds: 250);
+
 /// Shared mobile notification-preference view.
 ///
 /// The notification row is an optional settings capability and is injected
@@ -42,11 +45,29 @@ class const NotificationSettingsView({
         ),
       ],
       slivers: [
-        if (permission == NotificationPermission.denied)
-          const SliverPadding(
-            padding: EdgeInsetsDirectional.only(start: PregoSpacing.xl, end: PregoSpacing.xl, top: _contentTopPadding),
-            sliver: SliverToBoxAdapter(child: _NotificationPermissionOffNotice()),
+        // Grows and fades in or out, so the preferences below slide instead
+        // of jumping when the permission changes on resume.
+        SliverToBoxAdapter(
+          child: PregoAnimatedSize(
+            duration: _noticeTransition,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: _noticeTransition,
+              child: permission == NotificationPermission.denied
+                  ? const Padding(
+                      key: Key("notification_permission_off_slot"),
+                      padding: EdgeInsetsDirectional.only(
+                        start: PregoSpacing.xl,
+                        end: PregoSpacing.xl,
+                        top: _contentTopPadding,
+                      ),
+                      child: _NotificationPermissionOffNotice(),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
           ),
+        ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(

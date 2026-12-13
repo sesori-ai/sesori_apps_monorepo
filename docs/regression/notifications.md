@@ -63,8 +63,10 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - Registration also sends the OS notification permission as `notificationPermission`: `granted` (iOS provisional
   counts as granted), `denied`, or `unknown` (not asked yet, or the read failed). The server keeps it per device to tell
   a send nobody can see from a delivered one. On every resume the app re-reads it and re-sends the registration when it
-  changed or the last send is over 24 hours old, which also keeps the server's "last seen" for the device fresh. A
-  resume while signed out or during logout sends nothing.
+  changed or the last send is over 24 hours old, which also keeps the server's "last seen" for the device fresh. When
+  the registration itself failed while signed in, the next resume retries that FID without asking FCM again. A resume
+  while signed out or during logout sends nothing, and an FID retired at sign-out is never retried for the next
+  sign-in.
 - Foreground rendering needs the category enabled plus title and body; an unknown category and a preference read
   failure both default to enabled. Preferences are per account and cleared on account switch.
 - The mobile notification settings page starts with a **Sesori** section: a **Questions and To-dos** row showing this
@@ -76,7 +78,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - While the OS blocks Sesori's notifications, the settings page shows one notice above the Sesori section: "Notifications
   are off for Sesori" / "If you'd like alerts on this phone, you can turn them on in Settings." with **Open settings**,
   which opens the OS notification settings for Sesori. The page re-reads the permission when it opens and on every
-  resume, so the notice leaves once the user allows notifications and comes back. The preferences stay usable below it.
+  resume, so the notice leaves once the user allows notifications and comes back. The notice grows and fades in and
+  out, so the preferences below slide instead of jumping. The preferences stay usable below it.
   There is no prompt anywhere else and no launch nag.
 - A notification opened while unauthenticated defers until authentication, then routes to its session; viewing a
   session cancels its notifications. Both apps open the session page on top of Sesori's home (`/sesori`) through one

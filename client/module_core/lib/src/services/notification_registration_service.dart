@@ -41,6 +41,12 @@ class NotificationRegistrationService({
   /// What the server last accepted, so repeated reports of the FID are not
   /// resent and a resume re-sends only a changed permission or a stale row.
   ({String fid, NotificationPermission permission, DateTime at})? _registration;
+
+  /// An FID whose registration failed while signed in, so a resume can retry
+  /// it without asking FCM for another report. Cleared once it is sent and
+  /// whenever the FID is retired or the account leaves, so a retired FID never
+  /// reaches the server for the next sign-in.
+  String? _unsentFid;
   AuthState? _initialAuthStateToIgnore;
   Future<void> _syncQueue = Future<void>.value();
   bool _locallyUnregistered = false;
@@ -132,6 +138,7 @@ class NotificationRegistrationService({
     // Do not let queued auth work or a registration event re-register before logout.
     _registrationSuspended = true;
     _unauthenticatedObservedWhileSuspended = false;
+    _unsentFid = null;
 
     final fid = _latestFid;
     if (fid == null) return;
@@ -156,6 +163,7 @@ class NotificationRegistrationService({
   }
 
   Future<void> _unregisterLocally() async {
+    _unsentFid = null;
     if (_locallyUnregistered) {
       _registration = null;
       return;
@@ -227,7 +235,9 @@ class NotificationRegistrationService({
       _registration = null;
     }
 
+    _unsentFid = fid;
     await _send(fid: fid, permission: await _readPermission());
+    _unsentFid = null;
     logi("Push FID ${_fidForLog(fid)} registered with the server");
   }
 
@@ -239,16 +249,25 @@ class NotificationRegistrationService({
     );
   }
 
-  /// Re-sends the registration when the OS permission changed or the server's
-  /// "last seen" for this device is over a day old.
+  /// Retries a registration that failed, or re-sends one when the OS
+  /// permission changed or the server's "last seen" for this device is over a
+  /// day old.
   Future<void> _refreshRegistration() async {
-    final registration = _registration;
-    if (registration == null || _registrationSuspended || _authSession.currentState is! AuthAuthenticated) return;
-    final permission = await _readPermission();
-    final fresh = _clock().difference(registration.at) < _registrationRefreshAge;
-    if (permission == registration.permission && fresh) return;
-    await _send(fid: registration.fid, permission: permission);
-    logi("Push FID ${_fidForLog(registration.fid)} re-sent with permission ${permission.name}");
+    if (_registrationSuspended || _authSession.currentState is! AuthAuthenticated) return;
+    switch ((_registration, _unsentFid)) {
+      case (null, null):
+        return;
+      case (null, final String fid):
+        await _send(fid: fid, permission: await _readPermission());
+        _unsentFid = null;
+        logi("Push FID ${_fidForLog(fid)} registered with the server on resume");
+      case (final registration?, _):
+        final permission = await _readPermission();
+        final fresh = _clock().difference(registration.at) < _registrationRefreshAge;
+        if (permission == registration.permission && fresh) return;
+        await _send(fid: registration.fid, permission: permission);
+        logi("Push FID ${_fidForLog(registration.fid)} re-sent with permission ${permission.name}");
+    }
   }
 
   Future<void> _send({required String fid, required NotificationPermission permission}) async {

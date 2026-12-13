@@ -411,6 +411,45 @@ void main() {
       expect(repository.sentPermissions, hasLength(3));
     });
 
+    test("a resume retries a failed registration with the current permission", () async {
+      repository.failNextRegisterFid = true;
+      await service.start();
+      await _settle();
+      expect(repository.registeredFids, isEmpty);
+
+      pushMessagingSource.permission = NotificationPermission.denied;
+      lifecycleSource.emitState(LifecycleState.paused);
+      lifecycleSource.emitState(LifecycleState.resumed);
+      await _settle();
+
+      expect(
+        repository.registeredFids,
+        equals([const RegisteredFid(fid: "fid-1", platform: DevicePlatform.android)]),
+      );
+      expect(repository.sentPermissions, equals([NotificationPermission.denied]));
+      // Retried from memory: FCM was not asked to report the FID again.
+      expect(pushMessagingSource.registerCalls, 1);
+    });
+
+    test("a failed registration is not retried after sign-out retired its FID", () async {
+      repository.failNextRegisterFid = true;
+      await service.start();
+      await _settle();
+
+      authSession.emit(const AuthState.unauthenticated());
+      await _settle();
+      // Signed in again, but FCM has not reported the new FID yet.
+      pushMessagingSource.reportsOnRegister = false;
+      authSession.emit(_authenticatedState());
+      await _settle();
+      lifecycleSource.emitState(LifecycleState.paused);
+      lifecycleSource.emitState(LifecycleState.resumed);
+      await _settle();
+
+      expect(pushMessagingSource.registerCalls, 2);
+      expect(repository.registeredFids, isEmpty);
+    });
+
     test("a resume while signed out sends nothing", () async {
       await service.start();
       await _settle();
@@ -516,6 +555,9 @@ class FakePushMessagingSource({
 
   String currentFid = fid;
   Future<void>? registerGate;
+
+  /// Whether [register] reports the FID, as FCM does once it has one.
+  bool reportsOnRegister = true;
   int registerCalls = 0;
   int unregisterCalls = 0;
   bool failNextRegister = false;
@@ -543,7 +585,7 @@ class FakePushMessagingSource({
       failNextRegister = false;
       throw StateError("register failed");
     }
-    _registeredFidController.add(currentFid);
+    if (reportsOnRegister) _registeredFidController.add(currentFid);
   }
 
   @override
