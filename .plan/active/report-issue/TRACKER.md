@@ -1,10 +1,10 @@
 # report-issue tracker
 
-Waiting on the user's answers to the open choices in [PLAN.md](PLAN.md#open-choices) before step 1 opens.
+The open choices were answered on 2026-12-13 (all recommended options); see [PLAN.md](PLAN.md#decisions).
 
 | Step | Repo | Title | Status |
 |---|---|---|---|
-| 1 | monorepo | 🌱 [report-issue] Raise the plan [step 1/8] | branch `plan/report-issue` pushed, no PR |
+| 1 | monorepo | 🌱 [report-issue] Raise the plan [step 1/8] | in PR |
 | 2 | auth server | ⚙️ [report-issue] POST /issue-reports with private-repo mirror [step 2/8] | not started |
 | 3 | monorepo | ⚙️ [report-issue] Shared issue-report redactor and wire model [step 3/8] | not started |
 | 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | not started |

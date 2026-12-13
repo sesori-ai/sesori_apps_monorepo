@@ -4,8 +4,8 @@
 
 - **Plan slug:** `report-issue`
 - **Created:** 2026-12-13, from origin/main `e4cd78879a`.
-- **State:** draft. The open choices in [Open Choices](#open-choices) go to the user before step 1 opens as a PR.
-  Each one carries a recommendation; the phase-1 steps below are written against the recommendations.
+- **State:** active. The user answered the open choices on 2026-12-13 (recorded under
+  [Decisions](#decisions)); every recommended option was chosen, so the phase-1 steps stand as written.
 - **Series:** eight PRs, titles in [TRACKER](TRACKER.md). Step 2 lands in `sesori-ai/sesori_auth_server`
   (branch `master`); every other step lands here.
 
@@ -23,6 +23,22 @@ to report issues that they are encountering. It should always ask for user appro
 - **Reports reach the team privately** and land in Sesori Eng's existing daily issue triage.
 
 ## Decisions
+
+User decisions (2026-12-13), on the [Open Choices](#open-choices) below:
+
+- **C1 — Destination:** option 1. The auth server `POST /issue-reports` stores reports in MongoDB and mirrors them to
+  the private repo `sesori-ai/issue-reports` (E9). Chosen by the user.
+- **C6 — Public issues:** option 1. Sesori Eng opens public issues for confirmed bugs, in its own words. Chosen by
+  the user.
+- **Go:** the user approved implementing phase 1.
+- **C2 — Attachments:** option 1. Versions ticked by default, the agent's error excerpt unticked, logs and
+  screenshots in phase 2. Decided by Sesori on the recommendation.
+- **C3 — Approval surface:** option 1, a report To-do whose detail opens the shared editor (E5). Decided by Sesori on
+  the recommendation.
+- **C4 — Callers:** option 1, `report_issue` only for Sesori and its agents (E6). Decided by Sesori on the
+  recommendation.
+- **C5 — Contact:** option 1, an unticked "You may email me about this report" box. Decided by Sesori on the
+  recommendation.
 
 Engineering decisions made in this plan (no user input needed):
 
@@ -85,7 +101,8 @@ Engineering decisions made in this plan (no user input needed):
 
 ## Open Choices
 
-Recommendations are marked. The plan below assumes them.
+Resolved on 2026-12-13: the recommended option of each choice was taken (see [Decisions](#decisions)). The
+alternatives stay here as the record of what was weighed.
 
 - **C1 — Destination.**
   1. **Recommended:** auth server `POST /issue-reports` into a new MongoDB `issue_reports` collection, mirrored to
