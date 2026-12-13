@@ -140,14 +140,29 @@ List<String> _shape(Transcript transcript, String messageId) => [
 ];
 
 /// Sesori's `message_agent` call, with its detail once it has a result.
-MessagePart _messageAgent(String id, {ToolStatus status = ToolStatus.completed, String? to}) => MessagePart.tool(
+MessagePart _messageAgent(
+  String id, {
+  ToolStatus status = ToolStatus.completed,
+  String? to,
+  SesoriWorkItemRef? workItem,
+  String? preview,
+  bool truncated = false,
+}) => MessagePart.tool(
   id: id,
   sessionID: "s",
   messageID: "m",
   tool: "mcp__sesori_bridge__message_agent",
   state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
   sesoriTool: "message_agent",
-  sesoriDetail: to == null ? null : SesoriToolDetail.messageAgent(agentId: "$to-id", agentName: to, preview: "to $to"),
+  sesoriDetail: to == null
+      ? null
+      : SesoriToolDetail.messageAgent(
+          truncated: truncated,
+          agentId: "$to-id",
+          agentName: to,
+          preview: preview ?? "to $to",
+          workItem: workItem,
+        ),
 );
 
 /// An agent's messages to Sesori, as the bridge's notice row.
@@ -490,6 +505,38 @@ void main() {
       ]);
 
       expect(_onlyTalk(transcript, "n1").lines.single.sentAt, 42);
+    });
+
+    test("Sesori's message carries the work item it handed over, and only that one", () {
+      const item = SesoriWorkItemRef(id: "w1", name: "Pricing titles");
+      final transcript = _build([
+        _assistant("m1", [_messageAgent("a1", to: "SEO", workItem: item), _messageAgent("a2", to: "SEO")]),
+      ]);
+
+      expect(
+        [for (final line in _onlyTalk(transcript, "m1").lines) (line as AgentTalkFromSesori).workItem],
+        [
+          item,
+          null,
+        ],
+      );
+    });
+
+    test("Sesori's message is a preview exactly when the bridge says it cut it", () {
+      final transcript = _build([
+        _assistant("m1", [
+          _messageAgent("a1", to: "SEO", preview: "a" * 50, truncated: true),
+          _messageAgent("a2", to: "SEO", preview: "a" * 200, truncated: false),
+        ]),
+      ]);
+
+      expect(
+        [for (final line in _onlyTalk(transcript, "m1").lines) (line as AgentTalkFromSesori).isPreview],
+        [
+          true,
+          false,
+        ],
+      );
     });
 
     test("a shared skill is a block of its own that ends the talk", () {

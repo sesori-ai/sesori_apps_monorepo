@@ -1383,6 +1383,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentMessageActions => 'Message actions';
 
   @override
+  String get agentMessagePreview => 'Preview';
+
+  @override
   String agentMessageOpenAgent(String agentName) {
     return 'Open $agentName';
   }

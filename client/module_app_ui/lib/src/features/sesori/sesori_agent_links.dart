@@ -6,7 +6,7 @@ import "package:material_ui/material_ui.dart";
 class const SesoriAgentLinks({
   super.key,
 
-  /// Opens agent [agentId]'s page on its Messages tab; [agentName] titles it
+  /// Opens agent [agentId]'s page, which shows its work; [agentName] titles it
   /// while it loads.
   required final void Function({required String agentId, required String agentName}) openAgent,
   required super.child,

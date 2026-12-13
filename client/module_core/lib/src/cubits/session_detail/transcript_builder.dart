@@ -133,6 +133,14 @@ final class const AgentTalkFromSesori({
   /// Who it went to and what it said, or null while the call runs or when the
   /// bridge sent no detail for it.
   required final ({String agentId, String agentName, String text})? message,
+
+  /// The work item the message handed the agent, or null when it handed none
+  /// or the bridge did not say.
+  required final SesoriWorkItemRef? workItem,
+
+  /// Whether [message]'s text is only the start of what Sesori sent: the
+  /// bridge's preview of it, which a longer message fills to the limit.
+  required final bool isPreview,
   required final TranscriptStepStatus status,
 }) extends AgentTalkLine;
 
@@ -254,6 +262,14 @@ class const TranscriptBuilder() {
                     text: preview,
                   ),
                   _ => null,
+                },
+                workItem: switch (sesoriDetail) {
+                  SesoriToolDetailMessageAgent(:final workItem) => workItem,
+                  _ => null,
+                },
+                isPreview: switch (sesoriDetail) {
+                  SesoriToolDetailMessageAgent(:final truncated) => truncated,
+                  _ => false,
                 },
                 status: status,
               ),
@@ -379,6 +395,9 @@ class const TranscriptBuilder() {
             id: id,
             sentAt: sentAt,
             message: (agentId: notice.agentId, agentName: notice.agentName, text: text),
+            // A notice names no work item; Sesori's own call does.
+            workItem: null,
+            isPreview: false,
             status: TranscriptStepStatus.finished,
           ),
         },

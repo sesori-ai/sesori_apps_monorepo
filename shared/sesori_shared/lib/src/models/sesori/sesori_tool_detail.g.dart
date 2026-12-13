@@ -11,6 +11,12 @@ SesoriToolDetailMessageAgent _$SesoriToolDetailMessageAgentFromJson(Map json) =>
       agentId: json['agentId'] as String,
       agentName: json['agentName'] as String,
       preview: json['preview'] as String,
+      workItem: json['workItem'] == null
+          ? null
+          : SesoriWorkItemRef.fromJson(
+              Map<String, dynamic>.from(json['workItem'] as Map),
+            ),
+      truncated: json['truncated'] as bool,
       $type: json['kind'] as String?,
     );
 
@@ -20,6 +26,8 @@ Map<String, dynamic> _$SesoriToolDetailMessageAgentToJson(
   'agentId': instance.agentId,
   'agentName': instance.agentName,
   'preview': instance.preview,
+  'workItem': ?instance.workItem?.toJson(),
+  'truncated': instance.truncated,
   'kind': instance.$type,
 };
 

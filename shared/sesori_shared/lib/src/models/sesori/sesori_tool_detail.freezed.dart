@@ -82,12 +82,15 @@ $SesoriToolDetailCopyWith(SesoriToolDetail _, $Res Function(SesoriToolDetail) __
 @JsonSerializable()
 
 class SesoriToolDetailMessageAgent implements SesoriToolDetail {
-  const SesoriToolDetailMessageAgent({required this.agentId, required this.agentName, required this.preview,  String? $type}): $type = $type ?? 'messageAgent';
+  const SesoriToolDetailMessageAgent({required this.agentId, required this.agentName, required this.preview, required this.workItem, required this.truncated,  String? $type}): $type = $type ?? 'messageAgent';
   factory SesoriToolDetailMessageAgent.fromJson(Map<String, dynamic> json) => _$SesoriToolDetailMessageAgentFromJson(json);
 
  final  String agentId;
  final  String agentName;
  final  String preview;
+ final  SesoriWorkItemRef? workItem;
+/// Whether [preview] stops short of the message.
+ final  bool truncated;
 
 @JsonKey(name: 'kind')
 final String $type;
@@ -106,18 +109,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailMessageAgent&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName)&&(identical(other.preview, preview) || other.preview == preview));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailMessageAgent&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName)&&(identical(other.preview, preview) || other.preview == preview)&&(identical(other.workItem, workItem) || other.workItem == workItem)&&(identical(other.truncated, truncated) || other.truncated == truncated));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agentId,agentName,preview);
+    return Object.hash(runtimeType,agentId,agentName,preview,workItem,truncated);
 }
 
 @override
 String toString() {
-    return 'SesoriToolDetail.messageAgent(agentId: $agentId, agentName: $agentName, preview: $preview)';
+    return 'SesoriToolDetail.messageAgent(agentId: $agentId, agentName: $agentName, preview: $preview, workItem: $workItem, truncated: $truncated)';
 }
 
 
@@ -128,11 +131,11 @@ abstract mixin class $SesoriToolDetailMessageAgentCopyWith<$Res> implements $Ses
   factory $SesoriToolDetailMessageAgentCopyWith(SesoriToolDetailMessageAgent value, $Res Function(SesoriToolDetailMessageAgent) _then) = _$SesoriToolDetailMessageAgentCopyWithImpl;
 @useResult
 $Res call({
- String agentId, String agentName, String preview
+ String agentId, String agentName, String preview, SesoriWorkItemRef? workItem, bool truncated
 });
 
 
-
+$SesoriWorkItemRefCopyWith<$Res>? get workItem;
 
 }
 /// @nodoc
@@ -145,16 +148,30 @@ class _$SesoriToolDetailMessageAgentCopyWithImpl<$Res>
 
 /// Create a copy of SesoriToolDetail
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? preview = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? preview = null,Object? workItem = freezed,Object? truncated = null,}) {
   return _then(SesoriToolDetailMessageAgent(
 agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
 as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
 as String,preview: null == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
-as String,
+as String,workItem: freezed == workItem ? _self.workItem : workItem // ignore: cast_nullable_to_non_nullable
+as SesoriWorkItemRef?,truncated: null == truncated ? _self.truncated : truncated // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriWorkItemRefCopyWith<$Res>? get workItem {
+    if (_self.workItem == null) {
+    return null;
+  }
 
+  return $SesoriWorkItemRefCopyWith<$Res>(_self.workItem!, (value) {
+    return _then(_self.copyWith(workItem: value));
+  });
+}
 }
 
 /// @nodoc

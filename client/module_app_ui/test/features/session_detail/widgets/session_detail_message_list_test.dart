@@ -1929,9 +1929,11 @@ void main() {
                   "ask",
                   name: "message_agent",
                   detail: const SesoriToolDetail.messageAgent(
+                    truncated: false,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
+                    workItem: null,
                   ),
                 ),
               ],
@@ -1983,9 +1985,11 @@ void main() {
                       "ask",
                       name: "message_agent",
                       detail: const SesoriToolDetail.messageAgent(
+                        truncated: false,
                         agentId: "seo",
                         agentName: "SEO",
                         preview: "Check /pricing.",
+                        workItem: null,
                       ),
                     ),
                   ],
@@ -2008,6 +2012,7 @@ void main() {
       expect(find.byKey(AgentMessageSheetBody.replyKey), findsOneWidget);
       expect(find.textContaining("Reply from SEO", findRichText: true), findsOneWidget);
       expect(find.text("Dropped 4."), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.workItemKey), findsNothing);
       expect(opened, isEmpty);
 
       await tester.tap(find.bySemanticsLabel("Message actions"));
@@ -2017,6 +2022,195 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(opened, [("seo", "SEO")]);
+      expect(find.byType(AgentMessageSheetBody), findsNothing);
+    });
+
+    testWidgets("in Sesori's chat, a message that handed over a work item shows its chip, which opens the agent", (
+      tester,
+    ) async {
+      final opened = <(String, String)>[];
+      await tester.pumpWidget(
+        _presented(
+          createPendingPageCubit: _unusedPage,
+          child: SesoriAgentLinks(
+            openAgent: ({required agentId, required agentName}) => opened.add((agentId, agentName)),
+            child: _SessionDetailMessageListHarness(
+              initialMessages: [
+                sesoriRow(
+                  "turn",
+                  notice: null,
+                  parts: [
+                    sesoriTool(
+                      "ask",
+                      name: "message_agent",
+                      detail: const SesoriToolDetail.messageAgent(
+                        truncated: false,
+                        agentId: "seo",
+                        agentName: "SEO",
+                        preview: "Fix the pricing titles.",
+                        workItem: SesoriWorkItemRef(id: "w1", name: "Pricing titles"),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              initialStreamingText: const {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(of: find.byKey(AgentMessageSheetBody.workItemKey), matching: find.text("Pricing titles")),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(AgentMessageSheetBody.workItemKey));
+      await tester.pumpAndSettle();
+
+      expect(opened, [("seo", "SEO")]);
+      expect(find.byType(AgentMessageSheetBody), findsNothing);
+    });
+
+    testWidgets("in Sesori's chat, Sesori's message the app has only the start of is tagged Preview", (tester) async {
+      final long = "a" * 200;
+      Widget chat({required List<MessageWithParts> messages}) => _presented(
+        createPendingPageCubit: _unusedPage,
+        child: SesoriAgentLinks(
+          openAgent: ({required agentId, required agentName}) {},
+          child: _SessionDetailMessageListHarness(initialMessages: messages, initialStreamingText: const {}),
+        ),
+      );
+      MessageWithParts ask(String preview, {bool truncated = false}) => sesoriRow(
+        "turn",
+        notice: null,
+        parts: [
+          sesoriTool(
+            "ask",
+            name: "message_agent",
+            detail: SesoriToolDetail.messageAgent(
+              truncated: truncated,
+              agentId: "seo",
+              agentName: "SEO",
+              preview: preview,
+              workItem: null,
+            ),
+          ),
+        ],
+      );
+      final reply = sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]);
+
+      // As the message itself, and not on the agent's whole reply.
+      await tester.pumpWidget(chat(messages: [ask(long, truncated: true), reply]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.text("Sesori → SEO"), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(AgentMessageSheetBody.replyKey),
+          matching: find.byKey(AgentMessageSheetBody.previewKey),
+        ),
+        findsNothing,
+      );
+      expect(find.text("Preview"), findsOneWidget);
+
+      // As the reply to the agent's message.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(chat(messages: [reply, ask(long, truncated: true)]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.text("SEO → Sesori"), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(AgentMessageSheetBody.replyKey),
+          matching: find.byKey(AgentMessageSheetBody.previewKey),
+        ),
+        findsOneWidget,
+      );
+
+      // A message shorter than the preview's limit is whole.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(chat(messages: [ask("Check /pricing."), reply]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsNothing);
+
+      // A preview the bridge shortened to fit its line, and says it cut.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(chat(messages: [ask('"Fix" the titles', truncated: true), reply]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsOneWidget);
+    });
+
+    testWidgets("in Sesori's chat, Sesori's message shows its work item's chip as the message and as a reply", (
+      tester,
+    ) async {
+      final opened = <String>[];
+      const item = SesoriWorkItemRef(id: "w1", name: "Pricing titles");
+      Widget chat({required List<MessageWithParts> messages}) => _presented(
+        createPendingPageCubit: _unusedPage,
+        child: SesoriAgentLinks(
+          openAgent: ({required agentId, required agentName}) => opened.add(agentId),
+          child: _SessionDetailMessageListHarness(initialMessages: messages, initialStreamingText: const {}),
+        ),
+      );
+      MessageWithParts ask(String preview) => sesoriRow(
+        "turn",
+        notice: null,
+        parts: [
+          sesoriTool(
+            "ask",
+            name: "message_agent",
+            detail: SesoriToolDetail.messageAgent(
+              truncated: false,
+              agentId: "seo",
+              agentName: "SEO",
+              preview: preview,
+              workItem: item,
+            ),
+          ),
+        ],
+      );
+      final agent = sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]);
+      final chipInReply = find.descendant(
+        of: find.byKey(AgentMessageSheetBody.replyKey),
+        matching: find.byKey(AgentMessageSheetBody.workItemKey),
+      );
+      Future<void> open({required List<MessageWithParts> messages}) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(chat(messages: messages));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(AgentTalkRow.openKey));
+        await tester.pumpAndSettle();
+      }
+
+      // As the message, cut to its preview: the chip sits under it, not in the reply.
+      await open(messages: [ask("a" * 200), agent]);
+      expect(find.text("Sesori → SEO"), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.workItemKey), findsOneWidget);
+      expect(chipInReply, findsNothing);
+
+      // As the reply, cut to its preview: the chip sits in the reply.
+      await open(messages: [agent, ask("a" * 200)]);
+      expect(find.text("SEO → Sesori"), findsOneWidget);
+      expect(chipInReply, findsOneWidget);
+
+      // As a whole short reply too, and it opens the agent.
+      await open(messages: [agent, ask("Fix the titles.")]);
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsNothing);
+      expect(find.descendant(of: chipInReply, matching: find.text("Pricing titles")), findsOneWidget);
+      await tester.tap(chipInReply);
+      await tester.pumpAndSettle();
+      expect(opened, ["seo"]);
       expect(find.byType(AgentMessageSheetBody), findsNothing);
     });
 
@@ -2138,9 +2332,11 @@ void main() {
                   "ask",
                   name: "message_agent",
                   detail: const SesoriToolDetail.messageAgent(
+                    truncated: false,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
+                    workItem: null,
                   ),
                 ),
               ],
@@ -2213,9 +2409,11 @@ void main() {
                   name: "message_agent",
                   status: ToolStatus.error,
                   detail: const SesoriToolDetail.messageAgent(
+                    truncated: false,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
+                    workItem: null,
                   ),
                 ),
               ],

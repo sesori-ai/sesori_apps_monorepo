@@ -12,13 +12,16 @@ import "../session_detail_presentation_scope.dart";
 import "transcript_markdown_sheet.dart";
 
 /// One message between Sesori and its agent [agentName] ([agentId]), going
-/// [direction], whose recipient and text are known.
+/// [direction], whose recipient and text are known, with the [workItem] it
+/// handed the agent, if any. [isPreview] says [text] is only its start.
 typedef AgentMessage = ({
   String agentId,
   String agentName,
   String text,
   int? sentAt,
   SesoriMessageDirection direction,
+  SesoriWorkItemRef? workItem,
+  bool isPreview,
 });
 
 /// [line] as a message the sheet shows, or null for one Sesori is still
@@ -30,21 +33,32 @@ AgentMessage? agentMessageOf({required AgentTalkLine line}) => switch (line) {
     text: text,
     sentAt: sentAt,
     direction: SesoriMessageDirection.toSesori,
+    workItem: null,
+    isPreview: false,
   ),
   AgentTalkFromSesori(status: TranscriptStepStatus.failed) || AgentTalkFromSesori(message: null) => null,
-  AgentTalkFromSesori(message: (:final agentId, :final agentName, :final text)?, :final sentAt) => (
-    agentId: agentId,
-    agentName: agentName,
-    text: text,
-    sentAt: sentAt,
-    direction: SesoriMessageDirection.toAgent,
-  ),
+  AgentTalkFromSesori(
+    message: (:final agentId, :final agentName, :final text)?,
+    :final sentAt,
+    :final workItem,
+    :final isPreview,
+  ) =>
+    (
+      agentId: agentId,
+      agentName: agentName,
+      text: text,
+      sentAt: sentAt,
+      direction: SesoriMessageDirection.toAgent,
+      workItem: workItem,
+      isPreview: isPreview,
+    ),
 };
 
 /// Opens [message] in a sheet on touch or a dialog under a pointer: who sent
 /// it to whom and when, its text, and below it [reply], the next message the
-/// other way, when there is one. Its ⋯ menu opens the agent's page through
-/// [openAgent], as tapping the talk did before.
+/// other way, when there is one. Its ⋯ menu, and the chip of a work item the
+/// message handed over, open the agent's page through [openAgent], which
+/// shows its work.
 Future<void> showAgentMessageSheet({
   required BuildContext context,
   required AgentMessage message,
@@ -92,6 +106,13 @@ class const AgentMessageSheetBody({
   /// Finds the ⋯ menu's Open item in widget tests.
   static const openAgentKey = ValueKey("agentMessage.openAgent");
 
+  /// Finds the handed-over work item's chip in widget tests.
+  static const workItemKey = ValueKey("agentMessage.workItem");
+
+  /// Finds the Preview tag of a message the app has only the start of, in
+  /// widget tests.
+  static const previewKey = ValueKey("agentMessage.preview");
+
   /// Finds the reply in widget tests.
   static const replyKey = ValueKey("agentMessage.reply");
 
@@ -110,10 +131,14 @@ class const AgentMessageSheetBody({
           Row(
             children: [
               Expanded(
-                child: switch (message.sentAt) {
-                  final sentAt? => Text(context.formatMessageTimestamp(sentAt), style: metaStyle),
-                  null => const SizedBox.shrink(),
-                },
+                child: Row(
+                  spacing: prego.spacing.sm,
+                  children: [
+                    if (message.sentAt case final sentAt?)
+                      Text(context.formatMessageTimestamp(sentAt), style: metaStyle),
+                    if (message.isPreview) PregoTag(key: previewKey, label: loc.agentMessagePreview),
+                  ],
+                ),
               ),
               PregoAnchorMenu(
                 flat: true,
@@ -146,7 +171,7 @@ class const AgentMessageSheetBody({
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: prego.spacing.md,
               children: [
-                TranscriptSheetMarkdown(markdown: message.text, onTapLink: onTapLink),
+                _MessageBody(message: message, onTapLink: onTapLink, onOpenAgent: onOpenAgent),
                 if (reply != null)
                   Container(
                     key: replyKey,
@@ -159,23 +184,30 @@ class const AgentMessageSheetBody({
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: prego.spacing.xs,
                       children: [
-                        Text.rich(
-                          TextSpan(
-                            children: [
+                        Wrap(
+                          spacing: prego.spacing.sm,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text.rich(
                               TextSpan(
-                                text: loc.agentMessageReplyFrom(switch (reply.direction) {
-                                  SesoriMessageDirection.toSesori => reply.agentName,
-                                  SesoriMessageDirection.toAgent => loc.sesoriTalkSesori,
-                                }),
-                                style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary),
+                                children: [
+                                  TextSpan(
+                                    text: loc.agentMessageReplyFrom(switch (reply.direction) {
+                                      SesoriMessageDirection.toSesori => reply.agentName,
+                                      SesoriMessageDirection.toAgent => loc.sesoriTalkSesori,
+                                    }),
+                                    style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary),
+                                  ),
+                                  if (reply.sentAt case final sentAt?)
+                                    TextSpan(text: " · ${context.formatMessageTimestamp(sentAt)}"),
+                                ],
                               ),
-                              if (reply.sentAt case final sentAt?)
-                                TextSpan(text: " · ${context.formatMessageTimestamp(sentAt)}"),
-                            ],
-                          ),
-                          style: metaStyle,
+                              style: metaStyle,
+                            ),
+                            if (reply.isPreview) PregoTag(key: previewKey, label: loc.agentMessagePreview),
+                          ],
                         ),
-                        TranscriptSheetMarkdown(markdown: reply.text, onTapLink: onTapLink),
+                        _MessageBody(message: reply, onTapLink: onTapLink, onOpenAgent: onOpenAgent),
                       ],
                     ),
                   ),
@@ -184,6 +216,43 @@ class const AgentMessageSheetBody({
           ),
         ],
       ),
+    );
+  }
+}
+
+/// [message]'s text, ending in an ellipsis when it is only the start, and
+/// below it the chip of the work item it handed over, which opens the agent
+/// through [onOpenAgent].
+class const _MessageBody({
+  required final AgentMessage message,
+  required final MarkdownTapLinkCallback onTapLink,
+  required final VoidCallback onOpenAgent,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: context.prego.spacing.md,
+      children: [
+        TranscriptSheetMarkdown(
+          markdown: message.isPreview ? "${message.text}…" : message.text,
+          onTapLink: onTapLink,
+        ),
+        if (message.workItem case final item?)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SelectionContainer.disabled(
+              child: PregoButtonsSolid(
+                key: AgentMessageSheetBody.workItemKey,
+                label: item.name,
+                leadingIcon: TablerRegular.checklist,
+                hierarchy: PregoButtonsSolidHierarchy.secondary,
+                size: PregoButtonsSolidSize.sm,
+                onPressed: onOpenAgent,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
