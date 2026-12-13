@@ -5325,4 +5325,106 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSkillsEmpty => 'What Sesori and its agents learn shows here.';
+
+  @override
+  String get settingsSupportReportIssue => 'Report an issue';
+
+  @override
+  String get issueReportPageTitle => 'Report an issue';
+
+  @override
+  String get issueReportTitleLabel => 'Title';
+
+  @override
+  String get issueReportTitleHint => 'What went wrong?';
+
+  @override
+  String get issueReportTitleRequired => 'Add a title.';
+
+  @override
+  String get issueReportDescriptionLabel => 'Description';
+
+  @override
+  String get issueReportDescriptionHint => 'What happened, and what did you expect?';
+
+  @override
+  String get issueReportDescriptionRequired => 'Describe what happened.';
+
+  @override
+  String issueReportTooLong(int max) {
+    return 'Keep this under $max characters.';
+  }
+
+  @override
+  String get issueReportAttachments => 'Attachments';
+
+  @override
+  String get issueReportVersions => 'Versions';
+
+  @override
+  String get issueReportVersionsLoading => 'Reading versions…';
+
+  @override
+  String get issueReportVersionApp => 'App';
+
+  @override
+  String get issueReportVersionOs => 'OS';
+
+  @override
+  String get issueReportVersionBridge => 'Bridge';
+
+  @override
+  String get issueReportVersionHarness => 'Harness';
+
+  @override
+  String get issueReportExcerpt => 'Error excerpt';
+
+  @override
+  String get issueReportContact => 'You may email me about this report';
+
+  @override
+  String get issueReportAccountNote => 'Your report goes to the Sesori team with your account.';
+
+  @override
+  String get issueReportSend => 'Send';
+
+  @override
+  String get issueReportConfirmTitle => 'Send this report?';
+
+  @override
+  String get issueReportConfirmIntro =>
+      'This is exactly what the Sesori team gets. Known paths, names and secrets are replaced with placeholders.';
+
+  @override
+  String get issueReportConfirmPlatform => 'Platform';
+
+  @override
+  String get issueReportConfirmContact => 'Email contact';
+
+  @override
+  String get issueReportConfirmContactAllowed => 'You may email me';
+
+  @override
+  String get issueReportConfirmContactDenied => 'Don\'t email me';
+
+  @override
+  String get issueReportConfirmBack => 'Keep editing';
+
+  @override
+  String get issueReportFailedRateLimited => 'You\'ve sent several reports in the last hour. Try again later.';
+
+  @override
+  String get issueReportFailedRejected => 'The report wasn\'t accepted. Shorten its fields and try again.';
+
+  @override
+  String get issueReportFailedUnavailable => 'The report wasn\'t sent. Check your connection and try again.';
+
+  @override
+  String get issueReportSentTitle => 'Report sent';
+
+  @override
+  String get issueReportSentBody => 'Thank you. The Sesori team reads every report.';
+
+  @override
+  String get issueReportDone => 'Done';
 }

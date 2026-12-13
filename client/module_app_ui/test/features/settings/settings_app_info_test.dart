@@ -4,7 +4,11 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
 void main() {
-  Future<void> pumpAppInfo({required WidgetTester tester, required VoidCallback? onBookCall}) => tester.pumpWidget(
+  Future<void> pumpAppInfo({
+    required WidgetTester tester,
+    required VoidCallback? onBookCall,
+    required VoidCallback onReportIssue,
+  }) => tester.pumpWidget(
     MaterialApp(
       theme: buildPregoThemeData(brightness: Brightness.dark),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -13,6 +17,7 @@ void main() {
         body: SingleChildScrollView(
           child: SettingsAppInfo(
             onBookCall: onBookCall,
+            onReportIssue: onReportIssue,
             openSupportLink: ({required url}) async {},
             openLegalDocument: ({required document}) async {},
             loadAppVersionInfo: () async => null,
@@ -25,7 +30,7 @@ void main() {
 
   testWidgets("leads the Support section with the CEO call when it is offered", (tester) async {
     var taps = 0;
-    await pumpAppInfo(tester: tester, onBookCall: () => taps++);
+    await pumpAppInfo(tester: tester, onBookCall: () => taps++, onReportIssue: () {});
 
     final bookCall = find.text("Book a call with the CEO");
     expect(tester.getTopLeft(bookCall).dy, lessThan(tester.getTopLeft(find.text("Email")).dy));
@@ -35,14 +40,22 @@ void main() {
   });
 
   testWidgets("hides the CEO call when it is not offered", (tester) async {
-    await pumpAppInfo(tester: tester, onBookCall: null);
+    await pumpAppInfo(tester: tester, onBookCall: null, onReportIssue: () {});
 
     expect(find.text("Book a call with the CEO"), findsNothing);
     expect(find.text("Email"), findsOneWidget);
   });
 
+  testWidgets("opens the issue editor from the Report an issue row", (tester) async {
+    var taps = 0;
+    await pumpAppInfo(tester: tester, onBookCall: null, onReportIssue: () => taps++);
+
+    await tester.tap(find.byKey(const Key("settings_support_report_issue")));
+    expect(taps, 1);
+  });
+
   testWidgets("states the locked privacy wording above the Privacy policy row", (tester) async {
-    await pumpAppInfo(tester: tester, onBookCall: null);
+    await pumpAppInfo(tester: tester, onBookCall: null, onReportIssue: () {});
 
     final note = find.text(
       "Sesori doesn't collect or store your session histories. The AI providers you choose process what your "

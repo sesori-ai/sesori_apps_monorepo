@@ -9021,6 +9021,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What Sesori and its agents learn shows here.'**
   String get settingsSkillsEmpty;
+
+  /// Settings Support row that opens the issue report editor
+  ///
+  /// In en, this message translates to:
+  /// **'Report an issue'**
+  String get settingsSupportReportIssue;
+
+  /// Title of the issue report editor page
+  ///
+  /// In en, this message translates to:
+  /// **'Report an issue'**
+  String get issueReportPageTitle;
+
+  /// Label of the issue report's title field
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get issueReportTitleLabel;
+
+  /// Placeholder of the issue report's title field
+  ///
+  /// In en, this message translates to:
+  /// **'What went wrong?'**
+  String get issueReportTitleHint;
+
+  /// Error under an empty issue report title when the user taps Send
+  ///
+  /// In en, this message translates to:
+  /// **'Add a title.'**
+  String get issueReportTitleRequired;
+
+  /// Label of the issue report's description field
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get issueReportDescriptionLabel;
+
+  /// Placeholder of the issue report's description field
+  ///
+  /// In en, this message translates to:
+  /// **'What happened, and what did you expect?'**
+  String get issueReportDescriptionHint;
+
+  /// Error under an empty issue report description when the user taps Send
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what happened.'**
+  String get issueReportDescriptionRequired;
+
+  /// Error under an issue report field that is longer than the server accepts
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this under {max} characters.'**
+  String issueReportTooLong(int max);
+
+  /// Heading of the issue report's attachments; each has a tick and a preview
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get issueReportAttachments;
+
+  /// Issue report attachment holding the app, OS, bridge and harness versions
+  ///
+  /// In en, this message translates to:
+  /// **'Versions'**
+  String get issueReportVersions;
+
+  /// Preview of the versions attachment while they are read
+  ///
+  /// In en, this message translates to:
+  /// **'Reading versions…'**
+  String get issueReportVersionsLoading;
+
+  /// Label of the app version in the versions attachment
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get issueReportVersionApp;
+
+  /// Label of the operating system in the versions attachment
+  ///
+  /// In en, this message translates to:
+  /// **'OS'**
+  String get issueReportVersionOs;
+
+  /// Label of the bridge version in the versions attachment
+  ///
+  /// In en, this message translates to:
+  /// **'Bridge'**
+  String get issueReportVersionBridge;
+
+  /// Label of the agent's harness and its version in the versions attachment
+  ///
+  /// In en, this message translates to:
+  /// **'Harness'**
+  String get issueReportVersionHarness;
+
+  /// Issue report attachment holding the error output the agent quoted
+  ///
+  /// In en, this message translates to:
+  /// **'Error excerpt'**
+  String get issueReportExcerpt;
+
+  /// Tick box allowing the Sesori team to email the user about the report
+  ///
+  /// In en, this message translates to:
+  /// **'You may email me about this report'**
+  String get issueReportContact;
+
+  /// Note above the issue report's Send button
+  ///
+  /// In en, this message translates to:
+  /// **'Your report goes to the Sesori team with your account.'**
+  String get issueReportAccountNote;
+
+  /// Button that sends the issue report, on the editor and on its confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get issueReportSend;
+
+  /// Title of the confirmation showing the exact issue report payload
+  ///
+  /// In en, this message translates to:
+  /// **'Send this report?'**
+  String get issueReportConfirmTitle;
+
+  /// Intro of the issue report confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'This is exactly what the Sesori team gets. Known paths, names and secrets are replaced with placeholders.'**
+  String get issueReportConfirmIntro;
+
+  /// Label of the device platform on the issue report confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Platform'**
+  String get issueReportConfirmPlatform;
+
+  /// Label of the contact permission on the issue report confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Email contact'**
+  String get issueReportConfirmContact;
+
+  /// Contact permission value on the issue report confirmation when ticked
+  ///
+  /// In en, this message translates to:
+  /// **'You may email me'**
+  String get issueReportConfirmContactAllowed;
+
+  /// Contact permission value on the issue report confirmation when unticked
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t email me'**
+  String get issueReportConfirmContactDenied;
+
+  /// Button that closes the issue report confirmation without sending
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get issueReportConfirmBack;
+
+  /// Shown when the server refuses an issue report for the hourly limit
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve sent several reports in the last hour. Try again later.'**
+  String get issueReportFailedRateLimited;
+
+  /// Shown when the server refuses an issue report's content
+  ///
+  /// In en, this message translates to:
+  /// **'The report wasn\'t accepted. Shorten its fields and try again.'**
+  String get issueReportFailedRejected;
+
+  /// Shown when an issue report could not be sent
+  ///
+  /// In en, this message translates to:
+  /// **'The report wasn\'t sent. Check your connection and try again.'**
+  String get issueReportFailedUnavailable;
+
+  /// Heading shown after an issue report was sent
+  ///
+  /// In en, this message translates to:
+  /// **'Report sent'**
+  String get issueReportSentTitle;
+
+  /// Text shown after an issue report was sent
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you. The Sesori team reads every report.'**
+  String get issueReportSentBody;
+
+  /// Button that closes the editor after an issue report was sent
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get issueReportDone;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

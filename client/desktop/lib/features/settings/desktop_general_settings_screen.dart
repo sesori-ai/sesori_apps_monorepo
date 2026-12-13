@@ -12,7 +12,8 @@ import "../../core/external_link.dart";
 import "desktop_update_section.dart";
 
 /// App-wide preferences, without the mobile settings navigation rows.
-class const DesktopGeneralSettingsScreen({super.key}) extends StatefulWidget {
+class const DesktopGeneralSettingsScreen({super.key, required final VoidCallback onReportIssue})
+    extends StatefulWidget {
   @override
   State<DesktopGeneralSettingsScreen> createState() => _DesktopGeneralSettingsScreenState();
 }
@@ -104,6 +105,7 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
                 SettingsAppInfo(
                   // Desktop does not offer the CEO call yet.
                   onBookCall: null,
+                  onReportIssue: widget.onReportIssue,
                   openSupportLink: ({required url}) =>
                       openDesktopExternalLink(url: url, mode: UrlLaunchMode.externalApp),
                   openLegalDocument: ({required document}) => openDesktopExternalLink(

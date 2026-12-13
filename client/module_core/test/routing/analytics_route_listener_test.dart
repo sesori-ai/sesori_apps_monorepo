@@ -116,6 +116,7 @@ void main() {
       AppRouteDef.settingsComputers,
       AppRouteDef.settingsCheckIns,
       AppRouteDef.settingsSkills,
+      AppRouteDef.settingsReportIssue,
       AppRouteDef.sessionDetail,
     ];
     for (final route in sequence) {

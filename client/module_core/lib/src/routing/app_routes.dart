@@ -55,6 +55,7 @@ enum AppRouteDef(final String path) {
   settingsHarnesses("/settings/harnesses"),
   settingsHarnessDetail("/settings/harnesses/:$pluginIdPathParam"),
   settingsProfile("/settings/profile"),
+  settingsReportIssue("/settings/report-issue"),
   sessionDetail("/sessions/:$projectIdPathParam/:$sessionIdPathParam"),
 }
 
@@ -103,6 +104,7 @@ sealed class const AppRoute() {
   const factory settingsHarnessDetail({required String pluginId, required HarnessSettingsPresentation presentation}) =
       AppRouteSettingsHarnessDetail;
   const factory settingsProfile() = AppRouteSettingsProfile;
+  const factory settingsReportIssue() = AppRouteSettingsReportIssue;
   const factory sessionDetail({
     required String projectId,
     required String? projectName,
@@ -141,6 +143,7 @@ sealed class const AppRoute() {
         queryParams: queryParams,
       ),
       AppRouteDef.settingsProfile => const AppRoute.settingsProfile(),
+      AppRouteDef.settingsReportIssue => const AppRoute.settingsReportIssue(),
       AppRouteDef.sessionDetail => AppRouteSessionDetail.fromParams(
         pathParams: pathParams,
         queryParams: queryParams,
@@ -238,6 +241,15 @@ class const AppRouteSettings() extends AppRoute {
 class const AppRouteSettingsDefaultInput() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.settingsDefaultInput;
+
+  @override
+  String buildPath() => def.path;
+}
+
+/// The Report an issue editor, opened from Settings' Support section.
+class const AppRouteSettingsReportIssue() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.settingsReportIssue;
 
   @override
   String buildPath() => def.path;
