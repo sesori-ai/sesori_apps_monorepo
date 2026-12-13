@@ -1315,6 +1315,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationCategorySystemUpdate => 'System updates';
 
   @override
+  String get notificationSectionSesori => 'Sesori';
+
+  @override
+  String get notificationInboxThreshold => 'Questions and To-dos';
+
+  @override
+  String get notificationInboxThresholdSheetSubtitle => 'Choose which priorities notify this device.';
+
+  @override
+  String get notificationInboxThresholdOff => 'Off';
+
+  @override
+  String get notificationInboxThresholdUrgent => 'Urgent only';
+
+  @override
+  String get notificationInboxThresholdHigh => 'High and urgent';
+
+  @override
+  String get notificationInboxThresholdNormal => 'Normal and above';
+
+  @override
+  String get notificationInboxThresholdAll => 'All';
+
+  @override
+  String get notificationInboxThresholdDefault => 'Default';
+
+  @override
+  String get notificationAgentRequested => 'When you asked to be told';
+
+  @override
+  String get notificationAgentRequestedDescription => 'An agent lets you know about something you asked for';
+
+  @override
+  String get notificationAgentUrgent => 'Urgent alerts from agents';
+
+  @override
+  String get notificationAgentUrgentDescription => 'Something critical that can\'t wait';
+
+  @override
   String get sessionListUnknownDate => 'Unknown date';
 
   @override

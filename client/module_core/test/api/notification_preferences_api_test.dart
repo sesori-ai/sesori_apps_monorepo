@@ -61,7 +61,7 @@ void main() {
         "systemUpdate": true,
         "agentRequested": false,
         "agentUrgent": true,
-        "inboxThreshold": "high",
+        "inboxThreshold": "normal",
         "futureCategory": false,
       },
     );
@@ -76,17 +76,35 @@ void main() {
     expect(record.notifications.systemUpdate, isTrue);
     expect(record.notifications.agentRequested, isFalse);
     expect(record.notifications.agentUrgent, isTrue);
+    expect(record.notifications.inboxThreshold, NotificationInboxThreshold.normal);
+  });
+
+  test("an inbox threshold from a newer server parses as unknown", () {
+    final record = NotificationPreferencesApiRecord.fromJson(
+      _response(preferences: {..._defaultPreferences, "inboxThreshold": "critical"}),
+    );
+
+    expect(record.notifications.inboxThreshold, NotificationInboxThreshold.unknown);
+  });
+
+  test("PATCH sends the inbox threshold as its wire value", () async {
+    client.patchJson = _response(preferences: {..._defaultPreferences, "inboxThreshold": "all"});
+
+    final record = await api.updatePreference(
+      userId: _userId,
+      deviceId: _deviceId,
+      request: const NotificationPreferencePatchApiRequest.inboxThreshold(threshold: NotificationInboxThreshold.all),
+    );
+
+    expect(jsonDecode(client.lastBody ?? fail("no request body")), {
+      "notifications": {"inboxThreshold": "all"},
+    });
+    expect(record.notifications.inboxThreshold, NotificationInboxThreshold.all);
   });
 
   test("PATCH sends only the changed preference and returns server-confirmed state", () async {
     client.patchJson = _response(
-      preferences: {
-        "aiInteraction": true,
-        "connectionStatus": false,
-        "systemUpdate": true,
-        "agentRequested": true,
-        "agentUrgent": true,
-      },
+      preferences: {..._defaultPreferences, "connectionStatus": false},
     );
 
     final record = await api.updatePreference(
@@ -136,15 +154,18 @@ void main() {
   });
 }
 
+const _defaultPreferences = <String, Object>{
+  "aiInteraction": true,
+  "connectionStatus": true,
+  "systemUpdate": true,
+  "agentRequested": true,
+  "agentUrgent": true,
+  "inboxThreshold": "high",
+};
+
 Map<String, dynamic> _response({
   String deviceId = _deviceId,
-  Map<String, Object> preferences = const {
-    "aiInteraction": true,
-    "connectionStatus": true,
-    "systemUpdate": true,
-    "agentRequested": true,
-    "agentUrgent": true,
-  },
+  Map<String, Object> preferences = _defaultPreferences,
 }) => {
   "deviceId": deviceId,
   "notifications": preferences,

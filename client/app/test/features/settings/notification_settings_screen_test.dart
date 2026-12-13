@@ -13,6 +13,17 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../helpers/test_helpers.dart";
 
+const _preferences = NotificationPreferences(
+  toggles: {
+    NotificationCategory.aiInteraction: true,
+    NotificationCategory.connectionStatus: true,
+    NotificationCategory.systemUpdate: true,
+    NotificationCategory.agentRequested: true,
+    NotificationCategory.agentUrgent: true,
+  },
+  inboxThreshold: NotificationInboxThreshold.high,
+);
+
 class _MockNotificationPreferencesService() extends Mock implements NotificationPreferencesService;
 
 Widget _app() {
@@ -32,6 +43,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(NotificationCategory.aiInteraction);
+    registerFallbackValue(NotificationInboxThreshold.high);
   });
 
   setUp(() async {
@@ -40,11 +52,7 @@ void main() {
       () => service.accountStatusStream,
     ).thenAnswer((_) => Stream.value(NotificationPreferencesAccountStatus.available));
     when(() => service.getAll()).thenAnswer(
-      (_) async => {
-        NotificationCategory.aiInteraction: true,
-        NotificationCategory.connectionStatus: true,
-        NotificationCategory.systemUpdate: true,
-      },
+      (_) async => _preferences,
     );
     when(
       () => service.setEnabled(
@@ -55,6 +63,15 @@ void main() {
       (invocation) async => switch (invocation.namedArguments[#enabled]) {
         final bool enabled => enabled,
         _ => throw StateError("Expected a boolean notification preference"),
+      },
+    );
+
+    when(
+      () => service.setInboxThreshold(threshold: any(named: "threshold")),
+    ).thenAnswer(
+      (invocation) async => switch (invocation.namedArguments[#threshold]) {
+        final NotificationInboxThreshold threshold => threshold,
+        _ => throw StateError("Expected an inbox threshold"),
       },
     );
 
@@ -148,11 +165,7 @@ void main() {
     when(() => service.getAll()).thenAnswer((_) async {
       attempt++;
       if (attempt == 1) throw Exception("network unavailable");
-      return {
-        NotificationCategory.aiInteraction: true,
-        NotificationCategory.connectionStatus: true,
-        NotificationCategory.systemUpdate: true,
-      };
+      return _preferences;
     });
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
@@ -164,5 +177,42 @@ void main() {
 
     expect(find.text("AI interactions"), findsOneWidget);
     verify(() => service.getAll()).called(2);
+  });
+
+  testWidgets("the Sesori section shows the threshold and both agent toggles", (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(find.text("Sesori"), findsOneWidget);
+    expect(find.text("Questions and To-dos"), findsOneWidget);
+    expect(find.text("High and urgent"), findsOneWidget);
+    expect(find.text("When you asked to be told"), findsOneWidget);
+    expect(find.text("Urgent alerts from agents"), findsOneWidget);
+
+    await tester.tap(find.text("Urgent alerts from agents"));
+    await tester.pumpAndSettle();
+
+    verify(() => service.setEnabled(category: NotificationCategory.agentUrgent, enabled: false)).called(1);
+  });
+
+  testWidgets("picking a threshold saves it and shows the confirmed choice", (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key("notification_inbox_threshold")));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Off"), findsOneWidget);
+    expect(find.text("Urgent only"), findsOneWidget);
+    expect(find.text("Normal and above"), findsOneWidget);
+    expect(find.text("All"), findsOneWidget);
+    expect(find.text("Default"), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("notification_inbox_threshold_urgent")));
+    await tester.pumpAndSettle();
+
+    verify(() => service.setInboxThreshold(threshold: NotificationInboxThreshold.urgent)).called(1);
+    expect(find.text("Urgent only"), findsOneWidget);
+    expect(find.text("High and urgent"), findsNothing);
   });
 }

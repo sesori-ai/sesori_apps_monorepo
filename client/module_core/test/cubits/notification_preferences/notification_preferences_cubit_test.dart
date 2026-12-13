@@ -12,11 +12,15 @@ void main() {
   late MockNotificationPreferencesService mockService;
   late Completer<bool> aiResponse;
   late Completer<bool> systemResponse;
-  final initialPreferences = <NotificationCategory, bool>{
+  final initialToggles = <NotificationCategory, bool>{
     NotificationCategory.aiInteraction: true,
     NotificationCategory.connectionStatus: true,
     NotificationCategory.systemUpdate: false,
   };
+  final initialPreferences = NotificationPreferences(
+    toggles: initialToggles,
+    inboxThreshold: NotificationInboxThreshold.high,
+  );
 
   setUp(() {
     mockService = MockNotificationPreferencesService();
@@ -37,8 +41,10 @@ void main() {
     build: () => NotificationPreferencesCubit(service: mockService),
     expect: () => [
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
     ],
     verify: (_) {
@@ -83,19 +89,25 @@ void main() {
     },
     expect: () => [
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {NotificationCategory.systemUpdate},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
       NotificationPreferencesState.loaded(
         preferences: {
-          ...initialPreferences,
+          ...initialToggles,
           NotificationCategory.systemUpdate: true,
         },
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
     ],
     verify: (_) {
@@ -130,16 +142,22 @@ void main() {
     },
     expect: () => [
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {NotificationCategory.systemUpdate},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
     ],
   );
@@ -163,8 +181,10 @@ void main() {
       const NotificationPreferencesState.loadFailed(),
       const NotificationPreferencesState.loading(),
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
     ],
   );
@@ -206,42 +226,122 @@ void main() {
     },
     expect: () => [
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {NotificationCategory.aiInteraction},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
       NotificationPreferencesState.loaded(
-        preferences: initialPreferences,
+        preferences: initialToggles,
         updatingCategories: const {
           NotificationCategory.aiInteraction,
           NotificationCategory.systemUpdate,
         },
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
       NotificationPreferencesState.loaded(
         preferences: {
-          ...initialPreferences,
+          ...initialToggles,
           NotificationCategory.aiInteraction: false,
         },
         updatingCategories: const {NotificationCategory.systemUpdate},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
       NotificationPreferencesState.loaded(
         preferences: {
-          ...initialPreferences,
+          ...initialToggles,
           NotificationCategory.aiInteraction: false,
           NotificationCategory.systemUpdate: true,
         },
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
+      ),
+    ],
+  );
+
+  blocTest<NotificationPreferencesCubit, NotificationPreferencesState>(
+    "selecting an inbox threshold persists it and shows the confirmed value",
+    setUp: () {
+      when(() => mockService.getAll()).thenAnswer((_) async => initialPreferences);
+      when(
+        () => mockService.setInboxThreshold(threshold: NotificationInboxThreshold.urgent),
+      ).thenAnswer((_) async => NotificationInboxThreshold.urgent);
+    },
+    build: () => NotificationPreferencesCubit(service: mockService),
+    act: (cubit) async {
+      await Future<void>.delayed(Duration.zero);
+      await cubit.selectInboxThreshold(threshold: NotificationInboxThreshold.urgent);
+    },
+    expect: () => [
+      NotificationPreferencesState.loaded(
+        preferences: initialToggles,
+        updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
+      ),
+      NotificationPreferencesState.loaded(
+        preferences: initialToggles,
+        updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: true,
+      ),
+      NotificationPreferencesState.loaded(
+        preferences: initialToggles,
+        updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.urgent,
+        updatingInboxThreshold: false,
+      ),
+    ],
+  );
+
+  blocTest<NotificationPreferencesCubit, NotificationPreferencesState>(
+    "a failed inbox threshold write keeps the previous value",
+    setUp: () {
+      when(() => mockService.getAll()).thenAnswer((_) async => initialPreferences);
+      when(
+        () => mockService.setInboxThreshold(threshold: NotificationInboxThreshold.all),
+      ).thenThrow(StateError("offline"));
+    },
+    build: () => NotificationPreferencesCubit(service: mockService),
+    act: (cubit) async {
+      await Future<void>.delayed(Duration.zero);
+      await cubit.selectInboxThreshold(threshold: NotificationInboxThreshold.all);
+    },
+    expect: () => [
+      NotificationPreferencesState.loaded(
+        preferences: initialToggles,
+        updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
+      ),
+      NotificationPreferencesState.loaded(
+        preferences: initialToggles,
+        updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: true,
+      ),
+      NotificationPreferencesState.loaded(
+        preferences: initialToggles,
+        updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
     ],
   );
 
   test("account transition ignores the obsolete load result", () async {
     final accountStatuses = StreamController<NotificationPreferencesAccountStatus>.broadcast();
-    final firstLoad = Completer<Map<NotificationCategory, bool>>();
-    final secondLoad = Completer<Map<NotificationCategory, bool>>();
+    final firstLoad = Completer<NotificationPreferences>();
+    final secondLoad = Completer<NotificationPreferences>();
     var loadCount = 0;
     when(() => mockService.accountStatusStream).thenAnswer((_) => accountStatuses.stream);
     when(() => mockService.getAll()).thenAnswer((_) {
@@ -255,7 +355,9 @@ void main() {
     accountStatuses.add(NotificationPreferencesAccountStatus.unavailable);
     accountStatuses.add(NotificationPreferencesAccountStatus.available);
     await Future<void>.delayed(Duration.zero);
-    secondLoad.complete({...initialPreferences, NotificationCategory.systemUpdate: true});
+    secondLoad.complete(
+      initialPreferences.copyWith(toggles: {...initialToggles, NotificationCategory.systemUpdate: true}),
+    );
     await Future<void>.delayed(Duration.zero);
     firstLoad.complete(initialPreferences);
     await Future<void>.delayed(Duration.zero);
@@ -263,8 +365,10 @@ void main() {
     expect(
       cubit.state,
       NotificationPreferencesState.loaded(
-        preferences: {...initialPreferences, NotificationCategory.systemUpdate: true},
+        preferences: {...initialToggles, NotificationCategory.systemUpdate: true},
         updatingCategories: const {},
+        inboxThreshold: NotificationInboxThreshold.high,
+        updatingInboxThreshold: false,
       ),
     );
     await cubit.close();

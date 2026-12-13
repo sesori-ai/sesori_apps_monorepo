@@ -5,6 +5,8 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../foundation/models/notification_inbox_threshold.dart";
+import "../foundation/models/notification_preferences.dart";
 import "../logging/logging.dart";
 import "../repositories/notification_preferences_repository.dart";
 
@@ -42,7 +44,7 @@ class NotificationPreferencesService({
 
   Stream<NotificationPreferencesAccountStatus> get accountStatusStream => _accountStatus.stream;
 
-  Future<Map<NotificationCategory, bool>> getAll() async {
+  Future<NotificationPreferences> getAll() async {
     final operation = _captureAccount();
     final preferences = await _repository.getAll(userId: operation.userId);
     _ensureCurrent(operation: operation);
@@ -56,6 +58,13 @@ class NotificationPreferencesService({
       category: category,
       enabled: enabled,
     );
+    _ensureCurrent(operation: operation);
+    return confirmed;
+  }
+
+  Future<NotificationInboxThreshold> setInboxThreshold({required NotificationInboxThreshold threshold}) async {
+    final operation = _captureAccount();
+    final confirmed = await _repository.setInboxThreshold(userId: operation.userId, threshold: threshold);
     _ensureCurrent(operation: operation);
     return confirmed;
   }

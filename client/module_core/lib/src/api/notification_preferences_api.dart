@@ -5,6 +5,8 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonCastMap;
 
+import "../foundation/models/notification_inbox_threshold.dart";
+
 part "notification_preferences_api.freezed.dart";
 part "notification_preferences_api.g.dart";
 
@@ -27,6 +29,7 @@ sealed class NotificationPreferencesApiNotifications with _$NotificationPreferen
     required bool systemUpdate,
     required bool agentRequested,
     required bool agentUrgent,
+    @JsonKey(unknownEnumValue: NotificationInboxThreshold.unknown) required NotificationInboxThreshold inboxThreshold,
   }) = _NotificationPreferencesApiNotifications;
 
   factory fromJson(Map<String, dynamic> json) => _$NotificationPreferencesApiNotificationsFromJson(json);
@@ -39,14 +42,17 @@ sealed class const NotificationPreferencePatchApiRequest._() with _$Notification
   const factory systemUpdate({required bool enabled}) = NotificationPreferencePatchSystemUpdate;
   const factory agentRequested({required bool enabled}) = NotificationPreferencePatchAgentRequested;
   const factory agentUrgent({required bool enabled}) = NotificationPreferencePatchAgentUrgent;
+  const factory inboxThreshold({required NotificationInboxThreshold threshold}) =
+      NotificationPreferencePatchInboxThreshold;
 
-  Map<String, Map<String, bool>> toJson() => {
+  Map<String, Map<String, Object>> toJson() => {
     "notifications": switch (this) {
       NotificationPreferencePatchAiInteraction(:final enabled) => {"aiInteraction": enabled},
       NotificationPreferencePatchConnectionStatus(:final enabled) => {"connectionStatus": enabled},
       NotificationPreferencePatchSystemUpdate(:final enabled) => {"systemUpdate": enabled},
       NotificationPreferencePatchAgentRequested(:final enabled) => {"agentRequested": enabled},
       NotificationPreferencePatchAgentUrgent(:final enabled) => {"agentUrgent": enabled},
+      NotificationPreferencePatchInboxThreshold(:final threshold) => {"inboxThreshold": threshold.wireValue},
     },
   };
 }
