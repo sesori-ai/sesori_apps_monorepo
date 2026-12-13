@@ -722,7 +722,13 @@ class const _TodoTags({required final SesoriInboxTodo todo}) extends StatelessWi
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _PriorityTag(priority: todo.priority),
-        if (agent != null) PregoTag(label: loc.sesoriTodoFor(agent.name)),
+        // A notification's agent sent it; any other To-do's agent waits on it.
+        if (agent != null)
+          PregoTag(
+            label: todo.kind is SesoriInboxTodoNotification
+                ? loc.sesoriTodoFrom(agent.name)
+                : loc.sesoriTodoFor(agent.name),
+          ),
         // While it is back with Sesori, an earlier change is beside the point.
         if (todo.question is SesoriInboxTodoQuestionAsked)
           PregoTag(label: loc.sesoriTodoRefiningTag)

@@ -150,7 +150,8 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   bridge starts again.
 - A notification To-do (an agent's or Sesori's notification to the user, kept in the To-dos) reaches no one when the
   user settles it: no `pagesAnswered` line for Sesori and no message to the sending agent.
-- A notification To-do's detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
+- A notification To-do's agent tag reads "from <agent>" (the sender), not "for <agent>", in the list and the detail.
+  Its detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
   To-do without settling it and opens the sender: the agent's page (pushed on the phone, the Agents tab or a page over
   the chat on desktop), or Sesori's chat (the Chat tab on the phone; on desktop the chat is already beside it). While
   open it offers one **Dismiss** (settles done with an empty note, then closes) and no note field, Done, Reject or

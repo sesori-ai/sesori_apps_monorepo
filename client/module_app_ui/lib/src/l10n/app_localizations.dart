@@ -8446,6 +8446,12 @@ abstract class AppLocalizations {
   /// **'for {agent}'**
   String sesoriTodoFor(String agent);
 
+  /// Tag on a notification To-do naming the agent that sent the notification; it does not have to act on it.
+  ///
+  /// In en, this message translates to:
+  /// **'from {agent}'**
+  String sesoriTodoFrom(String agent);
+
   /// Button on a To-do asking the user to sign in to an MCP server; starts the agent's session if it stopped, then opens the MCP list where that server signs in. The To-do closes by itself once the sign-in succeeds.
   ///
   /// In en, this message translates to:

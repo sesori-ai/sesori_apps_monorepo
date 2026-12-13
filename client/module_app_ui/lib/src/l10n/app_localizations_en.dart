@@ -4981,6 +4981,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriTodoFrom(String agent) {
+    return 'from $agent';
+  }
+
+  @override
   String sesoriTodoMcpSignIn(String server) {
     return 'Sign in to $server';
   }

@@ -978,6 +978,8 @@ void main() {
     await pumpDetail(tester, todo: notice);
 
     expect(find.text("Why: Production is down"), findsOneWidget);
+    expect(find.text("from SEO"), findsOneWidget);
+    expect(find.text("for SEO"), findsNothing);
     expect(find.text("Open chat"), findsOneWidget);
     expect(find.byKey(const Key("sesori-todo-dismiss-dns")), findsOneWidget);
     expect(find.byKey(const Key("sesori-todo-note")), findsNothing);
