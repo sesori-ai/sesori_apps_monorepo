@@ -2,6 +2,22 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 void main() {
+  const signIn = SesoriInboxTodoMcpSignIn(
+    inventory: McpInventoryRequest(
+      pluginId: "claude",
+      scope: McpSessionScope(sessionId: "session-1"),
+    ),
+    serverKey: "linear",
+  );
+  const report = SesoriInboxIssueReport(
+    excerpt: "Unhandled exception at <project-1>/lib/main.dart:12",
+    versions: IssueReportVersions(
+      bridgeVersion: "2.0.0",
+      harness: "claude",
+      harnessVersion: "2.1.3",
+      os: "macOS 15.2",
+    ),
+  );
   const todo = SesoriInboxTodo(
     id: "todo-1",
     title: "Sign in to Linear",
@@ -13,18 +29,66 @@ void main() {
     updatedAt: null,
     question: null,
     state: SesoriInboxTodoOpen(),
-    mcpSignIn: SesoriInboxTodoMcpSignIn(
-      inventory: McpInventoryRequest(
-        pluginId: "claude",
-        scope: McpSessionScope(sessionId: "session-1"),
-      ),
-      serverKey: "linear",
-    ),
+    kind: SesoriInboxTodoOrdinary(),
   );
 
-  test("an MCP sign-in To-do round-trips, and one from an older bridge has none", () {
-    expect(SesoriInboxTodo.fromJson(todo.toJson()), todo);
-    final older = todo.toJson()..remove("mcpSignIn");
-    expect(SesoriInboxTodo.fromJson(older).mcpSignIn, isNull);
+  group("kind", () {
+    final cases = <(String, SesoriInboxTodoKind, Set<String>)>[
+      ("ordinary", const SesoriInboxTodoOrdinary(), {}),
+      ("MCP sign-in", signIn, {"mcpSignIn"}),
+      ("issue report", report, {"issueReport"}),
+    ];
+    for (final (name, kind, keys) in cases) {
+      test("$name round-trips under its own key only", () {
+        final json = todo.copyWith(kind: kind).toJson();
+        expect(json.keys.where({"mcpSignIn", "issueReport"}.contains).toSet(), keys);
+        expect(SesoriInboxTodo.fromJson(json), todo.copyWith(kind: kind));
+      });
+    }
+
+    test("old JSON with only mcpSignIn reads as an MCP sign-in", () {
+      final old = todo.toJson()..["mcpSignIn"] = signIn.toJson();
+      expect(SesoriInboxTodo.fromJson(old).kind, signIn);
+    });
+
+    test("old JSON with neither key reads as ordinary", () {
+      expect(SesoriInboxTodo.fromJson(todo.toJson()).kind, const SesoriInboxTodoOrdinary());
+    });
+
+    test("parses inside an inbox", () {
+      final inbox = SesoriInbox(
+        pages: const [],
+        todos: [todo.copyWith(kind: report)],
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
+      );
+      expect(SesoriInbox.fromJson(inbox.toJson()).todos.single.kind, report);
+    });
+  });
+
+  group("issue report", () {
+    test("omits a null excerpt and harness version", () {
+      const bare = SesoriInboxIssueReport(
+        excerpt: null,
+        versions: IssueReportVersions(bridgeVersion: "2.0.0", harness: "codex", harnessVersion: null, os: "Linux"),
+      );
+      expect(bare.toJson(), {
+        "versions": {"bridgeVersion": "2.0.0", "harness": "codex", "os": "Linux"},
+      });
+      expect(SesoriInboxIssueReport.fromJson(bare.toJson()), bare);
+    });
+
+    test("a harness a newer bridge added stays intact", () {
+      final json = todo.toJson()
+        ..["issueReport"] = {
+          "versions": {"bridgeVersion": "3.0.0", "harness": "future-harness", "os": "Windows 11"},
+        };
+      expect(
+        SesoriInboxTodo.fromJson(json).kind,
+        isA<SesoriInboxIssueReport>().having((report) => report.versions.harness, "harness", "future-harness"),
+      );
+    });
   });
 }

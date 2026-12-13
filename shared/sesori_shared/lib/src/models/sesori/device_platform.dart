@@ -7,4 +7,8 @@ enum DevicePlatform() {
   android,
   @JsonValue("macos")
   macos,
+  @JsonValue("windows")
+  windows,
+  @JsonValue("linux")
+  linux,
 }

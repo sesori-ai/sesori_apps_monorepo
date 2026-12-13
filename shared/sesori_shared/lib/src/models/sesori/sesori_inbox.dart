@@ -148,8 +148,11 @@ sealed class SesoriInboxPageState with _$SesoriInboxPageState {
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxPageStateFromJson(json);
 }
 
-@Freezed(fromJson: true, toJson: true)
-sealed class SesoriInboxTodo with _$SesoriInboxTodo {
+// toJson is written below: [kind] spreads over two optional keys.
+@Freezed(fromJson: true, toJson: false)
+sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
+  // ignore: invalid_annotation_target, Freezed forwards this to the generated class.
+  @JsonSerializable(createToJson: true)
   const factory({
     required String id,
     required String title,
@@ -176,20 +179,94 @@ sealed class SesoriInboxTodo with _$SesoriInboxTodo {
     required SesoriInboxTodoQuestion? question,
     required SesoriInboxTodoState state,
 
-    /// What to sign in to when the To-do asks the user to sign in to an MCP
-    /// server; null for any other To-do, and once its agent is gone.
-    // COMPATIBILITY 2026-12-11 (v2.0.0): bridges before MCP sign-in To-dos
-    // omit it, which reads as null.
-    required SesoriInboxTodoMcpSignIn? mcpSignIn,
+    /// What the To-do asks of the user besides Done or Can't do. On the wire an
+    /// ordinary To-do has neither key, an MCP sign-in has `mcpSignIn` and an
+    /// issue report has `issueReport`, so apps that only know `mcpSignIn` keep
+    /// reading it.
+    // COMPATIBILITY 2026-12-11 (v2.0.0): bridges before MCP sign-in or
+    // issue-report To-dos omit both keys, which reads as ordinary.
+    @JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false)
+    required SesoriInboxTodoKind kind,
   }) = _SesoriInboxTodo;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoFromJson(json);
+
+  Map<String, dynamic> toJson() => switch (this) {
+    final _SesoriInboxTodo todo => {
+      ..._$SesoriInboxTodoToJson(todo),
+      ...switch (kind) {
+        SesoriInboxTodoOrdinary() => const <String, dynamic>{},
+        final SesoriInboxTodoMcpSignIn signIn => {_mcpSignInKey: signIn.toJson()},
+        final SesoriInboxIssueReport report => {_issueReportKey: report.toJson()},
+      },
+    },
+  };
+}
+
+const String _mcpSignInKey = "mcpSignIn";
+const String _issueReportKey = "issueReport";
+
+/// The whole To-do object: [SesoriInboxTodo.kind] reads two keys of it.
+Object? _readTodoKindKeys(Map<dynamic, dynamic> json, String key) => json;
+
+SesoriInboxTodoKind _todoKindFromJson(Map<dynamic, dynamic> json) => switch (json) {
+  {_mcpSignInKey: final Map<dynamic, dynamic> signIn} => SesoriInboxTodoMcpSignIn.fromJson(
+    Map<String, dynamic>.from(signIn),
+  ),
+  {_issueReportKey: final Map<dynamic, dynamic> report} => SesoriInboxIssueReport.fromJson(
+    Map<String, dynamic>.from(report),
+  ),
+  _ => const SesoriInboxTodoOrdinary(),
+};
+
+/// What a To-do asks of the user besides Done or Can't do: nothing more
+/// ([SesoriInboxTodoOrdinary]), an MCP sign-in, or reviewing and sending an
+/// issue report.
+sealed class const SesoriInboxTodoKind();
+
+/// A To-do the user settles with Done or Can't do alone.
+final class const SesoriInboxTodoOrdinary() implements SesoriInboxTodoKind;
+
+/// An issue report an agent drafted for the user to review and send: what it
+/// attaches besides its title and description, which are the To-do's
+/// [SesoriInboxTodo.title] and [SesoriInboxTodo.details]. All of it is already
+/// redacted by the bridge.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxIssueReport with _$SesoriInboxIssueReport implements SesoriInboxTodoKind {
+  const factory({
+    /// The error output the agent quoted; null when it quoted none.
+    required String? excerpt,
+    required IssueReportVersions versions,
+  }) = _SesoriInboxIssueReport;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxIssueReportFromJson(json);
+}
+
+/// The versions in play when an agent drafted an issue report.
+@Freezed(fromJson: true, toJson: true)
+sealed class IssueReportVersions with _$IssueReportVersions {
+  const factory({
+    required String bridgeVersion,
+
+    /// The plugin id of the agent's harness, such as `claude`. A string, not
+    /// a `Harness`, so a newer bridge's harness reaches an older app intact.
+    required String harness,
+
+    /// Null when the harness did not report its version.
+    required String? harnessVersion,
+
+    /// The bridge computer's operating system and version.
+    required String os,
+  }) = _IssueReportVersions;
+
+  factory fromJson(Map<String, dynamic> json) => _$IssueReportVersionsFromJson(json);
 }
 
 /// The MCP server an MCP sign-in To-do asks the user to sign in to: [serverKey]
 /// in the inventory [inventory] answers, which is the agent's own session.
+/// The bridge sends an ordinary To-do instead once the agent is gone.
 @Freezed(fromJson: true, toJson: true)
-sealed class SesoriInboxTodoMcpSignIn with _$SesoriInboxTodoMcpSignIn {
+sealed class SesoriInboxTodoMcpSignIn with _$SesoriInboxTodoMcpSignIn implements SesoriInboxTodoKind {
   const factory({required McpInventoryRequest inventory, required String serverKey}) = _SesoriInboxTodoMcpSignIn;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoMcpSignInFromJson(json);

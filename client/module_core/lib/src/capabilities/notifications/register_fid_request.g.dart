@@ -22,4 +22,6 @@ const _$DevicePlatformEnumMap = {
   DevicePlatform.ios: 'ios',
   DevicePlatform.android: 'android',
   DevicePlatform.macos: 'macos',
+  DevicePlatform.windows: 'windows',
+  DevicePlatform.linux: 'linux',
 };

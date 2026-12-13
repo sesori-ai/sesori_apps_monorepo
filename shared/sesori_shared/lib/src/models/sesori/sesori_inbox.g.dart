@@ -204,11 +204,7 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
   state: SesoriInboxTodoState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
-  mcpSignIn: json['mcpSignIn'] == null
-      ? null
-      : SesoriInboxTodoMcpSignIn.fromJson(
-          Map<String, dynamic>.from(json['mcpSignIn'] as Map),
-        ),
+  kind: _todoKindFromJson(_readTodoKindKeys(json, 'kind') as Map),
 );
 
 Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
@@ -223,8 +219,39 @@ Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
       'updatedAt': ?instance.updatedAt,
       'question': ?instance.question?.toJson(),
       'state': instance.state.toJson(),
-      'mcpSignIn': ?instance.mcpSignIn?.toJson(),
     };
+
+_SesoriInboxIssueReport _$SesoriInboxIssueReportFromJson(Map json) =>
+    _SesoriInboxIssueReport(
+      excerpt: json['excerpt'] as String?,
+      versions: IssueReportVersions.fromJson(
+        Map<String, dynamic>.from(json['versions'] as Map),
+      ),
+    );
+
+Map<String, dynamic> _$SesoriInboxIssueReportToJson(
+  _SesoriInboxIssueReport instance,
+) => <String, dynamic>{
+  'excerpt': ?instance.excerpt,
+  'versions': instance.versions.toJson(),
+};
+
+_IssueReportVersions _$IssueReportVersionsFromJson(Map json) =>
+    _IssueReportVersions(
+      bridgeVersion: json['bridgeVersion'] as String,
+      harness: json['harness'] as String,
+      harnessVersion: json['harnessVersion'] as String?,
+      os: json['os'] as String,
+    );
+
+Map<String, dynamic> _$IssueReportVersionsToJson(
+  _IssueReportVersions instance,
+) => <String, dynamic>{
+  'bridgeVersion': instance.bridgeVersion,
+  'harness': instance.harness,
+  'harnessVersion': ?instance.harnessVersion,
+  'os': instance.os,
+};
 
 _SesoriInboxTodoMcpSignIn _$SesoriInboxTodoMcpSignInFromJson(Map json) =>
     _SesoriInboxTodoMcpSignIn(

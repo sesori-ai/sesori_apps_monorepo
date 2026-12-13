@@ -722,7 +722,7 @@ void main() {
 
     final filed = await inboxTodos();
     expect(
-      filed[forSeo]?.mcpSignIn,
+      filed[forSeo]?.kind,
       const SesoriInboxTodoMcpSignIn(
         inventory: McpInventoryRequest(
           pluginId: "fake",
@@ -731,7 +731,14 @@ void main() {
         serverKey: "linear",
       ),
     );
-    expect(filed[forSesori]?.mcpSignIn?.inventory.scope, const McpSessionScope(sessionId: "orchestrator-a"));
+    expect(
+      filed[forSesori]?.kind,
+      isA<SesoriInboxTodoMcpSignIn>().having(
+        (signIn) => signIn.inventory.scope,
+        "scope",
+        const McpSessionScope(sessionId: "orchestrator-a"),
+      ),
+    );
 
     Future<void> signIn({required String pluginId, required McpScope scope}) => service.settleMcpSignIns(
       inventory: McpInventoryRequest(pluginId: pluginId, scope: scope),
