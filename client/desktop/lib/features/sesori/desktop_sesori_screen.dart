@@ -8,7 +8,8 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
+import "package:sesori_shared/sesori_shared.dart"
+    show SesoriInboxAgentTag, SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -525,6 +526,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
         knownClosed: knownClosed,
         openMcpInventory: openDesktopMcpInventory,
         openIssueReportEditor: openDesktopIssueReportEditor,
+        openSender: _openSender,
       ),
     );
   }
@@ -549,10 +551,17 @@ class _SesoriChatState() extends State<_SesoriChat> {
             knownClosed: false,
             openMcpInventory: openDesktopMcpInventory,
             openIssueReportEditor: openDesktopIssueReportEditor,
+            openSender: _openSender,
           ),
         ),
       ),
     );
+  }
+
+  /// Opens a notification's sender: [agent]'s page as [_openAgent] does;
+  /// Sesori's chat is already in view.
+  void _openSender({required SesoriInboxAgentTag? agent}) {
+    if (agent case SesoriInboxAgentTag(:final id, :final name)) _openAgent(agentId: id, agentName: name);
   }
 
   /// Opens an agent's page from a talk in the chat: in the

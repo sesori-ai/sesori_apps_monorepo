@@ -107,6 +107,7 @@ const _dns = SesoriInboxTodo(
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
 FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
 Future<void> _noMcp({required BuildContext context, required McpInventoryRequest request}) async {}
+void _noSender({required SesoriInboxAgentTag? agent}) {}
 
 Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
 
@@ -136,6 +137,7 @@ void main() {
     McpInventoryOpener openMcpInventory = _noMcp,
     IssueReportEditorOpener openIssueReportEditor = _noIssueReport,
     FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
+    SesoriSenderOpener openSender = _noSender,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -161,6 +163,7 @@ void main() {
               knownClosed: knownClosed,
               openMcpInventory: openMcpInventory,
               openIssueReportEditor: openIssueReportEditor,
+              openSender: openSender,
             ),
           ),
         ),
@@ -965,6 +968,57 @@ void main() {
     expect(find.text("Your computer didn't start it. Check that it's online and try again."), findsOneWidget);
     expect(opened, isEmpty);
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+  });
+
+  testWidgets("a notification To-do says why it came and offers only Open chat and Dismiss", (tester) async {
+    final notice = _dns.copyWith(
+      kind: const SesoriInboxTodoNotification(kind: SesoriNotificationKind.urgent, reason: "Production is down"),
+    );
+    when(() => cubit.state).thenReturn(loaded(open: [notice]));
+    await pumpDetail(tester, todo: notice);
+
+    expect(find.text("Why: Production is down"), findsOneWidget);
+    expect(find.text("Open chat"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-dismiss-dns")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-note")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-reject-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
+  });
+
+  testWidgets("Open chat closes a notification To-do and opens its sender, without settling it", (tester) async {
+    final notice = _dns.copyWith(
+      kind: const SesoriInboxTodoNotification(kind: SesoriNotificationKind.requested, reason: "You asked"),
+    );
+    when(() => cubit.state).thenReturn(loaded(open: [notice]));
+    final opened = <SesoriInboxAgentTag?>[];
+    await pumpDetail(tester, todo: notice, openSender: ({required agent}) => opened.add(agent));
+
+    await tester.tap(find.text("Open chat"));
+    await tester.pumpAndSettle();
+    expect(opened, [const SesoriInboxAgentTag(id: "seo", name: "SEO")]);
+    expect(detail, findsNothing);
+    verifyNever(
+      () => cubit.markDone(
+        todoId: any(named: "todoId"),
+        note: any(named: "note"),
+      ),
+    );
+  });
+
+  testWidgets("Dismiss settles a notification To-do as done with no note, then closes it", (tester) async {
+    final notice = _dns.copyWith(
+      kind: const SesoriInboxTodoNotification(kind: SesoriNotificationKind.requested, reason: "You asked"),
+    );
+    when(() => cubit.state).thenReturn(loaded(open: [notice]));
+    when(() => cubit.markDone(todoId: "dns", note: "")).thenAnswer((_) async => TodoOutcomeResult.sent);
+    await pumpDetail(tester, todo: notice);
+
+    await tester.tap(find.byKey(const Key("sesori-todo-dismiss-dns")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.markDone(todoId: "dns", note: "")).called(1);
+    expect(detail, findsNothing);
+    expect(home, findsOneWidget);
   });
 
   testWidgets("Done closes the To-do once the bridge takes it", (tester) async {

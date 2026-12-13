@@ -118,6 +118,74 @@ as String?,
 /// @nodoc
 
 
+class NotificationOpenAgent implements NotificationOpenTarget {
+  const NotificationOpenAgent({required this.agentId});
+  
+
+ final  String agentId;
+
+/// Create a copy of NotificationOpenTarget
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NotificationOpenAgentCopyWith<NotificationOpenAgent> get copyWith => _$NotificationOpenAgentCopyWithImpl<NotificationOpenAgent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenAgent&&(identical(other.agentId, agentId) || other.agentId == agentId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,agentId);
+}
+
+@override
+String toString() {
+    return 'NotificationOpenTarget.agent(agentId: $agentId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NotificationOpenAgentCopyWith<$Res> implements $NotificationOpenTargetCopyWith<$Res> {
+  factory $NotificationOpenAgentCopyWith(NotificationOpenAgent value, $Res Function(NotificationOpenAgent) _then) = _$NotificationOpenAgentCopyWithImpl;
+@useResult
+$Res call({
+ String agentId
+});
+
+
+
+
+}
+/// @nodoc
+class _$NotificationOpenAgentCopyWithImpl<$Res>
+    implements $NotificationOpenAgentCopyWith<$Res> {
+  _$NotificationOpenAgentCopyWithImpl(this._self, this._then);
+
+  final NotificationOpenAgent _self;
+  final $Res Function(NotificationOpenAgent) _then;
+
+/// Create a copy of NotificationOpenTarget
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? agentId = null,}) {
+  return _then(NotificationOpenAgent(
+agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
 class NotificationOpenHome implements NotificationOpenTarget {
   const NotificationOpenHome();
   

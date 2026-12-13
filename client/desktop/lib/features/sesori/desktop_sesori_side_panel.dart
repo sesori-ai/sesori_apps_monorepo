@@ -5,7 +5,7 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxAgentTag, SesoriInboxPage, SesoriInboxTodo;
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/external_link.dart";
@@ -126,6 +126,10 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
       knownClosed: knownClosed,
       openMcpInventory: openDesktopMcpInventory,
       openIssueReportEditor: openDesktopIssueReportEditor,
+      // Sesori's chat is already beside the panel.
+      openSender: ({required agent}) {
+        if (agent case SesoriInboxAgentTag(:final id, :final name)) openAgent(agentId: id, agentName: name);
+      },
     ),
   );
 

@@ -96,6 +96,7 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
         projectId: tapEvent.projectId,
         sessionId: tapEvent.sessionId,
         sessionTitle: tapEvent.sessionTitle,
+        agentId: tapEvent.agentId,
       );
       final accountId = tapEvent.accountId;
       if (accountId == null) {
@@ -125,6 +126,7 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? sessionTitle,
     required String? accountId,
     required String? bridgeId,
+    required String? agentId,
   }) async {
     final id = sessionId == null
         ? DateTime.now().millisecondsSinceEpoch.remainder(2147483647)
@@ -136,6 +138,7 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
         sessionTitle: sessionTitle,
         accountId: accountId,
         bridgeId: bridgeId,
+        agentId: agentId,
       ).toJson(),
     );
     await _plugin.show(

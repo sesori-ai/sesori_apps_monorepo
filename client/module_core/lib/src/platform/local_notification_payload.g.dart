@@ -12,6 +12,7 @@ _LocalNotificationPayload _$LocalNotificationPayloadFromJson(Map json) => _Local
   sessionTitle: json['sessionTitle'] as String?,
   accountId: json['accountId'] as String?,
   bridgeId: json['bridgeId'] as String?,
+  agentId: json['agentId'] as String?,
 );
 
 Map<String, dynamic> _$LocalNotificationPayloadToJson(
@@ -22,4 +23,5 @@ Map<String, dynamic> _$LocalNotificationPayloadToJson(
   'sessionTitle': ?instance.sessionTitle,
   'accountId': ?instance.accountId,
   'bridgeId': ?instance.bridgeId,
+  'agentId': ?instance.agentId,
 };

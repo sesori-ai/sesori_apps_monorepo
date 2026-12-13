@@ -80,6 +80,16 @@ void main() {
       expect(request?.bridgeId, "br_workstation");
     });
 
+    test("opens the sending agent's page for an agent notification", () {
+      const message = RemoteMessage(
+        data: {"category": "agent_urgent", "eventType": "agent_notification", "agentId": "agt_reviewer"},
+      );
+
+      final request = source.notificationOpenFromMessage(message: message);
+
+      expect(request?.target, const NotificationOpenTarget.agent(agentId: "agt_reviewer"));
+    });
+
     test("opens Sesori's home when projectId is missing", () {
       const message = RemoteMessage(
         data: {

@@ -4993,6 +4993,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your computer didn\'t start it. Check that it\'s online and try again.';
 
   @override
+  String sesoriTodoNotificationReason(String reason) {
+    return 'Why: $reason';
+  }
+
+  @override
+  String get sesoriTodoOpenChat => 'Open chat';
+
+  @override
+  String get sesoriTodoDismiss => 'Dismiss';
+
+  @override
   String get sesoriTodoDone => 'Done';
 
   @override

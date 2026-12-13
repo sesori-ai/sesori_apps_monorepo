@@ -8464,6 +8464,24 @@ abstract class AppLocalizations {
   /// **'Your computer didn\'t start it. Check that it\'s online and try again.'**
   String get sesoriTodoMcpSignInStartFailedReason;
 
+  /// Line under a notification To-do's text saying why an agent or Sesori notified the user's phone; for a notification the user asked for, what they asked to be told about.
+  ///
+  /// In en, this message translates to:
+  /// **'Why: {reason}'**
+  String sesoriTodoNotificationReason(String reason);
+
+  /// Button on a notification To-do that closes it and opens the chat of the agent that sent the notification, or Sesori's chat when Sesori sent it. It does not dismiss the To-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Open chat'**
+  String get sesoriTodoOpenChat;
+
+  /// Button that closes a notification To-do once the user has read it. The sender is not told.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get sesoriTodoDismiss;
+
   /// Button that closes a To-do as done, sending the note field's text if any.
   ///
   /// In en, this message translates to:

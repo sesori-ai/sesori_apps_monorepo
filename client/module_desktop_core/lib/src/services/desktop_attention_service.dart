@@ -418,6 +418,7 @@ class DesktopAttentionService({
         accountId: authState.user.id,
         // The desktop opens attention notifications on the computer it views.
         bridgeId: null,
+        agentId: null,
       );
     } on Object catch (error, stackTrace) {
       logw("Failed to show a desktop attention notification", error, stackTrace);

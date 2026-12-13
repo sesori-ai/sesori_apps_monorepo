@@ -169,6 +169,7 @@ void main() {
         sessionTitle: null,
         accountId: null,
         bridgeId: null,
+        agentId: null,
       );
 
       verify(
@@ -194,6 +195,7 @@ void main() {
         sessionTitle: null,
         accountId: null,
         bridgeId: null,
+        agentId: null,
       );
       await Future<void>.delayed(const Duration(milliseconds: 2));
       await client.show(
@@ -205,6 +207,7 @@ void main() {
         sessionTitle: null,
         accountId: null,
         bridgeId: null,
+        agentId: null,
       );
 
       final capturedIds = verify(
@@ -233,6 +236,7 @@ void main() {
         sessionTitle: "Session Title",
         accountId: null,
         bridgeId: "br_workstation",
+        agentId: null,
       );
 
       final captured = verify(
@@ -266,6 +270,7 @@ void main() {
         sessionTitle: null,
         accountId: null,
         bridgeId: "br_workstation",
+        agentId: null,
       );
       final payload =
           verify(
@@ -283,6 +288,37 @@ void main() {
 
       expect(request?.target, const NotificationOpenTarget.home());
     });
+
+    test("a shown agent notification opens that agent's page when tapped", () async {
+      stubPluginShow();
+
+      await client.show(
+        title: "Reviewer: Production is down",
+        body: "Body",
+        category: NotificationCategory.agentUrgent,
+        sessionId: null,
+        projectId: null,
+        sessionTitle: null,
+        accountId: null,
+        bridgeId: "br_workstation",
+        agentId: "agt_reviewer",
+      );
+      final payload =
+          verify(
+                () => mockPlugin.show(
+                  id: any(named: "id"),
+                  title: any(named: "title"),
+                  body: any(named: "body"),
+                  notificationDetails: any(named: "notificationDetails"),
+                  payload: captureAny(named: "payload"),
+                ),
+              ).captured.single
+              as String;
+
+      final request = client.notificationOpenFromPayloadForTesting(payload: payload);
+
+      expect(request?.target, const NotificationOpenTarget.agent(agentId: "agt_reviewer"));
+    });
   });
 
   group("LocalNotificationPayload serialization", () {
@@ -293,6 +329,7 @@ void main() {
         sessionTitle: "Title",
         accountId: null,
         bridgeId: null,
+        agentId: null,
       );
 
       expect(

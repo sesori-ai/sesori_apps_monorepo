@@ -104,6 +104,10 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - A push that names no session, such as a scheduled task's can't-start push or an `inbox_item` one, opens Sesori's
   home when tapped, from the foreground banner or the system tray. A push naming a 1.x session opens that session's
   page over Sesori's home.
+- An agent notification push (`agent_requested` / `agent_urgent`, event type `agent_notification`) carries the sending
+  agent's `agentId`; a tap opens that agent's page over Sesori's home, from the system tray or from the foreground
+  banner (the local banner's payload keeps `agentId`). A session id in the same push wins over the agent. Sesori's own
+  notification has no `agentId` and opens Sesori's home.
 - When Sesori files a question page or To-do, at any priority, it pushes `Sesori · <profile>` and the item title
   (`Urgent: <item title>` for an urgent one) under the `sesori_inbox` category with event type `inbox_item`, no
   session and no task, collapsed per item so two items both stay on screen. The item's priority travels as the send

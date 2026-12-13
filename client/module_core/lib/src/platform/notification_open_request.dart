@@ -26,21 +26,26 @@ sealed class NotificationOpenTarget with _$NotificationOpenTarget {
     required String? sessionTitle,
   }) = NotificationOpenSession;
 
-  /// Sesori's home, for a notification that names no session, so its tap
-  /// still answers.
+  /// The page of the agent that sent the notification.
+  const factory agent({required String agentId}) = NotificationOpenAgent;
+
+  /// Sesori's home, for a notification that names no session or agent, so its
+  /// tap still answers.
   const factory home() = NotificationOpenHome;
 
-  /// The session a notification's ids name, or home when it names none.
+  /// The session a notification's ids name, else the agent it names, else home.
   static NotificationOpenTarget of({
     required String? projectId,
     required String? sessionId,
     required String? sessionTitle,
-  }) => switch ((projectId, sessionId)) {
-    (final projectId?, final sessionId?) => NotificationOpenTarget.session(
+    required String? agentId,
+  }) => switch ((projectId, sessionId, agentId)) {
+    (final projectId?, final sessionId?, _) => NotificationOpenTarget.session(
       projectId: projectId,
       sessionId: sessionId,
       sessionTitle: sessionTitle,
     ),
+    (_, _, final agentId?) => NotificationOpenTarget.agent(agentId: agentId),
     _ => const NotificationOpenTarget.home(),
   };
 }
