@@ -8,8 +8,11 @@ per-category preferences, renders foreground messages, and opens the right sessi
 push: while the window is hidden or unfocused, it derives question and permission attention locally from its
 authenticated relay stream and presents it through the desktop OS. Mobile provider delivery through Apple and Google is
 external. Every mobile push's title and body travel in plaintext (for example a question's text, a permission request's
-description, a To-do title, a scheduled task's name or a question page's or To-do's title) through
-Sesori's push service (the auth server) and Apple or Google, outside the end-to-end encrypted channel. The in-app
+description, a To-do title, a scheduled task's name, a question page's or To-do's title, or a `notify_user`
+notification's title, body and sender name) outside the end-to-end encrypted channel. The bridge sends every push to
+Sesori's push service (the auth server) whatever the user's settings or devices; the server forwards each push that
+passes its per-device filters to Apple or Google, even if it never reaches the phone (for example a stale token). The
+in-app
 explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payload carries must keep them accurate.
 
 ## Required Behavior
@@ -142,8 +145,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   service subscribes before Linux initialization can emit launch callbacks and retries a transient initialization
   failure on a later eligible attention request. A failed title lookup or native notification operation is logged and
   cannot fail session work or desktop startup.
-- Mobile payloads carry category, event type, session, project, and computer (bridge id) identity, and user-visible
-  event content. Question and
+- Mobile payloads carry category, event type, session, project, computer (bridge id) and, for an agent notification,
+  agent identity, and user-visible event content (for an agent notification, its title, body and sender name). Question and
   permission bodies use backend text; update bodies may include the version.
 
 ## Regression Levels
@@ -229,8 +232,11 @@ provider because current payload content leaves the encrypted channel.
   completion delivery, suppression, collapse, or open routing. No DeepSeek push
   pass is claimed.
 - Current provider payloads can include question or permission text, a session
-  title, an update version, and a project identity that may be a local path. This
+  title, an update version, an agent notification's title, body and sender name, and a project identity that may be a
+  local path. This
   is a known privacy limitation, not the desired target.
+- Sesori's own notification and an inbox push carry no profile id, so a tap opens Sesori's home in the profile open on
+  that computer, which may not be the one that sent it.
 - Desktop attention alerts carry no computer id. One clicked after the desktop switched to another computer opens on
   the computer now viewed.
 - Fakes cannot prove background or terminated-app handling, OS permission behavior, or collapse rendering.
