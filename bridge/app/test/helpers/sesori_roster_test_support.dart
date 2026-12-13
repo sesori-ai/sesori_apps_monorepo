@@ -3,7 +3,9 @@ import "package:sesori_bridge/src/api/database/daos/sesori_agent_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 
 /// The Sesori profiles stored in [database].
@@ -29,6 +31,16 @@ class const FakeSesoriAgents({final Map<String, SesoriAgentRole> roles = const {
 
   @override
   SesoriAgentRole? roleOfSession({required String sessionId}) => roles[sessionId];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A message store that holds only [byId], for tests that store no
+/// conversation.
+class const FakeSesoriMessages({final Map<String, SesoriMessage> byId = const {}}) implements SesoriMessageRepository {
+  @override
+  Future<SesoriMessage?> messageById({required String messageId}) async => byId[messageId];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

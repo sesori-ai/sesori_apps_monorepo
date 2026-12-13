@@ -82,7 +82,7 @@ $SesoriToolDetailCopyWith(SesoriToolDetail _, $Res Function(SesoriToolDetail) __
 @JsonSerializable()
 
 class SesoriToolDetailMessageAgent implements SesoriToolDetail {
-  const SesoriToolDetailMessageAgent({required this.agentId, required this.agentName, required this.preview, required this.workItem, required this.truncated,  String? $type}): $type = $type ?? 'messageAgent';
+  const SesoriToolDetailMessageAgent({required this.agentId, required this.agentName, required this.preview, required this.workItem, required this.truncated, required this.messageId, required this.text,  String? $type}): $type = $type ?? 'messageAgent';
   factory SesoriToolDetailMessageAgent.fromJson(Map<String, dynamic> json) => _$SesoriToolDetailMessageAgentFromJson(json);
 
  final  String agentId;
@@ -91,6 +91,8 @@ class SesoriToolDetailMessageAgent implements SesoriToolDetail {
  final  SesoriWorkItemRef? workItem;
 /// Whether [preview] stops short of the message.
  final  bool truncated;
+ final  String messageId;
+ final  String? text;
 
 @JsonKey(name: 'kind')
 final String $type;
@@ -109,18 +111,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailMessageAgent&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName)&&(identical(other.preview, preview) || other.preview == preview)&&(identical(other.workItem, workItem) || other.workItem == workItem)&&(identical(other.truncated, truncated) || other.truncated == truncated));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailMessageAgent&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName)&&(identical(other.preview, preview) || other.preview == preview)&&(identical(other.workItem, workItem) || other.workItem == workItem)&&(identical(other.truncated, truncated) || other.truncated == truncated)&&(identical(other.messageId, messageId) || other.messageId == messageId)&&(identical(other.text, text) || other.text == text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,agentId,agentName,preview,workItem,truncated);
+    return Object.hash(runtimeType,agentId,agentName,preview,workItem,truncated,messageId,text);
 }
 
 @override
 String toString() {
-    return 'SesoriToolDetail.messageAgent(agentId: $agentId, agentName: $agentName, preview: $preview, workItem: $workItem, truncated: $truncated)';
+    return 'SesoriToolDetail.messageAgent(agentId: $agentId, agentName: $agentName, preview: $preview, workItem: $workItem, truncated: $truncated, messageId: $messageId, text: $text)';
 }
 
 
@@ -131,7 +133,7 @@ abstract mixin class $SesoriToolDetailMessageAgentCopyWith<$Res> implements $Ses
   factory $SesoriToolDetailMessageAgentCopyWith(SesoriToolDetailMessageAgent value, $Res Function(SesoriToolDetailMessageAgent) _then) = _$SesoriToolDetailMessageAgentCopyWithImpl;
 @useResult
 $Res call({
- String agentId, String agentName, String preview, SesoriWorkItemRef? workItem, bool truncated
+ String agentId, String agentName, String preview, SesoriWorkItemRef? workItem, bool truncated, String messageId, String? text
 });
 
 
@@ -148,14 +150,16 @@ class _$SesoriToolDetailMessageAgentCopyWithImpl<$Res>
 
 /// Create a copy of SesoriToolDetail
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? preview = null,Object? workItem = freezed,Object? truncated = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? preview = null,Object? workItem = freezed,Object? truncated = null,Object? messageId = null,Object? text = freezed,}) {
   return _then(SesoriToolDetailMessageAgent(
 agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
 as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
 as String,preview: null == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
 as String,workItem: freezed == workItem ? _self.workItem : workItem // ignore: cast_nullable_to_non_nullable
 as SesoriWorkItemRef?,truncated: null == truncated ? _self.truncated : truncated // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,messageId: null == messageId ? _self.messageId : messageId // ignore: cast_nullable_to_non_nullable
+as String,text: freezed == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

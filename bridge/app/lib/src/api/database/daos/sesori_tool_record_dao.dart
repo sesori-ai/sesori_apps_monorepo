@@ -23,6 +23,15 @@ class SesoriToolRecordDao({required AppDatabase database})
         .getSingleOrNull();
   }
 
+  /// The [groupId] record keyed [recordKey] in whichever session holds it,
+  /// for keys unique across sessions.
+  Future<SesoriToolSessionRecordDto?> findSessionRecordByKey({required String groupId, required String recordKey}) {
+    return (select(sesoriToolSessionRecordsTable)
+          ..where((row) => row.groupId.equals(groupId) & row.recordKey.equals(recordKey))
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
   Future<void> upsertSessionRecord({required SesoriToolSessionRecordDto row}) async {
     await into(sesoriToolSessionRecordsTable).insertOnConflictUpdate(row);
   }

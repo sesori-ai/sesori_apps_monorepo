@@ -1,12 +1,15 @@
 import "dart:convert";
 
+import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/routing/get_session_messages_handler.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "routing_test_helpers.dart";
 
@@ -155,6 +158,95 @@ void main() {
         ),
       );
     });
+
+    test(
+      "serves Sesori's message to an agent whole, with its work item, from a result cut at the output limit",
+      () async {
+        final text = [
+          "Check this fixture: ",
+          for (var i = 1; i <= 10; i++) '{"id": $i, "path": "fixtures/record-$i.json", "status": "ok"}',
+        ].join("\n");
+        const item = SesoriWorkItemRef(
+          id: "item-1",
+          name: "Review the pricing fixture records and flag each stale entry",
+        );
+        expect(item.name.runes.length, 60);
+        final result = MessageToolGroup.sentResult(
+          agentId: "reviewer",
+          agentName: "PR Reviewer",
+          text: text,
+          item: item,
+          messageId: "msg-1",
+        );
+        expect(result.runes.length, greaterThan(maxToolOutputLength));
+        final history = createTestChatHistory(
+          sessionRepository: _MessageSessionRepository(plugin: plugin),
+          sesoriMessages: FakeSesoriMessages(
+            byId: {
+              "msg-1": SesoriMessage(
+                id: "msg-1",
+                direction: SesoriMessageDirection.toAgent,
+                text: withHandOverLine(text: text, name: item.name, itemId: item.id),
+                createdAt: DateTime.utc(2026, 12, 13),
+                sentAt: null,
+              ),
+            },
+          ),
+        );
+        plugin.messagesResult = [
+          PluginMessageWithParts(
+            info: const PluginMessage.assistant(
+              id: "m1",
+              sessionID: "s1",
+              agent: "build",
+              modelID: "gpt-5",
+              providerID: "openai",
+              variant: null,
+              sender: PluginMessageSender.agent,
+              time: null,
+            ),
+            parts: [
+              PluginMessagePart.tool(
+                id: "t1",
+                sessionID: "s1",
+                messageID: "m1",
+                tool: "mcp__sesori_bridge__message_agent",
+                state: PluginToolState(
+                  status: PluginToolStatus.completed,
+                  title: null,
+                  shellCommand: null,
+                  output: String.fromCharCodes(result.runes.take(maxToolOutputLength)),
+                  error: null,
+                  attachments: const [],
+                ),
+                sesoriTool: "message_agent",
+              ),
+            ],
+          ),
+        ];
+
+        final response =
+            await GetSessionMessagesHandler(
+              chatHistoryService: history.service,
+              sessionPromptService: _RecordingPrompts(),
+            ).handle(
+              request: makeRequest("POST", "/session/messages"),
+              body: const SessionMessagesRequest(sessionId: "s1", limit: null, before: null),
+            );
+
+        expect(
+          response.messages.single.parts.single,
+          isA<MessagePartTool>().having(
+            (part) => part.sesoriDetail,
+            "sesoriDetail",
+            isA<SesoriToolDetailMessageAgent>()
+                .having((detail) => detail.agentName, "agentName", "PR Reviewer")
+                .having((detail) => detail.workItem, "workItem", item)
+                .having((detail) => detail.text, "text", text.trim()),
+          ),
+        );
+      },
+    );
 
     test("sends how many user messages precede the page", () async {
       plugin.messagesResult = [

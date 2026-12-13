@@ -770,6 +770,7 @@ class Orchestrator({
       mutations: sessionMutationDispatcher,
       sessionOptions: sessionOptionsService,
       sesoriAgents: _sesoriAgents,
+      sesoriMessages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
     );
     final sessionPromptService = SessionPromptService(
       continuations: sessionContinuations,
@@ -2960,7 +2961,9 @@ class OrchestratorSession._({
     if (part.type == PluginMessagePartType.unknown) return null;
     final visiblePart = part.withoutSystemContext();
     if (visiblePart == null) return null;
-    final sharedPart = _mapper.mapMessagePart(part: visiblePart).withoutNoticeFrame();
+    final sharedPart = await _chatHistoryService.withSesoriMessageText(
+      part: _mapper.mapMessagePart(part: visiblePart).withoutNoticeFrame(),
+    );
     final visible = _mapper.isMessagePartVisible(part: visiblePart);
     if (!_chatHistoryService.requiresAwaitedAttachmentCapture(part: sharedPart)) {
       // Deliberately not awaited: an ordinary part's wire shape does not depend
