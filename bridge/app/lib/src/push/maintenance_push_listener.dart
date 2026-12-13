@@ -2,13 +2,11 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
-import "completion_notifier.dart";
 import "push_rate_limiter.dart";
 import "push_session_state_tracker.dart";
 
 class MaintenancePushListener({
   required final PushSessionStateTracker _tracker,
-  required final CompletionNotifier _completionNotifier,
   required final PushRateLimiter _rateLimiter,
   final Duration _maintenanceInterval = const Duration(minutes: 10),
 }) {
@@ -33,10 +31,7 @@ class MaintenancePushListener({
           _runMaintenanceStep(
             label: "root-prune:$rootSessionId",
             action: () {
-              _completionNotifier.cleanupPrunedRootSubtree(
-                rootSessionId: rootSessionId,
-                prunedSessionIds: _tracker.pruneRootSubtree(rootSessionId: rootSessionId),
-              );
+              _tracker.pruneRootSubtree(rootSessionId: rootSessionId);
               prunedRootCount += 1;
             },
           );

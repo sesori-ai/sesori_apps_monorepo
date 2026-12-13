@@ -2434,18 +2434,6 @@ abstract class AppLocalizations {
   /// **'Questions and permission requests from active AI sessions'**
   String get notificationCategoryAiInteractionDescription;
 
-  /// No description provided for @notificationCategorySessionMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Session messages'**
-  String get notificationCategorySessionMessage;
-
-  /// No description provided for @notificationCategorySessionMessageDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'New assistant messages from running sessions'**
-  String get notificationCategorySessionMessageDescription;
-
   /// No description provided for @notificationCategoryConnectionStatus.
   ///
   /// In en, this message translates to:

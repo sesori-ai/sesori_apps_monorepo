@@ -23,7 +23,6 @@ sealed class NotificationPreferencesApiRecord with _$NotificationPreferencesApiR
 sealed class NotificationPreferencesApiNotifications with _$NotificationPreferencesApiNotifications {
   const factory({
     required bool aiInteraction,
-    required bool sessionMessage,
     required bool connectionStatus,
     required bool systemUpdate,
   }) = _NotificationPreferencesApiNotifications;
@@ -34,14 +33,12 @@ sealed class NotificationPreferencesApiNotifications with _$NotificationPreferen
 @Freezed(fromJson: false, toJson: false)
 sealed class const NotificationPreferencePatchApiRequest._() with _$NotificationPreferencePatchApiRequest {
   const factory aiInteraction({required bool enabled}) = NotificationPreferencePatchAiInteraction;
-  const factory sessionMessage({required bool enabled}) = NotificationPreferencePatchSessionMessage;
   const factory connectionStatus({required bool enabled}) = NotificationPreferencePatchConnectionStatus;
   const factory systemUpdate({required bool enabled}) = NotificationPreferencePatchSystemUpdate;
 
   Map<String, Map<String, bool>> toJson() => {
     "notifications": switch (this) {
       NotificationPreferencePatchAiInteraction(:final enabled) => {"aiInteraction": enabled},
-      NotificationPreferencePatchSessionMessage(:final enabled) => {"sessionMessage": enabled},
       NotificationPreferencePatchConnectionStatus(:final enabled) => {"connectionStatus": enabled},
       NotificationPreferencePatchSystemUpdate(:final enabled) => {"systemUpdate": enabled},
     },

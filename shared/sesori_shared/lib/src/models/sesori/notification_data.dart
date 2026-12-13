@@ -37,13 +37,6 @@ enum NotificationCategory({
     description: "Questions and permissions from AI",
     importance: .max,
   ),
-  @JsonValue("session_message")
-  sessionMessage(
-    id: "session_message",
-    displayName: "Session Messages",
-    description: "New messages from AI sessions",
-    importance: .max,
-  ),
   @JsonValue("connection_status")
   connectionStatus(
     id: "connection_status",
@@ -75,8 +68,6 @@ enum NotificationEventType() {
   permissionAsked,
   @JsonValue("installation_update_available")
   installationUpdateAvailable,
-  @JsonValue("agent_turn_completed")
-  agentTurnCompleted,
   @JsonValue("scheduled_task_run_failed")
   scheduledTaskRunFailed,
   // An urgent question page or To-do Sesori filed for the user.

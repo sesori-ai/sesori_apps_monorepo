@@ -260,7 +260,7 @@ void main() {
       await client.show(
         title: "Nightly cleanup",
         body: "Body",
-        category: NotificationCategory.sessionMessage,
+        category: NotificationCategory.aiInteraction,
         sessionId: null,
         projectId: null,
         sessionTitle: null,

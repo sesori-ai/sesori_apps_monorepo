@@ -111,9 +111,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   them, for 1.x New-session and for scheduled-task runs with a text prompt.
   2.0 records the first-session milestone through `FirstSessionTurnListener`
   instead; the auth server keeps the 1.x recording until 1.x bridges are gone.
-- Push paths that only serve user-visible sessions (`CompletionPushListener`'s
-  per-session completion and immediate question/permission pushes, gated by role
-  for Sesori's sessions): 1.x sessions the user drives directly still push.
+- Push paths that only serve user-visible sessions (`InteractionPushListener`'s
+  immediate question/permission pushes, gated by role for Sesori's sessions):
+  1.x sessions the user drives directly still push questions and permissions.
+  Completion pushes are gone (notifications-rework step 2). The scheduled-task
+  can't-start push (`dispatchScheduledTaskFailure`, now under `aiInteraction`)
+  is 1.x-only too.
 
 - Session-open warm-up's wire (audit 57, toggle removed in phase 2): the
   bridge no longer stores or reads the switch and always warms the viewed

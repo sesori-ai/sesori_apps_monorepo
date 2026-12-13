@@ -22,29 +22,11 @@ class PushDispatcher({
     _sendImmediateNotificationIfApplicable(event);
   }
 
-  void dispatchCompletion({
-    required String rootSessionId,
-    required String title,
-    required String body,
-    required String? projectId,
-  }) {
-    _sendNotification(
-      category: NotificationCategory.sessionMessage,
-      eventType: NotificationEventType.agentTurnCompleted,
-      title: title,
-      body: body,
-      sessionId: rootSessionId,
-      projectId: projectId,
-      taskId: null,
-      scope: null,
-    );
-  }
-
   /// A scheduled task run that could not start. It names no session, so it
-  /// is rate-limited and collapsed per task.
+  /// is collapsed per task.
   void dispatchScheduledTaskFailure({required String taskId, required String title, required String body}) {
     _sendNotification(
-      category: NotificationCategory.sessionMessage,
+      category: NotificationCategory.aiInteraction,
       eventType: NotificationEventType.scheduledTaskRunFailed,
       title: title,
       body: body,
@@ -118,8 +100,7 @@ class PushDispatcher({
     /// into one. Null for a push about nothing narrower than its category.
     required String? scope,
   }) {
-    // Completion cooldowns stay per category + session. Blocking questions and
-    // permissions bypass cooldowns in the limiter.
+    // Cooldowns are per category + session or scope.
     final rateLimitKey = "${category.id}-${sessionId ?? scope ?? "global"}";
     if (!_rateLimiter.shouldSend(category: category, rateLimitKey: rateLimitKey)) {
       return;

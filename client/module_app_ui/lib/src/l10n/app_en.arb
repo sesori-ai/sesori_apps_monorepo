@@ -1053,8 +1053,6 @@
   "notificationPreferenceUpdating": "Updating notification preference",
   "notificationCategoryAiInteraction": "AI interactions",
   "notificationCategoryAiInteractionDescription": "Questions and permission requests from active AI sessions",
-  "notificationCategorySessionMessage": "Session messages",
-  "notificationCategorySessionMessageDescription": "New assistant messages from running sessions",
   "notificationCategoryConnectionStatus": "Connection status",
   "notificationCategoryConnectionStatusDescription": "Bridge online and offline status changes",
   "notificationCategorySystemUpdate": "System updates",

@@ -3,9 +3,8 @@ import "dart:io";
 
 import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
-import "package:sesori_bridge/src/push/completion_notifier.dart";
-import "package:sesori_bridge/src/push/completion_push_listener.dart";
 import "package:sesori_bridge/src/push/inbox_push_listener.dart";
+import "package:sesori_bridge/src/push/interaction_push_listener.dart";
 import "package:sesori_bridge/src/push/maintenance_push_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_notification_client.dart";
@@ -23,7 +22,7 @@ void main() {
     test("AC1a: SesoriMessageUpdated with user role sends no notification", () {
       final harness = _newHarness();
 
-      harness.completionListener.handleSseEvent(
+      harness.listener.handleSseEvent(
         event: const SesoriSseEvent.messageUpdated(
           info: Message.assistant(
             id: "msg-1",
@@ -102,7 +101,7 @@ void main() {
       ];
 
       for (final event in events) {
-        harness.completionListener.handleSseEvent(event: event);
+        harness.listener.handleSseEvent(event: event);
       }
 
       expect(
@@ -129,7 +128,7 @@ void main() {
 
       // Only the child's creation is seen (so its project is tracked); the root
       // session is not yet known to the push tracker.
-      harness.completionListener.handleSseEvent(
+      harness.listener.handleSseEvent(
         event: SesoriSseEvent.sessionCreated(
           info: _session(id: "child", projectID: "project-a", parentID: "root"),
         ),
@@ -164,19 +163,21 @@ void main() {
           questions: [QuestionInfo(header: "Prompt", question: "Continue?")],
         ),
       );
-      harness.dispatcher.dispatchCompletion(
-        rootSessionId: "session-a",
-        title: "Done",
-        body: "Finished the task",
-        projectId: "project-a",
+      harness.dispatcher.dispatchImmediateIfApplicable(
+        event: const SesoriSseEvent.permissionAsked(
+          requestID: "perm-1",
+          sessionID: "session-a",
+          displaySessionId: null,
+          tool: "bash",
+          description: "Run tests",
+        ),
       );
 
-      // Per-category rate limiting lets both notifications through...
       expect(harness.client.sentPayloads, hasLength(2));
       final keys = harness.client.sentPayloads.map((p) => p.collapseKey).toList();
       final expected = sessionNotificationId(sessionId: "session-a").toString();
-      // ...and an aiInteraction + a sessionMessage notification for the same
-      // session share one collapse key, so the newer replaces the older.
+      // Two notifications for the same session share one collapse key, so the
+      // newer replaces the older.
       expect(keys, everyElement(equals(expected)));
     });
 
@@ -194,7 +195,7 @@ void main() {
       );
     });
 
-    test("a can't-start push carries its task and is limited and collapsed per task", () {
+    test("a can't-start push carries its task and is collapsed per task", () {
       final harness = _newHarness(now: () => DateTime.utc(2026, 11, 15, 9));
 
       harness.dispatcher.dispatchScheduledTaskFailure(taskId: "stk_a", title: "Morning summary", body: "Couldn't");
@@ -202,15 +203,16 @@ void main() {
       harness.dispatcher.dispatchScheduledTaskFailure(taskId: "stk_a", title: "Morning summary", body: "Again");
 
       final payloads = harness.client.sentPayloads;
-      expect([for (final payload in payloads) payload.data?.taskId], ["stk_a", "stk_b"]);
+      expect([for (final payload in payloads) payload.data?.taskId], ["stk_a", "stk_b", "stk_a"]);
       expect(
         [for (final payload in payloads) payload.collapseKey],
         [
-          "${NotificationCategory.sessionMessage.id}-task-stk_a",
-          "${NotificationCategory.sessionMessage.id}-task-stk_b",
+          "${NotificationCategory.aiInteraction.id}-task-stk_a",
+          "${NotificationCategory.aiInteraction.id}-task-stk_b",
+          "${NotificationCategory.aiInteraction.id}-task-stk_a",
         ],
       );
-      expect(payloads.first.category, NotificationCategory.sessionMessage);
+      expect(payloads.first.category, NotificationCategory.aiInteraction);
       expect(payloads.first.data?.eventType, NotificationEventType.scheduledTaskRunFailed);
       expect(payloads.first.data?.sessionId, isNull);
       expect(payloads.first.data?.bridgeId, "br_this_computer");
@@ -254,239 +256,25 @@ void main() {
       expect(payloads.first.data?.taskId, isNull);
     });
 
-    test("completion dispatch sends provided outbound completion payload", () {
-      final harness = _newHarness();
-      const title = "Implement user authentication for the dashboard";
-      const body = "I implemented user auth using JWT, refresh tokens, secure cookies,...";
-
-      harness.dispatcher.dispatchCompletion(
-        rootSessionId: "session-a",
-        title: title,
-        body: body,
-        projectId: "project-a",
-      );
-
-      final completion = harness.client.sentPayloads.singleWhere(
-        (payload) => payload.data?.eventType == NotificationEventType.agentTurnCompleted,
-      );
-      expect(completion.title, equals(title));
-      expect(completion.body, equals(body));
-      expect(completion.data?.bridgeId, equals("br_this_computer"));
-    });
-
-    test("AC2: parent+child idle completion sends one agentTurnCompleted notification", () {
-      fakeAsync((async) {
-        final harness = _newHarness();
-        harness.completionListener.start();
-
-        harness.completionListener.handleSseEvent(
-          event: SesoriSseEvent.sessionCreated(
-            info: _session(id: "root", title: "Root task title"),
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: SesoriSseEvent.sessionCreated(
-            info: _session(id: "child", parentID: "root"),
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.messageUpdated(
-            info: Message.assistant(
-              id: "msg-1",
-              sessionID: "child",
-              agent: null,
-              modelID: null,
-              providerID: null,
-              time: null,
-              notice: null,
-            ),
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.messagePartUpdated(
-            part: MessagePart.text(
-              id: "part-1",
-              sessionID: "child",
-              messageID: "msg-1",
-              text: "Finished the child work and rolled the result up to the parent.",
-            ),
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "root", status: SessionStatus.busy(since: null)),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "child", status: SessionStatus.busy(since: null)),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "child", status: SessionStatus.idle()),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "root", status: SessionStatus.idle()),
-        );
-
-        async.elapse(const Duration(milliseconds: 500));
-        async.flushMicrotasks();
-
-        expect(harness.client.sentPayloads, hasLength(1));
-        final payload = harness.client.sentPayloads.single;
-        expect(payload.category, equals(NotificationCategory.sessionMessage));
-        expect(payload.data?.eventType, equals(NotificationEventType.agentTurnCompleted));
-        expect(payload.data?.sessionId, equals("root"));
-        expect(payload.data?.projectId, equals("project-a"));
-      });
-    });
-
-    test("abort suppression keeps the next completion notification from dispatching", () {
-      fakeAsync((async) {
-        final harness = _newHarness();
-        harness.completionListener.start();
-
-        harness.completionListener.handleSseEvent(
-          event: SesoriSseEvent.sessionCreated(info: _session(id: "root")),
-        );
-        harness.completionListener.handleSseEvent(
-          event: SesoriSseEvent.sessionCreated(
-            info: _session(id: "child", parentID: "root"),
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "root", status: SessionStatus.busy(since: null)),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "child", status: SessionStatus.busy(since: null)),
-        );
-
-        harness.completionListener.markSessionAborted(sessionId: "child");
-
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "child", status: SessionStatus.idle()),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "root", status: SessionStatus.idle()),
-        );
-
-        async.elapse(const Duration(milliseconds: 500));
-        async.flushMicrotasks();
-
-        expect(harness.client.sentPayloads, isEmpty);
-      });
-    });
-
-    test("seeded projects summary redirects completion payloads to the real root", () {
-      fakeAsync((async) {
-        final harness = _newHarness();
-        harness.completionListener.start();
-
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.projectsSummary(
-            projects: [
-              ProjectActivitySummary(
-                id: "project-from-summary",
-                activeSessions: [
-                  ActiveSession(
-                    sending: null,
-                    id: "root",
-                    mainAgentRunning: false,
-                    childSessionIds: ["child"],
-                    lastUserActivityAt: null,
-                    updatedAt: null,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: SesoriSseEvent.sessionUpdated(
-            info: _session(id: "root", projectID: "project-from-summary", title: "Seeded root"),
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.messageUpdated(
-            info: Message.assistant(
-              id: "msg-1",
-              sessionID: "child",
-              agent: null,
-              modelID: null,
-              providerID: null,
-              time: null,
-              notice: null,
-            ),
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.messagePartUpdated(
-            part: MessagePart.text(
-              id: "part-1",
-              sessionID: "child",
-              messageID: "msg-1",
-              text: "Summary-seeded child completion should still notify as the root session.",
-            ),
-          ),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "root", status: SessionStatus.busy(since: null)),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "child", status: SessionStatus.busy(since: null)),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "root", status: SessionStatus.idle()),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "child", status: SessionStatus.idle()),
-        );
-
-        async.elapse(const Duration(milliseconds: 200));
-        async.flushMicrotasks();
-
-        expect(harness.client.sentPayloads, isEmpty);
-
-        async.elapse(const Duration(milliseconds: 800));
-        async.flushMicrotasks();
-
-        expect(harness.client.sentPayloads, hasLength(1));
-        final payload = harness.client.sentPayloads.single;
-        expect(payload.data?.eventType, equals(NotificationEventType.agentTurnCompleted));
-        expect(payload.data?.sessionId, equals("root"));
-        expect(payload.data?.projectId, equals("project-from-summary"));
-      });
-    });
-
-    test("M2: prunable roots trigger tracker prune, notifier cleanup, and rate-limiter stale cleanup", () {
+    test("M2: prunable roots trigger tracker prune and rate-limiter stale cleanup", () {
       fakeAsync((async) {
         final harness = _newHarness(
           now: () => DateTime(2026, 4, 16).add(async.elapsed),
         );
-        harness.completionListener.start();
 
-        harness.completionListener.handleSseEvent(
+        harness.listener.handleSseEvent(
           event: SesoriSseEvent.sessionCreated(info: _session(id: "root")),
         );
-        harness.completionListener.handleSseEvent(
+        harness.listener.handleSseEvent(
           event: SesoriSseEvent.sessionCreated(
             info: _session(id: "child", parentID: "root"),
           ),
         );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "root", status: SessionStatus.busy(since: null)),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "child", status: SessionStatus.busy(since: null)),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "child", status: SessionStatus.idle()),
-        );
-        harness.completionListener.handleSseEvent(
-          event: const SesoriSseEvent.sessionStatus(sessionID: "root", status: SessionStatus.idle()),
+        harness.rateLimiter.shouldSend(
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-global",
         );
 
-        async.elapse(const Duration(milliseconds: 500));
-        async.flushMicrotasks();
-        harness.completionListener.markSessionAborted(sessionId: "child");
-
-        expect(harness.client.sentPayloads, hasLength(1));
         expect(harness.rateLimiter.retainedKeyCount, equals(1));
 
         async.elapse(const Duration(minutes: 40));
@@ -511,8 +299,8 @@ void main() {
       final harness = _newHarness(tracker: tracker);
 
       harness.rateLimiter.shouldSend(
-        category: NotificationCategory.sessionMessage,
-        rateLimitKey: "sessionMessage-session-a",
+        category: NotificationCategory.connectionStatus,
+        rateLimitKey: "connection_status-global",
       );
 
       final logOutput = _captureLogOutput(level: LogLevel.debug, action: harness.maintenanceListener.runNow);
@@ -528,8 +316,7 @@ void main() {
   PushDispatcher dispatcher,
   FakePushNotificationClient client,
   PushSessionStateTracker tracker,
-  CompletionNotifier notifier,
-  CompletionPushListener completionListener,
+  InteractionPushListener listener,
   MaintenancePushListener maintenanceListener,
   FakePushRateLimiter rateLimiter,
 })
@@ -541,10 +328,6 @@ _newHarness({
 }) {
   final resolvedClient = client ?? FakePushNotificationClient();
   final resolvedTracker = tracker ?? PushSessionStateTracker(now: now ?? DateTime.now);
-  final notifier = CompletionNotifier(
-    tracker: resolvedTracker,
-    debounceDuration: const Duration(milliseconds: 500),
-  );
   final resolvedRateLimiter = rateLimiter ?? FakePushRateLimiter(now: now ?? DateTime.now);
   const contentBuilder = PushNotificationContentBuilder();
   final dispatcher = PushDispatcher(
@@ -554,19 +337,13 @@ _newHarness({
     contentBuilder: contentBuilder,
     bridgeIdProvider: FakeBridgeIdProvider("br_this_computer"),
   );
-  final completionListener = CompletionPushListener(
+  final listener = InteractionPushListener(
     tracker: resolvedTracker,
-    completionNotifier: notifier,
-    contentBuilder: contentBuilder,
     dispatcher: dispatcher,
-    resolveSessionTitle: ({required String sessionId}) async => null,
-    isUnattendedTaskRun: ({required String sessionId}) async => false,
-    isSesoriAgentSession: ({required String sessionId}) => false,
-    isSesoriOrchestratorSession: ({required String sessionId}) => false,
+    sesoriRoleOfSession: ({required String sessionId}) => null,
   );
   final maintenanceListener = MaintenancePushListener(
     tracker: resolvedTracker,
-    completionNotifier: notifier,
     rateLimiter: resolvedRateLimiter,
   );
 
@@ -574,8 +351,7 @@ _newHarness({
     dispatcher: dispatcher,
     client: resolvedClient,
     tracker: resolvedTracker,
-    notifier: notifier,
-    completionListener: completionListener,
+    listener: listener,
     maintenanceListener: maintenanceListener,
     rateLimiter: resolvedRateLimiter,
   );

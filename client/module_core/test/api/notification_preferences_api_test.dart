@@ -52,7 +52,7 @@ void main() {
     api = NotificationPreferencesApi(client: client);
   });
 
-  test("GET uses the device settings endpoint and parses all known preferences", () async {
+  test("GET uses the device settings endpoint, parses all known preferences and ignores retired ones", () async {
     client.getJson = _response(
       preferences: {
         "aiInteraction": false,
@@ -69,7 +69,6 @@ void main() {
     expect(client.lastUserId, _userId);
     expect(record.deviceId, _deviceId);
     expect(record.notifications.aiInteraction, isFalse);
-    expect(record.notifications.sessionMessage, isTrue);
     expect(record.notifications.connectionStatus, isFalse);
     expect(record.notifications.systemUpdate, isTrue);
   });
@@ -78,8 +77,7 @@ void main() {
     client.patchJson = _response(
       preferences: {
         "aiInteraction": true,
-        "sessionMessage": false,
-        "connectionStatus": true,
+        "connectionStatus": false,
         "systemUpdate": true,
       },
     );
@@ -87,15 +85,15 @@ void main() {
     final record = await api.updatePreference(
       userId: _userId,
       deviceId: _deviceId,
-      request: const NotificationPreferencePatchApiRequest.sessionMessage(enabled: false),
+      request: const NotificationPreferencePatchApiRequest.connectionStatus(enabled: false),
     );
 
     expect(client.lastUrl?.path, "/auth/settings/$_deviceId");
     expect(client.lastUserId, _userId);
     expect(jsonDecode(client.lastBody ?? fail("no request body")), {
-      "notifications": {"sessionMessage": false},
+      "notifications": {"connectionStatus": false},
     });
-    expect(record.notifications.sessionMessage, isFalse);
+    expect(record.notifications.connectionStatus, isFalse);
   });
 
   test("response parsing requires every known preference", () {
@@ -104,7 +102,6 @@ void main() {
         _response(
           preferences: {
             "aiInteraction": true,
-            "sessionMessage": true,
             "connectionStatus": true,
           },
         ),
@@ -127,7 +124,6 @@ Map<String, dynamic> _response({
   String deviceId = _deviceId,
   Map<String, bool> preferences = const {
     "aiInteraction": true,
-    "sessionMessage": true,
     "connectionStatus": true,
     "systemUpdate": true,
   },

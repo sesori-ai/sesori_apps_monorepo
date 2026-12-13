@@ -325,6 +325,13 @@ void main() {
 
     group("scheduled runs", () {
       late ScheduledTaskRepository tasks;
+      late String taskId;
+
+      /// Whether the run in session s1 has a prompt of the user's own.
+      Future<bool> userPrompted() async {
+        final runs = await ScheduledTaskDao(database: db).listRunsForTasks(taskIds: {taskId});
+        return runs.single.run.userPromptedAt != null;
+      }
 
       setUp(() async {
         tasks = ScheduledTaskRepository(dao: ScheduledTaskDao(database: db));
@@ -356,6 +363,7 @@ void main() {
           firedAt: DateTime.utc(2026, 11, 15, 9),
         );
         await tasks.setRunSession(runId: run.id, sessionId: "s1");
+        taskId = task.id;
       });
 
       Future<void> send({required bool byUser}) {
@@ -391,14 +399,14 @@ void main() {
       test("the user's own prompt hands a scheduled run back to the user", () async {
         await send(byUser: true);
 
-        expect(await tasks.isUnattendedRun(sessionId: "s1"), isFalse);
+        expect(await userPrompted(), isTrue);
         expect(plugin.lastSendPromptOrigin, PluginPromptOrigin.user);
       });
 
       test("the bridge's own send leaves the run unattended", () async {
         await send(byUser: false);
 
-        expect(await tasks.isUnattendedRun(sessionId: "s1"), isTrue);
+        expect(await userPrompted(), isFalse);
         expect(plugin.lastSendPromptOrigin, PluginPromptOrigin.sesori);
       });
 

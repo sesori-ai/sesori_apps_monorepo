@@ -31,7 +31,6 @@ Map<String, dynamic> _$SendNotificationPayloadToJson(
 
 const _$NotificationCategoryEnumMap = {
   NotificationCategory.aiInteraction: 'ai_interaction',
-  NotificationCategory.sessionMessage: 'session_message',
   NotificationCategory.connectionStatus: 'connection_status',
   NotificationCategory.systemUpdate: 'system_update',
   NotificationCategory.unknown: 'unknown',

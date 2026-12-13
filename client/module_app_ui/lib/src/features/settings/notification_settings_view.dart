@@ -66,13 +66,6 @@ class const NotificationSettingsView({
                           updatingCategories: updatingCategories,
                         ),
                         _NotificationToggleRow(
-                          category: NotificationCategory.sessionMessage,
-                          title: loc.notificationCategorySessionMessage,
-                          subtitle: loc.notificationCategorySessionMessageDescription,
-                          preferences: preferences,
-                          updatingCategories: updatingCategories,
-                        ),
-                        _NotificationToggleRow(
                           category: NotificationCategory.connectionStatus,
                           title: loc.notificationCategoryConnectionStatus,
                           subtitle: loc.notificationCategoryConnectionStatusDescription,

@@ -9,7 +9,6 @@ class PushRateLimiter({required final DateTime Function() _now}) {
     // Each question or permission can block the agent. Suppressed sends are
     // discarded, not deferred, so interactions must not throttle one another.
     NotificationCategory.aiInteraction: Duration.zero,
-    NotificationCategory.sessionMessage: Duration(seconds: 30),
     NotificationCategory.systemUpdate: Duration.zero,
   };
 

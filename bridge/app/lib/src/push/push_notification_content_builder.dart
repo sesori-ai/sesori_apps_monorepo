@@ -15,15 +15,6 @@ class const PushNotificationContentBuilder() {
     return "${normalized.substring(0, safeCutoff).trimRight()}...";
   }
 
-  String truncateToWords({required String text, int maxWords = 10}) {
-    final words = text.trim().split(RegExp(r"\s+")).where((word) => word.isNotEmpty).toList();
-    if (words.length <= maxWords) {
-      return words.join(" ");
-    }
-
-    return "${words.take(maxWords).join(" ")}...";
-  }
-
   /// The push content for [event], or null when it raises no immediate push.
   ///
   /// A permission or question prompt targets its display (root) session, so

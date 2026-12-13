@@ -77,7 +77,7 @@ void main() {
       pushMessagingSource.emitForegroundMessage(
         const PushNotificationMessage(
           data: {
-            "category": "session_message",
+            "category": "ai_interaction",
             "eventType": "scheduled_task_run_failed",
             "taskId": "stk_1",
             "bridgeId": "br_workstation",
@@ -92,7 +92,7 @@ void main() {
         const ShownNotification(
           title: "Morning summary",
           body: "Couldn't start this run.",
-          category: NotificationCategory.sessionMessage,
+          category: NotificationCategory.aiInteraction,
           sessionId: null,
           projectId: null,
           sessionTitle: null,

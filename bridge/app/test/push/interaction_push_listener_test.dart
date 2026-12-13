@@ -1,0 +1,108 @@
+import "package:sesori_bridge/src/push/interaction_push_listener.dart";
+import "package:sesori_bridge/src/push/push_dispatcher.dart";
+import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+void main() {
+  group("InteractionPushListener", () {
+    test("handleSseEvent updates tracker state and forwards immediate sends", () {
+      final harness = _newHarness();
+
+      harness.listener.handleSseEvent(
+        event: SesoriSseEvent.sessionCreated(info: _session(id: "session-a")),
+      );
+      harness.listener.handleSseEvent(
+        event: const SesoriSseEvent.questionAsked(
+          id: "q-1",
+          sessionID: "session-a",
+          displaySessionId: null,
+          questions: [QuestionInfo(header: "Prompt", question: "Continue?")],
+        ),
+      );
+
+      expect(harness.tracker.getSessionProjectId(sessionId: "session-a"), equals("project-a"));
+      expect(harness.dispatcher.immediateEvents, hasLength(2));
+    });
+
+    test("an agent's question pushes nothing; Sesori's own still does", () {
+      final harness = _newHarness(
+        sesoriRoles: {"agent": SesoriAgentRole.agent, "sesori": SesoriAgentRole.orchestrator},
+      );
+
+      for (final sessionId in ["agent", "sesori"]) {
+        harness.listener.handleSseEvent(
+          event: SesoriSseEvent.questionAsked(
+            id: "q-$sessionId",
+            sessionID: "$sessionId-child",
+            displaySessionId: sessionId,
+            questions: const [QuestionInfo(header: "Prompt", question: "Continue?")],
+          ),
+        );
+      }
+
+      expect(
+        harness.dispatcher.immediateEvents,
+        [isA<SesoriQuestionAsked>().having((event) => event.id, "id", "q-sesori")],
+      );
+    });
+  });
+}
+
+typedef _Harness = ({
+  PushSessionStateTracker tracker,
+  InteractionPushListener listener,
+  _FakePushDispatcher dispatcher,
+});
+
+_Harness _newHarness({Map<String, SesoriAgentRole> sesoriRoles = const {}}) {
+  final tracker = PushSessionStateTracker(now: DateTime.now);
+  final dispatcher = _FakePushDispatcher();
+  final listener = InteractionPushListener(
+    tracker: tracker,
+    dispatcher: dispatcher,
+    sesoriRoleOfSession: ({required String sessionId}) => sesoriRoles[sessionId],
+  );
+  return (tracker: tracker, listener: listener, dispatcher: dispatcher);
+}
+
+class _FakePushDispatcher() implements PushDispatcher {
+  final List<SesoriSseEvent> immediateEvents = [];
+
+  @override
+  void dispatchImmediateIfApplicable({required SesoriSseEvent event}) {
+    immediateEvents.add(event);
+  }
+
+  @override
+  void dispatchScheduledTaskFailure({required String taskId, required String title, required String body}) {
+    throw UnimplementedError();
+  }
+
+  @override
+  void dispatchInboxUrgent({required String itemId, required String title, required String body}) {
+    throw UnimplementedError();
+  }
+}
+
+Session _session({required String id}) {
+  return Session(
+    approvalOverride: null,
+    autoContinuation: null,
+    branchName: null,
+    id: id,
+    pluginId: "fake",
+    projectID: "project-a",
+    directory: "/tmp/project",
+    parentID: null,
+    title: null,
+    time: null,
+    promptDefaults: null,
+    lastUserActivityAt: null,
+    pinOrder: null,
+    scheduledTask: null,
+    interruption: null,
+    forkedFrom: null,
+  );
+}

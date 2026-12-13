@@ -75,9 +75,8 @@ import "listeners/session_wake_up_timer_listener.dart";
 import "listeners/viewed_session_plugin_warmup_listener.dart";
 import "listeners/work_link_pull_request_listener.dart";
 import "models/bridge_config.dart";
-import "push/completion_notifier.dart";
-import "push/completion_push_listener.dart";
 import "push/inbox_push_listener.dart";
+import "push/interaction_push_listener.dart";
 import "push/maintenance_push_listener.dart";
 import "push/push_dispatcher.dart";
 import "push/push_notification_client.dart";
@@ -110,7 +109,6 @@ import "repositories/mcp_repository.dart";
 import "repositories/models/agent_approval.dart";
 import "repositories/models/agent_page.dart";
 import "repositories/models/normalized_bridge_event.dart";
-import "repositories/models/sesori_agent.dart";
 import "repositories/models/sesori_tool_group_ids.dart";
 import "repositories/network_reachability_repository.dart";
 import "repositories/new_session_defaults_repository.dart";
@@ -606,10 +604,6 @@ class Orchestrator({
     );
     final pushTracker = PushSessionStateTracker(now: clock.now);
     final pushRateLimiter = PushRateLimiter(now: clock.now);
-    final completionNotifier = CompletionNotifier(
-      tracker: pushTracker,
-      debounceDuration: const Duration(milliseconds: 500),
-    );
     const pushContentBuilder = PushNotificationContentBuilder();
     final pushDispatcher = PushDispatcher(
       client: PushNotificationClient(
@@ -622,21 +616,13 @@ class Orchestrator({
       contentBuilder: pushContentBuilder,
       bridgeIdProvider: _bridgeRegistrationService,
     );
-    final completionListener = CompletionPushListener(
+    final interactionPushListener = InteractionPushListener(
       tracker: pushTracker,
-      completionNotifier: completionNotifier,
-      contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,
-      resolveSessionTitle: sessionRepository.getSessionTitle,
-      isUnattendedTaskRun: scheduledTaskRepository.isUnattendedRun,
-      isSesoriAgentSession: ({required sessionId}) =>
-          _sesoriAgents.roleOfSession(sessionId: sessionId) == SesoriAgentRole.agent,
-      isSesoriOrchestratorSession: ({required sessionId}) =>
-          _sesoriAgents.roleOfSession(sessionId: sessionId) == SesoriAgentRole.orchestrator,
+      sesoriRoleOfSession: _sesoriAgents.roleOfSession,
     );
     final maintenanceListener = MaintenancePushListener(
       tracker: pushTracker,
-      completionNotifier: completionNotifier,
       rateLimiter: pushRateLimiter,
     );
     final pullRequestRefreshSettingsService = PullRequestRefreshSettingsService(
@@ -1562,7 +1548,7 @@ class Orchestrator({
       sessionEventDispatcher: sessionEventDispatcher,
       connectionNotificationPolicies: _connectionNotificationPolicies,
       pluginRuntime: _pluginRuntime,
-      completionListener: completionListener,
+      interactionPushListener: interactionPushListener,
       firstSessionMilestones: firstSessionMilestoneService,
       firstSessionTurnListener: FirstSessionTurnListener(
         agents: _sesoriAgents,
@@ -1735,7 +1721,7 @@ class OrchestratorSession._({
   required final SessionOptionsService _sessionOptionsService,
   required final SessionEventDispatcher _sessionEventDispatcher,
   required final PluginRuntime _pluginRuntime,
-  required final CompletionPushListener _completionListener,
+  required final InteractionPushListener _interactionPushListener,
   required final FirstSessionMilestoneService _firstSessionMilestones,
   required final FirstSessionTurnListener _firstSessionTurnListener,
   required final ScheduledTaskActivityTracker _scheduledTaskActivity,
@@ -1955,19 +1941,9 @@ class OrchestratorSession._({
       return Future.error(StateError("OrchestratorSession has already started"), StackTrace.current);
     }
 
-    _sessionAbortService.abortStartedSessions
-        .listen((sessionId) => _completionListener.markSessionAbortPending(sessionId: sessionId))
-        .addTo(_subscriptions);
-    _sessionAbortService.abortedSessions
-        .listen((sessionId) => _completionListener.markSessionAborted(sessionId: sessionId))
-        .addTo(_subscriptions);
-    _sessionAbortService.abortFailedSessions
-        .listen((sessionId) => _completionListener.clearPendingAbort(sessionId: sessionId))
-        .addTo(_subscriptions);
     // A v1.16 app can still make tasks once Sesori is set up; each becomes a
     // duty as soon as it is stored.
     _legacyTaskAdoptionService.adoptOnChanges().addTo(_subscriptions);
-    _completionListener.start();
     _scheduledTaskFailurePushListener.start();
     _inboxPushListener.start();
     _normalizedEventSubscription = _pluginEvents.listen(
@@ -2367,7 +2343,6 @@ class OrchestratorSession._({
     await attempt(_sessionOptionsService.dispose);
     await attempt(_projectActivityService.dispose);
     Log.v("[shutdown] project activity service disposed (+${teardownSw.elapsedMilliseconds}ms)");
-    await attempt(_completionListener.dispose);
     await attempt(_firstSessionMilestones.dispose);
     await attempt(_scheduledTaskFailurePushListener.dispose);
     await attempt(_inboxPushListener.dispose);
@@ -2377,7 +2352,7 @@ class OrchestratorSession._({
     // After its push and decision listeners; the SSE subscription goes with
     // the session's.
     await attempt(_inboxService.dispose);
-    Log.v("[shutdown] completion listener disposed (+${teardownSw.elapsedMilliseconds}ms)");
+    Log.v("[shutdown] push listeners disposed (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(_maintenanceListener.dispose);
     await Future.wait([
       attempt(_viewedSessionPluginWarmupListener.dispose),
@@ -3244,11 +3219,11 @@ class OrchestratorSession._({
     }
   }
 
-  /// Feeds an outgoing event to the in-process observers: completion pushes,
+  /// Feeds an outgoing event to the in-process observers: question and permission pushes,
   /// the first-session milestone and, for a projects summary, the desktop
   /// status notifier.
   void _feedLocalObservers(SesoriSseEvent event) {
-    _completionListener.handleSseEvent(event: event);
+    _interactionPushListener.handleSseEvent(event: event);
     _firstSessionTurnListener.handleSseEvent(event: event);
     _scheduledTaskActivity.recordEvent(event: event);
     if (event is SesoriProjectsSummary) {

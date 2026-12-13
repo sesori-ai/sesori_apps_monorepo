@@ -1,5 +1,4 @@
 import "package:fake_async/fake_async.dart";
-import "package:sesori_bridge/src/push/completion_notifier.dart";
 import "package:sesori_bridge/src/push/maintenance_push_listener.dart";
 import "package:sesori_bridge/src/push/push_rate_limiter.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
@@ -82,7 +81,6 @@ class _CountingRateLimiter({required super.now}) extends PushRateLimiter {
   final rateLimiter = _CountingRateLimiter(now: DateTime.now);
   final listener = MaintenancePushListener(
     tracker: tracker,
-    completionNotifier: CompletionNotifier(tracker: tracker),
     rateLimiter: rateLimiter,
     maintenanceInterval: maintenanceInterval,
   );

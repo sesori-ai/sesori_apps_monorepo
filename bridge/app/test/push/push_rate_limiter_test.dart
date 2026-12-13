@@ -10,15 +10,15 @@ void main() {
 
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isTrue,
       );
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-b",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-b",
         ),
         isTrue,
       );
@@ -36,8 +36,8 @@ void main() {
 
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isTrue,
       );
@@ -48,14 +48,14 @@ void main() {
       expect(limiter.retainedKeyCount, 1);
     });
 
-    test("completion is blocked within 30 seconds and allowed at the boundary", () {
+    test("a throttled category is blocked within 30 seconds and allowed at the boundary", () {
       var now = DateTime(2026, 1, 1, 10, 0, 0);
       final limiter = PushRateLimiter(now: () => now);
 
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isTrue,
       );
@@ -63,8 +63,8 @@ void main() {
       now = now.add(const Duration(seconds: 29, milliseconds: 999));
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isFalse,
       );
@@ -72,8 +72,8 @@ void main() {
       now = now.add(const Duration(milliseconds: 1));
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isTrue,
       );
@@ -84,15 +84,15 @@ void main() {
 
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isTrue,
       );
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-b",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-b",
         ),
         isTrue,
       );
@@ -139,15 +139,15 @@ void main() {
 
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isTrue,
       );
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-b",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-b",
         ),
         isTrue,
       );
@@ -160,8 +160,8 @@ void main() {
 
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isTrue,
       );
@@ -171,8 +171,8 @@ void main() {
 
       expect(
         limiter.shouldSend(
-          category: NotificationCategory.sessionMessage,
-          rateLimitKey: "session_message-session-a",
+          category: NotificationCategory.connectionStatus,
+          rateLimitKey: "connection_status-session-a",
         ),
         isFalse,
       );
