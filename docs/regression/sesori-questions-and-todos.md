@@ -153,7 +153,8 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - A notification To-do's agent tag reads "from <agent>" (the sender), not "for <agent>", in the list and the detail.
   Its detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
   To-do without settling it and opens the sender: the agent's page (pushed on the phone, the Agents tab or a page over
-  the chat on desktop), or Sesori's chat (the Chat tab on the phone; on desktop the chat is already beside it). While
+  the chat on desktop), or Sesori's chat (the Chat tab on the phone; on desktop the chat is already beside it, and in a narrow window the
+  To-dos list it opened from closes too). While
   open it offers one **Dismiss** (settles done with an empty note, then closes) and no note field, Done, Reject or
   Refine. Open chat stays on a closed one.
 - In Sesori's chat, the "Your answers went to Sesori" card opens the one page it names from the Answered list; for

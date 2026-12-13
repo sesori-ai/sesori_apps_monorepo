@@ -106,7 +106,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   page over Sesori's home.
 - An agent notification push (`agent_requested` / `agent_urgent`, event type `agent_notification`) carries the sending
   agent's `agentId`; a tap opens that agent's page over Sesori's home, from the system tray or from the foreground
-  banner (the local banner's payload keeps `agentId`). A session id in the same push wins over the agent. Sesori's own
+  banner (the local banner's payload keeps `agentId`). When the agent belongs to another profile on that computer, the
+  app opens that profile first (it checks the open profile's agents, then the others'); if Sesori there does not load
+  within 10 seconds, the page opens in the open profile. A session id in the same push wins over the agent. Sesori's own
   notification has no `agentId` and opens Sesori's home.
 - When Sesori files a question page or To-do, at any priority, it pushes `Sesori · <profile>` and the item title
   (`Urgent: <item title>` for an urgent one) under the `sesori_inbox` category with event type `inbox_item`, no

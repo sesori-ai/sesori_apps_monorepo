@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/foundation/models/notification_permission.dart";
@@ -10,14 +11,23 @@ import "package:sesori_dart_core/src/platform/push_messaging_source.dart";
 import "package:sesori_dart_core/src/platform/push_notification_message.dart";
 import "package:sesori_dart_core/src/platform/route_dispatcher.dart";
 import "package:sesori_dart_core/src/platform/route_source.dart";
+import "package:sesori_dart_core/src/repositories/pull_request_watch_repository.dart";
+import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/routing/app_routes.dart";
 import "package:sesori_dart_core/src/routing/computer_switch_dispatcher.dart";
 import "package:sesori_dart_core/src/routing/notification_open_dispatcher.dart";
+import "package:sesori_dart_core/src/services/models/sesori_computer_state.dart";
 import "package:sesori_dart_core/src/services/selected_computer_service.dart";
+import "package:sesori_dart_core/src/services/sesori_agents_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../cubits/agents/sesori_agents_fixtures.dart";
 import "../helpers/test_helpers.dart";
+
+class _MockPullRequestWatchRepository() extends Mock implements PullRequestWatchRepository;
+
+class _MockSessionRepository() extends Mock implements SessionRepository;
 
 void main() {
   group("NotificationOpenDispatcher", () {
@@ -27,6 +37,9 @@ void main() {
     late RecordingRouteDispatcher routeDispatcher;
     late FakeRouteSource routeSource;
     late RecordingSelectedComputerService selectedComputerService;
+    late MockSesoriProfileService profileService;
+    late BehaviorSubject<SesoriComputerState> computer;
+    late MockAgentsRepository agentsRepository;
     late NotificationOpenDispatcher dispatcher;
 
     setUp(() {
@@ -37,6 +50,11 @@ void main() {
       routeSource = FakeRouteSource();
       selectedComputerService = RecordingSelectedComputerService(routeDispatcher: routeDispatcher)
         ..target = "br_current";
+      computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
+      profileService = MockSesoriProfileService();
+      when(() => profileService.computer).thenAnswer((_) => computer.stream);
+      when(() => profileService.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
+      agentsRepository = MockAgentsRepository();
       dispatcher = NotificationOpenDispatcher(
         authSession: authSession,
         pushMessagingSource: pushMessagingSource,
@@ -48,6 +66,13 @@ void main() {
           selectedComputerService: selectedComputerService,
           routeDispatcher: routeDispatcher,
         ),
+        profileService: profileService,
+        agentsService: SesoriAgentsService(
+          agentsRepository: agentsRepository,
+          calendarRepository: MockCalendarRepository(),
+          pullRequestWatchRepository: _MockPullRequestWatchRepository(),
+          sessionRepository: _MockSessionRepository(),
+        ),
       );
     });
 
@@ -56,6 +81,46 @@ void main() {
       await authSession.dispose();
       await pushMessagingSource.dispose();
       await localNotificationClient.dispose();
+      await computer.close();
+    });
+
+    group("an agent's notification", () {
+      const request = NotificationOpenRequest(
+        target: NotificationOpenTarget.agent(agentId: "ops"),
+        accountId: null,
+        bridgeId: null,
+      );
+      final agentPage = const AppRoute.sesoriAgent(agentId: "ops", name: null).buildPath();
+
+      test("opens the profile that holds the agent before its page", () async {
+        when(
+          () => agentsRepository.listAgents(profileId: "main"),
+        ).thenAnswer((_) async => ApiResponse.success([agentSummary(id: "seo", pause: null)]));
+        when(
+          () => agentsRepository.listAgents(profileId: "work"),
+        ).thenAnswer((_) async => ApiResponse.success([agentSummary(id: "ops", pause: null)]));
+        pushMessagingSource.initialOpenRequest = request;
+
+        await dispatcher.start();
+        await Future<void>.delayed(Duration.zero);
+
+        verify(() => profileService.select(profileId: "work")).called(1);
+        expect(routeDispatcher.replacedStacks.single.paths.last, agentPage);
+      });
+
+      test("keeps the open profile when it holds the agent", () async {
+        when(
+          () => agentsRepository.listAgents(profileId: "main"),
+        ).thenAnswer((_) async => ApiResponse.success([agentSummary(id: "ops", pause: null)]));
+        pushMessagingSource.initialOpenRequest = request;
+
+        await dispatcher.start();
+        await Future<void>.delayed(Duration.zero);
+
+        verifyNever(() => agentsRepository.listAgents(profileId: "work"));
+        verifyNever(() => profileService.select(profileId: any(named: "profileId")));
+        expect(routeDispatcher.replacedStacks.single.paths.last, agentPage);
+      });
     });
 
     test("rebuilds the home -> detail stack through route dispatcher", () async {

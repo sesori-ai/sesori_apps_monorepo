@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:injectable/injectable.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
 import "../foundation/models/product_analytics/product_analytics_event.dart";
@@ -10,7 +11,10 @@ import "../platform/notification_open_request.dart";
 import "../platform/push_messaging_source.dart";
 import "../platform/route_dispatcher.dart";
 import "../platform/route_source.dart";
+import "../services/models/sesori_computer_state.dart";
 import "../services/selected_computer_service.dart";
+import "../services/sesori_agents_service.dart";
+import "../services/sesori_profile_service.dart";
 import "computer_switch_dispatcher.dart";
 import "notification_session_route.dart";
 
@@ -23,7 +27,13 @@ class NotificationOpenDispatcher({
   required final RouteSource _routeSource,
   required final SelectedComputerService _selectedComputerService,
   required final ComputerSwitchDispatcher _computerSwitchDispatcher,
+  required final SesoriProfileService _profileService,
+  required final SesoriAgentsService _agentsService,
 }) {
+  /// How long an agent's notification waits for Sesori on its computer to
+  /// load before its page opens in whichever profile is open.
+  static const _sesoriReadyWait = Duration(seconds: 10);
+
   StreamSubscription<AuthState>? _authSubscription;
   StreamSubscription<NotificationOpenRequest>? _pushOpenSubscription;
   StreamSubscription<NotificationOpenRequest>? _localOpenSubscription;
@@ -117,12 +127,41 @@ class NotificationOpenDispatcher({
     } else {
       switchedComputer = false;
     }
+    if (request.target case NotificationOpenAgent(:final agentId)) {
+      await _openProfileOfAgent(agentId: agentId, bridgeId: bridgeId);
+    }
     openNotificationTarget(
       request: request,
       routeDispatcher: _routeDispatcher,
       routeSource: _routeSource,
       keepIfAlreadyShown: !switchedComputer,
     );
+  }
+
+  /// Opens the profile whose roster holds [agentId] on computer [bridgeId]
+  /// (any, when null): an agent's page loads from the open profile, and the
+  /// agent may belong to another. Keeps the open profile when it holds the
+  /// agent, when no roster answers with it, or when Sesori there does not
+  /// load in time.
+  Future<void> _openProfileOfAgent({required String agentId, required String? bridgeId}) async {
+    final SesoriComputerReady ready;
+    try {
+      ready = await _profileService.computer
+          .whereType<SesoriComputerReady>()
+          .firstWhere((computer) => bridgeId == null || computer.bridgeId == bridgeId)
+          .timeout(_sesoriReadyWait);
+    } on TimeoutException {
+      logw("Sesori did not load in time to find agent $agentId's profile; opening it in the open one");
+      return;
+    }
+    final openId = ready.openProfile.id;
+    final others = [
+      for (final profile in ready.sesori.profiles)
+        if (profile.id != openId) profile.id,
+    ];
+    if (others.isEmpty) return;
+    final profileId = await _agentsService.profileOfAgent(agentId: agentId, profileIds: [openId, ...others]);
+    if (profileId != null && profileId != openId) await _profileService.select(profileId: profileId);
   }
 
   // ignore: no_slop_linter/prefer_required_named_parameters

@@ -775,6 +775,31 @@ void main() {
     expect(opened, ["asked", "gone"]);
   });
 
+  testWidgets("the To-dos list hands an opened To-do a way to close the list", (tester) async {
+    when(() => cubit.state).thenReturn(loaded());
+    final closers = <VoidCallback>[];
+    await pump(
+      tester,
+      child: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showSesoriTodos(
+            context: context,
+            onOpenTodo: ({required todo, required closeList}) => closers.add(closeList),
+          ),
+          child: const Text("open list"),
+        ),
+      ),
+    );
+    await tester.tap(find.text("open list"));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodosView), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-todo-dns")));
+    closers.single();
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodosView), findsNothing);
+  });
+
   testWidgets("a To-do shows its details, the user's question and Sesori's reply", (tester) async {
     final answered = _dns.copyWith(
       details: "See [the zone](https://example.com/zone).",

@@ -542,7 +542,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
       showSesoriTodos(
         context: context,
         // Over the list, wherever the panel is by then: the list sits over the chat.
-        onOpenTodo: ({required todo}) => unawaited(
+        onOpenTodo: ({required todo, required closeList}) => unawaited(
           showSesoriTodo(
             context: context,
             todo: todo,
@@ -551,7 +551,11 @@ class _SesoriChatState() extends State<_SesoriChat> {
             knownClosed: false,
             openMcpInventory: openDesktopMcpInventory,
             openIssueReportEditor: openDesktopIssueReportEditor,
-            openSender: _openSender,
+            // The list would still cover the chat the sender's chat opens over.
+            openSender: ({required agent}) {
+              closeList();
+              _openSender(agent: agent);
+            },
           ),
         ),
       ),

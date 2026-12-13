@@ -796,19 +796,29 @@ Future<void> showSesoriTodo({
 
 /// Shows the To-dos list in a sheet on touch and a dialog under a pointer,
 /// with the [InboxCubit] above [context], for a host whose To-dos tab is out
-/// of sight. A row opens its To-do through [onOpenTodo].
+/// of sight. A row opens its To-do through [onOpenTodo], with [closeList] to
+/// close the list once the To-do leads elsewhere, such as to a chat.
 Future<void> showSesoriTodos({
   required BuildContext context,
-  required void Function({required SesoriInboxTodo todo}) onOpenTodo,
+  required void Function({required SesoriInboxTodo todo, required VoidCallback closeList}) onOpenTodo,
 }) {
   final cubit = context.read<InboxCubit>();
   return showPregoModal<void>(
     context: context,
     title: context.loc.sesoriTodosTitle,
     bodySize: PregoBottomSheetBodySize.seventyPercent,
-    builder: (_) => BlocProvider.value(
+    builder: (listContext) => BlocProvider.value(
       value: cubit,
-      child: SesoriTodosView(onOpenTodo: onOpenTodo, showsHeading: false),
+      child: SesoriTodosView(
+        onOpenTodo: ({required todo}) {
+          final route = ModalRoute.of(listContext);
+          onOpenTodo(
+            todo: todo,
+            closeList: () => _closeRoute(route: route),
+          );
+        },
+        showsHeading: false,
+      ),
     ),
   );
 }
@@ -876,6 +886,12 @@ class const SesoriTodoPage({
       ],
     );
   }
+}
+
+/// Closes [route], unless it already went: the user dismissed it, or another
+/// To-do replaced it, while an outcome was on its way.
+void _closeRoute({required ModalRoute<Object?>? route}) {
+  if (route != null && route.isActive) route.navigator?.removeRoute(route);
 }
 
 /// Opens the chat of a notification To-do's sender: [agent]'s page, or
@@ -1188,13 +1204,6 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
         ),
       ),
     );
-  }
-
-  /// Closes the route this To-do shows in, unless it already went: the user
-  /// dismissed it, or another To-do replaced it, while the outcome was on its
-  /// way.
-  static void _closeRoute({required ModalRoute<Object?>? route}) {
-    if (route != null && route.isActive) route.navigator?.removeRoute(route);
   }
 
   /// Starts the agent's session, which may have stopped while idle, so the
