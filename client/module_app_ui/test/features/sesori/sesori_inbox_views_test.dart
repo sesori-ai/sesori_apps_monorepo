@@ -108,6 +108,8 @@ Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => 
 FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
 Future<void> _noMcp({required BuildContext context, required McpInventoryRequest request}) async {}
 
+Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
+
 void main() {
   late _MockInboxCubit cubit;
 
@@ -132,6 +134,7 @@ void main() {
     ExternalLinkOpener openExternalLink = _noLinks,
     bool knownClosed = false,
     McpInventoryOpener openMcpInventory = _noMcp,
+    IssueReportEditorOpener openIssueReportEditor = _noIssueReport,
     FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
@@ -157,6 +160,7 @@ void main() {
               createFilePreviewCubit: createFilePreviewCubit,
               knownClosed: knownClosed,
               openMcpInventory: openMcpInventory,
+              openIssueReportEditor: openIssueReportEditor,
             ),
           ),
         ),
@@ -887,6 +891,41 @@ void main() {
 
     await pumpDetail(tester, todo: mcp, knownClosed: true);
     expect(find.byKey(const Key("sesori-todo-mcp-sign-in")), findsNothing);
+  });
+
+  testWidgets("an agent's issue report offers Review and send, which opens its draft in the editor, and Discard", (
+    tester,
+  ) async {
+    const draft = SesoriInboxIssueReport(
+      excerpt: "Error: fixture",
+      versions: IssueReportVersions(bridgeVersion: "2.0.1", harness: "claude", harnessVersion: null, os: "macOS"),
+    );
+    final report = _dns.copyWith(kind: draft);
+    when(() => cubit.state).thenReturn(loaded(open: [report], settled: const []));
+    when(() => cubit.reject(todoId: "dns", note: "Not a bug")).thenAnswer((_) async => TodoOutcomeResult.sent);
+    final opened = <IssueReportFromAgent>[];
+    await pumpDetail(
+      tester,
+      todo: report,
+      openIssueReportEditor: ({required context, required origin}) async => opened.add(origin),
+    );
+
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-reject-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
+
+    await tester.tap(find.text("Review and send"));
+    await tester.pump();
+    final origin = opened.single;
+    expect(
+      (origin.todoId, origin.title, origin.description, origin.report),
+      ("dns", report.title, report.details, draft),
+    );
+
+    await tester.enterText(find.byKey(const Key("sesori-todo-note")), "Not a bug");
+    await tester.tap(find.byKey(const Key("sesori-todo-discard-dns")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.reject(todoId: "dns", note: "Not a bug")).called(1);
   });
 
   testWidgets("an MCP sign-in whose session does not start says why and opens nothing", (tester) async {

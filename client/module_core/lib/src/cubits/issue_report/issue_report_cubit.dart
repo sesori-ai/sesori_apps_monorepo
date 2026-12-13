@@ -73,7 +73,7 @@ class IssueReportCubit({
     final current = state.send;
     if (current is! IssueReportConfirming) return;
     emit(state.copyWith(send: IssueReportSending(request: current.request)));
-    final result = await _service.send(request: current.request);
+    final result = await _service.send(origin: _origin, request: current.request);
     if (isClosed) return;
     emit(
       state.copyWith(

@@ -1000,6 +1000,15 @@ extension GetItInjectableX on _i174.GetIt {
         sessionRepository: gh<_i7.SessionRepository>(),
       ),
     );
+    gh.lazySingleton<_i399.IssueReportService>(
+      () => _i399.IssueReportService(
+        repository: gh<_i137.IssueReportRepository>(),
+        projectRepository: gh<_i80.ProjectRepository>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        authSession: gh<_i442.AuthSession>(),
+        inboxRepository: gh<_i771.InboxRepository>(),
+      ),
+    );
     gh.lazySingleton<_i572.CatalogRescanService>(
       () => _i572.CatalogRescanService(
         pluginRepository: gh<_i337.PluginRepository>(),
@@ -1014,14 +1023,6 @@ extension GetItInjectableX on _i174.GetIt {
         voiceModeRepository: gh<_i509.VoiceModeRepository>(),
         capture: gh<_i359.VoiceCapture>(),
         connectionService: gh<_i369.ConnectionService>(),
-      ),
-    );
-    gh.lazySingleton<_i399.IssueReportService>(
-      () => _i399.IssueReportService(
-        repository: gh<_i137.IssueReportRepository>(),
-        projectRepository: gh<_i80.ProjectRepository>(),
-        connectionService: gh<_i369.ConnectionService>(),
-        authSession: gh<_i442.AuthSession>(),
       ),
     );
     gh.lazySingleton<_i8.SessionLaunchService>(

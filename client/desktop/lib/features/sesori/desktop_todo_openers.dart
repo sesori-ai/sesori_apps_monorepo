@@ -15,3 +15,7 @@ Future<void> openDesktopMcpInventory({required BuildContext context, required Mc
       authenticationService: getIt.call<McpAuthenticationService>,
       mutationsAllowed: true,
     );
+
+/// The desktop shell's [IssueReportEditorOpener], for an agent's report To-do.
+Future<void> openDesktopIssueReportEditor({required BuildContext context, required IssueReportFromAgent origin}) =>
+    showIssueReportEditor(context: context, origin: origin, createService: getIt.call<IssueReportService>);

@@ -8482,6 +8482,24 @@ abstract class AppLocalizations {
   /// **'Each button sends your note. Refine sends the To-do back to Sesori to change it.'**
   String get sesoriTodoNoteHelp;
 
+  /// Button on an agent's issue report To-do; opens the issue report editor pre-filled with the agent's draft, where the user edits it and confirms what is sent to the Sesori team.
+  ///
+  /// In en, this message translates to:
+  /// **'Review and send'**
+  String get sesoriTodoReviewAndSend;
+
+  /// Button on an agent's issue report To-do that closes it without sending the report, sending the note field's text to the agent if any.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get sesoriTodoDiscard;
+
+  /// Small line under the note field of an agent's issue report To-do, explaining its two buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is sent until you review the report. Discard closes it and sends your note to the agent.'**
+  String get sesoriTodoIssueReportHelp;
+
   /// Title of the sheet that shows one To-do.
   ///
   /// In en, this message translates to:

@@ -12,6 +12,34 @@ import "../settings/widgets/settings_window_page.dart";
 import "issue_report_confirmation_sheet.dart";
 import "issue_report_versions_preview.dart";
 
+/// Opens the editor on an agent's report To-do, as each shell composes
+/// [showIssueReportEditor].
+typedef IssueReportEditorOpener = Future<void> Function({
+  required BuildContext context,
+  required IssueReportFromAgent origin,
+});
+
+/// Shows the editor for [origin] in a sheet on touch and a dialog under a
+/// pointer. Shells supply composition; the shared presentation never resolves
+/// DI.
+Future<void> showIssueReportEditor({
+  required BuildContext context,
+  required IssueReportOrigin origin,
+  required IssueReportService Function() createService,
+}) => showPregoModal<void>(
+  context: context,
+  title: context.loc.issueReportPageTitle,
+  bodySize: PregoBottomSheetBodySize.seventyPercent,
+  builder: (modalContext) => BlocProvider(
+    create: (_) => IssueReportCubit(service: createService(), origin: origin),
+    child: IssueReportEditorView(
+      chrome: SettingsPageInModal(),
+      // ignore: no_slop_linter/avoid_navigator_of, pops the modal showIssueReportEditor pushed
+      onDone: () => Navigator.of(modalContext).pop(),
+    ),
+  ),
+);
+
 /// The issue report editor: title, description, the attachments each with a
 /// tick and its full preview, and the contact box. **Send** opens a
 /// confirmation with the exact payload; only its **Send** sends.

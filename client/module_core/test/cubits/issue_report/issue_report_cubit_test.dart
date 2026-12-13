@@ -91,7 +91,12 @@ void main() {
   test("review prepares the payload from the edits, and send delivers exactly it", () async {
     final cubit = settingsCubit();
     addTearDown(cubit.close);
-    when(() => service.send(request: any(named: "request"))).thenAnswer((_) async => const IssueReportSent());
+    when(
+      () => service.send(
+        origin: any(named: "origin"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => const IssueReportSent());
 
     cubit
       ..updateTitle(title: "Title")
@@ -117,7 +122,7 @@ void main() {
     await cubit.send();
 
     final request = (confirming as IssueReportConfirming).request;
-    verify(() => service.send(request: request)).called(1);
+    verify(() => service.send(origin: const IssueReportFromSettings(), request: request)).called(1);
     expect(cubit.state.send, isA<IssueReportSentStatus>());
   });
 
@@ -125,7 +130,10 @@ void main() {
     final cubit = settingsCubit();
     addTearDown(cubit.close);
     when(
-      () => service.send(request: any(named: "request")),
+      () => service.send(
+        origin: any(named: "origin"),
+        request: any(named: "request"),
+      ),
     ).thenAnswer((_) async => const IssueReportSendFailed(failure: IssueReportSendFailure.rateLimited));
     cubit
       ..updateTitle(title: "Title")
@@ -142,12 +150,22 @@ void main() {
     expect(cubit.state.title, "Title");
     expect(cubit.state.description, "Description");
 
-    when(() => service.send(request: any(named: "request"))).thenAnswer((_) async => const IssueReportSent());
+    when(
+      () => service.send(
+        origin: any(named: "origin"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) async => const IssueReportSent());
     await cubit.review();
     await cubit.send();
 
     expect(cubit.state.send, isA<IssueReportSentStatus>());
-    final sent = verify(() => service.send(request: captureAny(named: "request"))).captured;
+    final sent = verify(
+      () => service.send(
+        origin: any(named: "origin"),
+        request: captureAny(named: "request"),
+      ),
+    ).captured;
     expect(sent.map((request) => (request as IssueReportSubmitRequest).submissionId), [submissionId, submissionId]);
   });
 
@@ -178,7 +196,12 @@ void main() {
     final cubit = settingsCubit();
     addTearDown(cubit.close);
     final pending = Completer<IssueReportSendResult>();
-    when(() => service.send(request: any(named: "request"))).thenAnswer((_) => pending.future);
+    when(
+      () => service.send(
+        origin: any(named: "origin"),
+        request: any(named: "request"),
+      ),
+    ).thenAnswer((_) => pending.future);
     cubit.updateTitle(title: "Title");
 
     await cubit.review();

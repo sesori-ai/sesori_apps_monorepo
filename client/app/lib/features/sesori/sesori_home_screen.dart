@@ -395,6 +395,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       createFilePreviewCubit: _createFilePreviewCubit,
       knownClosed: knownClosed,
       openMcpInventory: _openMcpInventory,
+      openIssueReportEditor: _openIssueReportEditor,
     ),
   );
 
@@ -406,6 +407,9 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         authenticationService: getIt.call<McpAuthenticationService>,
         mutationsAllowed: true,
       );
+
+  static Future<void> _openIssueReportEditor({required BuildContext context, required IssueReportFromAgent origin}) =>
+      showIssueReportEditor(context: context, origin: origin, createService: getIt.call<IssueReportService>);
 
   void _showClosedTodos() {
     context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);

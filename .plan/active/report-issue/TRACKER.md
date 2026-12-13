@@ -8,8 +8,8 @@ The open choices were answered on 2026-12-13 (all recommended options); see [PLA
 | 2 | auth server | ⚙️ [report-issue] POST /issue-reports with private-repo mirror [step 2/8] | approved, held until the GitHub App keys are set (sesori_auth_server#136) |
 | 3 | monorepo | ⚙️ [report-issue] Shared issue-report redactor and wire model [step 3/8] | merged (#3283) |
 | 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | merged (#3289) |
-| 5 | monorepo | ⚙️ [report-issue] Report an issue editor and Settings entry [step 5/8] | in PR (split 5.a core, 5.b UI) |
-| 6 | monorepo | 🌿 [report-issue] Review and send on report To-dos [step 6/8] | not started |
+| 5 | monorepo | ⚙️ [report-issue] Report an issue editor and Settings entry [step 5/8] | merged (#3293, #3294) |
+| 6 | monorepo | 🌿 [report-issue] Review and send on report To-dos [step 6/8] | in PR |
 | 7 | monorepo | 🌱 [report-issue] Regression docs for issue reports [step 7/8] | not started |
 | 8 | monorepo | 🌱 [report-issue] Record the L3 run and retire the plan [step 8/8] | not started |
 

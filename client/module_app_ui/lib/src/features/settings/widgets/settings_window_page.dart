@@ -23,6 +23,9 @@ final class SettingsPageInWindowSubpage({
   required final VoidCallback onBack,
 }) implements SettingsPageChrome;
 
+/// A modal hosts the page: its frame names the page and owns the way out.
+final class SettingsPageInModal() implements SettingsPageChrome;
+
 /// Renders [slivers] under [chrome]: a glass-bar page of its own, or a bare
 /// scrolling page inside the desktop settings window.
 class const SettingsChromePage({
@@ -49,6 +52,7 @@ class const SettingsChromePage({
       slivers: slivers,
       topPadding: SettingsWindowPage.topInset + 6,
     ),
+    SettingsPageInModal() => SettingsWindowPage(onRefresh: onRefresh, slivers: slivers, topPadding: 0),
     SettingsPageInWindowSubpage(:final title, :final onBack) => SettingsWindowPage(
       onRefresh: onRefresh,
       // Its bar sits where every other page's heading does.
