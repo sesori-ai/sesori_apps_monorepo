@@ -2134,6 +2134,63 @@ void main() {
       expect(find.byKey(AgentMessageSheetBody.previewKey), findsNothing);
     });
 
+    testWidgets("in Sesori's chat, Sesori's message shows its work item's chip as the message and as a reply", (
+      tester,
+    ) async {
+      final opened = <String>[];
+      const item = SesoriWorkItemRef(id: "w1", name: "Pricing titles");
+      Widget chat({required List<MessageWithParts> messages}) => _presented(
+        createPendingPageCubit: _unusedPage,
+        child: SesoriAgentLinks(
+          openAgent: ({required agentId, required agentName}) => opened.add(agentId),
+          child: _SessionDetailMessageListHarness(initialMessages: messages, initialStreamingText: const {}),
+        ),
+      );
+      MessageWithParts ask(String preview) => sesoriRow(
+        "turn",
+        notice: null,
+        parts: [
+          sesoriTool(
+            "ask",
+            name: "message_agent",
+            detail: SesoriToolDetail.messageAgent(agentId: "seo", agentName: "SEO", preview: preview, workItem: item),
+          ),
+        ],
+      );
+      final agent = sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]);
+      final chipInReply = find.descendant(
+        of: find.byKey(AgentMessageSheetBody.replyKey),
+        matching: find.byKey(AgentMessageSheetBody.workItemKey),
+      );
+      Future<void> open({required List<MessageWithParts> messages}) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(chat(messages: messages));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(AgentTalkRow.openKey));
+        await tester.pumpAndSettle();
+      }
+
+      // As the message, cut to its preview: the chip sits under it, not in the reply.
+      await open(messages: [ask("a" * 200), agent]);
+      expect(find.text("Sesori → SEO"), findsOneWidget);
+      expect(find.byKey(AgentMessageSheetBody.workItemKey), findsOneWidget);
+      expect(chipInReply, findsNothing);
+
+      // As the reply, cut to its preview: the chip sits in the reply.
+      await open(messages: [agent, ask("a" * 200)]);
+      expect(find.text("SEO → Sesori"), findsOneWidget);
+      expect(chipInReply, findsOneWidget);
+
+      // As a whole short reply too, and it opens the agent.
+      await open(messages: [agent, ask("Fix the titles.")]);
+      expect(find.byKey(AgentMessageSheetBody.previewKey), findsNothing);
+      expect(find.descendant(of: chipInReply, matching: find.text("Pricing titles")), findsOneWidget);
+      await tester.tap(chipInReply);
+      await tester.pumpAndSettle();
+      expect(opened, ["seo"]);
+      expect(find.byType(AgentMessageSheetBody), findsNothing);
+    });
+
     testWidgets("in Sesori's chat, an agent's message without a reply opens its sheet alone", (tester) async {
       await tester.pumpWidget(
         _presented(

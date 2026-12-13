@@ -171,24 +171,7 @@ class const AgentMessageSheetBody({
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: prego.spacing.md,
               children: [
-                TranscriptSheetMarkdown(
-                  markdown: _shown(message: message),
-                  onTapLink: onTapLink,
-                ),
-                if (message.workItem case final item?)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SelectionContainer.disabled(
-                      child: PregoButtonsSolid(
-                        key: workItemKey,
-                        label: item.name,
-                        leadingIcon: TablerRegular.checklist,
-                        hierarchy: PregoButtonsSolidHierarchy.secondary,
-                        size: PregoButtonsSolidSize.sm,
-                        onPressed: onOpenAgent,
-                      ),
-                    ),
-                  ),
+                _MessageBody(message: message, onTapLink: onTapLink, onOpenAgent: onOpenAgent),
                 if (reply != null)
                   Container(
                     key: replyKey,
@@ -224,10 +207,7 @@ class const AgentMessageSheetBody({
                             if (reply.isPreview) PregoTag(key: previewKey, label: loc.agentMessagePreview),
                           ],
                         ),
-                        TranscriptSheetMarkdown(
-                          markdown: _shown(message: reply),
-                          onTapLink: onTapLink,
-                        ),
+                        _MessageBody(message: reply, onTapLink: onTapLink, onOpenAgent: onOpenAgent),
                       ],
                     ),
                   ),
@@ -238,7 +218,41 @@ class const AgentMessageSheetBody({
       ),
     );
   }
+}
 
-  /// [message]'s text, ending in an ellipsis when it is only the start.
-  static String _shown({required AgentMessage message}) => message.isPreview ? "${message.text}…" : message.text;
+/// [message]'s text, ending in an ellipsis when it is only the start, and
+/// below it the chip of the work item it handed over, which opens the agent
+/// through [onOpenAgent].
+class const _MessageBody({
+  required final AgentMessage message,
+  required final MarkdownTapLinkCallback onTapLink,
+  required final VoidCallback onOpenAgent,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: context.prego.spacing.md,
+      children: [
+        TranscriptSheetMarkdown(
+          markdown: message.isPreview ? "${message.text}…" : message.text,
+          onTapLink: onTapLink,
+        ),
+        if (message.workItem case final item?)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SelectionContainer.disabled(
+              child: PregoButtonsSolid(
+                key: AgentMessageSheetBody.workItemKey,
+                label: item.name,
+                leadingIcon: TablerRegular.checklist,
+                hierarchy: PregoButtonsSolidHierarchy.secondary,
+                size: PregoButtonsSolidSize.sm,
+                onPressed: onOpenAgent,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
