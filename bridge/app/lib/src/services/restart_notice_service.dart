@@ -29,6 +29,15 @@ class RestartNoticeService({
       "Sesori restarted. Sub-agents or background tasks you had running may have been stopped; check which are "
       "still running, relaunch only the ones that stopped from their worktrees, and continue. Don't ask Sesori first.";
 
+  /// For a member whose own turn the restart cut off: the harness records the
+  /// cut-off as the user rejecting or interrupting the running tool, which
+  /// would otherwise read as the user asking it to stop.
+  static const String cutOffGuidance =
+      "Sesori restarted and cut off your last turn mid-task. Any result in that turn saying the user doesn't want to "
+      "proceed or interrupted it came from the restart, not the user. Check which sub-agents or background tasks "
+      "stopped, relaunch them from their worktrees, and continue the interrupted task where you left off. Don't ask "
+      "Sesori first.";
+
   /// Tells the members whose sessions run on [pluginId]; [cutOffSessionIds]
   /// are the sessions whose turn the restart cut off. Starts the deliveries
   /// without waiting for them; never throws.
@@ -41,7 +50,7 @@ class RestartNoticeService({
           if (member.role == SesoriAgentRole.orchestrator ||
               cutOffSessionIds.contains(member.sessionId) ||
               await _hasOpenWork(member: member)) {
-            unawaited(_tell(member: member));
+            unawaited(_tell(member: member, cutOff: cutOffSessionIds.contains(member.sessionId)));
           }
         }
       }
@@ -53,18 +62,18 @@ class RestartNoticeService({
   Future<bool> _hasOpenWork({required SesoriAgent member}) async =>
       (await _work.itemsOf(sessionId: member.sessionId)).any((item) => item.isActionable);
 
-  Future<void> _tell({required SesoriAgent member}) async {
+  Future<void> _tell({required SesoriAgent member, required bool cutOff}) async {
     final outcome = await _notices.deliver(
       sessionId: member.sessionId,
       timing: SessionNoticeTiming.afterTurn,
       // An agent paused while the notice waited stays paused.
       build: () async => (await _agents.agentForSession(sessionId: member.sessionId))?.pause != null
           ? null
-          : const SessionNotice(
-              summary: "Sesori restarted",
-              guidance: guidance,
+          : SessionNotice(
+              summary: cutOff ? "Sesori restarted · continuing your last turn" : "Sesori restarted",
+              guidance: cutOff ? cutOffGuidance : guidance,
               reference: null,
-              detail: SesoriNotice.bridgeRestarted(),
+              detail: const SesoriNotice.bridgeRestarted(),
             ),
       onSent: null,
     );
