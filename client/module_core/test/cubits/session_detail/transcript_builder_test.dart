@@ -147,6 +147,7 @@ MessagePart _messageAgent(
   SesoriWorkItemRef? workItem,
   String? preview,
   bool truncated = false,
+  String? text,
 }) => MessagePart.tool(
   id: id,
   sessionID: "s",
@@ -162,6 +163,8 @@ MessagePart _messageAgent(
           agentName: to,
           preview: preview ?? "to $to",
           workItem: workItem,
+          messageId: null,
+          text: text,
         ),
 );
 
@@ -537,6 +540,17 @@ void main() {
           false,
         ],
       );
+    });
+
+    test("Sesori's message reads the whole text when the bridge sent it, and is no preview then", () {
+      final whole = "a" * 600;
+      final transcript = _build([
+        _assistant("m1", [_messageAgent("a1", to: "SEO", preview: "a" * 200, text: whole)]),
+      ]);
+
+      final line = _onlyTalk(transcript, "m1").lines.single as AgentTalkFromSesori;
+      expect(line.message?.text, whole);
+      expect(line.isPreview, isFalse);
     });
 
     test("a shared skill is a block of its own that ends the talk", () {

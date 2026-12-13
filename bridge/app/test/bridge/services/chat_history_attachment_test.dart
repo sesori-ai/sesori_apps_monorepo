@@ -183,6 +183,7 @@ void main() {
     final repository = _TrackingChatHistoryRepository();
     final service = ChatHistoryService(
       sesoriAgents: const FakeSesoriAgents(),
+      sesoriMessages: const FakeSesoriMessages(),
       chatHistoryRepository: repository,
       sessionRepository: _PresentSessionRepository(),
       attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),

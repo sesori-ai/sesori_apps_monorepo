@@ -68,14 +68,14 @@ class SesoriMessageService({
   /// Sends [text] from the calling orchestrator to its agent [agentId], and
   /// hands over [workItem] when given: it lands on the agent's list first, so
   /// the work cannot be lost, and the message closes by naming it. Returns
-  /// the agent and the item. A paused agent takes no message: that refuses
+  /// the agent, the item and the stored message's id. A paused agent takes no message: that refuses
   /// with [SesoriAgentPausedException] before anything is stored.
   ///
   /// The text, closing line included, is checked before anything is stored,
   /// and an invalid draft refuses with [WorkListRefusedException], so a
   /// refused call stores neither. A store failing after the item landed can
   /// leave it there for a retry to duplicate, which is accepted.
-  Future<({SesoriAgent agent, WorkItem? item})> messageAgent({
+  Future<({SesoriAgent agent, WorkItem? item, String messageId})> messageAgent({
     required SesoriToolCaller caller,
     required String agentId,
     required String text,
@@ -91,12 +91,12 @@ class SesoriMessageService({
     }
     if (agent.pause case final pause?) throw SesoriAgentPausedException(agent: agent, pause: pause);
     if (workItem == null) {
-      await _store(
+      final message = await _store(
         agent: agent,
         direction: SesoriMessageDirection.toAgent,
         text: _checked(text: text),
       );
-      return (agent: agent, item: null);
+      return (agent: agent, item: null, messageId: message.id);
     }
     // The item's id is not known yet, so the check counts the closing line
     // without it; the few characters of the id may go past the limit.
@@ -104,12 +104,12 @@ class SesoriMessageService({
       text: _handedOver(text: text, name: workItem.name.trim(), itemId: ""),
     );
     final item = await _work.add(owner: agent, draft: workItem);
-    await _store(
+    final message = await _store(
       agent: agent,
       direction: SesoriMessageDirection.toAgent,
       text: _handedOver(text: text, name: item.name, itemId: item.id),
     );
-    return (agent: agent, item: item);
+    return (agent: agent, item: item, messageId: message.id);
   }
 
   /// Sends [text] from the calling agent to its profile's orchestrator.
@@ -193,15 +193,16 @@ class SesoriMessageService({
       "${text.trim()}\n\nAdded to your work list: “$name” (id: $itemId)";
 
   /// Stores [text], already checked, and starts delivering it.
-  Future<void> _store({
+  Future<SesoriMessage> _store({
     required SesoriAgent agent,
     required SesoriMessageDirection direction,
     required String text,
   }) async {
-    await _messages.add(agentSessionId: agent.sessionId, direction: direction, text: text);
+    final message = await _messages.add(agentSessionId: agent.sessionId, direction: direction, text: text);
     // The notice may wait for the recipient's turn to end; the caller's
     // tool call does not.
     unawaited(_deliver(agent: agent, direction: direction));
+    return message;
   }
 
   /// Sends one notice with every unsent message of [agent]'s conversation

@@ -18,6 +18,7 @@ import "../repositories/models/session_running_turn_record.dart";
 import "../repositories/models/stored_session.dart";
 import "../repositories/models/tool_output_lookup.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "../repositories/sesori_message_repository.dart";
 import "../repositories/session_interruption_repository.dart";
 import "../repositories/session_repository.dart";
 import "session_mutation_dispatcher.dart";
@@ -138,6 +139,7 @@ class ChatHistoryService({
   required final SessionMutationDispatcher _mutations,
   required final SessionOptionsService _sessionOptions,
   required final SesoriAgentRepository _sesoriAgents,
+  required final SesoriMessageRepository _sesoriMessages,
 }) {
   final KeyedParallelLock<String> _writeLock = KeyedParallelLock<String>();
   final Map<String, Future<SessionPromptDefaults?>> _inFlightBackfills = {};
@@ -989,6 +991,25 @@ class ChatHistoryService({
     );
   }
 
+  /// [part] with the whole text of Sesori's message to an agent, read by the
+  /// id its detail names, as the tool's output carries only the message's
+  /// start; any other part, or one whose message the bridge no longer keeps,
+  /// as it is.
+  Future<MessagePart> withSesoriMessageText({required MessagePart part}) async {
+    if (part case MessagePartTool(
+      sesoriDetail: SesoriToolDetailMessageAgent(messageId: final messageId?, text: null) && final detail,
+    )) {
+      try {
+        if (await _sesoriMessages.messageById(messageId: messageId) case final message?) {
+          return part.copyWith(sesoriDetail: detail.copyWith(text: message.text));
+        }
+      } on Object catch (error, stackTrace) {
+        Log.w("Showing Sesori's message $messageId by its preview", error, stackTrace);
+      }
+    }
+    return part;
+  }
+
   /// Records a finalized part snapshot. Streaming deltas are never stored.
   Future<void> capturePart({required String sessionId, required MessagePart part}) {
     return _capture(
@@ -1382,6 +1403,10 @@ class ChatHistoryService({
             observedBefore == null || observedBefore.syncedAt == null || observedBefore.watermark < backendActivityAt;
         final storageScope = await _requireStorageScope(sessionId: sessionId);
         final snapshot = await _sessionRepository.getSessionMessages(sessionId: sessionId);
+        final messages = [
+          for (final message in snapshot.messages)
+            message.copyWith(parts: [for (final part in message.parts) await withSesoriMessageText(part: part)]),
+        ];
         // A turn can start while the fetch runs, such as a wake-up sent the
         // moment the previous turn ended. The snapshot can then hold its prompt
         // under the replayed id while its live rows wait behind this import,
@@ -1396,7 +1421,7 @@ class ChatHistoryService({
         final replacementIds = await _chatHistoryRepository.replaceSessionMessages(
           sessionId: sessionId,
           storageScope: storageScope,
-          messages: snapshot.messages,
+          messages: messages,
           lastImportedAt: observedBefore?.syncedAt,
           watermark: backendActivityAt,
           backendActivityAt: backendActivityAt,

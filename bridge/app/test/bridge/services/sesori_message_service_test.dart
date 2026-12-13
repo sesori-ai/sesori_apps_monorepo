@@ -26,6 +26,7 @@ import "package:test/test.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
 
 void main() {
@@ -163,11 +164,13 @@ void main() {
     expect(result?.text, "Your message to SEO is on its way.");
     // The app shows the call as a line of the talk, so it names the agent.
     expect(result?.detail.kind, "messageAgent");
+    final conversation = await conversationOf(agent: seo);
     expect(result?.detail.payload, {
       "agentId": seo.id,
       "agentName": "SEO",
       "preview": "Audit the pricing page.",
       "truncated": false,
+      "messageId": conversation.single.id,
     });
 
     final delivery = notices.sent.single;
@@ -175,7 +178,6 @@ void main() {
     expect(delivery.timing, SessionNoticeTiming.derived);
     expect(delivery.notice.summary, "Audit the pricing page.");
     expect(delivery.notice.guidance, contains("message_sesori"));
-    final conversation = await conversationOf(agent: seo);
     expect(
       delivery.notice.detail,
       SesoriNotice.agentMessage(
@@ -225,6 +227,7 @@ void main() {
       "preview": "Audit the pricing page.",
       "workItem": {"id": item.id, "name": "Pricing audit"},
       "truncated": false,
+      "messageId": (await conversationOf(agent: seo)).single.id,
     });
     final text = "Audit the pricing page.\n\nAdded to your work list: “Pricing audit” (id: ${item.id})";
     expect((await conversationOf(agent: seo)).single.text, text);
@@ -281,21 +284,73 @@ void main() {
           .having((detail) => detail.workItem?.name, "workItem", "i" * 60)
           .having((detail) => text.startsWith(detail.preview), "preview is the text's start", isTrue)
           .having((detail) => detail.preview.length, "preview", greaterThan(0))
-          .having((detail) => detail.truncated, "truncated", isTrue),
+          .having((detail) => detail.truncated, "truncated", isTrue)
+          .having((detail) => detail.messageId, "messageId", isNotNull),
     );
     // The longest start that fits: one rune more would not.
     final longer = switch (detail) {
-      SesoriToolDetailMessageAgent(:final agentId, :final agentName, :final preview, :final workItem) =>
+      SesoriToolDetailMessageAgent(
+        :final agentId,
+        :final agentName,
+        :final preview,
+        :final workItem,
+        :final messageId,
+      ) =>
         SesoriToolDetail.messageAgent(
           agentId: agentId,
           agentName: agentName,
           preview: String.fromCharCodes(text.runes.take(preview.runes.length + 1)),
           workItem: workItem,
           truncated: true,
+          messageId: messageId,
+          text: null,
         ),
       _ => fail("not a message_agent detail"),
     };
     expect(longer.leading(text: "").runes.length - 1, greaterThan(maxToolOutputLength));
+  });
+
+  MessagePart partWith({required SesoriToolDetail detail}) => MessagePart.tool(
+    id: "t1",
+    sessionID: "orchestrator-a",
+    messageID: "m1",
+    tool: "mcp__sesori_bridge__message_agent",
+    state: const ToolState(status: ToolStatus.completed, title: null, shellCommand: null, output: null, error: null),
+    sesoriTool: "message_agent",
+    sesoriDetail: detail,
+  );
+  SesoriToolDetail? detailOf(MessagePart part) => (part as MessagePartTool).sesoriDetail;
+
+  test("the whole text of Sesori's message fills in from the store by the id the tool's output names, past the output limit", () async {
+    final long = List.filled(60, "Audit the pricing page.").join(" ");
+    expect(long.length, greaterThan(maxToolOutputLength));
+    final output = await messageSeo(long);
+    // What the app's part carries: the detail read back from the output.
+    final payload = parseSesoriToolDetail(output: output)?.detail.payload;
+    final detail = SesoriToolDetail.fromJson({...?payload, "kind": "messageAgent"});
+    expect(detail, isA<SesoriToolDetailMessageAgent>().having((detail) => detail.text, "text", isNull));
+
+    final history = createTestChatHistory(sesoriMessages: repository).service;
+    final filled = detailOf(await history.withSesoriMessageText(part: partWith(detail: detail)));
+
+    expect(filled, isA<SesoriToolDetailMessageAgent>().having((detail) => detail.text, "text", long));
+  });
+
+  test("Sesori's message stays its preview for a detail from an older bridge or a message no longer kept", () async {
+    final history = createTestChatHistory(sesoriMessages: repository).service;
+    for (final messageId in [null, "msg-dropped"]) {
+      final detail = SesoriToolDetail.messageAgent(
+        agentId: seo.id,
+        agentName: "SEO",
+        preview: "Audit the pricing page.",
+        workItem: null,
+        messageId: messageId,
+        text: null,
+        truncated: false,
+      );
+
+      expect(detailOf(await history.withSesoriMessageText(part: partWith(detail: detail))), detail);
+    }
   });
 
   test("message_agent with an invalid work_item, or a text too long with its closing line, stores nothing", () async {

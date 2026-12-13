@@ -16,6 +16,8 @@ void main() {
         agentName: "SEO",
         preview: "Revert it.",
         workItem: null,
+        messageId: null,
+        text: null,
       ),
     );
 
@@ -47,6 +49,8 @@ void main() {
       agentName: "SEO",
       preview: "Fix the titles.",
       workItem: SesoriWorkItemRef(id: "w1", name: "Pricing titles"),
+      messageId: null,
+      text: null,
     );
 
     expect(SesoriToolDetail.fromJson(detail.toJson()), detail);
@@ -67,6 +71,8 @@ void main() {
         agentName: "SEO",
         preview: "Hi.",
         workItem: null,
+        messageId: null,
+        text: null,
       ),
     );
   });
@@ -78,6 +84,8 @@ void main() {
       agentName: "SEO",
       preview: "Hi.",
       workItem: null,
+      messageId: null,
+      text: null,
     );
 
     expect(detail.toJson().containsKey("workItem"), isFalse);
@@ -90,9 +98,25 @@ void main() {
       preview: "Fix the",
       workItem: null,
       truncated: true,
+      messageId: "msg-1",
+      text: null,
     );
 
     expect(detail.copyWith(preview: "Fix").truncated, isTrue);
     expect(detail.copyWith(truncated: false).truncated, isFalse);
+  });
+
+  test("a message's id and whole text survive the wire", () {
+    const detail = SesoriToolDetail.messageAgent(
+      truncated: false,
+      agentId: "a1",
+      agentName: "SEO",
+      preview: "Fix the titles.",
+      workItem: null,
+      messageId: "msg-1",
+      text: "Fix the titles. Then the meta descriptions.",
+    );
+
+    expect(SesoriToolDetail.fromJson(detail.toJson()), detail);
   });
 }

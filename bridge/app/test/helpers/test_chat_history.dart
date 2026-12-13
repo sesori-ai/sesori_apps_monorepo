@@ -11,6 +11,7 @@ import "package:sesori_bridge/src/repositories/chat_history_repository.dart";
 import "package:sesori_bridge/src/repositories/models/history_window.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/services/chat_history_service.dart";
@@ -49,6 +50,7 @@ TestChatHistory createTestChatHistory({
   SessionMutationDispatcher mutations = const UnusedContinuationMutations(),
   SessionOptionsService? sessionOptions,
   SesoriAgentRepository sesoriAgents = const FakeSesoriAgents(),
+  SesoriMessageRepository sesoriMessages = const FakeSesoriMessages(),
 }) {
   final directory = Directory.systemTemp.createTempSync("sesori_chat_history_test");
   final database = ChatHistoryDatabase(NativeDatabase.memory());
@@ -81,6 +83,7 @@ TestChatHistory createTestChatHistory({
       mutations: mutations,
       sessionOptions: sessionOptions ?? FakeSessionOptionsService(),
       sesoriAgents: sesoriAgents,
+      sesoriMessages: sesoriMessages,
     ),
     directory: directory,
   );
@@ -130,6 +133,7 @@ class TestChatHistoryService({
   required super.mutations,
   required super.sessionOptions,
   required super.sesoriAgents,
+  required super.sesoriMessages,
 }) extends ChatHistoryService {
   @override
   Future<SessionMessagesPage> getSessionMessages({

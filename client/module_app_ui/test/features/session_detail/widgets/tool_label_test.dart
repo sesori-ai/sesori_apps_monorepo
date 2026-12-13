@@ -61,6 +61,8 @@ void main() {
         agentName: "VESPR",
         preview: "Hi",
         workItem: null,
+        messageId: null,
+        text: null,
       );
       expect(
         label(tool: "mcp__sesori_bridge__message_agent", sesoriTool: "message_agent", detail: detail),

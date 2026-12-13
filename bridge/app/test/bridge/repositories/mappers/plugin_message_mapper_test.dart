@@ -430,6 +430,8 @@ void main() {
           preview: "Fix the titles.",
           workItem: SesoriWorkItemRef(id: "w1", name: "Pricing titles"),
           truncated: false,
+          messageId: null,
+          text: null,
         ),
         "watch_pr": SesoriToolDetail.watchPr(pr: 3160),
         "file_question_page": SesoriToolDetail.filedQuestionPage(title: "Pick a launch date"),
@@ -452,6 +454,8 @@ void main() {
         preview: "a" * 280,
         workItem: null,
         truncated: true,
+        messageId: null,
+        text: null,
       );
       final part = toolPart(
         sesoriTool: "message_agent",

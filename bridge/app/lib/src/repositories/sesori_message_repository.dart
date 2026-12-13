@@ -56,6 +56,12 @@ class SesoriMessageRepository({required final SesoriToolRecordDao _dao, required
     return _oldestFirst([for (final row in rows) SesoriMessage.fromJson(jsonDecodeMap(row.valueJson))]);
   }
 
+  /// The message [messageId] of any conversation, or null once it is dropped.
+  Future<SesoriMessage?> messageById({required String messageId}) async {
+    final row = await _dao.findSessionRecordByKey(groupId: _groupId, recordKey: messageId);
+    return row == null ? null : SesoriMessage.fromJson(jsonDecodeMap(row.valueJson));
+  }
+
   /// The messages going [direction] in [agentSessionId]'s conversation that
   /// are not sent yet, oldest first.
   Future<List<SesoriMessage>> unsent({

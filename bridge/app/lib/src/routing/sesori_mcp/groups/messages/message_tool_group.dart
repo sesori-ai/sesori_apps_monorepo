@@ -162,6 +162,10 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
             preview: preview,
             workItem: workItem,
             truncated: truncated,
+            messageId: sent.messageId,
+            // Never in the output, which plugins cut; the bridge reads it by
+            // [messageId] when it hands the part to apps.
+            text: null,
           ),
         );
         final sending = "Your message to ${agent.name} is on its way.";
