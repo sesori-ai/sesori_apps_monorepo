@@ -34,13 +34,24 @@ that FCM still accepts, and the simulator became the 15th.
 | `notify_user` from an agent: `sent` | PASS | `L3 Notifier: <title>`, `agentId` set, requested and urgent; To-do `forAgent` is the agent |
 | Urgent cap | PASS | Sesori's second urgent within 10 minutes: "Refused: you sent an urgent notification less than 10 minutes ago. Nothing was sent or filed…", no push; the agent's urgent passed, since the cap is per sender |
 | Urgent agent alerts off on the simulator | PASS | The agent's next urgent went to 14 of 15 devices |
-| `no_device`, account-wide `turned_off`, `permission_denied` | BLOCKED | Every slot account (1–6 checked) has 2–15 registered devices that FCM accepts, so these outcomes can't happen there; unit tests cover the mapping and the tool text |
+| `no_device` (second pass) | PASS | After `POST /auth/logout` with the slot account's own JWT cleared its registrations: `no_device`, 0 devices; "Not delivered: the user has no phone registered for notifications. Do not send it again…" |
+| Threshold Off (second pass, the simulator the only device) | PASS | urgent and high To-dos: `turned_off`, 0; a requested `notify_user` right after: `sent`, 1 |
+| Threshold Urgent only (second pass) | PASS | urgent: `sent`, 1; high and normal: `turned_off`, 0 |
+| Account-wide `turned_off` (second pass, "Alerts you asked for" off) | PASS | requested `notify_user`: `turned_off`; "Not delivered: the user turned this kind of notification off in Sesori's settings. Do not send it again…" |
+| `permission_denied` | BLOCKED | Needs the app to report a denied OS permission. `xcrun simctl privacy … notifications` is refused on the iOS 27.1 runtime, and `SESORI_TEST_MODE` skips the native prompt; unit tests cover it |
 | The To-do in the app: reason, Open chat, Dismiss; Dismiss sends no notice | PASS | "from L3 Notifier" tag, "Why: …", Open chat opened that agent's page; Dismiss settled the To-do `done` and the orchestrator got no new message |
 | Push tap routing with `xcrun simctl push` | BLOCKED | A headless simulator takes no taps (see the local-testing skill); routing is covered by the dispatcher and route tests |
 | Settings: picker, both toggles persisted across relaunch | PASS | Threshold sheet, All and urgent off kept after relaunch, then restored to High and on |
 | Settings: OS-off notice row and Open settings | BLOCKED | `xcrun simctl privacy … notifications` is refused on the iOS 27.1 runtime ("Failed to create TCC authorization record"), so the permission can't be denied; widget tests cover the row |
 
+Second pass (same day, same setup): all 15 registrations belonged to the slot account itself (`/notifications/send`
+sends only to the JWT's user). `POST /auth/logout`, the account-scoped route, removed them with that account's own
+JWT. The first relaunch after it re-registered the uninstalled install: the app's access token outlives the logout, and
+FCM's failure on it surfaced as `push_error`. A second logout and one clean launch left the simulator as the only
+device. The defaults were restored afterwards.
+
 Screenshots: [To-dos](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/todo-todos-list.png), [agent To-do](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/todo-agent-todo-detail.png),
 [Open chat](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/todo-open-chat-agent-page.png), [dismissed](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/todo-dismissed.png),
 [settings before](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/settings-settings-before.png), [threshold sheet](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/settings-threshold-sheet.png),
-[settings after](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/settings-settings-after.png), [after relaunch](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/verify-settings-relaunched.png).
+[settings after](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/settings-settings-after.png), [after relaunch](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/7ff121727c5673760283a8f1d85656b43a9f1c69/notifications-rework/step11-l3/verify-settings-relaunched.png),
+[threshold Off](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/ac8fa06bfac38c1c8e238a296f7201afb3b3337b/notifications-rework/step11-l3/off-threshold-off.png), [Urgent only](https://raw.githubusercontent.com/sesori-ai/sesori_apps_monorepo/ac8fa06bfac38c1c8e238a296f7201afb3b3337b/notifications-rework/step11-l3/urgent-urgent-only.png).
