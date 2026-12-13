@@ -38,6 +38,27 @@ void main() {
     expect(MessagePart.fromJson(json), isA<MessagePartTool>().having((p) => p.sesoriDetail, "sesoriDetail", isNull));
   });
 
+  test("a message stored before the message sheet decodes as an untruncated preview", () {
+    final detail = SesoriToolDetail.fromJson({
+      "kind": "messageAgent",
+      "agentId": "a1",
+      "agentName": "SEO",
+      "preview": "Revert it.",
+    });
+
+    expect(
+      detail,
+      const SesoriToolDetail.messageAgent(
+        agentId: "a1",
+        agentName: "SEO",
+        preview: "Revert it.",
+        workItem: null,
+        messageId: null,
+        text: null,
+      ),
+    );
+  });
+
   test("a kind this build does not know decodes as unknown", () {
     expect(SesoriToolDetail.fromJson({"kind": "fromANewerBridge", "x": 1}), const SesoriToolDetail.unknown());
   });

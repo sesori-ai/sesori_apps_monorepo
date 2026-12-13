@@ -998,7 +998,7 @@ class ChatHistoryService({
   /// as it is.
   Future<MessagePart> withSesoriMessageText({required MessagePart part}) async {
     if (part case MessagePartTool(
-      sesoriDetail: SesoriToolDetailMessageAgent(:final messageId, text: null) && final detail,
+      sesoriDetail: SesoriToolDetailMessageAgent(messageId: final messageId?, text: null) && final detail,
     )) {
       try {
         if (await _sesoriMessages.messageById(messageId: messageId) case final message?) {

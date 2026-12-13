@@ -1,0 +1,106 @@
+import "dart:convert";
+
+import "package:drift/drift.dart" show Value;
+import "package:sesori_bridge/src/api/database/history/chat_history_database.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../../helpers/test_chat_history.dart";
+
+const _sessionId = "ses_a";
+const _messageId = "msg_1";
+
+void main() {
+  test("a page loads when a stored part no longer decodes", () async {
+    final history = createTestChatHistory();
+    await history.service.captureMessage(
+      sessionId: _sessionId,
+      message: const Message.assistant(
+        id: _messageId,
+        sessionID: _sessionId,
+        agent: "sesori",
+        modelID: "test-model",
+        providerID: "test-provider",
+        time: MessageTime(created: 1, completed: 2),
+        notice: null,
+      ),
+    );
+    for (final part in [
+      _messageAgentPart(id: "p1"),
+      _messageAgentPart(id: "p2"),
+      const MessagePart.text(id: "p3", sessionID: _sessionId, messageID: _messageId, text: "Done."),
+    ]) {
+      await history.service.capturePart(sessionId: _sessionId, part: part);
+    }
+    // p1 as a bridge before the message sheet stored it; p2 with a detail no
+    // build can read.
+    await _rewritePartJson(
+      history: history,
+      partId: "p1",
+      rewrite: (json) => (json["sesoriDetail"] as Map<String, dynamic>)
+        ..remove("truncated")
+        ..remove("messageId"),
+    );
+    await _rewritePartJson(
+      history: history,
+      partId: "p2",
+      rewrite: (json) => (json["sesoriDetail"] as Map<String, dynamic>)["agentId"] = 42,
+    );
+
+    final parts = (await history.repository.getSessionMessages(
+      sessionId: _sessionId,
+      storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+    )).messages.single.parts;
+
+    expect(parts.map((part) => part.id), ["p1", "p2", "p3"]);
+    expect(
+      parts[0],
+      isA<MessagePartTool>().having(
+        (part) => part.sesoriDetail,
+        "sesoriDetail",
+        const SesoriToolDetail.messageAgent(
+          agentId: "a1",
+          agentName: "SEO",
+          preview: "Revert it.",
+          workItem: null,
+          messageId: null,
+          text: null,
+        ),
+      ),
+    );
+    expect(parts[1], isA<MessagePartTool>().having((part) => part.sesoriDetail, "sesoriDetail", isNull));
+    expect(parts[2], isA<MessagePartText>());
+  });
+}
+
+MessagePart _messageAgentPart({required String id}) => MessagePart.tool(
+  id: id,
+  sessionID: _sessionId,
+  messageID: _messageId,
+  tool: "mcp__sesori_bridge__message_agent",
+  state: const ToolState(status: ToolStatus.completed, title: null, shellCommand: null, output: null, error: null),
+  sesoriTool: "message_agent",
+  sesoriDetail: const SesoriToolDetail.messageAgent(
+    agentId: "a1",
+    agentName: "SEO",
+    preview: "Revert it.",
+    workItem: null,
+    truncated: true,
+    messageId: "msg-1",
+    text: null,
+  ),
+);
+
+Future<void> _rewritePartJson({
+  required TestChatHistory history,
+  required String partId,
+  required void Function(Map<String, dynamic> json) rewrite,
+}) async {
+  final table = history.database.historyPartsTable;
+  final row = await (history.database.select(table)..where((row) => row.partId.equals(partId))).getSingle();
+  final json = jsonDecode(row.partJson) as Map<String, dynamic>;
+  rewrite(json);
+  await (history.database.update(table)..where((row) => row.partId.equals(partId))).write(
+    HistoryPartsTableCompanion(partJson: Value(jsonEncode(json))),
+  );
+}
