@@ -82,6 +82,42 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
     }
   }
 
+  /// What message_agent returns for [text] sent to an agent, led by the
+  /// detail line apps read and handing over [item] when it is set.
+  static String sentResult({
+    required String agentId,
+    required String agentName,
+    required String text,
+    required SesoriWorkItemRef? item,
+    required String messageId,
+  }) {
+    final workItem = switch (item) {
+      final item? => item.copyWith(name: String.fromCharCodes(item.name.runes.take(_itemNameLength))),
+      null => null,
+    };
+    final detail = _fitted(
+      text: text.trim().runes.toList(),
+      detailOf: ({required preview, required truncated}) => SesoriToolDetail.messageAgent(
+        agentId: agentId,
+        agentName: agentName,
+        preview: preview,
+        workItem: workItem,
+        truncated: truncated,
+        messageId: messageId,
+        // Never in the output, which plugins cut; the bridge reads it by
+        // [messageId] when it hands the part to apps.
+        text: null,
+      ),
+    );
+    final sending = "Your message to $agentName is on its way.";
+    return detail.leading(
+      text: switch (item) {
+        final item? => "$sending Added “${item.name}” (id: ${item.id}) to $agentName's work list.",
+        null => sending,
+      },
+    );
+  }
+
   /// The detail for the longest start of [text], up to [_previewLength]
   /// runes, whose encoded line fits the kept tool output.
   static SesoriToolDetail _fitted({
@@ -146,34 +182,15 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
             null => null,
           },
         );
-        final agent = sent.agent;
-        final workItem = switch (sent.item) {
-          final item? => SesoriWorkItemRef(
-            id: item.id,
-            name: String.fromCharCodes(item.name.runes.take(_itemNameLength)),
-          ),
-          null => null,
-        };
-        final detail = _fitted(
-          text: text.trim().runes.toList(),
-          detailOf: ({required preview, required truncated}) => SesoriToolDetail.messageAgent(
-            agentId: agent.id,
-            agentName: agent.name,
-            preview: preview,
-            workItem: workItem,
-            truncated: truncated,
-            messageId: sent.messageId,
-            // Never in the output, which plugins cut; the bridge reads it by
-            // [messageId] when it hands the part to apps.
-            text: null,
-          ),
-        );
-        final sending = "Your message to ${agent.name} is on its way.";
-        return detail.leading(
-          text: switch (sent.item) {
-            final item? => "$sending Added “${item.name}” (id: ${item.id}) to ${agent.name}'s work list.",
-            null => sending,
+        return sentResult(
+          agentId: sent.agent.id,
+          agentName: sent.agent.name,
+          text: text,
+          item: switch (sent.item) {
+            final item? => SesoriWorkItemRef(id: item.id, name: item.name),
+            null => null,
           },
+          messageId: sent.messageId,
         );
       case MessageTool.messageSesori:
         final args = _arguments.parse(json: arguments, fromJson: MessageSesoriArguments.fromJson);
