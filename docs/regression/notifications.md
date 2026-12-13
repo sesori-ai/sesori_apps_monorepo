@@ -62,6 +62,12 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   the next FID report, login or launch retries.
 - Foreground rendering needs the category enabled plus title and body; an unknown category and a preference read
   failure both default to enabled. Preferences are per account and cleared on account switch.
+- The mobile notification settings page starts with a **Sesori** section: a **Questions and To-dos** row showing this
+  device's inbox threshold, which opens a sheet with Off / Urgent only / High and urgent (marked Default) / Normal and
+  above / All, then the **When you asked to be told** (`agentRequested`) and **Urgent alerts from agents**
+  (`agentUrgent`) switches, both on by default. Picking a threshold closes the sheet, shows a spinner on the row until
+  the server confirms, and then shows the confirmed choice; a failed write keeps the previous one. A threshold the app
+  does not know (from a newer server) shows no choice. The settings response's retired `sessionMessage` is ignored.
 - A notification opened while unauthenticated defers until authentication, then routes to its session; viewing a
   session cancels its notifications. Both apps open the session page on top of Sesori's home (`/sesori`) through one
   shared routing function, so Back from it returns to Sesori's chat. A notification is one way into a 1.x session's
@@ -134,6 +140,11 @@ L2 desktop unit/widget coverage: focused/disabled suppression and resume, asked/
 category-only content, serialized multi-request writes and in-flight cancellation, initialization retry/Linux callback
 ordering, persisted toggle, locally-restorable and account-bound open routing, account-ending cleanup, and service-owned
 logout settle-before-cancel ordering.
+
+L2 mobile settings coverage (module_core and widget tests): the settings record parses `inboxThreshold` (an unknown
+value as `unknown`) and the agent toggles, the threshold patch sends its wire value, the cubit shows a pending threshold
+write and keeps the previous value when it fails, and the screen's Sesori section toggles `agentUrgent` and saves a
+picked threshold.
 
 Native macOS L2 coverage starts and disposes the bundled observer without sleeping the machine. A separate deterministic
 native-source child-process fixture checks early versus completed wake messages and forces disposal before the run loop
