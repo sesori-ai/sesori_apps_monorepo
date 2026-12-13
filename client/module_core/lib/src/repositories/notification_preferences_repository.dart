@@ -6,6 +6,8 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/notification_preferences_api.dart";
 import "../api/storage/notification_preferences_device_id_storage.dart";
+import "../foundation/models/notification_inbox_threshold.dart";
+import "../foundation/models/notification_preferences.dart";
 
 const _foregroundPreferenceReadDeadline = Duration(seconds: 2);
 const _settingsPreferenceReadDeadline = Duration(seconds: 10);
@@ -15,11 +17,13 @@ class NotificationPreferencesRepository({
   required final NotificationPreferencesApi _api,
   required final NotificationPreferencesDeviceIdStorage _deviceIdStorage,
 }) {
-  final Map<String, Map<NotificationCategory, bool>> _cachedPreferences = {};
-  final Map<String, Future<Map<NotificationCategory, bool>>> _activeFetches = {};
+  final Map<String, NotificationPreferences> _cachedPreferences = {};
+  final Map<String, Future<NotificationPreferences>> _activeFetches = {};
   final Map<String, int> _cacheGenerations = {};
   final Map<String, int> _fetchSequences = {};
-  final Map<(String, NotificationCategory), Future<void>> _updateTails = {};
+  // Keyed by user and by the setting being written: a category, or the
+  // inbox threshold. Writes to one setting run in order.
+  final Map<(String, Object), Future<void>> _updateTails = {};
 
   Future<bool> isEnabled({required String userId, required NotificationCategory category}) async {
     // The auth server already filtered an inbox push by the device's threshold.
@@ -40,10 +44,56 @@ class NotificationPreferencesRepository({
     required NotificationCategory category,
     required bool enabled,
   }) async {
-    if (category == NotificationCategory.unknown || category == NotificationCategory.sesoriInbox) {
-      throw ArgumentError.value(category, "category", "Unsupported notification category");
+    final request = _patchRequest(category: category, enabled: enabled);
+    return await _inOrder(
+      userId: userId,
+      setting: category,
+      update: (cacheGeneration) async {
+        final record = await _update(userId: userId, request: request, cacheGeneration: cacheGeneration);
+        final confirmed = _preferenceFrom(notifications: record.notifications, category: category);
+        _updateCache(
+          userId: userId,
+          change: (latest) => latest.copyWith(toggles: Map.unmodifiable({...latest.toggles, category: confirmed})),
+        );
+        return confirmed;
+      },
+    );
+  }
+
+  Future<NotificationInboxThreshold> setInboxThreshold({
+    required String userId,
+    required NotificationInboxThreshold threshold,
+  }) async {
+    if (threshold == NotificationInboxThreshold.unknown) {
+      throw ArgumentError.value(threshold, "threshold", "Unsupported inbox threshold");
     }
-    final updateKey = (userId, category);
+    return await _inOrder(
+      userId: userId,
+      setting: #inboxThreshold,
+      update: (cacheGeneration) async {
+        final record = await _update(
+          userId: userId,
+          request: NotificationPreferencePatchApiRequest.inboxThreshold(threshold: threshold),
+          cacheGeneration: cacheGeneration,
+        );
+        final confirmed = record.notifications.inboxThreshold;
+        _updateCache(
+          userId: userId,
+          change: (latest) => latest.copyWith(inboxThreshold: confirmed),
+        );
+        return confirmed;
+      },
+    );
+  }
+
+  /// Runs [update] after every earlier write to the same [setting] for
+  /// [userId] has finished, so the last choice is the one the server keeps.
+  Future<T> _inOrder<T>({
+    required String userId,
+    required Object setting,
+    required Future<T> Function(int cacheGeneration) update,
+  }) async {
+    final updateKey = (userId, setting);
     final precedingUpdate = _updateTails[updateKey];
     final turn = Completer<void>();
     final turnFuture = turn.future;
@@ -55,12 +105,7 @@ class NotificationPreferencesRepository({
     }
     try {
       _ensureCacheGeneration(userId: userId, expected: cacheGeneration);
-      return await _setEnabled(
-        userId: userId,
-        category: category,
-        enabled: enabled,
-        cacheGeneration: cacheGeneration,
-      );
+      return await update(cacheGeneration);
     } finally {
       turn.complete();
       if (identical(_updateTails[updateKey], turnFuture)) {
@@ -69,10 +114,9 @@ class NotificationPreferencesRepository({
     }
   }
 
-  Future<bool> _setEnabled({
+  Future<NotificationPreferencesApiRecord> _update({
     required String userId,
-    required NotificationCategory category,
-    required bool enabled,
+    required NotificationPreferencePatchApiRequest request,
     required int cacheGeneration,
   }) async {
     if (_cachedPreferences[userId] == null) {
@@ -83,27 +127,29 @@ class NotificationPreferencesRepository({
 
     final deviceId = await _deviceIdStorage.getOrCreate();
     _ensureCacheGeneration(userId: userId, expected: cacheGeneration);
-    final record = await _api.updatePreference(
-      userId: userId,
-      deviceId: deviceId,
-      request: _patchRequest(category: category, enabled: enabled),
-    );
+    final record = await _api.updatePreference(userId: userId, deviceId: deviceId, request: request);
     _ensureCacheGeneration(userId: userId, expected: cacheGeneration);
     _validateDeviceId(record: record, expected: deviceId);
-
-    final confirmed = _preferenceFrom(notifications: record.notifications, category: category);
-    final latest = _cachedPreferences[userId];
-    if (latest == null) throw ApiError.notAuthenticated();
-    _cachedPreferences[userId] = Map.unmodifiable({...latest, category: confirmed});
-    return confirmed;
+    return record;
   }
 
-  Future<Map<NotificationCategory, bool>> getAll({required String userId}) => _fetchWithDeadline(
+  /// Applies only the confirmed setting, so a write still in flight for
+  /// another setting is not overwritten by this response.
+  void _updateCache({
+    required String userId,
+    required NotificationPreferences Function(NotificationPreferences latest) change,
+  }) {
+    final latest = _cachedPreferences[userId];
+    if (latest == null) throw ApiError.notAuthenticated();
+    _cachedPreferences[userId] = change(latest);
+  }
+
+  Future<NotificationPreferences> getAll({required String userId}) => _fetchWithDeadline(
     userId: userId,
     deadline: _settingsPreferenceReadDeadline,
   );
 
-  Future<Map<NotificationCategory, bool>> _fetchWithDeadline({
+  Future<NotificationPreferences> _fetchWithDeadline({
     required String userId,
     required Duration deadline,
   }) async {
@@ -118,7 +164,7 @@ class NotificationPreferencesRepository({
     }
   }
 
-  Future<Map<NotificationCategory, bool>> _fetch({required String userId}) {
+  Future<NotificationPreferences> _fetch({required String userId}) {
     final activeFetch = _activeFetches[userId];
     if (activeFetch != null) return activeFetch;
 
@@ -126,7 +172,7 @@ class NotificationPreferencesRepository({
     final cachedAtStart = _cachedPreferences[userId];
     final fetchSequence = (_fetchSequences[userId] ?? 0) + 1;
     _fetchSequences[userId] = fetchSequence;
-    late final Future<Map<NotificationCategory, bool>> operation;
+    late final Future<NotificationPreferences> operation;
     operation =
         _fetchAndCache(
           userId: userId,
@@ -142,10 +188,10 @@ class NotificationPreferencesRepository({
     return operation;
   }
 
-  Future<Map<NotificationCategory, bool>> _fetchAndCache({
+  Future<NotificationPreferences> _fetchAndCache({
     required String userId,
     required int cacheGeneration,
-    required Map<NotificationCategory, bool>? cachedAtStart,
+    required NotificationPreferences? cachedAtStart,
     required int fetchSequence,
   }) async {
     final deviceId = await _deviceIdStorage.getOrCreate();
@@ -185,25 +231,28 @@ class NotificationPreferencesRepository({
   }
 
   bool _cachedPreference({
-    required Map<NotificationCategory, bool> preferences,
+    required NotificationPreferences preferences,
     required NotificationCategory category,
   }) {
-    final enabled = preferences[category];
+    final enabled = preferences.toggles[category];
     if (enabled == null) {
       throw const FormatException("Notification preference missing from cache");
     }
     return enabled;
   }
 
-  Map<NotificationCategory, bool> _preferencesFrom({
+  NotificationPreferences _preferencesFrom({
     required NotificationPreferencesApiNotifications notifications,
-  }) => Map.unmodifiable({
-    NotificationCategory.aiInteraction: notifications.aiInteraction,
-    NotificationCategory.connectionStatus: notifications.connectionStatus,
-    NotificationCategory.systemUpdate: notifications.systemUpdate,
-    NotificationCategory.agentRequested: notifications.agentRequested,
-    NotificationCategory.agentUrgent: notifications.agentUrgent,
-  });
+  }) => NotificationPreferences(
+    toggles: Map.unmodifiable({
+      NotificationCategory.aiInteraction: notifications.aiInteraction,
+      NotificationCategory.connectionStatus: notifications.connectionStatus,
+      NotificationCategory.systemUpdate: notifications.systemUpdate,
+      NotificationCategory.agentRequested: notifications.agentRequested,
+      NotificationCategory.agentUrgent: notifications.agentUrgent,
+    }),
+    inboxThreshold: notifications.inboxThreshold,
+  );
 
   bool _preferenceFrom({
     required NotificationPreferencesApiNotifications notifications,

@@ -2452,6 +2452,84 @@ abstract class AppLocalizations {
   /// **'System updates'**
   String get notificationCategorySystemUpdate;
 
+  /// No description provided for @notificationSectionSesori.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori'**
+  String get notificationSectionSesori;
+
+  /// Settings row and sheet title for which question page and To-do priorities notify this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions and To-dos'**
+  String get notificationInboxThreshold;
+
+  /// No description provided for @notificationInboxThresholdSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which priorities notify this device.'**
+  String get notificationInboxThresholdSheetSubtitle;
+
+  /// No description provided for @notificationInboxThresholdOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get notificationInboxThresholdOff;
+
+  /// No description provided for @notificationInboxThresholdUrgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent only'**
+  String get notificationInboxThresholdUrgent;
+
+  /// No description provided for @notificationInboxThresholdHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High and urgent'**
+  String get notificationInboxThresholdHigh;
+
+  /// No description provided for @notificationInboxThresholdNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal and above'**
+  String get notificationInboxThresholdNormal;
+
+  /// No description provided for @notificationInboxThresholdAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get notificationInboxThresholdAll;
+
+  /// Subtitle on the threshold option the app starts with.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get notificationInboxThresholdDefault;
+
+  /// Toggle for notifications an agent sends because the user asked to hear about something.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts you asked for'**
+  String get notificationAgentRequested;
+
+  /// No description provided for @notificationAgentRequestedDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'When an agent finds something you asked to hear about'**
+  String get notificationAgentRequestedDescription;
+
+  /// No description provided for @notificationAgentUrgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent alerts'**
+  String get notificationAgentUrgent;
+
+  /// No description provided for @notificationAgentUrgentDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'When an agent sees something critical that can\'t wait'**
+  String get notificationAgentUrgentDescription;
+
   /// Heading for sessions whose updated or archive timestamp is unavailable.
   ///
   /// In en, this message translates to:

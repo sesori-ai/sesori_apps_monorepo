@@ -352,7 +352,7 @@ void main() {
       refreshResponse.complete(_record());
 
       expect(
-        (await refresh)[NotificationCategory.aiInteraction],
+        (await refresh).toggles[NotificationCategory.aiInteraction],
         isFalse,
       );
       expect(
@@ -404,7 +404,7 @@ void main() {
         originalResponse = Completer<NotificationPreferencesApiRecord>();
         retryResponse = Completer<NotificationPreferencesApiRecord>();
         Object? failure;
-        Map<NotificationCategory, bool>? retryPreferences;
+        NotificationPreferences? retryPreferences;
         repository.getAll(userId: _userA).onError((error, _) {
           failure = error;
           return _preferences;
@@ -419,7 +419,7 @@ void main() {
         async.flushMicrotasks();
         retryResponse.complete(_record(notifications: _updatedNotifications));
         async.flushMicrotasks();
-        expect(retryPreferences?[NotificationCategory.aiInteraction], isFalse);
+        expect(retryPreferences?.toggles[NotificationCategory.aiInteraction], isFalse);
         verify(() => api.getPreferences(userId: _userA, deviceId: _deviceId)).called(2);
       });
     });
@@ -484,6 +484,56 @@ void main() {
       );
     });
 
+    test("an inbox threshold write returns the server-confirmed threshold", () async {
+      when(
+        () => api.getPreferences(userId: _userA, deviceId: _deviceId),
+      ).thenAnswer((_) async => _record());
+      when(
+        () => api.updatePreference(
+          userId: _userA,
+          deviceId: _deviceId,
+          request: const NotificationPreferencePatchApiRequest.inboxThreshold(
+            threshold: NotificationInboxThreshold.urgent,
+          ),
+        ),
+      ).thenAnswer(
+        (_) async => _record(notifications: _notifications.copyWith(inboxThreshold: NotificationInboxThreshold.urgent)),
+      );
+
+      final confirmed = await repository.setInboxThreshold(
+        userId: _userA,
+        threshold: NotificationInboxThreshold.urgent,
+      );
+
+      expect(confirmed, NotificationInboxThreshold.urgent);
+    });
+
+    test("agent toggles read from and write to their own settings", () async {
+      when(
+        () => api.getPreferences(userId: _userA, deviceId: _deviceId),
+      ).thenAnswer((_) async => _record());
+      when(
+        () => api.updatePreference(
+          userId: _userA,
+          deviceId: _deviceId,
+          request: const NotificationPreferencePatchApiRequest.agentUrgent(enabled: true),
+        ),
+      ).thenAnswer((_) async => _record(notifications: _notifications.copyWith(agentUrgent: true)));
+
+      expect(
+        await repository.isEnabled(userId: _userA, category: NotificationCategory.agentRequested),
+        isTrue,
+      );
+      expect(
+        await repository.setEnabled(userId: _userA, category: NotificationCategory.agentUrgent, enabled: true),
+        isTrue,
+      );
+      expect(
+        await repository.isEnabled(userId: _userA, category: NotificationCategory.agentUrgent),
+        isTrue,
+      );
+    });
+
     test("unknown categories remain enabled without calling the settings API", () async {
       expect(
         await repository.isEnabled(userId: _userA, category: NotificationCategory.unknown),
@@ -499,13 +549,16 @@ void main() {
   });
 }
 
-const _preferences = <NotificationCategory, bool>{
-  NotificationCategory.aiInteraction: true,
-  NotificationCategory.connectionStatus: true,
-  NotificationCategory.systemUpdate: false,
-  NotificationCategory.agentRequested: true,
-  NotificationCategory.agentUrgent: false,
-};
+const _preferences = NotificationPreferences(
+  toggles: {
+    NotificationCategory.aiInteraction: true,
+    NotificationCategory.connectionStatus: true,
+    NotificationCategory.systemUpdate: false,
+    NotificationCategory.agentRequested: true,
+    NotificationCategory.agentUrgent: false,
+  },
+  inboxThreshold: NotificationInboxThreshold.high,
+);
 
 const _notifications = NotificationPreferencesApiNotifications(
   aiInteraction: true,
@@ -513,6 +566,7 @@ const _notifications = NotificationPreferencesApiNotifications(
   systemUpdate: false,
   agentRequested: true,
   agentUrgent: false,
+  inboxThreshold: NotificationInboxThreshold.high,
 );
 
 const _updatedNotifications = NotificationPreferencesApiNotifications(
@@ -521,6 +575,7 @@ const _updatedNotifications = NotificationPreferencesApiNotifications(
   systemUpdate: true,
   agentRequested: true,
   agentUrgent: false,
+  inboxThreshold: NotificationInboxThreshold.high,
 );
 
 const _userBNotifications = NotificationPreferencesApiNotifications(
@@ -529,6 +584,7 @@ const _userBNotifications = NotificationPreferencesApiNotifications(
   systemUpdate: true,
   agentRequested: true,
   agentUrgent: false,
+  inboxThreshold: NotificationInboxThreshold.high,
 );
 
 NotificationPreferencesApiRecord _record({

@@ -143,7 +143,7 @@ String toString() {
 
 
 class NotificationPreferencesLoaded implements NotificationPreferencesState {
-  const NotificationPreferencesLoaded({required  Map<NotificationCategory, bool> preferences, required  Set<NotificationCategory> updatingCategories}): _preferences = preferences,_updatingCategories = updatingCategories;
+  const NotificationPreferencesLoaded({required  Map<NotificationCategory, bool> preferences, required  Set<NotificationCategory> updatingCategories, required this.inboxThreshold, required this.updatingInboxThreshold}): _preferences = preferences,_updatingCategories = updatingCategories;
   
 
  final  Map<NotificationCategory, bool> _preferences;
@@ -160,6 +160,8 @@ class NotificationPreferencesLoaded implements NotificationPreferencesState {
   return EqualUnmodifiableSetView(_updatingCategories);
 }
 
+ final  NotificationInboxThreshold inboxThreshold;
+ final  bool updatingInboxThreshold;
 
 /// Create a copy of NotificationPreferencesState
 /// with the given fields replaced by the non-null parameter values.
@@ -171,18 +173,18 @@ $NotificationPreferencesLoadedCopyWith<NotificationPreferencesLoaded> get copyWi
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationPreferencesLoaded&&const DeepCollectionEquality().equals(other.preferences, _preferences)&&const DeepCollectionEquality().equals(other.updatingCategories, _updatingCategories));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationPreferencesLoaded&&const DeepCollectionEquality().equals(other.preferences, _preferences)&&const DeepCollectionEquality().equals(other.updatingCategories, _updatingCategories)&&(identical(other.inboxThreshold, inboxThreshold) || other.inboxThreshold == inboxThreshold)&&(identical(other.updatingInboxThreshold, updatingInboxThreshold) || other.updatingInboxThreshold == updatingInboxThreshold));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_preferences),const DeepCollectionEquality().hash(_updatingCategories));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_preferences),const DeepCollectionEquality().hash(_updatingCategories),inboxThreshold,updatingInboxThreshold);
 }
 
 @override
 String toString() {
-    return 'NotificationPreferencesState.loaded(preferences: $preferences, updatingCategories: $updatingCategories)';
+    return 'NotificationPreferencesState.loaded(preferences: $preferences, updatingCategories: $updatingCategories, inboxThreshold: $inboxThreshold, updatingInboxThreshold: $updatingInboxThreshold)';
 }
 
 
@@ -193,7 +195,7 @@ abstract mixin class $NotificationPreferencesLoadedCopyWith<$Res> implements $No
   factory $NotificationPreferencesLoadedCopyWith(NotificationPreferencesLoaded value, $Res Function(NotificationPreferencesLoaded) _then) = _$NotificationPreferencesLoadedCopyWithImpl;
 @useResult
 $Res call({
- Map<NotificationCategory, bool> preferences, Set<NotificationCategory> updatingCategories
+ Map<NotificationCategory, bool> preferences, Set<NotificationCategory> updatingCategories, NotificationInboxThreshold inboxThreshold, bool updatingInboxThreshold
 });
 
 
@@ -210,11 +212,13 @@ class _$NotificationPreferencesLoadedCopyWithImpl<$Res>
 
 /// Create a copy of NotificationPreferencesState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? preferences = null,Object? updatingCategories = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? preferences = null,Object? updatingCategories = null,Object? inboxThreshold = null,Object? updatingInboxThreshold = null,}) {
   return _then(NotificationPreferencesLoaded(
 preferences: null == preferences ? _self._preferences : preferences // ignore: cast_nullable_to_non_nullable
 as Map<NotificationCategory, bool>,updatingCategories: null == updatingCategories ? _self._updatingCategories : updatingCategories // ignore: cast_nullable_to_non_nullable
-as Set<NotificationCategory>,
+as Set<NotificationCategory>,inboxThreshold: null == inboxThreshold ? _self.inboxThreshold : inboxThreshold // ignore: cast_nullable_to_non_nullable
+as NotificationInboxThreshold,updatingInboxThreshold: null == updatingInboxThreshold ? _self.updatingInboxThreshold : updatingInboxThreshold // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

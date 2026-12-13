@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../foundation/models/notification_inbox_threshold.dart";
 import "../../logging/logging.dart";
 import "../../services/notification_preferences_service.dart";
 import "notification_preferences_state.dart";
@@ -33,8 +34,10 @@ class NotificationPreferencesCubit({required final NotificationPreferencesServic
       if (isClosed || generation != _loadGeneration) return;
       emit(
         NotificationPreferencesState.loaded(
-          preferences: preferences,
+          preferences: preferences.toggles,
           updatingCategories: const {},
+          inboxThreshold: preferences.inboxThreshold,
+          updatingInboxThreshold: false,
         ),
       );
     } on Object catch (error, stackTrace) {
@@ -93,6 +96,35 @@ class NotificationPreferencesCubit({required final NotificationPreferencesServic
         updatingCategories: updatingCategories,
       ),
     );
+  }
+
+  Future<void> selectInboxThreshold({required NotificationInboxThreshold threshold}) async {
+    final initialState = state;
+    if (initialState is! NotificationPreferencesLoaded ||
+        initialState.updatingInboxThreshold ||
+        initialState.inboxThreshold == threshold) {
+      return;
+    }
+    final accountGeneration = _accountGeneration;
+    emit(initialState.copyWith(updatingInboxThreshold: true));
+
+    final NotificationInboxThreshold confirmed;
+    try {
+      confirmed = await _service.setInboxThreshold(threshold: threshold);
+    } catch (error, stackTrace) {
+      if (isClosed || accountGeneration != _accountGeneration) return;
+      loge("Failed to persist the inbox notification threshold ${threshold.name}", error, stackTrace);
+      final currentState = state;
+      if (currentState is! NotificationPreferencesLoaded) return;
+      emit(currentState.copyWith(updatingInboxThreshold: false));
+      return;
+    }
+
+    final currentState = state;
+    if (currentState is! NotificationPreferencesLoaded || isClosed || accountGeneration != _accountGeneration) {
+      return;
+    }
+    emit(currentState.copyWith(inboxThreshold: confirmed, updatingInboxThreshold: false));
   }
 
   void _onAccountStatus({required NotificationPreferencesAccountStatus status}) {

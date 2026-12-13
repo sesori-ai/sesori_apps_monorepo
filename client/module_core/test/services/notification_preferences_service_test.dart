@@ -22,11 +22,17 @@ const _userB = AuthUser(
   providerUserId: "google-b",
   providerUsername: "beta",
 );
-const _preferences = <NotificationCategory, bool>{
-  NotificationCategory.aiInteraction: true,
-  NotificationCategory.connectionStatus: true,
-  NotificationCategory.systemUpdate: false,
-};
+const _preferences = NotificationPreferences(
+  toggles: {
+    NotificationCategory.aiInteraction: true,
+    NotificationCategory.connectionStatus: true,
+    NotificationCategory.systemUpdate: false,
+  },
+  inboxThreshold: NotificationInboxThreshold.high,
+);
+final _userBPreferences = _preferences.copyWith(
+  toggles: {..._preferences.toggles, NotificationCategory.systemUpdate: true},
+);
 
 void main() {
   late MockAuthSession authSession;
@@ -49,11 +55,11 @@ void main() {
   });
 
   test("rejects obsolete results and reloads through the replacement account", () async {
-    final userAResponse = Completer<Map<NotificationCategory, bool>>();
+    final userAResponse = Completer<NotificationPreferences>();
     when(() => repository.getAll(userId: _userA.id)).thenAnswer((_) => userAResponse.future);
     when(
       () => repository.getAll(userId: _userB.id),
-    ).thenAnswer((_) async => {..._preferences, NotificationCategory.systemUpdate: true});
+    ).thenAnswer((_) async => _userBPreferences);
 
     final obsolete = service.getAll();
     authStates.add(const AuthState.authenticated(user: _userB));
@@ -61,10 +67,7 @@ void main() {
     userAResponse.complete(_preferences);
 
     await expectLater(obsolete, throwsA(isA<NotAuthenticatedError>()));
-    expect(
-      await service.getAll(),
-      {..._preferences, NotificationCategory.systemUpdate: true},
-    );
+    expect(await service.getAll(), _userBPreferences);
     verify(() => repository.clearCache(userId: _userA.id)).called(1);
     verify(() => repository.getAll(userId: _userB.id)).called(1);
   });

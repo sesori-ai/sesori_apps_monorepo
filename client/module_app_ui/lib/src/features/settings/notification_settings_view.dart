@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -6,6 +8,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
 import "widgets/settings_section.dart";
 
 /// Vertical inset between the nav bar and the first section.
@@ -51,48 +54,77 @@ class const NotificationSettingsView({
               ),
               NotificationPreferencesAccountUnavailable() => const _NotificationPreferencesUnavailable(),
               NotificationPreferencesLoadFailed() => const _NotificationPreferencesFailure(),
-              NotificationPreferencesLoaded(:final preferences, :final updatingCategories) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SettingsSection(
-                    title: loc.notificationSectionAi,
-                    child: PregoGroupedRows(
-                      children: [
-                        _NotificationToggleRow(
-                          category: NotificationCategory.aiInteraction,
-                          title: loc.notificationCategoryAiInteraction,
-                          subtitle: loc.notificationCategoryAiInteractionDescription,
-                          preferences: preferences,
-                          updatingCategories: updatingCategories,
-                        ),
-                        _NotificationToggleRow(
-                          category: NotificationCategory.connectionStatus,
-                          title: loc.notificationCategoryConnectionStatus,
-                          subtitle: loc.notificationCategoryConnectionStatusDescription,
-                          preferences: preferences,
-                          updatingCategories: updatingCategories,
-                        ),
-                      ],
+              NotificationPreferencesLoaded(
+                :final preferences,
+                :final updatingCategories,
+                :final inboxThreshold,
+                :final updatingInboxThreshold,
+              ) =>
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SettingsSection(
+                      title: loc.notificationSectionSesori,
+                      child: PregoGroupedRows(
+                        children: [
+                          _InboxThresholdRow(threshold: inboxThreshold, isUpdating: updatingInboxThreshold),
+                          _NotificationToggleRow(
+                            category: NotificationCategory.agentRequested,
+                            title: loc.notificationAgentRequested,
+                            subtitle: loc.notificationAgentRequestedDescription,
+                            preferences: preferences,
+                            updatingCategories: updatingCategories,
+                          ),
+                          _NotificationToggleRow(
+                            category: NotificationCategory.agentUrgent,
+                            title: loc.notificationAgentUrgent,
+                            subtitle: loc.notificationAgentUrgentDescription,
+                            preferences: preferences,
+                            updatingCategories: updatingCategories,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: PregoSpacing.xl),
-                  SettingsSection(
-                    title: loc.notificationSectionSystem,
-                    child: PregoGroupedRows(
-                      children: [
-                        // The Figma System section renders this row title-only.
-                        _NotificationToggleRow(
-                          category: NotificationCategory.systemUpdate,
-                          title: loc.notificationCategorySystemUpdate,
-                          subtitle: null,
-                          preferences: preferences,
-                          updatingCategories: updatingCategories,
-                        ),
-                      ],
+                    const SizedBox(height: PregoSpacing.xl),
+                    SettingsSection(
+                      title: loc.notificationSectionAi,
+                      child: PregoGroupedRows(
+                        children: [
+                          _NotificationToggleRow(
+                            category: NotificationCategory.aiInteraction,
+                            title: loc.notificationCategoryAiInteraction,
+                            subtitle: loc.notificationCategoryAiInteractionDescription,
+                            preferences: preferences,
+                            updatingCategories: updatingCategories,
+                          ),
+                          _NotificationToggleRow(
+                            category: NotificationCategory.connectionStatus,
+                            title: loc.notificationCategoryConnectionStatus,
+                            subtitle: loc.notificationCategoryConnectionStatusDescription,
+                            preferences: preferences,
+                            updatingCategories: updatingCategories,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(height: PregoSpacing.xl),
+                    SettingsSection(
+                      title: loc.notificationSectionSystem,
+                      child: PregoGroupedRows(
+                        children: [
+                          // The Figma System section renders this row title-only.
+                          _NotificationToggleRow(
+                            category: NotificationCategory.systemUpdate,
+                            title: loc.notificationCategorySystemUpdate,
+                            subtitle: null,
+                            preferences: preferences,
+                            updatingCategories: updatingCategories,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
             },
           ),
         ),
@@ -179,3 +211,101 @@ class const _NotificationToggleRow({
     );
   }
 }
+
+/// Opens the priority picker for question pages and To-dos; shows the current
+/// choice as its subtitle.
+class const _InboxThresholdRow({
+  required final NotificationInboxThreshold threshold,
+  required final bool isUpdating,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final cubit = context.read<NotificationPreferencesCubit>();
+    final label = _inboxThresholdChoices(loc: loc).where((choice) => choice.threshold == threshold).firstOrNull?.label;
+
+    return MergeSemantics(
+      child: PregoGroupedRow(
+        key: const Key("notification_inbox_threshold"),
+        title: Text(loc.notificationInboxThreshold),
+        subtitle: label != null ? Text(label) : null,
+        trailing: isUpdating
+            ? Semantics(
+                label: loc.notificationPreferenceUpdating,
+                child: SizedBox(
+                  key: const Key("notification_inbox_threshold_loading"),
+                  width: context.prego.spacing.spacing16,
+                  child: const Center(child: PregoActivityIndicator(color: null)),
+                ),
+              )
+            : const Icon(TablerRegular.chevron_right),
+        onTap: isUpdating
+            ? null
+            : () => unawaited(
+                showPregoBottomSheet<void>(
+                  context: context,
+                  title: loc.notificationInboxThreshold,
+                  subtitle: loc.notificationInboxThresholdSheetSubtitle,
+                  builder: (sheetContext) => _InboxThresholdOptions(
+                    selected: threshold,
+                    onSelected: (choice) {
+                      Navigator.of(sheetContext).pop();
+                      unawaited(cubit.selectInboxThreshold(threshold: choice));
+                    },
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class const _InboxThresholdOptions({
+  required final NotificationInboxThreshold selected,
+  required final ValueChanged<NotificationInboxThreshold> onSelected,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+      child: RadioGroup<NotificationInboxThreshold>(
+        groupValue: selected,
+        onChanged: (choice) {
+          if (choice != null) onSelected(choice);
+        },
+        child: PregoGroupedRows(
+          children: [
+            for (final (:threshold, :label) in _inboxThresholdChoices(loc: loc))
+              MergeSemantics(
+                child: PregoGroupedRow(
+                  key: Key("notification_inbox_threshold_${threshold.name}"),
+                  title: Text(label),
+                  subtitle: threshold == NotificationInboxThreshold.high
+                      ? Text(loc.notificationInboxThresholdDefault)
+                      : null,
+                  trailing: Radio<NotificationInboxThreshold>(
+                    value: threshold,
+                    activeColor: context.prego.colors.fgBrandPrimary,
+                  ),
+                  onTap: () => onSelected(threshold),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The thresholds the app offers, in order. A threshold from a newer server
+/// is not among them, so no choice shows as selected.
+List<({NotificationInboxThreshold threshold, String label})> _inboxThresholdChoices({
+  required AppLocalizations loc,
+}) => [
+  (threshold: NotificationInboxThreshold.off, label: loc.notificationInboxThresholdOff),
+  (threshold: NotificationInboxThreshold.urgent, label: loc.notificationInboxThresholdUrgent),
+  (threshold: NotificationInboxThreshold.high, label: loc.notificationInboxThresholdHigh),
+  (threshold: NotificationInboxThreshold.normal, label: loc.notificationInboxThresholdNormal),
+  (threshold: NotificationInboxThreshold.all, label: loc.notificationInboxThresholdAll),
+];

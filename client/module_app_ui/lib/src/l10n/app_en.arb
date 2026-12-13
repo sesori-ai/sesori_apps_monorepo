@@ -1056,6 +1056,28 @@
   "notificationCategoryConnectionStatus": "Connection status",
   "notificationCategoryConnectionStatusDescription": "Bridge online and offline status changes",
   "notificationCategorySystemUpdate": "System updates",
+  "notificationSectionSesori": "Sesori",
+  "notificationInboxThreshold": "Questions and To-dos",
+  "@notificationInboxThreshold": {
+    "description": "Settings row and sheet title for which question page and To-do priorities notify this device."
+  },
+  "notificationInboxThresholdSheetSubtitle": "Choose which priorities notify this device.",
+  "notificationInboxThresholdOff": "Off",
+  "notificationInboxThresholdUrgent": "Urgent only",
+  "notificationInboxThresholdHigh": "High and urgent",
+  "notificationInboxThresholdNormal": "Normal and above",
+  "notificationInboxThresholdAll": "All",
+  "notificationInboxThresholdDefault": "Default",
+  "@notificationInboxThresholdDefault": {
+    "description": "Subtitle on the threshold option the app starts with."
+  },
+  "notificationAgentRequested": "Alerts you asked for",
+  "@notificationAgentRequested": {
+    "description": "Toggle for notifications an agent sends because the user asked to hear about something."
+  },
+  "notificationAgentRequestedDescription": "When an agent finds something you asked to hear about",
+  "notificationAgentUrgent": "Urgent alerts",
+  "notificationAgentUrgentDescription": "When an agent sees something critical that can't wait",
   "sessionListUnknownDate": "Unknown date",
   "@sessionListUnknownDate": {
     "description": "Heading for sessions whose updated or archive timestamp is unavailable."
