@@ -38,6 +38,7 @@ WorkItem _item({required WorkItemState state}) => WorkItem(
 AgentWorktreeVerdict? _local({
   bool underRoot = true,
   bool folderExists = true,
+  bool otherAgentInside = false,
   SesoriAgent? agent,
   bool runningTurn = false,
   List<WorkItem> items = const [],
@@ -46,6 +47,7 @@ AgentWorktreeVerdict? _local({
 }) => _calculator.localVerdict(
   underRoot: underRoot,
   folderExists: folderExists,
+  otherAgentInside: otherAgentInside,
   agent: agent ?? _agent(),
   runningTurn: runningTurn,
   items: items,
@@ -78,6 +80,13 @@ void main() {
 
     test("only forgets a worktree whose folder is gone, even for a live agent", () {
       expect(_local(folderExists: false, runningTurn: true), isA<AgentWorktreeFolderGone>());
+    });
+
+    test("keeps a worktree another agent works in, even without liveness or once its maker retired", () {
+      expect(
+        _local(otherAgentInside: true, agent: _agent(retiredAt: _at), checkLiveness: false),
+        _kept(AgentWorktreeKeepReason.otherAgentInside),
+      );
     });
 
     test("keeps the worktree of a paused agent", () {

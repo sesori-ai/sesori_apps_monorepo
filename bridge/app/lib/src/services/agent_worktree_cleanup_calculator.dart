@@ -4,20 +4,23 @@ import "../repositories/models/work_item.dart";
 import "../repositories/models/worktree_types.dart";
 
 /// Decides what the cleanup pass does with a tracked worktree. It removes one
-/// only when all of these hold: it is under the bridge's worktrees root, its
-/// agent is done with it, it is clean, and its branch's pull request merged at
-/// its HEAD. One whose folder is gone is only forgotten.
+/// only when all of these hold: it is under the bridge's worktrees root, no
+/// other agent's session works in it, its agent is done with it, it is clean,
+/// and its branch's pull request merged at its HEAD. One whose folder is gone is only forgotten.
 ///
 /// The checks run in two steps so GitHub is asked only about worktrees that
 /// every local check lets through.
 class const AgentWorktreeCleanupCalculator() {
   /// The verdict the worktree's local state settles, or null when only its
   /// branch's pull request can. [items] is its agent's work list; [safety]
-  /// is what the worktree's folder holds. Without [checkLiveness], whether
-  /// its agent is still working counts for nothing.
+  /// is what the worktree's folder holds. [otherAgentInside] is whether
+  /// another agent on the roster has its session in the worktree. Without
+  /// [checkLiveness], whether its own agent is still working counts for
+  /// nothing.
   AgentWorktreeVerdict? localVerdict({
     required bool underRoot,
     required bool folderExists,
+    required bool otherAgentInside,
     required SesoriAgent agent,
     required bool runningTurn,
     required List<WorkItem> items,
@@ -26,6 +29,8 @@ class const AgentWorktreeCleanupCalculator() {
   }) {
     if (!underRoot) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.outsideRoot);
     if (!folderExists) return const AgentWorktreeFolderGone();
+    // Removing it would strand that agent's session, however its maker stands.
+    if (otherAgentInside) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.otherAgentInside);
     // A retired agent is done for good, whatever it left behind.
     if (checkLiveness && agent.retiredAt == null) {
       if (agent.pause != null) return const AgentWorktreeKept(reason: AgentWorktreeKeepReason.agentPaused);

@@ -37,6 +37,9 @@ enum SesoriAgentWorktreeVerdict() {
 
   /// Kept: it is outside the bridge's worktrees folder.
   outsideRoot,
+
+  /// Kept: another agent's session works in it.
+  otherAgentInside,
   agentPaused,
   agentRunning,
 

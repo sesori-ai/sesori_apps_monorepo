@@ -40,6 +40,11 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
         .get();
   }
 
+  /// Every member on any profile's roster.
+  Future<List<SesoriAgentDto>> listActive() {
+    return (select(sesoriAgentsTable)..where((row) => row.retiredAt.isNull())).get();
+  }
+
   /// Whether [sessionId] is the session of a retired agent.
   Future<bool> isRetiredSession({required String sessionId}) async {
     final row = await (select(

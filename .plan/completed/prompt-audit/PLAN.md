@@ -44,8 +44,8 @@ product work, §5.6).
 
 | Step | Change | Audit rows |
 |---|---|---|
-| 2/3: links survive unblock | The open state keeps an optional `waitedOn` list (defaults to empty, so v1.16.0 data parses and v1.16.0 ignores it); auto-resolution and `unblock_work_item` both fill it; `get_work_item` shows it with settled page answers. The interim "put the decisions needed to resume in the details" wording in the answer notices is replaced. The wire state is unchanged. | error 15 |
-| 3/3: worktree cleanup | Make cleanup match the MCP worktree text from step 1. Retire this plan. | error 23 |
+| 2/3: links survive unblock | The open state keeps an optional `waitedOn` list (defaults to empty, so v1.16.0 data parses and v1.16.0 ignores it); auto-resolution and `unblock_work_item` both fill it; `get_work_item` shows it with settled page answers. The answer notices always ask to save the decisions needed in the item's details (a To-do's note is not kept, and re-blocking replaces the kept links), and add that get_work_item shows a page's answer, until the item is blocked again, if an item waited on that page. The wire state is unchanged. Merged in #3307. | error 15 |
+| 3/3: worktree cleanup | Cleanup and `remove_worktree` keep a worktree while a non-retired agent's session on any profile works in it (new keep reason `otherAgentInside`, on the wire too; older apps read it as unknown). `create_worktree` text now matches the MCP rule (merged, clean, work done). Plan retired. | error 23 |
 
 ## Complexity budget
 

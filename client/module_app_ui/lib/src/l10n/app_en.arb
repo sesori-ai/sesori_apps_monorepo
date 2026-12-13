@@ -3011,6 +3011,7 @@
   "sesoriWorktreeKept": "Kept: {reason}",
   "@sesoriWorktreeKept": {"description": "Status of a worktree the cleanup keeps, with why.", "placeholders": {"reason": {"type": "String"}}},
   "sesoriWorktreeReasonOutsideRoot": "outside Sesori's worktrees folder",
+  "sesoriWorktreeReasonOtherAgentInside": "in use by another agent",
   "sesoriWorktreeReasonAgentPaused": "agent paused",
   "sesoriWorktreeReasonAgentRunning": "agent working",
   "sesoriWorktreeReasonAgentHasOpenWork": "agent has open work",

@@ -48,6 +48,9 @@ enum AgentWorktreeKeepReason() {
   /// deletes it.
   outsideRoot,
 
+  /// Another agent on the roster has its session in it.
+  otherAgentInside,
+
   /// Its agent is paused, so it may go on when it resumes.
   agentPaused,
 

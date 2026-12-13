@@ -182,19 +182,20 @@ active Hermes profile has no MCP servers of its own, because a session given one
   already taken, no base when the default branch cannot be resolved, and a git failure, each with its own message. The
   `agents` group's `initialize` instructions and the orchestrator's playbook say to prefer it, unless the member's
   instructions name another worktree folder. Worktrees made any other way are never listed or removed. A tracked
-  worktree is kept when it is outside the root, its agent is paused, mid-turn or has open or blocked work (a retired
-  agent never counts as live), it has uncommitted changes or commits on no branch, its branch has no PR or an open or
-  closed one, its HEAD moved past the merged PR's head, or `gh` could not be asked. `list_worktrees` shows that
-  verdict, where an agent's own asking turn does not count as working, and refuses `agent_id` from an agent and an
-  id outside the orchestrator's profile.
+  worktree is kept when it is outside the root, another non-retired agent on any profile has its session in it
+  (reason "in use by another agent", which stays after that agent moves to another profile and ends once it retires),
+  its agent is paused, mid-turn or has open or blocked work (a retired agent never counts as live), it has uncommitted
+  changes or commits on no branch, its branch has no PR or an open or closed one, its HEAD moved past the merged PR's
+  head, or `gh` could not be asked. `list_worktrees` shows that verdict, where an agent's own asking turn does not
+  count as working, and refuses `agent_id` from an agent and an id outside the orchestrator's profile.
 - The cleanup pass runs at bridge start and then at most once an hour, from the scheduled-task timer, without holding
   up tasks or duties. It removes each worktree the rule lets go with a non-forced `git worktree remove` and drops its
   row; the branch stays. The local checks run again right before that removal, so an agent that resumed during the
   PR lookup keeps its worktree. A refused removal keeps the row. A worktree whose folder is gone loses only its own git
   registration and its row: the bridge never runs a repo-wide `git worktree prune`, so another missing worktree in the
   same repository (one on an unmounted drive, say) keeps its registration. `remove_worktree` applies the same rule
-  at once to one of the caller's own worktrees, without the "agent is still working" checks, and refuses a path the
-  caller did not make.
+  at once to one of the caller's own worktrees, without the caller's own "agent is still working" checks, still keeps
+  one another agent works in, and refuses a path the caller did not make.
 - `set_agent_model` and the app's `POST /agents/:id/model` (body `SetAgentModelRequest`, answering the stored
   `SessionPromptDefaults`; `GET /agents` sends `supportsSetModel`) write one value: the agent session's remembered
   model and effort, the same one a prompt from the agent's composer writes, so the later of the three wins. Every
@@ -943,7 +944,9 @@ task to its start and compare it with the app's view of the session. Use fixture
   past the merged PR's head or no merged PR, or one `create_worktree` did not make; deletes a branch; runs a repo-wide
   `git worktree prune`; or forces a removal git refused. Or the automatic pass removes the worktree of an agent that
   is not retired while that agent is working, paused or has open work. `remove_worktree` skips those agent checks for
-  its own caller, and the pass may remove a retired agent's worktree with open work still on its list.
+  its own caller, and the pass may remove a retired agent's worktree with open work still on its list. Or the pass or
+  `remove_worktree` removes a worktree another non-retired agent's session works in, also after that agent moved to
+  another profile, or keeps it after that agent retired.
 
 ## Known Limitations
 

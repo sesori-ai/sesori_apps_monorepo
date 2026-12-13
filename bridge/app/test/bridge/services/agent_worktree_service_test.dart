@@ -551,6 +551,46 @@ void main() {
       );
     });
 
+    test(
+      "another agent's session in it keeps it, even from remove_worktree or after a move, until it retires",
+      () async {
+        final worktree = await merged(branch: "shared");
+        await db.projectsDao.insertProjectsIfMissing(projectIds: [worktree.path]);
+        final reviewer = await member(
+          profileId: builder.profileId,
+          role: SesoriAgentRole.agent,
+          name: "reviewer",
+          projectId: worktree.path,
+        );
+
+        expect(
+          await service.cleanUp(worktree: worktree, agent: builder, checkLiveness: true),
+          kept(AgentWorktreeKeepReason.otherAgentInside),
+        );
+        expect(
+          await service.removeWorktree(caller: callerOf(builder), path: worktree.path),
+          kept(AgentWorktreeKeepReason.otherAgentInside),
+        );
+        expect(Directory(worktree.path).existsSync(), isTrue);
+
+        final other = await (await loadTestSesoriProfiles(database: db)).createProfile(
+          name: "B",
+          orchestratorPluginId: "fake",
+        );
+        await agents.moveToProfile(agentId: reviewer.id, toProfileId: other.id);
+        expect(
+          await service.cleanUp(worktree: worktree, agent: builder, checkLiveness: true),
+          kept(AgentWorktreeKeepReason.otherAgentInside),
+        );
+
+        await agents.retire(agentId: reviewer.id);
+        expect(
+          await service.cleanUp(worktree: worktree, agent: builder, checkLiveness: true),
+          isA<AgentWorktreeRemovable>(),
+        );
+      },
+    );
+
     test("the cleanup pass runs at once, then at most once an hour", () async {
       var now = DateTime.utc(2026, 12, 12, 9);
       final cleanup = AgentWorktreeCleanupService(
