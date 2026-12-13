@@ -114,6 +114,11 @@ void main() {
       ("Linux home", "at /home/someone/x.dart", "at ~/x.dart"),
       ("Windows home", r"at C:\Users\Someone\x.dart", r"at ~\x.dart"),
       ("Windows home with a space", r"at C:\Users\Jane Smith\project\main.dart", r"at ~\project\main.dart"),
+      (
+        "Windows home with a space and forward slashes",
+        "at C:/Users/Jane Smith/project/main.dart",
+        "at ~/project/main.dart",
+      ),
       ("Windows home at the end", r"in C:\Users\Jane today", "in ~ today"),
       ("URL path is not a home", "https://example.com/home/page", "https://example.com/home/page"),
     ];

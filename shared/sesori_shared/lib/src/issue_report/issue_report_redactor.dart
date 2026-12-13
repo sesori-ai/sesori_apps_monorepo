@@ -130,12 +130,10 @@ final List<_Rule> _credentialRules = [
 const String _homeDirectoryOwner = r"""[^/\\\s"'`,;:)\]]+""";
 
 /// A Windows profile folder may hold spaces (`C:\Users\Jane Smith\...`): taken
-/// up to the next `\` when one follows, else as [_homeDirectoryOwner].
-const String _windowsSpacedHomeDirectoryOwner = r"""[^/\\\r\n"'`,;:()\[\]<>]+(?=\\)""";
+/// up to the next `\` or `/` when one follows, else as [_homeDirectoryOwner].
+const String _windowsSpacedHomeDirectoryOwner = r"""[^/\\\r\n"'`,;:()\[\]<>]+(?=[\\/])""";
 
 final List<_Rule> _homeDirectoryRules = [
-  // Not inside a URL path such as `example.com/home/page`.
-  (pattern: RegExp("(?<![A-Za-z0-9_.-])/(?:Users|home)/$_homeDirectoryOwner"), replace: (match) => "~"),
   (
     pattern: RegExp(
       "(?<![A-Za-z0-9_])[A-Za-z]:[\\\\/]Users[\\\\/](?:$_windowsSpacedHomeDirectoryOwner|$_homeDirectoryOwner)",
@@ -143,6 +141,9 @@ final List<_Rule> _homeDirectoryRules = [
     ),
     replace: (match) => "~",
   ),
+  // After the drive-qualified rule, so `C:/Users/...` is not read as `/Users/...`.
+  // Not inside a URL path such as `example.com/home/page`.
+  (pattern: RegExp("(?<![A-Za-z0-9_.-])/(?:Users|home)/$_homeDirectoryOwner"), replace: (match) => "~"),
 ];
 
 /// Known values this short or this common are not replaced; see [IssueReportRedactor].
