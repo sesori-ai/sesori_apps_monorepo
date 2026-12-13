@@ -171,7 +171,10 @@ class const AgentMessageSheetBody({
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: prego.spacing.md,
               children: [
-                TranscriptSheetMarkdown(markdown: message.text, onTapLink: onTapLink),
+                TranscriptSheetMarkdown(
+                  markdown: _shown(message: message),
+                  onTapLink: onTapLink,
+                ),
                 if (message.workItem case final item?)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -221,7 +224,10 @@ class const AgentMessageSheetBody({
                             if (reply.isPreview) PregoTag(key: previewKey, label: loc.agentMessagePreview),
                           ],
                         ),
-                        TranscriptSheetMarkdown(markdown: reply.text, onTapLink: onTapLink),
+                        TranscriptSheetMarkdown(
+                          markdown: _shown(message: reply),
+                          onTapLink: onTapLink,
+                        ),
                       ],
                     ),
                   ),
@@ -232,4 +238,7 @@ class const AgentMessageSheetBody({
       ),
     );
   }
+
+  /// [message]'s text, ending in an ellipsis when it is only the start.
+  static String _shown({required AgentMessage message}) => message.isPreview ? "${message.text}…" : message.text;
 }
