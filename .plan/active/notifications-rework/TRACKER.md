@@ -1,0 +1,17 @@
+# notifications-rework tracker
+
+Design questions are open (see [PLAN.md](PLAN.md#design-questions)); steps 2 and 3 do not depend on them.
+
+| Step | Repo | Title | Needs | Status |
+|---|---|---|---|---|
+| 1 | monorepo | 🌱 [notifications-rework] Plan: notifications rework [step 1/11] | — | in PR |
+| 2 | monorepo | 🌿 [notifications-rework] Stop Sesori's reply pushes [step 2/11] | — | not started |
+| 3 | auth server | 🚧 [notifications-rework] Inbox threshold, agent categories, permission state and send outcome [step 3/11] | — | not started |
+| 4 | monorepo | ⚙️ [notifications-rework] Question pages and To-dos push by priority [step 4/11] | 3 deployed | not started |
+| 5 | monorepo | ⚙️ [notifications-rework] Sesori notification settings in the app [step 5/11] | 3 deployed, 4 | not started |
+| 6 | monorepo | ⚙️ [notifications-rework] Report OS notification permission and prompt when off [step 6/11] | 3 deployed, 5 | not started |
+| 7 | monorepo | ⚙️ [notifications-rework] Notification To-do kind [step 7/11] | report-issue step 4 | not started |
+| 8 | monorepo | 🚧 [notifications-rework] notify_user tool with delivery result [step 8/11] | 3 deployed, 4, 7 | not started |
+| 9 | monorepo | ⚙️ [notifications-rework] Open the sender and show notification To-dos [step 9/11] | 7 | not started |
+| 10 | monorepo | 🌱 [notifications-rework] Reconcile regression docs [step 10/11] | 2–9 | not started |
+| 11 | monorepo | 🌱 [notifications-rework] Record the L3 run and retire the plan [step 11/11] | 10 | not started |
