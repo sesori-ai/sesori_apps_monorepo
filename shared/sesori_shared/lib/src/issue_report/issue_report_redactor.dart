@@ -48,8 +48,9 @@ String _replaceWithSecret(Match match) => _secret;
 const String _secretNameAndSeparator =
     r"""\b([A-Za-z0-9_.-]*(?:key|token|secret|password|passwd|pwd)[A-Za-z0-9_-]*["']?[ \t]*[:=][ \t]*)""";
 
-/// A non-empty double- or single-quoted string, as group 2.
-const String _quotedValue = r"""("(?:\\.|[^"\\\r\n])+"|'(?:\\.|[^'\\\r\n])+')""";
+/// A non-empty double- or single-quoted string, as group 2. One cut off before
+/// its closing quote, as in a truncated excerpt, runs to the end of the line.
+const String _quotedValue = r"""("(?:\\.|[^"\\\r\n])+(?:"|(?=[\r\n])|$)|'(?:\\.|[^'\\\r\n])+(?:'|(?=[\r\n])|$))""";
 
 /// An unquoted run of 8+ characters with a digit or symbol in it.
 const String _unquotedSecretLikeValue = r"""(?!["'])(?=[^\s"'<>,;&}\]]*[^A-Za-z\s"'<>,;&}\]])[^\s"'<>,;&}\]]{8,}""";
@@ -124,14 +125,22 @@ final List<_Rule> _credentialRules = [
   ),
 ];
 
-/// The user-name segment of a home directory, up to the next separator.
+/// The user-name segment of a home directory, up to the next separator or space.
+/// macOS and Linux account names have no spaces.
 const String _homeDirectoryOwner = r"""[^/\\\s"'`,;:)\]]+""";
+
+/// A Windows profile folder may hold spaces (`C:\Users\Jane Smith\...`): taken
+/// up to the next `\` when one follows, else as [_homeDirectoryOwner].
+const String _windowsSpacedHomeDirectoryOwner = r"""[^/\\\r\n"'`,;:()\[\]<>]+(?=\\)""";
 
 final List<_Rule> _homeDirectoryRules = [
   // Not inside a URL path such as `example.com/home/page`.
   (pattern: RegExp("(?<![A-Za-z0-9_.-])/(?:Users|home)/$_homeDirectoryOwner"), replace: (match) => "~"),
   (
-    pattern: RegExp("(?<![A-Za-z0-9_])[A-Za-z]:[\\\\/]Users[\\\\/]$_homeDirectoryOwner", caseSensitive: false),
+    pattern: RegExp(
+      "(?<![A-Za-z0-9_])[A-Za-z]:[\\\\/]Users[\\\\/](?:$_windowsSpacedHomeDirectoryOwner|$_homeDirectoryOwner)",
+      caseSensitive: false,
+    ),
     replace: (match) => "~",
   ),
 ];
