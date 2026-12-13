@@ -1,0 +1,182 @@
+import "package:mocktail/mocktail.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+class _MockIssueReportRepository() extends Mock implements IssueReportRepository;
+
+const _appVersions = IssueReportVersionsAttachment(
+  appVersion: "2.0.0",
+  os: "iOS 18.2",
+  bridgeVersion: null,
+  harness: null,
+  harnessVersion: null,
+);
+
+const _connected = ConnectionStatus.connected(
+  config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+  health: HealthResponse(healthy: true, version: "2.0.0", filesystemAccessDegraded: false),
+);
+
+const _agentDraft = IssueReportFromAgent(
+  todoId: "todo-1",
+  title: "Draft title",
+  description: "Draft description",
+  report: SesoriInboxIssueReport(
+    excerpt: "Error: fixture",
+    versions: IssueReportVersions(
+      bridgeVersion: "2.0.1",
+      harness: "claude",
+      harnessVersion: "1.2.3",
+      os: "macOS 15.1",
+    ),
+  ),
+);
+
+void main() {
+  late _MockIssueReportRepository repository;
+  late MockProjectRepository projectRepository;
+  late MockConnectionService connectionService;
+  late IssueReportService service;
+
+  setUpAll(() {
+    registerFallbackValue(
+      const IssueReportSubmitRequest(
+        submissionId: "fallback",
+        title: "t",
+        description: "d",
+        source: IssueReportSource.settings,
+        platform: DevicePlatform.ios,
+        contactAllowed: false,
+        versions: null,
+        excerpt: null,
+      ),
+    );
+  });
+
+  setUp(() {
+    repository = _MockIssueReportRepository();
+    projectRepository = MockProjectRepository();
+    connectionService = MockConnectionService();
+    when(() => repository.devicePlatform).thenReturn(DevicePlatform.ios);
+    when(repository.readAppVersions).thenAnswer((_) async => _appVersions);
+    when(() => connectionService.currentStatus).thenReturn(const ConnectionStatus.disconnected());
+    service = IssueReportService(
+      repository: repository,
+      projectRepository: projectRepository,
+      connectionService: connectionService,
+      authSession: FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser())),
+    );
+  });
+
+  Future<IssueReportSubmitRequest> prepare({
+    IssueReportOrigin origin = const IssueReportFromSettings(),
+    String title = "Title",
+    String description = "Description",
+    String? excerpt,
+    bool includeVersions = true,
+  }) => service.prepare(
+    origin: origin,
+    submissionId: "isr_1",
+    title: title,
+    description: description,
+    excerpt: excerpt,
+    includeVersions: includeVersions,
+    contactAllowed: true,
+  );
+
+  group("prepare", () {
+    test("redacts the connected computer's projects and the sign-in name", () async {
+      when(() => connectionService.currentStatus).thenReturn(_connected);
+      when(projectRepository.listProjects).thenAnswer(
+        (_) async => ApiResponse.success(
+          const Projects(
+            data: [ProjectSummary(id: "p1", name: "secret-app", path: "/work/secret-app", time: null)],
+          ),
+        ),
+      );
+
+      final request = await prepare(
+        title: "  secret-app crashes for testuser ",
+        description: "Opened /work/secret-app/lib/main.dart, mail me at a@b.example",
+      );
+
+      expect(request.title, "<project-1> crashes for <user>");
+      expect(request.description, "Opened <project-1>/lib/main.dart, mail me at <email>");
+      expect(request.submissionId, "isr_1");
+      expect(request.source, IssueReportSource.settings);
+      expect(request.platform, DevicePlatform.ios);
+      expect(request.contactAllowed, isTrue);
+      expect(request.versions, _appVersions);
+      expect(request.excerpt, isNull);
+    });
+
+    test("applies only the patterns and the sign-in name with no computer connected", () async {
+      final request = await prepare(description: "Token ghp_abcdefghijklmnopqrstuvwxyz0123456789 in /Users/alex/x");
+
+      expect(request.description, "Token <secret> in ~/x");
+      verifyNever(projectRepository.listProjects);
+    });
+
+    test("leaves out unticked versions and a blank excerpt", () async {
+      final request = await prepare(origin: _agentDraft, excerpt: "  ", includeVersions: false);
+
+      expect(request.versions, isNull);
+      expect(request.excerpt, isNull);
+      expect(request.source, IssueReportSource.agent);
+    });
+
+    test("an agent draft attaches its computer's versions beside the app's", () async {
+      final request = await prepare(origin: _agentDraft, excerpt: "Error: fixture\n");
+
+      expect(
+        request.versions,
+        const IssueReportVersionsAttachment(
+          appVersion: "2.0.0",
+          os: "iOS 18.2; computer: macOS 15.1",
+          bridgeVersion: "2.0.1",
+          harness: "claude",
+          harnessVersion: "1.2.3",
+        ),
+      );
+      expect(request.excerpt, "Error: fixture\n");
+    });
+  });
+
+  group("send", () {
+    const request = IssueReportSubmitRequest(
+      submissionId: "isr_1",
+      title: "Title",
+      description: "Description",
+      source: IssueReportSource.settings,
+      platform: DevicePlatform.ios,
+      contactAllowed: false,
+      versions: null,
+      excerpt: null,
+    );
+
+    test("a duplicate counts as sent", () async {
+      when(
+        () => repository.submit(request: any(named: "request")),
+      ).thenAnswer((_) async => const IssueReportSubmitResponse(duplicate: true));
+
+      expect(await service.send(request: request), isA<IssueReportSent>());
+    });
+
+    for (final (error, failure) in [
+      (ApiError.nonSuccessCode(errorCode: 429, rawErrorString: null), IssueReportSendFailure.rateLimited),
+      (ApiError.nonSuccessCode(errorCode: 400, rawErrorString: null), IssueReportSendFailure.rejected),
+      (ApiError.nonSuccessCode(errorCode: 503, rawErrorString: null), IssueReportSendFailure.unavailable),
+      (ApiError.generic(), IssueReportSendFailure.unavailable),
+    ]) {
+      test("maps $error to $failure", () async {
+        when(() => repository.submit(request: any(named: "request"))).thenThrow(error);
+
+        final result = await service.send(request: request);
+
+        expect(result, isA<IssueReportSendFailed>().having((failed) => failed.failure, "failure", failure));
+      });
+    }
+  });
+}

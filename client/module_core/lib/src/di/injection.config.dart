@@ -37,6 +37,7 @@ import 'package:sesori_dart_core/src/api/filesystem_api.dart' as _i1068;
 import 'package:sesori_dart_core/src/api/founder_call_config_api.dart' as _i298;
 import 'package:sesori_dart_core/src/api/inbox_api.dart' as _i104;
 import 'package:sesori_dart_core/src/api/installed_app_build_api.dart' as _i258;
+import 'package:sesori_dart_core/src/api/issue_report_api.dart' as _i226;
 import 'package:sesori_dart_core/src/api/legal_api.dart' as _i835;
 import 'package:sesori_dart_core/src/api/mcp_api.dart' as _i187;
 import 'package:sesori_dart_core/src/api/message_image_api.dart' as _i938;
@@ -178,6 +179,8 @@ import 'package:sesori_dart_core/src/repositories/inbox_sections_store.dart'
     as _i534;
 import 'package:sesori_dart_core/src/repositories/installed_app_build_repository.dart'
     as _i507;
+import 'package:sesori_dart_core/src/repositories/issue_report_repository.dart'
+    as _i137;
 import 'package:sesori_dart_core/src/repositories/legal_repository.dart'
     as _i933;
 import 'package:sesori_dart_core/src/repositories/mcp_repository.dart' as _i349;
@@ -255,6 +258,8 @@ import 'package:sesori_dart_core/src/services/inbox_question_page_source.dart'
     as _i954;
 import 'package:sesori_dart_core/src/services/installation_analytics_service.dart'
     as _i285;
+import 'package:sesori_dart_core/src/services/issue_report_service.dart'
+    as _i399;
 import 'package:sesori_dart_core/src/services/mcp_authentication_service.dart'
     as _i585;
 import 'package:sesori_dart_core/src/services/mcp_service.dart' as _i948;
@@ -369,6 +374,10 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i872.FeedbackApi>(
       () => _i872.FeedbackApi(client: gh<_i442.AuthenticatedHttpApiClient>()),
+    );
+    gh.lazySingleton<_i226.IssueReportApi>(
+      () =>
+          _i226.IssueReportApi(client: gh<_i442.AuthenticatedHttpApiClient>()),
     );
     gh.lazySingleton<_i400.NotificationApi>(
       () =>
@@ -608,6 +617,13 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i993.AttributionRepository(
         api: gh<_i557.AttributionApi>(),
         claimStorage: gh<_i275.AttributionClaimStorage>(),
+      ),
+    );
+    gh.lazySingleton<_i137.IssueReportRepository>(
+      () => _i137.IssueReportRepository(
+        api: gh<_i226.IssueReportApi>(),
+        installedAppBuildApi: gh<_i258.InstalledAppBuildApi>(),
+        deviceDescriptorProvider: gh<_i442.OAuthDeviceDescriptorProvider>(),
       ),
     );
     gh.lazySingleton<_i479.ConnectionNotificationObservationApi>(
@@ -998,6 +1014,14 @@ extension GetItInjectableX on _i174.GetIt {
         voiceModeRepository: gh<_i509.VoiceModeRepository>(),
         capture: gh<_i359.VoiceCapture>(),
         connectionService: gh<_i369.ConnectionService>(),
+      ),
+    );
+    gh.lazySingleton<_i399.IssueReportService>(
+      () => _i399.IssueReportService(
+        repository: gh<_i137.IssueReportRepository>(),
+        projectRepository: gh<_i80.ProjectRepository>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        authSession: gh<_i442.AuthSession>(),
       ),
     );
     gh.lazySingleton<_i8.SessionLaunchService>(
