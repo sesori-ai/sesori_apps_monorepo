@@ -25,8 +25,8 @@ import "models/skill_frontmatter.dart";
 ///   `instructions/<agentId>.md` for an agent;
 /// - the profile's skills, each in `skills/<skillId>/SKILL.md`: YAML
 ///   frontmatter ([SkillFrontmatter]), then the skill in Markdown;
-/// - `pr-format-skill-seeded`, once the profile was given the PR format
-///   skill.
+/// - one marker file per [SeededSkill] the profile was given, such as
+///   `pr-format-skill-seeded`.
 class LearningRepository({
   required final FilesystemApi _files,
 
@@ -45,7 +45,6 @@ class LearningRepository({
 
   static const String _skillFileName = "SKILL.md";
   static const String _frontmatterFence = "---";
-  static const String _prFormatSeededFileName = "pr-format-skill-seeded";
   static const int _maxSkillIdLength = 48;
 
   /// Skill ids and profile ids alike: names a folder, never a path.
@@ -206,16 +205,19 @@ class LearningRepository({
     );
   }
 
-  /// Whether [profileId] was given the PR format skill, which it keeps even
-  /// once the skill is edited or deleted.
-  bool prFormatSkillSeeded({required String profileId}) =>
+  /// Whether [profileId] was given [skill], which it keeps even once the
+  /// skill is edited or deleted.
+  bool skillSeeded({required String profileId, required SeededSkill skill}) =>
       _folderNamePattern.hasMatch(profileId) &&
-      _files.entityType(path: _prFormatSeededPath(profileId: profileId)) != FileSystemEntityType.notFound;
+      _files.entityType(
+            path: _seededPath(profileId: profileId, skill: skill),
+          ) !=
+          FileSystemEntityType.notFound;
 
-  /// Records that [profileId] was given the PR format skill.
-  Future<void> markPrFormatSkillSeeded({required String profileId}) async {
+  /// Records that [profileId] was given [skill].
+  Future<void> markSkillSeeded({required String profileId, required SeededSkill skill}) async {
     await _replaceFile(
-      path: _prFormatSeededPath(profileId: profileId),
+      path: _seededPath(profileId: profileId, skill: skill),
       bytes: const [],
     );
   }
@@ -304,9 +306,9 @@ class LearningRepository({
   String _instructionsFile({required String profileId, required String fileName}) =>
       p.join(_directoryOf(profileId: profileId), "instructions", "$fileName.md");
 
-  String _prFormatSeededPath({required String profileId}) {
+  String _seededPath({required String profileId, required SeededSkill skill}) {
     if (!_folderNamePattern.hasMatch(profileId)) throw ArgumentError.value(profileId, "profileId", "Not a profile id");
-    return p.join(_directoryOf(profileId: profileId), _prFormatSeededFileName);
+    return p.join(_directoryOf(profileId: profileId), skill.markerFileName);
   }
 
   String _skillsDirectory({required String profileId}) {
@@ -319,4 +321,11 @@ class LearningRepository({
 
   String _skillPath({required String profileId, required String skillId}) =>
       p.join(_skillDirectory(profileId: profileId, skillId: skillId), _skillFileName);
+}
+
+/// A skill Sesori gives every profile once, and the file in the profile's
+/// learning folder that records it was given.
+enum SeededSkill({required final String markerFileName}) {
+  prFormat(markerFileName: "pr-format-skill-seeded"),
+  preferences(markerFileName: "sesori-preferences-skill-seeded"),
 }

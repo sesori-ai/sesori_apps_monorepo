@@ -19,7 +19,8 @@ enum MessageTool({
         "otherwise once that turn ends. A paused agent takes no messages until it is resumed. Find ids with list_agents. Sesori only. "
         "To hand work over, pass work_item: it lands on the agent's work list in the same call, the message names "
         "it, and the result gives its id so you can block your own wait on it. Use add_work_item with agent_id only "
-        "for list edits that need no message.",
+        "for list edits that need no message. Include the outcome, decisions, limits and how "
+        "to check it is done; keep lasting context in the item's details.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -51,7 +52,8 @@ enum MessageTool({
     readOnly: false,
     description:
         "Send a message to Sesori, your orchestrator: to report, to ask, or to answer its message. It reaches "
-        "Sesori's running turn where its harness allows, otherwise once that turn ends. Agents only.",
+        "Sesori's running turn where its harness allows, otherwise once that turn ends. Report what affects another "
+        "owner's work, a commitment or a user decision, with its impact; skip routine events. Agents only.",
     inputSchema: {
       "type": "object",
       "properties": {

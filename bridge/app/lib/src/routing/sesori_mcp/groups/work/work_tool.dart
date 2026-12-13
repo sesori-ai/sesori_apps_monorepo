@@ -90,7 +90,9 @@ enum WorkTool({
   completeWorkItem(
     wireName: "complete_work_item",
     readOnly: false,
-    description: "Mark a work item done, with an optional note on the outcome.",
+    description:
+        "Mark a work item done, with an optional note on the outcome. Complete it once the outcome is checked; put "
+        "the evidence and any gap in the note.",
     inputSchema: {
       "type": "object",
       "properties": {

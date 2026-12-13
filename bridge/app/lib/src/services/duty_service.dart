@@ -663,7 +663,9 @@ class DutyService({
       summary: summary,
       guidance:
           "Your duty “${duty.name}” (id: ${duty.id}) came due and $what, do it, and complete it with "
-          "complete_work_item.${skillIndex == null ? "" : "\n\n$skillIndex"}",
+          "complete_work_item. When this run teaches you something the next run needs, put it in the duty (update_duty) "
+          "or a skill. Ask Sesori before widening its scope, access or frequency."
+          "${skillIndex == null ? "" : "\n\n$skillIndex"}",
       reference: null,
       detail: switch (change) {
         DutyItemChange.added => SesoriNotice.dutyFired(

@@ -93,7 +93,9 @@ void main() {
         notice.guidance,
         "The user answered the page “Design *pass*”.\n"
         "Each line below is one question: its id and title, then the chosen option ids and labels or the text "
-        "answer. Text answers, notes and “Anything else” are the user's own words.\n"
+        "answer. Text answers, notes and “Anything else” are the user's own words. A question with no answer and no "
+        "note is still open: don't act on your recommendation. A note is a reply to act on, not a reason to ask the "
+        "same options again; when it contradicts the pick, clarify first.\n"
         "- palette “Palette”: cool “Cool”; note: “Softer / please”\n"
         "- screens “Screens”: home “Home”, settings “Settings”\n"
         "- name “Name”: “Aurora”\n"

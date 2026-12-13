@@ -44,13 +44,23 @@ enum PageTool({
       SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
 }
 
-/// How to write a page that reads well on a phone, for every tool that takes
-/// one.
+/// A question page's kinds and limits, for file_question_page, whose
+/// harness may not list send_page.
+const String pageFormatGuide =
+    "Question kinds: single, multiple or text. Every question gets a note field and the page ends with an "
+    '"Anything else?" field, so add no catch-all question. Images are absolute paths to png, jpg, gif or webp files. '
+    "Limits: title 200 characters, 20 images (20 MiB each, 50 MiB in all), 50 questions, 12 options per question.";
+
+/// How to write a page that reads well on a phone and asks well, for every
+/// tool that takes one.
 const String pageWritingGuide =
-    "Write for a phone screen. The intro is at most two short sentences of context, or leave it out; put details "
-    "in a section body. In bodies, prefer a short bulleted list to paragraphs, one idea per bullet, and separate "
-    "paragraphs with a blank line. An option's label names the choice in a few words; its description adds one "
-    "idea in one sentence.";
+    "Check the premise in the code, the app or the live state before you ask. Say what the user sees today and what "
+    "would change, with one example, naming things as the app shows them. Options must really differ. Mark the one "
+    "you would pick as recommended, and offer leaving things as they are when that is a real choice. For a choice "
+    "about how something looks, show an image per option. Write for a phone screen. The intro is at most two short "
+    "sentences of context, or leave it out; put details in a section body. In bodies, prefer a short bulleted list "
+    "to paragraphs, one idea per bullet, and separate paragraphs with a blank line. An option's label names the "
+    "choice in a few words; its description adds one idea in one sentence.";
 
 /// The schema of a page's intro, for every tool that takes a page.
 const Map<String, Object?> pageIntroSchema = {
@@ -106,7 +116,10 @@ const Map<String, Object?> _pageQuestionSchema = {
       "items": _pageOptionSchema,
       "description": "single and multiple only.",
     },
-    "required": {"type": "boolean", "description": "Must be answered to submit; false by default."},
+    "required": {
+      "type": "boolean",
+      "description": "send_page: must be answered to submit; a question page allows skipping it. false by default.",
+    },
   },
   "required": ["id", "title", "kind"],
   "additionalProperties": false,

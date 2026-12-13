@@ -35,7 +35,9 @@ enum AgentTool({
     readOnly: false,
     description:
         "Start a new long-lived agent in your profile, with one conversation of its own that runs with every "
-        "action approved. Its role becomes its first instructions, which it reads with get_brief. Sesori only.",
+        "action approved, within its brief's limits. Its role becomes its first "
+        "instructions, which it reads with get_brief. Create one only after the user approved it on a question page "
+        "or asked for it. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -43,10 +45,7 @@ enum AgentTool({
           "type": "string",
           "description": "A short name, unique in your profile, in up to 40 characters. The user sees it.",
         },
-        "role": {
-          "type": "string",
-          "description": "What the agent is for and how it works, in up to 4 KB. It becomes its instructions.",
-        },
+        "role": _role,
         "harness": {"type": "string", "description": "A harness id from list_harnesses."},
         "model": {
           "type": "string",
@@ -242,7 +241,8 @@ enum AgentTool({
     description:
         "Hand a session from list_outside_sessions to a new long-lived agent in your profile: the session itself "
         "becomes the agent's one conversation, so it keeps everything said so far, on the session's own harness, "
-        "folder and model, with every action approved from now on. Its role becomes its first instructions. Ask "
+        "folder and model, with every action approved from now on, within its brief's limits. Its role becomes its "
+        "first instructions. Ask "
         "the user to close the session in their terminal or IDE first, since both would write to it. Sesori only.",
     inputSchema: {
       "type": "object",
@@ -252,10 +252,7 @@ enum AgentTool({
           "type": "string",
           "description": "A short name, unique in your profile, in up to 40 characters. The user sees it.",
         },
-        "role": {
-          "type": "string",
-          "description": "What the agent is for and how it works, in up to 4 KB. It becomes its instructions.",
-        },
+        "role": _role,
         "label": {
           "type": "string",
           "description": "A short tag the user sees beside the name, in up to 40 characters.",
@@ -272,7 +269,8 @@ enum AgentTool({
         "Make a git worktree to work in, under Sesori's worktrees folder, and get its path. An existing branch, local "
         "or fetched from origin, is checked out there; a new one starts at base, or at the freshly fetched default "
         "branch. Sesori removes it "
-        "once its branch's pull request has merged and your work list is empty. Sesori and its agents only.",
+        "once its branch's pull request has merged and your work list is empty. Don't use git stash in it: all "
+        "worktrees of a repository share one stash list. Sesori and its agents only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -311,7 +309,8 @@ enum AgentTool({
     description:
         "Remove a worktree you made with create_worktree now, instead of waiting for Sesori's hourly cleanup. It "
         "is removed only when it is clean and its branch's pull request merged at its HEAD; otherwise it is kept and "
-        "the reply says why. Its branch stays. Sesori and its agents only.",
+        "the reply says why. Its branch stays. Before removing it, check nothing still works in it. Sesori and its "
+        "agents only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -325,8 +324,8 @@ enum AgentTool({
     wireName: "pause_self",
     readOnly: false,
     description:
-        "Pause yourself until Sesori resumes you, for example when you are blocked or your work is done for now. "
-        "Agents only.",
+        "Pause yourself until Sesori resumes you, only when all your activity should stop: a paused agent takes no "
+        "messages. For an ordinary wait, block the item with block_work_item. Agents only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -340,6 +339,14 @@ enum AgentTool({
   SesoriToolDefinition get definition =>
       SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
 }
+
+const Map<String, Object?> _role = {
+  "type": "string",
+  "description":
+      "What the agent is for, how it works, and its responsibilities: what it does on its own when something "
+      "happens, and what it hands back. Duties only add a schedule or a script to notice work. In up to 4 KB; it "
+      "becomes its instructions.",
+};
 
 const Map<String, Object?> _noArguments = {
   "type": "object",

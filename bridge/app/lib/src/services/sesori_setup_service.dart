@@ -63,7 +63,8 @@ class SesoriSetupService({
 }) {
   static const _brief =
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
-      "Sesori's tools are your interface to the user and their work: list them and read their guides before you act.";
+      "Sesori's tools are your interface to the user and their work: call get_brief now, and load a tool guide when its "
+      "subject comes up.";
 
   static const _learnChoice = "Learn from my past sessions";
   static const _freshChoice = "Start fresh";
@@ -179,7 +180,7 @@ class SesoriSetupService({
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
       stored();
-      await _learning.seedPrFormatSkill(profileId: profile.id);
+      await _learning.seedDefaultSkills(profileId: profile.id);
       await _legacyTasks.adopt(profileId: profile.id);
       await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness);
       // Waits for the brief's turn, so it never holds up setup's answer.
@@ -196,7 +197,7 @@ class SesoriSetupService({
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
       stored();
-      await _learning.seedPrFormatSkill(profileId: profile.id);
+      await _learning.seedDefaultSkills(profileId: profile.id);
       await _startFirstOrchestrator(profile: profile, isFirstProfile: false, harness: harness);
       return await _summary(
         profile: profile,
@@ -205,8 +206,8 @@ class SesoriSetupService({
     },
   );
 
-  /// Gives every profile that is not archived its PR format skill if it
-  /// never had it, and, when it has no orchestrator, a new one on the
+  /// Gives every profile that is not archived the default skills it never
+  /// had, and, when it has no orchestrator, a new one on the
   /// profile's harness, with a [SesoriNotice.sesoriRestarted] brief. The
   /// profile keeps everything keyed to it; only the lost orchestrator's own
   /// conversation and work list are gone.
@@ -219,8 +220,8 @@ class SesoriSetupService({
       final orchestrators = await _agents.orchestratorsByProfile();
       for (final profile in await _profiles.listProfiles()) {
         if (profile.archivedAt != null) continue;
-        // Profiles from before the PR format skill shipped get it here, once.
-        await _learning.seedPrFormatSkill(profileId: profile.id);
+        // Profiles from before a default skill shipped get it here, once.
+        await _learning.seedDefaultSkills(profileId: profile.id);
         if (orchestrators.containsKey(profile.id)) continue;
         final pluginId = profile.orchestratorPluginId;
         final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;

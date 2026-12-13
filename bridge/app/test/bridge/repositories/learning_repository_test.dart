@@ -175,14 +175,19 @@ void main() {
       );
     });
 
-    test("records the PR format seed per profile, and never outside the profile's folder", () async {
-      expect(learning.prFormatSkillSeeded(profileId: "profile-1"), isFalse);
-      await learning.markPrFormatSkillSeeded(profileId: "profile-1");
-      expect(learning.prFormatSkillSeeded(profileId: "profile-1"), isTrue);
-      expect(learning.prFormatSkillSeeded(profileId: "profile-2"), isFalse);
+    test("records each seed per profile, and never outside the profile's folder", () async {
+      expect(learning.skillSeeded(profileId: "profile-1", skill: SeededSkill.prFormat), isFalse);
+      await learning.markSkillSeeded(profileId: "profile-1", skill: SeededSkill.prFormat);
+      expect(learning.skillSeeded(profileId: "profile-1", skill: SeededSkill.prFormat), isTrue);
+      expect(learning.skillSeeded(profileId: "profile-1", skill: SeededSkill.preferences), isFalse);
+      expect(learning.skillSeeded(profileId: "profile-2", skill: SeededSkill.prFormat), isFalse);
+      expect(File(p.join(root.path, "profile-1", "pr-format-skill-seeded")).existsSync(), isTrue);
 
-      expect(learning.prFormatSkillSeeded(profileId: "../profile-1"), isFalse);
-      await expectLater(learning.markPrFormatSkillSeeded(profileId: "../profile-2"), throwsArgumentError);
+      expect(learning.skillSeeded(profileId: "../profile-1", skill: SeededSkill.prFormat), isFalse);
+      await expectLater(
+        learning.markSkillSeeded(profileId: "../profile-2", skill: SeededSkill.preferences),
+        throwsArgumentError,
+      );
     });
 
     test("skips a SKILL.md it cannot read and refuses an agent skill without agents", () async {

@@ -28,6 +28,7 @@ import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/pr_format_skill.dart";
+import "package:sesori_bridge/src/services/sesori_preferences_skill.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -338,55 +339,87 @@ void main() {
   Future<SesoriProfileSummary> listed(String name) async =>
       (await service.state()).profiles.singleWhere((profile) => profile.name == name);
 
-  group("PR format skill", () {
+  group("Default skills", () {
     Future<List<SesoriSkill>> skillsOf(String profileId) => learning.skillsOfProfile(profileId: profileId);
+    Future<Set<String>> idsOf(String profileId) async => {for (final skill in await skillsOf(profileId)) skill.id};
 
-    test("a new profile gets the PR format skill, shared with everyone", () async {
+    test("a new profile gets the PR format and preferences skills, shared with everyone", () async {
       await service.setUp(profileName: "Work", pluginId: "fake");
 
-      final [skill] = await skillsOf((await listed("Work")).id);
-      expect(skill.id, "pr-format");
-      expect(skill.name, prFormatSkillName);
-      expect(skill.description, prFormatSkillDescription);
-      expect(skill.audience, const SesoriSkillAudience.everyone(returnToAgentIds: []));
-      expect(skill.learnedByAgentId, isNull);
-      expect(skill.text, prFormatSkillText);
+      final skills = await skillsOf((await listed("Work")).id);
+      final prFormat = skills.singleWhere((skill) => skill.id == "pr-format");
+      expect(prFormat.name, prFormatSkillName);
+      expect(prFormat.description, prFormatSkillDescription);
+      expect(prFormat.audience, const SesoriSkillAudience.everyone(returnToAgentIds: []));
+      expect(prFormat.learnedByAgentId, isNull);
+      expect(prFormat.text, prFormatSkillText);
+      final preferences = skills.singleWhere((skill) => skill.id == "sesori-preferences");
+      expect(preferences.name, sesoriPreferencesSkillName);
+      expect(preferences.description, sesoriPreferencesSkillDescription);
+      expect(preferences.audience, const SesoriSkillAudience.everyone(returnToAgentIds: []));
+      expect(preferences.learnedByAgentId, isNull);
+      expect(preferences.text, sesoriPreferencesSkillText);
+      expect(skills, hasLength(2));
     });
 
-    test("a profile from before it shipped gets it once at start", () async {
+    test("a profile from before they shipped gets them once at start", () async {
       final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
       expect(await skillsOf(profile.id), isEmpty);
 
       await service.ensureOrchestrators();
       await service.ensureOrchestrators();
 
-      expect([for (final skill in await skillsOf(profile.id)) skill.id], ["pr-format"]);
+      expect(await idsOf(profile.id), {"pr-format", "sesori-preferences"});
+    });
+
+    test("a profile that already keeps a sesori-preferences skill keeps it as it is", () async {
+      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      await learning.writeSkill(
+        profileId: profile.id,
+        skill: const SesoriSkill(
+          id: "sesori-preferences",
+          name: "sesori-preferences",
+          description: "Mine.",
+          audience: SesoriSkillAudience.everyone(returnToAgentIds: []),
+          learnedByAgentId: null,
+          createdAt: 0,
+          text: "My own rules.",
+        ),
+      );
+
+      await service.ensureOrchestrators();
+
+      final skills = await skillsOf(profile.id);
+      expect({for (final skill in skills) skill.id}, {"pr-format", "sesori-preferences"});
+      expect(skills.singleWhere((skill) => skill.id == "sesori-preferences").text, "My own rules.");
     });
 
     test("a deleted or edited skill is never brought back or overwritten", () async {
       await service.setUp(profileName: "Work", pluginId: "fake");
       final home = await service.addProfile(profileName: "Home", pluginId: "fake");
       final work = await listed("Work");
-      final [seeded] = await skillsOf(work.id);
+      final seeded = (await skillsOf(work.id)).singleWhere((skill) => skill.id == "pr-format");
       await learning.writeSkill(
         profileId: work.id,
         skill: seeded.copyWith(text: "My own rules."),
       );
-      Directory(p.join(learningRoot.path, home.id, "skills", "pr-format")).deleteSync(recursive: true);
+      for (final id in ["pr-format", "sesori-preferences"]) {
+        Directory(p.join(learningRoot.path, home.id, "skills", id)).deleteSync(recursive: true);
+      }
 
       await service.ensureOrchestrators();
 
-      expect([for (final skill in await skillsOf(work.id)) skill.text], ["My own rules."]);
+      expect((await skillsOf(work.id)).singleWhere((skill) => skill.id == "pr-format").text, "My own rules.");
       expect(await skillsOf(home.id), isEmpty);
     });
 
-    test("each profile gets its own copy", () async {
+    test("each profile gets its own copies", () async {
       await service.setUp(profileName: "Work", pluginId: "fake");
       final home = await service.addProfile(profileName: "Home", pluginId: "fake");
       final work = await listed("Work");
 
-      expect([for (final skill in await skillsOf(work.id)) skill.id], ["pr-format"]);
-      expect([for (final skill in await skillsOf(home.id)) skill.id], ["pr-format"]);
+      expect(await idsOf(work.id), {"pr-format", "sesori-preferences"});
+      expect(await idsOf(home.id), {"pr-format", "sesori-preferences"});
     });
   });
 
@@ -582,8 +615,8 @@ void main() {
           for (final profile in (await service.state()).profiles)
             profile.name: (profile.agentCount, profile.skillCount),
         },
-        // Each profile also has its PR format skill.
-        {"Work": (1, 3), home.name: (0, 1)},
+        // Each profile also has its PR format and preferences skills.
+        {"Work": (1, 4), home.name: (0, 2)},
       );
     });
 

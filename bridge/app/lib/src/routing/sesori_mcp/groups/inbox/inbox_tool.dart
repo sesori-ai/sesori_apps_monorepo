@@ -26,8 +26,9 @@ enum InboxTool({
         "options, or input only the user can give. It never blocks you: keep working, and the user's answers "
         "come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until "
         "the user opens the page you can add questions with add_to_question_page, so collect related questions "
-        "on one page instead of filing several. The page has the same sections, images, question kinds and "
-        "limits as send_page. $pageWritingGuide The user picks in settings which priorities notify their "
+        "on one page instead of filing several. $pageFormatGuide $pageWritingGuide Put choices you made without "
+        "asking in a “Decided without asking” section, one line each. The user picks in settings which priorities "
+        "notify their "
         "phone; high and urgent by default. When a page goes stale, or the user answers it in chat, change it "
         "with update_question_page or withdraw it with dismiss_question_page rather than leaving it waiting. The user may instead reject the whole page: then "
         "act on none of its questions, follow up in chat on their note if they left one, and otherwise take it "
@@ -140,7 +141,9 @@ enum InboxTool({
     readOnly: false,
     description:
         "File a To-do in the user's To-dos in the Sesori app: something only the user can do, such as signing, "
-        "paying or logging in. Write the details as step-by-step instructions with links by default, and give a "
+        "paying or logging in. Before filing, check that no agent can do it with the access it has and that it is not "
+        "done already, never a test an agent could run. When it asks for account access, ask for the narrowest the "
+        "provider enforces. Write the details as step-by-step instructions with links by default, and give a "
         "one-line summary for the list row (without one the app shows the first line of the details). It never "
         "blocks you; the user marks it done, rejects it, or sends it back for you to refine, each with an optional "
         "note, and that comes back to you later as a Sesori notice. Refine it with update_todo. When a To-do goes "

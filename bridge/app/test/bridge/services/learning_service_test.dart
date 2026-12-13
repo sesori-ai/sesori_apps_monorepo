@@ -429,7 +429,7 @@ void main() {
         (result) => result.text,
         "text",
         "Saved the new skill “Release checklist” (id: release-checklist), which only you load. Sesori and the user "
-            "are told.",
+            "are told. It uses 7 of 8192 bytes.",
       ),
     );
     expect(

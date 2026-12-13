@@ -36,8 +36,8 @@ class AgentToolGroup({
   @override
   String get instructions =>
       "In Sesori's own sessions, call get_brief when your conversation starts and again after every compaction: "
-      "it holds who you are and your instructions. Prefer create_worktree for git worktrees; Sesori removes them after "
-      "their PR merges and your work list is empty. If your instructions name another worktree folder, follow them.";
+      "it holds who you are and your instructions. Prefer create_worktree for git worktrees; Sesori removes one once "
+      "its PR merged, it is clean and your work is done. If your instructions name another worktree folder, follow them.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in AgentTool.values) tool.definition];
@@ -257,7 +257,10 @@ class AgentToolGroup({
           "You are ${member.name}${member.label == null ? "" : " (${member.label})"}, one of Sesori's long-lived "
               "agents. Sesori, the user's orchestrator, gives you your work.",
       },
-      if (member.role == SesoriAgentRole.orchestrator) sesoriPlaybook,
+      switch (member.role) {
+        SesoriAgentRole.orchestrator => sesoriPlaybook,
+        SesoriAgentRole.agent => sesoriAgentPlaybook,
+      },
       if (member.pause case final pause?)
         switch (pause.pausedBy) {
           SesoriAgentPauser.user => "The user paused you. Do nothing until you are resumed.",
@@ -273,8 +276,12 @@ class AgentToolGroup({
 
   String _openWorkLine({required WorkItem item}) {
     final open = item.subtasks.where((subtask) => subtask.completedAt == null).length;
+    final blocked = switch (item.state) {
+      WorkItemBlocked(:final block) => ", blocked: ${block.reason}",
+      WorkItemOpen() || WorkItemCompleted() => "",
+    };
     return "- ${item.name} (id: ${item.id})"
-        "${item.subtasks.isEmpty ? "" : ", $open of ${item.subtasks.length} subtasks open"}";
+        "${item.subtasks.isEmpty ? "" : ", $open of ${item.subtasks.length} subtasks open"}$blocked";
   }
 
   String _retirementText({required SesoriAgentRetirement retirement}) {

@@ -75,7 +75,8 @@ enum DutyTool({
         "Sesori only. Create a duty: recurring work that, each time it is due, adds one item to its owner's work "
         "list and tells the owner after its turn. It is due on a schedule, or when its script reports something "
         "new; while a script duty's item is not completed, new output is added to that item instead. The user sees "
-        "duties in their Calendar.",
+        "duties in their Calendar. Create one only after the user approved it or asked for it, except reviews your "
+        "brief schedules.",
     inputSchema: {
       "type": "object",
       "properties": {
