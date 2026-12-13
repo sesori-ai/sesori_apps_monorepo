@@ -1712,6 +1712,7 @@ void main() {
       allOf([
         contains("change how work is split across agents, schedule a once duty you own"),
         contains("“Team split review (1 week)” a week out (create_duty)"),
+        contains("move the review already scheduled there and reset its name and item_name to that one (update_duty)"),
         contains("“Team split review (1 month)” a month after the 1-week one"),
         contains("“Team split review (quarterly)” three months after any later one"),
       ]),
