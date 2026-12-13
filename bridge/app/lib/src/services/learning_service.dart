@@ -11,6 +11,7 @@ import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "pr_format_skill.dart";
+import "sesori_preferences_skill.dart";
 import "session_notice_service.dart";
 
 /// Why [LearningService] refused a call.
@@ -98,32 +99,64 @@ class LearningService({
   /// How many skills [profileId] has.
   int countSkills({required String profileId}) => _learning.countSkills(profileId: profileId);
 
-  /// Gives [profileId] the bundled PR format skill, shared with everyone,
-  /// unless it was given it before: the profile keeps a record that it was,
-  /// so a skill the user edits or deletes is never written again. A failure
-  /// is logged, and tried again at the next call.
-  Future<void> seedPrFormatSkill({required String profileId}) => _lock.use(
+  /// Gives [profileId] the bundled default skills, each shared with
+  /// everyone, unless it was given that skill before: the profile keeps a
+  /// record of each, so a skill the user edits or deletes is never written
+  /// again. A skill the profile already keeps under the seed's id, such as
+  /// a sesori-preferences skill Sesori wrote itself, stays as it is. A
+  /// failure is logged, and tried again at the next call.
+  Future<void> seedDefaultSkills({required String profileId}) => _lock.use(
     operation: () async {
-      try {
-        if (_learning.prFormatSkillSeeded(profileId: profileId)) return;
+      await _seed(
+        profileId: profileId,
+        skill: SeededSkill.prFormat,
+        skillId: "pr-format",
+        name: prFormatSkillName,
+        description: prFormatSkillDescription,
+        text: prFormatSkillText,
+      );
+      await _seed(
+        profileId: profileId,
+        skill: SeededSkill.preferences,
+        skillId: "sesori-preferences",
+        name: sesoriPreferencesSkillName,
+        description: sesoriPreferencesSkillDescription,
+        text: sesoriPreferencesSkillText,
+      );
+    },
+  );
+
+  Future<void> _seed({
+    required String profileId,
+    required SeededSkill skill,
+    required String skillId,
+    required String name,
+    required String description,
+    required String text,
+  }) async {
+    try {
+      if (_learning.skillSeeded(profileId: profileId, skill: skill)) return;
+      // A skill the profile already keeps under that id stays as it is, even
+      // one that doesn't parse; an interrupted write's leftovers don't count.
+      if (!_learning.skillFileExists(profileId: profileId, skillId: skillId)) {
         await _learning.writeSkill(
           profileId: profileId,
           skill: SesoriSkill(
-            id: _learning.newSkillId(profileId: profileId, name: prFormatSkillName),
-            name: prFormatSkillName,
-            description: prFormatSkillDescription,
+            id: skillId,
+            name: name,
+            description: description,
             audience: const SesoriSkillAudience.everyone(returnToAgentIds: []),
             learnedByAgentId: null,
             createdAt: _clock.now().millisecondsSinceEpoch,
-            text: prFormatSkillText,
+            text: text,
           ),
         );
-        await _learning.markPrFormatSkillSeeded(profileId: profileId);
-      } on Object catch (error, stackTrace) {
-        Log.w("Could not give Sesori profile $profileId the PR format skill", error, stackTrace);
       }
-    },
-  );
+      await _learning.markSkillSeeded(profileId: profileId, skill: skill);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not give Sesori profile $profileId the $name skill", error, stackTrace);
+    }
+  }
 
   /// Replaces the caller's own instructions with [text].
   Future<void> updateInstructions({required SesoriToolCaller caller, required String text}) async {

@@ -33,7 +33,8 @@ class SesoriMcpRequestDispatcher({
   static const String _instructionsLead =
       "Sesori's tools, served by the Sesori bridge on this computer. The bridge keeps this computer awake as the "
       "user's Keep computer awake setting asks, so never run caffeinate, systemd-inhibit, powercfg or another "
-      "keep-awake command yourself, not even before a wake-up or while waiting on a PR.";
+      "keep-awake command yourself, not even before a wake-up or while waiting on a PR. When you point the user at a "
+      "file, write a Markdown link with its absolute path.";
 
   /// Lists and returns the granted groups' guides, for harnesses that load no
   /// Sesori skill.
@@ -152,10 +153,8 @@ class SesoriMcpRequestDispatcher({
     required List<SesoriToolGroup> groups,
     required Map<SesoriToolGroupId, SesoriToolGuide> guides,
   }) {
-    final guideInstructions =
-        "For a group's full how-to, use its Sesori skill when your skills list one (${_skillNames(guides: guides)}). "
-        "The skill and $getGuideTool hold the same text: once you have loaded the skill, don't call $getGuideTool; "
-        "call it only when no such skill is listed.";
+    const guideInstructions =
+        "For a group's full how-to, read its Sesori skill when your skills list one; otherwise call $getGuideTool.";
     String? requested;
     try {
       requested = params == null ? null : SesoriMcpInitializeParams.fromJson(params).protocolVersion;

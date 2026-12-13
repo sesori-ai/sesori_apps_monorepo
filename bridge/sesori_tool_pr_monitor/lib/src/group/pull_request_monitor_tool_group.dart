@@ -38,7 +38,8 @@ class PullRequestMonitorToolGroup({
   @override
   String get instructions =>
       "watch_pr has Sesori watch a GitHub pull request and message this session a [PR Monitor] report when its CI, "
-      "reviews, comments or state change; call it right after you open a PR, then end your turn instead of polling.";
+      "reviews, comments or state change; call it right after you open a PR, or for one you wait on. Reports arrive on "
+      "their own: never poll; go on with other work, or end your turn when there is none.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in PullRequestMonitorTool.values) tool.definition];
@@ -425,7 +426,7 @@ class PullRequestMonitorToolGroup({
       "the user chose to have this PR merged without waiting for human review. Marking it ready, automatically or "
       "with mark_pr_ready, is the merge approval: Sesori makes one squash-merge attempt for the accepted head, "
       "titled with only the PR title. When nothing is left to do and the label is absent, call mark_pr_ready; never "
-      "hold it back to wait for a human.";
+      "hold it back for a human beyond the reviewers the watch requires.";
 
   static const String _readyLabelRemovedText =
       'The "$agentReadyLabel" label it carried was removed: that handoff was made without auto-merge, so assess the '
@@ -519,33 +520,34 @@ class PullRequestMonitorToolGroup({
     return run(target);
   }
 
-  SesoriToolResult _watchResult({required PullRequestTarget target, required PullRequestWatchStart result}) =>
-      switch (result) {
-        PullRequestWatchStarted(:final title, :final report, :final autoMerge, :final readyLabelRemoved) =>
-          SesoriToolSuccess(
-            text:
-                'Started watching ${target.displayKey} — "$title". Reports arrive in this session as messages; end '
-                "your turn instead of polling.${autoMerge.enabled ? " Auto-merge enabled: $_autoMergeGuidance" : ""}"
-                "${readyLabelRemoved ? " $_readyLabelRemovedText" : ""}\n\n$report",
-          ),
-        PullRequestAlreadyWatched(:final status) => SesoriToolSuccess(
-          text: "Already watching ${target.displayKey} in this session.\n${_statusLine(status: status)}",
-        ),
-        PullRequestIdentityFailed(:final error) => SesoriToolFailure(
-          text: "Cannot watch ${target.displayKey}: resolving the gh account failed. ${error.message}",
-        ),
-        PullRequestFetchFailed(:final error) => SesoriToolFailure(text: "Cannot watch ${target.displayKey}: $error"),
-        PullRequestReadyResetFailed(:final error) => SesoriToolFailure(
-          text:
-              'Cannot watch ${target.displayKey} with auto-merge: removing the "$agentReadyLabel" label it carries '
-              "failed: $error",
-        ),
-        PullRequestAlreadyEnded(:final state) => SesoriToolFailure(
-          text:
-              "Cannot watch ${target.displayKey}: it is already "
-              "${state == PullRequestState.merged ? "merged" : "closed"}.",
-        ),
-      };
+  SesoriToolResult _watchResult({
+    required PullRequestTarget target,
+    required PullRequestWatchStart result,
+  }) => switch (result) {
+    PullRequestWatchStarted(:final title, :final report, :final autoMerge, :final readyLabelRemoved) => SesoriToolSuccess(
+      text:
+          'Started watching ${target.displayKey} — "$title". Reports arrive in this session as messages: never '
+          "poll; go on with other work, or end your turn when there is none.${autoMerge.enabled ? " Auto-merge enabled: $_autoMergeGuidance" : ""}"
+          "${readyLabelRemoved ? " $_readyLabelRemovedText" : ""}\n\n$report",
+    ),
+    PullRequestAlreadyWatched(:final status) => SesoriToolSuccess(
+      text: "Already watching ${target.displayKey} in this session.\n${_statusLine(status: status)}",
+    ),
+    PullRequestIdentityFailed(:final error) => SesoriToolFailure(
+      text: "Cannot watch ${target.displayKey}: resolving the gh account failed. ${error.message}",
+    ),
+    PullRequestFetchFailed(:final error) => SesoriToolFailure(text: "Cannot watch ${target.displayKey}: $error"),
+    PullRequestReadyResetFailed(:final error) => SesoriToolFailure(
+      text:
+          'Cannot watch ${target.displayKey} with auto-merge: removing the "$agentReadyLabel" label it carries '
+          "failed: $error",
+    ),
+    PullRequestAlreadyEnded(:final state) => SesoriToolFailure(
+      text:
+          "Cannot watch ${target.displayKey}: it is already "
+          "${state == PullRequestState.merged ? "merged" : "closed"}.",
+    ),
+  };
 
   SesoriToolResult _reportResult({required PullRequestTarget target, required PullRequestReportResult result}) =>
       switch (result) {

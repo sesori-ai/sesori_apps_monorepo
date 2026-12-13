@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:sesori_shared/sesori_shared.dart"
     show
         SesoriSkill,
@@ -91,9 +93,10 @@ class LearningToolGroup({required final LearningService _learning}) implements S
           text: requiredToolText(value: args.text, field: "text"),
         );
         final skill = saved.skill;
+        final size = "It uses ${utf8.encode(skill.text).length} of ${LearningRepository.maxSkillBytes} bytes.";
         return saved.created
-            ? "Saved the new skill “${skill.name}” (id: ${skill.id}), ${_audience(skill: skill)}."
-            : "Saved your changes to “${skill.name}” (id: ${skill.id}).";
+            ? "Saved the new skill “${skill.name}” (id: ${skill.id}), ${_audience(skill: skill)}. $size"
+            : "Saved your changes to “${skill.name}” (id: ${skill.id}). $size";
       case LearningTool.attachSkill:
         final args = _arguments.parse(json: arguments, fromJson: AttachSkillArguments.fromJson);
         if (args.agentIds.isEmpty) throw const InvalidToolArguments(reason: "agent_ids needs at least one agent id.");
@@ -137,7 +140,8 @@ class LearningToolGroup({required final LearningService _learning}) implements S
         "description is longer than ${LearningService.maxDescriptionLength} characters.",
       LearningRefusal.blankText => "text is empty.",
       LearningRefusal.textTooLong =>
-        "text is longer than ${LearningRepository.maxSkillBytes} bytes. Split it into smaller skills.",
+        "text is longer than ${LearningRepository.maxSkillBytes} bytes, so nothing was saved. Merge rules or split it "
+            "into smaller skills.",
       LearningRefusal.noticeMarker => "name and description cannot hold Sesori's notice markers.",
       LearningRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
       LearningRefusal.notAttachable => "Only an agent's own skill can be attached to more agents.",

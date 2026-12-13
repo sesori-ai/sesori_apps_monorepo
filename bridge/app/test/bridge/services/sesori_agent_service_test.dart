@@ -422,11 +422,11 @@ void main() {
     expect(plugin.releasedSessions, isEmpty);
     expect(await agents.pendingOpeningNotice(agentId: agent.id), isNull);
 
-    // An agent's brief has no playbook: only Sesori plans the team.
+    // An agent's brief has the agents' rules, not the playbook: only Sesori plans the team.
     expect(
       await succeeded(tool: "get_brief", sessionId: agent.sessionId),
       "You are SEO (site), one of Sesori's long-lived agents. Sesori, the user's orchestrator, gives you your work."
-      "\n\nYour instructions:\n\nKeep the landing pages ranking.\n\nYou have no skills yet.",
+      "\n\n$sesoriAgentPlaybook\n\nYour instructions:\n\nKeep the landing pages ranking.\n\nYou have no skills yet.",
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
@@ -1699,10 +1699,24 @@ void main() {
     expect(
       sesoriPlaybook,
       allOf([
-        contains("one skill named sesori-preferences, shared with everyone"),
-        contains("Read it before you file a question page, and ask only what it leaves open."),
-        contains("After each answer, an answer already sent to an agent included, add any lasting rule it shows"),
-        contains("to stay under the 8 KB cap"),
+        contains("Keep the user's lasting preferences in the shared skill sesori-preferences."),
+        contains("Read it before you file a question page or make a call the user might want to make"),
+        contains("After each answer, note or chat correction, an answer already sent to an agent included"),
+        contains("move them to a shared skill named preferences-<project>"),
+        isNot(contains("drop old ones")),
+      ]),
+    );
+  });
+
+  test("the agent playbook routes questions and consequential actions through Sesori", () {
+    expect(
+      sesoriAgentPlaybook,
+      allOf([
+        contains("Sesori is your only line to the user: never ask the user directly."),
+        contains("are not permission for everything. Ask Sesori first"),
+        contains("Never record one as left alone unless the user declined it."),
+        contains("While you wait, block the item and take your next open one; never poll."),
+        contains("Never print a secret"),
       ]),
     );
   });
@@ -1750,6 +1764,13 @@ void main() {
       agentId: seo.id,
       draft: const WorkItemDraft(name: "Audit links", summary: null, details: null, subtasks: [], dutyId: null),
     );
+    await work.blockItem(
+      caller: sesori,
+      agentId: seo.id,
+      itemId: audit.item.id,
+      reason: "Waits on the crawl",
+      waitingOn: const [],
+    );
     final done = await work.addItem(
       caller: sesori,
       agentId: seo.id,
@@ -1767,7 +1788,7 @@ void main() {
       endsWith(
         "Your open work:\n"
         "- Ship the fix (id: ${ship.item.id}), 1 of 2 subtasks open\n"
-        "- Audit links (id: ${audit.item.id})\n\n"
+        "- Audit links (id: ${audit.item.id}), blocked: Waits on the crawl\n\n"
         "You have no skills yet.",
       ),
     );

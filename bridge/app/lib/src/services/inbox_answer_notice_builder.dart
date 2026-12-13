@@ -18,6 +18,11 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "Handle effects on other agents and any To-dos the answer creates too. Use message_agent for all of it, "
       "because text you only write in your reply reaches no agent.";
 
+  static const String _closing =
+      "Act on each item as its line says, and acknowledge them in one short line. Before acting, put the decisions "
+      "needed to resume in the waiting item's details. Then add any lasting rule these answers show to "
+      "sesori-preferences.";
+
   /// [pages] the user answered or rejected and [todos] the user settled, each oldest
   /// first. [agentNames] maps the ids of the profile's members to their
   /// names, for the `for` tags; an item whose agent left has none and is
@@ -134,7 +139,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
               "${reportItem(todo: todo)}: the user discarded it; nothing was sent. Don't file it again. Their note: "
                   "${_text.userText(text: note)}",
           },
-        "Act on each item as its line says, and acknowledge them in one short line.",
+        _closing,
       ].join("\n"),
       reference: null,
       detail: SesoriNotice.pagesAnswered(
@@ -249,8 +254,9 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "Sesori has this answer too. Act only on your own questions: a note or answer that reaches beyond your work, "
       "such as telling another agent, is Sesori's. Act only on what was answered; if a question you need was left "
       "unanswered, block your item on Sesori with block_work_item. After a rejection or a can't do, act on none of "
-      "it and leave your item blocked for Sesori, unless the note clearly says to go ahead another way; then lift "
-      "it with unblock_work_item. It was filed at ${filedAt.toUtc().toIso8601String()}: re-check the current state "
+      "it and leave your item blocked for Sesori; send any alternative the note suggests to Sesori with "
+      "message_sesori. Before acting on an answer, put the decisions needed to resume in your item's details. It was "
+      "filed at ${filedAt.toUtc().toIso8601String()}: re-check the current state "
       "before acting, and if the answer no longer fits, tell Sesori with message_sesori instead of acting. A later "
       "message from Sesori wins over your reading of this.";
 

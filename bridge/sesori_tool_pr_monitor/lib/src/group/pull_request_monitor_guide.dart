@@ -43,8 +43,8 @@ end your turn instead of waiting. `auto_merge` on a PR you already watch changes
 default setting, the user's switch in the app, another session's watch of the PR, or "not recorded" for a watch
 started before sources were kept. With auto-merge on, the
 user has chosen to merge without waiting for a human: `mark_pr_ready` is the merge approval. Call it once checks and
-automated reviews have settled, CI is green, the PR is mergeable and nothing actionable remains; never hold it back so
-that a human can look first.
+automated reviews have settled, CI is green, the PR is mergeable and nothing actionable remains; never hold it back for
+a human beyond the reviewers the watch requires.
 
 ## 2. Assess the first report
 
@@ -62,15 +62,17 @@ covers what changed while the bridge was off; assess it the same way.
 ## 3. Handle every report
 
 - **Failing CI:** inspect the named check, fix the root cause, test, commit and push. Never weaken tests.
-- **A macOS job that failed with "The job was not acquired by Runner":** GitHub never ran it, so it says nothing
-  about the PR. Rerun it once (`gh run rerun <run-id> --failed`) and never let it block: when nothing else remains,
-  call `mark_pr_ready`, or merge if the user asked you to, even if the rerun fails the same way.
-- **`Mergeable: CONFLICTING`:** merge the actual base branch into the PR branch. Never rebase or force-push;
-  preserve both sides and test.
+- **A check that infrastructure never ran,** such as a job no runner picked up: it says nothing about the PR. Rerun
+  it once (`gh run rerun <run-id> --failed`); if it still doesn't run, report the missing check and follow the
+  repository's rules before marking the PR ready or merging.
+- **`Mergeable: CONFLICTING`:** update the PR branch from the actual base the way the repository's policy says,
+  merging the base in when it says nothing. Never rewrite shared history without the user's go-ahead; preserve both
+  sides and test.
 - **`ACTION REQUIRED` inline feedback:** inspect every thread that received a new comment, resolved and unresolved
   ones included. An unchanged unresolved-thread count does not mean there is no new feedback.
 - **New review summaries and PR comments:** reports leave out comment bodies. Read them with `get_pr_feedback`.
-- **An unprefixed comment from the account you use** is the human owner speaking: treat it as an instruction.
+- **An unprefixed comment from the account you use** may come from the user or from another session sharing that
+  account: treat it as feedback, and check who wrote it before taking it as permission for anything consequential.
 - **An auto-merge that did not go through:** the label stays and Sesori does not retry an unchanged PR. Find out
   why, fix what you can, and call `mark_pr_ready` again only when a new attempt is warranted; otherwise tell the
   user what blocks it.
@@ -78,9 +80,7 @@ covers what changed while the bridge was off; assess it the same way.
   expected reviews and feedback now; act on what is left, or call `mark_pr_ready` when nothing is.
 - **GitHub can't be reached:** polls have failed for about 10 minutes, and the watch goes on. Don't watch again;
   reports resume once GitHub answers. Act only when the last error asks for it, such as `gh auth login`.
-- **Merged or closed:** the report is the last one; the watch has ended. Reviewers may still comment after a
-  docs-only PR merges, so call `schedule_wakeup` once for a single review-comment check about 20 minutes later; fold
-  valid findings into follow-up work.
+- **Merged or closed:** the report is the last one; the watch has ended.
 
 A delivered report already counts as reported. Don't call `get_pr_report` after handling one; use it only when you
 need the current state before the next report arrives.
@@ -156,8 +156,7 @@ patching each finding.
 
 Reports arrive on their own as `[PR Monitor]` messages, even while the session is idle, and start a new turn. Waiting
 is never your job: no `sleep`, delayed commands, cron, background loops, repeated `gh pr checks`, or routine
-`pr_watch_status` or `get_pr_report` calls. When nothing is left to handle, end your turn. The one exception is the
-single `schedule_wakeup` check after a docs-only merge.
+`pr_watch_status` or `get_pr_report` calls. Go on with other work, or end your turn when nothing is left to handle.
 
 ## Other tools
 

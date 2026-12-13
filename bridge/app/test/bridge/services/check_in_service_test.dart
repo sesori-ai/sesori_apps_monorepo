@@ -164,7 +164,8 @@ void main() {
       sent.notice.guidance,
       allOf(
         contains("Compare where each project stands with its success-<project> skill and name the biggest gap."),
-        contains("Propose the agent or duty that closes it on a question page, or give the work to an existing agent."),
+        contains("Give the work to an existing agent when one fits; propose a new agent or duty on a question page"),
+        contains("don't propose again what the user declined or a waiting page asks"),
         contains("For a project with no success skill yet, propose one on that page."),
       ),
     );
