@@ -20,8 +20,9 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
 
   static const String _closing =
       "Act on each item as its line says, and acknowledge them in one short line. Once its block lifts, the waiting "
-      "item keeps these answers: get_work_item shows them. Then add any lasting rule these answers show to "
-      "sesori-preferences.";
+      "item keeps its question-page answers until it is blocked again: get_work_item shows them. Before acting on a "
+      "To-do, and before blocking an item again, save the decisions you need in the item's details. Then add any "
+      "lasting rule these answers show to sesori-preferences.";
 
   /// [pages] the user answered or rejected and [todos] the user settled, each oldest
   /// first. [agentNames] maps the ids of the profile's members to their
@@ -212,7 +213,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       ],
       QuestionPagePending() || QuestionPageWithdrawn() => null,
     };
-    return lines == null ? null : [...lines, _relayGuidance(filedAt: page.createdAt)].join("\n");
+    return lines == null ? null : [...lines, _relayGuidance(filedAt: page.createdAt, keeping: _pageKeeping)].join("\n");
   }
 
   /// The message for the agent [todo] was filed for once the user did it or
@@ -231,7 +232,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       outcome,
       if (todo.details.trim().isNotEmpty) "What it asked:\n${todo.details.trim()}",
       if (note case final note? when note.trim().isNotEmpty) "Their note: ${_text.userText(text: note)}",
-      _relayGuidance(filedAt: todo.createdAt),
+      _relayGuidance(filedAt: todo.createdAt, keeping: _todoKeeping),
     ].join("\n");
   }
 
@@ -249,15 +250,25 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     };
   }
 
-  /// How an agent acts on an answer relayed to it.
-  static String _relayGuidance({required DateTime filedAt}) =>
+  /// What a relayed page answer leaves on the waiting item: its links
+  /// survive only the most recent block.
+  static const String _pageKeeping =
+      "Your item keeps this answer once its block lifts, until it is blocked again: get_work_item shows it. Before "
+      "blocking it again, save the decisions you need in its details.";
+
+  /// A To-do's note is not kept on the waiting item.
+  static const String _todoKeeping = "Before acting, save the decisions you need in your item's details.";
+
+  /// How an agent acts on an answer relayed to it; [keeping] says what the
+  /// waiting item keeps of it.
+  static String _relayGuidance({required DateTime filedAt, required String keeping}) =>
       "Sesori has this answer too. Act only on your own questions: a note or answer that reaches beyond your work, "
       "such as telling another agent, is Sesori's. Act only on what was answered; if a question you need was left "
       "unanswered, block your item on Sesori with block_work_item. After a rejection or a can't do, act on none of "
       "it and leave your item blocked for Sesori; send any alternative the note suggests to Sesori with "
-      "message_sesori. Your item keeps this answer once its block lifts: get_work_item shows it. It was filed at ${filedAt.toUtc().toIso8601String()}: re-check the current state "
-      "before acting, and if the answer no longer fits, tell Sesori with message_sesori instead of acting. A later "
-      "message from Sesori wins over your reading of this.";
+      "message_sesori. $keeping It was filed at ${filedAt.toUtc().toIso8601String()}: re-check the current "
+      "state before acting, and if the answer no longer fits, tell Sesori with message_sesori instead of acting. A "
+      "later message from Sesori wins over your reading of this.";
 
   /// `a`, `a and b`, or `a, b and c`.
   static String _listing({required List<String> items}) => switch (items) {

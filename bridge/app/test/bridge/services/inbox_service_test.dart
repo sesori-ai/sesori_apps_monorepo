@@ -1925,6 +1925,7 @@ void main() {
           contains("\n- q1 “Question q1”: “Use Postgres”\n"),
           contains("It was filed at 2026-12-08T09:00:"),
           contains("tell Sesori with message_sesori instead of acting"),
+          contains("keeps this answer once its block lifts, until it is blocked again: get_work_item shows it."),
         ),
       );
       final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
@@ -1945,6 +1946,14 @@ void main() {
         startsWith(
           "The user rejected the To-do “Set up the service account” (id: $todo) that Sesori filed for you: they "
           "can't do it.\nWhat it asked:\nOpen the console\nand add the account\nTheir note: “No admin access”\n",
+        ),
+      );
+      // A To-do's note is not kept on the waiting item, so the agent saves what it needs.
+      expect(
+        (await relayed()).single,
+        allOf(
+          contains("Before acting, save the decisions you need in your item's details."),
+          isNot(contains("get_work_item shows it")),
         ),
       );
     });
