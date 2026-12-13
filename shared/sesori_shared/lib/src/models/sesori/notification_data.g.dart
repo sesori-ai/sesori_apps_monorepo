@@ -21,31 +21,35 @@ _NotificationData _$NotificationDataFromJson(Map json) => _NotificationData(
   projectId: json['projectId'] as String?,
   bridgeId: json['bridgeId'] as String?,
   taskId: json['taskId'] as String?,
+  agentId: json['agentId'] as String?,
 );
 
-Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) =>
-    <String, dynamic>{
-      'category': _$NotificationCategoryEnumMap[instance.category]!,
-      'eventType': ?_$NotificationEventTypeEnumMap[instance.eventType],
-      'sessionId': ?instance.sessionId,
-      'projectId': ?instance.projectId,
-      'bridgeId': ?instance.bridgeId,
-      'taskId': ?instance.taskId,
-    };
+Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) => <String, dynamic>{
+  'category': _$NotificationCategoryEnumMap[instance.category]!,
+  'eventType': ?_$NotificationEventTypeEnumMap[instance.eventType],
+  'sessionId': ?instance.sessionId,
+  'projectId': ?instance.projectId,
+  'bridgeId': ?instance.bridgeId,
+  'taskId': ?instance.taskId,
+  'agentId': ?instance.agentId,
+};
 
 const _$NotificationCategoryEnumMap = {
   NotificationCategory.aiInteraction: 'ai_interaction',
   NotificationCategory.connectionStatus: 'connection_status',
   NotificationCategory.systemUpdate: 'system_update',
+  NotificationCategory.sesoriInbox: 'sesori_inbox',
+  NotificationCategory.agentRequested: 'agent_requested',
+  NotificationCategory.agentUrgent: 'agent_urgent',
   NotificationCategory.unknown: 'unknown',
 };
 
 const _$NotificationEventTypeEnumMap = {
   NotificationEventType.questionAsked: 'question_asked',
   NotificationEventType.permissionAsked: 'permission_asked',
-  NotificationEventType.installationUpdateAvailable:
-      'installation_update_available',
+  NotificationEventType.installationUpdateAvailable: 'installation_update_available',
   NotificationEventType.scheduledTaskRunFailed: 'scheduled_task_run_failed',
-  NotificationEventType.inboxUrgent: 'inbox_urgent',
+  NotificationEventType.inboxItem: 'inbox_item',
+  NotificationEventType.agentNotification: 'agent_notification',
   NotificationEventType.unknown: 'unknown',
 };

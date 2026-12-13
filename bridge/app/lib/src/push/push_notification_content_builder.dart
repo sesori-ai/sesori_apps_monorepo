@@ -112,6 +112,7 @@ class const PushNotificationContentBuilder() {
     required String? projectId,
     required String? bridgeId,
     required String? taskId,
+    required SesoriInboxPriority? priority,
   }) {
     final data = NotificationData(
       category: category,
@@ -120,6 +121,7 @@ class const PushNotificationContentBuilder() {
       projectId: projectId,
       bridgeId: bridgeId,
       taskId: taskId,
+      agentId: null,
     );
 
     return SendNotificationPayload(
@@ -128,6 +130,7 @@ class const PushNotificationContentBuilder() {
       body: body,
       collapseKey: collapseKey,
       data: data,
+      priority: priority,
     );
   }
 
@@ -146,11 +149,19 @@ class const PushNotificationContentBuilder() {
     },
   );
 
-  /// Names the profile, since each profile is its own Sesori.
-  ({String title, String body}) inboxUrgent({required String profileName, required String itemTitle}) => (
-    title: truncateTitle(title: "Sesori · $profileName"),
-    body: "Urgent: ${truncateTitle(title: itemTitle, maxChars: 100)}",
-  );
+  /// Names the profile, since each profile is its own Sesori. Only an urgent
+  /// item says so in the body.
+  ({String title, String body}) inboxItem({
+    required String profileName,
+    required String itemTitle,
+    required SesoriInboxPriority priority,
+  }) {
+    final itemLine = truncateTitle(title: itemTitle, maxChars: 100);
+    return (
+      title: truncateTitle(title: "Sesori · $profileName"),
+      body: priority == SesoriInboxPriority.urgent ? "Urgent: $itemLine" : itemLine,
+    );
+  }
 
   /// A permission description is Markdown rendered by the app; the OS shows
   /// the push body verbatim. Drop the code-block indentation and fences and

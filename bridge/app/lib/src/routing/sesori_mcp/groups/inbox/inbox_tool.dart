@@ -26,9 +26,9 @@ enum InboxTool({
         "come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until "
         "the user opens the page you can add questions with add_to_question_page, so collect related questions "
         "on one page instead of filing several. The page has the same sections, images, question kinds and "
-        "limits as send_page. $pageWritingGuide Only urgent pages notify the user's phone. When a page goes "
-        "stale, or the user answers it in chat, change it with update_question_page or withdraw it with "
-        "dismiss_question_page rather than leaving it waiting. The user may instead reject the whole page: then "
+        "limits as send_page. $pageWritingGuide The user picks in settings which priorities notify their "
+        "phone; high and urgent by default. When a page goes stale, or the user answers it in chat, change it "
+        "with update_question_page or withdraw it with dismiss_question_page rather than leaving it waiting. The user may instead reject the whole page: then "
         "act on none of its questions, follow up in chat on their note if they left one, and otherwise take it "
         "as “not now”. Sesori only.",
     inputSchema: {
@@ -144,8 +144,8 @@ enum InboxTool({
         "blocks you; the user marks it done, rejects it, or sends it back for you to refine, each with an optional "
         "note, and that comes back to you later as a Sesori notice. Refine it with update_todo. When a To-do goes "
         "stale or is "
-        "replaced, withdraw it with withdraw_todo instead of filing a second one. Only urgent To-dos notify the "
-        "user's phone. Sesori only.",
+        "replaced, withdraw it with withdraw_todo instead of filing a second one. The user picks in settings which "
+        "priorities notify their phone; high and urgent by default. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -312,7 +312,9 @@ const Map<String, Object?> _summarySchema = {
 const Map<String, Object?> _prioritySchema = {
   "type": "string",
   "enum": ["urgent", "high", "normal", "whenever"],
-  "description": "normal by default. urgent notifies the user's phone; use it only when work is blocked on it.",
+  "description":
+      "normal by default. The user picks in settings which priorities notify their phone; high and urgent by "
+      "default. Use urgent only when work is blocked on it.",
 };
 
 const Map<String, Object?> _forAgentSchema = {

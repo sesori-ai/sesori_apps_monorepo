@@ -22,6 +22,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   the shown lists.
 - Waiting pages and open To-dos sort by priority (Urgent, High, Normal, Whenever; an unknown one last), then oldest
   first. The settled items show below, newest first, in a section that folds them (see Settled sections).
+- Every new page and To-do pushes to the phone with its priority; the auth server delivers it only to devices whose
+  threshold lets that priority through (high and urgent by default). See [Notifications](notifications.md).
 - The tab bar's Questions and To-dos badges come from the bridge's counts (`SesoriHomeCubit`); each tab's heading
   shows "<n> open" from its loaded list and hides the pill while loading or failed. The desktop panel leaves the
   heading out, because its tab strip names and counts the tabs.

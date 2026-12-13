@@ -53,6 +53,18 @@ void main() {
       verify(() => api.getPreferences(userId: _userA, deviceId: _deviceId)).called(1);
     });
 
+    test("an inbox push is always shown, since the server already filtered it by threshold", () async {
+      final enabled = await repository.isEnabled(userId: _userA, category: NotificationCategory.sesoriInbox);
+
+      expect(enabled, isTrue);
+      verifyNever(
+        () => api.getPreferences(
+          userId: any(named: "userId"),
+          deviceId: any(named: "deviceId"),
+        ),
+      );
+    });
+
     test("coalesces concurrent initial reads", () async {
       final response = Completer<NotificationPreferencesApiRecord>();
       when(
@@ -491,24 +503,32 @@ const _preferences = <NotificationCategory, bool>{
   NotificationCategory.aiInteraction: true,
   NotificationCategory.connectionStatus: true,
   NotificationCategory.systemUpdate: false,
+  NotificationCategory.agentRequested: true,
+  NotificationCategory.agentUrgent: false,
 };
 
 const _notifications = NotificationPreferencesApiNotifications(
   aiInteraction: true,
   connectionStatus: true,
   systemUpdate: false,
+  agentRequested: true,
+  agentUrgent: false,
 );
 
 const _updatedNotifications = NotificationPreferencesApiNotifications(
   aiInteraction: false,
   connectionStatus: true,
   systemUpdate: true,
+  agentRequested: true,
+  agentUrgent: false,
 );
 
 const _userBNotifications = NotificationPreferencesApiNotifications(
   aiInteraction: true,
   connectionStatus: true,
   systemUpdate: true,
+  agentRequested: true,
+  agentUrgent: false,
 );
 
 NotificationPreferencesApiRecord _record({

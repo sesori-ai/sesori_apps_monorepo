@@ -4,10 +4,10 @@ Design questions are open (see [PLAN.md](PLAN.md#design-questions)); steps 2 and
 
 | Step | Repo | Title | Needs | Status |
 |---|---|---|---|---|
-| 1 | monorepo | 🌱 [notifications-rework] Plan: notifications rework [step 1/11] | — | in PR |
-| 2 | monorepo | 🌿 [notifications-rework] Stop Sesori's reply pushes [step 2/11] | — | not started |
-| 3 | auth server | 🚧 [notifications-rework] Inbox threshold, agent categories, permission state and send outcome [step 3/11] | — | not started |
-| 4 | monorepo | ⚙️ [notifications-rework] Question pages and To-dos push by priority [step 4/11] | 3 deployed | not started |
+| 1 | monorepo | 🌱 [notifications-rework] Plan: notifications rework [step 1/11] | — | merged |
+| 2 | monorepo | 🌿 [notifications-rework] Stop Sesori's reply pushes [step 2/11] | — | merged (#3290) |
+| 3 | auth server | 🚧 [notifications-rework] Inbox threshold, agent categories, permission state and send outcome [step 3/11] | — | merged and deployed (auth server `4af52a4`) |
+| 4 | monorepo | ⚙️ [notifications-rework] Pages and To-dos push at every priority, filtered per device [step 4/11] | 3 deployed | in PR. Stays fire and forget (the reply's `outcome` is read in step 8). Adds the agent toggles to the client's preferences record and patch now, so step 5 only adds the threshold. |
 | 5 | monorepo | ⚙️ [notifications-rework] Sesori notification settings in the app [step 5/11] | 3 deployed, 4 | not started |
 | 6 | monorepo | ⚙️ [notifications-rework] Report OS notification permission and prompt when off [step 6/11] | 3 deployed, 5 | not started |
 | 7 | monorepo | ⚙️ [notifications-rework] Notification To-do kind [step 7/11] | report-issue step 4 | not started |

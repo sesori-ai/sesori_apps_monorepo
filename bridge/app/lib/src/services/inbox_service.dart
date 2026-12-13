@@ -121,11 +121,13 @@ final class const InboxCounts({
   required final int todos,
 });
 
-/// An urgent item the user should hear about now.
-final class const InboxUrgentPush({
+/// A newly filed item. It pushes at every priority: the auth server drops it
+/// on each device whose threshold is above [priority].
+final class const InboxItemPush({
   required final String profileName,
   required final String itemId,
   required final String title,
+  required final SesoriInboxPriority priority,
 });
 
 /// The question pages and To-dos each profile's orchestrator files for the
@@ -157,7 +159,7 @@ class InboxService({
 }) {
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
 
-  /// The urgent push for an issue report, in place of its draft title.
+  /// The push for an issue report, in place of its draft title.
   static const String issueReportPushTitle = "An issue report is ready to review";
   static const int maxTodoDetailsLength = 16000;
   static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
@@ -181,14 +183,14 @@ class InboxService({
   static const String actionQuestionId = "decision";
 
   final StreamController<InboxCounts> _countChanges = StreamController.broadcast();
-  final StreamController<InboxUrgentPush> _urgentItems = StreamController.broadcast();
+  final StreamController<InboxItemPush> _filedItems = StreamController.broadcast();
   final StreamController<InboxActionDecision> _actionDecisions = StreamController.broadcast();
 
   /// The counts of a profile whenever an item is filed or settled.
   Stream<InboxCounts> get countChanges => _countChanges.stream;
 
-  /// Every urgent item as it is filed.
-  Stream<InboxUrgentPush> get urgentItems => _urgentItems.stream;
+  /// Every item as it is filed, at any priority.
+  Stream<InboxItemPush> get filedItems => _filedItems.stream;
 
   /// Every decided action page as the user settles it, and at
   /// [resumePending] each one decided before a restart that was never
@@ -956,7 +958,7 @@ class InboxService({
 
   Future<void> dispose() async {
     await _countChanges.close();
-    await _urgentItems.close();
+    await _filedItems.close();
     await _actionDecisions.close();
   }
 
@@ -1081,10 +1083,9 @@ class InboxService({
     required String title,
   }) async {
     await _emitCounts(profileId: profileId);
-    if (priority != SesoriInboxPriority.urgent) return;
     final profile = await _profiles.profileById(id: profileId);
-    if (profile == null || _urgentItems.isClosed) return;
-    _urgentItems.add(InboxUrgentPush(profileName: profile.name, itemId: itemId, title: title));
+    if (profile == null || _filedItems.isClosed) return;
+    _filedItems.add(InboxItemPush(profileName: profile.name, itemId: itemId, title: title, priority: priority));
   }
 
   Future<void> _emitCounts({required String profileId}) async {

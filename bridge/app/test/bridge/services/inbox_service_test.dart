@@ -116,7 +116,7 @@ void main() {
   late WorkListService work;
   late SesoriMessageRepository messages;
   late List<InboxCounts> counts;
-  late List<InboxUrgentPush> pushes;
+  late List<InboxItemPush> pushes;
 
   Future<void> addSession({required String sessionId}) => insertTestSession(
     db: db,
@@ -209,7 +209,7 @@ void main() {
     addTearDown(service.dispose);
     counts = [];
     pushes = [];
-    final subscriptions = [service.countChanges.listen(counts.add), service.urgentItems.listen(pushes.add)];
+    final subscriptions = [service.countChanges.listen(counts.add), service.filedItems.listen(pushes.add)];
     addTearDown(() => Future.wait([for (final subscription in subscriptions) subscription.cancel()]));
 
     for (final (name, sessionId, agentName, agentSessionId) in [
@@ -781,8 +781,8 @@ void main() {
     expect(settled[otherServer]?.state, isA<SesoriInboxTodoOpen>());
   });
 
-  test("only urgent items push, naming their profile", () async {
-    await filePage(
+  test("every item pushes with its priority, naming its profile", () async {
+    final highPage = await filePage(
       questions: [_question(id: "q1", isRequired: false)],
       priority: SesoriInboxPriority.high,
     );
@@ -810,10 +810,11 @@ void main() {
     );
     await pumpEventQueue();
 
-    expect(pushes.map((push) => (push.profileName, push.itemId, push.title)), [
-      ("Work", urgentPage, "Launch"),
-      ("Work", urgentTodo.id, "Renew the domain"),
-      ("Home", homeTodo.id, "Book the plumber"),
+    expect(pushes.map((push) => (push.profileName, push.itemId, push.title, push.priority)), [
+      ("Work", highPage, "Launch", SesoriInboxPriority.high),
+      ("Work", urgentPage, "Launch", SesoriInboxPriority.urgent),
+      ("Work", urgentTodo.id, "Renew the domain", SesoriInboxPriority.urgent),
+      ("Home", homeTodo.id, "Book the plumber", SesoriInboxPriority.urgent),
     ]);
   });
 

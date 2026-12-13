@@ -32,23 +32,31 @@ class PushDispatcher({
       projectId: null,
       taskId: taskId,
       scope: "task-$taskId",
+      priority: null,
     );
   }
 
-  /// An urgent question page or To-do Sesori filed. It names no session, so
-  /// it is collapsed per item: two urgent items both stay on screen. The
+  /// A question page or To-do Sesori filed, at any [priority]: the auth
+  /// server drops it on each device whose threshold is above it. It names no
+  /// session, so it is collapsed per item: two items both stay on screen. The
   /// item id is the whole scope: it is already prefixed by kind, and APNs
   /// rejects collapse ids over 64 bytes.
-  void dispatchInboxUrgent({required String itemId, required String title, required String body}) {
+  void dispatchInboxItem({
+    required String itemId,
+    required SesoriInboxPriority priority,
+    required String title,
+    required String body,
+  }) {
     _sendNotification(
-      category: NotificationCategory.aiInteraction,
-      eventType: NotificationEventType.inboxUrgent,
+      category: NotificationCategory.sesoriInbox,
+      eventType: NotificationEventType.inboxItem,
       title: title,
       body: body,
       sessionId: null,
       projectId: null,
       taskId: null,
       scope: itemId,
+      priority: priority,
     );
   }
 
@@ -81,6 +89,7 @@ class PushDispatcher({
       projectId: projectId,
       taskId: null,
       scope: null,
+      priority: null,
     );
   }
 
@@ -96,6 +105,9 @@ class PushDispatcher({
     /// What a push without a session is about, such as its task, so two
     /// tasks failing at the same time are not collapsed into one. Null for a push about nothing narrower than its category.
     required String? scope,
+
+    /// The inbox item's priority; set only for [NotificationCategory.sesoriInbox].
+    required SesoriInboxPriority? priority,
   }) {
     // Session-scoped identity: every notification for a session collapses to one
     // (replace + dismiss key), independent of category. The auth server maps this
@@ -116,6 +128,7 @@ class PushDispatcher({
       // Names this computer, so tapping the push opens it on the phone.
       bridgeId: _bridgeIdProvider.bridgeId,
       taskId: taskId,
+      priority: priority,
     );
 
     unawaited(

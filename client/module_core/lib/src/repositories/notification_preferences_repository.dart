@@ -22,7 +22,8 @@ class NotificationPreferencesRepository({
   final Map<(String, NotificationCategory), Future<void>> _updateTails = {};
 
   Future<bool> isEnabled({required String userId, required NotificationCategory category}) async {
-    if (category == NotificationCategory.unknown) return true;
+    // The auth server already filtered an inbox push by the device's threshold.
+    if (category == NotificationCategory.unknown || category == NotificationCategory.sesoriInbox) return true;
 
     final cached = _cachedPreferences[userId];
     if (cached != null) return _cachedPreference(preferences: cached, category: category);
@@ -39,7 +40,7 @@ class NotificationPreferencesRepository({
     required NotificationCategory category,
     required bool enabled,
   }) async {
-    if (category == NotificationCategory.unknown) {
+    if (category == NotificationCategory.unknown || category == NotificationCategory.sesoriInbox) {
       throw ArgumentError.value(category, "category", "Unsupported notification category");
     }
     final updateKey = (userId, category);
@@ -200,6 +201,8 @@ class NotificationPreferencesRepository({
     NotificationCategory.aiInteraction: notifications.aiInteraction,
     NotificationCategory.connectionStatus: notifications.connectionStatus,
     NotificationCategory.systemUpdate: notifications.systemUpdate,
+    NotificationCategory.agentRequested: notifications.agentRequested,
+    NotificationCategory.agentUrgent: notifications.agentUrgent,
   });
 
   bool _preferenceFrom({
@@ -209,7 +212,9 @@ class NotificationPreferencesRepository({
     NotificationCategory.aiInteraction => notifications.aiInteraction,
     NotificationCategory.connectionStatus => notifications.connectionStatus,
     NotificationCategory.systemUpdate => notifications.systemUpdate,
-    NotificationCategory.unknown => throw ArgumentError.value(
+    NotificationCategory.agentRequested => notifications.agentRequested,
+    NotificationCategory.agentUrgent => notifications.agentUrgent,
+    NotificationCategory.sesoriInbox || NotificationCategory.unknown => throw ArgumentError.value(
       category,
       "category",
       "Unsupported notification category",
@@ -223,7 +228,9 @@ class NotificationPreferencesRepository({
     NotificationCategory.aiInteraction => NotificationPreferencePatchApiRequest.aiInteraction(enabled: enabled),
     NotificationCategory.connectionStatus => NotificationPreferencePatchApiRequest.connectionStatus(enabled: enabled),
     NotificationCategory.systemUpdate => NotificationPreferencePatchApiRequest.systemUpdate(enabled: enabled),
-    NotificationCategory.unknown => throw ArgumentError.value(
+    NotificationCategory.agentRequested => NotificationPreferencePatchApiRequest.agentRequested(enabled: enabled),
+    NotificationCategory.agentUrgent => NotificationPreferencePatchApiRequest.agentUrgent(enabled: enabled),
+    NotificationCategory.sesoriInbox || NotificationCategory.unknown => throw ArgumentError.value(
       category,
       "category",
       "Unsupported notification category",

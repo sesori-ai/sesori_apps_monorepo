@@ -186,6 +186,9 @@ void main() {
           NotificationCategory.aiInteraction => aiResponse.future,
           NotificationCategory.systemUpdate => systemResponse.future,
           NotificationCategory.connectionStatus ||
+          NotificationCategory.sesoriInbox ||
+          NotificationCategory.agentRequested ||
+          NotificationCategory.agentUrgent ||
           NotificationCategory.unknown => throw StateError("Unexpected category"),
         };
       });
