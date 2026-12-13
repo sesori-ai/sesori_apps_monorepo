@@ -9,8 +9,9 @@ push: while the window is hidden or unfocused, it derives question and permissio
 authenticated relay stream and presents it through the desktop OS. Mobile provider delivery through Apple and Google is
 external. Every mobile push's title and body travel in plaintext (for example a question's text, a permission request's
 description, a To-do title, a scheduled task's name, a question page's or To-do's title, or a `notify_user`
-notification's title, body and sender name) through
-Sesori's push service (the auth server) and Apple or Google, outside the end-to-end encrypted channel. The in-app
+notification's title, body and sender name) outside the end-to-end encrypted channel. The bridge sends every push to
+Sesori's push service (the auth server) whatever the user's settings or devices, and the server filters per device;
+only the pushes it delivers reach Apple or Google. The in-app
 explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payload carries must keep them accurate.
 
 ## Required Behavior
