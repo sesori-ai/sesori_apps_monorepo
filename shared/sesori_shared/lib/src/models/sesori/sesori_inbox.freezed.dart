@@ -1257,9 +1257,9 @@ mixin _$SesoriInboxTodo {
 /// for a To-do Sesori never updated.
  int? get updatedAt;/// The user's latest question about the To-do; null if they never asked.
  SesoriInboxTodoQuestion? get question; SesoriInboxTodoState get state;/// What the To-do asks of the user besides Done or Can't do. On the wire an
-/// ordinary To-do has neither key, an MCP sign-in has `mcpSignIn` and an
-/// issue report has `issueReport`, so apps that only know `mcpSignIn` keep
-/// reading it.
+/// ordinary To-do has none of the kind keys, an MCP sign-in has
+/// `mcpSignIn`, an issue report `issueReport` and a notification
+/// `notification`, so apps that only know `mcpSignIn` keep reading it.
 @JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind get kind;
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
@@ -1393,9 +1393,9 @@ class _SesoriInboxTodo extends SesoriInboxTodo {
 @override final  SesoriInboxTodoQuestion? question;
 @override final  SesoriInboxTodoState state;
 /// What the To-do asks of the user besides Done or Can't do. On the wire an
-/// ordinary To-do has neither key, an MCP sign-in has `mcpSignIn` and an
-/// issue report has `issueReport`, so apps that only know `mcpSignIn` keep
-/// reading it.
+/// ordinary To-do has none of the kind keys, an MCP sign-in has
+/// `mcpSignIn`, an issue report `issueReport` and a notification
+/// `notification`, so apps that only know `mcpSignIn` keep reading it.
 @override@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) final  SesoriInboxTodoKind kind;
 
 /// Create a copy of SesoriInboxTodo
@@ -1815,6 +1815,154 @@ bridgeVersion: null == bridgeVersion ? _self.bridgeVersion : bridgeVersion // ig
 as String,harness: null == harness ? _self.harness : harness // ignore: cast_nullable_to_non_nullable
 as String,harnessVersion: freezed == harnessVersion ? _self.harnessVersion : harnessVersion // ignore: cast_nullable_to_non_nullable
 as String?,os: null == os ? _self.os : os // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SesoriInboxTodoNotification {
+
+@JsonKey(unknownEnumValue: SesoriNotificationKind.unknown) SesoriNotificationKind get kind;/// Why the sender notified the user: for [SesoriNotificationKind.requested],
+/// what the user asked to be told about.
+ String get reason;
+/// Create a copy of SesoriInboxTodoNotification
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxTodoNotificationCopyWith<SesoriInboxTodoNotification> get copyWith => _$SesoriInboxTodoNotificationCopyWithImpl<SesoriInboxTodoNotification>(this as SesoriInboxTodoNotification, _$identity);
+
+  /// Serializes this SesoriInboxTodoNotification to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriInboxTodoNotification;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodoNotification&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.reason, _this.reason) || other.reason == _this.reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriInboxTodoNotification;
+  return Object.hash(runtimeType,_this.kind,_this.reason);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriInboxTodoNotification;
+  return 'SesoriInboxTodoNotification(kind: ${_this.kind}, reason: ${_this.reason})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxTodoNotificationCopyWith<$Res>  {
+  factory $SesoriInboxTodoNotificationCopyWith(SesoriInboxTodoNotification value, $Res Function(SesoriInboxTodoNotification) _then) = _$SesoriInboxTodoNotificationCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: SesoriNotificationKind.unknown) SesoriNotificationKind kind, String reason
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxTodoNotificationCopyWithImpl<$Res>
+    implements $SesoriInboxTodoNotificationCopyWith<$Res> {
+  _$SesoriInboxTodoNotificationCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxTodoNotification _self;
+  final $Res Function(SesoriInboxTodoNotification) _then;
+
+/// Create a copy of SesoriInboxTodoNotification
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? reason = null,}) {
+  return _then(SesoriInboxTodoNotification(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriNotificationKind,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriInboxTodoNotification implements SesoriInboxTodoNotification {
+  const _SesoriInboxTodoNotification({@JsonKey(unknownEnumValue: SesoriNotificationKind.unknown) required this.kind, required this.reason});
+  factory _SesoriInboxTodoNotification.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoNotificationFromJson(json);
+
+@override@JsonKey(unknownEnumValue: SesoriNotificationKind.unknown) final  SesoriNotificationKind kind;
+/// Why the sender notified the user: for [SesoriNotificationKind.requested],
+/// what the user asked to be told about.
+@override final  String reason;
+
+/// Create a copy of SesoriInboxTodoNotification
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriInboxTodoNotificationCopyWith<_SesoriInboxTodoNotification> get copyWith => __$SesoriInboxTodoNotificationCopyWithImpl<_SesoriInboxTodoNotification>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxTodoNotificationToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodoNotification&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.reason, reason) || other.reason == reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,kind,reason);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxTodoNotification(kind: $kind, reason: $reason)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriInboxTodoNotificationCopyWith<$Res> implements $SesoriInboxTodoNotificationCopyWith<$Res> {
+  factory _$SesoriInboxTodoNotificationCopyWith(_SesoriInboxTodoNotification value, $Res Function(_SesoriInboxTodoNotification) _then) = __$SesoriInboxTodoNotificationCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: SesoriNotificationKind.unknown) SesoriNotificationKind kind, String reason
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriInboxTodoNotificationCopyWithImpl<$Res>
+    implements _$SesoriInboxTodoNotificationCopyWith<$Res> {
+  __$SesoriInboxTodoNotificationCopyWithImpl(this._self, this._then);
+
+  final _SesoriInboxTodoNotification _self;
+  final $Res Function(_SesoriInboxTodoNotification) _then;
+
+/// Create a copy of SesoriInboxTodoNotification
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? reason = null,}) {
+  return _then(_SesoriInboxTodoNotification(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriNotificationKind,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

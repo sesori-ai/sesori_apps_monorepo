@@ -102,6 +102,7 @@ extension TodoMapper on Todo {
         serverKey: serverKey,
       ),
       (TodoIssueReport(:final report), _) => report,
+      (TodoNotification(:final notification), _) => notification,
       (TodoOrdinary() || TodoMcpSignIn(), _) => const SesoriInboxTodoOrdinary(),
     },
   );

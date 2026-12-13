@@ -45,11 +45,15 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       withdrawReason: null,
       mcpServerKey: switch (kind) {
         TodoMcpSignIn(:final serverKey) => serverKey,
-        TodoOrdinary() || TodoIssueReport() => null,
+        TodoOrdinary() || TodoIssueReport() || TodoNotification() => null,
       },
       issueReport: switch (kind) {
         TodoIssueReport(:final report) => report,
-        TodoOrdinary() || TodoMcpSignIn() => null,
+        TodoOrdinary() || TodoMcpSignIn() || TodoNotification() => null,
+      },
+      notification: switch (kind) {
+        TodoNotification(:final notification) => notification,
+        TodoOrdinary() || TodoMcpSignIn() || TodoIssueReport() => null,
       },
     );
     await _dao.insertTodo(row: row);
@@ -308,10 +312,11 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         // the repository always withdraws with a reason.
         _ => const TodoOpen(),
       },
-      kind: switch ((row.mcpServerKey, row.issueReport)) {
-        (final serverKey?, _) => TodoMcpSignIn(serverKey: serverKey),
-        (null, final report?) => TodoIssueReport(report: report),
-        (null, null) => const TodoOrdinary(),
+      kind: switch ((row.mcpServerKey, row.issueReport, row.notification)) {
+        (final serverKey?, _, _) => TodoMcpSignIn(serverKey: serverKey),
+        (null, final report?, _) => TodoIssueReport(report: report),
+        (null, null, final notification?) => TodoNotification(notification: notification),
+        (null, null, null) => const TodoOrdinary(),
       },
     );
   }

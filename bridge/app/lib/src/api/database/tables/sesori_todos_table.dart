@@ -2,6 +2,7 @@ import "package:drift/drift.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../converters/issue_report_converter.dart";
+import "../converters/todo_notification_converter.dart";
 import "sesori_agents_table.dart";
 import "sesori_profiles_table.dart";
 
@@ -88,6 +89,11 @@ class SesoriTodosTable() extends Table {
   /// redacted; its title and description are [title] and [details]. Null for
   /// any other To-do.
   TextColumn get issueReport => text().nullable().map(const IssueReportConverter())();
+
+  /// For a notification an agent or Sesori sent the user: its kind and
+  /// reason; its title and body are [title] and [details]. Null for any other
+  /// To-do.
+  TextColumn get notification => text().nullable().map(const TodoNotificationConverter())();
 
   @override
   Set<Column> get primaryKey => {id};

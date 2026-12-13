@@ -180,11 +180,11 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
     required SesoriInboxTodoState state,
 
     /// What the To-do asks of the user besides Done or Can't do. On the wire an
-    /// ordinary To-do has neither key, an MCP sign-in has `mcpSignIn` and an
-    /// issue report has `issueReport`, so apps that only know `mcpSignIn` keep
-    /// reading it.
+    /// ordinary To-do has none of the kind keys, an MCP sign-in has
+    /// `mcpSignIn`, an issue report `issueReport` and a notification
+    /// `notification`, so apps that only know `mcpSignIn` keep reading it.
     // COMPATIBILITY 2026-12-11 (v2.0.0): bridges before MCP sign-in or
-    // issue-report To-dos omit both keys, which reads as ordinary.
+    // issue-report To-dos omit every kind key, which reads as ordinary.
     @JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false)
     required SesoriInboxTodoKind kind,
   }) = _SesoriInboxTodo;
@@ -198,6 +198,7 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
         SesoriInboxTodoOrdinary() => const <String, dynamic>{},
         final SesoriInboxTodoMcpSignIn signIn => {_mcpSignInKey: signIn.toJson()},
         final SesoriInboxIssueReport report => {_issueReportKey: report.toJson()},
+        final SesoriInboxTodoNotification notification => {_notificationKey: notification.toJson()},
       },
     },
   };
@@ -205,8 +206,9 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
 
 const String _mcpSignInKey = "mcpSignIn";
 const String _issueReportKey = "issueReport";
+const String _notificationKey = "notification";
 
-/// The whole To-do object: [SesoriInboxTodo.kind] reads two keys of it.
+/// The whole To-do object: [SesoriInboxTodo.kind] reads its kind keys.
 Object? _readTodoKindKeys(Map<dynamic, dynamic> json, String key) => json;
 
 SesoriInboxTodoKind _todoKindFromJson(Map<dynamic, dynamic> json) => switch (json) {
@@ -216,12 +218,15 @@ SesoriInboxTodoKind _todoKindFromJson(Map<dynamic, dynamic> json) => switch (jso
   {_issueReportKey: final Map<dynamic, dynamic> report} => SesoriInboxIssueReport.fromJson(
     Map<String, dynamic>.from(report),
   ),
+  {_notificationKey: final Map<dynamic, dynamic> notification} => SesoriInboxTodoNotification.fromJson(
+    Map<String, dynamic>.from(notification),
+  ),
   _ => const SesoriInboxTodoOrdinary(),
 };
 
 /// What a To-do asks of the user besides Done or Can't do: nothing more
-/// ([SesoriInboxTodoOrdinary]), an MCP sign-in, or reviewing and sending an
-/// issue report.
+/// ([SesoriInboxTodoOrdinary]), an MCP sign-in, reviewing and sending an
+/// issue report, or reading a notification.
 sealed class const SesoriInboxTodoKind();
 
 /// A To-do the user settles with Done or Can't do alone.
@@ -260,6 +265,38 @@ sealed class IssueReportVersions with _$IssueReportVersions {
   }) = _IssueReportVersions;
 
   factory fromJson(Map<String, dynamic> json) => _$IssueReportVersionsFromJson(json);
+}
+
+/// A notification an agent or Sesori sent the user's phone, kept as a To-do so
+/// a dismissed push is not lost. Its title and body are the To-do's
+/// [SesoriInboxTodo.title] and [SesoriInboxTodo.details]; the To-do's agent is
+/// the sender, none for Sesori.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxTodoNotification with _$SesoriInboxTodoNotification implements SesoriInboxTodoKind {
+  const factory({
+    @JsonKey(unknownEnumValue: SesoriNotificationKind.unknown) required SesoriNotificationKind kind,
+
+    /// Why the sender notified the user: for [SesoriNotificationKind.requested],
+    /// what the user asked to be told about.
+    required String reason,
+  }) = _SesoriInboxTodoNotification;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoNotificationFromJson(json);
+}
+
+/// Why an agent or Sesori notified the user.
+enum SesoriNotificationKind() {
+  /// The user asked to be told about this.
+  @JsonValue("requested")
+  requested,
+
+  /// Something critical that can't wait for the user to open the app.
+  @JsonValue("urgent")
+  urgent,
+
+  // Forward-compatible fallback for kinds added by newer bridges.
+  @JsonValue("unknown")
+  unknown,
 }
 
 /// The MCP server an MCP sign-in To-do asks the user to sign in to: [serverKey]

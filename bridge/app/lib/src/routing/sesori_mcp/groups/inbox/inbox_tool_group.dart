@@ -351,6 +351,7 @@ class InboxToolGroup({required final InboxService _inbox, required final IssueRe
     final kind = switch (todo.kind) {
       TodoMcpSignIn(:final serverKey) => ", sign-in to MCP server ${_text.plainText(text: serverKey)}",
       TodoIssueReport() => ", issue report for the user to send (update_todo is refused)",
+      TodoNotification(:final notification) => ", ${notification.kind.name} notification to the user",
       TodoOrdinary() => "",
     };
     return "- ${todo.id}: “${todo.title}”, ${todo.priority.name}$kind$updated$question";

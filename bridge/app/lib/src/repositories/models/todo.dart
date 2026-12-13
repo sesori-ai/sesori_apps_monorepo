@@ -1,4 +1,5 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxIssueReport, SesoriInboxPriority;
+import "package:sesori_shared/sesori_shared.dart"
+    show SesoriInboxIssueReport, SesoriInboxPriority, SesoriInboxTodoNotification;
 
 /// A To-do Sesori filed for the user in one profile: something only the
 /// user can do.
@@ -44,6 +45,12 @@ final class const TodoMcpSignIn({required final String serverKey}) extends TodoK
 /// discard. The To-do's title and details are the report's title and
 /// description; [report] holds the rest. All of it is already redacted.
 final class const TodoIssueReport({required final SesoriInboxIssueReport report}) extends TodoKind;
+
+/// A notification an agent or Sesori sent the user's phone, kept so a
+/// dismissed push is not lost. The To-do's title and details are its title
+/// and body, and its agent is the sender, none for Sesori. Settling it tells
+/// no one.
+final class const TodoNotification({required final SesoriInboxTodoNotification notification}) extends TodoKind;
 
 sealed class const TodoState();
 

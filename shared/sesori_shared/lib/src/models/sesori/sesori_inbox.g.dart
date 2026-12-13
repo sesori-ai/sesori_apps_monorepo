@@ -253,6 +253,29 @@ Map<String, dynamic> _$IssueReportVersionsToJson(
   'os': instance.os,
 };
 
+_SesoriInboxTodoNotification _$SesoriInboxTodoNotificationFromJson(Map json) =>
+    _SesoriInboxTodoNotification(
+      kind: $enumDecode(
+        _$SesoriNotificationKindEnumMap,
+        json['kind'],
+        unknownValue: SesoriNotificationKind.unknown,
+      ),
+      reason: json['reason'] as String,
+    );
+
+Map<String, dynamic> _$SesoriInboxTodoNotificationToJson(
+  _SesoriInboxTodoNotification instance,
+) => <String, dynamic>{
+  'kind': _$SesoriNotificationKindEnumMap[instance.kind]!,
+  'reason': instance.reason,
+};
+
+const _$SesoriNotificationKindEnumMap = {
+  SesoriNotificationKind.requested: 'requested',
+  SesoriNotificationKind.urgent: 'urgent',
+  SesoriNotificationKind.unknown: 'unknown',
+};
+
 _SesoriInboxTodoMcpSignIn _$SesoriInboxTodoMcpSignInFromJson(Map json) =>
     _SesoriInboxTodoMcpSignIn(
       inventory: McpInventoryRequest.fromJson(
