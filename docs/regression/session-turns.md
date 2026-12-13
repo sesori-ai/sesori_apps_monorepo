@@ -680,8 +680,7 @@ defaults and queued client sends coherent.
     has "Open SEO", which closes it and opens the agent's page. A Sending, unknown-recipient or failed line opens
     no sheet and is never a reply. Sesori's own message reads the `message_agent` detail's preview, the first 200
     characters, shorter when escaping would push its detail line past the 500 characters plugins keep. When the
-    detail's `truncated` says the preview was cut (or, from an older bridge without it, when the preview fills
-    those 200) the message, as the sheet's message or as a reply, carries a "Preview" tag. When that message handed the agent a work item, the detail names it (its name cut to 60
+    detail's `truncated` says the preview was cut, the message, as the sheet's message or as a reply, carries a "Preview" tag. When that message handed the agent a work item, the detail names it (its name cut to 60
     characters) and the sheet shows it as a chip under the text, which also closes the sheet and opens the agent's
     page on its Work tab. A bridge that predates the field sends no item and the sheet shows no chip.
   - Sesori's lines and the share card read `sesoriDetail`, which a `message_agent` or `share_skill` part carries

@@ -268,10 +268,7 @@ class const TranscriptBuilder() {
                   _ => null,
                 },
                 isPreview: switch (sesoriDetail) {
-                  // ponytail: from an older bridge, a message of exactly the
-                  // limit reads as cut too.
-                  SesoriToolDetailMessageAgent(:final truncated, :final preview) =>
-                    truncated ?? preview.runes.length >= _bridgePreviewLength,
+                  SesoriToolDetailMessageAgent(:final truncated) => truncated,
                   _ => false,
                 },
                 status: status,
@@ -367,10 +364,6 @@ class const TranscriptBuilder() {
 
   /// The bridge's name for Sesori's tool that messages one of its agents.
   static const _messageAgentTool = "message_agent";
-
-  /// How many characters of Sesori's message to an agent the bridge's
-  /// `message_agent` detail keeps as its preview.
-  static const _bridgePreviewLength = 200;
 
   /// One line per message of an agent-message notice. Its summary joins the
   /// messages with a rule; when the pieces do not match the messages, the

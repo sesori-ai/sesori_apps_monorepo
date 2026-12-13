@@ -146,7 +146,7 @@ MessagePart _messageAgent(
   String? to,
   SesoriWorkItemRef? workItem,
   String? preview,
-  bool? truncated,
+  bool truncated = false,
 }) => MessagePart.tool(
   id: id,
   sessionID: "s",
@@ -522,28 +522,11 @@ void main() {
       );
     });
 
-    test("Sesori's message is a preview when the bridge says it cut it, even shorter than its limit", () {
+    test("Sesori's message is a preview exactly when the bridge says it cut it", () {
       final transcript = _build([
         _assistant("m1", [
           _messageAgent("a1", to: "SEO", preview: "a" * 50, truncated: true),
           _messageAgent("a2", to: "SEO", preview: "a" * 200, truncated: false),
-        ]),
-      ]);
-
-      expect(
-        [for (final line in _onlyTalk(transcript, "m1").lines) (line as AgentTalkFromSesori).isPreview],
-        [
-          true,
-          false,
-        ],
-      );
-    });
-
-    test("Sesori's message from an older bridge is a preview when its preview fills the limit", () {
-      final transcript = _build([
-        _assistant("m1", [
-          _messageAgent("a1", to: "SEO", preview: "a" * 200),
-          _messageAgent("a2", to: "SEO", preview: "a" * 199),
         ]),
       ]);
 

@@ -1929,7 +1929,7 @@ void main() {
                   "ask",
                   name: "message_agent",
                   detail: const SesoriToolDetail.messageAgent(
-                    truncated: null,
+                    truncated: false,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
@@ -1985,7 +1985,7 @@ void main() {
                       "ask",
                       name: "message_agent",
                       detail: const SesoriToolDetail.messageAgent(
-                        truncated: null,
+                        truncated: false,
                         agentId: "seo",
                         agentName: "SEO",
                         preview: "Check /pricing.",
@@ -2044,7 +2044,7 @@ void main() {
                       "ask",
                       name: "message_agent",
                       detail: const SesoriToolDetail.messageAgent(
-                        truncated: null,
+                        truncated: false,
                         agentId: "seo",
                         agentName: "SEO",
                         preview: "Fix the pricing titles.",
@@ -2084,7 +2084,7 @@ void main() {
           child: _SessionDetailMessageListHarness(initialMessages: messages, initialStreamingText: const {}),
         ),
       );
-      MessageWithParts ask(String preview, {bool? truncated}) => sesoriRow(
+      MessageWithParts ask(String preview, {bool truncated = false}) => sesoriRow(
         "turn",
         notice: null,
         parts: [
@@ -2104,7 +2104,7 @@ void main() {
       final reply = sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]);
 
       // As the message itself, and not on the agent's whole reply.
-      await tester.pumpWidget(chat(messages: [ask(long), reply]));
+      await tester.pumpWidget(chat(messages: [ask(long, truncated: true), reply]));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(AgentTalkRow.openKey));
       await tester.pumpAndSettle();
@@ -2121,7 +2121,7 @@ void main() {
 
       // As the reply to the agent's message.
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpWidget(chat(messages: [reply, ask(long)]));
+      await tester.pumpWidget(chat(messages: [reply, ask(long, truncated: true)]));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(AgentTalkRow.openKey));
       await tester.pumpAndSettle();
@@ -2171,7 +2171,7 @@ void main() {
             "ask",
             name: "message_agent",
             detail: SesoriToolDetail.messageAgent(
-              truncated: null,
+              truncated: false,
               agentId: "seo",
               agentName: "SEO",
               preview: preview,
@@ -2332,7 +2332,7 @@ void main() {
                   "ask",
                   name: "message_agent",
                   detail: const SesoriToolDetail.messageAgent(
-                    truncated: null,
+                    truncated: false,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",
@@ -2409,7 +2409,7 @@ void main() {
                   name: "message_agent",
                   status: ToolStatus.error,
                   detail: const SesoriToolDetail.messageAgent(
-                    truncated: null,
+                    truncated: false,
                     agentId: "seo",
                     agentName: "SEO",
                     preview: "Check /pricing.",

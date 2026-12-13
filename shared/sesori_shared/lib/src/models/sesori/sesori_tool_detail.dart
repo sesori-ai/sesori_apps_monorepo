@@ -24,9 +24,8 @@ sealed class SesoriToolDetail with _$SesoriToolDetail {
     required String preview,
     required SesoriWorkItemRef? workItem,
 
-    /// Whether [preview] stops short of the message; null from a bridge that
-    /// predates it.
-    required bool? truncated,
+    /// Whether [preview] stops short of the message.
+    required bool truncated,
   }) = SesoriToolDetailMessageAgent;
 
   /// Sesori's orchestrator shared the skill [name] ([skillId]) with everyone

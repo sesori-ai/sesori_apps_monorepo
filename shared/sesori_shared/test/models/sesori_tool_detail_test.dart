@@ -11,7 +11,7 @@ void main() {
       state: ToolState(status: ToolStatus.completed, title: null, shellCommand: null, output: null, error: null),
       sesoriTool: "message_agent",
       sesoriDetail: SesoriToolDetail.messageAgent(
-        truncated: null,
+        truncated: false,
         agentId: "a1",
         agentName: "SEO",
         preview: "Revert it.",
@@ -54,9 +54,15 @@ void main() {
 
   test("a message from a bridge that sends no work item decodes without one", () {
     expect(
-      SesoriToolDetail.fromJson({"kind": "messageAgent", "agentId": "a1", "agentName": "SEO", "preview": "Hi."}),
+      SesoriToolDetail.fromJson({
+        "kind": "messageAgent",
+        "agentId": "a1",
+        "agentName": "SEO",
+        "preview": "Hi.",
+        "truncated": false,
+      }),
       const SesoriToolDetail.messageAgent(
-        truncated: null,
+        truncated: false,
         agentId: "a1",
         agentName: "SEO",
         preview: "Hi.",
@@ -67,7 +73,7 @@ void main() {
 
   test("a message without a work item writes no work item key", () {
     const detail = SesoriToolDetail.messageAgent(
-      truncated: null,
+      truncated: false,
       agentId: "a1",
       agentName: "SEO",
       preview: "Hi.",
