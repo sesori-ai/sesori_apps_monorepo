@@ -7873,7 +7873,7 @@ abstract class AppLocalizations {
   /// No description provided for @sesoriWorktreeReasonOtherAgentInside.
   ///
   /// In en, this message translates to:
-  /// **'another agent works in it'**
+  /// **'in use by another agent'**
   String get sesoriWorktreeReasonOtherAgentInside;
 
   /// No description provided for @sesoriWorktreeReasonAgentPaused.

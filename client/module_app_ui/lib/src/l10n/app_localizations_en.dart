@@ -4603,7 +4603,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriWorktreeReasonOutsideRoot => 'outside Sesori\'s worktrees folder';
 
   @override
-  String get sesoriWorktreeReasonOtherAgentInside => 'another agent works in it';
+  String get sesoriWorktreeReasonOtherAgentInside => 'in use by another agent';
 
   @override
   String get sesoriWorktreeReasonAgentPaused => 'agent paused';
