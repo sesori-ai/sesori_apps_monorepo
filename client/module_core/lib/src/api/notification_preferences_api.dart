@@ -25,6 +25,8 @@ sealed class NotificationPreferencesApiNotifications with _$NotificationPreferen
     required bool aiInteraction,
     required bool connectionStatus,
     required bool systemUpdate,
+    required bool agentRequested,
+    required bool agentUrgent,
   }) = _NotificationPreferencesApiNotifications;
 
   factory fromJson(Map<String, dynamic> json) => _$NotificationPreferencesApiNotificationsFromJson(json);
@@ -35,12 +37,16 @@ sealed class const NotificationPreferencePatchApiRequest._() with _$Notification
   const factory aiInteraction({required bool enabled}) = NotificationPreferencePatchAiInteraction;
   const factory connectionStatus({required bool enabled}) = NotificationPreferencePatchConnectionStatus;
   const factory systemUpdate({required bool enabled}) = NotificationPreferencePatchSystemUpdate;
+  const factory agentRequested({required bool enabled}) = NotificationPreferencePatchAgentRequested;
+  const factory agentUrgent({required bool enabled}) = NotificationPreferencePatchAgentUrgent;
 
   Map<String, Map<String, bool>> toJson() => {
     "notifications": switch (this) {
       NotificationPreferencePatchAiInteraction(:final enabled) => {"aiInteraction": enabled},
       NotificationPreferencePatchConnectionStatus(:final enabled) => {"connectionStatus": enabled},
       NotificationPreferencePatchSystemUpdate(:final enabled) => {"systemUpdate": enabled},
+      NotificationPreferencePatchAgentRequested(:final enabled) => {"agentRequested": enabled},
+      NotificationPreferencePatchAgentUrgent(:final enabled) => {"agentUrgent": enabled},
     },
   };
 }

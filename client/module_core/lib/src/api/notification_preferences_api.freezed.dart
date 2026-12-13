@@ -176,7 +176,7 @@ $NotificationPreferencesApiNotificationsCopyWith<$Res> get notifications {
 /// @nodoc
 mixin _$NotificationPreferencesApiNotifications {
 
- bool get aiInteraction; bool get connectionStatus; bool get systemUpdate;
+ bool get aiInteraction; bool get connectionStatus; bool get systemUpdate; bool get agentRequested; bool get agentUrgent;
 /// Create a copy of NotificationPreferencesApiNotifications
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -188,20 +188,20 @@ $NotificationPreferencesApiNotificationsCopyWith<NotificationPreferencesApiNotif
 @override
 bool operator ==(Object other) {
   final _this = this as NotificationPreferencesApiNotifications;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationPreferencesApiNotifications&&(identical(other.aiInteraction, _this.aiInteraction) || other.aiInteraction == _this.aiInteraction)&&(identical(other.connectionStatus, _this.connectionStatus) || other.connectionStatus == _this.connectionStatus)&&(identical(other.systemUpdate, _this.systemUpdate) || other.systemUpdate == _this.systemUpdate));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationPreferencesApiNotifications&&(identical(other.aiInteraction, _this.aiInteraction) || other.aiInteraction == _this.aiInteraction)&&(identical(other.connectionStatus, _this.connectionStatus) || other.connectionStatus == _this.connectionStatus)&&(identical(other.systemUpdate, _this.systemUpdate) || other.systemUpdate == _this.systemUpdate)&&(identical(other.agentRequested, _this.agentRequested) || other.agentRequested == _this.agentRequested)&&(identical(other.agentUrgent, _this.agentUrgent) || other.agentUrgent == _this.agentUrgent));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as NotificationPreferencesApiNotifications;
-  return Object.hash(runtimeType,_this.aiInteraction,_this.connectionStatus,_this.systemUpdate);
+  return Object.hash(runtimeType,_this.aiInteraction,_this.connectionStatus,_this.systemUpdate,_this.agentRequested,_this.agentUrgent);
 }
 
 @override
 String toString() {
   final _this = this as NotificationPreferencesApiNotifications;
-  return 'NotificationPreferencesApiNotifications(aiInteraction: ${_this.aiInteraction}, connectionStatus: ${_this.connectionStatus}, systemUpdate: ${_this.systemUpdate})';
+  return 'NotificationPreferencesApiNotifications(aiInteraction: ${_this.aiInteraction}, connectionStatus: ${_this.connectionStatus}, systemUpdate: ${_this.systemUpdate}, agentRequested: ${_this.agentRequested}, agentUrgent: ${_this.agentUrgent})';
 }
 
 
@@ -212,7 +212,7 @@ abstract mixin class $NotificationPreferencesApiNotificationsCopyWith<$Res>  {
   factory $NotificationPreferencesApiNotificationsCopyWith(NotificationPreferencesApiNotifications value, $Res Function(NotificationPreferencesApiNotifications) _then) = _$NotificationPreferencesApiNotificationsCopyWithImpl;
 @useResult
 $Res call({
- bool aiInteraction, bool connectionStatus, bool systemUpdate
+ bool aiInteraction, bool connectionStatus, bool systemUpdate, bool agentRequested, bool agentUrgent
 });
 
 
@@ -229,11 +229,13 @@ class _$NotificationPreferencesApiNotificationsCopyWithImpl<$Res>
 
 /// Create a copy of NotificationPreferencesApiNotifications
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? aiInteraction = null,Object? connectionStatus = null,Object? systemUpdate = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? aiInteraction = null,Object? connectionStatus = null,Object? systemUpdate = null,Object? agentRequested = null,Object? agentUrgent = null,}) {
   return _then(NotificationPreferencesApiNotifications(
 aiInteraction: null == aiInteraction ? _self.aiInteraction : aiInteraction // ignore: cast_nullable_to_non_nullable
 as bool,connectionStatus: null == connectionStatus ? _self.connectionStatus : connectionStatus // ignore: cast_nullable_to_non_nullable
 as bool,systemUpdate: null == systemUpdate ? _self.systemUpdate : systemUpdate // ignore: cast_nullable_to_non_nullable
+as bool,agentRequested: null == agentRequested ? _self.agentRequested : agentRequested // ignore: cast_nullable_to_non_nullable
+as bool,agentUrgent: null == agentUrgent ? _self.agentUrgent : agentUrgent // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -246,12 +248,14 @@ as bool,
 @JsonSerializable(createToJson: false)
 
 class _NotificationPreferencesApiNotifications implements NotificationPreferencesApiNotifications {
-  const _NotificationPreferencesApiNotifications({required this.aiInteraction, required this.connectionStatus, required this.systemUpdate});
+  const _NotificationPreferencesApiNotifications({required this.aiInteraction, required this.connectionStatus, required this.systemUpdate, required this.agentRequested, required this.agentUrgent});
   factory _NotificationPreferencesApiNotifications.fromJson(Map<String, dynamic> json) => _$NotificationPreferencesApiNotificationsFromJson(json);
 
 @override final  bool aiInteraction;
 @override final  bool connectionStatus;
 @override final  bool systemUpdate;
+@override final  bool agentRequested;
+@override final  bool agentUrgent;
 
 /// Create a copy of NotificationPreferencesApiNotifications
 /// with the given fields replaced by the non-null parameter values.
@@ -263,18 +267,18 @@ _$NotificationPreferencesApiNotificationsCopyWith<_NotificationPreferencesApiNot
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _NotificationPreferencesApiNotifications&&(identical(other.aiInteraction, aiInteraction) || other.aiInteraction == aiInteraction)&&(identical(other.connectionStatus, connectionStatus) || other.connectionStatus == connectionStatus)&&(identical(other.systemUpdate, systemUpdate) || other.systemUpdate == systemUpdate));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _NotificationPreferencesApiNotifications&&(identical(other.aiInteraction, aiInteraction) || other.aiInteraction == aiInteraction)&&(identical(other.connectionStatus, connectionStatus) || other.connectionStatus == connectionStatus)&&(identical(other.systemUpdate, systemUpdate) || other.systemUpdate == systemUpdate)&&(identical(other.agentRequested, agentRequested) || other.agentRequested == agentRequested)&&(identical(other.agentUrgent, agentUrgent) || other.agentUrgent == agentUrgent));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,aiInteraction,connectionStatus,systemUpdate);
+    return Object.hash(runtimeType,aiInteraction,connectionStatus,systemUpdate,agentRequested,agentUrgent);
 }
 
 @override
 String toString() {
-    return 'NotificationPreferencesApiNotifications(aiInteraction: $aiInteraction, connectionStatus: $connectionStatus, systemUpdate: $systemUpdate)';
+    return 'NotificationPreferencesApiNotifications(aiInteraction: $aiInteraction, connectionStatus: $connectionStatus, systemUpdate: $systemUpdate, agentRequested: $agentRequested, agentUrgent: $agentUrgent)';
 }
 
 
@@ -285,7 +289,7 @@ abstract mixin class _$NotificationPreferencesApiNotificationsCopyWith<$Res> imp
   factory _$NotificationPreferencesApiNotificationsCopyWith(_NotificationPreferencesApiNotifications value, $Res Function(_NotificationPreferencesApiNotifications) _then) = __$NotificationPreferencesApiNotificationsCopyWithImpl;
 @override @useResult
 $Res call({
- bool aiInteraction, bool connectionStatus, bool systemUpdate
+ bool aiInteraction, bool connectionStatus, bool systemUpdate, bool agentRequested, bool agentUrgent
 });
 
 
@@ -302,11 +306,13 @@ class __$NotificationPreferencesApiNotificationsCopyWithImpl<$Res>
 
 /// Create a copy of NotificationPreferencesApiNotifications
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? aiInteraction = null,Object? connectionStatus = null,Object? systemUpdate = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? aiInteraction = null,Object? connectionStatus = null,Object? systemUpdate = null,Object? agentRequested = null,Object? agentUrgent = null,}) {
   return _then(_NotificationPreferencesApiNotifications(
 aiInteraction: null == aiInteraction ? _self.aiInteraction : aiInteraction // ignore: cast_nullable_to_non_nullable
 as bool,connectionStatus: null == connectionStatus ? _self.connectionStatus : connectionStatus // ignore: cast_nullable_to_non_nullable
 as bool,systemUpdate: null == systemUpdate ? _self.systemUpdate : systemUpdate // ignore: cast_nullable_to_non_nullable
+as bool,agentRequested: null == agentRequested ? _self.agentRequested : agentRequested // ignore: cast_nullable_to_non_nullable
+as bool,agentUrgent: null == agentUrgent ? _self.agentUrgent : agentUrgent // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -577,6 +583,142 @@ class _$NotificationPreferencePatchSystemUpdateCopyWithImpl<$Res>
 /// with the given fields replaced by the non-null parameter values.
 @override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,}) {
   return _then(NotificationPreferencePatchSystemUpdate(
+enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class NotificationPreferencePatchAgentRequested extends NotificationPreferencePatchApiRequest {
+  const NotificationPreferencePatchAgentRequested({required this.enabled}): super._();
+  
+
+@override final  bool enabled;
+
+/// Create a copy of NotificationPreferencePatchApiRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NotificationPreferencePatchAgentRequestedCopyWith<NotificationPreferencePatchAgentRequested> get copyWith => _$NotificationPreferencePatchAgentRequestedCopyWithImpl<NotificationPreferencePatchAgentRequested>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationPreferencePatchAgentRequested&&(identical(other.enabled, enabled) || other.enabled == enabled));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,enabled);
+}
+
+@override
+String toString() {
+    return 'NotificationPreferencePatchApiRequest.agentRequested(enabled: $enabled)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NotificationPreferencePatchAgentRequestedCopyWith<$Res> implements $NotificationPreferencePatchApiRequestCopyWith<$Res> {
+  factory $NotificationPreferencePatchAgentRequestedCopyWith(NotificationPreferencePatchAgentRequested value, $Res Function(NotificationPreferencePatchAgentRequested) _then) = _$NotificationPreferencePatchAgentRequestedCopyWithImpl;
+@override @useResult
+$Res call({
+ bool enabled
+});
+
+
+
+
+}
+/// @nodoc
+class _$NotificationPreferencePatchAgentRequestedCopyWithImpl<$Res>
+    implements $NotificationPreferencePatchAgentRequestedCopyWith<$Res> {
+  _$NotificationPreferencePatchAgentRequestedCopyWithImpl(this._self, this._then);
+
+  final NotificationPreferencePatchAgentRequested _self;
+  final $Res Function(NotificationPreferencePatchAgentRequested) _then;
+
+/// Create a copy of NotificationPreferencePatchApiRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,}) {
+  return _then(NotificationPreferencePatchAgentRequested(
+enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class NotificationPreferencePatchAgentUrgent extends NotificationPreferencePatchApiRequest {
+  const NotificationPreferencePatchAgentUrgent({required this.enabled}): super._();
+  
+
+@override final  bool enabled;
+
+/// Create a copy of NotificationPreferencePatchApiRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NotificationPreferencePatchAgentUrgentCopyWith<NotificationPreferencePatchAgentUrgent> get copyWith => _$NotificationPreferencePatchAgentUrgentCopyWithImpl<NotificationPreferencePatchAgentUrgent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationPreferencePatchAgentUrgent&&(identical(other.enabled, enabled) || other.enabled == enabled));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,enabled);
+}
+
+@override
+String toString() {
+    return 'NotificationPreferencePatchApiRequest.agentUrgent(enabled: $enabled)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NotificationPreferencePatchAgentUrgentCopyWith<$Res> implements $NotificationPreferencePatchApiRequestCopyWith<$Res> {
+  factory $NotificationPreferencePatchAgentUrgentCopyWith(NotificationPreferencePatchAgentUrgent value, $Res Function(NotificationPreferencePatchAgentUrgent) _then) = _$NotificationPreferencePatchAgentUrgentCopyWithImpl;
+@override @useResult
+$Res call({
+ bool enabled
+});
+
+
+
+
+}
+/// @nodoc
+class _$NotificationPreferencePatchAgentUrgentCopyWithImpl<$Res>
+    implements $NotificationPreferencePatchAgentUrgentCopyWith<$Res> {
+  _$NotificationPreferencePatchAgentUrgentCopyWithImpl(this._self, this._then);
+
+  final NotificationPreferencePatchAgentUrgent _self;
+  final $Res Function(NotificationPreferencePatchAgentUrgent) _then;
+
+/// Create a copy of NotificationPreferencePatchApiRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,}) {
+  return _then(NotificationPreferencePatchAgentUrgent(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,
   ));

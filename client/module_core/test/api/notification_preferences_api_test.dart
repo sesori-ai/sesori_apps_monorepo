@@ -59,6 +59,9 @@ void main() {
         "sessionMessage": true,
         "connectionStatus": false,
         "systemUpdate": true,
+        "agentRequested": false,
+        "agentUrgent": true,
+        "inboxThreshold": "high",
         "futureCategory": false,
       },
     );
@@ -71,6 +74,8 @@ void main() {
     expect(record.notifications.aiInteraction, isFalse);
     expect(record.notifications.connectionStatus, isFalse);
     expect(record.notifications.systemUpdate, isTrue);
+    expect(record.notifications.agentRequested, isFalse);
+    expect(record.notifications.agentUrgent, isTrue);
   });
 
   test("PATCH sends only the changed preference and returns server-confirmed state", () async {
@@ -79,6 +84,8 @@ void main() {
         "aiInteraction": true,
         "connectionStatus": false,
         "systemUpdate": true,
+        "agentRequested": true,
+        "agentUrgent": true,
       },
     );
 
@@ -94,6 +101,15 @@ void main() {
       "notifications": {"connectionStatus": false},
     });
     expect(record.notifications.connectionStatus, isFalse);
+  });
+
+  test("PATCH names each agent notification toggle by its own key", () {
+    expect(const NotificationPreferencePatchApiRequest.agentRequested(enabled: false).toJson(), {
+      "notifications": {"agentRequested": false},
+    });
+    expect(const NotificationPreferencePatchApiRequest.agentUrgent(enabled: true).toJson(), {
+      "notifications": {"agentUrgent": true},
+    });
   });
 
   test("response parsing requires every known preference", () {
@@ -122,10 +138,12 @@ void main() {
 
 Map<String, dynamic> _response({
   String deviceId = _deviceId,
-  Map<String, bool> preferences = const {
+  Map<String, Object> preferences = const {
     "aiInteraction": true,
     "connectionStatus": true,
     "systemUpdate": true,
+    "agentRequested": true,
+    "agentUrgent": true,
   },
 }) => {
   "deviceId": deviceId,

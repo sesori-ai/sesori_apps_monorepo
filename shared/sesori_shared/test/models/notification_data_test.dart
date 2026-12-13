@@ -11,6 +11,7 @@ void main() {
         projectId: null,
         bridgeId: "br_workstation",
         taskId: "stk_1",
+        agentId: null,
       );
 
       expect(data.toJson()["eventType"], "scheduled_task_run_failed");
@@ -37,6 +38,7 @@ void main() {
         projectId: "project-1",
         bridgeId: "br_workstation",
         taskId: null,
+        agentId: null,
       );
 
       expect(data.toJson()["bridgeId"], "br_workstation");
@@ -65,9 +67,64 @@ void main() {
         projectId: null,
         bridgeId: null,
         taskId: null,
+        agentId: null,
       );
 
       expect(data.toJson().containsKey("bridgeId"), isFalse);
+    });
+
+    test("round-trips an inbox item push and an agent notification with its agent", () {
+      const inbox = NotificationData(
+        category: NotificationCategory.sesoriInbox,
+        eventType: NotificationEventType.inboxItem,
+        sessionId: null,
+        projectId: null,
+        bridgeId: "br_workstation",
+        taskId: null,
+        agentId: null,
+      );
+      const agent = NotificationData(
+        category: NotificationCategory.agentUrgent,
+        eventType: NotificationEventType.agentNotification,
+        sessionId: null,
+        projectId: null,
+        bridgeId: "br_workstation",
+        taskId: null,
+        agentId: "agent-1",
+      );
+
+      expect(inbox.toJson()["category"], "sesori_inbox");
+      expect(inbox.toJson()["eventType"], "inbox_item");
+      expect(agent.toJson()["category"], "agent_urgent");
+      expect(agent.toJson()["eventType"], "agent_notification");
+      expect(agent.toJson()["agentId"], "agent-1");
+      expect(NotificationData.fromJson(inbox.toJson()), inbox);
+      expect(NotificationData.fromJson(agent.toJson()), agent);
+    });
+  });
+
+  group("SendNotificationPayload", () {
+    test("sends an inbox item's priority at the top level, and omits it elsewhere", () {
+      const inbox = SendNotificationPayload(
+        category: NotificationCategory.sesoriInbox,
+        title: "Sesori · Work",
+        body: "Pick a database",
+        collapseKey: "sesori_inbox-page-1",
+        data: null,
+        priority: SesoriInboxPriority.whenever,
+      );
+      const update = SendNotificationPayload(
+        category: NotificationCategory.systemUpdate,
+        title: "Bridge update available",
+        body: "A new bridge version is available.",
+        collapseKey: "system_update-global",
+        data: null,
+        priority: null,
+      );
+
+      expect(inbox.toJson()["category"], "sesori_inbox");
+      expect(inbox.toJson()["priority"], "whenever");
+      expect(update.toJson().containsKey("priority"), isFalse);
     });
   });
 }

@@ -14,6 +14,9 @@ sealed class SendNotificationPayload with _$SendNotificationPayload {
     required String body,
     required String? collapseKey,
     required NotificationData? data,
+    // The item's priority, which the auth server filters each device's push by.
+    // Set only for [NotificationCategory.sesoriInbox], which requires it.
+    required SesoriInboxPriority? priority,
   }) = _SendNotificationPayload;
 
   factory fromJson(Map<String, dynamic> json) => _$SendNotificationPayloadFromJson(json);

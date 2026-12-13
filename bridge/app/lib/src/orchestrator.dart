@@ -1244,8 +1244,8 @@ class Orchestrator({
       inbox: inboxService,
     );
     final inboxPushListener = InboxPushListener(
-      source: inboxService.urgentItems.map(
-        (item) => (profileName: item.profileName, itemId: item.itemId, title: item.title),
+      source: inboxService.filedItems.map(
+        (item) => (profileName: item.profileName, itemId: item.itemId, title: item.title, priority: item.priority),
       ),
       contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,

@@ -288,9 +288,9 @@ void main() {
   });
 
   test("an urgent report's push carries no report content", () async {
-    final pushes = <InboxUrgentPush>[];
+    final pushes = <InboxItemPush>[];
     final counts = <InboxCounts>[];
-    final subscriptions = [inbox.urgentItems.listen(pushes.add), inbox.countChanges.listen(counts.add)];
+    final subscriptions = [inbox.filedItems.listen(pushes.add), inbox.countChanges.listen(counts.add)];
     addTearDown(() => Future.wait([for (final subscription in subscriptions) subscription.cancel()]));
 
     final result = await service.file(
@@ -305,9 +305,10 @@ void main() {
 
     final push = pushes.single;
     expect(push.title, InboxService.issueReportPushTitle);
-    final payload = const PushNotificationContentBuilder().inboxUrgent(
+    final payload = const PushNotificationContentBuilder().inboxItem(
       profileName: push.profileName,
       itemTitle: push.title,
+      priority: push.priority,
     );
     for (final text in [payload.title, payload.body]) {
       for (final content in ["Wake-up", "never fires", "9:00", "wakeup.ts"]) {

@@ -217,9 +217,9 @@ void main() {
       expect(payloads.first.data?.bridgeId, "br_this_computer");
     });
 
-    test("an urgent inbox item names its profile and stays on screen beside another", () async {
+    test("an inbox item at any priority carries it, names its profile and stays beside another", () async {
       final harness = _newHarness(now: () => DateTime.utc(2026, 12, 8, 9));
-      final items = StreamController<InboxUrgentPushItem>();
+      final items = StreamController<InboxPushItem>();
       final listener = InboxPushListener(
         source: items.stream,
         contentBuilder: const PushNotificationContentBuilder(),
@@ -230,8 +230,18 @@ void main() {
       // As long as a stored page's id, so the key is checked against APNs's 64 bytes.
       final pageId = "question-page-${"a" * 32}";
       items
-        ..add((profileName: "Work", itemId: pageId, title: "Pick the launch date"))
-        ..add((profileName: "Home", itemId: "todo-b", title: "Renew the domain"));
+        ..add((
+          profileName: "Work",
+          itemId: pageId,
+          title: "Pick the launch date",
+          priority: SesoriInboxPriority.urgent,
+        ))
+        ..add((
+          profileName: "Home",
+          itemId: "todo-b",
+          title: "Renew the domain",
+          priority: SesoriInboxPriority.whenever,
+        ));
       await pumpEventQueue();
 
       final payloads = harness.client.sentPayloads;
@@ -239,18 +249,25 @@ void main() {
         [for (final payload in payloads) (payload.title, payload.body)],
         [
           ("Sesori · Work", "Urgent: Pick the launch date"),
-          ("Sesori · Home", "Urgent: Renew the domain"),
+          ("Sesori · Home", "Renew the domain"),
         ],
       );
       expect(
         [for (final payload in payloads) payload.collapseKey],
         [
-          "${NotificationCategory.aiInteraction.id}-$pageId",
-          "${NotificationCategory.aiInteraction.id}-todo-b",
+          "${NotificationCategory.sesoriInbox.id}-$pageId",
+          "${NotificationCategory.sesoriInbox.id}-todo-b",
+        ],
+      );
+      expect(
+        [for (final payload in payloads) (payload.category, payload.priority)],
+        [
+          (NotificationCategory.sesoriInbox, SesoriInboxPriority.urgent),
+          (NotificationCategory.sesoriInbox, SesoriInboxPriority.whenever),
         ],
       );
       expect(payloads.first.collapseKey?.length, lessThanOrEqualTo(64));
-      expect(payloads.first.data?.eventType, NotificationEventType.inboxUrgent);
+      expect(payloads.first.data?.eventType, NotificationEventType.inboxItem);
       expect(payloads.first.data?.sessionId, isNull);
       expect(payloads.first.data?.taskId, isNull);
     });

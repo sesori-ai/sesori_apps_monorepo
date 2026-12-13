@@ -63,6 +63,7 @@ void main() {
         projectId: null,
         bridgeId: "br_this_computer",
         taskId: null,
+        priority: null,
       );
 
       expect(payload.title, equals("Question requires input"));
@@ -89,6 +90,7 @@ void main() {
         projectId: null,
         bridgeId: "br_this_computer",
         taskId: null,
+        priority: null,
       );
 
       expect(payload.collapseKey, equals("system_update-global"));
@@ -131,9 +133,21 @@ void main() {
     });
 
     test("shortens a title without spaces without splitting an emoji", () {
-      final body = contentBuilder.inboxUrgent(profileName: "Work", itemTitle: "${"a" * 99}🚀rest").body;
+      final body = contentBuilder
+          .inboxItem(profileName: "Work", itemTitle: "${"a" * 99}🚀rest", priority: SesoriInboxPriority.urgent)
+          .body;
 
       expect(body, "Urgent: ${"a" * 99}...");
+    });
+
+    test("only an urgent inbox item says so in the body", () {
+      String body({required SesoriInboxPriority priority}) =>
+          contentBuilder.inboxItem(profileName: "Work", itemTitle: "Renew the domain", priority: priority).body;
+
+      expect(body(priority: SesoriInboxPriority.urgent), "Urgent: Renew the domain");
+      for (final priority in [SesoriInboxPriority.high, SesoriInboxPriority.normal, SesoriInboxPriority.whenever]) {
+        expect(body(priority: priority), "Renew the domain");
+      }
     });
   });
 

@@ -78,7 +78,12 @@ class _FakePushDispatcher() implements PushDispatcher {
   }
 
   @override
-  void dispatchInboxUrgent({required String itemId, required String title, required String body}) {
+  void dispatchInboxItem({
+    required String itemId,
+    required SesoriInboxPriority priority,
+    required String title,
+    required String body,
+  }) {
     throw UnimplementedError();
   }
 }

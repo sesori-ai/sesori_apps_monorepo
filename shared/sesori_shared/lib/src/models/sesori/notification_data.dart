@@ -19,6 +19,9 @@ sealed class NotificationData with _$NotificationData {
     // The scheduled task a scheduled-task push is about. Null on every other
     // push. The app no longer reads it.
     required String? taskId,
+    // The agent that sent an agent notification, so tapping it opens that
+    // agent's page. Null on every other push, and when Sesori itself sent it.
+    required String? agentId,
   }) = _NotificationData;
 
   factory fromJson(Map<String, dynamic> json) => _$NotificationDataFromJson(json);
@@ -51,6 +54,31 @@ enum NotificationCategory({
     description: "App and bridge updates",
     importance: .defaultImportance,
   ),
+  // New question pages and To-dos Sesori files. The auth server filters them
+  // by each device's priority threshold.
+  @JsonValue("sesori_inbox")
+  sesoriInbox(
+    id: "sesori_inbox",
+    displayName: "Questions and To-dos",
+    description: "New question pages and To-dos from Sesori",
+    importance: .max,
+  ),
+  // An agent or Sesori notifying because the user asked to be told.
+  @JsonValue("agent_requested")
+  agentRequested(
+    id: "agent_requested",
+    displayName: "When You Asked to Be Told",
+    description: "Notifications you asked Sesori or an agent for",
+    importance: .max,
+  ),
+  // An agent or Sesori notifying because something critical can't wait.
+  @JsonValue("agent_urgent")
+  agentUrgent(
+    id: "agent_urgent",
+    displayName: "Urgent from Agents",
+    description: "Critical news from Sesori or an agent",
+    importance: .max,
+  ),
   // Permanent forward-compatible fallback for categories added by newer peers.
   @JsonValue("unknown")
   unknown(
@@ -70,9 +98,12 @@ enum NotificationEventType() {
   installationUpdateAvailable,
   @JsonValue("scheduled_task_run_failed")
   scheduledTaskRunFailed,
-  // An urgent question page or To-do Sesori filed for the user.
-  @JsonValue("inbox_urgent")
-  inboxUrgent,
+  // A question page or To-do Sesori filed for the user, at any priority.
+  @JsonValue("inbox_item")
+  inboxItem,
+  // A notification an agent or Sesori sent through notify_user.
+  @JsonValue("agent_notification")
+  agentNotification,
   // Permanent forward-compatible fallback for event types added by newer peers.
   @JsonValue("unknown")
   unknown,
