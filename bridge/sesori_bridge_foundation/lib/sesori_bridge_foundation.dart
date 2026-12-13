@@ -11,6 +11,7 @@ export "src/browser_noop.dart";
 export "src/checksum_validator.dart";
 export "src/command_executor.dart";
 export "src/host_executable_locator.dart";
+export "src/host_identity_provider.dart";
 export "src/host_process_command_executor.dart";
 export "src/network_reachability_api.dart";
 export "src/os_version_formatter.dart";

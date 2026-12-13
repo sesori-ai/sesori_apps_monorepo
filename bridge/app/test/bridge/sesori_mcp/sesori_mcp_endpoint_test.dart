@@ -80,6 +80,7 @@ import "../../helpers/fake_network_reachability.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
+import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -252,7 +253,7 @@ void main() {
         ),
         MessageToolGroup(messages: _UnusedSesoriMessageService()),
         WorkToolGroup(work: _UnusedWorkListService()),
-        InboxToolGroup(inbox: _UnusedInboxService()),
+        InboxToolGroup(inbox: _UnusedInboxService(), reports: UnusedIssueReportService()),
         DutyToolGroup(duties: _UnusedDutyService()),
         LearningToolGroup(learning: _UnusedLearningService()),
       ],
@@ -522,6 +523,7 @@ void main() {
           "list_todos",
           "update_todo",
           "withdraw_todo",
+          "report_issue",
           "list_duties",
           "create_duty",
           "update_duty",

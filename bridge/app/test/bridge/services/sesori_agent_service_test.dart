@@ -81,6 +81,7 @@ import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -2388,7 +2389,7 @@ void main() {
       );
       expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
 
-      final inboxTools = InboxToolGroup(inbox: inbox);
+      final inboxTools = InboxToolGroup(inbox: inbox, reports: UnusedIssueReportService());
       Future<SesoriToolResult> inboxCall({required String tool, required Map<String, Object?> arguments}) =>
           inboxTools.call(
             tool: tool,

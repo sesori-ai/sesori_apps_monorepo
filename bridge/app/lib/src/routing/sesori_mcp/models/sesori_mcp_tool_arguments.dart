@@ -471,6 +471,19 @@ sealed class FileTodoArguments with _$FileTodoArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class ReportIssueArguments with _$ReportIssueArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String title,
+    required String description,
+    required String? excerpt,
+    @Default(SesoriInboxPriority.normal) SesoriInboxPriority priority,
+  }) = _ReportIssueArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$ReportIssueArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class UpdateTodoArguments with _$UpdateTodoArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({

@@ -25,12 +25,19 @@ class AskTodoHandler({required final InboxService _inbox})
     try {
       result = await _inbox.askTodo(todoId: body.todoId, question: body.question);
     } on InboxRefusedException catch (error) {
-      if (error.reason != InboxRefusal.questionTooLong) rethrow;
-      throw buildErrorResponse(
-        request: request,
-        status: 400,
-        message: "question is longer than ${InboxService.maxTodoQuestionLength} characters.",
-      );
+      throw switch (error.reason) {
+        InboxRefusal.questionTooLong => buildErrorResponse(
+          request: request,
+          status: 400,
+          message: "question is longer than ${InboxService.maxTodoQuestionLength} characters.",
+        ),
+        InboxRefusal.issueReport => buildErrorResponse(
+          request: request,
+          status: 409,
+          message: "An issue report can't be sent back to refine. Edit it yourself, then send or discard it.",
+        ),
+        _ => error,
+      };
     }
     return switch (result) {
       final result? => result,

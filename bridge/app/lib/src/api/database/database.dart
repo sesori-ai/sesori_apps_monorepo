@@ -10,6 +10,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../foundation/data_directory_hardening.dart";
 import "converters/agent_model_converter.dart";
+import "converters/issue_report_converter.dart";
 import "converters/pending_page_converter.dart";
 import "daos/catalog_hydrations_dao.dart";
 import "daos/projects_dao.dart";
@@ -76,7 +77,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 48;
+  int get schemaVersion => 49;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -562,6 +563,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.createTable(schema.sesoriAgentWorktrees);
         await m.createIndex(schema.idxSesoriAgentWorktreesPath);
         await m.createIndex(schema.idxSesoriAgentWorktreesAgent);
+      },
+      from48To49: (m, schema) async {
+        await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.issueReport);
       },
     ),
     beforeOpen: (details) async {

@@ -1,9 +1,11 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
 import "../../../../services/inbox_service.dart";
+import "../../../../services/issue_report_service.dart";
 import "../pages/page_tool.dart";
 
 /// The tools Sesori's orchestrator files questions and To-dos for the user
+/// with, and the one Sesori and its agents report Sesori's own problems
 /// with.
 enum InboxTool({
   required final String wireName,
@@ -241,6 +243,50 @@ enum InboxTool({
         },
       },
       "required": ["todo_id", "reason"],
+      "additionalProperties": false,
+    },
+  ),
+  reportIssue(
+    wireName: "report_issue",
+    readOnly: false,
+    description:
+        "Report a problem with Sesori itself to the Sesori team: the bridge, the Sesori app, the relay or Sesori's "
+        "tools, such as a tool that fails or answers wrongly, or a message that never arrives. Never for a bug in "
+        "the user's own project. The bridge removes paths, names, emails and "
+        "secrets it recognizes, adds the Sesori and harness versions, and files the draft in the user's To-dos. The "
+        "user reviews it, may edit or discard it, and only they send it: nothing leaves without their approval. "
+        "It never blocks you; carry on with your work, and whether they sent or discarded it comes back to you as a "
+        "Sesori notice. A report can't be changed once filed. Write it so the team can act on it: what you did, "
+        "what you expected and what happened instead. At most 3 reports wait at once, 5 a day, and a title matching "
+        "a waiting report, or one the user discarded in the last 7 days, is refused. Sesori and its agents only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": IssueReportService.maxTitleLength,
+          "description": "One line naming the problem, up to 200 characters.",
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": IssueReportService.maxDescriptionLength,
+          "description":
+              "Markdown, up to 8,000 characters: what you did, what you expected, what happened instead, and how "
+              "often.",
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": IssueReportService.maxExcerptLength,
+          "description":
+              "The error output or log lines that show the problem, quoted as they are, up to 16,000 characters. "
+              "The user chooses whether to attach it.",
+        },
+        "priority": _prioritySchema,
+      },
+      "required": ["title", "description"],
       "additionalProperties": false,
     },
   );

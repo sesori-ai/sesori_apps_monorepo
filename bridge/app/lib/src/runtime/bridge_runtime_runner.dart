@@ -8,7 +8,7 @@ import "package:meta/meta.dart";
 import "package:path/path.dart" as path;
 import "package:rxdart/rxdart.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show DownloadProgress, OsVersionFormatter, PlatformOs, PlatformTarget, bridgeVersion, sesoriAttachmentsDirectory;
+    show DownloadProgress, HostIdentityProvider, PlatformOs, PlatformTarget, bridgeVersion, sesoriAttachmentsDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
         BridgePluginDescriptor,
@@ -1360,11 +1360,7 @@ class const BridgeRuntimeRunner._() {
     return const AuthDeviceInfoBuilder().build(
       clientType: clientType,
       detectedName: machineName,
-      osVersion: const OsVersionFormatter().format(
-        operatingSystem: io.Platform.operatingSystem,
-        operatingSystemVersion: io.Platform.operatingSystemVersion,
-        osReleaseContents: _readLinuxOsRelease(),
-      ),
+      osVersion: HostIdentityProvider(machineName: machineName).osVersion(),
       appVersion: bridgeVersion,
     );
   }
@@ -1423,17 +1419,5 @@ class const BridgeRuntimeRunner._() {
     if (io.InternetAddress.tryParse(fallback) == null) return fallback;
     Log.w("Replacing numeric macOS fallback hostname with the generic bridge name");
     return BridgeRegistrationService.fallbackName;
-  }
-
-  /// Reads `/etc/os-release` (Linux only) so [OsVersionFormatter] can derive the
-  /// distro label; null on other platforms or when the file can't be read.
-  static String? _readLinuxOsRelease() {
-    if (!io.Platform.isLinux) return null;
-    try {
-      return io.File("/etc/os-release").readAsStringSync();
-    } on io.IOException catch (error) {
-      Log.w("Failed to read /etc/os-release for the device descriptor", error);
-      return null;
-    }
   }
 }

@@ -37,12 +37,26 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       for (final page in pages)
         if (page.state case QuestionPageRejected(:final note)) (page: page, note: note),
     ];
+    final reports = [
+      for (final todo in todos)
+        if (todo.kind is TodoIssueReport) todo,
+    ];
     final done = [
       for (final todo in todos)
-        if (todo.state case TodoDone(:final note)) (todo: todo, note: note),
+        if ((todo.kind, todo.state) case (TodoOrdinary() || TodoMcpSignIn(), TodoDone(:final note)))
+          (todo: todo, note: note),
     ];
     final cantDo = [
       for (final todo in todos)
+        if ((todo.kind, todo.state) case (TodoOrdinary() || TodoMcpSignIn(), TodoCantDo(:final note)))
+          (todo: todo, note: note),
+    ];
+    final sentReports = [
+      for (final todo in reports)
+        if (todo.state is TodoDone) todo,
+    ];
+    final discardedReports = [
+      for (final todo in reports)
         if (todo.state case TodoCantDo(:final note)) (todo: todo, note: note),
     ];
 
@@ -63,6 +77,9 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     String todoItem({required Todo todo}) =>
         item(kind: "To-do", title: todo.title, id: todo.id, agentId: todo.forAgentId);
 
+    String reportItem({required Todo todo}) =>
+        item(kind: "Issue report", title: todo.title, id: todo.id, agentId: todo.forAgentId);
+
     String quotedTitles({required Iterable<String> titles}) =>
         _listing(items: [for (final title in titles) _text.markdownQuoted(text: title)]);
     return SessionNotice(
@@ -73,6 +90,10 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
           "You rejected ${quotedTitles(titles: [for (final entry in rejectedPages) entry.page.page.title])}.",
         if (done.isNotEmpty) "You did ${quotedTitles(titles: [for (final entry in done) entry.todo.title])}.",
         if (cantDo.isNotEmpty) "You rejected ${quotedTitles(titles: [for (final entry in cantDo) entry.todo.title])}.",
+        if (sentReports.isNotEmpty)
+          "You sent ${quotedTitles(titles: [for (final todo in sentReports) todo.title])} to the Sesori team.",
+        if (discardedReports.isNotEmpty)
+          "You discarded ${quotedTitles(titles: [for (final entry in discardedReports) entry.todo.title])}.",
       ].join(" "),
       guidance: [
         _intro,
@@ -104,6 +125,14 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
             final note =>
               "${todoItem(todo: todo)}: Rejected, the user closed it without doing it; take it as cancelled. Their "
                   "note: ${_text.userText(text: note)}",
+          },
+        for (final todo in sentReports) "${reportItem(todo: todo)}: the user sent it to the Sesori team.",
+        for (final (:todo, :note) in discardedReports)
+          switch (note.trim()) {
+            "" => "${reportItem(todo: todo)}: the user discarded it; nothing was sent. Don't file it again.",
+            final note =>
+              "${reportItem(todo: todo)}: the user discarded it; nothing was sent. Don't file it again. Their note: "
+                  "${_text.userText(text: note)}",
           },
         "Act on each item as its line says, and acknowledge them in one short line.",
       ].join("\n"),
@@ -185,6 +214,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
   /// rejected it; null in any other state. It repeats what the To-do asked,
   /// so the agent need not ask Sesori.
   String? todoRelay({required Todo todo}) {
+    if (todo.kind is TodoIssueReport) return _reportRelay(todo: todo);
     final item = "the To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})";
     final (outcome, note) = switch (todo.state) {
       TodoDone(:final note) => ("The user did $item that Sesori filed for you.", note),
@@ -198,6 +228,20 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       if (note case final note? when note.trim().isNotEmpty) "Their note: ${_text.userText(text: note)}",
       _relayGuidance(filedAt: todo.createdAt),
     ].join("\n");
+  }
+
+  /// The message for the agent that drafted the issue report [todo] once the
+  /// user sent or discarded it; null in any other state.
+  String? _reportRelay({required Todo todo}) {
+    final item = "your issue report ${_text.plainText(text: todo.title)} (id: ${todo.id})";
+    return switch (todo.state) {
+      TodoDone() => "The user sent $item to the Sesori team. Nothing more to do about it.",
+      TodoCantDo(:final note) => [
+        "The user discarded $item; nothing was sent. Don't file it again.",
+        if (note.trim().isNotEmpty) "Their note: ${_text.userText(text: note)}",
+      ].join("\n"),
+      TodoOpen() || TodoWithdrawn() => null,
+    };
   }
 
   /// How an agent acts on an answer relayed to it.

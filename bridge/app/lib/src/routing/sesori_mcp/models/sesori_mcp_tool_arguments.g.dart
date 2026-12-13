@@ -735,6 +735,24 @@ _FileTodoArguments _$FileTodoArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'forAgent': 'for_agent', 'mcpServer': 'mcp_server'});
 
+_ReportIssueArguments _$ReportIssueArgumentsFromJson(Map json) =>
+    $checkedCreate('_ReportIssueArguments', json, ($checkedConvert) {
+      $checkKeys(
+        json,
+        allowedKeys: const ['title', 'description', 'excerpt', 'priority'],
+      );
+      final val = _ReportIssueArguments(
+        title: $checkedConvert('title', (v) => v as String),
+        description: $checkedConvert('description', (v) => v as String),
+        excerpt: $checkedConvert('excerpt', (v) => v as String?),
+        priority: $checkedConvert(
+          'priority',
+          (v) => $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ?? SesoriInboxPriority.normal,
+        ),
+      );
+      return val;
+    });
+
 _UpdateTodoArguments _$UpdateTodoArgumentsFromJson(Map json) => $checkedCreate(
   '_UpdateTodoArguments',
   json,

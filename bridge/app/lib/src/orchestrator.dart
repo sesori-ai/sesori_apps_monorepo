@@ -297,6 +297,7 @@ import "services/first_session_milestone_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
+import "services/issue_report_service.dart";
 import "services/learning_service.dart";
 import "services/legacy_task_adoption_service.dart";
 import "services/mcp_authentication_service.dart";
@@ -1250,6 +1251,14 @@ class Orchestrator({
       messages: sesoriMessageService,
       relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
     );
+    final issueReportService = IssueReportService(
+      agents: _sesoriAgents,
+      todos: todoRepository,
+      projects: projectRepository,
+      host: HostIdentityProvider(machineName: _bridgeRegistrationService.machineName),
+      plugins: _pluginLifecycleService,
+      inbox: inboxService,
+    );
     final inboxPushListener = InboxPushListener(
       source: inboxService.urgentItems.map(
         (item) => (profileName: item.profileName, itemId: item.itemId, title: item.title),
@@ -1308,7 +1317,7 @@ class Orchestrator({
       ),
       MessageToolGroup(messages: sesoriMessageService),
       WorkToolGroup(work: workListService),
-      InboxToolGroup(inbox: inboxService),
+      InboxToolGroup(inbox: inboxService, reports: issueReportService),
       DutyToolGroup(duties: dutyService),
       LearningToolGroup(learning: learningService),
     ];

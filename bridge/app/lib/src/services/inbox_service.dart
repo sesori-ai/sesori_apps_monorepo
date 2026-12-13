@@ -84,6 +84,14 @@ enum InboxRefusal() {
   /// The bridge filed the page to ask for the user's approval, so only the
   /// user settles it.
   bridgePage,
+
+  /// The To-do is an issue report, which only the user edits, so no edit
+  /// skips its redaction.
+  issueReport,
+
+  /// An agent tried to change its own issue report, which only the user
+  /// edits; only Sesori can withdraw it.
+  agentIssueReport,
 }
 
 class const InboxRefusedException({required final InboxRefusal reason}) implements Exception {
@@ -148,6 +156,9 @@ class InboxService({
   required final InboxRelayRepository _relays,
 }) {
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
+
+  /// The urgent push for an issue report, in place of its draft title.
+  static const String issueReportPushTitle = "An issue report is ready to review";
   static const int maxTodoDetailsLength = 16000;
   static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
   static const int maxRejectNoteLength = 4000;
@@ -447,7 +458,10 @@ class InboxService({
       summary: summary,
       priority: priority,
       forAgentId: forAgentId,
-      mcpServerKey: mcpServerKey,
+      kind: switch (mcpServerKey) {
+        final serverKey? => TodoMcpSignIn(serverKey: serverKey),
+        null => const TodoOrdinary(),
+      },
     );
     Log.i("Sesori filed To-do ${todo.id}");
     await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: title);
@@ -457,6 +471,38 @@ class InboxService({
       forAgentId: forAgentId,
       text: _answerNotices.todoFiled(todo: todo),
     );
+    return todo;
+  }
+
+  /// Files [report], which [reporter] drafted, as a To-do in its profile for
+  /// the user to review and send or discard, titled [title] with
+  /// [description] as its details. Its outcome reaches [reporter] and Sesori
+  /// like any To-do's. Nobody is told it was filed: the reporter hears that
+  /// from its own call. Its caller checks and redacts it first.
+  Future<Todo> fileIssueReport({
+    required SesoriAgent reporter,
+    required String title,
+    required String description,
+    required SesoriInboxPriority priority,
+    required SesoriInboxIssueReport report,
+  }) async {
+    final todo = await _todos.add(
+      profileId: reporter.profileId,
+      title: title,
+      details: description,
+      summary: null,
+      priority: priority,
+      forAgentId: switch (reporter.role) {
+        SesoriAgentRole.agent => reporter.id,
+        // Sesori hears the outcome in its answers notice.
+        SesoriAgentRole.orchestrator => null,
+      },
+      kind: TodoIssueReport(report: report),
+    );
+    Log.i("${reporter.name} filed issue report To-do ${todo.id}");
+    // The push passes the auth server before the user approved anything, so
+    // it carries no report content.
+    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: issueReportPushTitle);
     return todo;
   }
 
@@ -470,7 +516,9 @@ class InboxService({
   /// details by [details], its [summary] when given, and answers the user's
   /// open question, which it must name by [questionRevision], with a short
   /// [reply] when given. The user sees it marked updated; no earlier version
-  /// is kept. Refused once the To-do settled.
+  /// is kept. Refused once the To-do settled, and for an issue report, which
+  /// only the user edits; an agent trying to change its own report hears how
+  /// to replace it.
   Future<Todo> updateTodo({
     required SesoriToolCaller caller,
     required String todoId,
@@ -479,7 +527,15 @@ class InboxService({
     required String? reply,
     required int? questionRevision,
   }) async {
-    await _ownOpenTodo(caller: caller, todoId: todoId);
+    final member = await _agents.agentForSession(sessionId: caller.sessionId);
+    if (member != null && member.role == SesoriAgentRole.agent) {
+      final own = await _todos.find(id: todoId);
+      if (own != null && own.forAgentId == member.id && own.kind is TodoIssueReport) {
+        throw const InboxRefusedException(reason: InboxRefusal.agentIssueReport);
+      }
+    }
+    final todo = await _ownOpenTodo(caller: caller, todoId: todoId);
+    if (todo.kind is TodoIssueReport) throw const InboxRefusedException(reason: InboxRefusal.issueReport);
     _requireSummaryLength(summary: summary);
     if (reply != null && reply.length > maxTodoReplyLength) {
       throw const InboxRefusedException(reason: InboxRefusal.replyTooLong);
@@ -760,7 +816,11 @@ class InboxService({
     if (trimmed.length > maxTodoQuestionLength) {
       throw const InboxRefusedException(reason: InboxRefusal.questionTooLong);
     }
-    if (await _todos.find(id: todoId) == null) return null;
+    final todo = await _todos.find(id: todoId);
+    if (todo == null) return null;
+    // Only the user edits a report, so Sesori could never answer a refine
+    // request on one; an older app still offers Refine there.
+    if (todo.kind is TodoIssueReport) throw const InboxRefusedException(reason: InboxRefusal.issueReport);
     final asked = await _todos.ask(id: todoId, question: trimmed);
     if (asked == null) return const TodoSettleAlreadySettled();
     Log.i("The user sent To-do $todoId back to refine");

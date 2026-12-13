@@ -93,16 +93,16 @@ extension TodoMapper on Todo {
         settledAt: settledAt.millisecondsSinceEpoch,
       ),
     },
-    // Issue-report To-dos come with the report_issue tool.
-    kind: switch ((mcpServerKey, mcpSession)) {
-      (final serverKey?, final session?) => SesoriInboxTodoMcpSignIn(
+    kind: switch ((kind, mcpSession)) {
+      (TodoMcpSignIn(:final serverKey), final session?) => SesoriInboxTodoMcpSignIn(
         inventory: McpInventoryRequest(
           pluginId: session.pluginId,
           scope: McpSessionScope(sessionId: session.sessionId),
         ),
         serverKey: serverKey,
       ),
-      _ => const SesoriInboxTodoOrdinary(),
+      (TodoIssueReport(:final report), _) => report,
+      (TodoOrdinary() || TodoMcpSignIn(), _) => const SesoriInboxTodoOrdinary(),
     },
   );
 }

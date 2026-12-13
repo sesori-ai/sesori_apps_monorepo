@@ -104,8 +104,10 @@ Engineering decisions made in this plan (no user input needed):
   the Sesori Bot app: that one approves PRs on public repos and must not live in a public-facing server. The issue
   body carries the report id, title, description, included attachments, source and platform; never the user id or
   email. The token setting is required configuration (no "off when unset" path). If GitHub fails, the report stays
-  stored with no issue number and is mirrored again on the next server start; nothing retries in between.
-- **E9b — One mirror claim for both paths.** The inline mirror and the startup sweep use the same lease field,
+  stored with no issue number and a periodic sweep mirrors it: at server start and every 10 minutes (no queue).
+  The interval covers a crash or restart inside the 5-minute lease, which a startup-only sweep left unmirrored
+  until the next restart (sesori-ai/sesori_auth_server#136).
+- **E9b — One mirror claim for both paths.** The inline mirror and the periodic sweep use the same lease field,
   `mirrorClaimedUntil`. The request inserts its document already claimed (now + 5 minutes) and mirrors inline; the
   sweep claims only documents with no issue number whose lease has expired (`findOneAndUpdate` sets a new lease).
   So an old instance mid-request and a new instance's sweep in a rolling deploy never both post the same report,
@@ -209,6 +211,9 @@ alternatives stay here as the record of what was weighed.
   the To-do's `title` and `details` (E5). Older bridges omit the field (COMPATIBILITY comment as for `mcpSignIn`);
   older apps ignore it and show the details, which are the redacted description. Accepted risk: an old app shows
   **Done** on a report To-do, and the agent hears "done" although nothing was sent.
+  As built in step 3: the To-do carries one sealed `kind: SesoriInboxTodoKind` (ordinary, `SesoriInboxTodoMcpSignIn`
+  or `SesoriInboxIssueReport`) instead of separate nullable `mcpSignIn` and `issueReport` fields; the wire keys stay
+  `mcpSignIn` and `issueReport`. Step 4 mirrors it in the bridge `Todo` with a sealed `TodoKind`.
 - **Bridge storage:** nullable `issue_report` column on `sesori_todos` through a typed drift converter on the
   shared model, as `bridge/app/lib/src/api/database/converters/pending_page_converter.dart` does. Description up
   to 8,000 and excerpt up to 16,000 characters are separate limits, both inside the existing `details` cap.
@@ -234,7 +239,7 @@ alternatives stay here as the record of what was weighed.
      installation token signed with `jose` (already a dependency), then `POST /repos/sesori-ai/issue-reports/issues`
      with labels `needs-triage`, `source:<source>`, `platform:<platform>`.
    - The service decides mirroring: inline after the insert with a short timeout; a failure is logged (without the
-     body) and left for the startup sweep (E9). Inline and sweep share one lease (E9b), so a rolling deploy never
+     body) and left for the periodic sweep (E9). Inline and sweep share one lease (E9b), so a rolling deploy never
      opens the same issue twice and a crashed mirror is reclaimed after the lease expires.
    - Config: app id, private key and repo in the SOPS env, required.
    - Tests (against the local MongoDB, so index creation is exercised): route validation, rate limit,
@@ -346,7 +351,7 @@ is an L3 end-to-end run:
   - a bridge-side sender or approval flag (E1);
   - a drafts table separate from To-dos;
   - dedupe caches (E7 queries existing rows);
-  - a retry timer or queue for the mirror (startup sweep only);
+  - a queue for the mirror (the periodic sweep at start and every 10 minutes is the only retry);
   - Sentry or any new crash SDK;
   - a Refine loop for report drafts (the user edits directly);
   - redaction of screenshots (phase 2 decides whether they ship at all).
@@ -355,7 +360,7 @@ is an L3 end-to-end run:
 
 - **Evidence level:** new feature from a user request; no observed failures to guard.
 - **Accepted:**
-  - A report whose mirror failed waits for the next deploy before it shows in triage.
+  - A report whose mirror failed waits up to about 10 minutes for the next sweep before it shows in triage.
   - Redaction is pattern-based and can miss an unusual secret; the confirmation step is the backstop, and the
     destination is private.
   - A user who resends after a failed To-do settle sees a success that was a server-side duplicate.

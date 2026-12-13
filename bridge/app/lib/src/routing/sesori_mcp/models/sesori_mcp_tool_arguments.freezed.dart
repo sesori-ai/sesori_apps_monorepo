@@ -2015,6 +2015,57 @@ String toString() {
 
 
 /// @nodoc
+mixin _$ReportIssueArguments {
+
+ String get title; String get description; String? get excerpt; SesoriInboxPriority get priority;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as ReportIssueArguments;
+  return 'ReportIssueArguments(title: ${_this.title}, description: ${_this.description}, excerpt: ${_this.excerpt}, priority: ${_this.priority})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _ReportIssueArguments implements ReportIssueArguments {
+  const _ReportIssueArguments({required this.title, required this.description, required this.excerpt, this.priority = SesoriInboxPriority.normal});
+  factory _ReportIssueArguments.fromJson(Map<String, dynamic> json) => _$ReportIssueArgumentsFromJson(json);
+
+@override final  String title;
+@override final  String description;
+@override final  String? excerpt;
+@override@JsonKey() final  SesoriInboxPriority priority;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'ReportIssueArguments(title: $title, description: $description, excerpt: $excerpt, priority: $priority)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$UpdateTodoArguments {
 
 @JsonKey(name: "todo_id") String get todoId; String? get details;@JsonKey(name: "append_details") String? get appendDetails; String? get summary; String? get reply;@JsonKey(name: "question_revision") int? get questionRevision;

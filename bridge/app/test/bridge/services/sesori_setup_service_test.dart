@@ -516,7 +516,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
-        mcpServerKey: null,
+        kind: const TodoOrdinary(),
       );
       Future<Map<String, int>> openCounts() async => {
         for (final profile in (await service.state()).profiles) profile.name: profile.openCount,
@@ -531,7 +531,7 @@ void main() {
         summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
-        mcpServerKey: null,
+        kind: const TodoOrdinary(),
       );
       expect(await openCounts(), {"Work": 1, "Home": 1});
     });
