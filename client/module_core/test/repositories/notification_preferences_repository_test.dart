@@ -57,7 +57,12 @@ void main() {
       final enabled = await repository.isEnabled(userId: _userA, category: NotificationCategory.sesoriInbox);
 
       expect(enabled, isTrue);
-      verifyNever(() => api.getPreferences(userId: any(named: "userId"), deviceId: any(named: "deviceId")));
+      verifyNever(
+        () => api.getPreferences(
+          userId: any(named: "userId"),
+          deviceId: any(named: "deviceId"),
+        ),
+      );
     });
 
     test("coalesces concurrent initial reads", () async {
