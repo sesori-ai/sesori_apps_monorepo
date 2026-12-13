@@ -22,7 +22,8 @@ class const IssueReportVersionsPreview({super.key, required final IssueReportVer
       lines: [
         (label: loc.issueReportVersionApp, value: versions.appVersion),
         (label: loc.issueReportVersionOs, value: versions.os),
-        if (versions.bridgeVersion case final bridgeVersion?) (label: loc.issueReportVersionBridge, value: bridgeVersion),
+        if (versions.bridgeVersion case final bridgeVersion?)
+          (label: loc.issueReportVersionBridge, value: bridgeVersion),
         if (harness.isNotEmpty) (label: loc.issueReportVersionHarness, value: harness),
       ],
     );
