@@ -17,7 +17,14 @@ void main() {
   late NotificationRepository repository;
 
   setUpAll(() {
-    registerFallbackValue(const RegisterFidRequest(fid: _fid, platform: DevicePlatform.ios, deviceId: _deviceId));
+    registerFallbackValue(
+      const RegisterFidRequest(
+        fid: _fid,
+        platform: DevicePlatform.ios,
+        deviceId: _deviceId,
+        notificationPermission: NotificationPermission.unknown,
+      ),
+    );
   });
 
   setUp(() {
@@ -34,13 +41,18 @@ void main() {
     test("registerFid sends the stored device id", () async {
       when(() => deviceIdStorage.getOrCreate()).thenAnswer((_) async => _deviceId);
 
-      await repository.registerFid(fid: _fid, platform: DevicePlatform.ios);
+      await repository.registerFid(
+        fid: _fid,
+        platform: DevicePlatform.ios,
+        notificationPermission: NotificationPermission.denied,
+      );
 
       final captured =
           verify(() => api.registerFid(request: captureAny(named: "request"))).captured.single as RegisterFidRequest;
       expect(captured.fid, _fid);
       expect(captured.platform, DevicePlatform.ios);
       expect(captured.deviceId, _deviceId);
+      expect(captured.notificationPermission, NotificationPermission.denied);
     });
 
     // An FID row without a device id could not replace this device's old token
@@ -49,7 +61,14 @@ void main() {
     test("registerFid fails without sending when the device id cannot be read", () async {
       when(() => deviceIdStorage.getOrCreate()).thenThrow(Exception("secure storage unavailable"));
 
-      await expectLater(repository.registerFid(fid: _fid, platform: DevicePlatform.android), throwsException);
+      await expectLater(
+        repository.registerFid(
+          fid: _fid,
+          platform: DevicePlatform.android,
+          notificationPermission: NotificationPermission.granted,
+        ),
+        throwsException,
+      );
 
       verifyNever(() => api.registerFid(request: any(named: "request")));
     });

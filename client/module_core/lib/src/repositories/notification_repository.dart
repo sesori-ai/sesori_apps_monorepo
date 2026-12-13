@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../api/notification_api.dart";
 import "../api/storage/notification_preferences_device_id_storage.dart";
 import "../capabilities/notifications/register_fid_request.dart";
+import "../foundation/models/notification_permission.dart";
 
 @lazySingleton
 class NotificationRepository({
@@ -18,10 +19,19 @@ class NotificationRepository({
   /// the FID without one: such a row could not replace the device's old token
   /// row, so the install would receive each push twice. The caller logs the
   /// failure and retries on the next FID report, login or launch.
-  Future<void> registerFid({required String fid, required DevicePlatform platform}) async {
+  Future<void> registerFid({
+    required String fid,
+    required DevicePlatform platform,
+    required NotificationPermission notificationPermission,
+  }) async {
     final deviceId = await _deviceIdStorage.getOrCreate();
     await _api.registerFid(
-      request: RegisterFidRequest(fid: fid, platform: platform, deviceId: deviceId),
+      request: RegisterFidRequest(
+        fid: fid,
+        platform: platform,
+        deviceId: deviceId,
+        notificationPermission: notificationPermission,
+      ),
     );
   }
 

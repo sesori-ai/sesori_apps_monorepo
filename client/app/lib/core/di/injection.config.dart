@@ -31,6 +31,7 @@ import 'package:sesori_mobile/core/di/firebase_register_module.dart' as _i677;
 import 'package:sesori_mobile/core/di/register_module.dart' as _i124;
 import 'package:sesori_mobile/core/platform/app_lifecycle_observer.dart'
     as _i875;
+import 'package:sesori_mobile/core/platform/app_settings_client.dart' as _i273;
 import 'package:sesori_mobile/core/platform/application_support_directory_client.dart'
     as _i441;
 import 'package:sesori_mobile/core/platform/channel_on_device_speech_source.dart'
@@ -66,7 +67,7 @@ import 'package:sesori_mobile/core/platform/firebase_feedback_prompt_config_sour
 import 'package:sesori_mobile/core/platform/firebase_founder_call_config_source.dart'
     as _i680;
 import 'package:sesori_mobile/core/platform/firebase_push_messaging_source.dart'
-    as _i1042;
+    as _i1043;
 import 'package:sesori_mobile/core/platform/firebase_remote_config_client.dart'
     as _i617;
 import 'package:sesori_mobile/core/platform/firebase_voice_mode_config_source.dart'
@@ -83,6 +84,8 @@ import 'package:sesori_mobile/core/platform/flutter_persistence_directory.dart'
     as _i512;
 import 'package:sesori_mobile/core/platform/flutter_plugin_authentication_browser.dart'
     as _i987;
+import 'package:sesori_mobile/core/platform/flutter_system_settings_opener.dart'
+    as _i1042;
 import 'package:sesori_mobile/core/platform/flutter_url_launcher.dart' as _i10;
 import 'package:sesori_mobile/core/platform/flutter_web_auth_client.dart'
     as _i489;
@@ -145,6 +148,7 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.LegacyNativeStorage>(
       () => registerModule.legacyNativeStorage(),
     );
+    gh.lazySingleton<_i273.AppSettingsClient>(() => _i273.AppSettingsClient());
     gh.lazySingleton<_i441.ApplicationSupportDirectoryClient>(
       () => _i441.ApplicationSupportDirectoryClient(),
     );
@@ -175,6 +179,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.singleton<_i948.RouteSource>(() => _i177.MobileGoRouterRouteSource());
     gh.lazySingleton<_i948.ImageSaver>(
       () => _i481.MobilePhotoImageSaver(galClient: gh<_i227.GalClient>()),
+    );
+    gh.lazySingleton<_i948.SystemSettingsOpener>(
+      () => _i1042.FlutterSystemSettingsOpener(
+        client: gh<_i273.AppSettingsClient>(),
+      ),
     );
     gh.lazySingleton<_i948.ActiveBridgeLocality>(
       () => _i877.MobileActiveBridgeLocality(),
@@ -256,7 +265,7 @@ extension GetItInjectableX on _i174.GetIt {
       registerFor: {_firebaseDisabled},
     );
     gh.lazySingleton<_i948.PushMessagingSource>(
-      () => _i1042.FirebasePushMessagingSource(
+      () => _i1043.FirebasePushMessagingSource(
         messaging: gh<_i892.FirebaseMessaging>(),
         installations: gh<_i22.FirebaseInstallations>(),
         staticAdapter: gh<_i178.FirebaseMessagingStaticAdapter>(),

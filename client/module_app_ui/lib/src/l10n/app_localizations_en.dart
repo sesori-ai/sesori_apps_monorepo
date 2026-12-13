@@ -1354,6 +1354,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationAgentUrgentDescription => 'When an agent sees something critical that can\'t wait';
 
   @override
+  String get notificationPermissionOffTitle => 'Notifications are off for Sesori';
+
+  @override
+  String get notificationPermissionOffDescription =>
+      'If you\'d like alerts on this phone, you can turn them on in Settings.';
+
+  @override
+  String get notificationPermissionOpenSettings => 'Open settings';
+
+  @override
   String get sessionListUnknownDate => 'Unknown date';
 
   @override

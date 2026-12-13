@@ -41,6 +41,7 @@ void main() {
           fid: "fid-1",
           platform: DevicePlatform.ios,
           deviceId: "de250236-dd17-4fbf-a37e-4fcf5dc8c86b",
+          notificationPermission: NotificationPermission.denied,
         ),
       );
 
@@ -52,6 +53,7 @@ void main() {
             "fid": "fid-1",
             "platform": "ios",
             "deviceId": "de250236-dd17-4fbf-a37e-4fcf5dc8c86b",
+            "notificationPermission": "denied",
           },
           headers: any(named: "headers"),
           contentType: any(named: "contentType"),
@@ -107,6 +109,7 @@ void main() {
             fid: "fid-1",
             platform: DevicePlatform.android,
             deviceId: "de250236-dd17-4fbf-a37e-4fcf5dc8c86b",
+            notificationPermission: NotificationPermission.granted,
           ),
         ),
         throwsA(isA<NonSuccessCodeError>()),

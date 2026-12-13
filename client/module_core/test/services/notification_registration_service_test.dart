@@ -3,10 +3,14 @@ import "dart:async";
 import "package:fake_async/fake_async.dart";
 import "package:meta/meta.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart" show ClockProvider;
+import "package:sesori_dart_core/src/foundation/models/notification_permission.dart";
 import "package:sesori_dart_core/src/logging/logging.dart";
+import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
 import "package:sesori_dart_core/src/platform/notification_open_request.dart";
 import "package:sesori_dart_core/src/platform/push_messaging_source.dart";
 import "package:sesori_dart_core/src/platform/push_notification_message.dart";
+import "package:sesori_dart_core/src/platform/system_settings_opener.dart";
 import "package:sesori_dart_core/src/repositories/notification_repository.dart";
 import "package:sesori_dart_core/src/services/notification_registration_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -19,6 +23,8 @@ void main() {
     late RecordingNotificationRepository repository;
     late FakeAuthSession authSession;
     late FakePushMessagingSource pushMessagingSource;
+    late FakeLifecycleSource lifecycleSource;
+    late _FakeClock clock;
     late NotificationRegistrationService service;
     late List<String> operations;
 
@@ -31,10 +37,15 @@ void main() {
         devicePlatform: DevicePlatform.android,
         operations: operations,
       );
+      lifecycleSource = FakeLifecycleSource();
+      clock = _FakeClock();
       service = NotificationRegistrationService(
         repository: repository,
         authSession: authSession,
         pushMessagingSource: pushMessagingSource,
+        lifecycleSource: lifecycleSource,
+        systemSettingsOpener: const _NoOpSystemSettingsOpener(),
+        clock: clock,
       );
     });
 
@@ -42,6 +53,7 @@ void main() {
       await service.dispose();
       await authSession.dispose();
       await pushMessagingSource.dispose();
+      await lifecycleSource.dispose();
     });
 
     test("auth state and FID events keep server and local registration in sync", () async {
@@ -193,6 +205,8 @@ void main() {
           repository: repository,
           authSession: authSession,
           pushMessagingSource: pushMessagingSource,
+          lifecycleSource: lifecycleSource,
+          systemSettingsOpener: const _NoOpSystemSettingsOpener(),
         );
         unawaited(service.start());
         async.flushMicrotasks();
@@ -354,7 +368,114 @@ void main() {
       expect(repository.unregisteredFids, isEmpty);
       expect(pushMessagingSource.unregisterCalls, 1);
     });
+
+    test("registration sends the OS permission read at that time", () async {
+      pushMessagingSource.permission = NotificationPermission.denied;
+      await service.start();
+      await _settle();
+
+      expect(repository.sentPermissions, equals([NotificationPermission.denied]));
+    });
+
+    test("a failed permission read registers as unknown", () async {
+      pushMessagingSource.failPermissionRead = true;
+      await service.start();
+      await _settle();
+
+      expect(repository.registeredFids, hasLength(1));
+      expect(repository.sentPermissions, equals([NotificationPermission.unknown]));
+    });
+
+    test("a resume re-sends only a changed permission or a day-old registration", () async {
+      await service.start();
+      await _settle();
+      expect(repository.sentPermissions, equals([NotificationPermission.granted]));
+
+      // Same permission, fresh row: nothing to send.
+      lifecycleSource.emitState(LifecycleState.paused);
+      lifecycleSource.emitState(LifecycleState.resumed);
+      await _settle();
+      expect(repository.sentPermissions, hasLength(1));
+
+      pushMessagingSource.permission = NotificationPermission.denied;
+      lifecycleSource.emitState(LifecycleState.paused);
+      lifecycleSource.emitState(LifecycleState.resumed);
+      await _settle();
+      expect(repository.sentPermissions, equals([NotificationPermission.granted, NotificationPermission.denied]));
+
+      clock.now = clock.now.add(const Duration(hours: 25));
+      lifecycleSource.emitState(LifecycleState.paused);
+      lifecycleSource.emitState(LifecycleState.resumed);
+      await _settle();
+      expect(repository.registeredFids.map((registered) => registered.fid), everyElement("fid-1"));
+      expect(repository.sentPermissions, hasLength(3));
+    });
+
+    test("a resume retries a failed registration with the current permission", () async {
+      repository.failNextRegisterFid = true;
+      await service.start();
+      await _settle();
+      expect(repository.registeredFids, isEmpty);
+
+      pushMessagingSource.permission = NotificationPermission.denied;
+      lifecycleSource.emitState(LifecycleState.paused);
+      lifecycleSource.emitState(LifecycleState.resumed);
+      await _settle();
+
+      expect(
+        repository.registeredFids,
+        equals([const RegisteredFid(fid: "fid-1", platform: DevicePlatform.android)]),
+      );
+      expect(repository.sentPermissions, equals([NotificationPermission.denied]));
+      // Retried from memory: FCM was not asked to report the FID again.
+      expect(pushMessagingSource.registerCalls, 1);
+    });
+
+    test("a failed registration is not retried after sign-out retired its FID", () async {
+      repository.failNextRegisterFid = true;
+      await service.start();
+      await _settle();
+
+      authSession.emit(const AuthState.unauthenticated());
+      await _settle();
+      // Signed in again, but FCM has not reported the new FID yet.
+      pushMessagingSource.reportsOnRegister = false;
+      authSession.emit(_authenticatedState());
+      await _settle();
+      lifecycleSource.emitState(LifecycleState.paused);
+      lifecycleSource.emitState(LifecycleState.resumed);
+      await _settle();
+
+      expect(pushMessagingSource.registerCalls, 2);
+      expect(repository.registeredFids, isEmpty);
+    });
+
+    test("a resume while signed out sends nothing", () async {
+      await service.start();
+      await _settle();
+      authSession.emit(const AuthState.unauthenticated());
+      await _settle();
+
+      pushMessagingSource.permission = NotificationPermission.denied;
+      lifecycleSource.emitState(LifecycleState.paused);
+      lifecycleSource.emitState(LifecycleState.resumed);
+      await _settle();
+
+      expect(repository.sentPermissions, equals([NotificationPermission.granted]));
+    });
   });
+}
+
+class _FakeClock() implements ClockProvider {
+  DateTime now = DateTime.utc(2026, 12, 13, 9);
+
+  @override
+  DateTime call() => now;
+}
+
+class const _NoOpSystemSettingsOpener() implements SystemSettingsOpener {
+  @override
+  Future<void> openNotificationSettings() async {}
 }
 
 /// Lets queued registration events and the work they enqueue finish.
@@ -373,17 +494,23 @@ class _RecordingLogSink() implements LogSink {
 class RecordingNotificationRepository({required final List<String> operations}) implements NotificationRepository {
   final List<RegisteredFid> registeredFids = <RegisteredFid>[];
   final List<String> unregisteredFids = <String>[];
+  final List<NotificationPermission> sentPermissions = <NotificationPermission>[];
   bool failNextRegisterFid = false;
   bool failNextUnregisterFid = false;
   bool stallNextUnregisterFid = false;
 
   @override
-  Future<void> registerFid({required String fid, required DevicePlatform platform}) async {
+  Future<void> registerFid({
+    required String fid,
+    required DevicePlatform platform,
+    required NotificationPermission notificationPermission,
+  }) async {
     if (failNextRegisterFid) {
       failNextRegisterFid = false;
       throw StateError("register FID failed");
     }
     registeredFids.add(RegisteredFid(fid: fid, platform: platform));
+    sentPermissions.add(notificationPermission);
     operations.add("register:$fid");
   }
 
@@ -428,10 +555,21 @@ class FakePushMessagingSource({
 
   String currentFid = fid;
   Future<void>? registerGate;
+
+  /// Whether [register] reports the FID, as FCM does once it has one.
+  bool reportsOnRegister = true;
   int registerCalls = 0;
   int unregisterCalls = 0;
   bool failNextRegister = false;
   bool failNextUnregister = false;
+  NotificationPermission permission = NotificationPermission.granted;
+  bool failPermissionRead = false;
+
+  @override
+  Future<NotificationPermission> notificationPermission() async {
+    if (failPermissionRead) throw StateError("permission read failed");
+    return permission;
+  }
 
   @override
   Stream<PushNotificationMessage> get foregroundMessageStream => _foregroundMessageController.stream;
@@ -447,7 +585,7 @@ class FakePushMessagingSource({
       failNextRegister = false;
       throw StateError("register failed");
     }
-    _registeredFidController.add(currentFid);
+    if (reportsOnRegister) _registeredFidController.add(currentFid);
   }
 
   @override

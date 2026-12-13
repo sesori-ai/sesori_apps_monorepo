@@ -76,6 +76,18 @@ class FirebasePushMessagingSource implements PushMessagingSource {
   @override
   Stream<String> get registeredFidStream => _messaging.onRegistered;
 
+  /// iOS provisional delivery shows notifications quietly, so it counts as
+  /// granted; a permission not asked for yet is unknown.
+  @override
+  Future<NotificationPermission> notificationPermission() async {
+    final settings = await _messaging.getNotificationSettings();
+    return switch (settings.authorizationStatus) {
+      AuthorizationStatus.authorized || AuthorizationStatus.provisional => NotificationPermission.granted,
+      AuthorizationStatus.denied || AuthorizationStatus.deniedPermanently => NotificationPermission.denied,
+      AuthorizationStatus.notDetermined => NotificationPermission.unknown,
+    };
+  }
+
   @override
   Future<void> initialize() async {
     if (_disposed) {

@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/foundation/models/notification_permission.dart";
 import "package:sesori_dart_core/src/foundation/models/product_analytics/product_analytics_event.dart";
 import "package:sesori_dart_core/src/platform/local_notification_client.dart";
 import "package:sesori_dart_core/src/platform/notification_open_request.dart";
@@ -293,6 +294,9 @@ class FakePushMessagingSource() implements PushMessagingSource {
 
   @override
   DevicePlatform get devicePlatform => DevicePlatform.android;
+
+  @override
+  Future<NotificationPermission> notificationPermission() async => NotificationPermission.granted;
 
   @override
   Stream<PushNotificationMessage> get foregroundMessageStream => _foregroundMessageController.stream;

@@ -1,10 +1,15 @@
 import "dart:async";
 
 import "package:injectable/injectable.dart";
+import "package:meta/meta.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
+import "../capabilities/server_connection/connection_service.dart" show ClockProvider;
+import "../foundation/models/notification_permission.dart";
 import "../logging/logging.dart";
+import "../platform/lifecycle_source.dart";
 import "../platform/push_messaging_source.dart";
+import "../platform/system_settings_opener.dart";
 import "../repositories/notification_repository.dart";
 
 /// How long logout cleanup may hold the sync queue. The unregister request has
@@ -12,21 +17,36 @@ import "../repositories/notification_repository.dart";
 /// finishes or fails in the background.
 const _logoutCleanupDeadline = Duration(seconds: 5);
 
+/// How old the last registration may get before a resume re-sends it. The
+/// server reads a device row's `updatedAt` as when the app was last seen.
+const _registrationRefreshAge = Duration(hours: 24);
+
 @lazySingleton
 class NotificationRegistrationService({
   required final NotificationRepository _repository,
   required final AuthSession _authSession,
   required final PushMessagingSource _pushMessagingSource,
+  required final LifecycleSource _lifecycleSource,
+  required final SystemSettingsOpener _systemSettingsOpener,
+  @ignoreParam @visibleForTesting final ClockProvider _clock = const ClockProvider(),
 }) {
   StreamSubscription<AuthState>? _authSubscription;
   StreamSubscription<String>? _registeredFidSubscription;
+  StreamSubscription<LifecycleState>? _lifecycleSubscription;
 
   /// The latest FID the messaging provider reported, so logout can remove it
   /// from the server even when its registration there failed during this run.
   String? _latestFid;
 
-  /// The FID the server last accepted, so repeated reports of it are not resent.
-  String? _registeredFid;
+  /// What the server last accepted, so repeated reports of the FID are not
+  /// resent and a resume re-sends only a changed permission or a stale row.
+  ({String fid, NotificationPermission permission, DateTime at})? _registration;
+
+  /// An FID whose registration failed while signed in, so a resume can retry
+  /// it without asking FCM for another report. Cleared once it is sent and
+  /// whenever the FID is retired or the account leaves, so a retired FID never
+  /// reaches the server for the next sign-in.
+  String? _unsentFid;
   AuthState? _initialAuthStateToIgnore;
   Future<void> _syncQueue = Future<void>.value();
   bool _locallyUnregistered = false;
@@ -55,6 +75,9 @@ class NotificationRegistrationService({
       _onRegisteredFid,
       onError: _onRegisteredFidStreamError,
     );
+    _lifecycleSubscription = _lifecycleSource.lifecycleStateStream
+        .where((state) => state == LifecycleState.resumed)
+        .listen((_) => _onResumed());
 
     try {
       await _enqueueSync(() => _syncForState(state: initialState));
@@ -75,6 +98,11 @@ class NotificationRegistrationService({
   Future<void> unregisterCurrentDevice() {
     return _enqueueSync(() => _unregisterCurrentDevice().timeout(_logoutCleanupDeadline));
   }
+
+  /// The OS notification permission right now.
+  Future<NotificationPermission> notificationPermission() => _readPermission();
+
+  Future<void> openNotificationSettings() => _systemSettingsOpener.openNotificationSettings();
 
   /// Restores push registration when local auth remains after logout fails.
   Future<void> resumeRegistrationAfterFailedLogout() {
@@ -110,13 +138,14 @@ class NotificationRegistrationService({
     // Do not let queued auth work or a registration event re-register before logout.
     _registrationSuspended = true;
     _unauthenticatedObservedWhileSuspended = false;
+    _unsentFid = null;
 
     final fid = _latestFid;
     if (fid == null) return;
     // Cleared before the request: once the deadline passes it finishes in the
     // background, and a failed logout's resumed registration must re-send the
     // FID rather than skip it as already registered.
-    _registeredFid = null;
+    _registration = null;
     try {
       await _repository.unregisterFid(fid: fid);
       logi("Push FID ${_fidForLog(fid)} unregistered from the server for logout");
@@ -134,8 +163,9 @@ class NotificationRegistrationService({
   }
 
   Future<void> _unregisterLocally() async {
+    _unsentFid = null;
     if (_locallyUnregistered) {
-      _registeredFid = null;
+      _registration = null;
       return;
     }
 
@@ -144,7 +174,7 @@ class NotificationRegistrationService({
       _locallyUnregistered = true;
       logi("Unregistered from FCM and retired this installation's FID");
     } finally {
-      _registeredFid = null;
+      _registration = null;
     }
   }
 
@@ -189,12 +219,12 @@ class NotificationRegistrationService({
       await _syncForState(state: authState);
       return;
     }
-    if (fid == _registeredFid) {
+    if (fid == _registration?.fid) {
       logd("Push FID ${_fidForLog(fid)} is already registered with the server");
       return;
     }
 
-    final previousFid = _registeredFid;
+    final previousFid = _registration?.fid;
     if (previousFid != null) {
       try {
         await _repository.unregisterFid(fid: previousFid);
@@ -202,12 +232,62 @@ class NotificationRegistrationService({
       } catch (error, stackTrace) {
         logw("Failed to unregister previous push FID", error, stackTrace);
       }
-      _registeredFid = null;
+      _registration = null;
     }
 
-    await _repository.registerFid(fid: fid, platform: _pushMessagingSource.devicePlatform);
-    _registeredFid = fid;
+    _unsentFid = fid;
+    await _send(fid: fid, permission: await _readPermission());
+    _unsentFid = null;
     logi("Push FID ${_fidForLog(fid)} registered with the server");
+  }
+
+  void _onResumed() {
+    unawaited(
+      _enqueueSync(_refreshRegistration).catchError((Object error, StackTrace stackTrace) {
+        logw("Failed to refresh push registration on resume", error, stackTrace);
+      }),
+    );
+  }
+
+  /// Retries a registration that failed, or re-sends one when the OS
+  /// permission changed or the server's "last seen" for this device is over a
+  /// day old.
+  Future<void> _refreshRegistration() async {
+    if (_registrationSuspended || _authSession.currentState is! AuthAuthenticated) return;
+    switch ((_registration, _unsentFid)) {
+      case (null, null):
+        return;
+      case (null, final String fid):
+        await _send(fid: fid, permission: await _readPermission());
+        _unsentFid = null;
+        logi("Push FID ${_fidForLog(fid)} registered with the server on resume");
+      case (final registration?, _):
+        final permission = await _readPermission();
+        final fresh = _clock().difference(registration.at) < _registrationRefreshAge;
+        if (permission == registration.permission && fresh) return;
+        await _send(fid: registration.fid, permission: permission);
+        logi("Push FID ${_fidForLog(registration.fid)} re-sent with permission ${permission.name}");
+    }
+  }
+
+  Future<void> _send({required String fid, required NotificationPermission permission}) async {
+    await _repository.registerFid(
+      fid: fid,
+      platform: _pushMessagingSource.devicePlatform,
+      notificationPermission: permission,
+    );
+    _registration = (fid: fid, permission: permission, at: _clock());
+  }
+
+  /// A failed read must not block registration; the server treats unknown as
+  /// permitted.
+  Future<NotificationPermission> _readPermission() async {
+    try {
+      return await _pushMessagingSource.notificationPermission();
+    } catch (error, stackTrace) {
+      loge("Failed to read the OS notification permission", error, stackTrace);
+      return NotificationPermission.unknown;
+    }
   }
 
   // ignore: no_slop_linter/prefer_required_named_parameters
@@ -225,7 +305,9 @@ class NotificationRegistrationService({
     _disposed = true;
     await _authSubscription?.cancel();
     await _registeredFidSubscription?.cancel();
+    await _lifecycleSubscription?.cancel();
     _authSubscription = null;
+    _lifecycleSubscription = null;
     _registeredFidSubscription = null;
   }
 }

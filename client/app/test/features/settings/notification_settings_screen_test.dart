@@ -26,6 +26,8 @@ const _preferences = NotificationPreferences(
 
 class _MockNotificationPreferencesService() extends Mock implements NotificationPreferencesService;
 
+class _MockNotificationRegistrationService() extends Mock implements NotificationRegistrationService;
+
 Widget _app() {
   return BlocProvider<ConnectionOverlayCubit>.value(
     value: StubConnectionOverlayCubit(),
@@ -40,6 +42,8 @@ Widget _app() {
 
 void main() {
   late _MockNotificationPreferencesService service;
+  late _MockNotificationRegistrationService registrationService;
+  late FakeLifecycleSource lifecycleSource;
 
   setUpAll(() {
     registerFallbackValue(NotificationCategory.aiInteraction);
@@ -75,12 +79,50 @@ void main() {
       },
     );
 
+    registrationService = _MockNotificationRegistrationService();
+    when(() => registrationService.notificationPermission()).thenAnswer((_) async => NotificationPermission.granted);
+    when(() => registrationService.openNotificationSettings()).thenAnswer((_) async {});
+    lifecycleSource = FakeLifecycleSource();
+
     await GetIt.instance.reset();
     GetIt.instance.registerSingleton<NotificationPreferencesService>(service);
+    GetIt.instance.registerSingleton<NotificationRegistrationService>(registrationService);
+    GetIt.instance.registerSingleton<LifecycleSource>(lifecycleSource);
   });
 
   tearDown(() async {
     await GetIt.instance.reset();
+    await lifecycleSource.dispose();
+  });
+
+  testWidgets("no permission notice while notifications are allowed", (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("notification_permission_off")), findsNothing);
+  });
+
+  testWidgets("blocked notifications show a notice that opens settings and leaves once allowed", (tester) async {
+    when(() => registrationService.notificationPermission()).thenAnswer((_) async => NotificationPermission.denied);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(find.text("Notifications are off for Sesori"), findsOneWidget);
+    expect(find.text("If you'd like alerts on this phone, you can turn them on in Settings."), findsOneWidget);
+    // The preferences stay usable below the notice.
+    expect(find.text("Questions and To-dos"), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("notification_permission_open_settings")));
+    await tester.pump();
+    verify(() => registrationService.openNotificationSettings()).called(1);
+
+    // The user allows notifications in OS settings and comes back.
+    when(() => registrationService.notificationPermission()).thenAnswer((_) async => NotificationPermission.granted);
+    lifecycleSource.emitState(LifecycleState.paused);
+    lifecycleSource.emitState(LifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("notification_permission_off")), findsNothing);
   });
 
   testWidgets("tapping the row body toggles the preference", (tester) async {

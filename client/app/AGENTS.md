@@ -118,6 +118,7 @@ so the dependency is explicit and the adapter can be tested in isolation.
 | `PersistenceDirectory` | `FlutterPersistenceDirectory` | Existing app-support resolver; ready `persistence/` subtree |
 | `LegacyNativeStorage` | `FlutterLegacyNativeStorageAdapter` | Temporary old-keyspace enumeration/named deletion |
 | `UrlLauncher` | `FlutterUrlLauncher` | `url_launcher` |
+| `SystemSettingsOpener` | `FlutterSystemSettingsOpener` | `app_settings` through `AppSettingsClient` |
 
 The persistence contracts come from lower-level `sesori_persistence`. Scope is
 selected by `main` (release → production; debug/profile → development), then

@@ -14,6 +14,9 @@ import "widgets/settings_section.dart";
 /// Vertical inset between the nav bar and the first section.
 const double _contentTopPadding = 10.0;
 
+/// How long the OS-permission notice takes to appear or leave.
+const Duration _noticeTransition = Duration(milliseconds: 250);
+
 /// Shared mobile notification-preference view.
 ///
 /// The notification row is an optional settings capability and is injected
@@ -28,6 +31,7 @@ class const NotificationSettingsView({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final state = context.watch<NotificationPreferencesCubit>().state;
+    final permission = context.watch<NotificationPermissionCubit>().state;
 
     return PregoGlassScaffold(
       title: loc.settingsNotificationsTitle,
@@ -41,6 +45,29 @@ class const NotificationSettingsView({
         ),
       ],
       slivers: [
+        // Grows and fades in or out, so the preferences below slide instead
+        // of jumping when the permission changes on resume.
+        SliverToBoxAdapter(
+          child: PregoAnimatedSize(
+            duration: _noticeTransition,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: _noticeTransition,
+              child: permission == NotificationPermission.denied
+                  ? const Padding(
+                      key: Key("notification_permission_off_slot"),
+                      padding: EdgeInsetsDirectional.only(
+                        start: PregoSpacing.xl,
+                        end: PregoSpacing.xl,
+                        top: _contentTopPadding,
+                      ),
+                      child: _NotificationPermissionOffNotice(),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ),
+        ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -144,6 +171,28 @@ class const _NotificationPreferencesUnavailable() extends StatelessWidget {
       icon: TablerRegular.info_circle,
       title: Text(context.loc.notificationPreferencesUnavailableTitle),
       subtitle: Text(context.loc.notificationPreferencesUnavailableDescription),
+    );
+  }
+}
+
+/// Shown only while the OS blocks Sesori's notifications; leaves the choice to
+/// the user.
+class const _NotificationPermissionOffNotice() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return PregoGroupedNoticeRow(
+      key: const Key("notification_permission_off"),
+      icon: TablerRegular.bell_off,
+      title: Text(loc.notificationPermissionOffTitle),
+      subtitle: Text(loc.notificationPermissionOffDescription),
+      trailing: PregoButtonsSolid(
+        key: const Key("notification_permission_open_settings"),
+        label: loc.notificationPermissionOpenSettings,
+        hierarchy: PregoButtonsSolidHierarchy.tertiary,
+        size: PregoButtonsSolidSize.sm,
+        onPressed: () => unawaited(context.read<NotificationPermissionCubit>().openSettings()),
+      ),
     );
   }
 }

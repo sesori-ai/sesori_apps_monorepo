@@ -137,6 +137,8 @@ import 'package:sesori_dart_core/src/platform/push_messaging_source.dart'
     as _i330;
 import 'package:sesori_dart_core/src/platform/route_dispatcher.dart' as _i951;
 import 'package:sesori_dart_core/src/platform/route_source.dart' as _i366;
+import 'package:sesori_dart_core/src/platform/system_settings_opener.dart'
+    as _i498;
 import 'package:sesori_dart_core/src/platform/url_launcher.dart' as _i305;
 import 'package:sesori_dart_core/src/platform/voice_capture.dart' as _i359;
 import 'package:sesori_dart_core/src/repositories/agents_repository.dart'
@@ -649,14 +651,6 @@ extension GetItInjectableX on _i174.GetIt {
         deviceIdStorage: gh<_i407.NotificationPreferencesDeviceIdStorage>(),
       ),
     );
-    gh.lazySingleton<_i659.NotificationRegistrationService>(
-      () => _i659.NotificationRegistrationService(
-        repository: gh<_i471.NotificationRepository>(),
-        authSession: gh<_i442.AuthSession>(),
-        pushMessagingSource: gh<_i330.PushMessagingSource>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
     gh.lazySingleton<_i906.NotificationPreferencesService>(
       () => _i906.NotificationPreferencesService(
         authSession: gh<_i442.AuthSession>(),
@@ -705,6 +699,16 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i857.RelayHttpApiClient>(
       () => _i857.RelayHttpApiClient(gh<_i369.ConnectionService>()),
+    );
+    gh.lazySingleton<_i659.NotificationRegistrationService>(
+      () => _i659.NotificationRegistrationService(
+        repository: gh<_i471.NotificationRepository>(),
+        authSession: gh<_i442.AuthSession>(),
+        pushMessagingSource: gh<_i330.PushMessagingSource>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+        systemSettingsOpener: gh<_i498.SystemSettingsOpener>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i317.AnalyticsCrawlGateService>(
       () => _i317.AnalyticsCrawlGateService(
