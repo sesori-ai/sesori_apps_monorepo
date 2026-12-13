@@ -113,7 +113,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
   }
 
   /// [profileId]'s settled To-dos whose orchestrator has not been told,
-  /// oldest settlement first.
+  /// oldest settlement first. Notifications are never told, so never listed.
   Future<List<SesoriTodoDto>> listUnnotified({required String profileId}) {
     return (select(sesoriTodosTable)
           ..where((row) => row.profileId.equals(profileId) & _unnotified(row: row))
@@ -255,5 +255,5 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
       row.questionNotifiedAt.isNull();
 
   static Expression<bool> _unnotified({required $SesoriTodosTableTable row}) =>
-      row.status.equalsValue(SesoriTodoStatus.open).not() & row.notifiedAt.isNull();
+      row.status.equalsValue(SesoriTodoStatus.open).not() & row.notifiedAt.isNull() & row.notification.isNull();
 }

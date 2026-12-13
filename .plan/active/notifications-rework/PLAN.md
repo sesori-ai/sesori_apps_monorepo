@@ -127,7 +127,7 @@ question Q1).
   the in-app record, sends the push, awaits the server answer and returns a typed outcome. The tool group only turns
   that outcome into text.
 - **In-app record: a To-do of a new kind `notification`.** Wire: `SesoriInboxTodoNotification { kind, reason }` as a
-  third `SesoriInboxTodoKind` (key `notification`). Title = title, summary = body, details = body only; the app
+  third `SesoriInboxTodoKind` (key `notification`). Title = title, details = body, no summary (the list shows the body's first line); the app
   renders "Why: <reason>" from the kind. Priority `urgent` for urgent, `high` for requested. `forAgent` = the sending
   agent (null for Sesori). Filing it does **not** go through `_announce`'s inbox push (the notify push replaces it),
   and settling it sends no notice to Sesori or the agent (dismissing a notification is not news). Storage: one

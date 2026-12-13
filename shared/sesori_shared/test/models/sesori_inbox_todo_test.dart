@@ -18,6 +18,10 @@ void main() {
       os: "macOS 15.2",
     ),
   );
+  const notification = SesoriInboxTodoNotification(
+    kind: SesoriNotificationKind.requested,
+    reason: "You asked to hear when a flight to Lisbon is under €500.",
+  );
   const todo = SesoriInboxTodo(
     id: "todo-1",
     title: "Sign in to Linear",
@@ -37,11 +41,12 @@ void main() {
       ("ordinary", const SesoriInboxTodoOrdinary(), {}),
       ("MCP sign-in", signIn, {"mcpSignIn"}),
       ("issue report", report, {"issueReport"}),
+      ("notification", notification, {"notification"}),
     ];
     for (final (name, kind, keys) in cases) {
       test("$name round-trips under its own key only", () {
         final json = todo.copyWith(kind: kind).toJson();
-        expect(json.keys.where({"mcpSignIn", "issueReport"}.contains).toSet(), keys);
+        expect(json.keys.where({"mcpSignIn", "issueReport", "notification"}.contains).toSet(), keys);
         expect(SesoriInboxTodo.fromJson(json), todo.copyWith(kind: kind));
       });
     }
@@ -65,6 +70,20 @@ void main() {
         olderTodos: null,
       );
       expect(SesoriInbox.fromJson(inbox.toJson()).todos.single.kind, report);
+    });
+  });
+
+  group("notification", () {
+    test("writes its kind and reason", () {
+      expect(notification.toJson(), {"kind": "requested", "reason": notification.reason});
+    });
+
+    test("a kind a newer bridge added reads as unknown", () {
+      final json = todo.toJson()..["notification"] = {"kind": "future-kind", "reason": "Why"};
+      expect(
+        SesoriInboxTodo.fromJson(json).kind,
+        const SesoriInboxTodoNotification(kind: SesoriNotificationKind.unknown, reason: "Why"),
+      );
     });
   });
 

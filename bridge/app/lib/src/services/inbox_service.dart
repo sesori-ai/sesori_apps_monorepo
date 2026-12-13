@@ -508,6 +508,40 @@ class InboxService({
     return todo;
   }
 
+  /// Files the notification [sender] sent the user's phone as a To-do in its
+  /// profile, so a dismissed push is not lost: [title] with [body] as its
+  /// details and [reason] kept for the app to show. Urgent ones are urgent
+  /// To-dos, requested ones high. It sends no inbox push, since the
+  /// notification is the push, and nobody is told it was filed or settled.
+  Future<Todo> fileNotificationTodo({
+    required SesoriAgent sender,
+    required SesoriNotificationKind kind,
+    required String title,
+    required String body,
+    required String reason,
+  }) async {
+    final todo = await _todos.add(
+      profileId: sender.profileId,
+      title: title,
+      details: body,
+      summary: null,
+      priority: switch (kind) {
+        SesoriNotificationKind.urgent => SesoriInboxPriority.urgent,
+        SesoriNotificationKind.requested || SesoriNotificationKind.unknown => SesoriInboxPriority.high,
+      },
+      forAgentId: switch (sender.role) {
+        SesoriAgentRole.agent => sender.id,
+        SesoriAgentRole.orchestrator => null,
+      },
+      kind: TodoNotification(
+        notification: SesoriInboxTodoNotification(kind: kind, reason: reason),
+      ),
+    );
+    Log.i("${sender.name} filed notification To-do ${todo.id}");
+    await _emitCounts(profileId: todo.profileId);
+    return todo;
+  }
+
   /// The calling orchestrator's open To-dos, oldest first.
   Future<List<Todo>> openTodos({required SesoriToolCaller caller}) async {
     final orchestrator = await _orchestrator(caller: caller);
@@ -754,7 +788,8 @@ class InboxService({
   /// The user did To-do [todoId], or rejected it, with an optional note of at
   /// most [maxTodoNoteLength] characters once trimmed. A blank note counts as
   /// none; a rejection without one keeps an empty note. Null when there is no
-  /// such To-do.
+  /// such To-do. Settling a notification tells no one: dismissing it is not
+  /// news to its sender.
   Future<TodoSettleResult?> settleTodo({required String todoId, required TodoOutcome outcome}) async {
     final trimmed = switch (outcome) {
       TodoOutcomeDone(:final note) => switch (note?.trim()) {
@@ -773,6 +808,11 @@ class InboxService({
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
     await _emitCounts(profileId: settled.profileId);
+    // Sesori's answers notices never list a notification, settled or not.
+    if (settled.kind is TodoNotification) {
+      await _resolveTodoLinks(todo: settled);
+      return const TodoSettleAccepted();
+    }
     await _relay(
       id: todoId,
       profileId: settled.profileId,

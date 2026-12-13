@@ -12,6 +12,7 @@ import "../../foundation/data_directory_hardening.dart";
 import "converters/agent_model_converter.dart";
 import "converters/issue_report_converter.dart";
 import "converters/pending_page_converter.dart";
+import "converters/todo_notification_converter.dart";
 import "daos/catalog_hydrations_dao.dart";
 import "daos/projects_dao.dart";
 import "daos/session_dao.dart";
@@ -77,7 +78,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 49;
+  int get schemaVersion => 50;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -566,6 +567,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
       },
       from48To49: (m, schema) async {
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.issueReport);
+      },
+      from49To50: (m, schema) async {
+        await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.notification);
       },
     ),
     beforeOpen: (details) async {
