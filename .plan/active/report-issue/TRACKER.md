@@ -9,8 +9,8 @@ The open choices were answered on 2026-12-13 (all recommended options); see [PLA
 | 3 | monorepo | ⚙️ [report-issue] Shared issue-report redactor and wire model [step 3/8] | merged (#3283) |
 | 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | merged (#3289) |
 | 5 | monorepo | ⚙️ [report-issue] Report an issue editor and Settings entry [step 5/8] | merged (#3293, #3294) |
-| 6 | monorepo | 🌿 [report-issue] Review and send on report To-dos [step 6/8] | in PR (#3298) |
-| 7 | monorepo | 🌱 [report-issue] Regression docs for issue reports [step 7/8] | not started |
+| 6 | monorepo | 🌿 [report-issue] Review and send on report To-dos [step 6/8] | merged (#3298) |
+| 7 | monorepo | 🌱 [report-issue] Regression docs for issue reports [step 7/8] | in PR (#3300) |
 | 8 | monorepo | 🌱 [report-issue] Record the L3 run and retire the plan [step 8/8] | not started |
 
 Companion tasks (no PR, before step 2 deploys): owner creates `sesori-ai/issue-reports` (private) and a dedicated
