@@ -44,6 +44,13 @@ sealed class const WorkItem._() with _$WorkItem {
     _ => const [],
   };
 
+  /// What an open item waited on before its block lifted, with how each
+  /// ended; the links of a blocked item; empty for any other item.
+  List<WorkLink> get waitedOn => switch (state) {
+    WorkItemOpen(:final waitedOn) => waitedOn,
+    _ => links,
+  };
+
   /// Whether a duty added output its owner has not read with get_work_item
   /// since.
   bool get hasUnreadOutput => switch ((outputAddedAt, lastReadAt)) {
@@ -56,7 +63,8 @@ sealed class const WorkItem._() with _$WorkItem {
 /// Where an item stands. A completed item has no block.
 @Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)
 sealed class WorkItemState with _$WorkItemState {
-  const factory open() = WorkItemOpen;
+  /// [waitedOn] keeps the links of the block it lifted from, if any.
+  const factory open({@Default(<WorkLink>[]) List<WorkLink> waitedOn}) = WorkItemOpen;
   const factory blocked({required WorkBlock block}) = WorkItemBlocked;
   const factory completed({required WorkCompletion completion}) = WorkItemCompleted;
 

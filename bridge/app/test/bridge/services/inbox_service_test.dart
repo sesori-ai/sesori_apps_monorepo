@@ -1925,6 +1925,10 @@ void main() {
           contains("\n- q1 “Question q1”: “Use Postgres”\n"),
           contains("It was filed at 2026-12-08T09:00:"),
           contains("tell Sesori with message_sesori instead of acting"),
+          contains(
+            "Before acting, save the decisions you need in your item's details. If an item waited on this page, "
+            "get_work_item shows the answer until it is blocked again.",
+          ),
         ),
       );
       final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
@@ -1945,6 +1949,14 @@ void main() {
         startsWith(
           "The user rejected the To-do “Set up the service account” (id: $todo) that Sesori filed for you: they "
           "can't do it.\nWhat it asked:\nOpen the console\nand add the account\nTheir note: “No admin access”\n",
+        ),
+      );
+      // A To-do's note is not kept on the waiting item, so the agent saves what it needs.
+      expect(
+        (await relayed()).single,
+        allOf(
+          contains("Before acting, save the decisions you need in your item's details."),
+          isNot(contains("get_work_item")),
         ),
       );
     });
@@ -2040,7 +2052,7 @@ void main() {
       await service.resumePending();
       await pumpEventQueue();
 
-      expect((await seoItem(itemId: itemId)).state, const WorkItemState.open());
+      expect((await seoItem(itemId: itemId)).state, isA<WorkItemOpen>());
       expect(await relayed(), isEmpty);
       final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
       expect(guidance, isNot(contains("already sent to it:")));
@@ -2084,7 +2096,7 @@ void main() {
         agentId: null,
         itemId: itemId,
       );
-      expect(stored.item.state, const WorkItemState.open());
+      expect(stored.item.state, isA<WorkItemOpen>());
       expect(stored.item.toString(), isNot(contains("Private profile note")));
       expect(await relayed(), isEmpty);
       final toSeo = [

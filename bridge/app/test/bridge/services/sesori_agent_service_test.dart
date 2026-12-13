@@ -1424,8 +1424,8 @@ void main() {
     final draftCopy = await copy(name: "Draft the post");
     await work.completeItem(caller: sesori, agentId: docs.id, itemId: draftCopy.id, note: null);
 
-    expect((await copy(name: "Publish the post")).state, const WorkItemState.open());
-    expect((await work.openItemsOf(member: ops)).single.state, const WorkItemState.open());
+    expect((await copy(name: "Publish the post")).state, isA<WorkItemOpen>());
+    expect((await work.openItemsOf(member: ops)).single.state, isA<WorkItemOpen>());
     // The retired SEO's own rows are left as they were.
     final original = (await work.openItemsOf(member: seo)).firstWhere((item) => item.name == "Publish the post");
     expect(

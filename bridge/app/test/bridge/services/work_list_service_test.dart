@@ -772,6 +772,10 @@ void main() {
         "work item “Review the draft” ($reviewId): completed; work item “Make the images” ($imagesId): deleted",
       );
       expect(notice.notice.guidance, contains("you decide the next step"));
+      expect(
+        (await stored(sessionId: "seo", itemId: itemId)).waitedOn.map((link) => link.resolution?.outcome),
+        [WorkLinkOutcome.completed, WorkLinkOutcome.deleted],
+      );
     });
 
     test("Sesori hears when a wait on its own list ends", () async {
@@ -1111,6 +1115,17 @@ void main() {
         ),
       );
       expect(await succeeded(tool: "list_work", sessionId: "seo"), isNot(contains("Postgres")));
+
+      // Lifting the block by hand keeps what it waited on, answers included.
+      await succeeded(tool: "unblock_work_item", sessionId: "seo", arguments: {"item_id": itemId});
+      expect(
+        await succeeded(tool: "get_work_item", sessionId: "seo", arguments: {"item_id": itemId}),
+        contains(
+          "Before its block lifted, it waited on:\n"
+          "- question page “Database”: answered\n"
+          "  - db “Which database?”: pg “Postgres”\n",
+        ),
+      );
     });
 
     test("a refusal keeps the block on Sesori and still tells the owner, once", () async {
