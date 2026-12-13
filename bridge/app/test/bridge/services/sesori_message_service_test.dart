@@ -336,6 +336,28 @@ void main() {
     expect(filled, isA<SesoriToolDetailMessageAgent>().having((detail) => detail.text, "text", long));
   });
 
+  test("the whole text of a message that handed over a work item leaves out the closing line naming it", () async {
+    final output = await callSuccess(
+      arguments: {
+        "agent_id": seo.id,
+        "text": "  Audit the pricing page.\n\nStart with the plans.  ",
+        "work_item": {"name": "Audit pricing"},
+      },
+    );
+    final payload = parseSesoriToolDetail(output: output)?.detail.payload;
+    final detail = SesoriToolDetail.fromJson({...?payload, "kind": "messageAgent"});
+
+    final history = createTestChatHistory(sesoriMessages: repository).service;
+    final filled = detailOf(await history.withSesoriMessageText(part: partWith(detail: detail)));
+
+    expect(
+      filled,
+      isA<SesoriToolDetailMessageAgent>()
+          .having((detail) => detail.text, "text", "Audit the pricing page.\n\nStart with the plans.")
+          .having((detail) => detail.workItem?.name, "workItem", "Audit pricing"),
+    );
+  });
+
   test("Sesori's message stays its preview for a detail from an older bridge or a message no longer kept", () async {
     final history = createTestChatHistory(sesoriMessages: repository).service;
     for (final messageId in [null, "msg-dropped"]) {

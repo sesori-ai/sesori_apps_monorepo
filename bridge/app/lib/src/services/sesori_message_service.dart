@@ -101,13 +101,13 @@ class SesoriMessageService({
     // The item's id is not known yet, so the check counts the closing line
     // without it; the few characters of the id may go past the limit.
     _checked(
-      text: _handedOver(text: text, name: workItem.name.trim(), itemId: ""),
+      text: withHandOverLine(text: text, name: workItem.name.trim(), itemId: ""),
     );
     final item = await _work.add(owner: agent, draft: workItem);
     final message = await _store(
       agent: agent,
       direction: SesoriMessageDirection.toAgent,
-      text: _handedOver(text: text, name: item.name, itemId: item.id),
+      text: withHandOverLine(text: text, name: item.name, itemId: item.id),
     );
     return (agent: agent, item: item, messageId: message.id);
   }
@@ -187,10 +187,6 @@ class SesoriMessageService({
     }
     return trimmed;
   }
-
-  /// [text] with the closing line that names the item it handed over.
-  String _handedOver({required String text, required String name, required String itemId}) =>
-      "${text.trim()}\n\nAdded to your work list: “$name” (id: $itemId)";
 
   /// Stores [text], already checked, and starts delivering it.
   Future<SesoriMessage> _store({

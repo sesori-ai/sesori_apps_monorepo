@@ -14,6 +14,7 @@ import "../repositories/attachment_thumbnail_builder.dart";
 import "../repositories/catalog_import_repository.dart" show SessionBackendActivity;
 import "../repositories/chat_history_repository.dart";
 import "../repositories/models/history_window.dart";
+import "../repositories/models/sesori_message.dart";
 import "../repositories/models/session_running_turn_record.dart";
 import "../repositories/models/stored_session.dart";
 import "../repositories/models/tool_output_lookup.dart";
@@ -1001,7 +1002,12 @@ class ChatHistoryService({
     )) {
       try {
         if (await _sesoriMessages.messageById(messageId: messageId) case final message?) {
-          return part.copyWith(sesoriDetail: detail.copyWith(text: message.text));
+          // The sheet shows the work item as its own chip.
+          final text = switch (detail.workItem) {
+            final item? => withoutHandOverLine(text: message.text, itemId: item.id),
+            null => message.text,
+          };
+          return part.copyWith(sesoriDetail: detail.copyWith(text: text));
         }
       } on Object catch (error, stackTrace) {
         Log.w("Showing Sesori's message $messageId by its preview", error, stackTrace);
