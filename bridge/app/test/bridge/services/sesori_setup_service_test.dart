@@ -394,6 +394,18 @@ void main() {
       expect(skills.singleWhere((skill) => skill.id == "sesori-preferences").text, "My own rules.");
     });
 
+    test("a seed whose first write was interrupted is written at the next start", () async {
+      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      File(p.join(learningRoot.path, profile.id, "skills", "sesori-preferences", "SKILL.md.tmp"))
+        ..createSync(recursive: true)
+        ..writeAsStringSync("partial");
+
+      await service.ensureOrchestrators();
+
+      final skills = await skillsOf(profile.id);
+      expect(skills.singleWhere((skill) => skill.id == "sesori-preferences").text, sesoriPreferencesSkillText);
+    });
+
     test("a deleted or edited skill is never brought back or overwritten", () async {
       await service.setUp(profileName: "Work", pluginId: "fake");
       final home = await service.addProfile(profileName: "Home", pluginId: "fake");

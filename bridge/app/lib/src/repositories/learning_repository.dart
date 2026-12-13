@@ -192,6 +192,14 @@ class LearningRepository({
     );
   }
 
+  /// Whether [profileId] has a written SKILL.md for [skillId], parsing or
+  /// not. A folder holding only an interrupted write's leftovers has none.
+  bool skillFileExists({required String profileId, required String skillId}) =>
+      _files.entityType(
+        path: _skillPath(profileId: profileId, skillId: skillId),
+      ) ==
+      FileSystemEntityType.file;
+
   /// Whether [profileId] has a skill folder named [skillId], parsing or not.
   bool skillIdTaken({required String profileId, required String skillId}) => _files.directoryExists(
     path: _skillDirectory(profileId: profileId, skillId: skillId),

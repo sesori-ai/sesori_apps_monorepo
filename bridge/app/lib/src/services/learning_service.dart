@@ -136,8 +136,9 @@ class LearningService({
   }) async {
     try {
       if (_learning.skillSeeded(profileId: profileId, skill: skill)) return;
-      // A skill the profile already keeps under that id stays as it is.
-      if (!_learning.skillIdTaken(profileId: profileId, skillId: skillId)) {
+      // A skill the profile already keeps under that id stays as it is, even
+      // one that doesn't parse; an interrupted write's leftovers don't count.
+      if (!_learning.skillFileExists(profileId: profileId, skillId: skillId)) {
         await _learning.writeSkill(
           profileId: profileId,
           skill: SesoriSkill(
