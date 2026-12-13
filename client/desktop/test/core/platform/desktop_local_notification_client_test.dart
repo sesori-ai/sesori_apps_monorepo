@@ -173,6 +173,7 @@ void main() {
       sessionTitle: "Session title",
       accountId: "user-1",
       bridgeId: null,
+      agentId: null,
     );
 
     final verification = verify(

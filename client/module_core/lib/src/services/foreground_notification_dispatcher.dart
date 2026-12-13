@@ -67,6 +67,7 @@ class ForegroundNotificationDispatcher({
       sessionTitle: notificationData.sessionId == null ? null : title,
       accountId: null,
       bridgeId: notificationData.bridgeId,
+      agentId: notificationData.agentId,
     );
   }
 

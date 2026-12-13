@@ -16,6 +16,10 @@ sealed class LocalNotificationPayload with _$LocalNotificationPayload {
     required String? sessionTitle,
     required String? accountId,
     required String? bridgeId,
+
+    /// The agent that sent an agent notification; null for Sesori's own and
+    /// for every other notification.
+    required String? agentId,
   }) = _LocalNotificationPayload;
 
   factory fromJson(Map<String, dynamic> json) => _$LocalNotificationPayloadFromJson(json);

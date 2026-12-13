@@ -123,6 +123,7 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
         projectId: tapEvent.projectId,
         sessionId: tapEvent.sessionId,
         sessionTitle: tapEvent.sessionTitle,
+        agentId: tapEvent.agentId,
       );
 
       return NotificationOpenRequest(target: target, accountId: tapEvent.accountId, bridgeId: tapEvent.bridgeId);
@@ -149,6 +150,7 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? sessionTitle,
     required String? accountId,
     required String? bridgeId,
+    required String? agentId,
   }) async {
     final id = sessionId == null
         ? DateTime.now().millisecondsSinceEpoch.remainder(2147483647)
@@ -170,6 +172,7 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
         sessionTitle: sessionTitle,
         accountId: accountId,
         bridgeId: bridgeId,
+        agentId: agentId,
       ).toJson(),
     );
 

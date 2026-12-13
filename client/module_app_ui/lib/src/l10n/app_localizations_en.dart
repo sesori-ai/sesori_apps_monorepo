@@ -4981,6 +4981,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriTodoFrom(String agent) {
+    return 'from $agent';
+  }
+
+  @override
   String sesoriTodoMcpSignIn(String server) {
     return 'Sign in to $server';
   }
@@ -4991,6 +4996,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sesoriTodoMcpSignInStartFailedReason =>
       'Your computer didn\'t start it. Check that it\'s online and try again.';
+
+  @override
+  String sesoriTodoNotificationReason(String reason) {
+    return 'Why: $reason';
+  }
+
+  @override
+  String get sesoriTodoOpenChat => 'Open chat';
+
+  @override
+  String get sesoriTodoDismiss => 'Dismiss';
 
   @override
   String get sesoriTodoDone => 'Done';

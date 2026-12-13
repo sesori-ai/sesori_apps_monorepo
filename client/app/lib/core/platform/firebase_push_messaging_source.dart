@@ -180,6 +180,7 @@ class FirebasePushMessagingSource implements PushMessagingSource {
       projectId: notificationData.projectId,
       sessionId: notificationData.sessionId,
       sessionTitle: message.notification?.title,
+      agentId: notificationData.agentId,
     );
 
     return NotificationOpenRequest(target: target, accountId: null, bridgeId: notificationData.bridgeId);

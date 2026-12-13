@@ -67,6 +67,7 @@ void main() {
             projectId: "project-1",
             sessionTitle: "Weekly planning",
             bridgeId: "br_workstation",
+            agentId: null,
           ),
         ),
       );
@@ -98,6 +99,39 @@ void main() {
           projectId: null,
           sessionTitle: null,
           bridgeId: "br_workstation",
+          agentId: null,
+        ),
+      ]);
+    });
+
+    test("an agent notification keeps its agent, so its tap opens the agent's page", () async {
+      preferencesService.enabledCategories[NotificationCategory.agentUrgent] = true;
+      await dispatcher.start();
+
+      pushMessagingSource.emitForegroundMessage(
+        const PushNotificationMessage(
+          data: {
+            "category": "agent_urgent",
+            "eventType": "agent_notification",
+            "agentId": "agt_reviewer",
+            "bridgeId": "br_workstation",
+          },
+          title: "Reviewer: Production is down",
+          body: "The API returns 500 on every request.",
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(localNotificationClient.shownNotifications, [
+        const ShownNotification(
+          title: "Reviewer: Production is down",
+          body: "The API returns 500 on every request.",
+          category: NotificationCategory.agentUrgent,
+          sessionId: null,
+          projectId: null,
+          sessionTitle: null,
+          bridgeId: "br_workstation",
+          agentId: "agt_reviewer",
         ),
       ]);
     });
@@ -169,6 +203,7 @@ class RecordingLocalNotificationClient() implements LocalNotificationClient {
     required String? sessionTitle,
     required String? accountId,
     required String? bridgeId,
+    required String? agentId,
   }) async {
     shownNotifications.add(
       ShownNotification(
@@ -179,6 +214,7 @@ class RecordingLocalNotificationClient() implements LocalNotificationClient {
         projectId: projectId,
         sessionTitle: sessionTitle,
         bridgeId: bridgeId,
+        agentId: agentId,
       ),
     );
   }
@@ -234,6 +270,7 @@ class const ShownNotification({
   required final String? projectId,
   required final String? sessionTitle,
   required final String? bridgeId,
+  required final String? agentId,
 }) {
   @override
   bool operator ==(Object other) {
@@ -244,9 +281,10 @@ class const ShownNotification({
         other.sessionId == sessionId &&
         other.projectId == projectId &&
         other.sessionTitle == sessionTitle &&
-        other.bridgeId == bridgeId;
+        other.bridgeId == bridgeId &&
+        other.agentId == agentId;
   }
 
   @override
-  int get hashCode => Object.hash(title, body, category, sessionId, projectId, sessionTitle, bridgeId);
+  int get hashCode => Object.hash(title, body, category, sessionId, projectId, sessionTitle, bridgeId, agentId);
 }

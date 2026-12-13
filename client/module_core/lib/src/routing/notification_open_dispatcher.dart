@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:injectable/injectable.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
 import "../foundation/models/product_analytics/product_analytics_event.dart";
@@ -10,7 +11,10 @@ import "../platform/notification_open_request.dart";
 import "../platform/push_messaging_source.dart";
 import "../platform/route_dispatcher.dart";
 import "../platform/route_source.dart";
+import "../services/models/sesori_computer_state.dart";
 import "../services/selected_computer_service.dart";
+import "../services/sesori_agents_service.dart";
+import "../services/sesori_profile_service.dart";
 import "computer_switch_dispatcher.dart";
 import "notification_session_route.dart";
 
@@ -23,11 +27,21 @@ class NotificationOpenDispatcher({
   required final RouteSource _routeSource,
   required final SelectedComputerService _selectedComputerService,
   required final ComputerSwitchDispatcher _computerSwitchDispatcher,
+  required final SesoriProfileService _profileService,
+  required final SesoriAgentsService _agentsService,
 }) {
+  /// How long an agent's notification waits for Sesori on its computer to
+  /// load before its page opens in whichever profile is open.
+  static const _sesoriReadyWait = Duration(seconds: 10);
+
   StreamSubscription<AuthState>? _authSubscription;
   StreamSubscription<NotificationOpenRequest>? _pushOpenSubscription;
   StreamSubscription<NotificationOpenRequest>? _localOpenSubscription;
   NotificationOpenRequest? _pendingOpenRequest;
+
+  /// Counts dispatches, so one still waiting for an agent's profile can tell
+  /// that a newer tap took over.
+  int _dispatches = 0;
   bool _started = false;
   bool _disposed = false;
 
@@ -106,6 +120,7 @@ class NotificationOpenDispatcher({
   }
 
   Future<void> _dispatch(NotificationOpenRequest request) async {
+    final dispatch = ++_dispatches;
     final bridgeId = request.bridgeId;
     final bool switchedComputer;
     if (bridgeId != null && bridgeId != await _selectedComputerService.targetBridgeId()) {
@@ -117,12 +132,48 @@ class NotificationOpenDispatcher({
     } else {
       switchedComputer = false;
     }
+    if (request.target case NotificationOpenAgent(:final agentId)) {
+      final computerId = await _selectedComputerService.targetBridgeId();
+      final profileId = await _profileOfAgent(agentId: agentId, bridgeId: computerId);
+      // A newer tap, or a switch to another computer, during the wait owns
+      // the screen now.
+      if (dispatch != _dispatches || await _selectedComputerService.targetBridgeId() != computerId) {
+        logw("Dropped the open of agent $agentId: the app moved on while finding its profile");
+        return;
+      }
+      if (profileId != null) await _profileService.select(profileId: profileId);
+    }
     openNotificationTarget(
       request: request,
       routeDispatcher: _routeDispatcher,
       routeSource: _routeSource,
       keepIfAlreadyShown: !switchedComputer,
     );
+  }
+
+  /// The profile to open on computer [bridgeId] (any, when null) for
+  /// [agentId]'s page, which loads from the open profile, when the agent
+  /// belongs to another. Null keeps the open profile: it holds the agent, no
+  /// roster answers with it, or Sesori there does not load in time.
+  Future<String?> _profileOfAgent({required String agentId, required String? bridgeId}) async {
+    final SesoriComputerReady ready;
+    try {
+      ready = await _profileService.computer
+          .whereType<SesoriComputerReady>()
+          .firstWhere((computer) => bridgeId == null || computer.bridgeId == bridgeId)
+          .timeout(_sesoriReadyWait);
+    } on TimeoutException {
+      logw("Sesori did not load in time to find agent $agentId's profile; opening it in the open one");
+      return null;
+    }
+    final openId = ready.openProfile.id;
+    final others = [
+      for (final profile in ready.sesori.profiles)
+        if (profile.id != openId) profile.id,
+    ];
+    if (others.isEmpty) return null;
+    final profileId = await _agentsService.profileOfAgent(agentId: agentId, profileIds: [openId, ...others]);
+    return profileId == openId ? null : profileId;
   }
 
   // ignore: no_slop_linter/prefer_required_named_parameters

@@ -8446,6 +8446,12 @@ abstract class AppLocalizations {
   /// **'for {agent}'**
   String sesoriTodoFor(String agent);
 
+  /// Tag on a notification To-do naming the agent that sent the notification; it does not have to act on it.
+  ///
+  /// In en, this message translates to:
+  /// **'from {agent}'**
+  String sesoriTodoFrom(String agent);
+
   /// Button on a To-do asking the user to sign in to an MCP server; starts the agent's session if it stopped, then opens the MCP list where that server signs in. The To-do closes by itself once the sign-in succeeds.
   ///
   /// In en, this message translates to:
@@ -8463,6 +8469,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your computer didn\'t start it. Check that it\'s online and try again.'**
   String get sesoriTodoMcpSignInStartFailedReason;
+
+  /// Line under a notification To-do's text saying why an agent or Sesori notified the user's phone; for a notification the user asked for, what they asked to be told about.
+  ///
+  /// In en, this message translates to:
+  /// **'Why: {reason}'**
+  String sesoriTodoNotificationReason(String reason);
+
+  /// Button on a notification To-do that closes it and opens the chat of the agent that sent the notification, or Sesori's chat when Sesori sent it. It does not dismiss the To-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Open chat'**
+  String get sesoriTodoOpenChat;
+
+  /// Button that closes a notification To-do once the user has read it. The sender is not told.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get sesoriTodoDismiss;
 
   /// Button that closes a To-do as done, sending the note field's text if any.
   ///

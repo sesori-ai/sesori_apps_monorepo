@@ -3,8 +3,8 @@ import "../platform/route_dispatcher.dart";
 import "../platform/route_source.dart";
 import "app_routes.dart";
 
-/// Opens the session [request] points at on top of the shell's home, or the
-/// home alone for a notification that names no session.
+/// Opens the session or agent page [request] points at on top of the shell's
+/// home, or the home alone for a notification that names neither.
 ///
 /// Replacing the stack tears down a live session detail screen and builds a new
 /// one, whose cubit starts from `loading` and refetches the whole session before
@@ -19,26 +19,29 @@ void openNotificationTarget({
   required RouteSource routeSource,
   required bool keepIfAlreadyShown,
 }) {
-  final sessionDetail = switch (request.target) {
-    NotificationOpenSession(:final projectId, :final sessionId, :final sessionTitle) => AppRouteSessionDetail(
-      projectId: projectId,
-      projectName: null,
-      sessionId: sessionId,
-      sessionTitle: sessionTitle,
-      readOnly: false,
-    ),
-    NotificationOpenHome() => null,
-  };
-  if (sessionDetail == null) {
-    routeDispatcher.replaceStack(stack: RouteStack(paths: [routeDispatcher.homePath]));
-    return;
+  final home = routeDispatcher.homePath;
+  final AppRouteSessionDetail sessionDetail;
+  switch (request.target) {
+    case NotificationOpenHome():
+      routeDispatcher.replaceStack(stack: RouteStack(paths: [home]));
+      return;
+    case NotificationOpenAgent(:final agentId):
+      final agentPage = AppRouteSesoriAgent(agentId: agentId, name: null);
+      routeDispatcher.replaceStack(stack: RouteStack(paths: [home, agentPage.buildPath()]));
+      return;
+    case NotificationOpenSession(:final projectId, :final sessionId, :final sessionTitle):
+      sessionDetail = AppRouteSessionDetail(
+        projectId: projectId,
+        projectName: null,
+        sessionId: sessionId,
+        sessionTitle: sessionTitle,
+        readOnly: false,
+      );
   }
   final location = switch (routeSource.currentLocation) {
     final location? when keepIfAlreadyShown => Uri.parse(location),
     _ => null,
   };
   if (location != null && sessionDetail.showsEditableLocation(location: location)) return;
-  routeDispatcher.replaceStack(
-    stack: RouteStack(paths: [routeDispatcher.homePath, sessionDetail.buildPath()]),
-  );
+  routeDispatcher.replaceStack(stack: RouteStack(paths: [home, sessionDetail.buildPath()]));
 }

@@ -79,6 +79,30 @@ void main() {
     expect(routeDispatcher.replacedStacks.single.paths, ["/shell-home"]);
   });
 
+  test("an agent's notification opens that agent's page over the home", () {
+    open(
+      location: null,
+      keepIfAlreadyShown: true,
+      request: NotificationOpenRequest(
+        target: NotificationOpenTarget.of(projectId: null, sessionId: null, sessionTitle: null, agentId: "agt_1"),
+        accountId: null,
+        bridgeId: null,
+      ),
+    );
+
+    expect(routeDispatcher.replacedStacks.single.paths, [
+      "/shell-home",
+      const AppRoute.sesoriAgent(agentId: "agt_1", name: null).buildPath(),
+    ]);
+  });
+
+  test("a notification's session wins over its agent", () {
+    expect(
+      NotificationOpenTarget.of(projectId: "p", sessionId: "s", sessionTitle: null, agentId: "agt_1"),
+      const NotificationOpenTarget.session(projectId: "p", sessionId: "s", sessionTitle: null),
+    );
+  });
+
   test("leaves the stack alone when that editable session is already on top", () {
     // Display-only query parameters must not defeat the match.
     open(location: "/sessions/project-1/session-1?readOnly=false&title=Renamed", keepIfAlreadyShown: true);

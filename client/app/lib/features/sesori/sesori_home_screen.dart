@@ -6,7 +6,7 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show McpInventoryRequest, SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
+    show McpInventoryRequest, SesoriInboxAgentTag, SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -396,8 +396,18 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       knownClosed: knownClosed,
       openMcpInventory: _openMcpInventory,
       openIssueReportEditor: _openIssueReportEditor,
+      openSender: _openSender,
     ),
   );
+
+  /// Opens a notification's sender: [agent]'s page, or Sesori's chat.
+  void _openSender({required SesoriInboxAgentTag? agent}) {
+    if (agent case SesoriInboxAgentTag(:final id, :final name)) {
+      unawaited(context.pushRoute<void>(AppRoute.sesoriAgent(agentId: id, name: name)));
+    } else {
+      _select(tab: SesoriTab.chat);
+    }
+  }
 
   static Future<void> _openMcpInventory({required BuildContext context, required McpInventoryRequest request}) =>
       showMcpInventory(

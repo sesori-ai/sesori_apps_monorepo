@@ -167,6 +167,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
 
@@ -188,6 +189,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: "user-1",
         bridgeId: null,
+        agentId: null,
       ),
     ).called(1);
   });
@@ -213,6 +215,7 @@ void main() {
           sessionTitle: any(named: "sessionTitle"),
           accountId: any(named: "accountId"),
           bridgeId: any(named: "bridgeId"),
+          agentId: any(named: "agentId"),
         ),
       ).thenAnswer((_) async {});
 
@@ -240,6 +243,7 @@ void main() {
           sessionTitle: any(named: "sessionTitle"),
           accountId: "user-1",
           bridgeId: null,
+          agentId: null,
         ),
       ).called(1);
     });
@@ -359,6 +363,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
 
@@ -377,6 +382,7 @@ void main() {
         sessionTitle: "Fix the build",
         accountId: "user-1",
         bridgeId: null,
+        agentId: null,
       ),
     ).called(1);
   });
@@ -399,6 +405,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     );
   });
@@ -430,6 +437,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -451,6 +459,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: "user-1",
         bridgeId: null,
+        agentId: null,
       ),
     ).called(1);
   });
@@ -477,6 +486,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -496,6 +506,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: "user-1",
         bridgeId: null,
+        agentId: null,
       ),
     ).called(1);
   });
@@ -516,6 +527,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -535,6 +547,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: "user-1",
         bridgeId: null,
+        agentId: null,
       ),
     ).called(1);
   });
@@ -553,6 +566,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -570,6 +584,7 @@ void main() {
         sessionTitle: "Fix the build",
         accountId: "user-1",
         bridgeId: null,
+        agentId: null,
       ),
     ).called(1);
   });
@@ -588,6 +603,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -605,6 +621,7 @@ void main() {
         sessionTitle: "Fix the build",
         accountId: "user-1",
         bridgeId: null,
+        agentId: null,
       ),
     ).called(1);
   });
@@ -628,6 +645,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     );
   });
@@ -652,6 +670,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     );
   });
@@ -677,6 +696,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     );
   });
@@ -696,6 +716,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) => nativeWrite.future);
     await service.start();
@@ -726,6 +747,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
     when(
@@ -751,6 +773,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).called(1);
 
@@ -766,6 +789,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).called(1);
   });
@@ -786,6 +810,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) {
       showCalls++;
@@ -814,6 +839,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).captured;
     expect(
@@ -839,6 +865,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -946,6 +973,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) {
       showCalls++;
@@ -994,6 +1022,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) => nativeWrite.future);
     await service.start();
@@ -1021,6 +1050,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).called(1);
     verify(localNotificationClient.cancelAll).called(1);
@@ -1041,6 +1071,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -1060,6 +1091,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
       ),
     );
 
@@ -1075,6 +1107,7 @@ void main() {
         sessionTitle: any(named: "sessionTitle"),
         accountId: "user-1",
         bridgeId: null,
+        agentId: null,
       ),
     ).called(1);
   });

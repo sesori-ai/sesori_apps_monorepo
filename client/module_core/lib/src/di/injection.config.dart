@@ -1014,6 +1014,19 @@ extension GetItInjectableX on _i174.GetIt {
         sessionRepository: gh<_i7.SessionRepository>(),
       ),
     );
+    gh.lazySingleton<_i516.NotificationOpenDispatcher>(
+      () => _i516.NotificationOpenDispatcher(
+        authSession: gh<_i442.AuthSession>(),
+        pushMessagingSource: gh<_i330.PushMessagingSource>(),
+        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
+        routeDispatcher: gh<_i951.RouteDispatcher>(),
+        routeSource: gh<_i366.RouteSource>(),
+        selectedComputerService: gh<_i370.SelectedComputerService>(),
+        computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
+        profileService: gh<_i831.SesoriProfileService>(),
+        agentsService: gh<_i588.SesoriAgentsService>(),
+      ),
+    );
     gh.lazySingleton<_i572.CatalogRescanService>(
       () => _i572.CatalogRescanService(
         pluginRepository: gh<_i337.PluginRepository>(),
@@ -1069,17 +1082,6 @@ extension GetItInjectableX on _i174.GetIt {
         registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
         productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
         catalogRescanService: gh<_i572.CatalogRescanService>(),
-      ),
-    );
-    gh.lazySingleton<_i516.NotificationOpenDispatcher>(
-      () => _i516.NotificationOpenDispatcher(
-        authSession: gh<_i442.AuthSession>(),
-        pushMessagingSource: gh<_i330.PushMessagingSource>(),
-        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
-        routeDispatcher: gh<_i951.RouteDispatcher>(),
-        routeSource: gh<_i366.RouteSource>(),
-        selectedComputerService: gh<_i370.SelectedComputerService>(),
-        computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
       ),
     );
     gh.lazySingleton<_i73.MessageThumbnailCacheService>(

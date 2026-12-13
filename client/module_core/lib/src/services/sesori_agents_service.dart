@@ -43,6 +43,23 @@ class SesoriAgentsService({
     };
   }
 
+  /// The first of [profileIds] whose roster holds [agentId], or null when none
+  /// does or a roster failed to load before one answered with it.
+  Future<String?> profileOfAgent({required String agentId, required List<String> profileIds}) async {
+    for (final profileId in profileIds) {
+      switch (await _agentsRepository.listAgents(profileId: profileId)) {
+        case SuccessResponse(:final data) when data.any((agent) => agent.id == agentId):
+          return profileId;
+        case SuccessResponse():
+          continue;
+        case ErrorResponse(:final error):
+          logw("Could not load the agents of Sesori profile $profileId to find agent $agentId", error);
+          return null;
+      }
+    }
+    return null;
+  }
+
   /// [profileId]'s agents and every one of its skills, grouped by who loads
   /// them.
   Future<ApiResponse<SesoriProfileSkills>> loadProfileSkills({required String profileId}) async {
