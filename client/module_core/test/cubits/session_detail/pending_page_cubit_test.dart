@@ -23,13 +23,13 @@ class _Locality({required final String? _localBridgeId}) implements ActiveBridge
   bool isLocalBridge({required String bridgeId}) => bridgeId == _localBridgeId;
 }
 
-const _firstBridge = ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: "first");
+const _firstBridge = ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "first");
 const _connected = ConnectionStatus.connected(
   config: _firstBridge,
   health: HealthResponse(healthy: true, version: "1.14.2", filesystemAccessDegraded: false),
 );
 const _reconnecting = ConnectionStatus.reconnecting(
-  config: ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: "first"),
+  config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "first"),
 );
 
 void main() {

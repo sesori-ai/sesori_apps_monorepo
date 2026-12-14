@@ -15,7 +15,7 @@ const AuthUser _user = AuthUser(
   providerUsername: "alex",
 );
 const ServerConnectionConfig _config = ServerConnectionConfig(
-  relayHost: "relay.example.com",
+  relayUrl: "relay.example.com",
   authToken: "test-token",
   bridgeId: null,
 );

@@ -20,7 +20,7 @@ class _RecordingRelayClientFactory({required final RelayClient _client}) extends
 
   @override
   RelayClient call({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,

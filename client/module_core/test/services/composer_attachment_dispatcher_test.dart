@@ -69,7 +69,7 @@ void main() {
   }) {
     final connectionService = _MockConnectionService();
     when(() => connectionService.activeConfig).thenReturn(
-      ServerConnectionConfig(relayHost: "relay.example", authToken: null, bridgeId: activeBridgeId),
+      ServerConnectionConfig(relayUrl: "relay.example", authToken: null, bridgeId: activeBridgeId),
     );
     return ComposerAttachmentDispatcher(
       filePicker: _StubComposerFilePicker(result: picked),

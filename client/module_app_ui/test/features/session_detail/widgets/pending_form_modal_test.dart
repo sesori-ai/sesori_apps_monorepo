@@ -80,7 +80,7 @@ class _Harness() {
   final changes = StreamController<bool>.broadcast();
   final statuses = BehaviorSubject<ConnectionStatus>.seeded(
     const ConnectionStatus.connected(
-      config: ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: "fixture"),
+      config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "fixture"),
       health: HealthResponse(healthy: true, version: "1.9.2", filesystemAccessDegraded: false),
     ),
   );

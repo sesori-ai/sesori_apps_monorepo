@@ -31,7 +31,7 @@ class _RecordingRelayClientFactory(final _MockRelayClient Function() _produce) e
 
   @override
   RelayClient call({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,
@@ -202,7 +202,7 @@ void main() {
 
       service.emitStatusForTesting(
         const ConnectionStatus.connected(
-          config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "t", bridgeId: null),
+          config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "t", bridgeId: null),
           health: HealthResponse(healthy: true, version: "1", filesystemAccessDegraded: false),
         ),
       );

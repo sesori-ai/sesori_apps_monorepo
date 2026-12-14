@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/control_channel_server.dart";
 import "../services/desktop_update_service.dart";
+import "../services/hosted_bridge_identity_key_service.dart";
 import "../trackers/bridge_prompt_tracker.dart";
 import "../trackers/bridge_status_tracker.dart";
 
@@ -14,7 +15,8 @@ import "../trackers/bridge_status_tracker.dart";
 ///
 /// Decodes each frame once and writes strictly DOWNWARD: token requests are
 /// answered from the auth seam, status/registered land in the status tracker
-/// (with the current account owner), prompts land in the prompt tracker, and a
+/// (with the current account owner) and a registered identity key goes to the
+/// key directory, prompts land in the prompt tracker, and a
 /// remote restart goes to the update service. It never touches cubits or UI —
 /// those read the same trackers and services.
 @lazySingleton
@@ -25,6 +27,7 @@ class ControlMessageDispatcher({
   required final BridgeStatusTracker _statusTracker,
   required final BridgePromptTracker _promptTracker,
   required final DesktopUpdateService _updateService,
+  required final HostedBridgeIdentityKeyService _identityKeyService,
 }) {
   StreamSubscription<ControlChannelEvent>? _eventSubscription;
 
@@ -76,13 +79,16 @@ class ControlMessageDispatcher({
         unawaited(_respondToken(request: message));
       case ControlStatus():
         _statusTracker.applyStatus(status: message);
-      case ControlRegistered(:final bridgeId):
+      case ControlRegistered(:final bridgeId, :final identityKey):
         final AuthState authState = _authSession.currentState;
         if (authState is AuthAuthenticated) {
           _statusTracker.handleRegistered(
             bridgeId: bridgeId,
             accountId: authState.user.id,
           );
+          if (identityKey != null) {
+            unawaited(_identityKeyService.syncIdentityKey(bridgeId: bridgeId, identityKey: identityKey));
+          }
         } else {
           logw("Ignoring a bridge registration received without an authenticated account");
         }

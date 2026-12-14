@@ -27,7 +27,7 @@ import "../../../helpers/test_helpers.dart";
 class _MockComputerSwitchDispatcher() extends Mock implements ComputerSwitchDispatcher;
 
 const _connectionConfig = ServerConnectionConfig(
-  relayHost: "relay.example.com",
+  relayUrl: "relay.example.com",
   authToken: "test-token",
   bridgeId: null,
 );

@@ -187,7 +187,7 @@ SessionOptionsRepositoryResult _claudeOptionsWithVariants(List<String> variants)
 
 void main() {
   const connectedStatus = ConnectionStatus.connected(
-    config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "token", bridgeId: null),
+    config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "token", bridgeId: null),
     health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
   );
 

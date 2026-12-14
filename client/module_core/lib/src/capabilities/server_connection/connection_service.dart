@@ -42,13 +42,13 @@ final class const ConnectionNotificationObservationHandle._({
 
 class const RelayClientFactory() {
   RelayClient call({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,
     required String? bridgeId,
   }) => RelayClient(
-    relayHost: relayHost,
+    relayUrl: relayUrl,
     cryptoService: cryptoService,
     roomKeyStorage: roomKeyStorage,
     authToken: authToken,
@@ -180,7 +180,7 @@ class ConnectionService(
       if (_status.value is ConnectionReconnecting) return false;
       final token = await _authTokenProvider.getFreshAccessToken(minTtl: const Duration(minutes: 2));
       final config = ServerConnectionConfig(
-        relayHost: relayHost,
+        relayUrl: relayUrl,
         authToken: token,
         bridgeId: await _targetBridgeStorage.read(),
       );
@@ -317,7 +317,7 @@ class ConnectionService(
     if (isStale()) return const _RelayConnectFailed(closeCode: null);
 
     final relayClient = _relayClientFactory.call(
-      relayHost: config.relayHost,
+      relayUrl: config.relayUrl,
       cryptoService: _cryptoService,
       roomKeyStorage: _roomKeyStorage,
       authToken: config.authToken,
@@ -931,7 +931,7 @@ class ConnectionService(
       final jitter = (backoff.inMilliseconds * 0.25 * (Random().nextDouble() * 2 - 1)).round();
       final delayMs = backoff.inMilliseconds + jitter;
 
-      logd("Relay reconnect: waiting ${delayMs}ms before attempt to ${config.relayHost}");
+      logd("Relay reconnect: waiting ${delayMs}ms before attempt to ${config.relayUrl}");
       _reconnectTimer?.cancel();
       final completer = Completer<void>();
       _reconnectDelayCompleter = completer;
@@ -952,10 +952,10 @@ class ConnectionService(
       }
       if (_status.value is ConnectionDisconnected) return;
     } else {
-      logd("Relay reconnect: immediate first attempt to ${config.relayHost}");
+      logd("Relay reconnect: immediate first attempt to ${config.relayUrl}");
     }
 
-    logd("Relay reconnect: refreshing token and reconnecting to ${config.relayHost}");
+    logd("Relay reconnect: refreshing token and reconnecting to ${config.relayUrl}");
 
     try {
       final authToken = await _authTokenProvider.getFreshAccessToken(

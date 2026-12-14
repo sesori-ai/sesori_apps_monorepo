@@ -14,7 +14,7 @@ void main() {
     final roomKeyStorage = _MockRoomKeyStorage();
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => null);
     final client = RelayClient(
-      relayHost: "127.0.0.1:0",
+      relayUrl: "wss://127.0.0.1:0",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -47,7 +47,7 @@ void main() {
     final roomKeyStorage = _MockRoomKeyStorage();
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => null);
     final client = RelayClient(
-      relayHost: "127.0.0.1:${server.port}",
+      relayUrl: "wss://127.0.0.1:${server.port}",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,

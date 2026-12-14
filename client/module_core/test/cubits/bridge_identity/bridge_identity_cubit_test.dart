@@ -21,7 +21,7 @@ import "../../helpers/test_helpers.dart";
 // ---------------------------------------------------------------------------
 
 const _connectionConfig = ServerConnectionConfig(
-  relayHost: "relay.example.com",
+  relayUrl: "relay.example.com",
   authToken: "test-token",
   bridgeId: null,
 );
@@ -104,7 +104,7 @@ void main() {
   );
 
   ConnectionStatus connectedTo({required String bridgeId}) => ConnectionStatus.connected(
-    config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "test-token", bridgeId: bridgeId),
+    config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: bridgeId),
     health: _health,
   );
   final bridges = [
@@ -148,7 +148,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       statusController.add(
         const ConnectionStatus.reconnecting(
-          config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "test-token", bridgeId: "b"),
+          config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: "b"),
         ),
       );
       await Future<void>.delayed(Duration.zero);

@@ -39,7 +39,7 @@ final class const RelayMessageTooLargeException({
 }
 
 class RelayClient._({
-  required final String relayHost,
+  required final String relayUrl,
   required final RelayCryptoService _cryptoService,
   required final RoomKeyStorage _roomKeyStorage,
   required final String? authToken,
@@ -83,13 +83,13 @@ class RelayClient._({
   int? get lastCloseCode => _lastCloseCode;
 
   new({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,
     required String? bridgeId,
   }) : this._(
-         relayHost: relayHost,
+         relayUrl: relayUrl,
          cryptoService: cryptoService,
          roomKeyStorage: roomKeyStorage,
          authToken: authToken,
@@ -104,7 +104,7 @@ class RelayClient._({
 
   @visibleForTesting
   new withChannelConnector({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,
@@ -113,7 +113,7 @@ class RelayClient._({
     required BoundedJsonEncoder? boundedJsonEncoder,
     required int maxPlaintextMessageBytes,
   }) : this._(
-         relayHost: relayHost,
+         relayUrl: relayUrl,
          cryptoService: cryptoService,
          roomKeyStorage: roomKeyStorage,
          authToken: authToken,
@@ -183,7 +183,7 @@ class RelayClient._({
     _pendingHandshakeFrame = null;
     _lastBridgeStatus = null;
     _reportedBridgeId = null;
-    final uri = Uri.parse("wss://$relayHost/ws");
+    final uri = Uri.parse("$relayUrl/ws");
 
     try {
       _channel = _channelConnector(uri);

@@ -28,11 +28,11 @@ const _cooldown = Duration(milliseconds: 100);
 void main() {
   const sessionId = "session-1";
   const connectedStatus = ConnectionStatus.connected(
-    config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "token", bridgeId: null),
+    config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "token", bridgeId: null),
     health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
   );
   const connectionLostStatus = ConnectionStatus.connectionLost(
-    config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "token", bridgeId: null),
+    config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "token", bridgeId: null),
   );
 
   setUpAll(() {

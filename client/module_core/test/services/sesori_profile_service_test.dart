@@ -49,7 +49,7 @@ SesoriState _sesori({required List<String> profileIds}) => SesoriState(
 );
 
 ServerConnectionConfig _config({required String? bridgeId}) =>
-    ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: bridgeId);
+    ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: bridgeId);
 
 ConnectionStatus _connected({required String bridgeId, String version = "2.0.0"}) => ConnectionStatus.connected(
   config: _config(bridgeId: bridgeId),

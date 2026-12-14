@@ -26,7 +26,7 @@ const _ready = DesktopUpdateOffer.ready(update: _update);
 const _whenIdle = DesktopUpdateOffer.restartWhenIdle(update: _update);
 
 ServerConnectionConfig _config({required String bridgeId}) =>
-    ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: bridgeId);
+    ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: bridgeId);
 
 ConnectionStatus _connected({String bridgeId = "bridge", BridgeKind kind = BridgeKind.desktop}) =>
     ConnectionStatus.connected(

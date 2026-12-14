@@ -26,7 +26,7 @@ class MockRelayClient() extends Mock implements RelayClient;
 class _TestRelayClientFactory({required final RelayClient _client}) extends RelayClientFactory {
   @override
   RelayClient call({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,
@@ -60,7 +60,7 @@ void main() {
     late Completer<String?> pendingToken;
 
     const config = ServerConnectionConfig(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       authToken: "token",
       bridgeId: null,
     );

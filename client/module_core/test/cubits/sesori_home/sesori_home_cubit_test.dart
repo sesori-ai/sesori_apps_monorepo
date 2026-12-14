@@ -37,7 +37,7 @@ SesoriComputerState _ready({required SesoriProfileSummary profile}) =>
     SesoriComputerState.ready(bridgeId: "computer-a", sesori: _sesori, openProfile: profile);
 
 ConnectionStatus _connected() => const ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+  config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a"),
   health: HealthResponse(
     healthy: true,
     version: "2.0.0",
@@ -168,7 +168,7 @@ void main() {
     status
       ..add(
         const ConnectionStatus.reconnecting(
-          config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+          config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a"),
         ),
       )
       ..add(_connected());

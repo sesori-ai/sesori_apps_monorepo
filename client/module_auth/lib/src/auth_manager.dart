@@ -13,6 +13,7 @@ import "auth_config.dart";
 import "interfaces/auth_session.dart";
 import "interfaces/auth_token_provider.dart";
 import "interfaces/oauth_flow_provider.dart";
+import "key_directory_service.dart";
 import "models/auth_login_result.dart";
 import "models/auth_state.dart";
 import "models/oauth_flow_errors.dart";
@@ -29,6 +30,7 @@ class AuthManager(
   final OAuthStorageService _oAuthStorage,
   final OAuthDeviceDescriptorProvider _deviceDescriptorProvider, {
   required final LastSignInStorage _lastSignInStorage,
+  required final KeyDirectoryService _keyDirectory,
   @visibleForTesting final Duration _pollInterval = _defaultPollInterval,
   @visibleForTesting final Duration _pollTimeout = _defaultPollTimeout,
   @visibleForTesting Future<void> Function(Duration duration)? delay,
@@ -67,12 +69,14 @@ class AuthManager(
     OAuthStorageService oAuthStorage,
     OAuthDeviceDescriptorProvider deviceDescriptorProvider, {
     required LastSignInStorage lastSignInStorage,
+    required KeyDirectoryService keyDirectory,
   }) => AuthManager(
     client,
     tokenStorage,
     oAuthStorage,
     deviceDescriptorProvider,
     lastSignInStorage: lastSignInStorage,
+    keyDirectory: keyDirectory,
   );
 
   @override
@@ -818,6 +822,9 @@ class AuthManager(
       return;
     }
     if (accessToken != null) {
+      // Uses the refresh token, which /auth/logout is about to invalidate.
+      await _keyDirectory.deleteDeviceKeyEnrollment();
+      _throwIfGenerationSuperseded(generation: requestGeneration);
       final uri = Uri.parse("$authBaseUrl/auth/logout");
       final response = await _post(
         uri,
@@ -833,6 +840,7 @@ class AuthManager(
 
   @override
   Future<void> logoutCurrentDevice() async {
+    await _keyDirectory.deleteDeviceKeyEnrollment();
     final int generation = _beginLocalLogout();
     await _clearLocalAuthState(generation: generation);
   }

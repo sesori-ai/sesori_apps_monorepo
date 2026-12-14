@@ -38,7 +38,7 @@ class ComputerPeekClient({
     final token = await _authTokenProvider.getFreshAccessToken(minTtl: const Duration(minutes: 2));
     if (token == null) return ApiResponse.error(ApiError.notAuthenticated());
     final relayClient = _relayClientFactory.call(
-      relayHost: relayHost,
+      relayUrl: relayUrl,
       cryptoService: _cryptoService,
       roomKeyStorage: _InMemoryRoomKeyStorage(),
       authToken: token,

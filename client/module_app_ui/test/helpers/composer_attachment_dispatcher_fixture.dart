@@ -29,7 +29,7 @@ ComposerAttachmentDispatcher composerAttachmentDispatcherForTest({
 }) {
   final connectionService = _MockConnectionService();
   when(() => connectionService.activeConfig).thenReturn(
-    const ServerConnectionConfig(relayHost: "relay.example", authToken: null, bridgeId: "test-bridge"),
+    const ServerConnectionConfig(relayUrl: "relay.example", authToken: null, bridgeId: "test-bridge"),
   );
   return ComposerAttachmentDispatcher(
     filePicker: filePicker,

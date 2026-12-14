@@ -29,7 +29,7 @@ void main() {
     connection = MockConnectionService();
     launcher = MockUrlLauncher();
     when(() => connection.activeConfig).thenReturn(
-      const ServerConnectionConfig(relayHost: "relay", authToken: null, bridgeId: "br_here"),
+      const ServerConnectionConfig(relayUrl: "relay", authToken: null, bridgeId: "br_here"),
     );
   });
 

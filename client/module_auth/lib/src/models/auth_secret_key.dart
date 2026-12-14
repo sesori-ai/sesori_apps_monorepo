@@ -14,4 +14,8 @@ enum AuthSecretKey({@override required final String storageKey}) implements Secr
   oauthSessionToken(storageKey: "oauth_session_token"),
   oauthSessionExpiry(storageKey: "oauth_session_expiry"),
   lastSignInProvider(storageKey: "last_sign_in_provider"),
+
+  /// The 32-byte Ed25519 seed of this app install's device key, in standard
+  /// base64. It survives logout; only its enrollment belongs to a login.
+  deviceKeySeed(storageKey: "device_key_seed_v1"),
 }

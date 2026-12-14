@@ -45,7 +45,7 @@ final class FakeRelayBridge({required final RelayResponse? Function(RelayRequest
     final roomKeyStorage = MockRoomKeyStorage();
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => _roomKey);
     final relayClient = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -113,7 +113,7 @@ final class FakeRelayBridge({required final RelayResponse? Function(RelayRequest
 class _SingleRelayClientFactory({required final RelayClient _client}) extends RelayClientFactory {
   @override
   RelayClient call({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,

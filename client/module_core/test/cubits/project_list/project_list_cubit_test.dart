@@ -30,7 +30,7 @@ final projectB = testProjectSummary(id: "B", path: "/home/user/B");
 final projectC = testProjectSummary(id: "C", path: "/home/user/C");
 
 const _connectionConfig = ServerConnectionConfig(
-  relayHost: "relay.example.com",
+  relayUrl: "relay.example.com",
   authToken: "test-token",
   bridgeId: null,
 );
@@ -137,7 +137,7 @@ void main() {
 
     test("switching computers reloads the list and drops a late answer from the previous one", () async {
       ServerConnectionConfig config({required String bridgeId}) =>
-          ServerConnectionConfig(relayHost: "relay", authToken: "t", bridgeId: bridgeId);
+          ServerConnectionConfig(relayUrl: "relay", authToken: "t", bridgeId: bridgeId);
       statusController.add(
         ConnectionStatus.connected(
           config: config(bridgeId: "a"),
@@ -177,7 +177,7 @@ void main() {
 
     test("a refresh that races a computer switch keeps loading and loads once connected", () async {
       ServerConnectionConfig config({required String bridgeId}) =>
-          ServerConnectionConfig(relayHost: "relay", authToken: "t", bridgeId: bridgeId);
+          ServerConnectionConfig(relayUrl: "relay", authToken: "t", bridgeId: bridgeId);
       statusController.add(
         ConnectionStatus.connected(
           config: config(bridgeId: "a"),
@@ -1396,7 +1396,7 @@ void main() {
         );
         // Emit connected status
         const config = ServerConnectionConfig(
-          relayHost: "relay.example.com",
+          relayUrl: "relay.example.com",
           authToken: "test-token",
           bridgeId: null,
         );
@@ -1427,7 +1427,7 @@ void main() {
           (_) async => ApiResponse.success(Projects(data: [testProjectSummary()])),
         );
         const config = ServerConnectionConfig(
-          relayHost: "relay.example.com",
+          relayUrl: "relay.example.com",
           authToken: "test-token",
           bridgeId: null,
         );
@@ -1468,7 +1468,7 @@ void main() {
         when(() => mockProjectRepository.listProjects()).thenAnswer((_) => completer.future);
 
         const config = ServerConnectionConfig(
-          relayHost: "relay.example.com",
+          relayUrl: "relay.example.com",
           authToken: "test-token",
           bridgeId: null,
         );
@@ -1503,7 +1503,7 @@ void main() {
         // Seed the status controller as Connected BEFORE building the cubit,
         // so the cubit receives ConnectionConnected immediately on subscribe.
         const config = ServerConnectionConfig(
-          relayHost: "relay.example.com",
+          relayUrl: "relay.example.com",
           authToken: "test-token",
           bridgeId: null,
         );
@@ -1607,7 +1607,7 @@ void main() {
           // Emit both stale and connection connected simultaneously
           mockConnectionService.emitDataMayBeStale();
           const config = ServerConnectionConfig(
-            relayHost: "relay.example.com",
+            relayUrl: "relay.example.com",
             authToken: "test-token",
             bridgeId: null,
           );
