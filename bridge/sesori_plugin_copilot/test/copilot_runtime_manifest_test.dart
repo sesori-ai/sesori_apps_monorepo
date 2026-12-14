@@ -11,7 +11,7 @@ void main() {
       expect(manifest.runtimeId, "copilot");
       expect(manifest.minPathVersion.raw, "1.0.78");
       expect(manifest.bundledVersion.raw, CopilotRuntimeManifest.targetVersion);
-      expect(manifest.bundledVersion.raw, "1.0.125");
+      expect(manifest.bundledVersion.raw, "1.0.126");
     });
 
     test("probes the version with auto-update off, as the session launches", () {
@@ -24,37 +24,37 @@ void main() {
             const PlatformTarget(os: PlatformOs.macos, arch: PlatformArch.arm64): (
               assetName: "copilot-darwin-arm64.tar.gz",
               format: ArchiveFormat.tarGz,
-              sha256: "9a516ad3f782ee68bc9e18d6b85e87ac4253c53cbf2e87154a9da750563b3c1b",
+              sha256: "fac953d1df20b42c9706651f5ca30a723b6abcdb9e279c24c6736282540c9a00",
               archiveBinaryName: "copilot",
             ),
             const PlatformTarget(os: PlatformOs.macos, arch: PlatformArch.x64): (
               assetName: "copilot-darwin-x64.tar.gz",
               format: ArchiveFormat.tarGz,
-              sha256: "6680db6edddf0af302ba8358ff0cd810db1fae9e07c301ca889ebb2c7733343a",
+              sha256: "678698e49b316487713ae45f2ef0c69eafb9720071661228516d36a246ea6bc4",
               archiveBinaryName: "copilot",
             ),
             const PlatformTarget(os: PlatformOs.linux, arch: PlatformArch.arm64): (
               assetName: "copilot-linux-arm64.tar.gz",
               format: ArchiveFormat.tarGz,
-              sha256: "8d5dd92fcebe4c68a49683710bd212fc156a791efdf2087cb07c901bc2385781",
+              sha256: "ac1b84c394cec8e747dd6c6128d4ef9ee03b4fd2b3ab637c563f6666e42c67e7",
               archiveBinaryName: "copilot",
             ),
             const PlatformTarget(os: PlatformOs.linux, arch: PlatformArch.x64): (
               assetName: "copilot-linux-x64.tar.gz",
               format: ArchiveFormat.tarGz,
-              sha256: "46e3bfbc9d783da4c7013a49cd99528a3f02aa5496ba4e7bfce6397d3f2740e5",
+              sha256: "cccd33be5ef9ccdeb6a3257079a8f8f83b62c9d567079cb77d0084bf1d66ea9a",
               archiveBinaryName: "copilot",
             ),
             const PlatformTarget(os: PlatformOs.windows, arch: PlatformArch.arm64): (
               assetName: "copilot-win32-arm64.zip",
               format: ArchiveFormat.zip,
-              sha256: "198339dfda97375ba6a56174514776e0da8d7e78f944ee6a6c683afc6a43210b",
+              sha256: "3cadd0258744b69d224cfcab5b8044bc879fb7d7c1241166285475837499f298",
               archiveBinaryName: "copilot.exe",
             ),
             const PlatformTarget(os: PlatformOs.windows, arch: PlatformArch.x64): (
               assetName: "copilot-win32-x64.zip",
               format: ArchiveFormat.zip,
-              sha256: "9b1de9c353c084f037d2091d32dea5521f9e39330c3032b030fa373a81df6996",
+              sha256: "8d06d7d17b07b113e892e6b9b294c5f2b017a43609552673fe925ca47c67a875",
               archiveBinaryName: "copilot.exe",
             ),
           };
@@ -78,7 +78,7 @@ void main() {
       if (asset == null) fail("missing macOS arm64 asset");
       expect(
         manifest.downloadUrlFor(asset: asset),
-        "https://github.com/github/copilot-cli/releases/download/v1.0.125/copilot-darwin-arm64.tar.gz",
+        "https://github.com/github/copilot-cli/releases/download/v1.0.126/copilot-darwin-arm64.tar.gz",
       );
     });
   });
