@@ -8,6 +8,7 @@ import "package:sesori_tool_pr_monitor/src/api/reply_token_api.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_not_open_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/reply_not_posted_exception.dart";
+import "package:sesori_tool_pr_monitor/src/models/reply_token_command_exception.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_merge_outcome.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_action_repository.dart";
 import "package:test/test.dart";
@@ -276,6 +277,24 @@ void main() {
         expect(executor.invocations, hasLength(1), reason: "never falls back to gh's own account");
       });
     }
+
+    test("a failed reply token command keeps its capped stderr for diagnostics, never in the agent's text", () async {
+      executor.enqueueResult(
+        result: CommandResult(exitCode: 2, stdout: "secret-token", stderr: "  ${"x" * 600}  \n"),
+      );
+
+      final error = await actions
+          .reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"])
+          .then<Object>((_) => fail("posted"), onError: (Object error) => error);
+
+      final cause = (error as ReplyNotPostedException).innerError as ReplyTokenCommandException;
+      expect(cause.stderr, "${"x" * ReplyTokenApi.stderrLimit}…");
+      expect(
+        "$error",
+        "reply not posted: the reply token command failed (the reply token command mint-token exited with 2)",
+      );
+      expect("$error$cause", isNot(contains("secret-token")));
+    });
 
     test("a reply token command that cannot start posts nothing and keeps the cause", () async {
       executor.enqueueError(error: const ProcessException("mint-token", [], "No such file or directory"));
