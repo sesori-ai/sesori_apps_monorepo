@@ -38,6 +38,13 @@ default and keeps working unchanged.
     computer's login unless the orchestrator names an account.
   - Q6 A: an existing session's account is fixed in phase 1; no switching.
   - Q7 B: Codex suggests the account email as the name; Claude asks the user for a name.
+- **Follow-up decisions (Sesori, 2026-12-14, from the step 1 retrospective):**
+  - Scheduled tasks are deferred: phase 1 scheduled runs use the computer's login, and `ScheduledTask` gets no
+    `accountId` in phase 1.
+  - Because of Q5 B, the bridge stores the remembered account per harness and returns it to the new-session picker;
+    this is part of step 2.
+  - Signing an account in again keeps its account id, so sessions assigned to it stay valid. Re-sign-in replaces only
+    the stored token; it is an update of the existing account, never a remove plus add.
 - **Waiting on the user:** Q1 (Codex timing) and Q2 (picker placement). Steps 2 and 3 do not depend on either; the
   plan follows the recommendations (Q1 B, Q2 B) until the user answers. Plumbing, storage and wire shape below are
   decided.
@@ -156,16 +163,19 @@ inline or through a bash script, never a zsh variable.
   createdAt INT}` behind `HarnessAccountDao` (`api/database`) and `HarnessAccountRepository`. Labels are not secret.
 - **`HarnessAccountService` (bridge app)** owns the account routes, creates the row after a completed account sign-in,
   validates on session create and send that an `accountId` belongs to that session's `pluginId`, and on removal
-  deletes the secret first (through the descriptor, below), then the row, then nulls `accountId` on sessions, defaults
-  and scheduled tasks.
+  deletes the secret first (through the descriptor, below), then the row, then nulls `accountId` on sessions and
+  defaults.
 - **Account on sessions:** nullable `accountId` on `sessions_table` and `new_session_defaults_table`. Null means the
   computer's login; it is an honest null (absence is meaningful), so no backfill. Agents and the orchestrator are
   sessions, so their account rides on their session row.
-- **Scheduled tasks:** `ScheduledTask` gains `accountId: String?` with a compatibility marker; null (and every task
-  stored today) runs on the computer's login.
-- **Harness change of an agent** (`SesoriAgentService._moveAgent`, which creates a new session): the new session gets
-  the new harness's remembered default account (null when none), never the old one, since an account belongs to one
-  `pluginId`.
+- **Remembered account (Q5 B):** `new_session_defaults_table.accountId` holds the last account picked per harness for
+  an app-started session (null = the computer's login). The bridge writes it when the app creates a session and returns
+  it with the other remembered new-session choices (`SessionPromptDefaults.accountId` in the session options response),
+  so the picker preselects it. Agents and the orchestrator neither read nor write it.
+- **Scheduled tasks:** deferred; phase 1 scheduled runs use the computer's login.
+- **Harness change of an agent** (`SesoriAgentService._moveAgent`, which creates a new session): the new session uses
+  the computer's login (Q5: agents use it unless the orchestrator names an account), never the old account, since an
+  account belongs to one `pluginId`.
 - **Secrets (plugin-owned):** `ClaudeAccountTokenStorage` and `CodexAccountTokenStorage` keep one file per account in
   the plugin state dir. `HostJsonStore` gains a locked `updateRestricted` (same lock as `update`, file written through
   `writeRestrictedFile`, 0600 in a 0700 dir). Claude stores `{token}`; Codex stores
@@ -196,7 +206,8 @@ inline or through a bash script, never a zsh variable.
   skips the "setup must be authentication required" check (`plugin_lifecycle_service.dart:480-487`) and the
   post-sign-in setup inspection (`:671-677`); instead it requires the harness to be Ready and, on completion, calls
   `HarnessAccountService` to create the row (label from the request, else `suggestedLabel`, else a numbered default).
-  There is still one in-flight sign-in per harness.
+  A re-sign-in of an existing account uses the same target with that account's id; on completion the plugin has
+  replaced the token and the row stays as it is. There is still one in-flight sign-in per harness.
 
 ### Claude path
 
@@ -212,7 +223,7 @@ inline or through a bash script, never a zsh variable.
   `ClaudeAccountTokenStorage` and sets `ClaudeLaunchSpec.environment["CLAUDE_CODE_OAUTH_TOKEN"]`. A resident process
   remembers its account; `ensureResident` with a different account restarts it (same path as an idle respawn).
 - **Failure:** a 401 on an account surfaces as today's authentication-required error for that session, with a hint to
-  sign that account in again (re-running the add flow for the same id replaces its token).
+  sign that account in again (the re-sign-in route keeps the account id and replaces only its token).
 
 ### Codex path
 
@@ -242,9 +253,11 @@ inline or through a bash script, never a zsh variable.
   `PluginAuthenticationChallengeResponse`; code submit, progress and cancel reuse the existing authentication routes
   and SSE event. A separate start route keeps an old bridge from ever treating an account sign-in as a computer
   sign-in.
+- `POST /plugin/:id/accounts/:accountId/authentication` signs an existing account in again with the same challenge
+  response. The account keeps its id and label, so sessions on it stay valid; on completion only its token is replaced.
 - `DELETE /plugin/:id/accounts/:accountId`.
 - `CreateSessionRequest.accountId: String?` (null = computer login). `Session.accountId: String?` so the app can show
-  it. `ScheduledTask.accountId: String?`.
+  it. `SessionPromptDefaults.accountId: String?` returns the remembered pick (Q5 B).
 - Agents and orchestrator: the `create_agent` and `list_harnesses` MCP tools gain an optional `account` (id; the list
   shows labels); `SesoriSetupRequest.accountId: String?` (Q3 A: the orchestrator gets its own pick). An agent created without
   `account` uses the computer's login (Q5).
@@ -276,8 +289,9 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
 2. **Account storage, wire fields and routes** (~600 + generated Drift and freezed): `harness_accounts` table and
    migration, `accountId` on `sessions_table`, `new_session_defaults_table`; `HarnessAccountDao`,
    `HarnessAccountRepository`, `HarnessAccountService`; `HarnessAccountSummary`, `PluginManagementCapability.accounts`,
-   `PluginManagementMetadata.accounts`, `CreateSessionRequest.accountId`, `Session.accountId`,
-   `ScheduledTask.accountId`; account routes returning "not supported" until a harness declares the capability.
+   `PluginManagementMetadata.accounts`, `CreateSessionRequest.accountId`, `Session.accountId`, the remembered
+   account per harness (`SessionPromptDefaults.accountId`); account routes (add, sign in again, remove) returning "not
+   supported" until a harness declares the capability.
 3. **Plugin interface for accounts** (~500, mostly mechanical): `PluginAuthenticationTarget`, `suggestedLabel`,
    descriptor `forgetAccount`, `accountId` on every resident-making call in all plugins (others ignore it),
    `HostJsonStore.updateRestricted`, `PluginLifecycleService` account sign-in target, bridge passes the row's
@@ -297,7 +311,7 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
 9. **Reconcile docs:** `docs/HARNESS_CAPABILITIES.md` (Login initiation, new accounts row), new
    `docs/regression/harness-accounts.md`, update `claude-code-authentication.md` (it says Sesori never sets
    `CLAUDE_CODE_OAUTH_TOKEN` and has no account switching), `session-creation-and-options.md`,
-   `sesori-agents-and-calendar.md`, `plugin-setup-and-lifecycle.md`, `scheduled-tasks.md`.
+   `sesori-agents-and-calendar.md`, `plugin-setup-and-lifecycle.md`.
 10. **Run the verification matrix and retire the plan.**
 
 Order: 2 → 3 → (4, 5 → 6) and (7, 8) in parallel → 9 → 10. Q1 B would move 5–6 after a real Claude trial. Steps 2–6
@@ -327,7 +341,6 @@ and 8 run `architecture-implementation-review` (they change contracts or add pro
   Claude or Codex plugin state dir.
 - **New in-memory:** Claude: the account id on each resident process. Codex: a map `accountId → app-server handle`, a
   `threadId → accountId` routing entry for resident threads, one refresh timer per running account server.
-  Persistent also: `accountId` on `ScheduledTask`.
 - **Deliberately not added:** separate config dirs; API-key accounts; account email lookup for Claude; renaming;
   switching the account of an existing session (Q6 A); automatic account switching on quota; Windows Claude accounts;
   any generic account provider for other harnesses.
@@ -343,3 +356,4 @@ sets `CLAUDE_CODE_OAUTH_TOKEN` is rewritten in step 8.
 - Offer another account when a turn hits a quota (pairs with quota auto-continuation).
 - Show per-account usage and plan where the harness exposes it.
 - Rename accounts; re-sign-in reminders before a Claude token's one-year expiry.
+- Run scheduled tasks on a chosen account.
