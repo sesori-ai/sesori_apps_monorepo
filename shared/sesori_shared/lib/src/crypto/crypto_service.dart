@@ -140,11 +140,15 @@ class RelayCryptoService() {
   }
 
   /// Decodes an Ed25519 public key encoded by [encodeIdentityPublicKey].
-  /// Throws [FormatException] when [encoded] is not base64 or not 32 bytes.
+  /// Throws [FormatException] when [encoded] is not 32 bytes in canonical,
+  /// padded standard base64, so one key has exactly one string form.
   SimplePublicKey decodeIdentityPublicKey({required String encoded}) {
     final bytes = base64.decode(encoded);
     if (bytes.length != _identityKeyLength) {
       throw FormatException("Invalid Ed25519 public key: expected $_identityKeyLength bytes, got ${bytes.length}");
+    }
+    if (base64.encode(bytes) != encoded) {
+      throw const FormatException("Invalid Ed25519 public key: not canonical padded standard base64");
     }
     return SimplePublicKey(bytes, type: KeyPairType.ed25519);
   }

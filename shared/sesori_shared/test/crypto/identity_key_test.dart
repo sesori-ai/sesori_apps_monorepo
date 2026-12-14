@@ -48,6 +48,17 @@ void main() {
       expect(decoded.type, equals(KeyPairType.ed25519));
     });
 
+    test("decoding rejects a key that is not canonical padded standard base64", () {
+      final bytes = List.filled(32, 0xFF);
+
+      expect(crypto.decodeIdentityPublicKey(encoded: base64.encode(bytes)).bytes, equals(bytes));
+      expect(() => crypto.decodeIdentityPublicKey(encoded: base64Url.encode(bytes)), throwsA(isA<FormatException>()));
+      expect(
+        () => crypto.decodeIdentityPublicKey(encoded: base64.encode(bytes).replaceAll("=", "")),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
     test("decoding rejects a key that is not base64 or not 32 bytes", () {
       expect(() => crypto.decodeIdentityPublicKey(encoded: "not base64!"), throwsA(isA<FormatException>()));
       expect(
