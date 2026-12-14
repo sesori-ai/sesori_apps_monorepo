@@ -222,23 +222,27 @@ void main() {
       );
       expect(asked, isEmpty, reason: "no session card");
 
-      filed.filed.complete("todo-1");
+      service.todoStored(request: filed, todoId: "todo-1");
       final outcome = answerOf(await asking);
       service.todoSettled(todoId: "todo-1", approved: true);
       expect(await outcome, SesoriToolApprovalOutcome.allowed);
     });
 
-    test("Deny rejects, and a To-do that can't be filed drops the request", () async {
-      final denied = askReplyToken(sessionId: "agent");
-      final failed = askReplyToken(sessionId: "agent");
+    test("an answer that lands as soon as the To-do is stored is not missed", () async {
+      final asking = askReplyToken(sessionId: "agent");
       await pumpEventQueue();
 
-      todoRequests[0].filed.complete("todo-1");
-      todoRequests[1].filed.complete(null);
-      final outcome = answerOf(await denied);
+      service.todoStored(request: todoRequests.single, todoId: "todo-1");
       service.todoSettled(todoId: "todo-1", approved: false);
-      expect(await outcome, SesoriToolApprovalOutcome.rejected);
-      expect(await failed, isA<SesoriToolApprovalDropped>());
+      expect(await answerOf(await asking), SesoriToolApprovalOutcome.rejected);
+    });
+
+    test("a To-do that can't be stored drops the request", () async {
+      final asking = askReplyToken(sessionId: "agent");
+      await pumpEventQueue();
+
+      service.todoNotStored(request: todoRequests.single);
+      expect(await asking, isA<SesoriToolApprovalDropped>());
     });
 
     test("another session's request shows the session card", () async {
@@ -255,7 +259,7 @@ void main() {
       final filing = askReplyToken(sessionId: "agent");
       final waitingRequest = askReplyToken(sessionId: "agent");
       await pumpEventQueue();
-      todoRequests[1].filed.complete("todo-2");
+      service.todoStored(request: todoRequests[1], todoId: "todo-2");
       final waiting = answerOf(await waitingRequest);
 
       service.dispose();

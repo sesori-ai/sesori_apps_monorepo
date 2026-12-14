@@ -575,12 +575,18 @@ class InboxService({
   /// action. The push says [pushTitle] instead of [title], since it passes
   /// the auth server unencrypted. Nobody is told it was filed or settled: the
   /// outcome goes to the asking session.
+  ///
+  /// [onStored] runs once the To-do is stored, before anyone can see it, so
+  /// the caller waits for its answer before the user can give one. Throws
+  /// only when it could not be stored: a failed announcement is logged, and
+  /// the user still finds the To-do in the inbox.
   Future<Todo> fileApproval({
     required SesoriAgent asker,
     required String title,
     required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
+    required void Function(Todo todo) onStored,
   }) async {
     const priority = SesoriInboxPriority.high;
     final todo = await _todos.add(
@@ -596,7 +602,12 @@ class InboxService({
       kind: TodoApproval(approval: approval),
     );
     Log.i("${asker.name} filed approval To-do ${todo.id}");
-    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: pushTitle);
+    onStored(todo);
+    try {
+      await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: pushTitle);
+    } on Object catch (error, stackTrace) {
+      Log.w("Announcing approval To-do ${todo.id} failed", error, stackTrace);
+    }
     return todo;
   }
 

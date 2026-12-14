@@ -76,7 +76,8 @@ import "listeners/session_mutation_listener.dart";
 import "listeners/session_options_changed_refresh_listener.dart";
 import "listeners/session_options_creation_refresh_listener.dart";
 import "listeners/session_wake_up_timer_listener.dart";
-import "listeners/tool_approval_todo_listener.dart";
+import "listeners/tool_approval_filing_listener.dart";
+import "listeners/tool_approval_settlement_listener.dart";
 import "listeners/viewed_session_plugin_warmup_listener.dart";
 import "listeners/work_link_pull_request_listener.dart";
 import "models/bridge_config.dart";
@@ -1595,7 +1596,14 @@ class Orchestrator({
       ),
       secretRunService: secretRunService,
       secretExpiryListener: SecretExpiryListener(expired: ephemeralSecretRepository.expired, runs: secretRunService),
-      toolApprovalTodoListener: ToolApprovalTodoListener(toolApprovals: toolGroupApprovalService, inbox: inboxService),
+      toolApprovalFilingListener: ToolApprovalFilingListener(
+        toolApprovals: toolGroupApprovalService,
+        inbox: inboxService,
+      ),
+      toolApprovalSettlementListener: ToolApprovalSettlementListener(
+        inbox: inboxService,
+        toolApprovals: toolGroupApprovalService,
+      ),
       mcpSignInTodoListener: McpSignInTodoListener(
         completed: mcpAuthenticationService.completed,
         inbox: inboxService,
@@ -1787,7 +1795,8 @@ class OrchestratorSession._({
   required final McpSignInTodoListener _mcpSignInTodoListener,
   required final SecretRunService _secretRunService,
   required final SecretExpiryListener _secretExpiryListener,
-  required final ToolApprovalTodoListener _toolApprovalTodoListener,
+  required final ToolApprovalFilingListener _toolApprovalFilingListener,
+  required final ToolApprovalSettlementListener _toolApprovalSettlementListener,
   required final WorkLinkPullRequestListener _workLinkPullRequestListener,
   required final ToolGroupApprovalService _toolGroupApprovalService,
   required final AgentApprovalRepository _agentApprovalRepository,
@@ -2078,9 +2087,13 @@ class OrchestratorSession._({
     _inboxActionDecisionListener.start();
     _mcpSignInTodoListener.start();
     _secretExpiryListener.start();
-    // Withdraws the approvals an earlier bridge left, then files new ones,
-    // so the sweep never takes a To-do this bridge just filed.
-    unawaited(_secretRunService.start().then((_) => _toolApprovalTodoListener.start()));
+    // Answers are heard before any approval is filed; filing starts once the
+    // approvals an earlier bridge left are withdrawn.
+    _toolApprovalSettlementListener.start();
+    unawaited(_toolApprovalFilingListener.start());
+    // Withdraws the secret run approvals an earlier bridge left: their
+    // secrets went with it.
+    unawaited(_secretRunService.start());
     unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
@@ -2445,7 +2458,8 @@ class OrchestratorSession._({
     await attempt(_inboxActionDecisionListener.dispose);
     await attempt(_mcpSignInTodoListener.dispose);
     await attempt(_secretExpiryListener.dispose);
-    await attempt(_toolApprovalTodoListener.dispose);
+    await attempt(_toolApprovalFilingListener.dispose);
+    await attempt(_toolApprovalSettlementListener.dispose);
     await attempt(_workLinkPullRequestListener.dispose);
     // After its push and decision listeners; the SSE subscription goes with
     // the session's.

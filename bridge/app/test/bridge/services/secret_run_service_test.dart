@@ -197,8 +197,15 @@ void main() {
     expect("${notice.summary}\n${notice.guidance}", contains("another session forgot the secret"));
   });
 
-  test("start withdraws the approvals a restart left and tells their sessions", () async {
-    inbox.open = [_todo(id: "old", sessionId: "ses-a")];
+  test("start withdraws the secret run approvals a restart left and tells their sessions", () async {
+    inbox.open = [
+      _todo(id: "old", sessionId: "ses-a", approval: null),
+      _todo(
+        id: "token",
+        sessionId: "ses-b",
+        approval: const SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "ses-b", sessionTitle: null),
+      ),
+    ];
     await service.start();
     await pumpEventQueue();
 
@@ -207,7 +214,8 @@ void main() {
   });
 }
 
-Todo _todo({required String id, required String sessionId}) => Todo(
+/// An open approval To-do: [approval], or a secret run when null.
+Todo _todo({required String id, required String sessionId, required SesoriInboxApproval? approval}) => Todo(
   id: id,
   profileId: "profile-1",
   title: "Run",
@@ -220,16 +228,18 @@ Todo _todo({required String id, required String sessionId}) => Todo(
   question: null,
   state: const TodoOpen(),
   kind: TodoApproval(
-    approval: SesoriInboxApproval.secretRun(
-      command: "echo",
-      folder: "/work",
-      secretId: "sec-old",
-      secretTitle: "API key",
-      form: PageSecretForm.key,
-      retention: PageSecretRetention.ephemeral,
-      sessionId: sessionId,
-      sessionTitle: null,
-    ),
+    approval:
+        approval ??
+        SesoriInboxApproval.secretRun(
+          command: "echo",
+          folder: "/work",
+          secretId: "sec-old",
+          secretTitle: "API key",
+          form: PageSecretForm.key,
+          retention: PageSecretRetention.ephemeral,
+          sessionId: sessionId,
+          sessionTitle: null,
+        ),
   ),
 );
 
@@ -248,10 +258,12 @@ class _FakeInbox() implements InboxService {
     required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
+    required void Function(Todo todo) onStored,
   }) async {
-    final todo = _todo(id: "todo-${filed.length + 1}", sessionId: asker.sessionId);
+    final todo = _todo(id: "todo-${filed.length + 1}", sessionId: asker.sessionId, approval: null);
     filed.add(todo);
     filedTitles.add((title: title, pushTitle: pushTitle));
+    onStored(todo);
     filedText += "$title $details ${approval.toJson()}";
     return todo;
   }

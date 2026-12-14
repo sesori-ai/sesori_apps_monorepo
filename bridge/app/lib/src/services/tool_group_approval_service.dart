@@ -20,10 +20,9 @@ import "../repositories/session_repository.dart";
 import "permission_auto_approval_service.dart";
 
 /// A tool group's approval for a Sesori agent, to file as an approval To-do
-/// in [asker]'s profile. [filed] completes with the To-do's id, or null when
-/// it could not be filed.
+/// in [asker]'s profile. Report what became of it with
+/// [ToolGroupApprovalService.todoStored] or [ToolGroupApprovalService.todoNotStored].
 final class const ToolApprovalTodoRequest({
-  required final Completer<String?> filed,
   required final SesoriAgent asker,
   required final String title,
   required final String details,
@@ -51,9 +50,10 @@ class ToolGroupApprovalService({
   /// The open requests by request id. In memory only, as every agent approval.
   final Map<String, Completer<SesoriToolApprovalOutcome>> _waiting = {};
 
-  /// The approval To-dos being filed, then those waiting for the user, by
-  /// To-do id.
-  final Set<Completer<String?>> _filing = {};
+  /// The approval To-dos being filed: whether each was stored, and its
+  /// answer. Then those waiting for the user, by To-do id.
+  final Map<ToolApprovalTodoRequest, ({Completer<bool> stored, Completer<SesoriToolApprovalOutcome> answer})> _filing =
+      {};
   final Map<String, Completer<SesoriToolApprovalOutcome>> _waitingTodos = {};
 
   /// Not broadcast, so requests made before the filer listens wait for it.
@@ -114,29 +114,36 @@ class ToolGroupApprovalService({
     if (asker == null) return await request(groupId: groupId, sessionId: sessionId, title: title, body: body);
     final sessionTitle = await _sessions.getSessionTitle(sessionId: sessionId);
     if (_closed) return const SesoriToolApprovalDropped();
-    final filed = Completer<String?>();
-    _filing.add(filed);
-    _todoRequests.add(
-      ToolApprovalTodoRequest(
-        filed: filed,
-        asker: asker,
-        title: title,
-        details: body,
-        approval: SesoriInboxApproval.replyTokenCommand(
-          command: command,
-          sessionId: sessionId,
-          sessionTitle: sessionTitle,
-        ),
+    final todoRequest = ToolApprovalTodoRequest(
+      asker: asker,
+      title: title,
+      details: body,
+      approval: SesoriInboxApproval.replyTokenCommand(
+        command: command,
+        sessionId: sessionId,
+        sessionTitle: sessionTitle,
       ),
     );
-    final todoId = await filed.future;
-    _filing.remove(filed);
-    if (todoId == null || _closed) return const SesoriToolApprovalDropped();
+    final stored = Completer<bool>();
     final answer = Completer<SesoriToolApprovalOutcome>();
-    _waitingTodos[todoId] = answer;
-    Log.i("Session $sessionId asked for a ${groupId.value} approval To-do ($todoId)");
+    _filing[todoRequest] = (stored: stored, answer: answer);
+    _todoRequests.add(todoRequest);
+    if (!await stored.future) return const SesoriToolApprovalDropped();
+    Log.i("Session $sessionId asked for a ${groupId.value} approval To-do");
     return SesoriToolApprovalShown(answer: answer.future);
   }
+
+  /// [request] is stored as the approval To-do [todoId]; its answer is
+  /// awaited from now on, before the user can see it.
+  void todoStored({required ToolApprovalTodoRequest request, required String todoId}) {
+    final filing = _filing.remove(request);
+    if (filing == null) return;
+    _waitingTodos[todoId] = filing.answer;
+    filing.stored.complete(true);
+  }
+
+  /// [request] could not be stored, which drops it.
+  void todoNotStored({required ToolApprovalTodoRequest request}) => _filing.remove(request)?.stored.complete(false);
 
   /// The user answered the approval To-do [todoId]; nothing happens when no
   /// group waits on it.
@@ -160,7 +167,7 @@ class ToolGroupApprovalService({
   void dispose() {
     _closed = true;
     final waiting = [..._waiting.values, ..._waitingTodos.values];
-    final filing = [..._filing];
+    final filing = [..._filing.values];
     _waiting.clear();
     _filing.clear();
     _waitingTodos.clear();
@@ -168,8 +175,8 @@ class ToolGroupApprovalService({
     for (final completer in waiting) {
       completer.complete(SesoriToolApprovalOutcome.dropped);
     }
-    for (final filed in filing) {
-      if (!filed.isCompleted) filed.complete(null);
+    for (final (:stored, answer: _) in filing) {
+      stored.complete(false);
     }
   }
 }

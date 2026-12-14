@@ -83,6 +83,17 @@ PageAnswer _answer({required String questionId}) => PageAnswer(
 class _RacingQuestionPages({required super.dao, required super.clock}) extends QuestionPageRepository {
   Future<void> Function()? race;
 
+  /// Runs once at the next count, before it reads.
+  Future<void> Function()? countRace;
+
+  @override
+  Future<int> countPending({required String profileId}) async {
+    final pending = countRace;
+    countRace = null;
+    if (pending != null) await pending();
+    return await super.countPending(profileId: profileId);
+  }
+
   Future<void> _runRace() async {
     final pending = race;
     race = null;
@@ -1609,11 +1620,59 @@ void main() {
         sessionId: "ses-1",
         sessionTitle: null,
       ),
+      onStored: (_) {},
     );
     await pumpEventQueue();
 
     expect(todo.title, "Run a command with “API key”");
     expect(pushes.single.title, "An agent wants to run a command with a secret");
+  });
+
+  test("an approval answered while it is announced is heard, and a failed announcement still files it", () async {
+    const approval = SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null);
+    final events = <String>[];
+    final subscription = service.settledApprovals.listen((settled) => events.add("settled ${settled.todoId}"));
+    addTearDown(subscription.cancel);
+    String? storedId;
+    pages.countRace = () async {
+      final id = storedId ?? fail("announced before it was stored");
+      expect(await service.settleApproval(todoId: id, approved: false), const TodoSettleAccepted());
+      throw StateError("count failed");
+    };
+
+    final todo = await service.fileApproval(
+      asker: seo,
+      title: "Use a new reply token command",
+      pushTitle: "Use a new reply token command",
+      details: "Approve or deny it in an updated Sesori app.",
+      approval: approval,
+      onStored: (todo) {
+        storedId = todo.id;
+        events.add("stored ${todo.id}");
+      },
+    );
+    await pumpEventQueue();
+
+    expect(events, ["stored ${todo.id}", "settled ${todo.id}"]);
+    expect(pushes, isEmpty, reason: "the failed announcement pushed nothing");
+    expect(await service.openApprovals(), isEmpty);
+  });
+
+  test("a To-do that can't be stored throws, and onStored never runs", () async {
+    await db.close();
+    var stored = false;
+    await expectLater(
+      service.fileApproval(
+        asker: seo,
+        title: "Use a new reply token command",
+        pushTitle: "Use a new reply token command",
+        details: "",
+        approval: const SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null),
+        onStored: (_) => stored = true,
+      ),
+      throwsA(anything),
+    );
+    expect(stored, isFalse);
   });
 
   test("only the approval route answers an approval To-do, once", () async {
@@ -1633,6 +1692,7 @@ void main() {
       pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
+      onStored: (_) {},
     );
     final refused = throwsA(
       isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.approval),
@@ -1654,6 +1714,7 @@ void main() {
       pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
+      onStored: (_) {},
     );
     expect(await service.settleApproval(todoId: denied.id, approved: false), const TodoSettleAccepted());
     await pumpEventQueue();
@@ -2439,6 +2500,7 @@ void main() {
           sessionId: "seo",
           sessionTitle: null,
         ),
+        onStored: (_) {},
       );
       final itemId = await seoWaits(
         name: "Deploy",
