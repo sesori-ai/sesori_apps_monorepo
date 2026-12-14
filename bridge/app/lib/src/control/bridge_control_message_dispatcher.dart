@@ -74,7 +74,6 @@ class BridgeControlMessageDispatcher({
       case ControlStatus():
       case ControlPromptRequest():
       case ControlRegistered():
-      case ControlIdentityKey():
       case ControlRestartToUpdate():
         // Helper→GUI variants have no inbound meaning here.
         Log.d("[control][dispatcher] ignoring inbound ${message.runtimeType}");

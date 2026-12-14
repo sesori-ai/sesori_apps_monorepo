@@ -155,16 +155,21 @@ class RelayCryptoService() {
 
   /// The bytes the phone signs with its device key I_p in a v2 `key_exchange`:
   ///
-  /// `utf8("sesori-kx-v2/phone") ‖ E_p`
+  /// `utf8("sesori-kx-v2/phone") ‖ E_p ‖ I_p`
   ///
-  /// [phoneEphemeralKey] (E_p) is the phone's raw 32-byte X25519 key. The
-  /// domain string differs from the bridge's at its 14th byte, so neither
-  /// transcript can be read as the other.
-  Uint8List phoneKeyExchangeTranscript({required SimplePublicKey phoneEphemeralKey}) {
+  /// [phoneEphemeralKey] (E_p) is the phone's raw 32-byte X25519 key and
+  /// [deviceKey] (I_p) its raw 32-byte Ed25519 device key, which binds the
+  /// signature to the key it claims. The domain string differs from the
+  /// bridge's at its 14th byte, so neither transcript can be read as the other.
+  Uint8List phoneKeyExchangeTranscript({
+    required SimplePublicKey phoneEphemeralKey,
+    required SimplePublicKey deviceKey,
+  }) {
     return _concat(
       parts: [
         utf8.encode(_phoneTranscriptDomain),
         _rawX25519(key: phoneEphemeralKey, name: "phoneEphemeralKey"),
+        _rawEd25519(key: deviceKey, name: "deviceKey"),
       ],
     );
   }
@@ -201,7 +206,10 @@ class RelayCryptoService() {
     required SimplePublicKey phoneEphemeralKey,
   }) async {
     return await _sign(
-      message: phoneKeyExchangeTranscript(phoneEphemeralKey: phoneEphemeralKey),
+      message: phoneKeyExchangeTranscript(
+        phoneEphemeralKey: phoneEphemeralKey,
+        deviceKey: await deviceKeyPair.extractPublicKey(),
+      ),
       keyPair: deviceKeyPair,
     );
   }
@@ -215,7 +223,7 @@ class RelayCryptoService() {
     required String signature,
   }) async {
     return await _verify(
-      message: phoneKeyExchangeTranscript(phoneEphemeralKey: phoneEphemeralKey),
+      message: phoneKeyExchangeTranscript(phoneEphemeralKey: phoneEphemeralKey, deviceKey: deviceKey),
       publicKey: deviceKey,
       signature: signature,
     );

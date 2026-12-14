@@ -130,22 +130,14 @@ Map<String, dynamic> _$ControlUnregisterAndExitToJson(
 
 ControlRegistered _$ControlRegisteredFromJson(Map json) => ControlRegistered(
   bridgeId: json['bridgeId'] as String,
+  identityKey: json['identityKey'] as String?,
   $type: json['type'] as String?,
 );
 
 Map<String, dynamic> _$ControlRegisteredToJson(ControlRegistered instance) =>
-    <String, dynamic>{'bridgeId': instance.bridgeId, 'type': instance.$type};
-
-ControlIdentityKey _$ControlIdentityKeyFromJson(Map json) => ControlIdentityKey(
-  bridgeId: json['bridgeId'] as String,
-  identityKey: json['identityKey'] as String,
-  $type: json['type'] as String?,
-);
-
-Map<String, dynamic> _$ControlIdentityKeyToJson(ControlIdentityKey instance) =>
     <String, dynamic>{
       'bridgeId': instance.bridgeId,
-      'identityKey': instance.identityKey,
+      'identityKey': ?instance.identityKey,
       'type': instance.$type,
     };
 

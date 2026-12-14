@@ -501,7 +501,6 @@ class _ControlHost({
           ControlUpdateAvailability() ||
           ControlRestartToUpdate() ||
           ControlUnregisterAndExit() ||
-          ControlIdentityKey() ||
           ControlRegistered():
         break;
     }

@@ -73,10 +73,10 @@ void main() {
     final bridgeKey = SimplePublicKey(List.filled(32, 2), type: KeyPairType.x25519);
     final deviceKey = SimplePublicKey(List.filled(32, 3), type: KeyPairType.ed25519);
 
-    test("phone transcript is the domain string followed by E_p", () {
+    test("phone transcript is the domain string, E_p and I_p", () {
       expect(
-        crypto.phoneKeyExchangeTranscript(phoneEphemeralKey: phoneKey),
-        equals([...utf8.encode("sesori-kx-v2/phone"), ...List.filled(32, 1)]),
+        crypto.phoneKeyExchangeTranscript(phoneEphemeralKey: phoneKey, deviceKey: deviceKey),
+        equals([...utf8.encode("sesori-kx-v2/phone"), ...List.filled(32, 1), ...List.filled(32, 3)]),
       );
     });
 
@@ -99,10 +99,14 @@ void main() {
     });
 
     test("rejects keys of the wrong type or length", () {
-      expect(() => crypto.phoneKeyExchangeTranscript(phoneEphemeralKey: deviceKey), throwsArgumentError);
+      expect(
+        () => crypto.phoneKeyExchangeTranscript(phoneEphemeralKey: deviceKey, deviceKey: deviceKey),
+        throwsArgumentError,
+      );
       expect(
         () => crypto.phoneKeyExchangeTranscript(
           phoneEphemeralKey: SimplePublicKey(List.filled(31, 1), type: KeyPairType.x25519),
+          deviceKey: deviceKey,
         ),
         throwsArgumentError,
       );

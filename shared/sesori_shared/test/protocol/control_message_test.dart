@@ -24,8 +24,7 @@ void main() {
       "prompt_response": const ControlMessage.promptResponse(id: "p-1", accepted: true),
       "shutdown": const ControlMessage.shutdown(),
       "unregister_and_exit": const ControlMessage.unregisterAndExit(),
-      "registered": const ControlMessage.registered(bridgeId: "br_abc12345"),
-      "identity_key": const ControlMessage.identityKey(
+      "registered": const ControlMessage.registered(
         bridgeId: "br_abc12345",
         identityKey: "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
       ),
