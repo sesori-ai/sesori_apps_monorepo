@@ -292,6 +292,13 @@ class _RenderRowsHeldInPlace({
       (final correction?, final reader?) => (row: reader.row, offset: reader.offset + correction),
       (_, null) => null,
     };
+    // A row the selection keeps alive off screen still rebuilds, and the list
+    // would leave its new text without layout while selection reads it.
+    visitChildren((row) {
+      if (row case RenderBox(parentData: SliverMultiBoxAdaptorParentData(keptAlive: true))) {
+        row.layout(constraints.asBoxConstraints(), parentUsesSize: true);
+      }
+    });
   }
 
   /// How far the scroll offset must move for the reader's row to stay where it

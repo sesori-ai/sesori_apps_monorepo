@@ -2,6 +2,7 @@ import "dart:math";
 
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
+import "package:flutter/scheduler.dart";
 import "package:material_ui/material_ui.dart";
 
 /// A selection area that preserves structural boundaries between text widgets
@@ -724,6 +725,50 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
 
   /// The nested delegate a word selection selects all of, while it runs.
   _ReadableSelectionContainerDelegate? only;
+
+  /// Text that has joined this area but has had no layout yet.
+  ///
+  /// A transcript message the selection keeps alive off screen still
+  /// rebuilds, as when text streams into it, but its list lays it out again
+  /// only once it scrolls back. Ordering or selecting text that has no layout
+  /// throws, so such text joins the selection after its first layout.
+  final _unlaidOut = <Selectable>{};
+
+  @override
+  void add(Selectable selectable) {
+    if (_hasLayout(selectable: selectable)) return super.add(selectable);
+    if (_unlaidOut.isEmpty) SchedulerBinding.instance.addPostFrameCallback(_addLaidOut);
+    _unlaidOut.add(selectable);
+  }
+
+  @override
+  void remove(Selectable selectable) {
+    if (_unlaidOut.remove(selectable)) return;
+    super.remove(selectable);
+  }
+
+  void _addLaidOut(Duration _) {
+    final laidOut = _unlaidOut.where((selectable) => _hasLayout(selectable: selectable)).toList();
+    _unlaidOut.removeAll(laidOut);
+    laidOut.forEach(super.add);
+    if (_unlaidOut.isNotEmpty) SchedulerBinding.instance.addPostFrameCallback(_addLaidOut);
+  }
+
+  /// Whether [selectable]'s box has been laid out. Only a container's box,
+  /// such as a [Text]'s, can be checked; other selectables count as laid out.
+  static bool _hasLayout({required Selectable selectable}) => switch (selectable) {
+    State(mounted: true, :final context) => switch (context.findRenderObject()) {
+      RenderBox(hasSize: false) => false,
+      _ => true,
+    },
+    _ => true,
+  };
+
+  @override
+  void dispose() {
+    _unlaidOut.clear();
+    super.dispose();
+  }
 
   /// A point on this area's first text, in global coordinates, or null when
   /// it has none laid out.

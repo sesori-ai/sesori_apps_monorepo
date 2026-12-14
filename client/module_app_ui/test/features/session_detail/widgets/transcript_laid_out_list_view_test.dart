@@ -1,6 +1,10 @@
+import "package:flutter/gestures.dart" show PointerDeviceKind;
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_laid_out_list_view.dart";
+import "package:theme_prego/module_prego.dart";
 
 void main() {
   group("TranscriptLaidOutListView bottom edge", () {
@@ -127,5 +131,96 @@ void main() {
       final screenHeight = tester.view.physicalSize.height / tester.view.devicePixelRatio;
       expect(tester.getBottomLeft(find.byKey(const ValueKey(0))).dy, screenHeight - 8);
     });
+  });
+
+  // The selection keeps a row alive when it scrolls away. The row still
+  // rebuilds there, and a streamed paragraph with an inline link sorts its
+  // pieces by where they are laid out, so the list lays that row out too.
+  testWidgets("a row the selection keeps alive off screen lays out a streamed paragraph with a link", (tester) async {
+    final streamed = ValueNotifier(false);
+    addTearDown(streamed.dispose);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final outer = GlobalKey<PregoReadableSelectionAreaState>();
+    const firstKey = Key("first");
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildPregoThemeData(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: PregoReadableSelectionArea(
+            key: outer,
+            child: TranscriptLaidOutListView(
+              controller: scroll,
+              itemCount: 20,
+              onLaidOut: () {},
+              detached: () => true,
+              rowsLeaving: () => false,
+              onCarriedToNewestEnd: () {},
+              itemBuilder: (context, index) => Padding(
+                padding: const EdgeInsets.only(bottom: 300),
+                child: index == 0
+                    ? ValueListenableBuilder(
+                        valueListenable: streamed,
+                        builder: (context, streamed, _) => PregoReadableSelectionArea(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text("First message.", key: firstKey),
+                              if (streamed)
+                                const TextPartWidget(
+                                  text: "Before [link](https://example.com) after.",
+                                  isStreaming: true,
+                                ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : PregoReadableSelectionArea(child: Text("Message $index.")),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    Future<void> drag({required Finder text, required int from, required int to}) async {
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      Offset at(int offset) => paragraph.localToGlobal(
+        paragraph.getOffsetForCaret(TextPosition(offset: offset), Rect.zero) + Offset(0, paragraph.size.height / 2),
+      );
+      final gesture = await tester.startGesture(at(from), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      await gesture.moveTo(at(to));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      await gesture.removePointer();
+    }
+
+    await drag(
+      text: find.descendant(of: find.byKey(firstKey), matching: find.byType(RichText)),
+      from: 0,
+      to: 5,
+    );
+    expect(outer.currentState?.selectedText, "First");
+
+    scroll.jumpTo(3000);
+    await tester.pump();
+    streamed.value = true;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    scroll.jumpTo(0);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    final streamedText = find.descendant(of: find.byType(TextPartWidget), matching: find.byType(RichText)).first;
+    await drag(text: streamedText, from: 0, to: "Before link after.".length);
+    expect(outer.currentState?.selectedText, contains("after."));
   });
 }
