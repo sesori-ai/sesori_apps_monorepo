@@ -34,6 +34,7 @@ BridgeSummary _computer({
   addedAt: DateTime.utc(2026),
   lastSeenAt: null,
   kind: null,
+  identityKey: null,
 );
 
 final _studio = _computer(

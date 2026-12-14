@@ -392,6 +392,8 @@ class _ConcurrencyHarness._({
         jsonEncode(
           RelayMessage.keyExchange(
             publicKey: base64Url.encode(phonePublicKey.bytes).replaceAll("=", ""),
+            deviceKey: null,
+            signature: null,
           ).toJson(),
         ),
       ),

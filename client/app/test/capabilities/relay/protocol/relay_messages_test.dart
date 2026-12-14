@@ -4,7 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 void main() {
   group("RelayMessage JSON serialization", () {
     test("key_exchange serialization has type=key_exchange and publicKey", () {
-      const msg = RelayMessage.keyExchange(publicKey: "base64urlPublicKey");
+      const msg = RelayMessage.keyExchange(publicKey: "base64urlPublicKey", deviceKey: null, signature: null);
       final json = msg.toJson();
 
       expect(json["type"], equals("key_exchange"));
@@ -38,6 +38,9 @@ void main() {
       const msg = RelayMessage.ready(
         publicKey: "bridgePubKey",
         roomKey: "roomKeyEncoded",
+        bridgeId: null,
+        identityKey: null,
+        signature: null,
       );
       final json = msg.toJson();
       final restored = RelayMessage.fromJson(json);

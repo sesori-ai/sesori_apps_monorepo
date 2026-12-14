@@ -101,15 +101,25 @@ Map<String, dynamic> _$RelayProjectViewToJson(RelayProjectView instance) =>
 
 RelayKeyExchange _$RelayKeyExchangeFromJson(Map json) => RelayKeyExchange(
   publicKey: json['publicKey'] as String,
+  deviceKey: json['deviceKey'] as String?,
+  signature: json['signature'] as String?,
   $type: json['type'] as String?,
 );
 
 Map<String, dynamic> _$RelayKeyExchangeToJson(RelayKeyExchange instance) =>
-    <String, dynamic>{'publicKey': instance.publicKey, 'type': instance.$type};
+    <String, dynamic>{
+      'publicKey': instance.publicKey,
+      'deviceKey': ?instance.deviceKey,
+      'signature': ?instance.signature,
+      'type': instance.$type,
+    };
 
 RelayReady _$RelayReadyFromJson(Map json) => RelayReady(
   publicKey: json['publicKey'] as String,
   roomKey: json['roomKey'] as String,
+  bridgeId: json['bridgeId'] as String?,
+  identityKey: json['identityKey'] as String?,
+  signature: json['signature'] as String?,
   $type: json['type'] as String?,
 );
 
@@ -117,8 +127,36 @@ Map<String, dynamic> _$RelayReadyToJson(RelayReady instance) =>
     <String, dynamic>{
       'publicKey': instance.publicKey,
       'roomKey': instance.roomKey,
+      'bridgeId': ?instance.bridgeId,
+      'identityKey': ?instance.identityKey,
+      'signature': ?instance.signature,
       'type': instance.$type,
     };
+
+RelayKeyExchangeRejected _$RelayKeyExchangeRejectedFromJson(Map json) =>
+    RelayKeyExchangeRejected(
+      reason: $enumDecode(
+        _$KeyExchangeRejectedReasonEnumMap,
+        json['reason'],
+        unknownValue: KeyExchangeRejectedReason.unknown,
+      ),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$RelayKeyExchangeRejectedToJson(
+  RelayKeyExchangeRejected instance,
+) => <String, dynamic>{
+  'reason': _$KeyExchangeRejectedReasonEnumMap[instance.reason]!,
+  'type': instance.$type,
+};
+
+const _$KeyExchangeRejectedReasonEnumMap = {
+  KeyExchangeRejectedReason.invalidSignature: 'invalid_signature',
+  KeyExchangeRejectedReason.unknownDeviceKey: 'unknown_device_key',
+  KeyExchangeRejectedReason.legacyClientRefused: 'legacy_client_refused',
+  KeyExchangeRejectedReason.directoryUnavailable: 'directory_unavailable',
+  KeyExchangeRejectedReason.unknown: 'unknown',
+};
 
 RelayResume _$RelayResumeFromJson(Map json) =>
     RelayResume($type: json['type'] as String?);

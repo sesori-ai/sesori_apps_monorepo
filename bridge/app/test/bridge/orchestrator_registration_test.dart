@@ -99,6 +99,8 @@ void main() {
       final phonePublicKey = await phoneKeyPair.extractPublicKey();
       final keyExchange = RelayMessage.keyExchange(
         publicKey: base64Url.encode(phonePublicKey.bytes).replaceAll("=", ""),
+        deviceKey: null,
+        signature: null,
       );
       secondSocket.add(<int>[
         0,
@@ -699,6 +701,8 @@ Future<({WebSocket socket, StreamIterator<dynamic> messages, SessionEncryptor en
       jsonEncode(
         RelayMessage.keyExchange(
           publicKey: base64Url.encode(phonePublicKey.bytes).replaceAll("=", ""),
+          deviceKey: null,
+          signature: null,
         ).toJson(),
       ),
     ),

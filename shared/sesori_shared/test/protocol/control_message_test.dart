@@ -25,6 +25,10 @@ void main() {
       "shutdown": const ControlMessage.shutdown(),
       "unregister_and_exit": const ControlMessage.unregisterAndExit(),
       "registered": const ControlMessage.registered(bridgeId: "br_abc12345"),
+      "identity_key": const ControlMessage.identityKey(
+        bridgeId: "br_abc12345",
+        identityKey: "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+      ),
     };
 
     variants.forEach((type, original) {

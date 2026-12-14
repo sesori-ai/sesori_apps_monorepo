@@ -377,7 +377,7 @@ class RelayClient._({
 
     // Key exchange is sent as a binary frame (UTF-8 JSON bytes).
     // Text frames from phones are silently dropped by the relay phone handler.
-    final keyExchange = RelayMessage.keyExchange(publicKey: encodedPublicKey);
+    final keyExchange = RelayMessage.keyExchange(publicKey: encodedPublicKey, deviceKey: null, signature: null);
     final keyExchangeFrame = utf8.encode(jsonEncode(keyExchange.toJson()));
     _pendingHandshakeFrame = keyExchangeFrame;
     channel.sink.add(keyExchangeFrame);

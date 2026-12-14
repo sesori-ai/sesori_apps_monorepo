@@ -3804,6 +3804,7 @@ class OrchestratorSession._({
           RelayResume() ||
           RelayResumeAck() ||
           RelayRekeyRequired() ||
+          RelayKeyExchangeRejected() ||
           RelayBridgeConnectionNotificationPolicy() ||
           RelayBridgeConnectionObserved() ||
           AuthRelayMessage():

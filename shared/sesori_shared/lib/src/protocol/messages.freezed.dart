@@ -52,6 +52,10 @@ RelayMessage _$RelayMessageFromJson(
           return RelayReady.fromJson(
             json
           );
+                case 'key_exchange_rejected':
+          return RelayKeyExchangeRejected.fromJson(
+            json
+          );
                 case 'resume':
           return RelayResume.fromJson(
             json
@@ -646,10 +650,12 @@ as String?,
 @JsonSerializable()
 
 class RelayKeyExchange implements RelayMessage {
-  const RelayKeyExchange({required this.publicKey,  String? $type}): $type = $type ?? 'key_exchange';
+  const RelayKeyExchange({required this.publicKey, required this.deviceKey, required this.signature,  String? $type}): $type = $type ?? 'key_exchange';
   factory RelayKeyExchange.fromJson(Map<String, dynamic> json) => _$RelayKeyExchangeFromJson(json);
 
  final  String publicKey;
+ final  String? deviceKey;
+ final  String? signature;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -668,18 +674,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is RelayKeyExchange&&(identical(other.publicKey, publicKey) || other.publicKey == publicKey));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is RelayKeyExchange&&(identical(other.publicKey, publicKey) || other.publicKey == publicKey)&&(identical(other.deviceKey, deviceKey) || other.deviceKey == deviceKey)&&(identical(other.signature, signature) || other.signature == signature));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,publicKey);
+    return Object.hash(runtimeType,publicKey,deviceKey,signature);
 }
 
 @override
 String toString() {
-    return 'RelayMessage.keyExchange(publicKey: $publicKey)';
+    return 'RelayMessage.keyExchange(publicKey: $publicKey, deviceKey: $deviceKey, signature: $signature)';
 }
 
 
@@ -690,7 +696,7 @@ abstract mixin class $RelayKeyExchangeCopyWith<$Res> implements $RelayMessageCop
   factory $RelayKeyExchangeCopyWith(RelayKeyExchange value, $Res Function(RelayKeyExchange) _then) = _$RelayKeyExchangeCopyWithImpl;
 @useResult
 $Res call({
- String publicKey
+ String publicKey, String? deviceKey, String? signature
 });
 
 
@@ -707,10 +713,12 @@ class _$RelayKeyExchangeCopyWithImpl<$Res>
 
 /// Create a copy of RelayMessage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? publicKey = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? publicKey = null,Object? deviceKey = freezed,Object? signature = freezed,}) {
   return _then(RelayKeyExchange(
 publicKey: null == publicKey ? _self.publicKey : publicKey // ignore: cast_nullable_to_non_nullable
-as String,
+as String,deviceKey: freezed == deviceKey ? _self.deviceKey : deviceKey // ignore: cast_nullable_to_non_nullable
+as String?,signature: freezed == signature ? _self.signature : signature // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -721,11 +729,14 @@ as String,
 @JsonSerializable()
 
 class RelayReady implements RelayMessage {
-  const RelayReady({required this.publicKey, required this.roomKey,  String? $type}): $type = $type ?? 'ready';
+  const RelayReady({required this.publicKey, required this.roomKey, required this.bridgeId, required this.identityKey, required this.signature,  String? $type}): $type = $type ?? 'ready';
   factory RelayReady.fromJson(Map<String, dynamic> json) => _$RelayReadyFromJson(json);
 
  final  String publicKey;
  final  String roomKey;
+ final  String? bridgeId;
+ final  String? identityKey;
+ final  String? signature;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -744,18 +755,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is RelayReady&&(identical(other.publicKey, publicKey) || other.publicKey == publicKey)&&(identical(other.roomKey, roomKey) || other.roomKey == roomKey));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is RelayReady&&(identical(other.publicKey, publicKey) || other.publicKey == publicKey)&&(identical(other.roomKey, roomKey) || other.roomKey == roomKey)&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId)&&(identical(other.identityKey, identityKey) || other.identityKey == identityKey)&&(identical(other.signature, signature) || other.signature == signature));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,publicKey,roomKey);
+    return Object.hash(runtimeType,publicKey,roomKey,bridgeId,identityKey,signature);
 }
 
 @override
 String toString() {
-    return 'RelayMessage.ready(publicKey: $publicKey, roomKey: $roomKey)';
+    return 'RelayMessage.ready(publicKey: $publicKey, roomKey: $roomKey, bridgeId: $bridgeId, identityKey: $identityKey, signature: $signature)';
 }
 
 
@@ -766,7 +777,7 @@ abstract mixin class $RelayReadyCopyWith<$Res> implements $RelayMessageCopyWith<
   factory $RelayReadyCopyWith(RelayReady value, $Res Function(RelayReady) _then) = _$RelayReadyCopyWithImpl;
 @useResult
 $Res call({
- String publicKey, String roomKey
+ String publicKey, String roomKey, String? bridgeId, String? identityKey, String? signature
 });
 
 
@@ -783,11 +794,89 @@ class _$RelayReadyCopyWithImpl<$Res>
 
 /// Create a copy of RelayMessage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? publicKey = null,Object? roomKey = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? publicKey = null,Object? roomKey = null,Object? bridgeId = freezed,Object? identityKey = freezed,Object? signature = freezed,}) {
   return _then(RelayReady(
 publicKey: null == publicKey ? _self.publicKey : publicKey // ignore: cast_nullable_to_non_nullable
 as String,roomKey: null == roomKey ? _self.roomKey : roomKey // ignore: cast_nullable_to_non_nullable
-as String,
+as String,bridgeId: freezed == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
+as String?,identityKey: freezed == identityKey ? _self.identityKey : identityKey // ignore: cast_nullable_to_non_nullable
+as String?,signature: freezed == signature ? _self.signature : signature // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class RelayKeyExchangeRejected implements RelayMessage {
+  const RelayKeyExchangeRejected({@JsonKey(unknownEnumValue: KeyExchangeRejectedReason.unknown) required this.reason,  String? $type}): $type = $type ?? 'key_exchange_rejected';
+  factory RelayKeyExchangeRejected.fromJson(Map<String, dynamic> json) => _$RelayKeyExchangeRejectedFromJson(json);
+
+@JsonKey(unknownEnumValue: KeyExchangeRejectedReason.unknown) final  KeyExchangeRejectedReason reason;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of RelayMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RelayKeyExchangeRejectedCopyWith<RelayKeyExchangeRejected> get copyWith => _$RelayKeyExchangeRejectedCopyWithImpl<RelayKeyExchangeRejected>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RelayKeyExchangeRejectedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is RelayKeyExchangeRejected&&(identical(other.reason, reason) || other.reason == reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reason);
+}
+
+@override
+String toString() {
+    return 'RelayMessage.keyExchangeRejected(reason: $reason)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RelayKeyExchangeRejectedCopyWith<$Res> implements $RelayMessageCopyWith<$Res> {
+  factory $RelayKeyExchangeRejectedCopyWith(RelayKeyExchangeRejected value, $Res Function(RelayKeyExchangeRejected) _then) = _$RelayKeyExchangeRejectedCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: KeyExchangeRejectedReason.unknown) KeyExchangeRejectedReason reason
+});
+
+
+
+
+}
+/// @nodoc
+class _$RelayKeyExchangeRejectedCopyWithImpl<$Res>
+    implements $RelayKeyExchangeRejectedCopyWith<$Res> {
+  _$RelayKeyExchangeRejectedCopyWithImpl(this._self, this._then);
+
+  final RelayKeyExchangeRejected _self;
+  final $Res Function(RelayKeyExchangeRejected) _then;
+
+/// Create a copy of RelayMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reason = null,}) {
+  return _then(RelayKeyExchangeRejected(
+reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as KeyExchangeRejectedReason,
   ));
 }
 

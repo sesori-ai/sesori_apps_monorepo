@@ -90,6 +90,9 @@ class ControlMessageDispatcher({
         _promptTracker.addPrompt(prompt: message);
       case ControlRestartToUpdate():
         _updateService.requestRemoteRestart();
+      case ControlIdentityKey():
+        // No helper sends it yet; registering the hosted bridge's key lands with that sender.
+        logd("Ignoring a hosted bridge identity key; registration is not wired up yet");
       case ControlTokenRetryLater() ||
           ControlTokenResponse() ||
           ControlPromptResponse() ||

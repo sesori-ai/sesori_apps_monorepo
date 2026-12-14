@@ -26,6 +26,7 @@ BridgeSummary _computer({
   addedAt: DateTime.utc(2026),
   lastSeenAt: lastSeenAt,
   kind: null,
+  identityKey: null,
 );
 
 void main() {

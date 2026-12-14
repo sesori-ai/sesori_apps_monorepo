@@ -25,6 +25,8 @@ _BridgeSummary _$BridgeSummaryFromJson(Map json) => _BridgeSummary(
     json['kind'],
     unknownValue: JsonKey.nullForUndefinedEnumValue,
   ),
+  identityKey: json['identityKey'] as String?,
+  legacyHandshakeAllowed: json['legacyHandshakeAllowed'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$BridgeSummaryToJson(_BridgeSummary instance) =>
@@ -37,6 +39,8 @@ Map<String, dynamic> _$BridgeSummaryToJson(_BridgeSummary instance) =>
       'addedAt': instance.addedAt.toIso8601String(),
       'lastSeenAt': ?instance.lastSeenAt?.toIso8601String(),
       'kind': ?_$BridgeKindEnumMap[instance.kind],
+      'identityKey': ?instance.identityKey,
+      'legacyHandshakeAllowed': instance.legacyHandshakeAllowed,
     };
 
 const _$BridgePlatformEnumMap = {

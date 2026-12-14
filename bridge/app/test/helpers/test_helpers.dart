@@ -115,6 +115,7 @@ class FakeBridgeRegistrationRepository() implements BridgeRegistrationRepository
       addedAt: DateTime.utc(2026, 6, 1),
       lastSeenAt: null,
       kind: null,
+      identityKey: null,
     );
   }
 

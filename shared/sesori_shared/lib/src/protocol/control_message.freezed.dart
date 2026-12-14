@@ -52,6 +52,10 @@ ControlMessage _$ControlMessageFromJson(
           return ControlRegistered.fromJson(
             json
           );
+                case 'identity_key':
+          return ControlIdentityKey.fromJson(
+            json
+          );
                 case 'update_availability':
           return ControlUpdateAvailability.fromJson(
             json
@@ -721,6 +725,83 @@ class _$ControlRegisteredCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,}) {
   return _then(ControlRegistered(
 bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class ControlIdentityKey implements ControlMessage {
+  const ControlIdentityKey({required this.bridgeId, required this.identityKey,  String? $type}): $type = $type ?? 'identity_key';
+  factory ControlIdentityKey.fromJson(Map<String, dynamic> json) => _$ControlIdentityKeyFromJson(json);
+
+ final  String bridgeId;
+ final  String identityKey;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ControlIdentityKeyCopyWith<ControlIdentityKey> get copyWith => _$ControlIdentityKeyCopyWithImpl<ControlIdentityKey>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ControlIdentityKeyToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlIdentityKey&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId)&&(identical(other.identityKey, identityKey) || other.identityKey == identityKey));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,bridgeId,identityKey);
+}
+
+@override
+String toString() {
+    return 'ControlMessage.identityKey(bridgeId: $bridgeId, identityKey: $identityKey)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ControlIdentityKeyCopyWith<$Res> implements $ControlMessageCopyWith<$Res> {
+  factory $ControlIdentityKeyCopyWith(ControlIdentityKey value, $Res Function(ControlIdentityKey) _then) = _$ControlIdentityKeyCopyWithImpl;
+@useResult
+$Res call({
+ String bridgeId, String identityKey
+});
+
+
+
+
+}
+/// @nodoc
+class _$ControlIdentityKeyCopyWithImpl<$Res>
+    implements $ControlIdentityKeyCopyWith<$Res> {
+  _$ControlIdentityKeyCopyWithImpl(this._self, this._then);
+
+  final ControlIdentityKey _self;
+  final $Res Function(ControlIdentityKey) _then;
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,Object? identityKey = null,}) {
+  return _then(ControlIdentityKey(
+bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
+as String,identityKey: null == identityKey ? _self.identityKey : identityKey // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

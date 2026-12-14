@@ -81,6 +81,16 @@ sealed class ControlMessage with _$ControlMessage {
     required String bridgeId,
   }) = ControlRegistered;
 
+  /// helper → GUI: the hosted bridge's Ed25519 identity public key
+  /// ([identityKey], standard base64 of the raw 32 bytes) for [bridgeId]. The
+  /// helper holds only an access token, so the GUI registers the key with the
+  /// auth server using its own refresh token.
+  @FreezedUnionValue("identity_key")
+  const factory identityKey({
+    required String bridgeId,
+    required String identityKey,
+  }) = ControlIdentityKey;
+
   /// GUI → helper (push): the verified update Desktop could restart into, or
   /// null when none is ready. Sent on connect and on every update-state change.
   @FreezedUnionValue("update_availability")
