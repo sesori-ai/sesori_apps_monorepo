@@ -6,6 +6,7 @@ import "package:injectable/injectable.dart";
 
 import "../foundation/io/plugin_authentication_loopback_server.dart";
 import "../foundation/platform/plugin_authentication_browser.dart";
+import "../logging/logging.dart";
 import "../repositories/models/plugin_management_result.dart";
 
 const pluginAuthenticationCallbackScheme = "com.sesori.auth";
@@ -127,6 +128,20 @@ class PluginAuthenticationBrowserService({
       return result;
     }
     return await _finish(operation: operation, result: result);
+  }
+
+  /// Shows the owner's sign-in page again, for when the user closed the first one; the app can't tell.
+  /// The first open keeps owning the callback and the flow result.
+  Future<void> reopen({required PluginAuthenticationBrowserOwner owner}) async {
+    final active = _active;
+    if (active == null || !identical(active.owner, owner) || active.ended.isCompleted) return;
+    final result = await _browser.open(
+      authorizationUri: active.challenge.authorizationUri,
+      callbackScheme: pluginAuthenticationCallbackScheme,
+    );
+    if (result case PluginAuthenticationBrowserFailed(:final innerError, :final stackTrace)) {
+      loge("Reopening the sign-in page failed", innerError, stackTrace);
+    }
   }
 
   Future<PluginAuthenticationBrowserFlowResult?> _bind({

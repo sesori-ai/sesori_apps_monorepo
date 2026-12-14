@@ -265,6 +265,38 @@ void main() {
     expect(await service.cancel(owner: _owner), isNull);
   });
 
+  test("reopen shows the owner's same page again and ignores other owners", () async {
+    final opened = <Uri>[];
+    Future<PluginAuthenticationBrowserResult> open({
+      required Uri authorizationUri,
+      required String callbackScheme,
+    }) async {
+      opened.add(authorizationUri);
+      return const PluginAuthenticationBrowserOpened();
+    }
+
+    final browser = _FakeBrowser(returnsToApp: false)..actions.addAll([open, open]);
+    final service = PluginAuthenticationBrowserService(loopbackServer: _DelayedLoopbackServer(), browser: browser);
+    final challenge = PluginAuthenticationBrowserChallenge(
+      authorizationUri: Uri.parse("https://fixture.example/authorize"),
+      expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
+    );
+    addTearDown(() => service.cancel(owner: _owner));
+    await service.authenticate(
+      owner: _owner,
+      challenge: challenge,
+      isLocalBridge: true,
+      reuseActiveListener: false,
+      onPhase: (_) {},
+      onDetachedFailure: (_) {},
+    );
+
+    await service.reopen(owner: _mcpOwner);
+    await service.reopen(owner: _owner);
+
+    expect(opened, [challenge.authorizationUri, challenge.authorizationUri]);
+  });
+
   test("listener cleanup retains ownership until its close completes", () async {
     final session = _ClosingLoopbackSession();
     final browser = _FakeBrowser(returnsToApp: false)

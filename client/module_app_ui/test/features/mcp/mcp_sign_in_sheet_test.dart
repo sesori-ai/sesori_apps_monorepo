@@ -43,7 +43,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets("while approving, names the service, the agent and the harness, and an open page answers a tap", (
+  testWidgets("while approving, names the service, the agent and the harness, and an open page opens again on tap", (
     tester,
   ) async {
     await pump(tester, state: const McpSignInApproving(browser: McpSignInBrowser.open));
@@ -52,11 +52,9 @@ void main() {
     expect(find.text("Approve access in your browser"), findsOneWidget);
     expect(find.textContaining("“Claude Code”"), findsOneWidget);
 
+    // The app can't tell whether the user closed the page, so it always opens it again.
     await tester.tap(find.byKey(const Key("mcp-sign-in-open-again")));
-    await tester.pump();
-    expect(find.text("The sign-in page is already open"), findsOneWidget);
-    verifyNever(() => cubit.openBrowser());
-    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    verify(() => cubit.openBrowser()).called(1);
   });
 
   testWidgets("a page that didn't open opens again on tap", (tester) async {

@@ -211,7 +211,7 @@ class const _Progress({super.key, required final McpSignInState state, required 
             hierarchy: PregoButtonsSolidHierarchy.primary,
             size: PregoButtonsSolidSize.lg,
             fullWidth: true,
-            onPressed: () => _openAgain(context: context, browser: browser),
+            onPressed: () => unawaited(cubit.openBrowser()),
           ),
           const SizedBox(height: PregoSpacing.md),
         ],
@@ -231,19 +231,6 @@ class const _Progress({super.key, required final McpSignInState state, required 
           ),
       ],
     );
-  }
-
-  void _openAgain({required BuildContext context, required McpSignInBrowser browser}) {
-    switch (browser) {
-      case McpSignInBrowser.closed || McpSignInBrowser.blocked || McpSignInBrowser.failed:
-        unawaited(context.read<McpSignInCubit>().openBrowser());
-      case McpSignInBrowser.opening || McpSignInBrowser.open:
-        final loc = context.loc;
-        PregoPopupAlertPresenter.of(context).show(
-          title: loc.mcpSignInAlreadyOpen,
-          content: PregoPopupAlertContent(message: loc.mcpSignInAlreadyOpenDetail),
-        );
-    }
   }
 }
 

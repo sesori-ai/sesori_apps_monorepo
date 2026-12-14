@@ -15,7 +15,6 @@ class _MockInboxRepository() extends Mock implements InboxRepository;
 
 class _MockInboxSectionsStore() extends Mock implements InboxSectionsStore;
 
-
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",

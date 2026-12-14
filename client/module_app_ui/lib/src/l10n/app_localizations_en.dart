@@ -5071,12 +5071,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpSignInOpenAgain => 'Open the sign-in page again';
 
   @override
-  String get mcpSignInAlreadyOpen => 'The sign-in page is already open';
-
-  @override
-  String get mcpSignInAlreadyOpenDetail => 'Finish there, or close it to come back here.';
-
-  @override
   String get mcpSignInCancel => 'Cancel';
 
   @override

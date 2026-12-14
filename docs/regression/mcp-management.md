@@ -163,7 +163,8 @@ retain inspection when native data is available and grant no session mutation.
 - Sign-in from the inventory does not open a browser automatically. A matching
   native challenge exposes an explicit Open browser action; a busy or failed
   launch retains the challenge for retry. The To-do's sign-in sheet opens it once
-  by itself, as the result of the user's Sign in tap. A dimmed Open browser or
+  by itself, as the result of the user's Sign in tap. Opening it while the page is
+  already open shows the same page again, since the app can't tell whether the user closed it. A dimmed Open browser or
   Cancel sign-in answers a tap with why it can't act. Private callback destinations and attempt IDs are absent
   from the presentation. A provider-owned browser is never cancelled by MCP.
 - Native observation, request uncertainty and browser state remain independent.

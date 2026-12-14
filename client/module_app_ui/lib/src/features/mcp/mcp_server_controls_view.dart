@@ -324,9 +324,6 @@ class const _AuthenticationStatus({required final McpServerTarget target, requir
                     ? loc.mcpOpenBrowserNoChallenge
                     : pending
                     ? loc.mcpRequestInProgress
-                    : state.browser is McpAuthenticationBrowserOpening ||
-                          state.browser is McpAuthenticationBrowserWaiting
-                    ? loc.mcpSignInAlreadyOpen
                     : null,
               ),
               _ExplainedButton(

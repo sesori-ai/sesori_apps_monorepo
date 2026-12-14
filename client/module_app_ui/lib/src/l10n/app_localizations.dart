@@ -8590,18 +8590,6 @@ abstract class AppLocalizations {
   /// **'Open the sign-in page again'**
   String get mcpSignInOpenAgain;
 
-  /// Alert when the user taps Open the sign-in page again while it is open.
-  ///
-  /// In en, this message translates to:
-  /// **'The sign-in page is already open'**
-  String get mcpSignInAlreadyOpen;
-
-  /// Message of the alert when the sign-in page is already open.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish there, or close it to come back here.'**
-  String get mcpSignInAlreadyOpenDetail;
-
   /// Button on the sign-in sheet that stops the sign-in and closes the sheet.
   ///
   /// In en, this message translates to:
