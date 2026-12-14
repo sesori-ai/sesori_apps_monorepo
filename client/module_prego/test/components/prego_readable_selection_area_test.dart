@@ -513,6 +513,59 @@ void main() {
     });
   });
 
+  // An exception while a dropped message unmounts stops the frame's
+  // unmounting, so the rest of the message is never disposed. Its area must
+  // not stay in the list's selection, where ordering new text measures it.
+  testWidgets("a message left out of the tree by a failed unmount leaves the list's selection", (tester) async {
+    final rows = ValueNotifier(["a", "b", "c"]);
+    addTearDown(rows.dispose);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PregoReadableSelectionArea(
+            child: ValueListenableBuilder(
+              valueListenable: rows,
+              builder: (context, rows, _) => ListView(
+                controller: scroll,
+                children: [
+                  for (final row in rows)
+                    Padding(
+                      key: ValueKey(row),
+                      padding: const EdgeInsets.only(bottom: 300),
+                      child: PregoReadableSelectionArea(
+                        child: Column(
+                          children: [
+                            // Unmounted before the text, which stays in the area.
+                            if (row == "a") const _ThrowsOnDispose(),
+                            Text("Message $row."),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    rows.value = ["b", "c"];
+    await tester.pump();
+    expect(tester.takeException(), isStateError);
+
+    // New text joins the list's selection, which orders it among the rest.
+    rows.value = ["b", "c", "d"];
+    await tester.pump();
+    scroll.jumpTo(10);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     "the toolbar stays at the selection's start while its end scrolls far out of view",
     (tester) async {
@@ -674,6 +727,22 @@ Offset _textPosition({required RenderParagraph paragraph, required int offset}) 
         paragraph.getOffsetForCaret(TextPosition(offset: offset), caret) + Offset(0, paragraph.preferredLineHeight),
       ) +
       const Offset(0, -2);
+}
+
+class const _ThrowsOnDispose() extends StatefulWidget {
+  @override
+  State<_ThrowsOnDispose> createState() => _ThrowsOnDisposeState();
+}
+
+class _ThrowsOnDisposeState() extends State<_ThrowsOnDispose> {
+  @override
+  void dispose() {
+    super.dispose();
+    throw StateError("failed to unmount");
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
 }
 
 class _OnPaint({required final VoidCallback? onPaint}) extends CustomPainter {
