@@ -110,6 +110,7 @@ export "src/models/sesori/sesori_calendar.dart";
 export "src/models/sesori/sesori_inbox.dart";
 export "src/models/sesori/sesori_message_direction.dart";
 export "src/models/sesori/sesori_notice.dart";
+export "src/models/sesori/sesori_secrets.dart";
 export "src/models/sesori/sesori_setup_request.dart";
 export "src/models/sesori/sesori_skills.dart";
 export "src/models/sesori/sesori_sse_event.dart";
