@@ -95,10 +95,11 @@ need the current state before the next report arrives.
 - Reply with `reply_on_pr`, passing `thread_id` for an inline thread and leaving it out for review summaries and PR
   comments. It starts the reply with the hidden marker `$sesoriReplyMarker`, which tells Sesori the feedback was
   handled, and posts it as the token's account when a reply token command is set, such as the Sesori Bot app. When
-  it fails with "reply not posted", tell the user the reason; do not post the reply as your own account instead. A
-  reply you post another way must start with that exact marker (or the older `$legacySesoriReplyPrefix`) and come
-  from your account or a reply login set with `configure_pr_monitor` (by default the Sesori Bot app,
-  `sesori-bot[bot]`). Unmarked comments from a reply login are feedback like anyone else's.
+  `reply_on_pr` fails while a reply token command is set, whatever the error says, tell the user and never post the
+  reply as your own account instead; when it does not say "reply not posted", check whether the reply landed before
+  trying again. A reply you post another way must start with that exact marker (or the older
+  `$legacySesoriReplyPrefix`) and come from your account or a reply login set with `configure_pr_monitor` (by default
+  the Sesori Bot app, `sesori-bot[bot]`). Unmarked comments from a reply login are feedback like anyone else's.
 - Reply only once the feedback is handled: "Addressed in <commit>: …" or "Not addressed: <reason>". If work or a
   question remains, finish it or ask the user; never post an interim reply.
 - Resolve a thread only when you addressed it and `get_pr_feedback` marks it bot-only:

@@ -277,12 +277,14 @@ void main() {
       });
     }
 
-    test("a reply token command that cannot start posts nothing", () async {
+    test("a reply token command that cannot start posts nothing and keeps the cause", () async {
       executor.enqueueError(error: const ProcessException("mint-token", [], "No such file or directory"));
 
       await expectLater(
         actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
-        throwsA(isA<ReplyNotPostedException>()),
+        throwsA(
+          isA<ReplyNotPostedException>().having((error) => error.innerError, "innerError", isA<ProcessException>()),
+        ),
       );
       expect(executor.invocations, hasLength(1));
     });

@@ -106,7 +106,7 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
       try {
         token = await _replyTokens.fetchToken(executable: executable, arguments: arguments);
       } on Exception catch (error) {
-        throw ReplyNotPostedException(reason: "the reply token command failed ($error)");
+        throw ReplyNotPostedException(reason: "the reply token command failed", innerError: error);
       }
       try {
         return await post(token: token);
@@ -118,7 +118,7 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
           _ => false,
         };
         if (!refused) rethrow;
-        throw ReplyNotPostedException(reason: "GitHub refused the reply token command's token ($error)");
+        throw ReplyNotPostedException(reason: "GitHub refused the reply token command's token", innerError: error);
       }
     }
     return await post(token: null);
