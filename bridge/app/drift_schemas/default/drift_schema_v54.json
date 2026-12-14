@@ -2137,7 +2137,9 @@
     },
     {
       "id": 18,
-      "references": [],
+      "references": [
+        1
+      ],
       "type": "table",
       "data": {
         "name": "sesori_profiles",
@@ -2179,9 +2181,25 @@
             "moor_type": "string",
             "nullable": true,
             "customConstraints": null,
+            "defaultConstraints": "REFERENCES harness_accounts (id) ON DELETE SET NULL",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES harness_accounts (id) ON DELETE SET NULL"
+            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": []
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "harness_accounts",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "setNull"
+                }
+              }
+            ]
           },
           {
             "name": "created_at",
@@ -3851,7 +3869,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_profiles\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"orchestrator_plugin_id\" TEXT NOT NULL, \"orchestrator_account_id\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"archived_at\" INTEGER NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_profiles\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"orchestrator_plugin_id\" TEXT NOT NULL, \"orchestrator_account_id\" TEXT NULL REFERENCES harness_accounts (id) ON DELETE SET NULL, \"created_at\" INTEGER NOT NULL, \"archived_at\" INTEGER NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID;"
         }
       ]
     },

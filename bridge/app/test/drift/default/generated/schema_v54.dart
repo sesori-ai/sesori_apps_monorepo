@@ -8170,7 +8170,8 @@ class SesoriProfiles extends Table
         true,
         type: DriftSqlType.string,
         requiredDuringInsert: false,
-        $customConstraints: 'NULL',
+        $customConstraints:
+            'NULL REFERENCES harness_accounts(id)ON DELETE SET NULL',
       );
   late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
     'created_at',
@@ -12359,6 +12360,13 @@ class DatabaseAtV54 extends GeneratedDatabase {
       result: [
         TableUpdate('sesori_tool_session_records', kind: UpdateKind.delete),
       ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'harness_accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sesori_profiles', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(

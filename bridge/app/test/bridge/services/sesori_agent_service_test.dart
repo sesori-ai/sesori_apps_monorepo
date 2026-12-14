@@ -7,6 +7,7 @@ import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
@@ -20,6 +21,7 @@ import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
+import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
@@ -57,7 +59,6 @@ import "package:sesori_bridge/src/services/outside_session_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
-import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
@@ -103,7 +104,7 @@ void main() {
   late String pageImagesRoot;
   late PromptUploadRepository pageImages;
   late TestPluginRuntime runtime;
-  late PluginLifecycleService lifecycle;
+  late HarnessAccountRepository accounts;
   late FakeBridgePlugin plugin;
   late _OtherPlugin other;
   late SesoriAgentRepository agents;
@@ -175,7 +176,8 @@ void main() {
     addTearDown(db.close);
     plugin = FakeBridgePlugin();
     other = _OtherPlugin();
-    lifecycle = await createPluginLifecycleService(plugins: [plugin, other]);
+    final lifecycle = await createPluginLifecycleService(plugins: [plugin, other]);
+    accounts = HarnessAccountRepository(dao: HarnessAccountDao(database: db));
     runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
     runtime.sesoriToolsPluginIds.addAll([plugin.id, other.id]);
     final sessions = singlePluginSessionRepository(
@@ -321,6 +323,7 @@ void main() {
         sessionCreation: creation,
         notices: _UnusedNotices(),
         plugins: lifecycle,
+        accounts: accounts,
         legacyTasks: _UnusedLegacyTasks(),
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
       ),
@@ -1067,18 +1070,13 @@ void main() {
   });
 
   test("list_harnesses lists each harness's accounts and create_agent starts on the one asked for", () async {
-    lifecycle.replaceAccounts(
-      accountsByPluginId: {
-        "fake": const [
-          HarnessAccountSummary(id: "work", label: "Work"),
-          HarnessAccountSummary(id: "home", label: "Home"),
-        ],
-      },
-    );
+    // Added in id order, so a shared creation time keeps the same order.
+    await accounts.add(accountId: "home", pluginId: "fake", label: "Home");
+    await accounts.add(accountId: "work", pluginId: "fake", label: "Work");
 
     expect(
       await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"),
-      "- fake (harness: fake); accounts: Work (account: work), Home (account: home)\n- other (harness: other)",
+      "- fake (harness: fake); accounts: Home (account: home), Work (account: work)\n- other (harness: other)",
     );
     await succeeded(
       tool: "create_agent",

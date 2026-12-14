@@ -19,6 +19,11 @@ class HarnessAccountRepository({required final HarnessAccountDao _dao}) {
     });
   }
 
+  /// The added accounts of [pluginId], oldest first, read once.
+  Future<List<HarnessAccountSummary>> accountsOf({required String pluginId}) async {
+    return (await watchAccountsByPluginId().first)[pluginId] ?? const [];
+  }
+
   /// Adds [accountId] to [pluginId] as the newest account.
   Future<void> add({required String accountId, required String pluginId, required String label}) async {
     await _dao.insertAccount(
@@ -40,8 +45,8 @@ class HarnessAccountRepository({required final HarnessAccountDao _dao}) {
     return row?.pluginId == pluginId;
   }
 
-  /// Deletes [accountId]. The sessions and new-session defaults on it return
-  /// to the computer's own login.
+  /// Deletes [accountId]. The sessions, new-session defaults and Sesori
+  /// orchestrators on it return to the computer's own login.
   Future<void> delete({required String accountId}) async {
     await _dao.deleteAccount(id: accountId);
   }

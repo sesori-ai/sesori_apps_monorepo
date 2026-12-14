@@ -4,6 +4,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Par
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/harness_account_repository.dart";
 import "../repositories/mappers/harness_start_blocker_mapper.dart";
 import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -59,6 +60,7 @@ class SesoriSetupService({
   required final SessionCreationService _sessionCreation,
   required final SessionNoticeService _notices,
   required final PluginLifecycleService _plugins,
+  required final HarnessAccountRepository _accounts,
   required final LegacyTaskAdoptionService _legacyTasks,
   required final WorkListRepository _work,
 }) {
@@ -264,11 +266,9 @@ class SesoriSetupService({
           await _startOrchestrator(
             profileId: profile.id,
             pluginId: pluginId,
-            // On the profile's account, or the computer's login once that
-            // account was removed, as its sessions are.
-            accountId: harnessAccounts(
-              pluginId: pluginId,
-            ).where((account) => account.id == profile.orchestratorAccountId).firstOrNull?.id,
+            // The profile's account; its foreign key returns it to the
+            // computer's login once that account is removed.
+            accountId: profile.orchestratorAccountId,
             summary: "Sesori restarted on ${harness.name}",
             guidance:
                 "$_brief Your earlier conversation on this computer, if there was one, is gone; everything "
@@ -316,15 +316,16 @@ class SesoriSetupService({
     final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
     if (harness == null) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessNotEligible);
     if (!harness.available) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessUnavailable);
-    // Checked before anything is stored, so a wrong account leaves no profile.
-    if (accountId != null && !harnessAccounts(pluginId: pluginId).any((account) => account.id == accountId)) {
-      throw HarnessAccountNotFoundException(pluginId: pluginId, accountId: accountId);
-    }
     // A dormant harness declares tool support before it knows its own
     // version, so start it and ask again before anything is stored.
     await _sessions.ensurePluginRoutable(pluginId: pluginId, operation: SessionOperation.createSession);
     if (!_sessions.sesoriToolsSupported(pluginId: pluginId)) {
       throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessNotEligible);
+    }
+    // Checked after the harness started and before anything is stored, so a
+    // wrong or just-removed account leaves no profile.
+    if (accountId != null && !await _accounts.exists(pluginId: pluginId, accountId: accountId)) {
+      throw HarnessAccountNotFoundException(pluginId: pluginId, accountId: accountId);
     }
     return (name: name, harness: harness);
   }
@@ -458,7 +459,8 @@ class SesoriSetupService({
   }
 
   /// The accounts added for [pluginId] beside the computer's own login.
-  List<HarnessAccountSummary> harnessAccounts({required String pluginId}) => _plugins.accountsOf(pluginId: pluginId);
+  Future<List<HarnessAccountSummary>> harnessAccounts({required String pluginId}) =>
+      _accounts.accountsOf(pluginId: pluginId);
 
   /// Why [pluginId]'s harness cannot start a session now, or null when it can.
   HarnessStartBlocker? harnessStartBlocker({required String pluginId}) => _plugins.startBlocker(pluginId: pluginId);

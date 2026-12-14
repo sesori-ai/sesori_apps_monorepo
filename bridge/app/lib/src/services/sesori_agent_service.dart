@@ -242,7 +242,7 @@ class SesoriAgentService({
         (
           harness: harness,
           blocker: _setup.harnessStartBlocker(pluginId: harness.pluginId),
-          accounts: _setup.harnessAccounts(pluginId: harness.pluginId),
+          accounts: await _setup.harnessAccounts(pluginId: harness.pluginId),
         ),
     ];
   }

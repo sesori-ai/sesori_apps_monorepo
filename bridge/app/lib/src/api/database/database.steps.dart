@@ -20959,7 +20959,8 @@ i1.GeneratedColumn<String> _column_160(String aliasedName) =>
       aliasedName,
       true,
       type: i1.DriftSqlType.string,
-      $customConstraints: 'NULL',
+      $customConstraints:
+          'NULL REFERENCES harness_accounts(id)ON DELETE SET NULL',
     );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,

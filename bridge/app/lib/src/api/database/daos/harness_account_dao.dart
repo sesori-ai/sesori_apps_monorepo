@@ -35,8 +35,8 @@ class HarnessAccountDao({required AppDatabase database})
         .watch();
   }
 
-  /// Deletes [id]'s row; its foreign keys return the sessions and new-session
-  /// defaults on it to the computer's login.
+  /// Deletes [id]'s row; its foreign keys return the sessions, new-session
+  /// defaults and Sesori orchestrators on it to the computer's login.
   Future<void> deleteAccount({required String id}) async {
     await (delete(harnessAccountsTable)..where((table) => table.id.equals(id))).go();
   }

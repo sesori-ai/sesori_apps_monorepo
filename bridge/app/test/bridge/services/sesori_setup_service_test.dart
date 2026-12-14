@@ -3,11 +3,13 @@ import "dart:io";
 
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
@@ -28,7 +30,6 @@ import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
-import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/pr_format_skill.dart";
 import "package:sesori_bridge/src/services/sesori_preferences_skill.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
@@ -60,13 +61,14 @@ void main() {
   late _Notices notices;
   late _LegacyTasks legacyTasks;
   late SesoriSetupService service;
-  late PluginLifecycleService lifecycle;
+  late HarnessAccountRepository accounts;
 
   setUp(() async {
     db = createTestDatabase();
     addTearDown(db.close);
     final plugin = FakeBridgePlugin();
-    lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
+    final lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
+    accounts = HarnessAccountRepository(dao: HarnessAccountDao(database: db));
     runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
     runtime.sesoriToolsPluginIds.add(plugin.id);
     runtime.historyStores = [
@@ -112,6 +114,7 @@ void main() {
       sessionCreation: creation,
       notices: notices,
       plugins: lifecycle,
+      accounts: accounts,
       legacyTasks: legacyTasks,
       work: work,
     );
@@ -133,12 +136,8 @@ void main() {
       expect((await service.state()).eligibleHarnesses, isEmpty);
     });
 
-    test("starts the orchestrator on the picked account of its harness", () async {
-      lifecycle.replaceAccounts(
-        accountsByPluginId: {
-          "fake": const [HarnessAccountSummary(id: "work", label: "Work")],
-        },
-      );
+    test("starts the orchestrator on the picked account of its harness and stores it on the profile", () async {
+      await accounts.add(accountId: "work", pluginId: "fake", label: "Work");
 
       await service.setUp(profileName: "Work", pluginId: "fake", accountId: "work");
 
@@ -147,25 +146,29 @@ void main() {
       expect(profile.orchestratorAccountId, "work");
     });
 
-    test(
-      "recreates a lost orchestrator on its profile's account, or the computer's login once it is removed",
-      () async {
-        lifecycle.replaceAccounts(
-          accountsByPluginId: {
-            "fake": const [HarnessAccountSummary(id: "work", label: "Work")],
-          },
-        );
-        creation.failure = StateError("harness refused");
-        await expectLater(service.setUp(profileName: "Work", pluginId: "fake", accountId: "work"), throwsStateError);
-        await service.ensureOrchestrators();
-        expect(creation.accountIds, ["work", "work"]);
+    test("recreates a lost orchestrator on its profile's account, read from storage, not the harness list", () async {
+      // The plugin's in-memory account list stays empty here, as before it loads.
+      await accounts.add(accountId: "work", pluginId: "fake", label: "Work");
+      creation.failure = StateError("harness refused");
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake", accountId: "work"), throwsStateError);
+      creation.failure = null;
+      await service.ensureOrchestrators();
 
-        lifecycle.replaceAccounts(accountsByPluginId: const {});
-        creation.failure = null;
-        await service.ensureOrchestrators();
-        expect(creation.accountIds, ["work", "work", null]);
-      },
-    );
+      expect(creation.accountIds, ["work", "work"]);
+    });
+
+    test("a profile whose account is removed recreates its orchestrator on the computer's login", () async {
+      await accounts.add(accountId: "work", pluginId: "fake", label: "Work");
+      creation.failure = StateError("harness refused");
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake", accountId: "work"), throwsStateError);
+
+      await accounts.delete(accountId: "work");
+      final [profile] = await profiles.listProfiles();
+      expect(profile.orchestratorAccountId, isNull);
+      creation.failure = null;
+      await service.ensureOrchestrators();
+      expect(creation.accountIds, ["work", null]);
+    });
 
     test("refuses an account the harness does not have before storing a profile", () async {
       await expectLater(
