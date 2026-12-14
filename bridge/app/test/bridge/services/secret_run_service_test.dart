@@ -165,6 +165,29 @@ void main() {
     expect(inbox.withdrawn, [inbox.filed.single.id]);
   });
 
+  test("forgetting a shared secret tells the other session its waiting run was cancelled", () async {
+    secrets.save(
+      secret: StoredSecret(
+        id: "sec-3",
+        value: const SecretKeyValue(key: _key),
+        title: "API key",
+        receiverSessionIds: {"ses-a", "ses-b"},
+        receivedAt: DateTime.utc(2026),
+        alwaysAllowed: false,
+        lastUsedAt: null,
+      ),
+    );
+    await service.run(caller: _receiver, secretId: "sec-3", command: "mine");
+    await service.run(caller: _stranger, secretId: "sec-3", command: "theirs");
+    expect(await service.forget(caller: _receiver, secretId: "sec-3"), 2);
+    await pumpEventQueue();
+
+    expect(notices.sent.single.sessionId, "ses-b");
+    expect(notices.sent.single.notice.summary, contains("cancelled"));
+    final notice = notices.sent.single.notice;
+    expect("${notice.summary}\n${notice.guidance}", contains("another session forgot the secret"));
+  });
+
   test("start withdraws the approvals a restart left and tells their sessions", () async {
     inbox.open = [_todo(id: "old", sessionId: "ses-a")];
     await service.start();

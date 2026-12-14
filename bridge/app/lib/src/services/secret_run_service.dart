@@ -192,18 +192,31 @@ class SecretRunService({
   }
 
   /// Forgets the secret [secretId], which the calling session received, and
-  /// withdraws its runs still waiting for the user. Returns how many.
+  /// withdraws its runs still waiting for the user. Returns how many; other
+  /// sessions that received it are told of theirs.
   Future<int> forget({required SesoriToolCaller caller, required String secretId}) async {
     _receivedSecret(caller: caller, secretId: secretId);
     _secrets.delete(id: secretId);
     Log.i("Session ${caller.sessionId} forgot secret $secretId");
-    return await _withdrawWaiting(secretId: secretId, reason: "The agent forgot the secret.", tellSession: false);
+    return await _withdrawWaiting(
+      secretId: secretId,
+      reason: "The agent forgot the secret.",
+      sessionReason:
+          "another session forgot the secret before the user answered. Ask the user for it again if you "
+          "still need it.",
+      callerSessionId: caller.sessionId,
+    );
   }
 
   /// The secret [secretId] expired: its waiting runs are withdrawn and their
   /// sessions told.
   Future<void> secretExpired({required String secretId}) async {
-    await _withdrawWaiting(secretId: secretId, reason: "The secret expired.", tellSession: true);
+    await _withdrawWaiting(
+      secretId: secretId,
+      reason: "The secret expired.",
+      sessionReason: "the secret expired before the user answered. Ask the user for it again if you still need it.",
+      callerSessionId: null,
+    );
   }
 
   /// Stops the runs still going.
@@ -218,7 +231,14 @@ class SecretRunService({
     };
   }
 
-  Future<int> _withdrawWaiting({required String secretId, required String reason, required bool tellSession}) async {
+  /// Withdraws the runs of [secretId] still waiting and tells their sessions,
+  /// except [callerSessionId], which learns it from its tool result.
+  Future<int> _withdrawWaiting({
+    required String secretId,
+    required String reason,
+    required String sessionReason,
+    required String? callerSessionId,
+  }) async {
     final ids = [
       for (final MapEntry(:key, :value) in _waiting.entries)
         if (value.secretId == secretId) key,
@@ -226,13 +246,13 @@ class SecretRunService({
     for (final id in ids) {
       final run = _waiting.remove(id);
       await _inbox.withdrawApproval(todoId: id, reason: reason);
-      if (run != null && tellSession) {
+      if (run != null && run.sessionId != callerSessionId) {
         _notify(
           sessionId: run.sessionId,
           notice: _builder.cancelled(
             secretTitle: run.secretTitle,
             command: run.command,
-            reason: "the secret expired before the user answered. Ask the user for it again if you still need it.",
+            reason: sessionReason,
           ),
         );
       }
