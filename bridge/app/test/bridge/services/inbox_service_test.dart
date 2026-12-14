@@ -1560,6 +1560,29 @@ void main() {
     expect(seen.toSet(), hasLength(5));
   });
 
+  test("an approval To-do keeps its title and pushes only its push title", () async {
+    final todo = await service.fileApproval(
+      asker: seo,
+      title: "Run a command with “API key”",
+      pushTitle: "An agent wants to run a command with a secret",
+      details: "Approve or deny it in an updated Sesori app.",
+      approval: const SesoriInboxApproval.secretRun(
+        command: "echo",
+        folder: "/work",
+        secretId: "sec-1",
+        secretTitle: "API key",
+        form: PageSecretForm.key,
+        retention: PageSecretRetention.ephemeral,
+        sessionId: "ses-1",
+        sessionTitle: null,
+      ),
+    );
+    await pumpEventQueue();
+
+    expect(todo.title, "Run a command with “API key”");
+    expect(pushes.single.title, "An agent wants to run a command with a secret");
+  });
+
   test("only the approval route answers an approval To-do, once", () async {
     const approval = SesoriInboxApproval.secretRun(
       command: "echo",
@@ -1574,6 +1597,7 @@ void main() {
     final todo = await service.fileApproval(
       asker: seo,
       title: "Run a command with “API key”",
+      pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
     );
@@ -1591,6 +1615,7 @@ void main() {
     final denied = await service.fileApproval(
       asker: seo,
       title: "Run another command",
+      pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
     );
@@ -2364,6 +2389,7 @@ void main() {
       final approval = await service.fileApproval(
         asker: seo,
         title: "Run a command with “API key”",
+        pushTitle: "An agent wants to run a command with a secret",
         details: "Approve or deny it in an updated Sesori app.",
         approval: const SesoriInboxApproval.secretRun(
           command: "echo",

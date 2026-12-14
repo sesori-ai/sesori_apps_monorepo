@@ -556,11 +556,13 @@ class InboxService({
   /// Files [approval], something the bridge does only once the user
   /// approves it, as a high-priority To-do in [asker]'s profile, titled
   /// [title] with [details] describing it for apps that don't know the
-  /// action. Nobody is told it was filed or settled: the outcome goes to the
-  /// asking session.
+  /// action. The push says [pushTitle] instead of [title], since it passes
+  /// the auth server unencrypted. Nobody is told it was filed or settled: the
+  /// outcome goes to the asking session.
   Future<Todo> fileApproval({
     required SesoriAgent asker,
     required String title,
+    required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
   }) async {
@@ -578,7 +580,7 @@ class InboxService({
       kind: TodoApproval(approval: approval),
     );
     Log.i("${asker.name} filed approval To-do ${todo.id}");
-    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: title);
+    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: pushTitle);
     return todo;
   }
 
