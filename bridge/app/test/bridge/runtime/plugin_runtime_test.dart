@@ -312,12 +312,18 @@ void main() {
     final events = <String>[];
     final targets = <PluginAuthenticationTarget>[];
     final stores = <HostJsonStore>[];
+    final stateDirectories = <String>[];
     final runtime = _runtime(
       factory: _FakeGenerationFactory(
         startGate: Future<void>.value(),
         pluginFactory: (_) => _FakePlugin(api: _AccountProcessesApi(log: events)),
       ),
-      descriptor: _AccountsDescriptor(targets: targets, forgotten: events, forgetStores: stores),
+      descriptor: _AccountsDescriptor(
+        targets: targets,
+        forgotten: events,
+        forgetStores: stores,
+        stateDirectories: stateDirectories,
+      ),
     );
     addTearDown(runtime.dispose);
 

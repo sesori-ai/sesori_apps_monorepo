@@ -171,8 +171,11 @@ final class const ClaudePluginDescriptor({
   };
 
   @override
-  Future<void> forgetAccount({required String accountId, required HostJsonStore store}) =>
-      ClaudeAccountTokenStorage(store: store).delete(accountId: accountId);
+  Future<void> forgetAccount({
+    required String accountId,
+    required HostJsonStore store,
+    required String stateDirectory,
+  }) => ClaudeAccountTokenStorage(store: store).delete(accountId: accountId);
 
   /// Read from the session's transcript by the catalog's own activity rule, so
   /// neither the plugin nor a CLI process has to start.

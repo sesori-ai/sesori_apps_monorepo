@@ -65,7 +65,7 @@ void main() {
       final store = _RestrictedStore();
       await ClaudeAccountTokenStorage(store: store).write(accountId: accountId, token: token);
 
-      await const ClaudePluginDescriptor().forgetAccount(accountId: accountId, store: store);
+      await const ClaudePluginDescriptor().forgetAccount(accountId: accountId, store: store, stateDirectory: "/state");
 
       expect(store.files, isEmpty);
     });
