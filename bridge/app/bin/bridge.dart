@@ -27,6 +27,7 @@ import 'package:sesori_bridge/src/repositories/app_onboarding_state_repository.d
 import 'package:sesori_bridge/src/repositories/bridge_settings.dart';
 import 'package:sesori_bridge/src/repositories/bridge_settings_repository.dart';
 import 'package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart';
+import 'package:sesori_bridge/src/repositories/secret_store_probe_repository.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_dispatch.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_options.dart';
 import 'package:sesori_bridge/src/runtime/bridge_logout_runner.dart';
@@ -761,18 +762,13 @@ class SecretStoreProbeCommand() extends cli.Command<void> {
     final results = argResults ?? usageException('Unable to read command arguments.');
     final step = SecretStoreProbeStep.values.byName(results.option('step') ?? usageException('Missing --step.'));
     final keychainPath = results.option('keychain') ?? usageException('Missing --keychain.');
-    final service = SecretStoreProbeService(
-      releaseStore: OsSecretStorageApi.macosKeychainFile(
-        keychainPath: keychainPath,
-        scope: SecretStoreProbeService.scope,
-        releaseCheck: true,
-      ),
-      uncheckedStore: OsSecretStorageApi.macosKeychainFile(
-        keychainPath: keychainPath,
-        scope: SecretStoreProbeService.scope,
-        releaseCheck: false,
-      ),
-    );
+    final ReleaseProbeKeychainApi api;
+    try {
+      api = ReleaseProbeKeychainApi(keychainPath: keychainPath);
+    } on FormatException catch (error) {
+      usageException('Invalid --keychain: ${error.message}');
+    }
+    final service = SecretStoreProbeService(repository: SecretStoreProbeRepository(api: api));
     switch (await service.run(step: step)) {
       case SecretStoreProbePassed(:final detail):
         stdout.writeln('Secret store probe ${step.name}: $detail');

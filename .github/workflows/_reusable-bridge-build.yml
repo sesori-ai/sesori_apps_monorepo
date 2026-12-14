@@ -287,10 +287,12 @@ jobs:
             --entitlements "$entitlements" "$foreign"
           shipped_cdhash="$(cdhash "$shipped")"
           updated_cdhash="$(cdhash "$updated")"
-          if [ -z "$shipped_cdhash" ] || [ "$shipped_cdhash" = "$updated_cdhash" ]; then
+          if [ -z "$shipped_cdhash" ] || [ -z "$updated_cdhash" ] || [ "$shipped_cdhash" = "$updated_cdhash" ]; then
             echo "::error::The updated probe build must have a different cdhash ($shipped_cdhash vs $updated_cdhash)" >&2
             exit 1
           fi
+          # Keep this order: write and read bracket the refusal, so a keychain that locked
+          # (which also returns -25308) fails the read instead of passing as a refusal.
           "$shipped" secret-store-probe --step write --keychain "$keychain"
           "$foreign" secret-store-probe --step refused --keychain "$keychain"
           "$updated" secret-store-probe --step read --keychain "$keychain"

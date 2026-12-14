@@ -41,8 +41,9 @@ client's update steps shown wherever a feature needs a newer bridge.
   (errSecInteractionNotAllowed or errSecAuthFailed) without writing anything, and a
   re-signed copy with the same identity and a different cdhash (asserted in the step)
   must read and delete it. Any failure fails the release. Older tags rebuilt for
-  submission whose source has no probe command skip it with a warning. The first internal release after this change confirms it on users'
-  keychains by keeping secrets saved by the release before it.
+  submission whose source has no probe command skip it with a warning. The first internal
+  release after this change confirms it on users' keychains by keeping secrets saved by the
+  release before it.
 - Both Linux CLI archives get detached OpenPGP signatures through the main-only
   `linux-signing` environment after the native builds. Secrets are scoped to the signing
   step's runner environment and passed into its network-disabled container, with a pinned

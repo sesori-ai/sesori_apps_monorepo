@@ -3,6 +3,8 @@ import "dart:ffi";
 import "dart:typed_data";
 
 import "package:ffi/ffi.dart";
+import "package:meta/meta.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:win32/win32.dart"
     show
@@ -33,7 +35,13 @@ final class const OsSecretStorageUnavailable({
 final class const OsSecretStorageException({required final int status}) implements Exception {
   /// The macOS keychain refused code its item doesn't trust, without a
   /// prompt: errSecInteractionNotAllowed, or errSecAuthFailed.
-  bool get isUntrustedCodeRefusal => status == -25308 || status == -25293;
+  bool get isUntrustedCodeRefusal => status == _interactionNotAllowed || status == _authFailed;
+
+  /// errSecInteractionNotAllowed: the keychain would have shown a dialog.
+  static const int _interactionNotAllowed = -25308;
+
+  /// errSecAuthFailed.
+  static const int _authFailed = -25293;
 
   @override
   String toString() => "OsSecretStorageException(status: $status)";
@@ -57,13 +65,14 @@ abstract interface class OsSecretStorageApi() {
   };
 
   /// The keychain file at [keychainPath] alone: every call targets it and
-  /// never the user's search list. Only for tests and the release build's
-  /// probe, both on a throwaway keychain. With [releaseCheck], [check] also
-  /// requires a signed Sesori release with the hardened runtime, as in
-  /// production.
+  /// never the user's search list. Only for tests against a throwaway
+  /// keychain. With [releaseCheck], [check] also requires a signed Sesori
+  /// release with the hardened runtime, as in production. Throws
+  /// [FormatException] for a relative path or a login keychain.
+  @visibleForTesting
   factory macosKeychainFile({required String keychainPath, required String scope, required bool releaseCheck}) =>
       _MacosKeychainApi(
-        keychainPath: keychainPath,
+        keychainPath: _MacosKeychainApi.throwawayKeychainPath(keychainPath: keychainPath),
         service: "${_MacosKeychainApi.servicePrefix}:$scope",
         requirement: releaseCheck ? _MacosKeychainApi.releaseRequirement : null,
       );
@@ -88,6 +97,45 @@ abstract interface class OsSecretStorageApi() {
   /// The id of every value this scope stores. Throws
   /// [OsSecretStorageException].
   Future<Set<String>> ids();
+}
+
+/// The release build's keychain continuity probe: one fixed probe item in
+/// the fixed `release-probe` scope of the throwaway keychain at
+/// [keychainPath], never the user's keychains. Throws [FormatException] for
+/// a relative path or a login keychain.
+class ReleaseProbeKeychainApi({required String keychainPath}) {
+  static const String _scope = "release-probe";
+  static const String _probeId = "probe";
+
+  /// Runs this build's release check first, as in production.
+  final _MacosKeychainApi _release = _MacosKeychainApi(
+    keychainPath: _MacosKeychainApi.throwawayKeychainPath(keychainPath: keychainPath),
+    service: "${_MacosKeychainApi.servicePrefix}:$_scope",
+    requirement: _MacosKeychainApi.releaseRequirement,
+  );
+
+  /// Skips the release check, so only the keychain itself can refuse.
+  final _MacosKeychainApi _unchecked = _MacosKeychainApi(
+    keychainPath: _MacosKeychainApi.throwawayKeychainPath(keychainPath: keychainPath),
+    service: "${_MacosKeychainApi.servicePrefix}:$_scope",
+    requirement: null,
+  );
+
+  /// This build's release check, then the store's own check.
+  Future<OsSecretStorageCheck> check() => _release.check();
+
+  /// Throws [OsSecretStorageException].
+  Future<void> write({required Uint8List value}) => _release.write(id: _probeId, value: value);
+
+  /// Throws [OsSecretStorageException].
+  Future<Uint8List?> read() => _release.read(id: _probeId);
+
+  /// Throws [OsSecretStorageException].
+  Future<void> delete() => _release.delete(id: _probeId);
+
+  /// Reads without the release check or any write, with keychain prompts
+  /// off. Throws [OsSecretStorageException].
+  Future<Uint8List?> readUnchecked() => _unchecked.read(id: _probeId);
 }
 
 /// Where the bridge has no secret store it can use without prompts.
@@ -182,6 +230,18 @@ final class const _MacosKeychainApi({
       'identifier "sesori-bridge" and anchor apple generic and certificate leaf[subject.OU] = "AQNCF7663C"';
 
   static const String servicePrefix = "sesori-secrets";
+
+  /// [keychainPath] when it can only be a throwaway keychain: absolute (a
+  /// relative path resolves against ~/Library/Keychains) and not a login
+  /// keychain. Throws [FormatException] otherwise.
+  static String throwawayKeychainPath({required String keychainPath}) {
+    if (!p.isAbsolute(keychainPath)) throw FormatException("The keychain path must be absolute", keychainPath);
+    if (p.basename(keychainPath).startsWith("login.keychain")) {
+      throw FormatException("The keychain must not be a login keychain", keychainPath);
+    }
+    return keychainPath;
+  }
+
   static const String _label = "Sesori secret";
 
   /// Read back on every start, so a store an update or a lock made

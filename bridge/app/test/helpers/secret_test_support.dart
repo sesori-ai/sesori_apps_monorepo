@@ -56,9 +56,6 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
   final Set<String> failing = {};
   final Set<String> failingDeletes = {};
 
-  /// The status a [failing] id fails with.
-  int failingStatus = -1;
-
   @override
   int? maxValueBytes;
 
@@ -89,6 +86,6 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
   Future<Set<String>> ids() async => values.keys.toSet();
 
   void _fail({required String id}) {
-    if (failing.contains(id)) throw OsSecretStorageException(status: failingStatus);
+    if (failing.contains(id)) throw const OsSecretStorageException(status: -1);
   }
 }

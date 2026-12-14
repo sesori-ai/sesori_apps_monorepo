@@ -57,7 +57,7 @@ class BridgeBuildWorkflowTest(unittest.TestCase):
         smoke = next(step for step in self.steps if "name: Smoke-test archived binary (Unix)" in step)
         self.assertLess(self.steps.index(signing), self.steps.index(smoke))  # A hardened-runtime kill fails the build.
         verification = next(step for step in self.steps if "name: Verify signed macOS archive" in step)
-        self.assertIn('"$shipped_cdhash" = "$updated_cdhash"', verification)
+        self.assertIn('[ -z "$updated_cdhash" ] || [ "$shipped_cdhash" = "$updated_cdhash" ]', verification)
         self.assertIn("--identifier sesori-bridge --options runtime", verification)
         self.assertIn("--identifier bridge --options runtime", verification)
         gate = verification.index("""if ! grep -q "'secret-store-probe'" bin/bridge.dart; then""")

@@ -8,8 +8,8 @@
 // showing one.
 //
 // `keychain` is NULL in production, which means the user's default keychain
-// and search list. Tests pass the path of a throwaway keychain, which every
-// call then uses alone.
+// and search list. Tests and the release build's probe pass the absolute path
+// of a throwaway keychain, which every call then uses alone.
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
