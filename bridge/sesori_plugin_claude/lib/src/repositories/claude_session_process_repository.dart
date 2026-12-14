@@ -4,6 +4,7 @@ import "dart:math";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../api/claude_account_token_storage.dart";
 import "../api/claude_launch_spec.dart";
 import "../api/claude_process_factory.dart";
 import "../api/claude_sesori_mcp_config_api.dart";
@@ -106,6 +107,7 @@ final class ClaudeSessionProcessRepository({
   required final String _uploadsDirectory,
   required final SesoriMcpAccess _sesoriMcp,
   required final ClaudeSesoriMcpConfigApi _sesoriMcpConfig,
+  required final ClaudeAccountTokenStorage _accountTokens,
   required Map<String, String> environment,
 }) {
   /// The CLI's own side-question deadline is 11 minutes; nobody waits that
@@ -120,6 +122,10 @@ final class ClaudeSessionProcessRepository({
   final Map<String, _ResidentProcess> _resident = {};
   final Map<String, Future<void>> _connecting = {};
   final Map<String, ClaudeStreamClient> _connectingClients = {};
+
+  /// The added account each session's latest launch runs on; null for the
+  /// computer's own login.
+  final Map<String, String?> _sessionAccounts = {};
   final Map<String, int> _sessionGenerations = {};
   final Set<String> _startedSessions = {};
   final StreamController<ClaudeSessionProcessEvent> _events = StreamController.broadcast();
@@ -132,6 +138,20 @@ final class ClaudeSessionProcessRepository({
   /// Any session whose process runs now, to ask about the login rather than
   /// the session; null when none runs.
   String? get anyResidentSessionId => _resident.keys.firstOrNull;
+
+  /// The added account [sessionId]'s process runs on, or null for the
+  /// computer's own login or no process.
+  String? accountOf({required String sessionId}) =>
+      _resident.containsKey(sessionId) ? _sessionAccounts[sessionId] : null;
+
+  /// Stops every process, running or starting, on the added account
+  /// [accountId].
+  Future<void> teardownAccount({required String accountId}) async {
+    final sessionIds = {..._resident.keys, ..._connecting.keys}.where((id) => _sessionAccounts[id] == accountId);
+    for (final sessionId in sessionIds.toList(growable: false)) {
+      await teardown(sessionId: sessionId);
+    }
+  }
 
   /// CLI authentication resolves native configuration in the same project.
   /// Dynamic session overrides cannot be safely addressed by a named CLI login.
@@ -273,6 +293,7 @@ final class ClaudeSessionProcessRepository({
   }
 
   Future<void> ensureResident({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required bool createNew,
@@ -286,7 +307,8 @@ final class ClaudeSessionProcessRepository({
     if (_disposed) throw StateError("Claude process repository is disposed");
     final resident = _resident[sessionId];
     if (resident != null) {
-      if (resident.appliedEffort != effort) {
+      // A new account needs a new process: the token is in its environment.
+      if (resident.appliedEffort != effort || _sessionAccounts[sessionId] != accountId) {
         await teardown(sessionId: sessionId);
       } else {
         await _applySelection(
@@ -304,6 +326,7 @@ final class ClaudeSessionProcessRepository({
       return;
     }
     await _establish(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       launch: createNew && !_startedSessions.contains(sessionId)
@@ -327,6 +350,7 @@ final class ClaudeSessionProcessRepository({
   /// rewound branch. A CLI that does not know the option fails with
   /// [ClaudeRewindUnsupportedException].
   Future<void> resumeAt({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required String entryUuid,
@@ -340,6 +364,7 @@ final class ClaudeSessionProcessRepository({
     await teardown(sessionId: sessionId);
     try {
       await _establish(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         launch: ClaudeRewoundSession(sessionId: sessionId, entryUuid: entryUuid),
@@ -360,6 +385,7 @@ final class ClaudeSessionProcessRepository({
   }
 
   Future<void> _establish({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required ClaudeSessionLaunch launch,
@@ -372,6 +398,7 @@ final class ClaudeSessionProcessRepository({
   }) async {
     final generation = _sessionGenerations[sessionId] ?? 0;
     final connection = _connect(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       launch: launch,
@@ -667,11 +694,23 @@ final class ClaudeSessionProcessRepository({
     await _events.close();
   }
 
+  Future<String> _accountToken({required String accountId}) async {
+    final token = await _accountTokens.read(accountId: accountId);
+    if (token != null) return token;
+    throw const PluginAuthenticationRequiredException(
+      operation: "claude session",
+      actionHint: "This Claude Code account is signed out. Sign it in again from Sesori.",
+      recovery: PluginAuthenticationRecovery.login,
+      message: "Claude Code account has no sign-in",
+    );
+  }
+
   void forgetSession({required String sessionId}) {
     _startedSessions.remove(sessionId);
   }
 
   Future<void> _connect({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required ClaudeSessionLaunch launch,
@@ -682,6 +721,11 @@ final class ClaudeSessionProcessRepository({
     required List<String> allowedTools,
     required int generation,
   }) async {
+    // Read before anything is minted, so a missing sign-in leaves nothing behind.
+    final environment = accountId == null
+        ? _environment
+        : {..._environment, "CLAUDE_CODE_OAUTH_TOKEN": await _accountToken(accountId: accountId)};
+    _sessionAccounts[sessionId] = accountId;
     // Every session launch, resume and respawn gets its own token. Claude's
     // session id is known before the launch, so the binding is immediate.
     final sesoriMcpLaunch = purpose == ClaudeProcessPurpose.session ? _sesoriMcp.mint() : null;
@@ -703,7 +747,7 @@ final class ClaudeSessionProcessRepository({
         // Null exactly when launches get no Sesori tools. The catalog probe
         // loads the skills too, so the app lists them as sessions see them.
         sesoriPluginDirectory: _sesoriMcp.skillBundle?.pluginRoot,
-        environment: _environment,
+        environment: environment,
       ),
       processFactory: _processFactory,
     );

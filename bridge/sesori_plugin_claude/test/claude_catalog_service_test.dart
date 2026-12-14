@@ -9,6 +9,7 @@ import "package:test/test.dart";
 import "support/claude_stream_client_test_factory.dart";
 import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
+import "support/memory_host_json_store.dart";
 
 void main() {
   group("ClaudeCatalogService", () {
@@ -49,6 +50,7 @@ void main() {
       spawned = [];
       specs = [];
       processes = ClaudeSessionProcessRepository(
+        accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
         supportsMcpAuthentication: true,
         processFactory: (spec) async {
           specs.add(spec);
@@ -220,6 +222,7 @@ void main() {
     ClaudeCatalogService serviceAnswering({required bool failOptIn}) {
       process = FakeClaudeProcess();
       processes = ClaudeSessionProcessRepository(
+        accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
         supportsMcpAuthentication: true,
         processFactory: (_) async {
           unawaited(_answerFastModeProbe(process, failOptIn: failOptIn));

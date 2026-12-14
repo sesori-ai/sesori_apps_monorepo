@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart' show KeyedParallelLock;
 
+import '../../foundation/data_directory_hardening.dart' as hardening;
 import '../../foundation/filesystem_permission_validator.dart';
 
 /// Raw file persistence inside [runtimeDirectory].
@@ -71,6 +72,10 @@ class RuntimeFileApi({required final String runtimeDirectory}) {
       }
     }
   }
+
+  /// Writes [name] owner-only (0600 in a 0700 directory), atomically.
+  Future<void> writeRestrictedFile({required String name, required String contents}) =>
+      hardening.writeRestrictedFile(filePath: p.join(runtimeDirectory, name), contents: contents);
 
   Future<void> deleteFile({required String name}) async {
     final file = File(p.join(runtimeDirectory, name));

@@ -26,6 +26,12 @@ class BridgeHostJsonStore({
   }
 
   @override
+  Future<void> writeRestricted({required String name, required String contents}) {
+    _validateName(name);
+    return _fileApi.writeRestrictedFile(name: name, contents: contents);
+  }
+
+  @override
   Future<void> delete({required String name}) {
     _validateName(name);
     return _fileApi.deleteFile(name: name);

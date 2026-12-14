@@ -3,14 +3,70 @@ import "dart:convert";
 import "dart:io";
 
 import "package:claude_plugin/claude_plugin.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show HostProcessCommandExecutor;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
 import "../support/fake_claude_process.dart";
 import "../support/fake_sesori_mcp_access.dart";
+import "../support/memory_host_json_store.dart";
 
 void main() {
   const config = PluginConfig(values: {ClaudePluginDescriptor.binOption: "claude"});
+
+  group("Claude added accounts", () {
+    const accountId = "account-a";
+    const token = "sk-ant-oat01-account-token";
+
+    ClaudeAccountTokenRepository tokens({required _ProcessService processes, required HostJsonStore store}) =>
+        ClaudeAccountTokenRepository(
+          executor: HostProcessCommandExecutor(
+            processes: processes,
+            runInShell: false,
+            includeParentEnvironment: true,
+            maxCapturedOutputCharactersPerStream: null,
+          ),
+          binaryPath: "claude",
+          environment: const {"HOME": "/Users/test"},
+          storage: ClaudeAccountTokenStorage(store: store),
+        );
+
+    test("stores a token owner-only once Claude Code reports it would use it", () async {
+      final store = _RestrictedStore();
+      final processes = _ProcessService([
+        _ProbeProcess(stdoutText: '{"loggedIn":true,"authMethod":"oauth_token"}', exitCode: Future.value(0)),
+      ]);
+
+      await tokens(processes: processes, store: store).save(accountId: accountId, token: token);
+
+      expect(processes.arguments.single, ["auth", "status"]);
+      expect(processes.environments.single, containsPair("CLAUDE_CODE_OAUTH_TOKEN", token));
+      expect(store.restrictedNames, ["account-token-$accountId"]);
+      expect(await ClaudeAccountTokenStorage(store: store).read(accountId: accountId), token);
+    });
+
+    test("stores nothing when another credential would take precedence", () async {
+      final store = _RestrictedStore();
+      final processes = _ProcessService([
+        _ProbeProcess(stdoutText: '{"loggedIn":true,"authMethod":"api_key"}', exitCode: Future.value(0)),
+      ]);
+
+      await expectLater(
+        tokens(processes: processes, store: store).save(accountId: accountId, token: token),
+        throwsA(isA<ClaudeAccountOverriddenException>()),
+      );
+      expect(store.files, isEmpty);
+    });
+
+    test("forgetting an account deletes its token", () async {
+      final store = _RestrictedStore();
+      await ClaudeAccountTokenStorage(store: store).write(accountId: accountId, token: token);
+
+      await const ClaudePluginDescriptor().forgetAccount(accountId: accountId, store: store);
+
+      expect(store.files, isEmpty);
+    });
+  });
 
   group("ClaudePluginDescriptor.inspectSetup", () {
     test("declares the Claude plugin contract and bare bin option", () {
@@ -30,6 +86,11 @@ void main() {
       expect(descriptor.managementCapabilities(config: config), contains(PluginControlCapability.authentication));
       const explicit = PluginConfig(values: {ClaudePluginDescriptor.binOption: "/custom/claude"});
       expect(descriptor.managementCapabilities(config: explicit), contains(PluginControlCapability.authentication));
+      expect(
+        descriptor.managementCapabilities(config: config).contains(PluginControlCapability.accounts),
+        Platform.isMacOS || Platform.isLinux,
+        reason: "setup-token needs the host terminal, which exists only on macOS and Linux",
+      );
     });
 
     test("reports ready after ordered version and typed auth probes", () async {
@@ -447,6 +508,9 @@ final class _PluginHost({
   String get stateDirectory => Directory.systemTemp.path;
 
   @override
+  HostJsonStore get store => const _UnusedStore();
+
+  @override
   ServerClock get clock => const ServerClock();
   @override
   SesoriMcpAccess get sesoriMcp => FakeSesoriMcpAccess();
@@ -609,5 +673,15 @@ final class _ProbeProcess({
 
   Future<void> close() async {
     if (!_stdout.isClosed) await _stdout.close();
+  }
+}
+
+final class _RestrictedStore() extends MemoryHostJsonStore {
+  final List<String> restrictedNames = [];
+
+  @override
+  Future<void> writeRestricted({required String name, required String contents}) {
+    restrictedNames.add(name);
+    return super.writeRestricted(name: name, contents: contents);
   }
 }

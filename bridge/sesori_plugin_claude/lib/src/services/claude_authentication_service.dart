@@ -3,15 +3,20 @@ import "dart:async";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../models/claude_pasted_code.dart";
+import "../repositories/claude_account_token_repository.dart";
 import "../repositories/claude_authentication_repository.dart";
 
 /// Runs one Claude Code login as a pasted-code operation.
 ///
 /// The CLI never exits on its own, so two budgets bound it: the sign-in URL
-/// must appear within [_urlBudget], and the CLI must exit within
-/// [_overallBudget] of spawning.
+/// must appear within [_urlBudget], and the CLI must exit (or, for an added
+/// account, print its token) within [_overallBudget] of spawning.
+///
+/// [_saveAccountToken] is set for an added account: the login then runs
+/// `claude setup-token`, and the token it prints is saved through it.
 final class ClaudeAuthenticationService({
   required final ClaudeAuthenticationRepository _repository,
+  required final Future<void> Function({required String token})? _saveAccountToken,
   required final StartAbortSignal _aborted,
   final Duration _urlBudget = const Duration(seconds: 90),
   final Duration _overallBudget = const Duration(minutes: 10),
@@ -35,17 +40,35 @@ final class ClaudeAuthenticationService({
       final rejected = _rejectedCode.future.then<Never>(
         (_) => throw ClaudeAuthenticationException(message: "The pasted code is not a code#state pair"),
       );
-      final exitCode = await _within(
-        work: Future.any([_repository.waitForExit(), abort, rejected]),
-        budget: _overallBudget - elapsed.elapsed,
-        stage: "exit",
-      );
-      if (exitCode != 0) {
-        throw ClaudeAuthenticationException(message: "Claude Code login exited with code $exitCode");
+      if (_saveAccountToken case final saveAccountToken?) {
+        // The token is all an account needs; the CLI is stopped afterwards
+        // whether or not it exits by itself.
+        final exitedFirst = _repository.waitForExit().then<String>(
+          (exitCode) =>
+              throw ClaudeAuthenticationException(message: "Claude Code exited with code $exitCode before a token"),
+        );
+        final token = await _within(
+          work: Future.any([_repository.oauthToken, exitedFirst, abort, rejected]),
+          budget: _overallBudget - elapsed.elapsed,
+          stage: "print a token",
+        );
+        await saveAccountToken(token: token);
+      } else {
+        final exitCode = await _within(
+          work: Future.any([_repository.waitForExit(), abort, rejected]),
+          budget: _overallBudget - elapsed.elapsed,
+          stage: "exit",
+        );
+        if (exitCode != 0) {
+          throw ClaudeAuthenticationException(message: "Claude Code login exited with code $exitCode");
+        }
       }
       yield const PluginAuthenticationCompleted(suggestedLabel: null);
     } on PluginStartAbortedException {
       rethrow;
+    } on ClaudeAccountOverriddenException catch (error, stackTrace) {
+      Log.w("[claude] account sign-in would be overridden", error, stackTrace);
+      yield const PluginAuthenticationFailed(message: ClaudeAccountOverriddenException.userMessage);
     } on Object catch (error, stackTrace) {
       Log.w("[claude] login failed; stderr tail:\n${_repository.stderrTail}", error, stackTrace);
       yield const PluginAuthenticationFailed(message: "Claude Code login could not be completed.");

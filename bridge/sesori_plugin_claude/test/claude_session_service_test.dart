@@ -10,6 +10,7 @@ import "package:test/test.dart";
 import "support/claude_stream_client_test_factory.dart";
 import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
+import "support/memory_host_json_store.dart";
 
 void main() {
   group("ClaudeSessionService", () {
@@ -228,6 +229,7 @@ void main() {
 
     test("a rejected fast-mode setting fails the blocking initial turn's acceptance", () async {
       final acceptance = harness.service.enqueueInitialTurn(
+        accountId: null,
         isSynthetic: false,
         sessionId: testSessionId,
         directory: "/tmp/project",
@@ -910,6 +912,7 @@ void main() {
       var accepted = false;
       final acceptance = harness.service
           .enqueueInitialTurn(
+            accountId: null,
             isSynthetic: false,
             sessionId: testSessionId,
             directory: "/tmp/project",
@@ -1819,6 +1822,7 @@ final class _ServiceHarness({
 
   this {
     repository = ClaudeSessionProcessRepository(
+      accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
       supportsMcpAuthentication: true,
       processFactory: _spawn,
       binaryPath: "claude",
@@ -1896,6 +1900,7 @@ final class _ServiceHarness({
   }) {
     return service
         .enqueueTurn(
+          accountId: null,
           isSynthetic: isSynthetic,
           sessionId: testSessionId,
           directory: "/tmp/project",
@@ -1942,6 +1947,7 @@ final class _ServiceHarness({
 
   Future<void> rewind(String text, {String beforeMessageId = _secondPrompt, String? model}) =>
       service.rewindAndEnqueueTurn(
+        accountId: null,
         sessionId: testSessionId,
         directory: "/tmp/project",
         beforeMessageId: beforeMessageId,
@@ -1956,13 +1962,14 @@ final class _ServiceHarness({
       );
 
   Future<PluginSideAnswer> ask() => service.askSideQuestion(
+    accountId: null,
     sessionId: testSessionId,
     directory: "/tmp/project",
     question: "Why?",
     history: const [],
   );
 
-  Future<void> start() => service.startProcess(sessionId: testSessionId, directory: "/tmp/project");
+  Future<void> start() => service.startProcess(accountId: null, sessionId: testSessionId, directory: "/tmp/project");
 
   Future<FakeClaudeProcess> processAt(int index) async {
     for (var attempt = 0; attempt < 100; attempt++) {

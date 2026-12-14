@@ -21,6 +21,7 @@ final class const ClaudeLoginOutputParser() {
   static const int maxUrlLength = 16384;
 
   static final RegExp _httpsToken = RegExp(r"https://\S+");
+  static final RegExp _oauthToken = RegExp("sk-ant-oat01-[A-Za-z0-9_-]+");
 
   ClaudeLoginOutput parseLine({required String line}) {
     final token = _httpsToken.firstMatch(stripAnsi(value: line))?.group(0);
@@ -32,6 +33,12 @@ final class const ClaudeLoginOutputParser() {
     return ClaudeLoginOutputUrl(authorizationUri: uri);
   }
 
-  /// [line] without escape sequences or HTTPS tokens, for local logs.
-  String redactLine({required String line}) => stripAnsi(value: line).replaceAll(_httpsToken, "<url>");
+  /// The `claude setup-token` OAuth token on [line], or null. Only its known
+  /// prefix is matched, so the surrounding wording may change freely.
+  String? parseOAuthToken({required String line}) => _oauthToken.firstMatch(stripAnsi(value: line))?.group(0);
+
+  /// [line] without escape sequences, HTTPS tokens or OAuth tokens, for local
+  /// logs.
+  String redactLine({required String line}) =>
+      stripAnsi(value: line).replaceAll(_httpsToken, "<url>").replaceAll(_oauthToken, "<token>");
 }

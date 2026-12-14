@@ -41,6 +41,7 @@ final class ClaudePlugin({
   required String launchDirectory,
 }) extends BridgeDerivedProjectsPluginApi
     implements
+        AccountProcessesPluginApi,
         BackgroundCommandStopPluginApi,
         PersistedSessionCleanupApi,
         McpManagementPluginApi,
@@ -183,6 +184,7 @@ final class ClaudePlugin({
     if (parts.isNotEmpty) {
       try {
         await _enqueueInitial(
+          accountId: accountId,
           sessionId: sessionId,
           directory: normalized,
           parts: parts,
@@ -325,6 +327,7 @@ final class ClaudePlugin({
       throw const PluginOperationException.notFound(operation: "sendPrompt", message: "session not found");
     }
     await _enqueueQueued(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       parts: parts,
@@ -368,6 +371,7 @@ final class ClaudePlugin({
     );
     try {
       await _sessions.rewindAndEnqueueTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         beforeMessageId: beforeMessageId,
@@ -454,6 +458,7 @@ final class ClaudePlugin({
     }
     final visible = userVisibleArguments?.trim();
     await _enqueueQueued(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       parts: [PluginPromptPart.text(text: arguments.isEmpty ? "/$command" : "/$command $arguments")],
@@ -481,6 +486,9 @@ final class ClaudePlugin({
   /// Resumes the session's process with no turn, so its MCP servers can be
   /// read and signed in to.
   @override
+  Future<void> stopAccountProcesses({required String accountId}) => _processes.teardownAccount(accountId: accountId);
+
+  @override
   Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {
     // A session created here has no transcript until its first turn starts,
     // so there is nothing to resume; its first prompt starts the process.
@@ -489,7 +497,7 @@ final class ClaudePlugin({
     if (directory == null) {
       throw const PluginOperationException.notFound(operation: "startSessionProcess", message: "session not found");
     }
-    await _sessions.startProcess(sessionId: sessionId, directory: directory);
+    await _sessions.startProcess(accountId: accountId, sessionId: sessionId, directory: directory);
   }
 
   @override
@@ -537,6 +545,7 @@ final class ClaudePlugin({
     final applied = _processes.appliedSelection(sessionId: sessionId);
     const command = ClaudeBackendCatalogRepository.compactionCommand;
     await _enqueueResolved(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       parts: [const PluginPromptPart.text(text: "/$command")],
@@ -575,6 +584,7 @@ final class ClaudePlugin({
       throw const PluginOperationException.notFound(operation: "askSideQuestion", message: "session not found");
     }
     return await _sessions.askSideQuestion(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       question: question,
@@ -873,6 +883,7 @@ final class ClaudePlugin({
 
   /// Queues a send to an existing session, accepted at enqueue.
   Future<void> _enqueueQueued({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required List<PluginPromptPart> parts,
@@ -895,6 +906,7 @@ final class ClaudePlugin({
       operation: operation,
     );
     await _enqueueResolved(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       parts: parts,
@@ -914,6 +926,7 @@ final class ClaudePlugin({
   /// [isSynthetic] marks a prompt Sesori wrote, so Claude Code tells the model
   /// it is not user input.
   Future<void> _enqueueResolved({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required List<PluginPromptPart> parts,
@@ -930,6 +943,7 @@ final class ClaudePlugin({
   }) async {
     try {
       await _sessions.enqueueTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: _unstartedSessions.contains(sessionId),
@@ -979,6 +993,7 @@ final class ClaudePlugin({
   /// Runs a new session's first turn with acceptance at dispatch, so session
   /// creation can roll back when the initial prompt never starts.
   Future<void> _enqueueInitial({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required List<PluginPromptPart> parts,
@@ -1000,6 +1015,7 @@ final class ClaudePlugin({
     );
     try {
       await _sessions.enqueueInitialTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: true,
@@ -1233,7 +1249,16 @@ final class ClaudePlugin({
           // A gateway behind a custom base URL owns authentication, so a
           // Claude login would not help. The URL stays out of the hint because
           // it can carry credentials.
-          _usesCustomBaseUrl()
+          _processes.accountOf(sessionId: event.sessionId) != null
+              // Its token is in the environment and the CLI keeps it on a
+              // 401, so only signing that account in again helps.
+              ? const PluginAuthenticationRequiredException(
+                  operation: "claude session",
+                  actionHint: "This Claude Code account's sign-in was rejected. Sign the account in again from Sesori.",
+                  recovery: PluginAuthenticationRecovery.login,
+                  message: "Claude Code account authentication failed",
+                )
+              : _usesCustomBaseUrl()
               ? const PluginAuthenticationRequiredException(
                   operation: "claude session",
                   actionHint:

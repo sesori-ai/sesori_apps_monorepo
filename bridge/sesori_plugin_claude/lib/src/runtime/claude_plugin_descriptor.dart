@@ -6,6 +6,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
+import "../api/claude_account_token_storage.dart";
 import "../api/claude_command_files_api.dart";
 import "../api/claude_process_factory.dart";
 import "../api/claude_sesori_mcp_config_api.dart";
@@ -17,6 +18,8 @@ import "../claude_event_dispatcher.dart";
 import "../claude_history_mapper.dart";
 import "../claude_plugin_impl.dart";
 import "../foundation/claude_login_environment.dart";
+import "../models/claude_login_command.dart";
+import "../repositories/claude_account_token_repository.dart";
 import "../repositories/claude_authentication_repository.dart";
 import "../repositories/claude_backend_catalog_repository.dart";
 import "../repositories/claude_base_url_repository.dart";
@@ -63,7 +66,7 @@ final class const ClaudePluginDescriptor({
   final Duration _probeTimeout = const Duration(seconds: 10),
   final Duration _statusDebounce = const Duration(seconds: 5),
   final ClaudeBridgePluginFactory? _buildBridgePlugin,
-}) extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor {
+}) extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor {
   static const String binOption = "bin";
   static const String defaultBinary = "claude";
 
@@ -162,7 +165,13 @@ final class const ClaudePluginDescriptor({
     ...super.managementCapabilities(config: config),
     // Login is a CLI action, so an explicit binary supports it too.
     PluginControlCapability.authentication,
+    // `claude setup-token` needs a terminal, which the host opens only here.
+    if (io.Platform.isMacOS || io.Platform.isLinux) PluginControlCapability.accounts,
   };
+
+  @override
+  Future<void> forgetAccount({required String accountId, required HostJsonStore store}) =>
+      ClaudeAccountTokenStorage(store: store).delete(accountId: accountId);
 
   /// Read from the session's transcript by the catalog's own activity rule, so
   /// neither the plugin nor a CLI process has to start.
@@ -317,16 +326,42 @@ final class const ClaudePluginDescriptor({
     required String stateDirectory,
     required HostJsonStore store,
     required StartAbortSignal aborted,
-  }) => ClaudeAuthenticationService(
-    repository: ClaudeAuthenticationRepository(
-      // A dedicated factory keeps the login spawn out of the session health stream.
-      processFactory: HostClaudeProcessFactory(processes: processes, environment: environment),
-      binaryPath: _binary(config),
-      workingDirectory: stateDirectory,
-      environment: ClaudeLoginEnvironment.overrides,
-    ),
-    aborted: aborted,
-  ).authenticate();
+  }) {
+    final binaryPath = _binary(config);
+    final ClaudeLoginCommand command;
+    final Future<void> Function({required String token})? saveAccountToken;
+    switch (target) {
+      case PluginAuthenticationComputerTarget():
+        command = ClaudeLoginCommand.authLogin;
+        saveAccountToken = null;
+      case PluginAuthenticationAccountTarget(:final accountId):
+        command = ClaudeLoginCommand.setupToken;
+        final tokens = ClaudeAccountTokenRepository(
+          executor: HostProcessCommandExecutor(
+            includeParentEnvironment: true,
+            processes: processes,
+            runInShell: false,
+            maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+          ),
+          binaryPath: binaryPath,
+          environment: environment,
+          storage: ClaudeAccountTokenStorage(store: store),
+        );
+        saveAccountToken = ({required token}) => tokens.save(accountId: accountId, token: token);
+    }
+    return ClaudeAuthenticationService(
+      repository: ClaudeAuthenticationRepository(
+        command: command,
+        // A dedicated factory keeps the login spawn out of the session health stream.
+        processFactory: HostClaudeProcessFactory(processes: processes, environment: environment),
+        binaryPath: binaryPath,
+        workingDirectory: stateDirectory,
+        environment: ClaudeLoginEnvironment.overrides,
+      ),
+      saveAccountToken: saveAccountToken,
+      aborted: aborted,
+    ).authenticate();
+  }
 
   @override
   Future<ClaudeBridgePlugin> start(PluginHost host) async {
@@ -345,6 +380,7 @@ final class const ClaudePluginDescriptor({
       uploadsDirectory: sesoriUploadsDirectory(),
       sesoriMcp: host.sesoriMcp,
       sesoriMcpConfig: ClaudeSesoriMcpConfigApi(directory: host.stateDirectory),
+      accountTokens: ClaudeAccountTokenStorage(store: host.store),
       // The host factory already inherits this environment. Launch specs carry
       // only explicit overrides so they never shadow HOME and break keychain auth.
       environment: const {},

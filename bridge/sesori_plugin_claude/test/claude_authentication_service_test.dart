@@ -9,6 +9,7 @@ import "package:test/test.dart";
 
 const String _url = "https://claude.com/cai/oauth/authorize?code=true&client_id=client&state=private-state";
 const String _code = "private-code#private-state";
+const String _token = "sk-ant-oat01-Private_Token-value-AA";
 
 void main() {
   group("ClaudePastedCode", () {
@@ -53,6 +54,91 @@ void main() {
 
     test("redacts escape sequences and URLs from diagnostic lines", () {
       expect(parser.redactLine(line: "\x1B[31mfailed\x1B[0m: see $_url now"), "failed: see <url> now");
+    });
+
+    test("reads a setup-token token through escape sequences and redacts it from logs", () {
+      expect(parser.parseOAuthToken(line: "\x1B[32m$_token\x1B[0m"), _token);
+      expect(parser.parseOAuthToken(line: "Paste code here if prompted > "), isNull);
+      expect(parser.redactLine(line: "token: $_token"), "token: <token>");
+    });
+  });
+
+  group("ClaudeAuthenticationService for an added account", testOn: "mac-os || linux", () {
+    test("runs setup-token in a terminal, presses Enter apart from the code, and saves the token", () async {
+      final processes = _LoginProcesses();
+      final saved = <String>[];
+      final operation = _operation(
+        processes: processes,
+        command: ClaudeLoginCommand.setupToken,
+        saveAccountToken: ({required token}) async => saved.add(token),
+      );
+      final events = <PluginAuthenticationPastedCodeEvent>[];
+      final done = operation.events.forEach(events.add);
+      final process = await processes.spawnedProcess();
+      expect(processes.executables.single, "/usr/bin/script");
+      expect(processes.arguments.single, contains("setup-token"));
+
+      process.emitStdout(bytes: utf8.encode("\x1B]8;;$_url\x07$_url\x1B]8;;\x07\r\nPaste code here if prompted > "));
+      await _until(condition: () => events.isNotEmpty);
+      await operation.submitCode(code: _code);
+      expect(process.stdin.text, "$_code\r");
+
+      // The CLI may keep running after printing the token; the sign-in does not wait for it.
+      process.emitStdout(bytes: utf8.encode("\r\nYour OAuth token:\r\n\x1B[1m$_token\x1B[0m\r\n"));
+      await done;
+
+      expect(saved, [_token]);
+      expect(events.last, isA<PluginAuthenticationCompleted>());
+      expect(processes.gracefulSignals, [process.pid]);
+    });
+
+    test("fails with the reason when another credential would win, and logs no token", () async {
+      final processes = _LoginProcesses();
+      final operation = _operation(
+        processes: processes,
+        command: ClaudeLoginCommand.setupToken,
+        saveAccountToken: ({required token}) async => throw const ClaudeAccountOverriddenException(),
+      );
+      late List<PluginAuthenticationPastedCodeEvent> events;
+      final logs = await _logsOf(
+        body: () async {
+          final done = operation.events.toList();
+          final process = await processes.spawnedProcess();
+          process.emitStdout(bytes: utf8.encode("visit: $_url\n"));
+          await _pump();
+          await operation.submitCode(code: _code);
+          process.emitStdout(bytes: utf8.encode("$_token\n"));
+          events = await done;
+        },
+      );
+
+      expect(
+        events.last,
+        isA<PluginAuthenticationFailed>().having(
+          (failed) => failed.message,
+          "message",
+          ClaudeAccountOverriddenException.userMessage,
+        ),
+      );
+      expect(logs, isNot(contains("sk-ant-")));
+    });
+
+    test("fails when the CLI exits before printing a token", () async {
+      final processes = _LoginProcesses();
+      final saved = <String>[];
+      final operation = _operation(
+        processes: processes,
+        command: ClaudeLoginCommand.setupToken,
+        saveAccountToken: ({required token}) async => saved.add(token),
+      );
+      final done = operation.events.toList();
+      final process = await processes.spawnedProcess();
+      process.emitStdout(bytes: utf8.encode("visit: $_url\n"));
+      await _pump();
+      process.exit(code: 0);
+
+      expect((await done).last, isA<PluginAuthenticationFailed>());
+      expect(saved, isEmpty);
     });
   });
 
@@ -276,6 +362,8 @@ void main() {
 
 PluginAuthenticationPastedCodeOperation _operation({
   required _LoginProcesses processes,
+  ClaudeLoginCommand command = ClaudeLoginCommand.authLogin,
+  Future<void> Function({required String token})? saveAccountToken,
   StartAbortSignal? aborted,
   Duration urlBudget = const Duration(seconds: 30),
   Duration overallBudget = const Duration(seconds: 30),
@@ -283,12 +371,14 @@ PluginAuthenticationPastedCodeOperation _operation({
 }) {
   final operation = ClaudeAuthenticationService(
     repository: ClaudeAuthenticationRepository(
+      command: command,
       processFactory: HostClaudeProcessFactory(processes: processes, environment: const {"PATH": "/bin"}),
       binaryPath: "claude",
       workingDirectory: "/state",
       environment: ClaudeLoginEnvironment.overrides,
       killGrace: killGrace,
     ),
+    saveAccountToken: saveAccountToken,
     aborted: aborted ?? StartAbortSignal.never,
     urlBudget: urlBudget,
     overallBudget: overallBudget,
@@ -319,6 +409,8 @@ Future<void> _until({required bool Function() condition}) async {
 
 final class _LoginProcesses() implements HostProcessService {
   final List<_LoginProcess> spawned = [];
+  final List<String> executables = [];
+  final List<List<String>> arguments = [];
   final List<int> gracefulSignals = [];
   final List<int> forceSignals = [];
 
@@ -342,6 +434,8 @@ final class _LoginProcesses() implements HostProcessService {
     required ProcessLifetime lifetime,
   }) async {
     if (spawnError case final error?) throw error;
+    executables.add(executable);
+    this.arguments.add(arguments);
     final process = _LoginProcess(pid: 100 + spawned.length);
     spawned.add(process);
     return process;

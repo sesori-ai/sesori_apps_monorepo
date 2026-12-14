@@ -691,6 +691,10 @@ class const _UnusedHostJsonStore() implements HostJsonStore {
   }) => throw UnsupportedError("unused");
 
   @override
+  Future<void> writeRestricted({required String name, required String contents}) =>
+      write(name: name, contents: contents);
+
+  @override
   Future<void> write({required String name, required String contents}) => throw UnsupportedError("unused");
 }
 

@@ -11,6 +11,7 @@ import "package:test/test.dart";
 import "support/claude_stream_client_test_factory.dart";
 import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
+import "support/memory_host_json_store.dart";
 
 const _testIds = [
   "11111111-2222-4333-8444-555555555555",
@@ -1289,8 +1290,8 @@ void main() {
       await subscription.cancel();
     });
 
-    Future<List<Object>> failTurnAuthentication({String error = "authentication_failed"}) async {
-      await harness.createSession();
+    Future<List<Object>> failTurnAuthentication({String error = "authentication_failed", String? accountId}) async {
+      await harness.createSession(accountId: accountId);
       final errors = <Object>[];
       final subscription = harness.plugin.events.listen((_) {}, onError: errors.add);
       harness.processes.single.emit({
@@ -1325,6 +1326,32 @@ void main() {
             .having((e) => e.recovery, "recovery", PluginAuthenticationRecovery.login)
             .having((e) => e.message, "message", "Claude Code authentication failed"),
       ]);
+    });
+
+    test("asks to sign an added account in again when its token is rejected", () async {
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+
+      final errors = await failTurnAuthentication(accountId: "account-a");
+
+      expect(harness.specs.single.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-a");
+      expect(errors, [
+        isA<PluginAuthenticationRequiredException>()
+            .having((e) => e.actionHint, "actionHint", contains("Sign the account in again"))
+            .having((e) => e.recovery, "recovery", PluginAuthenticationRecovery.login),
+      ]);
+    });
+
+    test("stops the processes of a removed account", () async {
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      await harness.createSession(accountId: "account-a");
+
+      await harness.plugin.stopAccountProcesses(accountId: "account-a");
+
+      expect(harness.processRepository.isResident(sessionId: testSessionId), isFalse);
     });
 
     test("points a gateway auth failure at the gateway instead of a Claude login", () async {
@@ -2479,6 +2506,7 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
     temporary = Directory.systemTemp.createTempSync("claude-plugin-test-");
     final eventBuffer = BufferedUntilFirstListener<BridgeSseEvent>();
     processRepository = ClaudeSessionProcessRepository(
+      accountTokens: ClaudeAccountTokenStorage(store: accountTokenStore),
       supportsMcpAuthentication: true,
       processFactory: (spec) async {
         final process = FakeClaudeProcess(stdinCloseCompletes: !holdStdinClose);
@@ -2572,9 +2600,11 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
 
   String _nextId() => _testIds[_idIndex++];
 
-  Future<PluginSession> createSession() async {
+  final MemoryHostJsonStore accountTokenStore = MemoryHostJsonStore();
+
+  Future<PluginSession> createSession({String? accountId}) async {
     final session = await plugin.createSession(
-      accountId: null,
+      accountId: accountId,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       directory: "/tmp/project",

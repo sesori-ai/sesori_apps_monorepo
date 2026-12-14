@@ -9,8 +9,98 @@ import "package:test/test.dart";
 import "support/claude_stream_client_test_factory.dart";
 import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
+import "support/memory_host_json_store.dart";
 
 void main() {
+  group("ClaudeSessionProcessRepository with added accounts", () {
+    late _ProcessHarness harness;
+    late MemoryHostJsonStore store;
+    late ClaudeSessionProcessRepository repository;
+
+    setUp(() async {
+      harness = _ProcessHarness();
+      store = MemoryHostJsonStore();
+      final tokens = ClaudeAccountTokenStorage(store: store);
+      await tokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
+      await tokens.write(accountId: "account-b", token: "sk-ant-oat01-b");
+      repository = ClaudeSessionProcessRepository(
+        accountTokens: tokens,
+        supportsMcpAuthentication: true,
+        processFactory: harness.spawn,
+        binaryPath: "claude",
+        transcriptsDirectory: "/tmp/sesori/transcripts",
+        uploadsDirectory: "/tmp/sesori/uploads",
+        sesoriMcp: FakeSesoriMcpAccess(),
+        sesoriMcpConfig: ClaudeSesoriMcpConfigApi(directory: "/tmp/sesori/state"),
+        environment: const {"HOME": "/Users/test"},
+      );
+    });
+
+    tearDown(() async {
+      await repository.dispose();
+      await harness.close();
+    });
+
+    test("launches an account's session with its token and the computer's without one", () async {
+      await _ensure(repository, createNew: true, accountId: "account-a");
+      expect(harness.specs.single.environment, {"HOME": "/Users/test", "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-a"});
+      expect(repository.accountOf(sessionId: testSessionId), "account-a");
+
+      await _ensure(repository, createNew: false);
+      expect(harness.specs, hasLength(2), reason: "a new account restarts the process");
+      expect(harness.specs.last.environment, {"HOME": "/Users/test"});
+      expect(repository.accountOf(sessionId: testSessionId), isNull);
+
+      await _ensure(repository, createNew: false);
+      expect(harness.specs, hasLength(2), reason: "the same account keeps the process");
+    });
+
+    test("restarts a resident process when its account changes", () async {
+      await _ensure(repository, createNew: true, accountId: "account-a");
+      await _ensure(repository, createNew: false, accountId: "account-b");
+
+      expect(harness.specs, hasLength(2));
+      expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-b");
+    });
+
+    test("stops only the processes of a removed account", () async {
+      await _ensure(repository, createNew: true, accountId: "account-a");
+      await repository.ensureResident(
+        accountId: "account-b",
+        sessionId: otherTestSessionId,
+        directory: "/tmp/project",
+        createNew: true,
+        purpose: ClaudeProcessPurpose.session,
+        model: null,
+        effort: null,
+        permissionMode: null,
+        fastMode: false,
+        allowedTools: const [],
+      );
+
+      await repository.teardownAccount(accountId: "account-a");
+
+      expect(repository.isResident(sessionId: testSessionId), isFalse);
+      expect(repository.isResident(sessionId: otherTestSessionId), isTrue);
+    });
+
+    test("asks to sign the account in again when it has no token, and starts nothing", () async {
+      await ClaudeAccountTokenStorage(store: store).delete(accountId: "account-a");
+
+      await expectLater(
+        _ensure(repository, createNew: true, accountId: "account-a"),
+        throwsA(
+          isA<PluginAuthenticationRequiredException>().having(
+            (error) => error.recovery,
+            "recovery",
+            PluginAuthenticationRecovery.login,
+          ),
+        ),
+      );
+      expect(harness.specs, isEmpty);
+    });
+  });
+
   group("ClaudeSessionProcessRepository", () {
     late _ProcessHarness harness;
     late ClaudeSessionProcessRepository repository;
@@ -18,6 +108,7 @@ void main() {
     setUp(() {
       harness = _ProcessHarness();
       repository = ClaudeSessionProcessRepository(
+        accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
         supportsMcpAuthentication: true,
         processFactory: harness.spawn,
         binaryPath: "claude",
@@ -456,6 +547,7 @@ void main() {
       final state = await Directory.systemTemp.createTemp("claude-sesori-mcp-");
       addTearDown(() => state.delete(recursive: true));
       final injecting = ClaudeSessionProcessRepository(
+        accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
         supportsMcpAuthentication: true,
         processFactory: harness.spawn,
         binaryPath: "claude",
@@ -471,6 +563,7 @@ void main() {
       await injecting.teardown(sessionId: testSessionId);
       await _ensure(injecting, createNew: false);
       await injecting.ensureResident(
+        accountId: null,
         sessionId: otherTestSessionId,
         directory: "/tmp/project",
         createNew: true,
@@ -872,17 +965,19 @@ void main() {
   });
 }
 
-Future<void> _ensure(ClaudeSessionProcessRepository repository, {required bool createNew}) => repository.ensureResident(
-  sessionId: testSessionId,
-  directory: "/tmp/project",
-  createNew: createNew,
-  purpose: ClaudeProcessPurpose.session,
-  model: null,
-  effort: null,
-  permissionMode: null,
-  fastMode: false,
-  allowedTools: const [],
-);
+Future<void> _ensure(ClaudeSessionProcessRepository repository, {required bool createNew, String? accountId}) =>
+    repository.ensureResident(
+      accountId: accountId,
+      sessionId: testSessionId,
+      directory: "/tmp/project",
+      createNew: createNew,
+      purpose: ClaudeProcessPurpose.session,
+      model: null,
+      effort: null,
+      permissionMode: null,
+      fastMode: false,
+      allowedTools: const [],
+    );
 
 Map<String, Object?> _result() => {
   "type": "result",

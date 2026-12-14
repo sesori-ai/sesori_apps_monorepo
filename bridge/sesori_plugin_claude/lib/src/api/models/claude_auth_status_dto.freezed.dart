@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ClaudeAuthStatusDto {
 
-@JsonKey(fromJson: _boolOrNull) bool? get loggedIn;
+@JsonKey(fromJson: _boolOrNull) bool? get loggedIn;@JsonKey(unknownEnumValue: ClaudeAuthMethod.unknown) ClaudeAuthMethod? get authMethod;
 /// Create a copy of ClaudeAuthStatusDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,14 +28,14 @@ $ClaudeAuthStatusDtoCopyWith<ClaudeAuthStatusDto> get copyWith => _$ClaudeAuthSt
 @override
 bool operator ==(Object other) {
   final _this = this as ClaudeAuthStatusDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClaudeAuthStatusDto&&(identical(other.loggedIn, _this.loggedIn) || other.loggedIn == _this.loggedIn));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClaudeAuthStatusDto&&(identical(other.loggedIn, _this.loggedIn) || other.loggedIn == _this.loggedIn)&&(identical(other.authMethod, _this.authMethod) || other.authMethod == _this.authMethod));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ClaudeAuthStatusDto;
-  return Object.hash(runtimeType,_this.loggedIn);
+  return Object.hash(runtimeType,_this.loggedIn,_this.authMethod);
 }
 
 
@@ -47,7 +47,7 @@ abstract mixin class $ClaudeAuthStatusDtoCopyWith<$Res>  {
   factory $ClaudeAuthStatusDtoCopyWith(ClaudeAuthStatusDto value, $Res Function(ClaudeAuthStatusDto) _then) = _$ClaudeAuthStatusDtoCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(fromJson: _boolOrNull) bool? loggedIn
+@JsonKey(fromJson: _boolOrNull) bool? loggedIn,@JsonKey(unknownEnumValue: ClaudeAuthMethod.unknown) ClaudeAuthMethod? authMethod
 });
 
 
@@ -64,10 +64,11 @@ class _$ClaudeAuthStatusDtoCopyWithImpl<$Res>
 
 /// Create a copy of ClaudeAuthStatusDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? loggedIn = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? loggedIn = freezed,Object? authMethod = freezed,}) {
   return _then(ClaudeAuthStatusDto(
 loggedIn: freezed == loggedIn ? _self.loggedIn : loggedIn // ignore: cast_nullable_to_non_nullable
-as bool?,
+as bool?,authMethod: freezed == authMethod ? _self.authMethod : authMethod // ignore: cast_nullable_to_non_nullable
+as ClaudeAuthMethod?,
   ));
 }
 
@@ -79,10 +80,11 @@ as bool?,
 @JsonSerializable(createToJson: false)
 
 class _ClaudeAuthStatusDto implements ClaudeAuthStatusDto {
-  const _ClaudeAuthStatusDto({@JsonKey(fromJson: _boolOrNull) required this.loggedIn});
+  const _ClaudeAuthStatusDto({@JsonKey(fromJson: _boolOrNull) required this.loggedIn, @JsonKey(unknownEnumValue: ClaudeAuthMethod.unknown) required this.authMethod});
   factory _ClaudeAuthStatusDto.fromJson(Map<String, dynamic> json) => _$ClaudeAuthStatusDtoFromJson(json);
 
 @override@JsonKey(fromJson: _boolOrNull) final  bool? loggedIn;
+@override@JsonKey(unknownEnumValue: ClaudeAuthMethod.unknown) final  ClaudeAuthMethod? authMethod;
 
 /// Create a copy of ClaudeAuthStatusDto
 /// with the given fields replaced by the non-null parameter values.
@@ -94,13 +96,13 @@ _$ClaudeAuthStatusDtoCopyWith<_ClaudeAuthStatusDto> get copyWith => __$ClaudeAut
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ClaudeAuthStatusDto&&(identical(other.loggedIn, loggedIn) || other.loggedIn == loggedIn));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ClaudeAuthStatusDto&&(identical(other.loggedIn, loggedIn) || other.loggedIn == loggedIn)&&(identical(other.authMethod, authMethod) || other.authMethod == authMethod));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,loggedIn);
+    return Object.hash(runtimeType,loggedIn,authMethod);
 }
 
 
@@ -112,7 +114,7 @@ abstract mixin class _$ClaudeAuthStatusDtoCopyWith<$Res> implements $ClaudeAuthS
   factory _$ClaudeAuthStatusDtoCopyWith(_ClaudeAuthStatusDto value, $Res Function(_ClaudeAuthStatusDto) _then) = __$ClaudeAuthStatusDtoCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(fromJson: _boolOrNull) bool? loggedIn
+@JsonKey(fromJson: _boolOrNull) bool? loggedIn,@JsonKey(unknownEnumValue: ClaudeAuthMethod.unknown) ClaudeAuthMethod? authMethod
 });
 
 
@@ -129,10 +131,11 @@ class __$ClaudeAuthStatusDtoCopyWithImpl<$Res>
 
 /// Create a copy of ClaudeAuthStatusDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? loggedIn = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? loggedIn = freezed,Object? authMethod = freezed,}) {
   return _then(_ClaudeAuthStatusDto(
 loggedIn: freezed == loggedIn ? _self.loggedIn : loggedIn // ignore: cast_nullable_to_non_nullable
-as bool?,
+as bool?,authMethod: freezed == authMethod ? _self.authMethod : authMethod // ignore: cast_nullable_to_non_nullable
+as ClaudeAuthMethod?,
   ));
 }
 

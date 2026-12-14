@@ -25,6 +25,11 @@ abstract class HostJsonStore() {
   /// Atomically writes [contents] to [name], replacing any existing file.
   Future<void> write({required String name, required String contents});
 
+  /// Like [write], but [name] is readable and writable only by the current
+  /// user, in a directory only they can open (0600 in 0700). For secrets.
+  /// Windows has no such modes and relies on the user's profile directory.
+  Future<void> writeRestricted({required String name, required String contents});
+
   /// Deletes [name]. A no-op when the file does not exist.
   Future<void> delete({required String name});
 

@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/claude_process_factory.dart";
 import "../api/claude_process_launch.dart";
+import "../models/claude_login_command.dart";
 import "../models/claude_pasted_code.dart";
 import "parsers/claude_login_output_parser.dart";
 
@@ -16,8 +17,11 @@ final class ClaudeAuthenticationException({required final String message}) imple
   String toString() => "ClaudeAuthenticationException: $message";
 }
 
-/// Owns the `claude auth login --claudeai` child of one login attempt.
+/// Owns the Claude Code login child of one login attempt: `claude auth login
+/// --claudeai` for the computer, or `claude setup-token` in a terminal for an
+/// added account.
 final class ClaudeAuthenticationRepository({
+  required final ClaudeLoginCommand _command,
   required final HostClaudeProcessFactory _processFactory,
   required final String _binaryPath,
   required final String _workingDirectory,
@@ -25,6 +29,7 @@ final class ClaudeAuthenticationRepository({
   final Duration _killGrace = const Duration(seconds: 5),
 }) {
   static const int _stderrTailLines = 20;
+  static const Duration _enterDelay = Duration(milliseconds: 200);
 
   final ClaudeLoginOutputParser _parser = const ClaudeLoginOutputParser();
   final Completer<Uri> _authorizationUri = Completer<Uri>();
@@ -34,6 +39,11 @@ final class ClaudeAuthenticationRepository({
   final List<String> _stderrTail = [];
   Future<ClaudeProcessHandle>? _spawn;
   Future<void>? _disposal;
+  final Completer<String> _oauthToken = Completer<String>();
+
+  /// Completes with the token `claude setup-token` prints after the code is
+  /// accepted. Never completes for `auth login`.
+  Future<String> get oauthToken => _oauthToken.future;
 
   /// The last stderr lines with URLs removed, for local failure logs.
   String get stderrTail => _stderrTail.join("\n");
@@ -41,14 +51,20 @@ final class ClaudeAuthenticationRepository({
   /// Spawns the CLI and completes with the sign-in URL it prints. Fails when
   /// the CLI prints an unusable URL or exits first; the caller bounds the wait.
   Future<Uri> start() async {
-    final spawn = _processFactory.spawn(
-      ClaudeProcessLaunch(
-        binaryPath: _binaryPath,
-        arguments: const ["auth", "login", "--claudeai"],
-        workingDirectory: _workingDirectory,
-        environment: _environment,
-      ),
+    final launch = ClaudeProcessLaunch(
+      binaryPath: _binaryPath,
+      arguments: switch (_command) {
+        ClaudeLoginCommand.authLogin => const ["auth", "login", "--claudeai"],
+        ClaudeLoginCommand.setupToken => const ["setup-token"],
+      },
+      workingDirectory: _workingDirectory,
+      environment: _environment,
     );
+    final spawn = switch (_command) {
+      ClaudeLoginCommand.authLogin => _processFactory.spawn(launch),
+      // With plain pipes `setup-token` prints nothing.
+      ClaudeLoginCommand.setupToken => _processFactory.spawnTerminal(launch: launch),
+    };
     _spawn = spawn;
     final process = await spawn;
     // Broken pipes surface on `stdin.done`; the exit code reports the failure.
@@ -60,7 +76,11 @@ final class ClaudeAuthenticationRepository({
     _pipes.add(
       _decodeLines(bytes: process.stdout).listen(
         (line) {
-          if (_authorizationUri.isCompleted) return;
+          if (_authorizationUri.isCompleted) {
+            if (_oauthToken.isCompleted) return;
+            if (_parser.parseOAuthToken(line: line) case final token?) _oauthToken.complete(token);
+            return;
+          }
           switch (_parser.parseLine(line: line)) {
             case ClaudeLoginOutputNone():
               break;
@@ -106,7 +126,17 @@ final class ClaudeAuthenticationRepository({
   /// submission per operation.
   Future<void> submitCode({required ClaudePastedCode code}) async {
     final process = await _started();
-    process.stdin.add(utf8.encode("${code.value}\n"));
+    switch (_command) {
+      case ClaudeLoginCommand.authLogin:
+        process.stdin.add(utf8.encode("${code.value}\n"));
+      case ClaudeLoginCommand.setupToken:
+        // A terminal app reads Enter as a carriage return, and one sent in the
+        // same chunk as the code would be read as part of a paste.
+        process.stdin.add(utf8.encode(code.value));
+        await process.stdin.flush();
+        await Future<void>.delayed(_enterDelay);
+        process.stdin.add(const [0x0d]);
+    }
     await process.stdin.flush();
   }
 
