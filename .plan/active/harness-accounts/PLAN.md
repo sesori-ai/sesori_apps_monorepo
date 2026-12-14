@@ -343,6 +343,12 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    and remove flows reusing the authentication sheet, and a wire source for the remove dialog's session count (Q4).
 8. **App and MCP: account picker for sessions, agents and orchestrator** (~600): new-session picker and remembered
    default, session label, `create_agent` / `list_harnesses` account, orchestrator pick (Q3 A).
+   - `SessionLaunchService` parses `SendPromptErrorResponse(code: refused)` from create-session and shows its message
+     the way prompt sends do, instead of mapping every create error to `serverRejected` (never swallow a tap). The
+     bridge already answers a refused first prompt this way since step 4, e.g. a project that sets its own Claude key.
+     It can't land earlier: before this step the client sends no account selection.
+   - Reviewer note: keep the refusal message all the way through `SessionLaunchService`, alongside the client's
+     `serverRejected` mapping for every other create error.
 9. **Reconcile docs:** `docs/HARNESS_CAPABILITIES.md` (Login initiation, new accounts row), new
    `docs/regression/harness-accounts.md`, update `claude-code-authentication.md` (it says Sesori never sets
    `CLAUDE_CODE_OAUTH_TOKEN` and has no account switching), `session-creation-and-options.md`,

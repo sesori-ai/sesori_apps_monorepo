@@ -42,6 +42,7 @@ export "src/models/claude_pasted_code.dart";
 export "src/models/claude_permission_mode.dart";
 export "src/models/claude_process_purpose.dart";
 export "src/models/claude_project_credential_exception.dart";
+export "src/models/claude_project_settings_exception.dart";
 export "src/models/claude_rate_limit_type.dart";
 export "src/models/claude_subagent_session_id.dart";
 export "src/models/claude_task_notification.dart";

@@ -1386,6 +1386,62 @@ void main() {
       expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
     });
 
+    test("a malformed project settings file fails the launch without its contents reaching any output", () async {
+      const fakeKey = "sk-ant-api03-FAKE-KEY-must-not-leak";
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      final directory = harness.createProjectDirectory(name: "broken-settings");
+      File("$directory/.claude/settings.json")
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"env": {"ANTHROPIC_API_KEY": "$fakeKey"}');
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+      final logs = BufferingStdout();
+      final previousLevel = Log.level;
+      Log.level = LogLevel.verbose;
+      Object? thrown;
+      try {
+        await IOOverrides.runZoned(() async {
+          try {
+            await harness.plugin.createSession(
+              accountId: "account-a",
+              origin: PluginPromptOrigin.user,
+              fastMode: false,
+              directory: directory,
+              parentSessionId: null,
+              parts: const [PluginPromptPart.text(text: "hello")],
+              userVisibleText: "hello",
+              variant: null,
+              agent: "Agent",
+              model: (providerID: "anthropic", modelID: "default"),
+            );
+          } on Object catch (error) {
+            thrown = error;
+          }
+          await pump();
+        }, stderr: () => logs);
+      } finally {
+        Log.level = previousLevel;
+      }
+      await subscription.cancel();
+
+      expect(harness.specs, isEmpty);
+      // The app answers a plugin failure with its text, so this is the caller's body too.
+      expect(
+        thrown,
+        isA<PluginOperationException>().having(
+          (e) => e.cause,
+          "cause",
+          isA<ClaudeProjectSettingsException>().having((e) => e.kind, "kind", ClaudeProjectSettingsErrorKind.malformed),
+        ),
+      );
+      expect(thrown.toString(), isNot(contains(fakeKey)));
+      expect(logs.text, contains("broken-settings"), reason: "the failure is logged");
+      expect(logs.text, isNot(contains(fakeKey)));
+      expect(events.map((event) => event.toString()).join("\n"), isNot(contains(fakeKey)));
+    });
+
     test("stops the processes of a removed account and says why its turn failed", () async {
       await ClaudeAccountTokenStorage(
         store: harness.accountTokenStore,

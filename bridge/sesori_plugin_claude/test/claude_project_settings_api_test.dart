@@ -55,15 +55,18 @@ void main() {
         directory: project(name: "broken", files: {"settings.json": '{"apiKeyHelper": "sk-secret"'}),
       ),
       throwsA(
-        isA<ClaudeProjectSettingsMalformedException>().having(
-          (e) => e.toString(),
-          "text",
-          isNot(contains("sk-secret")),
-        ),
+        isA<ClaudeProjectSettingsException>()
+            .having((e) => e.kind, "kind", ClaudeProjectSettingsErrorKind.malformed)
+            .having((e) => e.toString(), "text", isNot(contains("sk-secret"))),
       ),
     );
     final unreadable = project(name: "unreadable", files: const {});
     Directory("$unreadable/.claude/settings.json").createSync(recursive: true);
-    await expectLater(api.setsOwnCredential(directory: unreadable), throwsA(isA<FileSystemException>()));
+    await expectLater(
+      api.setsOwnCredential(directory: unreadable),
+      throwsA(
+        isA<ClaudeProjectSettingsException>().having((e) => e.kind, "kind", ClaudeProjectSettingsErrorKind.unreadable),
+      ),
+    );
   });
 }
