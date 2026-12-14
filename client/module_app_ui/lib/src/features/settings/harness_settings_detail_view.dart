@@ -196,6 +196,10 @@ class const _HarnessControlCard({
       PluginAuthenticationPresentationCancelling() ||
       PluginAuthenticationPresentationCancellingUncertain() => true,
     };
+    final accounts = HarnessAccountsAvailability.of(
+      plugin: plugin,
+      platform: context.select((ComputerSwitcherCubit cubit) => cubit.state.currentPlatform),
+    );
     final failureReason = _failureReason(plugin: plugin, install: install);
     // A specific start failure reason replaces the generic console hint.
     final actionHint = failureReason == null ? plugin.actionHint ?? plugin.setup.actionHint : null;
@@ -323,9 +327,10 @@ class const _HarnessControlCard({
               ],
             ),
           ),
-          if (_offersAccounts(plugin: plugin)) ...[
+          if (accounts != HarnessAccountsAvailability.none) ...[
             const SizedBox(height: PregoSpacing.xl),
             _HarnessAccounts(
+              availability: accounts,
               plugin: plugin,
               blocked: blocked || globalActionBlocked || action.blocksControls || authenticationActive,
             ),
@@ -395,29 +400,19 @@ class const _HarnessControlCard({
   }
 }
 
-/// Whether [plugin] can hold accounts beside the computer's login: the bridge
-/// advertises it, or it is a harness that would on another platform.
-bool _offersAccounts({required PluginManagementMetadata plugin}) =>
-    plugin.managementCapabilities.contains(PluginManagementCapability.accounts) ||
-    plugin.setup.id == Harness.claude.name ||
-    plugin.setup.id == Harness.codex.name;
-
 /// The computer's login, the added accounts with their actions, and "Add
 /// account". A Claude Code or Codex bridge on Windows offers no accounts yet
 /// and says so; elsewhere a bridge without them shows nothing.
-class const _HarnessAccounts({required final PluginManagementMetadata plugin, required final bool blocked})
-    extends StatelessWidget {
+class const _HarnessAccounts({
+  required final HarnessAccountsAvailability availability,
+  required final PluginManagementMetadata plugin,
+  required final bool blocked,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final pluginId = plugin.setup.id;
-    if (!plugin.managementCapabilities.contains(PluginManagementCapability.accounts)) {
-      final onWindows = context.select(
-        (ComputerSwitcherCubit cubit) =>
-            cubit.state.computers.where((computer) => computer.id == cubit.state.currentId).firstOrNull?.platform ==
-            BridgePlatform.windows,
-      );
-      if (!onWindows) return const SizedBox.shrink();
+    if (availability == HarnessAccountsAvailability.notOnWindows) {
       return SettingsSection(
         title: loc.harnessAccountsTitle,
         child: PregoGroupedRows(
