@@ -47,7 +47,7 @@ void main() {
     uniqueIdentifier: id,
     fatal: fatal,
     reason: "while testing",
-    information: const ["StateType"],
+    information: const ["delta: secret transcript text", 7],
   );
 
   test("before initialization every report stays in the local log", () async {
@@ -71,7 +71,8 @@ void main() {
     final Map<Object?, Object?> error = calls[3].arguments as Map<Object?, Object?>;
     expect(error["exception"], "Bad state: boom");
     expect(error["reason"], "while testing");
-    expect(error["information"], "StateType");
+    // Payload values never reach Crashlytics, only their type/shape.
+    expect(error["information"], "String(length=29)\nint");
     expect(error["fatal"], isFalse);
     expect(error["stackTrace"], isNotEmpty);
     expect(logged, hasLength(3));

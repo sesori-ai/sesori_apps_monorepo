@@ -157,8 +157,9 @@ void main() {
 
   test("native initialization uses explicit options and denies advertising before enabling collection", () {
     final native = File("macos/Runner/DesktopFirebaseAnalyticsChannel.swift").readAsStringSync();
-    expect(native, contains('Bundle.main.path(forResource: "DesktopFirebase-Info", ofType: "plist")'));
-    expect(native, contains("FirebaseApp.configure(options: options)"));
+    final app = File("macos/Runner/DesktopFirebaseApp.swift").readAsStringSync();
+    expect(app, contains('Bundle.main.path(forResource: "DesktopFirebase-Info", ofType: "plist")'));
+    expect(app, contains("FirebaseApp.configure(options: options)"));
     expect(native, contains(".analyticsStorage: .granted"));
     for (final consent in ["adStorage", "adUserData", "adPersonalization"]) {
       expect(native, contains(".$consent: .denied"));

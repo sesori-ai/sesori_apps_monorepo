@@ -27,6 +27,18 @@ import "../platform/desktop_master_key_store.dart";
 // Injectable module providers require a class; bootstrap registers this enum value explicitly.
 const clientPersistenceScope = kReleaseMode ? PersistenceScope.production : PersistenceScope.development;
 
+/// A release build with a compiled bundle identity: source builds have none.
+const bool isDesktopPackagedRelease = kReleaseMode && bool.hasEnvironment(DesktopBundleIdentity.defineName);
+
+/// Crashlytics ships on macOS packaged releases only, so debug and source
+/// builds stay local. Windows and Linux keep the local log.
+FailureReporter selectDesktopFailureReporter({
+  required TargetPlatform platform,
+  required bool packagedRelease,
+  required DesktopFailureReporter localLog,
+  required DesktopCrashlyticsFailureReporter crashlytics,
+}) => platform == TargetPlatform.macOS && packagedRelease ? crashlytics : localLog;
+
 @module
 abstract class RegisterModule() {
   @lazySingleton
@@ -55,15 +67,16 @@ abstract class RegisterModule() {
   DesktopCrashlyticsSdk get desktopCrashlyticsSdk =>
       DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics"));
 
-  // Crashlytics ships on macOS only, and like desktop Firebase analytics only in
-  // packaged release builds (the capability), so debug and source builds stay
-  // local. Windows and Linux keep the local log.
   @lazySingleton
   FailureReporter failureReporter({
-    required AnalyticsRuntimeCapability capability,
     required DesktopFailureReporter localLog,
     required DesktopCrashlyticsFailureReporter crashlytics,
-  }) => defaultTargetPlatform == TargetPlatform.macOS && capability.isEnabled ? crashlytics : localLog;
+  }) => selectDesktopFailureReporter(
+    platform: defaultTargetPlatform,
+    packagedRelease: isDesktopPackagedRelease,
+    localLog: localLog,
+    crashlytics: crashlytics,
+  );
 
   @lazySingleton
   RelayCryptoService get relayCryptoService => RelayCryptoService();

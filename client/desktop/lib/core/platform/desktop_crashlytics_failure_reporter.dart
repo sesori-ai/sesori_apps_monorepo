@@ -9,7 +9,8 @@ import "desktop_failure_reporter.dart";
 
 /// The macOS failure reporter: everything still reaches the local log, and once
 /// [initialize] succeeds it also goes to Crashlytics, the same way the mobile
-/// `CrashlyticsFailureReporter` reports (fatal always, non-fatal once per id).
+/// `CrashlyticsFailureReporter` reports (fatal always, non-fatal once per id),
+/// with `information` reduced to type/shape like the local log.
 @lazySingleton
 class DesktopCrashlyticsFailureReporter({
   required final DesktopFailureReporter _localLog,
@@ -83,7 +84,8 @@ class DesktopCrashlyticsFailureReporter({
       await _sdk.recordError(
         exception: error.toString(),
         reason: reason,
-        information: information.join("\n"),
+        // Only type/shape leaves the device: callers may pass event fields such as transcript text.
+        information: information.map((value) => DesktopFailureReporter.describeInformation(value: value)).join("\n"),
         stackTrace: stackTrace,
         fatal: fatal,
       );

@@ -55,7 +55,7 @@ class DesktopFailureReporter.forTesting({required final DesktopFailureLogSink _l
     required String? reason,
     required Iterable<Object> information,
   }) async {
-    final String informationShape = information.map(_describeInformation).join(", ");
+    final String informationShape = information.map((value) => describeInformation(value: value)).join(", ");
     _logSink(
       message:
           "Handled failure: identifier=${_sanitizeContext(uniqueIdentifier)} "
@@ -66,8 +66,10 @@ class DesktopFailureReporter.forTesting({required final DesktopFailureLogSink _l
     );
   }
 
+  /// Reduces one [FailureReporter] information value to its type/shape, so
+  /// payloads such as transcript text never leave this boundary.
   // ignore: no_slop_linter/prefer_specific_type, FailureReporter information is intentionally opaque at this boundary.
-  static String _describeInformation(Object value) {
+  static String describeInformation({required Object value}) {
     if (value is String) {
       return "String(length=${value.length})";
     }

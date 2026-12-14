@@ -236,6 +236,12 @@ extension GetItInjectableX on _i174.GetIt {
         bundleSource: gh<_i316.InstalledDesktopBundleSource>(),
       ),
     );
+    gh.lazySingleton<_i553.FailureReporter>(
+      () => registerModule.failureReporter(
+        localLog: gh<_i227.DesktopFailureReporter>(),
+        crashlytics: gh<_i9.DesktopCrashlyticsFailureReporter>(),
+      ),
+    );
     gh.lazySingleton<_i948.AnalyticsClient>(
       () => registerModule.analyticsClient(
         client: gh<_i221.DesktopAnalyticsClient>(),
@@ -254,13 +260,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.PluginAuthenticationBrowser>(
       () => _i916.DesktopPluginAuthenticationBrowser(
         urlLauncher: gh<_i948.UrlLauncher>(),
-      ),
-    );
-    gh.lazySingleton<_i553.FailureReporter>(
-      () => registerModule.failureReporter(
-        capability: gh<_i948.AnalyticsRuntimeCapability>(),
-        localLog: gh<_i227.DesktopFailureReporter>(),
-        crashlytics: gh<_i9.DesktopCrashlyticsFailureReporter>(),
       ),
     );
     return this;

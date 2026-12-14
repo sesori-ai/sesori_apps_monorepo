@@ -40,10 +40,11 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   product reporting.
   Account-linked product events are not mirrored into Firebase, avoiding duplicate warehouse rows. The account
   preference still governs those product events, not native usage or the approved account-less authentication events.
-- Desktop Crashlytics follows the same gate: macOS only, after primary-process admission, in a release build with a
+- Desktop Crashlytics uses the same build gate, decided independently of the analytics service: macOS only, after primary-process admission, in a release build with a
   compiled bundle identity, through its own native channel. The failure reporter still writes every failure to the local
   log and, once Crashlytics initializes, also reports it with the mobile reporter's rules: fatal reports always, each
-  non-fatal identifier once. Uncaught framework and asynchronous errors are fatal reports; Crashlytics records them as
+  non-fatal identifier once. Failure `information` reaches Crashlytics as type/shape only, like the local log, so
+  event payloads such as transcript text never leave the device. Uncaught framework and asynchronous errors are fatal reports; Crashlytics records them as
   non-fatal exceptions because they do not end the process, while native crashes are true crashes. Windows, Linux,
   debug, profile and source builds keep the local log only. Release packaging uploads the product's dSYMs before the
   probe build replaces them; an upload failure fails packaging.

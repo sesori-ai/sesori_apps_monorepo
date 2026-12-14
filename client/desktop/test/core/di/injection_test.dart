@@ -28,8 +28,6 @@ class _FixtureDirectory({required final Directory root}) implements PersistenceD
   Future<Directory> resolve() async => root;
 }
 
-class _Module() extends RegisterModule;
-
 class _FixtureMasterStore() implements MasterKeyStore {
   String? value;
 
@@ -152,29 +150,26 @@ void main() {
       localLog: localLog,
       sdk: DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics")),
     );
-    const AnalyticsRuntimeCapability release = AnalyticsRuntimeCapability.enabled();
 
-    FailureReporter bind({required AnalyticsRuntimeCapability capability}) =>
-        _Module().failureReporter(capability: capability, localLog: localLog, crashlytics: crashlytics);
-
-    tearDown(() => debugDefaultTargetPlatformOverride = null);
+    FailureReporter select({required TargetPlatform platform, required bool packagedRelease}) =>
+        selectDesktopFailureReporter(
+          platform: platform,
+          packagedRelease: packagedRelease,
+          localLog: localLog,
+          crashlytics: crashlytics,
+        );
 
     test("a packaged macOS release reports to Crashlytics", () {
-      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      expect(bind(capability: release), same(crashlytics));
+      expect(select(platform: TargetPlatform.macOS, packagedRelease: true), same(crashlytics));
+    });
+
+    test("a macOS debug or source build keeps the local log", () {
+      expect(select(platform: TargetPlatform.macOS, packagedRelease: false), same(localLog));
     });
 
     for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
       test("$platform keeps the local log", () {
-        debugDefaultTargetPlatformOverride = platform;
-        expect(bind(capability: release), same(localLog));
-      });
-    }
-
-    for (final reason in AnalyticsRuntimeDisabledReason.values) {
-      test("a macOS build disabled for $reason keeps the local log", () {
-        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-        expect(bind(capability: AnalyticsRuntimeCapability.disabled(reason: reason)), same(localLog));
+        expect(select(platform: platform, packagedRelease: true), same(localLog));
       });
     }
   });
