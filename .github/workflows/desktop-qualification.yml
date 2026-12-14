@@ -309,13 +309,23 @@ jobs:
           test ! -s build/desktop-macos-gui/product/build-source-changes.patch
       # Crashlytics symbolicates native macOS crashes only with the product's exact
       # dSYMs, which the ephemeral runner discards and the probe build overwrites.
+      # Firebase's closed-source upload-symbols once segfaulted here on arm64 although the
+      # same tool, Xcode and arm64 dSYMs upload cleanly when rerun, so it is retried. Each
+      # upload is an idempotent PUT per UUID. Missing symbols must not block a release.
       - name: Upload product dSYMs to Crashlytics
         if: inputs.mode == 'macos-packaging'
         run: |
-          set -euo pipefail
-          client/desktop/build/macos/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols \
-            -gsp client/desktop/macos/Runner/DesktopFirebase-Info.plist -p mac \
-            client/desktop/build/macos/Build/Products/Release
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            status=0
+            client/desktop/build/macos/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols \
+              -gsp client/desktop/macos/Runner/DesktopFirebase-Info.plist -p mac \
+              client/desktop/build/macos/Build/Products/Release || status=$?
+            [[ "$status" == 0 ]] && exit 0
+            echo "upload-symbols attempt $attempt exited with $status"
+          done
+          find ~/Library/Logs/DiagnosticReports -name 'upload-symbols*' -exec head -n 80 {} + || true
+          echo "::warning::Crashlytics dSYM upload failed for macOS ${{ matrix.arch }}; native crashes of this build stay unsymbolicated."
       - name: Compile separate target platform probe on ARM
         run: |
           set -euo pipefail
