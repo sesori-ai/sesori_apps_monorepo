@@ -170,17 +170,33 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   // An area a rebuild drops, as a list's does with a row, stays registered
   // until the frame ends, after the paint, with its text already out of the
   // render tree, where the outer area's highlight cannot measure it.
+  //
+  // An area still out of the tree once the frame ends also leaves the
+  // selection around it, such as a list's. An exception while a dropped row
+  // unmounts leaves the rest of the row undisposed, and that selection would
+  // measure it when it orders new text. An area that comes back in the same
+  // frame, as a moved one does, stays in that selection.
   @override
   void deactivate() {
     _outer?._selectionDelegate.nested.remove(_selectionDelegate);
+    _deactivated = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _deactivated) _selectionDelegate.markAreaInTree(inTree: false);
+    });
     super.deactivate();
   }
 
   @override
   void activate() {
     super.activate();
+    _deactivated = false;
+    _selectionDelegate.markAreaInTree(inTree: true);
     _outer?._selectionDelegate.nested.add(_selectionDelegate);
   }
+
+  /// Whether the area is out of the tree, between a deactivate and an
+  /// activate or its dispose.
+  bool _deactivated = false;
 
   @override
   void dispose() {
@@ -754,15 +770,31 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
     if (_unlaidOut.isNotEmpty) SchedulerBinding.instance.addPostFrameCallback(_addLaidOut);
   }
 
-  /// Whether [selectable]'s box has been laid out. Only a container's box,
-  /// such as a [Text]'s, can be checked; other selectables count as laid out.
+  /// Whether [selectable]'s box is in the tree and has been laid out. Only a
+  /// container's box, such as a [Text]'s, can be checked; other selectables
+  /// count as laid out.
   static bool _hasLayout({required Selectable selectable}) => switch (selectable) {
-    State(mounted: true, :final context) => switch (context.findRenderObject()) {
-      RenderBox(hasSize: false) => false,
+    State(mounted: true, :final Element context) => switch (context.renderObject) {
+      RenderBox(attached: false) || RenderBox(hasSize: false) => false,
       _ => true,
     },
     _ => true,
   };
+
+  /// Whether this delegate's area is in the tree. Out of it, the area holds
+  /// no content, so its container leaves the selection around it, and joins
+  /// it again when the area comes back.
+  bool _areaInTree = true;
+
+  void markAreaInTree({required bool inTree}) {
+    if (_areaInTree == inTree) return;
+    _areaInTree = inTree;
+    notifyListeners();
+  }
+
+  @override
+  SelectionGeometry get value =>
+      _areaInTree ? super.value : const SelectionGeometry(status: SelectionStatus.none, hasContent: false);
 
   @override
   void dispose() {
