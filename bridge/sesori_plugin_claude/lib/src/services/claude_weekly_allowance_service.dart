@@ -32,6 +32,10 @@ final class ClaudeWeeklyAllowanceService({
   Stream<PluginWeeklyAllowance> get readings => _readings.stream;
 
   Future<PluginWeeklyAllowance?> read() {
+    // Join a probe on its way first: once started it is a resident process
+    // too, and the first caller tears it down.
+    final probe = _probe;
+    if (probe != null) return probe;
     final sessionId = _processes.anyResidentSessionId;
     if (sessionId != null) return _readUsage(sessionId: sessionId);
     return _probe ??= _readWithProbe().whenComplete(() => _probe = null);
