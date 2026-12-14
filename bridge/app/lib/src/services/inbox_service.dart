@@ -18,6 +18,7 @@ import "../repositories/todo_repository.dart";
 import "inbox_answer_notice_builder.dart";
 import "page_draft_service.dart";
 import "page_submission_validator.dart";
+import "secret_service.dart";
 import "sesori_message_service.dart";
 import "session_notice_service.dart";
 import "work_list_service.dart";
@@ -156,6 +157,7 @@ class InboxService({
   required final WorkListService _work,
   required final SesoriMessageService _messages,
   required final InboxRelayRepository _relays,
+  required final SecretService _secrets,
 }) {
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
 
@@ -749,10 +751,21 @@ class InboxService({
       required: page.action == null ? RequiredAnswers.optional : RequiredAnswers.enforced,
     );
     if (invalid.isNotEmpty) return PageSubmitInvalid(questionIds: invalid);
+    // Secrets leave the answers before they are stored or told: only
+    // Sesori and the agent the page was filed for learn their ids.
+    final receivers = await _secretReceivers(page: page);
+    final kept = _secrets.intake(page: page.page, answers: answers, receiverSessionIds: receivers);
     // Settles only at the revision validated above, so a concurrent update
     // or settle makes this write miss instead of mixing two revisions.
-    final answered = await _pages.answer(id: pageId, revision: revision, answers: answers, note: note);
+    final answered = await _pages.answer(id: pageId, revision: revision, answers: kept, note: note).onError<Object>((
+      error,
+      stack,
+    ) {
+      _secrets.discard(answers: kept);
+      Error.throwWithStackTrace(error, stack);
+    });
     if (answered == null) {
+      _secrets.discard(answers: kept);
       return switch (await _pages.find(id: pageId)) {
         QuestionPage(state: QuestionPagePending()) => const PageSubmitChanged(),
         _ => const PageSubmitAlreadySettled(),
@@ -1181,6 +1194,17 @@ class InboxService({
     if (summary != null && summary.length > maxTodoSummaryLength) {
       throw const InboxRefusedException(reason: InboxRefusal.summaryTooLong);
     }
+  }
+
+  /// The sessions that hear [page]'s answers: Sesori's, and the agent's it
+  /// was filed for.
+  Future<Set<String>> _secretReceivers({required QuestionPage page}) async {
+    final forAgentId = page.forAgentId;
+    final (orchestrator, forAgent) = await (
+      _agents.orchestratorOf(profileId: page.profileId),
+      forAgentId == null ? Future<SesoriAgent?>.value() : _agents.agentById(agentId: forAgentId),
+    ).wait;
+    return {?orchestrator?.sessionId, ?forAgent?.sessionId};
   }
 
   /// The calling orchestrator's page [pageId], while it still waits and is

@@ -1,4 +1,5 @@
 import "dart:io";
+import "dart:math";
 
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
@@ -7,6 +8,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
@@ -20,6 +22,7 @@ import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
+import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/user_notification_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
@@ -105,6 +108,7 @@ void main() {
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
+      secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
       relays: InboxRelayRepository(dao: records, clock: testClock),
     );
     addTearDown(inbox.dispose);

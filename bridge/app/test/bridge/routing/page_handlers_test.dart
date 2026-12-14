@@ -2,7 +2,9 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/agent_page_repository.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/agent_page.dart";
+import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/routing/lookup_page_handler.dart";
 import "package:sesori_bridge/src/routing/submit_page_handler.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
@@ -10,6 +12,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
+import "../../helpers/captured_output.dart";
 import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
 
@@ -58,6 +61,48 @@ const _sections = [
   ),
 ];
 
+/// A value that must never leave the secret store.
+const _fakeSecret = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
+
+const _secretSections = [
+  PageSection(
+    heading: null,
+    body: null,
+    images: [],
+    questions: [
+      PageQuestion(
+        id: "token",
+        title: "API token",
+        body: null,
+        images: [],
+        kind: PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+        isRequired: true,
+      ),
+      PageQuestion(
+        id: "login",
+        title: "Registry login",
+        body: null,
+        images: [],
+        kind: PageQuestionKind.secret(form: PageSecretForm.usernamePassword, retention: PageSecretRetention.ephemeral),
+        isRequired: false,
+      ),
+    ],
+  ),
+];
+
+const _secretAnswers = [
+  PageAnswer(
+    questionId: "token",
+    value: PageAnswerValue.secretKey(key: _fakeSecret),
+    note: null,
+  ),
+  PageAnswer(
+    questionId: "login",
+    value: PageAnswerValue.secretLogin(username: "octocat", password: _fakeSecret),
+    note: null,
+  ),
+];
+
 const _palette = PageAnswer(
   questionId: "palette",
   value: PageAnswerValue.choice(optionId: "cool"),
@@ -71,6 +116,7 @@ void main() {
   late RecordingSessionNotices notices;
   late LookupPageHandler lookup;
   late SubmitPageHandler submit;
+  late EphemeralSecretRepository secrets;
 
   setUp(() async {
     plugin = FakeBridgePlugin();
@@ -89,6 +135,7 @@ void main() {
     final agentPages = buildTestAgentPages(database: db, plugin: plugin);
     pages = agentPages.pages;
     notices = agentPages.notices;
+    secrets = agentPages.secrets;
     addTearDown(pages.dispose);
     lookup = LookupPageHandler(agentPageService: agentPages.service);
     submit = SubmitPageHandler(agentPageService: agentPages.service);
@@ -310,6 +357,156 @@ void main() {
         expect(response.status, 404);
       }
       expect(await look(sessionId: "ses-1", requestId: page.id), isA<PageLookupPending>());
+    });
+  });
+  group("secret questions", () {
+    Future<PendingPage> addSecretPage() => pages.add(
+      sessionId: "ses-child",
+      displaySessionId: "ses-1",
+      title: "Credentials",
+      intro: null,
+      sections: _secretSections,
+    );
+
+    test("keep the value only in the secret store: never the database, the lookup, the notice or the logs", () async {
+      final page = await addSecretPage();
+
+      late final RelayResponse response;
+      final output = await captureOutput(() async {
+        response = await submit.routeForTest(
+          makeRequest(
+            "POST",
+            "/page/submit",
+            body: jsonEncode(submission(requestId: page.id, sessionId: "ses-1", answers: _secretAnswers).toJson()),
+          ),
+        );
+        await pumpEventQueue();
+      });
+
+      expect(response.status, 200, reason: response.body);
+      expect(output, contains("Page ${page.id} was answered"), reason: "the logs were captured");
+      expect(output, isNot(contains(_fakeSecret)));
+      final rows = await db.customSelect("SELECT * FROM agent_pages").get();
+      expect(rows.map((row) => row.data.toString()).join(), isNot(contains(_fakeSecret)));
+
+      // Read back from the database, as a reloading device sees it.
+      final lookup = await look(sessionId: "ses-1", requestId: page.id);
+      expect(jsonEncode(lookup.toJson()), isNot(contains(_fakeSecret)));
+      final answers = switch (lookup) {
+        PageLookupAnswered(:final answers) => answers,
+        _ => fail("Not answered: $lookup"),
+      };
+      final [tokenId, loginId] = [
+        for (final answer in answers)
+          switch (answer.value) {
+            PageSecretProvided(:final secretId) => secretId,
+            _ => fail("No marker for ${answer.questionId}"),
+          },
+      ];
+
+      final [delivered] = notices.delivered;
+      expect(delivered.sessionId, "ses-1");
+      final notice = noticeText(delivered.notice);
+      expect(notice, isNot(contains(_fakeSecret)));
+      expect(
+        notice,
+        contains("- token “API token”: secret provided as secret_id $tokenId: a key, kept for a day at most"),
+      );
+      expect(
+        notice,
+        contains(
+          "- login “Registry login”: secret provided as secret_id $loginId: a username and password, "
+          "kept for a day at most",
+        ),
+      );
+
+      final token = secrets.find(id: tokenId);
+      expect(token?.value, isA<SecretKeyValue>().having((value) => value.key, "key", _fakeSecret));
+      // Only the session the notice went to holds the id.
+      expect(token?.receiverSessionIds, {"ses-1"});
+      expect(
+        secrets.find(id: loginId)?.value,
+        isA<SecretLoginValue>().having((value) => value.password, "password", _fakeSecret),
+      );
+    });
+
+    test("a failed answer write drops the secrets it took in", () async {
+      final page = await addSecretPage();
+      await db.customStatement(
+        "CREATE TRIGGER fail_settle BEFORE UPDATE ON agent_pages BEGIN SELECT RAISE(ABORT, 'disk'); END",
+      );
+
+      await expectLater(send(submission(requestId: page.id, answers: _secretAnswers)), throwsA(anything));
+
+      expect(secrets.count, 0);
+      expect(await look(sessionId: "ses-1", requestId: page.id), isA<PageLookupPending>());
+    });
+
+    group("refuse", () {
+      final cases = <String, List<PageAnswer>>{
+        "an empty key": const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.secretKey(key: ""),
+            note: null,
+          ),
+        ],
+        "a login without a password": const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.secretKey(key: _fakeSecret),
+            note: null,
+          ),
+          PageAnswer(
+            questionId: "login",
+            value: PageAnswerValue.secretLogin(username: "octocat", password: ""),
+            note: null,
+          ),
+        ],
+        "a login for a key": const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.secretLogin(username: "octocat", password: _fakeSecret),
+            note: null,
+          ),
+        ],
+        "a marker sent as an answer": const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.secretProvided(secretId: "sec_guess"),
+            note: null,
+          ),
+        ],
+      };
+      for (final MapEntry(key: name, value: answers) in cases.entries) {
+        test(name, () async {
+          final page = await addSecretPage();
+
+          expect(await send(submission(requestId: page.id, answers: answers)), isA<PageSubmitInvalid>());
+          expect(await look(sessionId: "ses-1", requestId: page.id), isA<PageLookupPending>());
+        });
+      }
+
+      test("a secret on a text question", () async {
+        final page = await addPage();
+
+        expect(
+          await send(
+            submission(
+              requestId: page.id,
+              answers: const [
+                _palette,
+                PageAnswer(
+                  questionId: "name",
+                  value: PageAnswerValue.secretKey(key: _fakeSecret),
+                  note: null,
+                ),
+              ],
+            ),
+          ),
+          const PageSubmitResult.invalid(questionIds: ["name"]),
+        );
+      });
     });
   });
 }

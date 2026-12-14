@@ -45,6 +45,30 @@ sealed class PageQuestion with _$PageQuestion {
   factory fromJson(Map<String, dynamic> json) => _$PageQuestionFromJson(json);
 }
 
+/// What a secret question asks for.
+enum PageSecretForm() {
+  /// One value, such as an API key or a token.
+  key,
+
+  /// A username and a password.
+  usernamePassword,
+
+  /// A form this build does not know.
+  unknown,
+}
+
+/// How long the bridge keeps a secret the user gave.
+enum PageSecretRetention() {
+  /// Until the user deletes it.
+  persistent,
+
+  /// A day at most; the agent that received it can forget it sooner.
+  ephemeral,
+
+  /// A retention this build does not know.
+  unknown,
+}
+
 /// How a question is answered. Only choice questions carry options.
 @Freezed(
   unionKey: "type",
@@ -59,6 +83,13 @@ sealed class PageQuestionKind with _$PageQuestionKind {
   const factory single({required List<PageOption> options}) = PageSingleChoice;
   const factory multiple({required List<PageOption> options}) = PageMultipleChoice;
   const factory text() = PageTextInput;
+
+  /// A secret the user types. It goes only to the bridge, which keeps it out
+  /// of every page, notice and log, and shows them a [PageSecretProvided].
+  const factory secret({
+    @JsonKey(unknownEnumValue: PageSecretForm.unknown) required PageSecretForm form,
+    @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required PageSecretRetention retention,
+  }) = PageSecretInput;
 
   factory fromJson(Map<String, dynamic> json) => _$PageQuestionKindFromJson(json);
 }
@@ -116,6 +147,19 @@ sealed class PageAnswerValue with _$PageAnswerValue {
   const factory choice({required String optionId}) = PageChoiceAnswer;
   const factory choices({required List<String> optionIds}) = PageChoicesAnswer;
   const factory text({required String text}) = PageTextAnswer;
+
+  /// A [PageSecretForm.key] secret, sent only from the app to the bridge in
+  /// a submit. The bridge swaps it for a [PageSecretProvided] on arrival.
+  const factory secretKey({required String key}) = PageSecretKeyAnswer;
+
+  /// A [PageSecretForm.usernamePassword] secret, sent only from the app to
+  /// the bridge in a submit. The bridge swaps it for a [PageSecretProvided]
+  /// on arrival.
+  const factory secretLogin({required String username, required String password}) = PageSecretLoginAnswer;
+
+  /// The only form of a secret answer the bridge stores or sends out: the id
+  /// the bridge keeps the value under.
+  const factory secretProvided({required String secretId}) = PageSecretProvided;
 
   factory fromJson(Map<String, dynamic> json) => _$PageAnswerValueFromJson(json);
 }

@@ -1,6 +1,7 @@
 import "dart:async";
-
+import "dart:convert";
 import "dart:io";
+import "dart:math";
 
 import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
@@ -8,7 +9,9 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/repositories/agent_page_repository.dart";
 import "package:sesori_bridge/src/repositories/attachment_thumbnail_builder.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
+import "package:sesori_bridge/src/repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
@@ -19,7 +22,9 @@ import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
+import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgePluginApi;
 
 import "single_plugin_repository_test_support.dart";
@@ -122,15 +127,17 @@ PageDraftService buildTestPageDraftService({required String imagesRoot}) => Page
 
 /// A real [AgentPageService] on [database], copying page images under
 /// [imagesRoot].
-({AgentPageService service, AgentPageRepository pages}) buildTestAgentPageService({
+({AgentPageService service, AgentPageRepository pages, EphemeralSecretRepository secrets}) buildTestAgentPageService({
   required AppDatabase database,
   required SessionRepository sessions,
   required SessionNoticeService notices,
   required String imagesRoot,
 }) {
   final pages = AgentPageRepository(dao: AgentPagesDao(database: database));
+  final secrets = EphemeralSecretRepository();
   return (
     pages: pages,
+    secrets: secrets,
     service: AgentPageService(
       pages: pages,
       sessions: sessions,
@@ -138,13 +145,20 @@ PageDraftService buildTestPageDraftService({required String imagesRoot}) => Page
       validator: const PageSubmissionValidator(),
       archive: ArchivedSessionValidator(sessionRepository: sessions),
       notices: notices,
+      secrets: SecretService(secrets: secrets, random: Random(0)),
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     ),
   );
 }
 
 /// [buildTestAgentPageService] for handler tests that never send images.
-({AgentPageService service, AgentPageRepository pages, RecordingSessionNotices notices}) buildTestAgentPages({
+({
+  AgentPageService service,
+  AgentPageRepository pages,
+  RecordingSessionNotices notices,
+  EphemeralSecretRepository secrets,
+})
+buildTestAgentPages({
   required AppDatabase database,
   required BridgePluginApi plugin,
 }) {
@@ -160,7 +174,7 @@ PageDraftService buildTestPageDraftService({required String imagesRoot}) => Page
     notices: notices,
     imagesRoot: "${Directory.systemTemp.path}/unused-page-images",
   );
-  return (service: built.service, pages: built.pages, notices: notices);
+  return (service: built.service, pages: built.pages, notices: notices, secrets: built.secrets);
 }
 
 /// Stores a pending page from [sessionId] and returns its id.
@@ -174,3 +188,14 @@ Future<String> addTestPage({required AgentPageRepository pages, required String 
   );
   return page.id;
 }
+
+/// [notice] as its session reads it, then the detail the app shows.
+String noticeText(SessionNotice notice) => [
+  buildSessionNotice(
+    summary: notice.summary,
+    guidance: notice.guidance,
+    reference: notice.reference,
+    frame: notice.detail?.toFrame(),
+  ),
+  jsonEncode(notice.detail?.toJson()),
+].join("\n");

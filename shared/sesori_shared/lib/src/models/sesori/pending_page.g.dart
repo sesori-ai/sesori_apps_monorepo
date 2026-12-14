@@ -102,6 +102,39 @@ PageTextInput _$PageTextInputFromJson(Map json) =>
 Map<String, dynamic> _$PageTextInputToJson(PageTextInput instance) =>
     <String, dynamic>{'type': instance.$type};
 
+PageSecretInput _$PageSecretInputFromJson(Map json) => PageSecretInput(
+  form: $enumDecode(
+    _$PageSecretFormEnumMap,
+    json['form'],
+    unknownValue: PageSecretForm.unknown,
+  ),
+  retention: $enumDecode(
+    _$PageSecretRetentionEnumMap,
+    json['retention'],
+    unknownValue: PageSecretRetention.unknown,
+  ),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$PageSecretInputToJson(PageSecretInput instance) =>
+    <String, dynamic>{
+      'form': _$PageSecretFormEnumMap[instance.form]!,
+      'retention': _$PageSecretRetentionEnumMap[instance.retention]!,
+      'type': instance.$type,
+    };
+
+const _$PageSecretFormEnumMap = {
+  PageSecretForm.key: 'key',
+  PageSecretForm.usernamePassword: 'usernamePassword',
+  PageSecretForm.unknown: 'unknown',
+};
+
+const _$PageSecretRetentionEnumMap = {
+  PageSecretRetention.persistent: 'persistent',
+  PageSecretRetention.ephemeral: 'ephemeral',
+  PageSecretRetention.unknown: 'unknown',
+};
+
 _PageSection _$PageSectionFromJson(Map json) => _PageSection(
   heading: json['heading'] as String?,
   body: json['body'] as String?,
@@ -190,6 +223,39 @@ PageTextAnswer _$PageTextAnswerFromJson(Map json) => PageTextAnswer(
 
 Map<String, dynamic> _$PageTextAnswerToJson(PageTextAnswer instance) =>
     <String, dynamic>{'text': instance.text, 'type': instance.$type};
+
+PageSecretKeyAnswer _$PageSecretKeyAnswerFromJson(Map json) =>
+    PageSecretKeyAnswer(
+      key: json['key'] as String,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$PageSecretKeyAnswerToJson(
+  PageSecretKeyAnswer instance,
+) => <String, dynamic>{'key': instance.key, 'type': instance.$type};
+
+PageSecretLoginAnswer _$PageSecretLoginAnswerFromJson(Map json) =>
+    PageSecretLoginAnswer(
+      username: json['username'] as String,
+      password: json['password'] as String,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$PageSecretLoginAnswerToJson(
+  PageSecretLoginAnswer instance,
+) => <String, dynamic>{
+  'username': instance.username,
+  'password': instance.password,
+  'type': instance.$type,
+};
+
+PageSecretProvided _$PageSecretProvidedFromJson(Map json) => PageSecretProvided(
+  secretId: json['secretId'] as String,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$PageSecretProvidedToJson(PageSecretProvided instance) =>
+    <String, dynamic>{'secretId': instance.secretId, 'type': instance.$type};
 
 _SubmitPageRequest _$SubmitPageRequestFromJson(Map json) => _SubmitPageRequest(
   requestId: json['requestId'] as String,

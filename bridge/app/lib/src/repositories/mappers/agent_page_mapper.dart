@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart"
         PageQuestion,
         PageQuestionKind,
         PageQuestionKindUnknown,
+        PageSecretInput,
         PageSection,
         PageSingleChoice,
         PageTextInput,
@@ -56,7 +57,7 @@ extension AgentPageMapper on PendingPage {
           PageSingleChoice(:final options) || PageMultipleChoice(:final options) => [
             for (final option in options) ?option.image?.path,
           ],
-          PageTextInput() || PageQuestionKindUnknown() => const <String>[],
+          PageTextInput() || PageSecretInput() || PageQuestionKindUnknown() => const <String>[],
         },
       ],
     ],
@@ -87,7 +88,7 @@ extension AgentPageMapper on PendingPage {
     PageQuestionKind kind({required PageQuestionKind kind}) => switch (kind) {
       PageSingleChoice(options: final choices) => PageSingleChoice(options: options(options: choices)),
       PageMultipleChoice(options: final choices) => PageMultipleChoice(options: options(options: choices)),
-      PageTextInput() || PageQuestionKindUnknown() => kind,
+      PageTextInput() || PageSecretInput() || PageQuestionKindUnknown() => kind,
     };
     return PendingPage(
       id: id,

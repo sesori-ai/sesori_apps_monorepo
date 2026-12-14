@@ -57,6 +57,10 @@ class const PageDraftArgumentsMapper() {
       PageTooManyOptions(:final questionId) =>
         "Question $questionId has more than ${PageDraftService.maxOptions} options.",
       PageDuplicateQuestionId(:final questionId) => "Two questions have the id $questionId.",
+      PagePersistentSecretUnavailable(:final questionId) =>
+        "Question $questionId asks for a persistent secret, but this computer can't keep secrets past a day. "
+            "Ask with retention ephemeral (kept 1 day in memory, lost when the bridge restarts) and store the secret "
+            "yourself if you need it longer.",
       PageDuplicateOptionId(:final questionId, :final optionId) =>
         "Question $questionId has two options with the id $optionId.",
       PageImageRejected(:final path, :final problem) => switch (problem) {

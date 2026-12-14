@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 import "dart:io";
+import "dart:math";
 
 import "package:clock/clock.dart";
 import "package:image/image.dart" as img;
@@ -9,10 +10,12 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/inbox_settled_cursor.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
@@ -27,6 +30,7 @@ import "package:sesori_bridge/src/routing/open_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/reject_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/request_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_draft_arguments_mapper.dart";
 import "package:sesori_bridge/src/routing/settle_todo_handler.dart";
 import "package:sesori_bridge/src/routing/submit_inbox_page_handler.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
@@ -34,6 +38,7 @@ import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
+import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
@@ -44,6 +49,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
+import "../../helpers/captured_output.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/scripted_session_notices.dart";
@@ -117,6 +123,7 @@ void main() {
   late SesoriMessageRepository messages;
   late List<InboxCounts> counts;
   late List<InboxItemPush> pushes;
+  late EphemeralSecretRepository secrets;
 
   Future<void> addSession({required String sessionId}) => insertTestSession(
     db: db,
@@ -193,6 +200,7 @@ void main() {
       clock: ticking,
     );
     messages = SesoriMessageRepository(dao: records, clock: ticking);
+    secrets = EphemeralSecretRepository();
     service = InboxService(
       agents: agents,
       profiles: profiles,
@@ -204,6 +212,7 @@ void main() {
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
+      secrets: SecretService(secrets: secrets, random: Random(0)),
       relays: InboxRelayRepository(dao: records, clock: ticking),
     );
     addTearDown(service.dispose);
@@ -904,6 +913,210 @@ void main() {
       call("file_todo", {"title": "Sign", "details": "The contract", "priority": "asap"}),
       throwsA(isA<InvalidToolArguments>()),
     );
+  });
+
+  test("a persistent secret question is refused with how to ask instead", () async {
+    PageQuestionDraft secret({required String id, required PageSecretRetention retention}) => PageQuestionDraft(
+      id: id,
+      title: "Token $id",
+      body: null,
+      images: const [],
+      kind: PageSecretDraft(form: PageSecretForm.key, retention: retention),
+      isRequired: true,
+    );
+
+    final refused = await service.filePage(
+      caller: _orchestrator,
+      draft: PageDraft(
+        title: "Deploy",
+        intro: null,
+        sections: [
+          _section(
+            questions: [
+              secret(id: "day", retention: PageSecretRetention.ephemeral),
+              secret(id: "kept", retention: PageSecretRetention.persistent),
+            ],
+          ),
+        ],
+      ),
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+    );
+
+    final problem = switch (refused) {
+      InboxPageDraftRejected(:final problem) => problem,
+      InboxPageWritten() => fail("A persistent secret was filed with no store to keep it"),
+    };
+    expect(problem, isA<PagePersistentSecretUnavailable>().having((p) => p.questionId, "questionId", "kept"));
+    expect(
+      const PageDraftArgumentsMapper().problemText(problem: problem),
+      "Question kept asks for a persistent secret, but this computer can't keep secrets past a day. Ask with "
+      "retention ephemeral (kept 1 day in memory, lost when the bridge restarts) and store the secret yourself if "
+      "you need it longer.",
+    );
+    expect(
+      (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).pages,
+      isEmpty,
+    );
+
+    // An ephemeral one is filed, and never required: an app without a secret field skips it.
+    final pageId = await filePage(
+      questions: [secret(id: "day", retention: PageSecretRetention.ephemeral)],
+    );
+    final [question] = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single.page.sections.single.questions;
+    expect(pageId, isNotEmpty);
+    expect(
+      question.kind,
+      const PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+    );
+    expect(question.isRequired, isFalse);
+  });
+
+  test("a secret answer stays in the secret store: never a database row, the inbox, a notice, "
+      "list_question_pages or the logs", () async {
+    const fakeSecret = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
+    final page = await pages.add(
+      profileId: seo.profileId,
+      sessionId: _orchestrator.sessionId,
+      title: "Deploy",
+      intro: null,
+      sections: const [
+        PageSection(
+          heading: null,
+          body: null,
+          images: [],
+          questions: [
+            PageQuestion(
+              id: "token",
+              title: "Deploy token",
+              body: null,
+              images: [],
+              kind: PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+              isRequired: false,
+            ),
+          ],
+        ),
+      ],
+      priority: SesoriInboxPriority.normal,
+      forAgentId: seo.id,
+      action: null,
+    );
+
+    final output = await captureOutput(() async {
+      expect(
+        await service.submitPage(
+          pageId: page.page.id,
+          revision: page.revision,
+          answers: const [
+            PageAnswer(
+              questionId: "token",
+              value: PageAnswerValue.secretKey(key: fakeSecret),
+              note: null,
+            ),
+          ],
+          note: null,
+        ),
+        const PageSubmitResult.accepted(),
+      );
+      await pumpEventQueue();
+    });
+
+    expect(output, contains("Question page ${page.page.id} was answered"), reason: "the logs were captured");
+    expect(output, isNot(contains(fakeSecret)));
+    final tables = await db.customSelect("SELECT name FROM sqlite_master WHERE type = 'table'").get();
+    for (final table in tables) {
+      final name = table.read<String>("name");
+      final rows = await db.customSelect('SELECT * FROM "$name"').get();
+      expect(rows.map((row) => row.data.toString()).join(), isNot(contains(fakeSecret)), reason: name);
+    }
+
+    final inbox = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
+    expect(jsonEncode(inbox.toJson()), isNot(contains(fakeSecret)));
+    final secretId = switch (inbox.pages.single.state) {
+      SesoriInboxPageAnswered(answers: [PageAnswer(value: PageSecretProvided(:final secretId))]) => secretId,
+      final state => fail("No marker: ${state.toJson()}"),
+    };
+
+    final group = InboxToolGroup(
+      inbox: service,
+      reports: UnusedIssueReportService(),
+      notifications: UnusedUserNotificationService(),
+    );
+    final listed = await group.call(
+      tool: "list_question_pages",
+      caller: _orchestrator,
+      arguments: {"status": "settled"},
+    );
+    expect(listed.text, contains("- token “Deploy token”: secret provided as secret_id $secretId"));
+    expect(listed.text, isNot(contains(fakeSecret)));
+
+    // Sesori's answers notice and the relay to the agent the page was filed for.
+    expect(notices.sent, isNotEmpty);
+    for (final sent in notices.sent) {
+      expect(noticeText(sent.notice), isNot(contains(fakeSecret)), reason: sent.sessionId);
+    }
+    expect(
+      notices.sent.map((sent) => noticeText(sent.notice)).join(),
+      contains("secret provided as secret_id $secretId"),
+    );
+
+    final stored = secrets.find(id: secretId);
+    expect(stored?.value, isA<SecretKeyValue>().having((value) => value.key, "key", fakeSecret));
+    expect(stored?.receiverSessionIds, {_orchestrator.sessionId, "seo"});
+  });
+
+  test("a failed answer write drops the secret it took in", () async {
+    final page = await pages.add(
+      profileId: seo.profileId,
+      sessionId: _orchestrator.sessionId,
+      title: "Deploy",
+      intro: null,
+      sections: const [
+        PageSection(
+          heading: null,
+          body: null,
+          images: [],
+          questions: [
+            PageQuestion(
+              id: "token",
+              title: "Deploy token",
+              body: null,
+              images: [],
+              kind: PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+              isRequired: false,
+            ),
+          ],
+        ),
+      ],
+      priority: SesoriInboxPriority.normal,
+      forAgentId: seo.id,
+      action: null,
+    );
+    await db.customStatement(
+      "CREATE TRIGGER fail_answer BEFORE UPDATE ON sesori_question_pages BEGIN SELECT RAISE(ABORT, 'disk'); END",
+    );
+
+    await expectLater(
+      service.submitPage(
+        pageId: page.page.id,
+        revision: page.revision,
+        answers: const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.secretKey(key: "sk-FAKE"),
+            note: null,
+          ),
+        ],
+        note: null,
+      ),
+      throwsA(anything),
+    );
+
+    expect(secrets.count, 0);
+    expect((await pages.find(id: page.page.id))?.state, isA<QuestionPagePending>());
   });
 
   test("list_question_pages finds settled pages and their answers by status and query", () async {

@@ -238,6 +238,10 @@ PageQuestionKind _$PageQuestionKindFromJson(
           return PageTextInput.fromJson(
             json
           );
+                case 'secret':
+          return PageSecretInput.fromJson(
+            json
+          );
         
           default:
             return PageQuestionKindUnknown.fromJson(
@@ -421,6 +425,44 @@ bool operator ==(Object other) {
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode => runtimeType.hashCode;
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSecretInput implements PageQuestionKind {
+  const PageSecretInput({@JsonKey(unknownEnumValue: PageSecretForm.unknown) required this.form, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention,  String? $type}): $type = $type ?? 'secret';
+  factory PageSecretInput.fromJson(Map<String, dynamic> json) => _$PageSecretInputFromJson(json);
+
+@JsonKey(unknownEnumValue: PageSecretForm.unknown) final  PageSecretForm form;
+@JsonKey(unknownEnumValue: PageSecretRetention.unknown) final  PageSecretRetention retention;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSecretInputToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSecretInput&&(identical(other.form, form) || other.form == form)&&(identical(other.retention, retention) || other.retention == retention));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,form,retention);
+}
 
 
 
@@ -665,6 +707,18 @@ PageAnswerValue _$PageAnswerValueFromJson(
           return PageTextAnswer.fromJson(
             json
           );
+                case 'secretKey':
+          return PageSecretKeyAnswer.fromJson(
+            json
+          );
+                case 'secretLogin':
+          return PageSecretLoginAnswer.fromJson(
+            json
+          );
+                case 'secretProvided':
+          return PageSecretProvided.fromJson(
+            json
+          );
         
           default:
             return PageAnswerUnknown.fromJson(
@@ -843,6 +897,118 @@ bool operator ==(Object other) {
 @override
 int get hashCode {
     return Object.hash(runtimeType,text);
+}
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSecretKeyAnswer implements PageAnswerValue {
+  const PageSecretKeyAnswer({required this.key,  String? $type}): $type = $type ?? 'secretKey';
+  factory PageSecretKeyAnswer.fromJson(Map<String, dynamic> json) => _$PageSecretKeyAnswerFromJson(json);
+
+ final  String key;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSecretKeyAnswerToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSecretKeyAnswer&&(identical(other.key, key) || other.key == key));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,key);
+}
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSecretLoginAnswer implements PageAnswerValue {
+  const PageSecretLoginAnswer({required this.username, required this.password,  String? $type}): $type = $type ?? 'secretLogin';
+  factory PageSecretLoginAnswer.fromJson(Map<String, dynamic> json) => _$PageSecretLoginAnswerFromJson(json);
+
+ final  String username;
+ final  String password;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSecretLoginAnswerToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSecretLoginAnswer&&(identical(other.username, username) || other.username == username)&&(identical(other.password, password) || other.password == password));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,username,password);
+}
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSecretProvided implements PageAnswerValue {
+  const PageSecretProvided({required this.secretId,  String? $type}): $type = $type ?? 'secretProvided';
+  factory PageSecretProvided.fromJson(Map<String, dynamic> json) => _$PageSecretProvidedFromJson(json);
+
+ final  String secretId;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSecretProvidedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSecretProvided&&(identical(other.secretId, secretId) || other.secretId == secretId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,secretId);
 }
 
 

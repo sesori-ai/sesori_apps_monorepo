@@ -94,6 +94,7 @@ import "repositories/catalog_import_repository.dart";
 import "repositories/chat_history_repository.dart";
 import "repositories/duty_repository.dart";
 import "repositories/duty_state_repository.dart";
+import "repositories/ephemeral_secret_repository.dart";
 import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
@@ -329,6 +330,7 @@ import "services/scheduled_task_compaction_service.dart";
 import "services/scheduled_task_occurrence_calculator.dart";
 import "services/scheduled_task_run_service.dart";
 import "services/scheduled_task_service.dart";
+import "services/secret_service.dart";
 import "services/sesori_agent_service.dart";
 import "services/sesori_guard_service.dart";
 import "services/sesori_mcp_access_service.dart";
@@ -990,6 +992,8 @@ class Orchestrator({
       notices: sessionNoticeService,
     );
     final agentPageRepository = AgentPageRepository(dao: AgentPagesDao(database: _database));
+    final ephemeralSecretRepository = EphemeralSecretRepository();
+    final secretService = SecretService(secrets: ephemeralSecretRepository, random: Random.secure());
     final pageDraftService = PageDraftService(
       filesystem: filesystemRepository,
       images: pageImageRepository,
@@ -1003,6 +1007,7 @@ class Orchestrator({
       archive: archivedSessionValidator,
       notices: sessionNoticeService,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+      secrets: secretService,
     );
     final questionPageRepository = QuestionPageRepository(
       dao: SesoriQuestionPageDao(database: _database),
@@ -1237,6 +1242,7 @@ class Orchestrator({
       work: workListService,
       messages: sesoriMessageService,
       relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
+      secrets: secretService,
     );
     final issueReportService = IssueReportService(
       agents: _sesoriAgents,
@@ -1596,6 +1602,7 @@ class Orchestrator({
       scheduledTaskTimer: scheduledTaskTimer,
       scheduledTaskFailurePushListener: scheduledTaskFailurePushListener,
       inboxService: inboxService,
+      ephemeralSecretRepository: ephemeralSecretRepository,
       inboxPushListener: inboxPushListener,
       localWireEventsController: localWireEventsController,
       bytesSentController: bytesSentController,
@@ -1766,6 +1773,7 @@ class OrchestratorSession._({
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
   required final ScheduledTaskFailurePushListener _scheduledTaskFailurePushListener,
   required final InboxService _inboxService,
+  required final EphemeralSecretRepository _ephemeralSecretRepository,
   required final InboxPushListener _inboxPushListener,
   required Stream<CatalogImportProgress> catalogImportProgress,
   required Stream<SessionOptionsCacheUpdate> sessionOptionsCacheUpdates,
@@ -2322,6 +2330,7 @@ class OrchestratorSession._({
       attempt(_scheduledCommandService.dispose),
       attempt(_agentApprovalRepository.dispose),
       attempt(_agentPageRepository.dispose),
+      attempt(_ephemeralSecretRepository.dispose),
     ]);
     Log.v(
       "[shutdown] routed requests and relay completions drained "

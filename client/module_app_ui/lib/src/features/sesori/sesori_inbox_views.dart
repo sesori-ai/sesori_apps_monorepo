@@ -581,14 +581,15 @@ String _answerSummary({required PendingPage page, required List<PageAnswer> answ
             PageSingleChoice(:final options) || PageMultipleChoice(:final options) => {
               for (final option in options) option.id: option.label,
             },
-            PageTextInput() || PageQuestionKindUnknown() => const <String, String>{},
+            PageTextInput() || PageSecretInput() || PageQuestionKindUnknown() => const <String, String>{},
           },
     };
     final summary = switch (value) {
       PageChoiceAnswer(:final optionId) => options[optionId],
       PageChoicesAnswer(:final optionIds) => [for (final id in optionIds) ?options[id]].join(", "),
       PageTextAnswer(:final text) => text,
-      PageAnswerUnknown() || null => null,
+      // A secret's summary is the answer count, never its id.
+      PageSecretKeyAnswer() || PageSecretLoginAnswer() || PageSecretProvided() || PageAnswerUnknown() || null => null,
     };
     if (summary != null && summary.isNotEmpty) return summary;
   }
