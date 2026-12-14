@@ -25,7 +25,12 @@ void main() {
 
   setUp(() => cubit = _MockPendingPageCubit());
 
-  Future<void> pump(WidgetTester tester, {required PageSecretForm form, PageAnswer? answer, bool enabled = true}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required PageSecretForm form,
+    PageAnswer? answer,
+    bool enabled = true,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
