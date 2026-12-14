@@ -71,6 +71,7 @@ and safe for v1.16 clients and today's bridges.
 - `POST /auth/device-keys` `{refreshToken, publicKey}` enrolls a device key (idempotent per user and key).
   `POST /auth/device-keys/delete` `{refreshToken, publicKey}` removes one; the app calls it at logout, before
   `/auth/logout`. An access token alone can never add, replace or delete a key.
+- Keys travel as standard base64 with padding (44 characters for 32 bytes, one spelling per key).
 - Readable with an access token (public keys are harmless to leak):
   - `BridgeSummary.identityKey` (nullable) and `BridgeSummary.legacyHandshakeAllowed`, in `/auth/me` and
     `GET /auth/bridges`;
@@ -118,8 +119,9 @@ Noise IK/XX would mean a hand-rolled state machine and a new frame format.
   - a **fresh, uncached** directory fetch for this check succeeds and lists the target with
     `legacyHandshakeAllowed == true`. A cached list may predate the bridge's update, and the value only moves
     true → false, so only a fresh `true` counts. A failed fetch, or a target missing from the list (for example a
-    revoked record), means refuse. The fetch goes through `BridgeRepository` directly, failing closed, not through the
-    fail-soft `RegisteredBridgesService` (which also depends on `ConnectionService` and would form a cycle);
+    revoked record), means refuse. The fetch fails closed and does not go through the fail-soft
+    `RegisteredBridgesService` (which also depends on `ConnectionService` and would form a cycle). Its owner is
+    named under "Ownership" below;
   - it holds no v2 room-key record for that `bridgeId`.
 
   A legacy room key is used for that session only and is never stored. Anything else needs a verified v2 `ready`. So
@@ -174,7 +176,7 @@ registers it with its fresh login's refresh token. The directory then holds the 
   - the bridge identity key file;
   - the device key in secure storage;
   - the room-key record, which replaces the old one;
-  - in the auth server: the `device_keys` collection, the bridge `identityKey` field and its creation marker, and the
+  - in the auth server: the `deviceKeys` collection, the bridge `identityKey` field and its creation marker, and the
     optional `users.legacyClientsRefused` field.
 - New in-memory state: the bridge's cache of the device-key directory (refetched on a miss and when stale).
 - The room-key record `{bridgeId, I_b}` doubles as the app's "this bridge completed v2" pin, so no separate pin map.
@@ -219,7 +221,7 @@ Steps that touch different repos or files run in parallel; a dependent step stac
 that grows past the soft cap splits into `4.a` / `4.b` and so on, with the tracker updated.
 
 1. 🌱 Raise the plan in `.plan/active/relay-key-pinning/`.
-2. 🚧 **auth_server** (separate repo, deploys on merge): the `device_keys` collection and its endpoints; the bridge
+2. 🚧 **auth_server** (separate repo, deploys on merge): the `deviceKeys` collection and its endpoints; the bridge
    identity-key endpoint; refresh-token verification for every key write; `identityKey` and `legacyHandshakeAllowed`
    in `BridgeSummary`; `legacyClientsRefused`; tests. Must be live before steps 4 and 5 ship in a release.
 3. ⚙️ **shared**: Ed25519 key generation, sign/verify and the two transcript helpers in `RelayCryptoService`; the new
@@ -227,12 +229,34 @@ that grows past the soft cap splits into `4.a` / `4.b` and so on, with the track
    `BridgeSummary.identityKey` and `legacyHandshakeAllowed`; the device-key request and reply models; the desktop
    control message for the hosted bridge's key; codegen.
 4. 🚧 **bridge**: the identity key store and its registration before the first relay connect (CLI: own refresh token;
-   desktop-hosted: the control message); the device directory cache; v2 in `KeyExchangeManager` and the orchestrator; the legacy rule; tests,
-   including MITM.
+   desktop-hosted: the control message); the device directory cache; v2 in `KeyExchangeManager` and the orchestrator;
+   the legacy rule; a hidden test-only host-key override for step 7; tests, including MITM. Owners as below.
 5. 🚧 **client** (module_core, module_auth, app and desktop): the device key and silent enrollment; deletion at logout;
    registering the hosted bridge's key on desktop; v2 in `relay_client.dart`; the per-bridge room-key record and resume
    binding; the downgrade rule with its fresh, fail-closed directory fetch; the rejected and "computer needs an
-   update" states; tests, including MITM.
+   update" states; `--dart-define` overrides for the auth base URL and relay host (production by default) for step 7;
+   tests, including MITM. Owners as below.
+
+**Ownership (steps 4 and 5).** The transport stays independent of the directory; it receives narrow inputs.
+- **Bridge.** The auth side owns registration, storage and directory policy; `KeyExchangeManager`
+  (`foundation/key_exchange.dart`) only computes the exchange from the inputs it is given.
+  - Storage: a bridge identity key store under `auth/`, next to the token and `bridge_id` storage.
+  - Directory access and cache policy: a device-key directory repository (the 10-minute cache, refetch on a miss,
+    fail closed) over the auth API.
+  - Registration: one flow driven by `BridgeRegistrationService`'s registration events, which already fire for the
+    initial registration and after the bridge id changes. On each event it compares the directory key with the local
+    key and, if they differ, delivers it: the CLI through `PUT .../identity-key` with its own refresh token, a
+    desktop-hosted bridge through the control message. The two are delivery options of the same flow.
+  - Wiring: the orchestrator resolves the decision for an incoming `key_exchange` (verified device key, or legacy
+    allowed/refused) from the directory repository and passes the identity key pair, `bridgeId` and that decision into
+    `KeyExchangeManager`.
+- **Client.** `RelayClient` (`capabilities/relay/`, foundation) never imports `BridgeRepository` (Layer 2), which would
+  invert the layering. It consumes two narrow interfaces declared beside it: a device signer (the device key) and a
+  bridge key lookup that returns a fresh, uncached `{identityKey, legacyHandshakeAllowed}` for one `bridgeId`, or fails.
+  Their implementations, backed by secure storage and by `BridgeRepository`, are wired at composition time (DI). Both
+  `ConnectionService` and `ComputerPeekClient` (which builds its own `RelayClient` with in-memory room-key storage) get
+  the same two interfaces, so a peek follows the same v2 and legacy rules; with in-memory storage it simply never has
+  a local record.
 6. 🌱 Reconcile docs: `docs/SECURITY.md`, `docs/HOW_IT_WORKS.md`, and the regression docs `bridge-connectivity.md`,
    `multi-computer.md` and `client-persistence.md`.
 7. 🌿 Verification matrix, then retire the plan to `.plan/completed/relay-key-pinning/`.
@@ -278,6 +302,20 @@ Steps 4 and 5 both stack on step 3 and run in parallel.
   - two bridges on one account.
   - The desktop-hosted key registration is covered by desktop unit and integration tests; there is no macOS device
     cell.
+- **Fixtures for the matrix.** The standard slots point at the hosted API and relay, so step 7 sets up:
+  - **Local services:** the relay from `sesori_relay_server` (`make run`) and the auth server from `sesori_auth_server`
+    at the step-2 head (`npm run start:local`) on a local MongoDB. Bridges use `--relay` and `--auth-backend`. The new
+    app is built with the step-5 `--dart-define` overrides. The v1.16 app is built from a throwaway checkout of the
+    `v1.16.0` tag with `authBaseUrl` and `relayHost` edited to the local services, never committed. The simulator
+    reaches the host's `localhost` directly. If the local auth server needs decrypted SOPS secrets to start, the
+    step stops and asks.
+  - **Distinct host identities:** two CLI bridges on one machine share the machine id, so they register the same
+    bridge. The second bridge runs with the step-4 hidden host-key override and its own `--data-dir`.
+  - **An eligible v1.16 bridge:** a v1.16 bridge registered now gets the new-record marker and is never legacy. So step
+    7 inserts a keyless bridge record without the marker into the local MongoDB, writes its `bridgeId` into the v1.16
+    bridge's data-dir `bridge_id` file (re-registration by `bridgeId` updates that record and adds no marker), and
+    pins the app to it by selecting that computer before connecting.
+  - **Refusal case:** `legacyClientsRefused: true` set on the dev user in the local MongoDB.
 
 **Plan review (opus sub-agent, 2026-12-14).** It confirmed:
 - the handshake is sound against replay, unknown-key-share and misbinding;
