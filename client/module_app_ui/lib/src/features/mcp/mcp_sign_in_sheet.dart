@@ -377,13 +377,13 @@ class const _Outcome({
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: connected ? colors.bgSuccessSolid : colors.bgWarningSecondary,
+              color: connected ? colors.bgSuccessSolid : colors.bgWarningSolid,
               shape: BoxShape.circle,
             ),
             child: Icon(
               connected ? TablerRegular.check : TablerRegular.exclamation_mark,
               size: 36,
-              color: connected ? colors.textWhite : colors.fgWarningPrimary,
+              color: colors.textWhite,
             ),
           ),
         ),
