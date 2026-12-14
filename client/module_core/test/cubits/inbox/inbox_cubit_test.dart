@@ -521,6 +521,53 @@ void main() {
       expectNothingReported();
     });
 
+    test("Approve settles the approval as done, unreported", () async {
+      when(
+        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.alwaysAllow),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(
+        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.alwaysAllow),
+        TodoOutcomeResult.sent,
+      );
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.settledTodos.first.id, "high");
+      expect(loaded.settledTodos.first.state, isA<SesoriInboxTodoDone>());
+      expectNothingReported();
+    });
+
+    test("Deny settles the approval as can't do; an answered one says so", () async {
+      when(
+        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.deny),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(
+        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.deny),
+        TodoOutcomeResult.alreadySettled,
+      );
+    });
+
+    test("a failed approval answer keeps it open with its failure", () async {
+      when(
+        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.approve),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(
+        await cubit.answerApproval(todoId: "high", decision: SesoriApprovalDecision.approve),
+        TodoOutcomeResult.failed,
+      );
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.openTodos, contains(_high));
+      expect(loaded.todoOutcomes, {"high": const InboxSendFailed(choice: TodoOutcomeKind.approve)});
+    });
+
     test("a Done the bridge accepts after the user left the screen is still reported", () async {
       final settle = Completer<ApiResponse<TodoSettleResult>>();
       when(

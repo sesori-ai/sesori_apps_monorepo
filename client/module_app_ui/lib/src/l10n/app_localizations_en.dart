@@ -4256,6 +4256,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageUnsupportedQuestion => 'This question needs an updated Sesori app. You can submit without it.';
 
   @override
+  String get questionPageSecretEphemeralTag => 'Deleted after a day';
+
+  @override
+  String get questionPageSecretPersistentTag => 'Kept until you remove it';
+
+  @override
+  String get questionPageSecretKeyHint => 'Paste the key';
+
+  @override
+  String get questionPageSecretUsername => 'Username';
+
+  @override
+  String get questionPageSecretUsernameHint => 'Username or email';
+
+  @override
+  String get questionPageSecretPassword => 'Password';
+
+  @override
+  String get questionPageSecretShow => 'Show';
+
+  @override
+  String get questionPageSecretHide => 'Hide';
+
+  @override
+  String get questionPageSecretEphemeralHelper =>
+      'Goes only to your computer and is kept in its memory for a day at most. Never saved or shown in the chat.';
+
+  @override
+  String get questionPageSecretPersistentHelper =>
+      'Goes only to your computer and is stored encrypted there. Never shown in the chat.';
+
+  @override
+  String get questionPageSecretHelper => 'Goes only to your computer. Never shown in the chat.';
+
+  @override
+  String get questionPageSecretProvided => 'Secret provided';
+
+  @override
+  String get questionPageSecretProvidedEphemeral => 'Kept for a day at most, or less once the agent is done with it.';
+
+  @override
+  String get questionPageSecretProvidedPersistent =>
+      'Stored on your computer until you remove it in Settings › Secrets.';
+
+  @override
   String get questionPageAnswerHint => 'Type your answer';
 
   @override
@@ -5219,6 +5264,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
 
   @override
+  String get sesoriApprovalsHeading => 'Waiting for your approval';
+
+  @override
+  String get sesoriApprovalTag => 'Approval';
+
+  @override
+  String get sesoriApprovalApprove => 'Approve';
+
+  @override
+  String get sesoriApprovalDeny => 'Deny';
+
+  @override
+  String get sesoriApprovalAlwaysAllowSecret => 'Always allow this secret';
+
+  @override
+  String get sesoriApprovalAlwaysAllow => 'Always allow';
+
+  @override
+  String sesoriApprovalInFolder(String folder) {
+    return 'in $folder';
+  }
+
+  @override
+  String get sesoriApprovalUnsupported => 'Update the Sesori app to answer this.';
+
+  @override
+  String get sesoriApprovalAlreadyAnswered => 'This approval is already answered.';
+
+  @override
+  String get sesoriApprovalFrom => 'From';
+
+  @override
+  String get sesoriApprovalSecret => 'Secret';
+
+  @override
+  String get sesoriApprovalFolder => 'Folder';
+
+  @override
+  String get sesoriApprovalCommand => 'Command';
+
+  @override
+  String get sesoriApprovalRunsAsYou =>
+      'Runs on your computer as you, outside the agent\'s own permission checks. Anything in the output that looks like the secret is hidden before the agent sees it.';
+
+  @override
+  String get sesoriApprovalRunsOnce =>
+      'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
+
+  @override
+  String get sesoriApprovalOutcomeApproved => 'Approved';
+
+  @override
+  String get sesoriApprovalOutcomeDenied => 'Denied';
+
+  @override
+  String get sesoriSecretFormKey => 'Key';
+
+  @override
+  String get sesoriSecretFormLogin => 'Login';
+
+  @override
   String get sesoriTodoTextTooLong => 'Keep it to 4,000 characters or fewer.';
 
   @override
@@ -5489,6 +5595,91 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSkillsTitle => 'Skills';
+
+  @override
+  String get settingsSecretsTitle => 'Secrets';
+
+  @override
+  String get settingsSecretsIntro =>
+      'Keys and logins your agents asked for on this computer. Values are never shown here or sent to your phone again.';
+
+  @override
+  String get settingsSecretsEphemeralSection => 'Deleted after a day';
+
+  @override
+  String get settingsSecretsPersistentSection => 'Kept until you remove them';
+
+  @override
+  String settingsSecretsAskedBy(String agent) {
+    return 'Asked by $agent';
+  }
+
+  @override
+  String settingsSecretsHoursLeft(int hours) {
+    return '${hours}h left';
+  }
+
+  @override
+  String settingsSecretsMinutesLeft(int minutes) {
+    return '${minutes}m left';
+  }
+
+  @override
+  String settingsSecretsLastUsed(String when) {
+    return 'Last used $when';
+  }
+
+  @override
+  String get settingsSecretsNeverUsed => 'Never used';
+
+  @override
+  String get settingsSecretsAlwaysAllowed => 'Always allowed';
+
+  @override
+  String settingsSecretsActions(String title) {
+    return 'Actions for $title';
+  }
+
+  @override
+  String get settingsSecretsStopAlwaysAllowing => 'Stop always allowing';
+
+  @override
+  String get settingsSecretsRemove => 'Remove';
+
+  @override
+  String settingsSecretsRemoveTitle(String title) {
+    return 'Remove “$title”?';
+  }
+
+  @override
+  String settingsSecretsRemoveMessageKey(String agent) {
+    return 'Your computer deletes it now. $agent has to ask you again the next time it needs this key.';
+  }
+
+  @override
+  String settingsSecretsRemoveMessageLogin(String agent) {
+    return 'Your computer deletes it now. $agent has to ask you again the next time it needs this login.';
+  }
+
+  @override
+  String get settingsSecretsRemoveMessageNoAgent =>
+      'Your computer deletes it now. The agent has to ask you again the next time it needs it.';
+
+  @override
+  String get settingsSecretsEmptyTitle => 'No secrets yet';
+
+  @override
+  String get settingsSecretsEmptyBody =>
+      'When an agent asks you for a key or a login, it shows up here. You can remove it at any time.';
+
+  @override
+  String get settingsSecretsLoadFailed => 'Couldn\'t load the secrets';
+
+  @override
+  String get settingsSecretsNeedBridgeUpdate => 'Update Sesori on your computer to manage secrets.';
+
+  @override
+  String get settingsSecretsChangeFailed => 'Couldn\'t reach your computer. Try again.';
 
   @override
   String get settingsSkillsEveryone => 'Everyone · Sesori and all agents';

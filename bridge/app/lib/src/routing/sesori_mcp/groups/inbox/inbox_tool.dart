@@ -38,7 +38,7 @@ enum InboxTool({
       "properties": {
         "title": {"type": "string"},
         "intro": pageIntroSchema,
-        "sections": {"type": "array", "items": pageSectionSchema},
+        "sections": {"type": "array", "items": questionPageSectionSchema},
         "priority": _prioritySchema,
         "for_agent": _forAgentSchema,
       },
@@ -86,7 +86,7 @@ enum InboxTool({
       "type": "object",
       "properties": {
         "page_id": {"type": "string"},
-        "sections": {"type": "array", "items": pageSectionSchema},
+        "sections": {"type": "array", "items": questionPageSectionSchema},
       },
       "required": ["page_id", "sections"],
       "additionalProperties": false,
@@ -107,7 +107,7 @@ enum InboxTool({
         "page_id": {"type": "string"},
         "title": {"type": "string"},
         "intro": pageIntroSchema,
-        "sections": {"type": "array", "items": pageSectionSchema},
+        "sections": {"type": "array", "items": questionPageSectionSchema},
       },
       "required": ["page_id", "title", "sections"],
       "additionalProperties": false,

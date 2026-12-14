@@ -53,6 +53,7 @@ import 'package:sesori_dart_core/src/api/product_analytics_preference_api.dart'
     as _i560;
 import 'package:sesori_dart_core/src/api/project_api.dart' as _i734;
 import 'package:sesori_dart_core/src/api/pull_request_watch_api.dart' as _i675;
+import 'package:sesori_dart_core/src/api/secrets_api.dart' as _i248;
 import 'package:sesori_dart_core/src/api/sesori_api.dart' as _i581;
 import 'package:sesori_dart_core/src/api/session_api.dart' as _i603;
 import 'package:sesori_dart_core/src/api/side_chat_api.dart' as _i617;
@@ -214,6 +215,8 @@ import 'package:sesori_dart_core/src/repositories/pull_request_watch_repository.
     as _i403;
 import 'package:sesori_dart_core/src/repositories/registered_bridges_store.dart'
     as _i217;
+import 'package:sesori_dart_core/src/repositories/secrets_repository.dart'
+    as _i747;
 import 'package:sesori_dart_core/src/repositories/sesori_funnel_store.dart'
     as _i722;
 import 'package:sesori_dart_core/src/repositories/sesori_repository.dart'
@@ -780,6 +783,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i675.PullRequestWatchApi>(
       () => _i675.PullRequestWatchApi(client: gh<_i857.RelayHttpApiClient>()),
     );
+    gh.lazySingleton<_i248.SecretsApi>(
+      () => _i248.SecretsApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i603.SessionApi>(
       () => _i603.SessionApi(client: gh<_i857.RelayHttpApiClient>()),
     );
@@ -988,6 +994,9 @@ extension GetItInjectableX on _i174.GetIt {
         inboxRepository: gh<_i771.InboxRepository>(),
         productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
       ),
+    );
+    gh.lazySingleton<_i747.SecretsRepository>(
+      () => _i747.SecretsRepository(api: gh<_i248.SecretsApi>()),
     );
     gh.lazySingleton<_i704.ProjectListService>(
       () => _i704.ProjectListService(repository: gh<_i80.ProjectRepository>()),

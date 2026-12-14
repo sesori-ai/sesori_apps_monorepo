@@ -107,6 +107,11 @@ enum TodoOutcomeKind() {
 
   /// Sent on the wire as a question about the To-do.
   refine,
+
+  /// An approval's answers.
+  approve,
+  deny,
+  alwaysAllow,
 }
 
 /// What came of sending a To-do's outcome.

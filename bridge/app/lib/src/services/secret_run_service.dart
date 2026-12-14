@@ -7,6 +7,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../repositories/ephemeral_secret_repository.dart";
 import "../repositories/models/secret_command_result.dart";
+import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/stored_secret.dart";
 import "../repositories/models/todo.dart";
@@ -219,6 +220,40 @@ class SecretRunService({
     );
   }
 
+  /// The kept secrets as Settings › Secrets lists them, newest first, without
+  /// their values.
+  Future<SesoriSecretList> list() async => SesoriSecretList(
+    secrets: _secrets.summaries(
+      askedBy: {for (final secret in _secrets.all()) secret.id: await _askedBy(secret: secret)},
+    ),
+  );
+
+  /// The user removed the secret [secretId]: it is deleted, and its runs
+  /// still waiting for approval are withdrawn and their sessions told.
+  /// Nothing happens when it is already gone.
+  Future<void> remove({required String secretId}) async {
+    if (_secrets.find(id: secretId) == null) return;
+    _secrets.delete(id: secretId);
+    Log.i("The user removed secret $secretId");
+    await _withdrawWaiting(
+      secretId: secretId,
+      reason: "The user removed the secret.",
+      sessionReason: "the user removed the secret before answering. Ask the user for it again if you still need it.",
+      callerSessionId: null,
+    );
+  }
+
+  /// Sets whether runs with the secret [secretId] skip approval. Nothing
+  /// happens when it is already gone.
+  void setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) {
+    final secret = _secrets.find(id: secretId);
+    if (secret == null) return;
+    _secrets.update(
+      secret: secret.copyWith(alwaysAllowed: alwaysAllowed, lastUsedAt: secret.lastUsedAt),
+    );
+    Log.i("The user ${alwaysAllowed ? "always allows" : "no longer always allows"} secret $secretId");
+  }
+
   /// Stops the runs still going.
   void dispose() {
     if (!_stop.isCompleted) _stop.complete();
@@ -258,6 +293,17 @@ class SecretRunService({
       }
     }
     return ids.length;
+  }
+
+  /// The name of the agent that asked for [secret]: the agent among its
+  /// receivers, else Sesori's orchestrator; null when none is left.
+  Future<String?> _askedBy({required StoredSecret secret}) async {
+    final receivers = [
+      for (final sessionId in secret.receiverSessionIds) ?await _agents.agentForSession(sessionId: sessionId),
+    ];
+    final asker =
+        receivers.where((agent) => agent.role != SesoriAgentRole.orchestrator).firstOrNull ?? receivers.firstOrNull;
+    return asker?.name;
   }
 
   Future<void> _start({required _Run run}) async {

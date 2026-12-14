@@ -62,6 +62,14 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     timeout: const Duration(seconds: 30),
   );
 
+  Future<ApiResponse<TodoSettleResult>> answerApproval({required AnswerApprovalRequest request}) =>
+      _client.postWithTimeout(
+        "/todo/approval",
+        fromJson: TodoSettleResult.fromJson,
+        body: request,
+        timeout: const Duration(seconds: 30),
+      );
+
   Future<ApiResponse<TodoSettleResult>> askTodo({required AskTodoRequest request}) => _client.postWithTimeout(
     "/todo/ask",
     fromJson: TodoSettleResult.fromJson,

@@ -116,6 +116,7 @@ void main() {
       AppRouteDef.settingsComputers,
       AppRouteDef.settingsCheckIns,
       AppRouteDef.settingsSkills,
+      AppRouteDef.settingsSecrets,
       AppRouteDef.settingsReportIssue,
       AppRouteDef.sessionDetail,
     ];

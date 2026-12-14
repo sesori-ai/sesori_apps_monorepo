@@ -10,6 +10,7 @@ import "../../../widgets/markdown_styles.dart";
 import "../file_preview/file_reference_code_syntax.dart";
 import "../widgets/request_option_tile.dart";
 import "question_page_image.dart";
+import "question_page_secret_field.dart";
 
 /// Images in a page's text box are this tall at most.
 const questionPageImageMaxHeight = 420.0;
@@ -312,7 +313,14 @@ class const QuestionPageQuestion({
             minLines: 3,
             onChanged: (text) => cubit.setText(questionId: question.id, text: text),
           ),
-          // Skipped like an unknown kind until this app has a secret field.
+          PageSecretInput(:final form, :final retention) when form != PageSecretForm.unknown => QuestionPageSecretField(
+            question: question,
+            form: form,
+            retention: retention,
+            answer: answer,
+            enabled: enabled,
+            isFlagged: issue != null,
+          ),
           PageSecretInput() || PageQuestionKindUnknown() => Text(
             loc.questionPageUnsupportedQuestion,
             style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),

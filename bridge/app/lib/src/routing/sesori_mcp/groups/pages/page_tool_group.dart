@@ -55,7 +55,7 @@ class PageToolGroup({required final AgentPageService _pages}) implements SesoriT
         return _pageSent(
           result: await _pages.send(
             caller: caller,
-            draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections),
+            draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections, secrets: false),
           ),
         );
     }

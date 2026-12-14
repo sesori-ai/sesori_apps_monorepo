@@ -24,7 +24,9 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
   String get instructions =>
       "run_with_secret runs a command with a secret the user gave you on a secret question; the command reads it "
       "from its environment, so you never see it. It returns at once and Sesori messages this session with the "
-      "result, so don't poll for it.";
+      "result, so don't poll for it. Ask the user for a secret only with a secret question on a question page "
+      "(file_question_page, kind secret; an agent asks Sesori to file one for it), never in chat, a text question "
+      "or a To-do.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in SecretTool.values) tool.definition];

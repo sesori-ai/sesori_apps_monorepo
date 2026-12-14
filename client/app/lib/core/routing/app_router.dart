@@ -21,6 +21,7 @@ import "../../features/settings/harnesses_settings_screen.dart";
 import "../../features/settings/issue_report_screen.dart";
 import "../../features/settings/notification_settings_screen.dart";
 import "../../features/settings/profile_screen.dart";
+import "../../features/settings/secrets_settings_screen.dart";
 import "../../features/settings/settings_screen.dart";
 import "../../features/settings/skills_settings_screen.dart";
 import "../../features/splash/splash_screen.dart";
@@ -42,6 +43,7 @@ const _settingsProfileRouteSegment = "profile";
 const _settingsComputersRouteSegment = "computers";
 const _settingsCheckInsRouteSegment = "check-ins";
 const _settingsSkillsRouteSegment = "skills";
+const _settingsSecretsRouteSegment = "secrets";
 const _settingsReportIssueRouteSegment = "report-issue";
 const _sesoriAgentsRouteSegment = "agents";
 const _sesoriWorkRouteSegment = "work";
@@ -130,6 +132,7 @@ extension on AppRoute {
       AppRouteSettingsComputers() => const ComputersScreen(),
       AppRouteSettingsCheckIns() => const CheckInsSettingsScreen(),
       AppRouteSettingsSkills() => const SkillsSettingsScreen(),
+      AppRouteSettingsSecrets() => const SecretsSettingsScreen(),
       AppRouteSettingsReportIssue() => const IssueReportScreen(),
       AppRouteSessionDetail(
         :final projectId,
@@ -429,6 +432,10 @@ List<RouteBase> _buildSignedInRoutes() {
         GoRoute(
           path: _settingsSkillsRouteSegment,
           builder: (context, state) => AppRouteDef.settingsSkills._buildScreen(context: context, state: state),
+        ),
+        GoRoute(
+          path: _settingsSecretsRouteSegment,
+          builder: (context, state) => AppRouteDef.settingsSecrets._buildScreen(context: context, state: state),
         ),
         GoRoute(
           path: _settingsReportIssueRouteSegment,

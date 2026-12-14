@@ -19,7 +19,8 @@ enum SecretTool({
     description:
         "Run a shell command in your session's folder with a secret the user gave you on a secret question, by its "
         "id. The command reads it from the environment: SESORI_SECRET for a key, SESORI_USERNAME and "
-        "SESORI_PASSWORD for a login. Never print or save it. Returns at once: the user approves the run first "
+        "SESORI_PASSWORD for a login. Never print or save it. Ask for a secret only with a secret question on a "
+        "question page, never in chat, a text question or a To-do. Returns at once: the user approves the run first "
         "unless they always allow that secret, and Sesori then messages this session with the exit code and output, "
         "the secret hidden in it, or with their denial. Runs stop after ${SecretRunService.timeoutMinutes} minutes. "
         "Sesori and its agents only.",

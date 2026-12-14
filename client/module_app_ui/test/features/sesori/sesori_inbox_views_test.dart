@@ -105,6 +105,29 @@ const _dns = SesoriInboxTodo(
   kind: SesoriInboxTodoOrdinary(),
 );
 
+const _approval = SesoriInboxTodo(
+  id: "run",
+  title: "Run a command with Sentry auth token",
+  details: "Runs `sentry-cli releases list`",
+  summary: null,
+  priority: SesoriInboxPriority.high,
+  forAgent: SesoriInboxAgentTag(id: "builder", name: "Builder"),
+  createdAt: 1,
+  updatedAt: null,
+  question: null,
+  state: SesoriInboxTodoState.open(),
+  kind: SesoriInboxApproval.secretRun(
+    command: "sentry-cli  releases list",
+    folder: "/Users/ana/code/app",
+    secretId: "s1",
+    secretTitle: "Sentry auth token",
+    form: PageSecretForm.key,
+    retention: PageSecretRetention.ephemeral,
+    sessionId: "ses",
+    sessionTitle: "Release notes",
+  ),
+);
+
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
 FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
 McpSignInCubit _noMcp({required McpInventoryRequest inventory, required String serverKey}) =>
@@ -1481,5 +1504,127 @@ void main() {
     open(inbox: const InboxState.loading(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["dns", "missing"]);
     expect(opened, ["dns", "gone", "closed", "closed"]);
+  });
+  group("approvals", () {
+    testWidgets("pin on top of the To-dos with their command, folder and inline answers", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: const [_dns, _approval]));
+      when(
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.alwaysAllow),
+      ).thenAnswer((_) async => TodoOutcomeResult.sent);
+      final opened = <String>[];
+      await pump(
+        tester,
+        child: SesoriTodosView(onOpenTodo: ({required todo}) => opened.add(todo.id), showsHeading: false),
+      );
+
+      expect(find.text("Waiting for your approval"), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const Key("sesori-approval-run"))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key("sesori-todo-dns"))).dy),
+      );
+      expect(find.text("Builder · Release notes"), findsOneWidget);
+      // The command keeps its whitespace; the home folder reads as ~.
+      expect(find.text("sentry-cli  releases list"), findsOneWidget);
+      expect(find.text("in ~/code/app"), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key("sesori-approval-always-allow-run")));
+      await tester.pump();
+      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.alwaysAllow)).called(1);
+      expect(find.text("Always allow this secret"), findsOneWidget);
+      expect(opened, isEmpty);
+
+      await tester.tap(find.text("Run a command with Sentry auth token"));
+      expect(opened, ["run"]);
+    });
+
+    testWidgets("a failed answer says so under the actions", (tester) async {
+      when(() => cubit.state).thenReturn(
+        loaded(
+          open: const [_approval],
+        ).copyWith(todoOutcomes: {"run": const InboxSendFailed(choice: TodoOutcomeKind.approve)}),
+      );
+      await pump(tester, child: SesoriTodosView(onOpenTodo: ({required todo}) {}, showsHeading: false));
+      expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
+    });
+
+    testWidgets("a sending answer spins and holds the others", (tester) async {
+      when(() => cubit.state).thenReturn(
+        loaded(open: const [_approval])
+            .copyWith(todoOutcomes: {"run": const InboxSending(choice: TodoOutcomeKind.approve)}),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: BlocProvider<InboxCubit>.value(
+              value: cubit,
+              child: SesoriTodosView(onOpenTodo: ({required todo}) {}, showsHeading: false),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.widget<PregoButtonsSolid>(find.byKey(const Key("sesori-approval-deny-run"))).onPressed, isNull);
+      expect(tester.widget<PregoButtonsSolid>(find.byKey(const Key("sesori-approval-approve-run"))).isLoading, isTrue);
+    });
+
+    testWidgets("an approval this app does not know can't be answered", (tester) async {
+      final unknown = _approval.copyWith(kind: const SesoriInboxApproval.unknown());
+      when(() => cubit.state).thenReturn(loaded(open: [unknown]));
+      await pump(tester, child: SesoriTodosView(onOpenTodo: ({required todo}) {}, showsHeading: false));
+      expect(find.text("Update the Sesori app to answer this."), findsOneWidget);
+      expect(find.byKey(const Key("sesori-approval-approve-run")), findsNothing);
+    });
+
+    testWidgets("in full it says what runs and closes once answered", (tester) async {
+      when(() => cubit.state).thenReturn(loaded(open: const [_approval]));
+      when(
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny),
+      ).thenAnswer((_) async => TodoOutcomeResult.sent);
+      await pumpDetail(tester, todo: _approval);
+
+      expect(find.text("Sentry auth token · Key · Deleted after a day"), findsOneWidget);
+      expect(find.text("~/code/app"), findsOneWidget);
+      expect(
+        find.text(
+          "It runs once. Always allow lets later runs with this secret go ahead without asking, "
+          "until you stop it in Settings › Secrets.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text("Always allow"), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key("sesori-approval-deny-run")));
+      await tester.pumpAndSettle();
+      expect(detail, findsNothing);
+      expect(home, findsOneWidget);
+    });
+
+    testWidgets("an approval answered elsewhere says so and shows how it ended", (tester) async {
+      final states = StreamController<InboxState>();
+      addTearDown(states.close);
+      when(
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve),
+      ).thenAnswer((_) async {
+        states.add(
+          loaded(
+            open: const [],
+            settled: [_approval.copyWith(state: const SesoriInboxTodoState.cantDo(note: "", settledAt: 5))],
+          ),
+        );
+        return TodoOutcomeResult.alreadySettled;
+      });
+      whenListen(cubit, states.stream, initialState: loaded(open: const [_approval]));
+      await pumpDetail(tester, todo: _approval);
+
+      await tester.tap(find.byKey(const Key("sesori-approval-approve-run")));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text("This approval is already answered."), findsOneWidget);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+      expect(find.text("Denied"), findsOneWidget);
+    });
   });
 }

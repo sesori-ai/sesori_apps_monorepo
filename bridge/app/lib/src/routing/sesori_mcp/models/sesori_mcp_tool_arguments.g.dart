@@ -258,57 +258,85 @@ _PageImageArgument _$PageImageArgumentFromJson(Map json) =>
       return val;
     });
 
-_PageQuestionArgument _$PageQuestionArgumentFromJson(Map json) =>
-    $checkedCreate('_PageQuestionArgument', json, ($checkedConvert) {
-      $checkKeys(
-        json,
-        allowedKeys: const [
-          'id',
-          'title',
-          'body',
-          'images',
-          'kind',
-          'options',
-          'required',
-        ],
-      );
-      final val = _PageQuestionArgument(
-        id: $checkedConvert('id', (v) => v as String),
-        title: $checkedConvert('title', (v) => v as String),
-        body: $checkedConvert('body', (v) => v as String?),
-        images: $checkedConvert(
-          'images',
-          (v) => (v as List<dynamic>?)
-              ?.map(
-                (e) => PageImageArgument.fromJson(
-                  Map<String, dynamic>.from(e as Map),
-                ),
-              )
-              .toList(),
-        ),
-        kind: $checkedConvert(
-          'kind',
-          (v) => $enumDecode(_$PageQuestionKindArgumentEnumMap, v),
-        ),
-        options: $checkedConvert(
-          'options',
-          (v) => (v as List<dynamic>?)
-              ?.map(
-                (e) => PageOptionArgument.fromJson(
-                  Map<String, dynamic>.from(e as Map),
-                ),
-              )
-              .toList(),
-        ),
-        required: $checkedConvert('required', (v) => v as bool? ?? false),
-      );
-      return val;
-    });
+_PageQuestionArgument _$PageQuestionArgumentFromJson(Map json) => $checkedCreate(
+  '_PageQuestionArgument',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      allowedKeys: const [
+        'id',
+        'title',
+        'body',
+        'images',
+        'kind',
+        'options',
+        'required',
+        'secret_form',
+        'secret_retention',
+      ],
+    );
+    final val = _PageQuestionArgument(
+      id: $checkedConvert('id', (v) => v as String),
+      title: $checkedConvert('title', (v) => v as String),
+      body: $checkedConvert('body', (v) => v as String?),
+      images: $checkedConvert(
+        'images',
+        (v) => (v as List<dynamic>?)
+            ?.map(
+              (e) => PageImageArgument.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .toList(),
+      ),
+      kind: $checkedConvert(
+        'kind',
+        (v) => $enumDecode(_$PageQuestionKindArgumentEnumMap, v),
+      ),
+      options: $checkedConvert(
+        'options',
+        (v) => (v as List<dynamic>?)
+            ?.map(
+              (e) => PageOptionArgument.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .toList(),
+      ),
+      required: $checkedConvert('required', (v) => v as bool? ?? false),
+      secretForm: $checkedConvert(
+        'secret_form',
+        (v) => $enumDecodeNullable(_$PageSecretFormArgumentEnumMap, v),
+      ),
+      secretRetention: $checkedConvert(
+        'secret_retention',
+        (v) => $enumDecodeNullable(_$PageSecretRetentionArgumentEnumMap, v),
+      ),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'secretForm': 'secret_form',
+    'secretRetention': 'secret_retention',
+  },
+);
 
 const _$PageQuestionKindArgumentEnumMap = {
   PageQuestionKindArgument.single: 'single',
   PageQuestionKindArgument.multiple: 'multiple',
   PageQuestionKindArgument.text: 'text',
+  PageQuestionKindArgument.secret: 'secret',
+};
+
+const _$PageSecretFormArgumentEnumMap = {
+  PageSecretFormArgument.key: 'key',
+  PageSecretFormArgument.usernamePassword: 'username_password',
+};
+
+const _$PageSecretRetentionArgumentEnumMap = {
+  PageSecretRetentionArgument.ephemeral: 'ephemeral',
+  PageSecretRetentionArgument.persistent: 'persistent',
 };
 
 _PageOptionArgument _$PageOptionArgumentFromJson(Map json) => $checkedCreate(

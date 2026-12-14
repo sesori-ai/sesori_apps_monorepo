@@ -194,6 +194,7 @@ import "routing/get_pull_request_watches_handler.dart";
 import "routing/get_queued_prompts_handler.dart";
 import "routing/get_scheduled_task_runs_handler.dart";
 import "routing/get_scheduled_tasks_handler.dart";
+import "routing/get_secrets_handler.dart";
 import "routing/get_sesori_handler.dart";
 import "routing/get_session_attachment_handler.dart";
 import "routing/get_session_external_actions_handler.dart";
@@ -238,6 +239,7 @@ import "routing/post_session_options_handler.dart";
 import "routing/read_file_preview_handler.dart";
 import "routing/reject_inbox_page_handler.dart";
 import "routing/reject_question_handler.dart";
+import "routing/remove_secret_handler.dart";
 import "routing/rename_project_handler.dart";
 import "routing/rename_session_handler.dart";
 import "routing/reply_to_external_action_handler.dart";
@@ -267,6 +269,7 @@ import "routing/sesori_mcp/sesori_mcp_request_dispatcher.dart";
 import "routing/set_base_branch_handler.dart";
 import "routing/set_pull_request_watch_auto_merge_handler.dart";
 import "routing/set_scheduled_task_enabled_handler.dart";
+import "routing/set_secret_always_allowed_handler.dart";
 import "routing/set_session_approval_override_handler.dart";
 import "routing/set_session_auto_continuation_handler.dart";
 import "routing/set_session_pinned_handler.dart";
@@ -1538,6 +1541,9 @@ class Orchestrator({
         SettleTodoHandler(inbox: inboxService),
         AskTodoHandler(inbox: inboxService),
         AnswerApprovalHandler(runs: secretRunService),
+        GetSecretsHandler(runs: secretRunService),
+        RemoveSecretHandler(runs: secretRunService),
+        SetSecretAlwaysAllowedHandler(runs: secretRunService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),

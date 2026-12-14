@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show maxTranscriptImageBytes;
+import "package:sesori_shared/sesori_shared.dart" show PageSecretForm, PageSecretRetention, maxTranscriptImageBytes;
 import "package:sesori_tool_interface/sesori_tool_interface.dart"
     show InvalidToolArguments, optionalToolText, requiredToolText;
 
@@ -22,16 +22,22 @@ class const PageDraftArgumentsMapper() {
 
   /// Strict-schema providers fill fields they leave out with "", so an empty
   /// optional text reads as absent, an empty required one as missing, and an
-  /// image with neither a path nor a caption as no image.
-  PageDraft draft({required String title, required String? intro, required List<PageSectionArgument> sections}) {
+  /// image with neither a path nor a caption as no image. Only question
+  /// pages take [secrets] questions.
+  PageDraft draft({
+    required String title,
+    required String? intro,
+    required List<PageSectionArgument> sections,
+    required bool secrets,
+  }) {
     return PageDraft(
       title: requiredToolText(value: title, field: "title"),
       intro: optionalToolText(value: intro),
-      sections: this.sections(sections: sections),
+      sections: this.sections(sections: sections, secrets: secrets),
     );
   }
 
-  List<PageSectionDraft> sections({required List<PageSectionArgument> sections}) {
+  List<PageSectionDraft> sections({required List<PageSectionArgument> sections, required bool secrets}) {
     return [
       for (final (sectionIndex, section) in sections.indexed)
         PageSectionDraft(
@@ -40,7 +46,11 @@ class const PageDraftArgumentsMapper() {
           images: _pageImages(images: section.images ?? const [], field: "sections[$sectionIndex].images"),
           questions: [
             for (final (questionIndex, question) in (section.questions ?? const <PageQuestionArgument>[]).indexed)
-              _pageQuestion(question: question, field: "sections[$sectionIndex].questions[$questionIndex]"),
+              _pageQuestion(
+                question: question,
+                field: "sections[$sectionIndex].questions[$questionIndex]",
+                secrets: secrets,
+              ),
           ],
         ),
     ];
@@ -73,7 +83,11 @@ class const PageDraftArgumentsMapper() {
     };
   }
 
-  PageQuestionDraft _pageQuestion({required PageQuestionArgument question, required String field}) {
+  PageQuestionDraft _pageQuestion({
+    required PageQuestionArgument question,
+    required String field,
+    required bool secrets,
+  }) {
     final options = [
       for (final (index, option) in (question.options ?? const <PageOptionArgument>[]).indexed)
         PageOptionDraft(
@@ -93,6 +107,24 @@ class const PageDraftArgumentsMapper() {
       body: optionalToolText(value: question.body),
       images: _pageImages(images: question.images ?? const [], field: "$field.images"),
       kind: switch (question.kind) {
+        PageQuestionKindArgument.secret when !secrets => throw InvalidToolArguments(
+          reason: "$field.kind secret is only for file_question_page, not this tool.",
+        ),
+        PageQuestionKindArgument.secret when options.isNotEmpty => throw InvalidToolArguments(
+          reason: "$field.options are only for single and multiple questions.",
+        ),
+        PageQuestionKindArgument.secret => PageSecretDraft(
+          form: switch (question.secretForm) {
+            PageSecretFormArgument.key => PageSecretForm.key,
+            PageSecretFormArgument.usernamePassword => PageSecretForm.usernamePassword,
+            null => throw InvalidToolArguments(reason: "$field.secret_form is required when its kind is secret."),
+          },
+          retention: switch (question.secretRetention) {
+            PageSecretRetentionArgument.ephemeral => PageSecretRetention.ephemeral,
+            PageSecretRetentionArgument.persistent => PageSecretRetention.persistent,
+            null => throw InvalidToolArguments(reason: "$field.secret_retention is required when its kind is secret."),
+          },
+        ),
         PageQuestionKindArgument.single || PageQuestionKindArgument.multiple when options.isEmpty =>
           throw InvalidToolArguments(reason: "$field.options is required when its kind is ${question.kind.name}."),
         PageQuestionKindArgument.single => PageSingleChoiceDraft(options: options),
