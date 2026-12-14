@@ -220,6 +220,18 @@ sealed class HarnessAccountSummary with _$HarnessAccountSummary {
   factory fromJson(Map<String, dynamic> json) => _$HarnessAccountSummaryFromJson(json);
 }
 
+/// Answer of `GET /plugin/:id/accounts/:accountId/sessions/count`: how many
+/// sessions that are not archived run on the account, so removing it can say
+/// how many move to the computer's own login.
+// COMPATIBILITY 2026-12-14 (v2.0.0): new route; bridges before it answer 404,
+// which the app shows as an unknown count.
+@Freezed(fromJson: true, toJson: true)
+sealed class HarnessAccountSessionCountResponse with _$HarnessAccountSessionCountResponse {
+  const factory({required int count}) = _HarnessAccountSessionCountResponse;
+
+  factory fromJson(Map<String, dynamic> json) => _$HarnessAccountSessionCountResponseFromJson(json);
+}
+
 /// Body of `POST /plugin/:id/accounts`, which starts signing a new account
 /// into a harness.
 // COMPATIBILITY 2026-12-14 (v2.0.0): new route; v1.16.0 apps never send it.

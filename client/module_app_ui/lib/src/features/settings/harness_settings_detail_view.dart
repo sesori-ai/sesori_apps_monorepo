@@ -290,7 +290,10 @@ class const _HarnessControlCard({
                       cubit: context.read<PluginManagementCubit>(),
                     ),
                   )
-                : () => context.read<PluginManagementCubit>().startAuthentication(pluginId: pluginId),
+                : () => context.read<PluginManagementCubit>().startAuthentication(
+                    pluginId: pluginId,
+                    target: const PluginAuthenticationTarget.computer(),
+                  ),
           ),
         ),
       if (showInstall || install != null)
@@ -320,6 +323,13 @@ class const _HarnessControlCard({
               ],
             ),
           ),
+          if (_offersAccounts(plugin: plugin)) ...[
+            const SizedBox(height: PregoSpacing.xl),
+            _HarnessAccounts(
+              plugin: plugin,
+              blocked: blocked || globalActionBlocked || action.blocksControls || authenticationActive,
+            ),
+          ],
           if (showSetupRefresh || showRestart) ...[
             const SizedBox(height: PregoSpacing.xl),
             SettingsSection(
@@ -379,6 +389,113 @@ class const _HarnessControlCard({
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Whether [plugin] can hold accounts beside the computer's login: the bridge
+/// advertises it, or it is a harness that would on another platform.
+bool _offersAccounts({required PluginManagementMetadata plugin}) =>
+    plugin.managementCapabilities.contains(PluginManagementCapability.accounts) ||
+    plugin.setup.id == Harness.claude.name ||
+    plugin.setup.id == Harness.codex.name;
+
+/// The computer's login, the added accounts with their actions, and "Add
+/// account". A Claude Code or Codex bridge on Windows offers no accounts yet
+/// and says so; elsewhere a bridge without them shows nothing.
+class const _HarnessAccounts({required final PluginManagementMetadata plugin, required final bool blocked})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final pluginId = plugin.setup.id;
+    if (!plugin.managementCapabilities.contains(PluginManagementCapability.accounts)) {
+      final onWindows = context.select(
+        (ComputerSwitcherCubit cubit) =>
+            cubit.state.computers.where((computer) => computer.id == cubit.state.currentId).firstOrNull?.platform ==
+            BridgePlatform.windows,
+      );
+      if (!onWindows) return const SizedBox.shrink();
+      return SettingsSection(
+        title: loc.harnessAccountsTitle,
+        child: PregoGroupedRows(
+          color: context.prego.colors.bgSurface2,
+          children: [
+            PregoGroupedRow(
+              key: Key("harness_accounts_windows_$pluginId"),
+              icon: TablerRegular.info_circle,
+              title: Text(loc.harnessAccountsWindowsUnavailable),
+            ),
+          ],
+        ),
+      );
+    }
+    final cubit = context.read<PluginManagementCubit>();
+    return SettingsSection(
+      title: loc.harnessAccountsTitle,
+      child: PregoGroupedRows(
+        key: Key("harness_accounts_$pluginId"),
+        color: context.prego.colors.bgSurface2,
+        children: [
+          PregoGroupedRow(icon: TablerRegular.device_desktop, title: Text(loc.harnessAccountsComputerLogin)),
+          for (final account in plugin.accounts)
+            PregoGroupedRow(
+              key: Key("harness_account_${account.id}"),
+              icon: TablerRegular.user,
+              title: Text(account.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: PregoAnchorMenu(
+                flat: true,
+                placement: PregoMenuPlacement.belowRightAligned,
+                menuWidth: 220,
+                entriesBuilder: () => [
+                  PregoMenuItem(
+                    key: Key("harness_account_sign_in_${account.id}"),
+                    title: loc.harnessAccountsSignInAgain,
+                    subtitle: null,
+                    leadingIcon: TablerRegular.login,
+                    isSelected: false,
+                    shortcutLabel: null,
+                    isEnabled: !blocked,
+                    onTap: () => unawaited(
+                      cubit.startAuthentication(
+                        pluginId: pluginId,
+                        target: PluginAuthenticationTarget.existingAccount(accountId: account.id),
+                      ),
+                    ),
+                  ),
+                  PregoMenuItem(
+                    key: Key("harness_account_remove_${account.id}"),
+                    title: loc.harnessAccountsRemove,
+                    subtitle: null,
+                    leadingIcon: TablerRegular.trash,
+                    isSelected: false,
+                    shortcutLabel: null,
+                    isEnabled: !blocked,
+                    isDestructive: true,
+                    onTap: () => unawaited(
+                      _confirmRemoveAccount(context: context, cubit: cubit, pluginId: pluginId, account: account),
+                    ),
+                  ),
+                ],
+                triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
+                  key: Key("harness_account_actions_${account.id}"),
+                  leadingIcon: TablerRegular.dots,
+                  semanticLabel: loc.harnessAccountsActions(account.label),
+                  showsTooltip: true,
+                  hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                  size: PregoButtonsSolidSize.sm,
+                  onPressed: openMenu,
+                ),
+              ),
+            ),
+          PregoGroupedRow(
+            key: Key("harness_accounts_add_$pluginId"),
+            icon: TablerRegular.plus,
+            title: Text(loc.harnessAccountsAdd),
+            onTap: blocked ? null : () => unawaited(_addAccount(context: context, cubit: cubit, pluginId: pluginId)),
+          ),
         ],
       ),
     );

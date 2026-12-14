@@ -1110,7 +1110,10 @@ void main() {
       verificationUri: Uri.parse("https://auth.example/device"),
       userCode: "ABCD-EFGH",
     );
-    when(() => pluginService.startAuthentication(pluginId: "opencode")).thenAnswer((_) async {
+    when(
+      () =>
+          pluginService.startAuthentication(pluginId: "opencode", target: const PluginAuthenticationTarget.computer()),
+    ).thenAnswer((_) async {
       authenticationChallenges.add({"opencode": challenge});
       return PluginAuthenticationStartResult.challenge(challenge: challenge);
     });
@@ -1146,7 +1149,10 @@ void main() {
     final challenge = PluginAuthenticationPastedCodeChallenge(
       authorizationUri: Uri.parse("https://auth.example/authorize"),
     );
-    when(() => pluginService.startAuthentication(pluginId: "opencode")).thenAnswer((_) async {
+    when(
+      () =>
+          pluginService.startAuthentication(pluginId: "opencode", target: const PluginAuthenticationTarget.computer()),
+    ).thenAnswer((_) async {
       authenticationChallenges.add({"opencode": challenge});
       return PluginAuthenticationStartResult.challenge(challenge: challenge);
     });

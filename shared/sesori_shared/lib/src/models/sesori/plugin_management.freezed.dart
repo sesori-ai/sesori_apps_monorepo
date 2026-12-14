@@ -727,6 +727,147 @@ as String,
 
 
 /// @nodoc
+mixin _$HarnessAccountSessionCountResponse {
+
+ int get count;
+/// Create a copy of HarnessAccountSessionCountResponse
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HarnessAccountSessionCountResponseCopyWith<HarnessAccountSessionCountResponse> get copyWith => _$HarnessAccountSessionCountResponseCopyWithImpl<HarnessAccountSessionCountResponse>(this as HarnessAccountSessionCountResponse, _$identity);
+
+  /// Serializes this HarnessAccountSessionCountResponse to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as HarnessAccountSessionCountResponse;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HarnessAccountSessionCountResponse&&(identical(other.count, _this.count) || other.count == _this.count));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as HarnessAccountSessionCountResponse;
+  return Object.hash(runtimeType,_this.count);
+}
+
+@override
+String toString() {
+  final _this = this as HarnessAccountSessionCountResponse;
+  return 'HarnessAccountSessionCountResponse(count: ${_this.count})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HarnessAccountSessionCountResponseCopyWith<$Res>  {
+  factory $HarnessAccountSessionCountResponseCopyWith(HarnessAccountSessionCountResponse value, $Res Function(HarnessAccountSessionCountResponse) _then) = _$HarnessAccountSessionCountResponseCopyWithImpl;
+@useResult
+$Res call({
+ int count
+});
+
+
+
+
+}
+/// @nodoc
+class _$HarnessAccountSessionCountResponseCopyWithImpl<$Res>
+    implements $HarnessAccountSessionCountResponseCopyWith<$Res> {
+  _$HarnessAccountSessionCountResponseCopyWithImpl(this._self, this._then);
+
+  final HarnessAccountSessionCountResponse _self;
+  final $Res Function(HarnessAccountSessionCountResponse) _then;
+
+/// Create a copy of HarnessAccountSessionCountResponse
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? count = null,}) {
+  return _then(HarnessAccountSessionCountResponse(
+count: null == count ? _self.count : count // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _HarnessAccountSessionCountResponse implements HarnessAccountSessionCountResponse {
+  const _HarnessAccountSessionCountResponse({required this.count});
+  factory _HarnessAccountSessionCountResponse.fromJson(Map<String, dynamic> json) => _$HarnessAccountSessionCountResponseFromJson(json);
+
+@override final  int count;
+
+/// Create a copy of HarnessAccountSessionCountResponse
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$HarnessAccountSessionCountResponseCopyWith<_HarnessAccountSessionCountResponse> get copyWith => __$HarnessAccountSessionCountResponseCopyWithImpl<_HarnessAccountSessionCountResponse>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$HarnessAccountSessionCountResponseToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HarnessAccountSessionCountResponse&&(identical(other.count, count) || other.count == count));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,count);
+}
+
+@override
+String toString() {
+    return 'HarnessAccountSessionCountResponse(count: $count)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$HarnessAccountSessionCountResponseCopyWith<$Res> implements $HarnessAccountSessionCountResponseCopyWith<$Res> {
+  factory _$HarnessAccountSessionCountResponseCopyWith(_HarnessAccountSessionCountResponse value, $Res Function(_HarnessAccountSessionCountResponse) _then) = __$HarnessAccountSessionCountResponseCopyWithImpl;
+@override @useResult
+$Res call({
+ int count
+});
+
+
+
+
+}
+/// @nodoc
+class __$HarnessAccountSessionCountResponseCopyWithImpl<$Res>
+    implements _$HarnessAccountSessionCountResponseCopyWith<$Res> {
+  __$HarnessAccountSessionCountResponseCopyWithImpl(this._self, this._then);
+
+  final _HarnessAccountSessionCountResponse _self;
+  final $Res Function(_HarnessAccountSessionCountResponse) _then;
+
+/// Create a copy of HarnessAccountSessionCountResponse
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? count = null,}) {
+  return _then(_HarnessAccountSessionCountResponse(
+count: null == count ? _self.count : count // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$AddHarnessAccountRequest {
 
  String? get label;

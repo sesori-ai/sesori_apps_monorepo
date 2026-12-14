@@ -238,7 +238,10 @@ class PluginManagementService({
     );
   }
 
-  Future<PluginAuthenticationStartResult> startAuthentication({required String pluginId}) async {
+  Future<PluginAuthenticationStartResult> startAuthentication({
+    required String pluginId,
+    required PluginAuthenticationTarget target,
+  }) async {
     // An uncertain start stays tracked for its terminal progress but does not
     // block a retry, which rejoins the bridge's active operation.
     if (_disposed ||
@@ -255,7 +258,7 @@ class PluginManagementService({
     _selfStartedAuthentications.add(pluginId);
     _authenticationRequestOwners[pluginId] = (token: requestOwner, fence: captured.fence);
     _authenticationFences[pluginId] = captured.fence;
-    final result = await _pluginRepository.startAuthentication(pluginId: pluginId);
+    final result = await _pluginRepository.startAuthentication(pluginId: pluginId, target: target);
     final requestOwnership = _authenticationRequestOwners[pluginId];
     final currentFence = _authenticationFences[pluginId];
     final ownsStartResult =
@@ -307,6 +310,12 @@ class PluginManagementService({
         return result;
     }
   }
+
+  Future<HarnessAccountRemoveResult> removeAccount({required String pluginId, required String accountId}) =>
+      _pluginRepository.removeAccount(pluginId: pluginId, accountId: accountId);
+
+  Future<int?> countAccountSessions({required String pluginId, required String accountId}) =>
+      _pluginRepository.countAccountSessions(pluginId: pluginId, accountId: accountId);
 
   Future<void> retryBrowserAuthentication({required String pluginId}) async {
     final state = _authenticationBrowserStates.value[pluginId];

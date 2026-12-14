@@ -117,6 +117,47 @@ void main() {
     expect((await defaults.read(pluginId: "codex")).accountId, isNull);
   });
 
+  test("GET counts an account's unarchived sessions and maps an unknown one to 404", () async {
+    Future<void> session({required String id, required String? accountId, required bool archived}) async {
+      await insertTestSession(
+        db: db,
+        sessionId: id,
+        backendSessionId: "b-$id",
+        pluginId: "codex",
+        projectId: "/p",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      await db.sessionDao.setAccount(sessionId: id, accountId: accountId);
+      if (archived) {
+        await db.sessionDao.setArchived(sessionId: id, archivedAt: 2, updatedAt: 2, projectionUpdatedAt: 2);
+      }
+    }
+
+    await session(id: "s1", accountId: "work", archived: false);
+    await session(id: "s2", accountId: "work", archived: false);
+    await session(id: "s3", accountId: "work", archived: true);
+    await session(id: "s4", accountId: "home", archived: false);
+    await session(id: "s5", accountId: null, archived: false);
+    final handler = GetHarnessAccountSessionCountHandler(harnessAccountService: service);
+    expect(handler.canHandle(makeRequest("GET", "/plugin/codex/accounts/work/sessions/count")), isTrue);
+
+    final counted = await handler.routeForTest(makeRequest("GET", "/plugin/codex/accounts/work/sessions/count"));
+    final otherHarness = await handler.routeForTest(makeRequest("GET", "/plugin/codex/accounts/team/sessions/count"));
+
+    expect(counted.status, 200);
+    expect(
+      HarnessAccountSessionCountResponse.fromJson(jsonDecode(counted.body ?? "") as Map<String, dynamic>).count,
+      2,
+    );
+    expect(otherHarness.status, 404);
+  });
+
   test("DELETE removes an account and maps an unknown one to 404", () async {
     final handler = DeleteHarnessAccountHandler(harnessAccountService: service);
     expect(handler.canHandle(makeRequest("DELETE", "/plugin/codex/accounts/work")), isTrue);

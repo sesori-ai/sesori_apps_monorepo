@@ -2,10 +2,11 @@ import "package:drift/drift.dart";
 
 import "../database.dart";
 import "../tables/harness_accounts_table.dart";
+import "../tables/session_table.dart";
 
 part "harness_account_dao.g.dart";
 
-@DriftAccessor(tables: [HarnessAccountsTable])
+@DriftAccessor(tables: [HarnessAccountsTable, SessionTable])
 class HarnessAccountDao({required AppDatabase database})
     extends DatabaseAccessor<AppDatabase>
     with _$HarnessAccountDaoMixin {
@@ -33,6 +34,15 @@ class HarnessAccountDao({required AppDatabase database})
           (table) => OrderingTerm.asc(table.id),
         ]))
         .watch();
+  }
+
+  /// How many sessions that are not archived run on the account [accountId].
+  Future<int> countUnarchivedSessions({required String accountId}) {
+    final count = sessionTable.sessionId.count();
+    final query = selectOnly(sessionTable)
+      ..addColumns([count])
+      ..where(sessionTable.accountId.equals(accountId) & sessionTable.archivedAt.isNull());
+    return query.map((row) => row.read(count) ?? 0).getSingle();
   }
 
   /// Deletes [id]'s row; its foreign keys return the sessions, new-session

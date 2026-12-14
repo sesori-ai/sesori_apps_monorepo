@@ -46,6 +46,49 @@ class PluginApi({required final RelayHttpApiClient _client}) {
     );
   }
 
+  /// Adds an account and starts its sign-in; the challenge then runs through
+  /// the plugin's usual authentication routes.
+  Future<ApiResponse<PluginAuthenticationChallengeResponse>> addAccount({
+    required String pluginId,
+    required AddHarnessAccountRequest request,
+  }) {
+    return _client.post(
+      "/plugin/${Uri.encodeComponent(pluginId)}/accounts",
+      body: request.toJson(),
+      fromJson: PluginAuthenticationChallengeResponse.fromJson,
+      timeout: const Duration(minutes: 2, seconds: 30),
+    );
+  }
+
+  Future<ApiResponse<PluginAuthenticationChallengeResponse>> signInAccountAgain({
+    required String pluginId,
+    required String accountId,
+  }) {
+    return _client.post(
+      "/plugin/${Uri.encodeComponent(pluginId)}/accounts/${Uri.encodeComponent(accountId)}/authentication",
+      body: const SuccessEmptyResponse().toJson(),
+      fromJson: PluginAuthenticationChallengeResponse.fromJson,
+      timeout: const Duration(minutes: 2, seconds: 30),
+    );
+  }
+
+  Future<ApiResponse<SuccessEmptyResponse>> removeAccount({required String pluginId, required String accountId}) {
+    return _client.delete(
+      "/plugin/${Uri.encodeComponent(pluginId)}/accounts/${Uri.encodeComponent(accountId)}",
+      fromJson: SuccessEmptyResponse.fromJson,
+    );
+  }
+
+  Future<ApiResponse<HarnessAccountSessionCountResponse>> countAccountSessions({
+    required String pluginId,
+    required String accountId,
+  }) {
+    return _client.get(
+      "/plugin/${Uri.encodeComponent(pluginId)}/accounts/${Uri.encodeComponent(accountId)}/sessions/count",
+      fromJson: HarnessAccountSessionCountResponse.fromJson,
+    );
+  }
+
   Future<ApiResponse<SuccessEmptyResponse>> submitAuthenticationRedirect({
     required String pluginId,
     required PluginAuthenticationRedirectRequest request,

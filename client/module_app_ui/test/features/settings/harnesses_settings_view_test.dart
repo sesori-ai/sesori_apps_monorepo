@@ -8,6 +8,7 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -59,7 +60,10 @@ void main() {
   late PluginManagementCubit cubit;
   final opened = <String>[];
 
-  setUpAll(() => registerFallbackValue(const PluginLifecycleCommandRequest.enable()));
+  setUpAll(() {
+    registerFallbackValue(const PluginLifecycleCommandRequest.enable());
+    registerFallbackValue(const PluginAuthenticationTarget.computer());
+  });
   setUp(() {
     service = _Service();
     snapshots = BehaviorSubject(sync: true);
@@ -107,9 +111,13 @@ void main() {
     String? detailId,
     double scale = 1,
     HarnessSettingsChrome chrome = HarnessSettingsChrome.modal,
-  }) => BlocProvider.value(
-    value: cubit,
-    child: MaterialApp(
+    BridgePlatform platform = BridgePlatform.macos,
+  }) => MultiBlocProvider(
+    providers: [
+      BlocProvider.value(value: cubit),
+      BlocProvider<ComputerSwitcherCubit>.value(value: testComputerSwitcherCubit(platform: platform)),
+    ],
+    child: MaterialApp.router(
       theme: buildPregoThemeData(brightness: Brightness.light),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -117,23 +125,30 @@ void main() {
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
         child: child ?? fail("The app built no child."),
       ),
-      home: HarnessSettingsFlowView(
-        child: detailId == null
-            ? HarnessesSettingsView(
-                chrome: chrome,
-                connectionBanner: null,
-                onClose: () {},
-                onBack: () {},
-                onOpenHarness: ({required pluginId}) => opened.add(pluginId),
-              )
-            : HarnessSettingsDetailView(
-                onShowMcp: () {},
-                chrome: chrome,
-                pluginId: detailId,
-                connectionBanner: null,
-                onBack: () {},
-                onClose: () {},
-              ),
+      routerConfig: GoRouter(
+        routes: [
+          GoRoute(
+            path: "/",
+            builder: (_, _) => HarnessSettingsFlowView(
+              child: detailId == null
+                  ? HarnessesSettingsView(
+                      chrome: chrome,
+                      connectionBanner: null,
+                      onClose: () {},
+                      onBack: () {},
+                      onOpenHarness: ({required pluginId}) => opened.add(pluginId),
+                    )
+                  : HarnessSettingsDetailView(
+                      onShowMcp: () {},
+                      chrome: chrome,
+                      pluginId: detailId,
+                      connectionBanner: null,
+                      onBack: () {},
+                      onClose: () {},
+                    ),
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -731,7 +746,7 @@ void main() {
     );
     browserStates.add({"ready": const PluginAuthenticationBrowserBlocked()});
     authenticationChallenges.add({"ready": challenge});
-    when(() => service.startAuthentication(pluginId: "ready"))
+    when(() => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()))
         .thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
     when(() => service.retryBrowserAuthentication(pluginId: "ready")).thenAnswer((_) async {});
     await tester.pumpWidget(app(detailId: "ready"));
@@ -766,14 +781,14 @@ void main() {
       final challenges = BehaviorSubject<Map<String, PluginAuthenticationChallenge>>.seeded({"ready": challenge});
       addTearDown(challenges.close);
       when(() => service.authenticationChallenges).thenAnswer((_) => challenges.stream);
-      when(() => service.startAuthentication(pluginId: "ready"))
+      when(() => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()))
           .thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
       when(() => service.cancelAuthentication(pluginId: "ready")).thenAnswer(
         (_) async => const PluginAuthenticationCancelResult.failed(failure: PluginAuthenticationFailure.uncertain()),
       );
       await tester.runAsync(() async {
         await Future<void>.delayed(Duration.zero);
-        await cubit.startAuthentication(pluginId: "ready");
+        await cubit.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer());
         if (uncertainCancel) await cubit.cancelAuthentication();
       });
       await tester.pumpWidget(app(detailId: "ready"));
@@ -799,7 +814,8 @@ void main() {
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
-      verify(() => service.startAuthentication(pluginId: "ready")).called(1);
+      verify(() => service.startAuthentication(pluginId: "ready", target: const PluginAuthenticationTarget.computer()))
+          .called(1);
     });
   }
 
@@ -1100,4 +1116,196 @@ void main() {
       }
     });
   }
+
+  group("accounts", () {
+    final codex = _ready.copyWith(
+      setup: _ready.setup.copyWith(id: Harness.codex.name, displayName: "Codex"),
+      managementCapabilities: {..._ready.managementCapabilities, PluginManagementCapability.accounts},
+      accounts: const [HarnessAccountSummary(id: "work", label: "Work")],
+    );
+
+    void stubStart() =>
+        when(
+          () => service.startAuthentication(
+            pluginId: any(named: "pluginId"),
+            target: any(named: "target"),
+          ),
+        ).thenAnswer(
+          (_) async => PluginAuthenticationStartResult.failed(
+            failure: PluginAuthenticationFailure.request(error: ApiError.generic()),
+          ),
+        );
+
+    testWidgets("lists the computer's login and each added account", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Accounts"), findsOneWidget);
+      expect(find.text("This computer's login"), findsOneWidget);
+      expect(find.text("Work"), findsOneWidget);
+      expect(find.text("Add account"), findsOneWidget);
+    });
+
+    testWidgets("a harness without accounts shows no section, off Windows", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex.copyWith(managementCapabilities: _ready.managementCapabilities)]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Accounts"), findsNothing);
+      expect(find.text("Accounts aren't available on Windows yet."), findsNothing);
+    });
+
+    testWidgets("Claude Code and Codex on a Windows bridge say accounts aren't there yet", (tester) async {
+      phone(tester: tester);
+      final claude = codex.copyWith(
+        setup: codex.setup.copyWith(id: Harness.claude.name, displayName: "Claude Code"),
+        managementCapabilities: _ready.managementCapabilities,
+        accounts: const [],
+      );
+      publish(plugins: [claude, _ready]);
+      await tester.pumpWidget(app(detailId: Harness.claude.name, platform: BridgePlatform.windows));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Accounts aren't available on Windows yet."), findsOneWidget);
+      expect(find.text("Add account"), findsNothing);
+
+      await tester.pumpWidget(app(detailId: "ready", platform: BridgePlatform.windows));
+      await tester.pumpAndSettle();
+      expect(find.text("Accounts aren't available on Windows yet."), findsNothing);
+    });
+
+    testWidgets("Add account starts a sign-in for a new account with the name typed", (tester) async {
+      phone(tester: tester);
+      stubStart();
+      publish(plugins: [codex]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text("Add account"));
+      await tester.pumpAndSettle();
+      expect(find.text("Leave empty to use the account's email"), findsOneWidget);
+      await tester.enterText(find.byKey(const Key("harness_account_name_field")), "  Side  ");
+      await tester.tap(find.byKey(const Key("harness_account_add_sign_in")));
+      await tester.pumpAndSettle();
+
+      expect(
+        verify(
+          () => service.startAuthentication(
+            pluginId: Harness.codex.name,
+            target: captureAny(named: "target"),
+          ),
+        ).captured.single,
+        isA<PluginAuthenticationTargetNewAccount>().having((t) => t.label, "label", "Side"),
+      );
+    });
+
+    testWidgets("an empty name leaves naming to the bridge", (tester) async {
+      phone(tester: tester);
+      stubStart();
+      publish(plugins: [codex]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text("Add account"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("harness_account_add_sign_in")));
+      await tester.pumpAndSettle();
+
+      expect(
+        verify(
+          () => service.startAuthentication(
+            pluginId: Harness.codex.name,
+            target: captureAny(named: "target"),
+          ),
+        ).captured.single,
+        isA<PluginAuthenticationTargetNewAccount>().having((t) => t.label, "label", isNull),
+      );
+    });
+
+    testWidgets("Sign in again targets the added account", (tester) async {
+      phone(tester: tester);
+      stubStart();
+      publish(plugins: [codex]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Sign in again"));
+      await tester.pumpAndSettle();
+
+      expect(
+        verify(
+          () => service.startAuthentication(
+            pluginId: Harness.codex.name,
+            target: captureAny(named: "target"),
+          ),
+        ).captured.single,
+        isA<PluginAuthenticationTargetExistingAccount>().having((t) => t.accountId, "id", "work"),
+      );
+    });
+
+    Future<void> openRemove({required WidgetTester tester}) async {
+      await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Remove"));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (count, message) in [
+      (2, "2 sessions use this account. They'll use this computer's login from their next turn."),
+      (0, "No sessions use this account."),
+      // An older bridge answers the count route with 404, which reads as null.
+      (null, "Couldn't check how many sessions use this account."),
+    ]) {
+      testWidgets("the remove dialog reads $count sessions and removes on confirm", (tester) async {
+        phone(tester: tester);
+        when(
+          () => service.countAccountSessions(pluginId: Harness.codex.name, accountId: "work"),
+        ).thenAnswer((_) async => count);
+        when(
+          () => service.removeAccount(pluginId: Harness.codex.name, accountId: "work"),
+        ).thenAnswer((_) async => const HarnessAccountRemoveResult.removed());
+        publish(plugins: [codex]);
+        await tester.pumpWidget(app(detailId: Harness.codex.name));
+        await tester.pumpAndSettle();
+
+        await openRemove(tester: tester);
+        expect(find.text('Remove "Work"?'), findsOneWidget);
+        expect(find.text(message), findsOneWidget);
+        await tester.tap(find.byKey(const Key("harness_account_remove_confirm")));
+        await tester.pumpAndSettle();
+
+        verify(() => service.removeAccount(pluginId: Harness.codex.name, accountId: "work")).called(1);
+      });
+    }
+
+    testWidgets("Cancel keeps the account", (tester) async {
+      phone(tester: tester);
+      when(
+        () => service.countAccountSessions(pluginId: Harness.codex.name, accountId: "work"),
+      ).thenAnswer((_) async => 1);
+      publish(plugins: [codex]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      await openRemove(tester: tester);
+      expect(
+        find.text("1 session uses this account. It'll use this computer's login from its next turn."),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key("harness_account_remove_cancel")));
+      await tester.pumpAndSettle();
+
+      verifyNever(
+        () => service.removeAccount(
+          pluginId: any(named: "pluginId"),
+          accountId: any(named: "accountId"),
+        ),
+      );
+    });
+  });
 }

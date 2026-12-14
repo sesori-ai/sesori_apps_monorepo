@@ -200,6 +200,14 @@ Map<String, dynamic> _$HarnessAccountSummaryToJson(
   _HarnessAccountSummary instance,
 ) => <String, dynamic>{'id': instance.id, 'label': instance.label};
 
+_HarnessAccountSessionCountResponse
+_$HarnessAccountSessionCountResponseFromJson(Map json) =>
+    _HarnessAccountSessionCountResponse(count: (json['count'] as num).toInt());
+
+Map<String, dynamic> _$HarnessAccountSessionCountResponseToJson(
+  _HarnessAccountSessionCountResponse instance,
+) => <String, dynamic>{'count': instance.count};
+
 _AddHarnessAccountRequest _$AddHarnessAccountRequestFromJson(Map json) =>
     _AddHarnessAccountRequest(label: json['label'] as String?);
 
