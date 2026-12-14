@@ -774,7 +774,8 @@ class PluginLifecycleService({
     if (target case PluginAccountSignInTarget(:final accountId, :final onSignedIn)) {
       try {
         await onSignedIn(suggestedLabel: suggestedLabel);
-      } on Object {
+      } on Object catch (error, stackTrace) {
+        Log.w('Plugin "$pluginId" signed in account $accountId, but it could not be added', error, stackTrace);
         await _lifecycleRepository.forgetAccount(pluginId: pluginId, accountId: accountId);
         rethrow;
       }
