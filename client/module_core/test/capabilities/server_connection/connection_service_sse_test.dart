@@ -6,8 +6,10 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/connection_notification_observation_api.dart";
 import "package:sesori_dart_core/src/api/storage/notification_preferences_device_id_storage.dart";
+import "package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
-import "package:sesori_dart_core/src/capabilities/relay/room_key_storage.dart";
+import "package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart";
+import "package:sesori_dart_core/src/capabilities/relay/room_key_record_storage.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
@@ -20,7 +22,7 @@ import "package:test/test.dart";
 
 class _MockRelayCryptoService() extends Mock implements RelayCryptoService;
 
-class _MockRoomKeyStorage() extends Mock implements RoomKeyStorage;
+class MockRoomKeyRecordStorage() extends Mock implements RoomKeyRecordStorage;
 
 class _MockAuthTokenProvider() extends Mock implements AuthTokenProvider;
 
@@ -39,7 +41,9 @@ class _TestRelayClientFactory({required final RelayClient _client}) extends Rela
   RelayClient call({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
   }) => _client;
@@ -116,7 +120,9 @@ void main() {
 
       service = ConnectionService(
         _MockRelayCryptoService(),
-        _MockRoomKeyStorage(),
+        MockRoomKeyRecordStorage(),
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,

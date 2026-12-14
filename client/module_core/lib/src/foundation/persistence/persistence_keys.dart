@@ -4,7 +4,15 @@ import "../models/inbox_settled_section.dart";
 import "../models/product_analytics/product_analytics_event.dart";
 
 enum CoreSecretKey({@override required final String storageKey}) implements SecretStorageKey {
+  /// The single room key of the unsigned handshake. It is only deleted now,
+  /// once per launch, so a key a legacy handshake may have leaked is never
+  /// resumed.
+  // COMPATIBILITY 2026-12-14 (v2.0.0): v1.16 apps stored this key. Remove once no supported install upgrades
+  // from v1.16.
   relayRoomKey(storageKey: "relay_room_key"),
+
+  /// The per-bridge room-key records written after verified v2 handshakes.
+  relayRoomKeyRecords(storageKey: "relay_room_key_records_v1"),
 }
 
 enum StringPreferenceKey({@override required final String storageKey}) implements StringPersistenceKey {

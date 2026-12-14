@@ -1,22 +1,20 @@
 import "dart:async";
 import "dart:io";
 
-import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 import "package:web_socket_channel/web_socket_channel.dart";
 
-class _MockRoomKeyStorage() extends Mock implements RoomKeyStorage;
-
 void main() {
   test("failed WebSocket handshake does not escape as an uncaught async error", () async {
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => null);
     final client = RelayClient(
       relayUrl: "wss://127.0.0.1:0",
       cryptoService: RelayCryptoService(),
-      roomKeyStorage: roomKeyStorage,
+      roomKeyStorage: InMemoryRoomKeyRecordStorage(),
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       bridgeId: null,
     );
@@ -44,12 +42,12 @@ void main() {
         acceptedSocket.complete(socket);
       }
     });
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => null);
     final client = RelayClient(
       relayUrl: "wss://127.0.0.1:${server.port}",
       cryptoService: RelayCryptoService(),
-      roomKeyStorage: roomKeyStorage,
+      roomKeyStorage: InMemoryRoomKeyRecordStorage(),
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       bridgeId: null,
     );

@@ -244,10 +244,11 @@ $ServerConnectionConfigCopyWith<$Res> get config {
 
 
 class ConnectionLost implements ConnectionStatus {
-  const ConnectionLost({required this.config});
+  const ConnectionLost({required this.config, this.reason = ConnectionLostReason.dropped});
   
 
  final  ServerConnectionConfig config;
+@JsonKey() final  ConnectionLostReason reason;
 
 /// Create a copy of ConnectionStatus
 /// with the given fields replaced by the non-null parameter values.
@@ -259,18 +260,18 @@ $ConnectionLostCopyWith<ConnectionLost> get copyWith => _$ConnectionLostCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionLost&&(identical(other.config, config) || other.config == config));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionLost&&(identical(other.config, config) || other.config == config)&&(identical(other.reason, reason) || other.reason == reason));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,config);
+    return Object.hash(runtimeType,config,reason);
 }
 
 @override
 String toString() {
-    return 'ConnectionStatus.connectionLost(config: $config)';
+    return 'ConnectionStatus.connectionLost(config: $config, reason: $reason)';
 }
 
 
@@ -281,7 +282,7 @@ abstract mixin class $ConnectionLostCopyWith<$Res> implements $ConnectionStatusC
   factory $ConnectionLostCopyWith(ConnectionLost value, $Res Function(ConnectionLost) _then) = _$ConnectionLostCopyWithImpl;
 @useResult
 $Res call({
- ServerConnectionConfig config
+ ServerConnectionConfig config, ConnectionLostReason reason
 });
 
 
@@ -298,10 +299,11 @@ class _$ConnectionLostCopyWithImpl<$Res>
 
 /// Create a copy of ConnectionStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? config = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? config = null,Object? reason = null,}) {
   return _then(ConnectionLost(
 config: null == config ? _self.config : config // ignore: cast_nullable_to_non_nullable
-as ServerConnectionConfig,
+as ServerConnectionConfig,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as ConnectionLostReason,
   ));
 }
 

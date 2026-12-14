@@ -1,13 +1,13 @@
-import "dart:typed_data";
-
 import "package:injectable/injectable.dart";
 import "package:meta/meta.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/relay/bridge_key_lookup.dart";
+import "../../capabilities/relay/in_memory_room_key_record_storage.dart";
 import "../../capabilities/relay/relay_config.dart";
+import "../../capabilities/relay/relay_device_signer.dart";
 import "../../capabilities/relay/relay_request_id_generator.dart";
-import "../../capabilities/relay/room_key_storage.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../logging/logging.dart";
 
@@ -15,13 +15,16 @@ import "../../logging/logging.dart";
 /// switching to it.
 ///
 /// Each read opens a relay connection of its own, pinned to that computer,
-/// sends one GET and closes it. The connection's room key stays in memory,
-/// so the app's own connection keeps its stored key. The relay caps an
-/// account's phone connections, so callers read one computer at a time.
+/// sends one GET and closes it. It runs the same verified handshake as the
+/// app's own connection, but its room key stays in memory, so it never resumes
+/// and the app's stored records stay untouched. The relay caps an account's
+/// phone connections, so callers read one computer at a time.
 @lazySingleton
 class ComputerPeekClient({
   required final RelayCryptoService _cryptoService,
   required final AuthTokenProvider _authTokenProvider,
+  required final RelayDeviceSigner _deviceSigner,
+  required final BridgeKeyLookup _bridgeKeyLookup,
   @ignoreParam @visibleForTesting final RelayClientFactory _relayClientFactory = const RelayClientFactory(),
 }) {
   static const Duration _requestTimeout = Duration(seconds: 10);
@@ -40,7 +43,9 @@ class ComputerPeekClient({
     final relayClient = _relayClientFactory.call(
       relayUrl: relayUrl,
       cryptoService: _cryptoService,
-      roomKeyStorage: _InMemoryRoomKeyStorage(),
+      roomKeyStorage: InMemoryRoomKeyRecordStorage(),
+      deviceSigner: _deviceSigner,
+      bridgeKeyLookup: _bridgeKeyLookup,
       authToken: token,
       bridgeId: bridgeId,
     );
@@ -80,19 +85,4 @@ class ComputerPeekClient({
       await relayClient.disconnect();
     }
   }
-}
-
-/// A room key that lives as long as one peek, so the app's stored key for its
-/// own computer stays untouched.
-class _InMemoryRoomKeyStorage() implements RoomKeyStorage {
-  Uint8List? _key;
-
-  @override
-  Future<Uint8List?> getRoomKey() async => _key;
-
-  @override
-  Future<void> saveRoomKey(Uint8List key) async => _key = key;
-
-  @override
-  Future<void> clearRoomKey() async => _key = null;
 }

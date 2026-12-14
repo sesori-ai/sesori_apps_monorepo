@@ -12,8 +12,10 @@ import "../api/project_api.dart";
 import "../api/session_api.dart";
 import "../api/storage/composer_draft_storage.dart";
 import "../api/storage/session_launch_storage.dart";
+import "../capabilities/relay/bridge_key_lookup.dart";
 import "../capabilities/relay/relay_client.dart";
-import "../capabilities/relay/room_key_storage.dart";
+import "../capabilities/relay/relay_device_signer.dart";
+import "../capabilities/relay/room_key_record_storage.dart";
 import "../capabilities/relay/target_bridge_storage.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/server_connection_config.dart";
@@ -700,7 +702,11 @@ class MockSessionDetailLoadService() extends Mock implements SessionDetailLoadSe
   }
 }
 
-class MockRoomKeyStorage() extends Mock implements RoomKeyStorage;
+class MockRoomKeyRecordStorage() extends Mock implements RoomKeyRecordStorage;
+
+class MockRelayDeviceSigner() extends Mock implements RelayDeviceSigner;
+
+class MockBridgeKeyLookup() extends Mock implements BridgeKeyLookup;
 
 /// In-memory [TargetBridgeStorage]; [stored] is the persisted target.
 class FakeTargetBridgeStorage() implements TargetBridgeStorage {

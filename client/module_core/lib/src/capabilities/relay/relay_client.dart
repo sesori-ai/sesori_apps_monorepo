@@ -4,6 +4,7 @@ import "dart:io" show ZLibDecoder;
 import "dart:isolate";
 import "dart:typed_data";
 
+import "package:collection/collection.dart";
 import "package:cryptography/cryptography.dart";
 import "package:meta/meta.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -12,7 +13,9 @@ import "package:web_socket_channel/web_socket_channel.dart";
 
 import "../../logging/logging.dart";
 import "../../utils/bounded_json_encoder.dart";
-import "room_key_storage.dart";
+import "bridge_key_lookup.dart";
+import "relay_device_signer.dart";
+import "room_key_record_storage.dart";
 
 /// Transport state of the relay WebSocket. This is deliberately about the
 /// socket only — it carries no notion of bridge presence or plugin status,
@@ -41,7 +44,9 @@ final class const RelayMessageTooLargeException({
 class RelayClient._({
   required final String relayUrl,
   required final RelayCryptoService _cryptoService,
-  required final RoomKeyStorage _roomKeyStorage,
+  required final RoomKeyRecordStorage _roomKeyStorage,
+  required final RelayDeviceSigner _deviceSigner,
+  required final BridgeKeyLookup _bridgeKeyLookup,
   required final String? authToken,
   required final String? bridgeId,
   required final WebSocketChannel Function(Uri uri) _channelConnector,
@@ -57,7 +62,7 @@ class RelayClient._({
   Completer<Uint8List>? _firstBinaryMessage;
   List<int>? _pendingHandshakeFrame;
   BridgeStatus? _lastBridgeStatus;
-  String? _reportedBridgeId;
+  String? _verifiedBridgeId;
 
   final StreamController<BridgeStatus> _bridgeStatusController = StreamController<BridgeStatus>.broadcast();
   final StreamController<BridgePresenceMessage> _bridgePresenceController =
@@ -85,13 +90,17 @@ class RelayClient._({
   new({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
   }) : this._(
          relayUrl: relayUrl,
          cryptoService: cryptoService,
          roomKeyStorage: roomKeyStorage,
+         deviceSigner: deviceSigner,
+         bridgeKeyLookup: bridgeKeyLookup,
          authToken: authToken,
          bridgeId: bridgeId,
          channelConnector: _connectWithPingInterval,
@@ -106,7 +115,9 @@ class RelayClient._({
   new withChannelConnector({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
     required WebSocketChannel Function(Uri uri) channelConnector,
@@ -116,6 +127,8 @@ class RelayClient._({
          relayUrl: relayUrl,
          cryptoService: cryptoService,
          roomKeyStorage: roomKeyStorage,
+         deviceSigner: deviceSigner,
+         bridgeKeyLookup: bridgeKeyLookup,
          authToken: authToken,
          bridgeId: bridgeId,
          channelConnector: channelConnector,
@@ -140,10 +153,10 @@ class RelayClient._({
   bool get isConnected => _connectionState == RelayClientConnectionState.connected && _sessionEncryptor != null;
   bool get didResume => _didResume;
 
-  /// The bridge id carried by the relay's latest `bridge_connected` notice on
-  /// this socket: the bridge the relay routes this phone to. `null` until a
-  /// bridge is announced.
-  String? get reportedBridgeId => _reportedBridgeId;
+  /// The bridge a verified v2 `ready` on this socket came from. `null` before
+  /// one, and for resumed and legacy sessions. The relay's own notices never
+  /// set it.
+  String? get verifiedBridgeId => _verifiedBridgeId;
   @visibleForTesting
   int get pendingRequestCount => _pendingRequests.length;
 
@@ -182,7 +195,7 @@ class RelayClient._({
     _lastCloseCode = null;
     _pendingHandshakeFrame = null;
     _lastBridgeStatus = null;
-    _reportedBridgeId = null;
+    _verifiedBridgeId = null;
     final uri = Uri.parse("$relayUrl/ws");
 
     try {
@@ -244,23 +257,25 @@ class RelayClient._({
         logd("Relay auth message sent");
       }
 
-      // Attempt resume with a stored room key before falling back to full DH exchange.
-      final storedRoomKeyBytes = await _roomKeyStorage.getRoomKey();
-      if (storedRoomKeyBytes != null) {
-        final resumed = await _tryResume(storedRoomKeyBytes);
+      // Only a connection pinned to its own target resumes, and only with that
+      // bridge's record, so a resume_ack proves the room key of that bridge.
+      final pinnedBridgeId = bridgeId;
+      final record = pinnedBridgeId == null ? null : await _roomKeyStorage.read(bridgeId: pinnedBridgeId);
+      if (record != null) {
+        final resumed = await _tryResume(roomKeyBytes: base64Url.decode(base64Url.normalize(record.roomKey)));
         if (resumed) {
           if (_disposed) return;
           _connectionState = RelayClientConnectionState.connected;
           _didResume = true;
-          logd("Relay resumed with stored room key");
+          logd("Relay resumed with the stored room key of $pinnedBridgeId");
           return;
         }
-        // Resume failed (rekey_required or decryption error); room key was cleared.
-        // Reset the completer so the DH flow can capture the bridge's response.
+        // Resume failed (rekey_required or decryption error). The record stays:
+        // it pins the bridge until a verified handshake replaces it. Reset the
+        // completer so the key exchange can capture the bridge's response.
         _firstBinaryMessage = Completer<Uint8List>();
       }
 
-      // Fresh DH key exchange to obtain the room key from the bridge.
       await _performKeyExchange();
 
       if (_disposed) {
@@ -268,7 +283,7 @@ class RelayClient._({
       }
 
       _connectionState = RelayClientConnectionState.connected;
-      logd("Relay key exchange complete, room key persisted");
+      logd("Relay key exchange complete");
       return;
     } on _BridgeOfflineDuringHandshake {
       // The relay authenticated us and is holding the socket open, but no bridge
@@ -296,12 +311,11 @@ class RelayClient._({
     }
   }
 
-  /// Tries to resume the session using [storedRoomKeyBytes].
-  /// Returns true if the bridge acknowledged the resume.
-  /// Returns false and clears the stored key if a fresh key exchange is required.
-  Future<bool> _tryResume(Uint8List storedRoomKeyBytes) async {
+  /// Tries to resume the session with [roomKeyBytes]. Returns true if the
+  /// bridge acknowledged the resume, false if a fresh key exchange is needed.
+  Future<bool> _tryResume({required List<int> roomKeyBytes}) async {
     try {
-      final roomKeySecret = SecretKey(storedRoomKeyBytes.toList());
+      final roomKeySecret = SecretKey(roomKeyBytes);
       final resumeEncryptor = _cryptoService.createSessionEncryptor(roomKeySecret);
 
       // Send encrypted resume message — binary frame, relay forwards to bridge.
@@ -337,8 +351,7 @@ class RelayClient._({
         final decoded = jsonDecodeMap(utf8.decode(responseBytes));
         final msg = RelayMessage.fromJson(decoded);
         if (msg is RelayRekeyRequired) {
-          logd("Relay rekey_required received, clearing stored room key");
-          await _roomKeyStorage.clearRoomKey();
+          logd("Relay rekey_required received, running a fresh key exchange");
           return false;
         }
         throw StateError("Unexpected plaintext message during resume: ${msg.runtimeType.toString()}");
@@ -348,19 +361,18 @@ class RelayClient._({
         "Unexpected first byte in resume response: 0x${responseBytes.first.toRadixString(16)}",
       );
     } on _BridgeOfflineDuringHandshake {
-      // The bridge is offline (not a resume failure). Preserve the stored room
-      // key — a later resume against the returning bridge may still succeed —
-      // and let connect() resolve into the bridge-absent outcome.
+      // The bridge is offline (not a resume failure): let connect() resolve
+      // into the bridge-absent outcome.
       rethrow;
     } catch (error, stackTrace) {
       _pendingHandshakeFrame = null;
-      loge("Resume failed, clearing room key and falling back to DH key exchange", error, stackTrace);
-      await _roomKeyStorage.clearRoomKey();
+      loge("Resume failed, falling back to a fresh key exchange", error, stackTrace);
       return false;
     }
   }
 
-  /// Performs the initial DH key exchange with the bridge to receive the room key.
+  /// Runs the v2 key exchange: sends E_p signed with the device key, then
+  /// accepts the room key only from a `ready` that [_checkReady] trusts.
   Future<void> _performKeyExchange() async {
     final channel = _channel;
     if (channel == null) {
@@ -370,14 +382,22 @@ class RelayClient._({
     if (completer == null) {
       throw StateError("Binary message completer is null — connection was lost before key exchange");
     }
+    // Signing may first enroll the device key over the network. A relay notice
+    // can fail the completer meanwhile; it is awaited below, so mark it handled
+    // now instead of surfacing an uncaught error.
+    completer.future.ignore();
 
     final localKeyPair = await _cryptoService.generateKeyPair();
     final localPublicKey = await localKeyPair.extractPublicKey();
-    final encodedPublicKey = await _cryptoService.encodePublicKey(localPublicKey);
+    final device = await _deviceSigner.signKeyExchange(phoneEphemeralKey: localPublicKey);
 
     // Key exchange is sent as a binary frame (UTF-8 JSON bytes).
     // Text frames from phones are silently dropped by the relay phone handler.
-    final keyExchange = RelayMessage.keyExchange(publicKey: encodedPublicKey, deviceKey: null, signature: null);
+    final keyExchange = RelayMessage.keyExchange(
+      publicKey: await _cryptoService.encodePublicKey(localPublicKey),
+      deviceKey: _cryptoService.encodeIdentityPublicKey(key: device.deviceKey),
+      signature: device.signature,
+    );
     final keyExchangeFrame = utf8.encode(jsonEncode(keyExchange.toJson()));
     _pendingHandshakeFrame = keyExchangeFrame;
     channel.sink.add(keyExchangeFrame);
@@ -388,6 +408,7 @@ class RelayClient._({
         "Bridge did not respond to key exchange within 15 seconds",
       ),
     );
+    _throwIfRejected(frame: firstEncryptedMessage);
 
     const x25519KeyLength = 32;
     if (firstEncryptedMessage.length < x25519KeyLength + 2) {
@@ -408,9 +429,6 @@ class RelayClient._({
       throw StateError("Expected ready message after key exchange, got ${readyMessage.runtimeType.toString()}");
     }
 
-    // The ready message delivers the bridge's public key (confirmation) and the
-    // shared room key. All subsequent sessions use the room key — the ephemeral
-    // DH key is discarded after this point.
     final roomKeyBytes = base64Url.decode(base64Url.normalize(readyMessage.roomKey));
     if (roomKeyBytes.length != 32) {
       throw FormatException(
@@ -418,12 +436,137 @@ class RelayClient._({
       );
     }
 
-    final roomKeyUint8 = Uint8List.fromList(roomKeyBytes);
-    await _roomKeyStorage.saveRoomKey(roomKeyUint8);
+    final trust = await _checkReady(
+      ready: readyMessage,
+      phoneEphemeralKey: localPublicKey,
+      bridgeEphemeralKey: peerPublicKey,
+      deviceKey: device.deviceKey,
+    );
+    switch (trust) {
+      case _VerifiedBridge(:final bridgeId, :final identityKey):
+        await _roomKeyStorage.write(
+          record: RoomKeyRecord(bridgeId: bridgeId, identityKey: identityKey, roomKey: readyMessage.roomKey),
+        );
+        _verifiedBridgeId = bridgeId;
+      case _SessionOnly():
+        logw("Using an unverified room key from bridge $bridgeId for this session only");
+    }
 
     // Switch to room key for all subsequent messages.
-    final roomKeySecret = SecretKey(roomKeyBytes);
-    _sessionEncryptor = _cryptoService.createSessionEncryptor(roomKeySecret);
+    _sessionEncryptor = _cryptoService.createSessionEncryptor(SecretKey(roomKeyBytes));
+  }
+
+  /// A plaintext `key_exchange_rejected` starts with `{`, but so can a raw
+  /// E_b, so a [frame] that does not parse as a rejection is E_b.
+  void _throwIfRejected({required Uint8List frame}) {
+    if (frame.first != RelayProtocol.jsonStartByte) return;
+    final RelayMessage message;
+    try {
+      message = RelayMessage.fromJson(jsonDecodeMap(utf8.decode(frame)));
+    } on Object catch (error) {
+      logd("Key exchange reply starting with '{' is not JSON, reading it as E_b: ${error.runtimeType.toString()}");
+      return;
+    }
+    if (message case RelayKeyExchangeRejected(:final reason)) {
+      // The bridge could not reach its directory: a passing failure, retried.
+      if (reason == KeyExchangeRejectedReason.directoryUnavailable) {
+        throw StateError("Bridge could not check this device's key: ${reason.name}");
+      }
+      throw RelayHandshakeRefusedException(
+        refusal: RelayHandshakeRefusal.secureConnectionRefused,
+        message: "Bridge rejected the key exchange: ${reason.name}",
+      );
+    }
+  }
+
+  /// Decides whether [ready]'s room key may be used, and whether it may be
+  /// stored. Throws [RelayHandshakeRefusedException] when it may not be used.
+  ///
+  /// A signed `ready` must name this connection's target, the E_b actually
+  /// used, a signature over the transcript, and the identity key the key
+  /// directory lists for its bridge right now (a changed key is accepted
+  /// silently). An unsigned `ready` is used for this session only, and only
+  /// from a legacy-eligible target ([_isLegacyEligible]).
+  Future<_ReadyTrust> _checkReady({
+    required RelayReady ready,
+    required SimplePublicKey phoneEphemeralKey,
+    required SimplePublicKey bridgeEphemeralKey,
+    required SimplePublicKey deviceKey,
+  }) async {
+    switch (ready) {
+      case RelayReady(bridgeId: null, identityKey: null, signature: null):
+        if (!await _isLegacyEligible(directory: null)) {
+          throw const RelayHandshakeRefusedException(
+            refusal: RelayHandshakeRefusal.computerNeedsUpdate,
+            message: "Bridge answered without a signed ready and is not legacy-eligible",
+          );
+        }
+        return const _SessionOnly();
+      case RelayReady(bridgeId: final readyBridgeId?, identityKey: final identityKey?, signature: final signature?):
+        final pinnedBridgeId = bridgeId;
+        if (pinnedBridgeId != null && readyBridgeId != pinnedBridgeId) {
+          throw _verificationFailed(message: "Signed ready names bridge $readyBridgeId, not $pinnedBridgeId");
+        }
+        if (!const ListEquality<int>().equals(_decodeBase64Url(ready.publicKey), bridgeEphemeralKey.bytes)) {
+          throw _verificationFailed(message: "Signed ready names another ephemeral key than the one used");
+        }
+        final SimplePublicKey identityPublicKey;
+        try {
+          identityPublicKey = _cryptoService.decodeIdentityPublicKey(encoded: identityKey);
+        } on FormatException catch (error) {
+          throw _verificationFailed(message: "Signed ready has a malformed identity key: ${error.message}");
+        }
+        final signed = await _cryptoService.verifyBridgeReady(
+          identityKey: identityPublicKey,
+          phoneEphemeralKey: phoneEphemeralKey,
+          bridgeEphemeralKey: bridgeEphemeralKey,
+          deviceKey: deviceKey,
+          bridgeId: readyBridgeId,
+          signature: signature,
+        );
+        if (!signed) throw _verificationFailed(message: "Ready signature does not verify");
+
+        final directory = await _bridgeKeyLookup.lookup(bridgeId: readyBridgeId);
+        if (directory.identityKey == identityKey) {
+          return _VerifiedBridge(bridgeId: readyBridgeId, identityKey: identityKey);
+        }
+        if (directory.identityKey != null) {
+          throw _verificationFailed(message: "Identity key of $readyBridgeId differs from the key directory");
+        }
+        // Signed, but the directory lists no key for the bridge yet: the same
+        // rule as an unsigned ready.
+        if (!await _isLegacyEligible(directory: directory)) {
+          throw _verificationFailed(message: "Key directory lists no identity key for $readyBridgeId");
+        }
+        return const _SessionOnly();
+      case RelayReady():
+        throw _verificationFailed(message: "Ready is only partly signed");
+    }
+  }
+
+  /// Whether an unverified room key may be used for this session: the
+  /// connection is pinned to its own target, the app holds no record for it,
+  /// and a fresh directory entry (fetched here when [directory] is null)
+  /// lists it keyless and legacy-allowed. A relay-reported id never counts.
+  // COMPATIBILITY 2026-12-14 (v2.0.0): v1.16 bridges answer with an unsigned ready. Remove with the legacy
+  // handshake (sesori-1x-removal).
+  Future<bool> _isLegacyEligible({required BridgeDirectoryKey? directory}) async {
+    final pinnedBridgeId = bridgeId;
+    if (pinnedBridgeId == null) return false;
+    if (await _roomKeyStorage.read(bridgeId: pinnedBridgeId) != null) return false;
+    final entry = directory ?? await _bridgeKeyLookup.lookup(bridgeId: pinnedBridgeId);
+    return entry.identityKey == null && entry.legacyHandshakeAllowed;
+  }
+
+  RelayHandshakeRefusedException _verificationFailed({required String message}) =>
+      RelayHandshakeRefusedException(refusal: RelayHandshakeRefusal.secureConnectionRefused, message: message);
+
+  List<int> _decodeBase64Url(String encoded) {
+    try {
+      return base64Url.decode(base64Url.normalize(encoded));
+    } on FormatException catch (error) {
+      throw _verificationFailed(message: "Ready ephemeral key is not base64url: ${error.message}");
+    }
   }
 
   Future<RelayResponse> sendRequest({required RelayRequest request, required Duration timeout}) async {
@@ -811,7 +954,6 @@ class RelayClient._({
       switch (RelayNoticeMessage.fromJson(decoded)) {
         case BridgeConnectedMessage(:final bridgeId):
           logd("Relay: bridge $bridgeId came online");
-          _reportedBridgeId = bridgeId;
           // The first status describes the bridge present when this phone
           // joined. A later online status is a new bridge relay connection, so
           // replay any handshake frame that the prior connection may have lost.
@@ -862,6 +1004,36 @@ class RelayClient._({
 /// [RelayClient.isConnected] false and keeps the socket open instead of
 /// tearing it down.
 class const _BridgeOfflineDuringHandshake() implements Exception;
+
+/// Why the app refused a bridge's answer to its key exchange.
+enum RelayHandshakeRefusal() {
+  /// The bridge rejected this device, or its `ready` failed verification.
+  secureConnectionRefused,
+
+  /// The bridge answered without the signed handshake and may not use the
+  /// legacy one.
+  computerNeedsUpdate,
+}
+
+/// The key exchange ended without a room key the app may use. Retrying gets
+/// the same answer, so callers stop reconnecting on their own.
+final class const RelayHandshakeRefusedException({
+  required final RelayHandshakeRefusal refusal,
+  required final String message,
+}) implements Exception {
+  @override
+  String toString() => "RelayHandshakeRefusedException(${refusal.name}): $message";
+}
+
+/// What [RelayClient._checkReady] allows for a `ready`'s room key.
+sealed class const _ReadyTrust();
+
+/// A verified v2 `ready`: the room key is stored for [bridgeId].
+final class const _VerifiedBridge({required final String bridgeId, required final String identityKey})
+    extends _ReadyTrust;
+
+/// Usable for this session only, never stored or resumed.
+final class const _SessionOnly() extends _ReadyTrust;
 
 /// A request frame was sent (or may have been sent) but its response can no
 /// longer arrive because the relay connection ended. Callers must treat the

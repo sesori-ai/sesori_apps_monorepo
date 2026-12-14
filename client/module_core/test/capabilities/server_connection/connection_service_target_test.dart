@@ -4,8 +4,10 @@ import "dart:convert";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
-import "package:sesori_dart_core/src/capabilities/relay/room_key_storage.dart";
+import "package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart";
+import "package:sesori_dart_core/src/capabilities/relay/room_key_record_storage.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_event.dart";
@@ -32,7 +34,9 @@ class _RecordingRelayClientFactory(final List<RelayClient> _clients) extends Rel
   RelayClient call({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
   }) {
@@ -46,14 +50,14 @@ const _user = AuthUser(id: "u", provider: AuthProvider.github, providerUserId: "
 
 _MockRelayClient _connectedClient({
   required Stream<RelaySseEvent> sse,
-  required String? reportedBridgeId,
+  required String? verifiedBridgeId,
 }) {
   final client = _MockRelayClient();
   when(client.connect).thenAnswer((_) async {});
   when(() => client.didResume).thenReturn(false);
   when(() => client.isConnected).thenReturn(true);
   when(() => client.connectionState).thenReturn(RelayClientConnectionState.connected);
-  when(() => client.reportedBridgeId).thenReturn(reportedBridgeId);
+  when(() => client.verifiedBridgeId).thenReturn(verifiedBridgeId);
   when(
     () => client.sendRequest(
       request: any(named: "request"),
@@ -81,17 +85,17 @@ void main() {
 
   late BehaviorSubject<LifecycleState> lifecycle;
   late BehaviorSubject<AuthState> auth;
-  late MockRoomKeyStorage roomKeyStorage;
+  late MockRoomKeyRecordStorage roomKeyStorage;
   late _MockAuthTokenProvider authTokenProvider;
   late FakeTargetBridgeStorage targetStorage;
 
   setUp(() {
     lifecycle = BehaviorSubject.seeded(LifecycleState.resumed);
     auth = BehaviorSubject.seeded(const AuthState.initial());
-    roomKeyStorage = MockRoomKeyStorage();
+    roomKeyStorage = MockRoomKeyRecordStorage();
     authTokenProvider = _MockAuthTokenProvider();
     targetStorage = FakeTargetBridgeStorage();
-    when(roomKeyStorage.clearRoomKey).thenAnswer((_) async {});
+    when(roomKeyStorage.clear).thenAnswer((_) async {});
     when(() => authTokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) async => "token");
   });
 
@@ -109,6 +113,8 @@ void main() {
     final service = ConnectionService(
       _MockRelayCryptoService(),
       roomKeyStorage,
+      MockRelayDeviceSigner(),
+      MockBridgeKeyLookup(),
       targetStorage,
       authTokenProvider,
       authSession,
@@ -123,7 +129,7 @@ void main() {
   test("the connect after sign-in targets the stored computer", () async {
     await targetStorage.write(bridgeId: "b");
     final factory = _RecordingRelayClientFactory([
-      _connectedClient(sse: NeverStream(), reportedBridgeId: "b"),
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "b"),
     ]);
     final service = buildService(factory: factory);
 
@@ -138,7 +144,7 @@ void main() {
     await targetStorage.write(bridgeId: "b");
     final notices = StreamController<BridgePresenceMessage>.broadcast();
     addTearDown(notices.close);
-    final client = _connectedClient(sse: NeverStream(), reportedBridgeId: "b");
+    final client = _connectedClient(sse: NeverStream(), verifiedBridgeId: "b");
     when(() => client.bridgePresence).thenAnswer((_) => notices.stream);
     final service = buildService(factory: _RecordingRelayClientFactory([client]));
     auth.add(const AuthState.authenticated(user: _user));
@@ -161,9 +167,9 @@ void main() {
     expect(targetStorage.stored, isNull);
   });
 
-  test("an unpinned connection adopts the reported computer without reconnecting", () async {
+  test("an unpinned connection adopts the verified computer without reconnecting", () async {
     final factory = _RecordingRelayClientFactory([
-      _connectedClient(sse: NeverStream(), reportedBridgeId: "a"),
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "a"),
     ]);
     final service = buildService(factory: factory);
 
@@ -177,7 +183,7 @@ void main() {
   });
 
   test("adoption keeps a computer chosen while the unpinned connection was joining", () async {
-    final client = _connectedClient(sse: NeverStream(), reportedBridgeId: "a");
+    final client = _connectedClient(sse: NeverStream(), verifiedBridgeId: "a");
     final socketJoined = Completer<void>();
     when(client.connect).thenAnswer((_) => socketJoined.future);
     final factory = _RecordingRelayClientFactory([client]);
@@ -197,10 +203,10 @@ void main() {
   test("retarget stores the computer and reconnects to it", () async {
     final oldSse = StreamController<RelaySseEvent>.broadcast();
     addTearDown(oldSse.close);
-    final oldClient = _connectedClient(sse: oldSse.stream, reportedBridgeId: "a");
+    final oldClient = _connectedClient(sse: oldSse.stream, verifiedBridgeId: "a");
     final factory = _RecordingRelayClientFactory([
       oldClient,
-      _connectedClient(sse: NeverStream(), reportedBridgeId: "b"),
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "b"),
     ]);
     final service = buildService(factory: factory);
     await targetStorage.write(bridgeId: "a");

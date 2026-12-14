@@ -12,7 +12,7 @@ Business logic, state management, services, and models for the Sesori ecosystem.
 lib/src/
 ├── api/              HTTP clients (base, relay-routed), models, converters, parsing
 ├── capabilities/     Domain services
-│   ├── relay/        RelayClient, RoomKeyStorage, relay config
+│   ├── relay/        RelayClient, RoomKeyRecordStorage, device signer and bridge key lookup, relay config
 │   ├── server_connection/  ConnectionService, SSE models, connection status
 │   └── voice/        VoiceApi (HTTP only; native capture stays behind the Flutter-implemented VoiceCapture contract)
 ├── cubits/           All state management (login, project_list, session_list, etc.)

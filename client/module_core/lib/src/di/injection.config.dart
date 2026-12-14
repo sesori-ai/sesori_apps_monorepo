@@ -70,8 +70,12 @@ import 'package:sesori_dart_core/src/api/storage/session_launch_storage.dart'
     as _i384;
 import 'package:sesori_dart_core/src/api/view_declaration_api.dart' as _i37;
 import 'package:sesori_dart_core/src/api/voice_mode_config_api.dart' as _i276;
-import 'package:sesori_dart_core/src/capabilities/relay/room_key_storage.dart'
-    as _i895;
+import 'package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart'
+    as _i476;
+import 'package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart'
+    as _i862;
+import 'package:sesori_dart_core/src/capabilities/relay/room_key_record_storage.dart'
+    as _i986;
 import 'package:sesori_dart_core/src/capabilities/relay/target_bridge_storage.dart'
     as _i267;
 import 'package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart'
@@ -238,6 +242,8 @@ import 'package:sesori_dart_core/src/services/analytics_crawl_gate_service.dart'
     as _i317;
 import 'package:sesori_dart_core/src/services/attribution_service.dart'
     as _i492;
+import 'package:sesori_dart_core/src/services/bridge_key_directory_service.dart'
+    as _i82;
 import 'package:sesori_dart_core/src/services/bridge_settings_service.dart'
     as _i1033;
 import 'package:sesori_dart_core/src/services/catalog_rescan_service.dart'
@@ -355,12 +361,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i414.SessionInteractionCalculator>(
       () => const _i414.SessionInteractionCalculator(),
     );
-    gh.lazySingleton<_i183.ComputerPeekClient>(
-      () => _i183.ComputerPeekClient(
-        cryptoService: gh<_i553.RelayCryptoService>(),
-        authTokenProvider: gh<_i442.AuthTokenProvider>(),
-      ),
-    );
     gh.lazySingleton<_i176.VoiceApi>(
       () => _i176.VoiceApi(gh<_i442.AuthenticatedHttpApiClient>()),
     );
@@ -410,6 +410,12 @@ extension GetItInjectableX on _i174.GetIt {
         source: gh<_i294.FeedbackPromptConfigSource>(),
       ),
     );
+    gh.lazySingleton<_i862.RelayDeviceSigner>(
+      () => _i862.DeviceKeyRelaySigner(
+        deviceKeyProvider: gh<_i442.DeviceKeyProvider>(),
+        cryptoService: gh<_i553.RelayCryptoService>(),
+      ),
+    );
     gh.lazySingleton<_i727.AnalyticsApi>(
       () => _i727.AnalyticsApi(client: gh<_i791.AnalyticsClient>()),
     );
@@ -450,8 +456,10 @@ extension GetItInjectableX on _i174.GetIt {
         browser: gh<_i732.PluginAuthenticationBrowser>(),
       ),
     );
-    gh.lazySingleton<_i895.RoomKeyStorage>(
-      () => _i895.RoomKeyStorage(storage: gh<_i903.SecureStorageRepository>()),
+    gh.lazySingleton<_i986.RoomKeyRecordStorage>(
+      () => _i986.RoomKeyRecordStorage(
+        storage: gh<_i903.SecureStorageRepository>(),
+      ),
     );
     gh.lazySingleton<_i258.InstalledAppBuildApi>(
       () => _i258.InstalledAppBuildApi(
@@ -536,17 +544,6 @@ extension GetItInjectableX on _i174.GetIt {
         source: gh<_i345.AnalyticsReleaseCutoffSource>(),
       ),
     );
-    gh.lazySingleton<_i369.ConnectionService>(
-      () => _i369.ConnectionService(
-        gh<_i553.RelayCryptoService>(),
-        gh<_i895.RoomKeyStorage>(),
-        gh<_i267.TargetBridgeStorage>(),
-        gh<_i442.AuthTokenProvider>(),
-        gh<_i442.AuthSession>(),
-        gh<_i904.LifecycleSource>(),
-        gh<_i553.FailureReporter>(),
-      ),
-    );
     gh.lazySingleton<_i818.SessionLaunchRepository>(
       () => _i818.SessionLaunchRepository(
         storage: gh<_i384.SessionLaunchStorage>(),
@@ -567,19 +564,9 @@ extension GetItInjectableX on _i174.GetIt {
         temporaryDirectoryClient: gh<_i682.TemporaryDirectoryClient>(),
       ),
     );
-    gh.lazySingleton<_i508.SseEventTracker>(
-      () => _i508.SseEventTracker(
-        gh<_i369.ConnectionService>(),
-        failureReporter: gh<_i553.FailureReporter>(),
-      ),
-    );
-    gh.lazySingleton<_i705.ComposerAttachmentDispatcher>(
-      () => _i705.ComposerAttachmentDispatcher(
-        filePicker: gh<_i907.ComposerFilePicker>(),
-        downscaleBuilder: gh<_i293.ComposerImageDownscaleBuilder>(),
-        hostFiles: gh<_i513.HostFileRepository>(),
-        connectionService: gh<_i369.ConnectionService>(),
-        locality: gh<_i1023.ActiveBridgeLocality>(),
+    gh.lazySingleton<_i476.BridgeKeyLookup>(
+      () => _i82.BridgeKeyDirectoryService(
+        bridgeRepository: gh<_i205.BridgeRepository>(),
       ),
     );
     gh.lazySingleton<_i933.LegalRepository>(
@@ -600,6 +587,19 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i318.VideoPreviewFileStorage>(
       () => _i318.VideoPreviewFileStorage(
         temporaryDirectoryClient: gh<_i682.TemporaryDirectoryClient>(),
+      ),
+    );
+    gh.lazySingleton<_i369.ConnectionService>(
+      () => _i369.ConnectionService(
+        gh<_i553.RelayCryptoService>(),
+        gh<_i986.RoomKeyRecordStorage>(),
+        gh<_i862.RelayDeviceSigner>(),
+        gh<_i476.BridgeKeyLookup>(),
+        gh<_i267.TargetBridgeStorage>(),
+        gh<_i442.AuthTokenProvider>(),
+        gh<_i442.AuthSession>(),
+        gh<_i904.LifecycleSource>(),
+        gh<_i553.FailureReporter>(),
       ),
     );
     gh.lazySingleton<_i107.VoiceRepository>(
@@ -717,6 +717,14 @@ extension GetItInjectableX on _i174.GetIt {
         installedAppBuildRepository: gh<_i507.InstalledAppBuildRepository>(),
       ),
     );
+    gh.lazySingleton<_i183.ComputerPeekClient>(
+      () => _i183.ComputerPeekClient(
+        cryptoService: gh<_i553.RelayCryptoService>(),
+        authTokenProvider: gh<_i442.AuthTokenProvider>(),
+        deviceSigner: gh<_i862.RelayDeviceSigner>(),
+        bridgeKeyLookup: gh<_i476.BridgeKeyLookup>(),
+      ),
+    );
     gh.lazySingleton<_i581.SesoriApi>(
       () => _i581.SesoriApi(
         client: gh<_i857.RelayHttpApiClient>(),
@@ -777,6 +785,21 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i143.ViewDeclarationRepository>(
       () => _i143.ViewDeclarationRepository(api: gh<_i37.ViewDeclarationApi>()),
+    );
+    gh.lazySingleton<_i508.SseEventTracker>(
+      () => _i508.SseEventTracker(
+        gh<_i369.ConnectionService>(),
+        failureReporter: gh<_i553.FailureReporter>(),
+      ),
+    );
+    gh.lazySingleton<_i705.ComposerAttachmentDispatcher>(
+      () => _i705.ComposerAttachmentDispatcher(
+        filePicker: gh<_i907.ComposerFilePicker>(),
+        downscaleBuilder: gh<_i293.ComposerImageDownscaleBuilder>(),
+        hostFiles: gh<_i513.HostFileRepository>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        locality: gh<_i1023.ActiveBridgeLocality>(),
+      ),
     );
     gh.lazySingleton<_i230.DesktopUpdateOfferRepository>(
       () => _i230.DesktopUpdateOfferRepository(

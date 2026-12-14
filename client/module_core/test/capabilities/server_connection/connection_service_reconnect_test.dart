@@ -4,9 +4,11 @@ import "dart:convert";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_config.dart";
-import "package:sesori_dart_core/src/capabilities/relay/room_key_storage.dart";
+import "package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart";
+import "package:sesori_dart_core/src/capabilities/relay/room_key_record_storage.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
@@ -28,7 +30,7 @@ class _TestRelayClientFactory(
   final RelayClient Function({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
     required String? authToken,
   })
   _factory,
@@ -39,7 +41,9 @@ class _TestRelayClientFactory(
   RelayClient call({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
   }) {
@@ -74,7 +78,7 @@ void main() {
 
   group("ConnectionService reconnect guards", () {
     late MockRelayCryptoService cryptoService;
-    late MockRoomKeyStorage roomKeyStorage;
+    late MockRoomKeyRecordStorage roomKeyStorage;
     late MockAuthTokenProvider authTokenProvider;
     late MockAuthSession authSession;
     late MockLifecycleSource lifecycleSource;
@@ -93,7 +97,7 @@ void main() {
 
     setUp(() {
       cryptoService = MockRelayCryptoService();
-      roomKeyStorage = MockRoomKeyStorage();
+      roomKeyStorage = MockRoomKeyRecordStorage();
       authTokenProvider = MockAuthTokenProvider();
       authSession = MockAuthSession();
       lifecycleSource = MockLifecycleSource();
@@ -108,7 +112,7 @@ void main() {
       when(
         () => authTokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl")),
       ).thenAnswer((_) async => "fresh-token");
-      when(roomKeyStorage.clearRoomKey).thenAnswer((_) async {});
+      when(roomKeyStorage.clear).thenAnswer((_) async {});
     });
 
     tearDown(() async {
@@ -120,6 +124,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -143,6 +149,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -163,6 +171,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -188,13 +198,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => relayClient,
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -228,13 +240,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => relayClient,
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -289,13 +303,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => relayClient,
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -343,13 +359,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => relayClient,
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -407,7 +425,7 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => clients[nextClient++],
       );
@@ -415,6 +433,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -493,13 +513,15 @@ void main() {
           ({
             required String relayUrl,
             required RelayCryptoService cryptoService,
-            required RoomKeyStorage roomKeyStorage,
+            required RoomKeyRecordStorage roomKeyStorage,
             required String? authToken,
           }) => clients[nextClient++],
         );
         final service = ConnectionService(
           cryptoService,
           roomKeyStorage,
+          MockRelayDeviceSigner(),
+          MockBridgeKeyLookup(),
           FakeTargetBridgeStorage(),
           authTokenProvider,
           authSession,
@@ -575,7 +597,7 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => clients[nextClient++],
       );
@@ -583,6 +605,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -633,13 +657,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => relayClient,
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -691,13 +717,15 @@ void main() {
           ({
             required String relayUrl,
             required RelayCryptoService cryptoService,
-            required RoomKeyStorage roomKeyStorage,
+            required RoomKeyRecordStorage roomKeyStorage,
             required String? authToken,
           }) => relayClient,
         );
         final service = ConnectionService(
           cryptoService,
           roomKeyStorage,
+          MockRelayDeviceSigner(),
+          MockBridgeKeyLookup(),
           FakeTargetBridgeStorage(),
           authTokenProvider,
           authSession,
@@ -773,13 +801,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => clients[nextClient++],
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -826,13 +856,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => relayClient,
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -850,6 +882,55 @@ void main() {
 
       expect(factory.callCount, 1);
       expect(service.currentStatus, isA<ConnectionLost>());
+    });
+
+    test("a refused handshake stops with its reason, and returning to the app does not retry it", () async {
+      final relayClient = MockRelayClient();
+      when(relayClient.connect).thenAnswer(
+        (_) async => throw const RelayHandshakeRefusedException(
+          refusal: RelayHandshakeRefusal.computerNeedsUpdate,
+          message: "unsigned ready",
+        ),
+      );
+      when(() => relayClient.lastCloseCode).thenReturn(null);
+      when(relayClient.disconnect).thenAnswer((_) async {});
+      final factory = _TestRelayClientFactory(
+        ({
+          required String relayUrl,
+          required RelayCryptoService cryptoService,
+          required RoomKeyRecordStorage roomKeyStorage,
+          required String? authToken,
+        }) => relayClient,
+      );
+      final service = ConnectionService(
+        cryptoService,
+        roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
+        FakeTargetBridgeStorage(),
+        authTokenProvider,
+        authSession,
+        lifecycleSource,
+        failureReporter,
+        relayClientFactory: factory,
+      );
+      addTearDown(service.dispose);
+
+      expect(await service.connectWithFreshAuthToken(), isFalse);
+      expect(
+        service.currentStatus,
+        const ConnectionStatus.connectionLost(config: config, reason: ConnectionLostReason.computerNeedsUpdate),
+      );
+
+      lifecycleController.add(LifecycleState.paused);
+      lifecycleController.add(LifecycleState.resumed);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(factory.callCount, 1);
+      expect(
+        service.currentStatus,
+        const ConnectionStatus.connectionLost(config: config, reason: ConnectionLostReason.computerNeedsUpdate),
+      );
     });
 
     test("a superseded reconnect attempt aborts after its async gap and does not open a second socket", () async {
@@ -889,13 +970,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => relayClient,
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -975,7 +1058,7 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => clients[nextClient++],
       );
@@ -983,6 +1066,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -1063,7 +1148,7 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => clients[nextClient++],
       );
@@ -1071,6 +1156,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -1124,13 +1211,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => relayClient,
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -1193,13 +1282,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => clients[nextClient++],
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -1265,13 +1356,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => clients[nextClient++],
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -1337,13 +1430,15 @@ void main() {
         ({
           required String relayUrl,
           required RelayCryptoService cryptoService,
-          required RoomKeyStorage roomKeyStorage,
+          required RoomKeyRecordStorage roomKeyStorage,
           required String? authToken,
         }) => clients[nextClient++],
       );
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,

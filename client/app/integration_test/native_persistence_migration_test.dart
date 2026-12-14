@@ -224,7 +224,7 @@ void main() {
         // AuthSession dependency) after migration, before invoking this callback.
         expect(await getIt<AuthSession>().restoreLocalSession(), isTrue);
         expect(getIt<AuthSession>().currentState, isA<AuthAuthenticated>());
-        expect((await getIt<RoomKeyStorage>().getRoomKey())?.length, 32);
+        expect(await getIt<SecureStorageRepository>().read(key: CoreSecretKey.relayRoomKey), isNotNull);
         final rows = await getIt<PersistenceDatabase>().select(getIt<PersistenceDatabase>().encryptedValues).get();
         expect(rows.length, _secrets.length);
         expect(await master.read() != null, isTrue);

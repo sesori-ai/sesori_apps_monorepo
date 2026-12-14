@@ -1,4 +1,4 @@
-import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -51,7 +51,9 @@ void main() {
       final client = RelayClient(
         relayUrl: "relay.example.com",
         cryptoService: RelayCryptoService(),
-        roomKeyStorage: MockRoomKeyStorage(),
+        roomKeyStorage: InMemoryRoomKeyRecordStorage(),
+        deviceSigner: MockRelayDeviceSigner(),
+        bridgeKeyLookup: MockBridgeKeyLookup(),
         authToken: null,
         bridgeId: null,
       );
@@ -63,7 +65,9 @@ void main() {
       final client = RelayClient(
         relayUrl: "relay.example.com",
         cryptoService: RelayCryptoService(),
-        roomKeyStorage: MockRoomKeyStorage(),
+        roomKeyStorage: InMemoryRoomKeyRecordStorage(),
+        deviceSigner: MockRelayDeviceSigner(),
+        bridgeKeyLookup: MockBridgeKeyLookup(),
         authToken: null,
         bridgeId: null,
       );
@@ -75,7 +79,9 @@ void main() {
       final client = RelayClient(
         relayUrl: "relay.example.com",
         cryptoService: RelayCryptoService(),
-        roomKeyStorage: MockRoomKeyStorage(),
+        roomKeyStorage: InMemoryRoomKeyRecordStorage(),
+        deviceSigner: MockRelayDeviceSigner(),
+        bridgeKeyLookup: MockBridgeKeyLookup(),
         authToken: null,
         bridgeId: null,
       );

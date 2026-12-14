@@ -11,10 +11,12 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../logging/logging.dart";
 import "../../platform/lifecycle_source.dart";
+import "../relay/bridge_key_lookup.dart";
 import "../relay/relay_client.dart";
 import "../relay/relay_config.dart";
+import "../relay/relay_device_signer.dart";
 import "../relay/relay_request_id_generator.dart";
-import "../relay/room_key_storage.dart";
+import "../relay/room_key_record_storage.dart";
 import "../relay/target_bridge_storage.dart";
 import "api_paths.dart";
 import "models/connection_status.dart";
@@ -44,13 +46,17 @@ class const RelayClientFactory() {
   RelayClient call({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
   }) => RelayClient(
     relayUrl: relayUrl,
     cryptoService: cryptoService,
     roomKeyStorage: roomKeyStorage,
+    deviceSigner: deviceSigner,
+    bridgeKeyLookup: bridgeKeyLookup,
     authToken: authToken,
     bridgeId: bridgeId,
   );
@@ -59,7 +65,9 @@ class const RelayClientFactory() {
 @lazySingleton
 class ConnectionService(
   final RelayCryptoService _cryptoService,
-  final RoomKeyStorage _roomKeyStorage,
+  final RoomKeyRecordStorage _roomKeyStorage,
+  final RelayDeviceSigner _deviceSigner,
+  final BridgeKeyLookup _bridgeKeyLookup,
   final TargetBridgeStorage _targetBridgeStorage,
   final AuthTokenProvider _authTokenProvider,
   final AuthSession _authSession,
@@ -142,8 +150,8 @@ class ConnectionService(
           case AuthUnauthenticated():
             disconnect();
             unawaited(
-              _roomKeyStorage.clearRoomKey().catchError((Object error, StackTrace stackTrace) {
-                loge("Failed to clear room key after logout", error, stackTrace);
+              _roomKeyStorage.clear().catchError((Object error, StackTrace stackTrace) {
+                loge("Failed to clear the room-key records after logout", error, stackTrace);
               }),
             );
             unawaited(
@@ -198,6 +206,9 @@ class ConnectionService(
           return true;
         case _RelayConnectFailed(:final closeCode):
           if (RelayCloseCodes.shouldReconnect(closeCode)) _retryFirstConnect(config: config);
+          return false;
+        case _RelayConnectRefused(:final reason):
+          _status.add(ConnectionStatus.connectionLost(config: config, reason: reason));
           return false;
       }
     } catch (error, stackTrace) {
@@ -320,6 +331,8 @@ class ConnectionService(
       relayUrl: config.relayUrl,
       cryptoService: _cryptoService,
       roomKeyStorage: _roomKeyStorage,
+      deviceSigner: _deviceSigner,
+      bridgeKeyLookup: _bridgeKeyLookup,
       authToken: config.authToken,
       bridgeId: config.bridgeId,
     );
@@ -355,13 +368,12 @@ class ConnectionService(
       // state to connected with no session encryptor, whereas a disposed/early
       // return leaves it in `connecting` — only the former should park here.
       if (relayClient.connectionState == RelayClientConnectionState.connected && !relayClient.isConnected) {
-        final committedConfig = _adoptReportedTarget(config: config, relayClient: relayClient);
         _clearConnectingRelayClient(relayClient);
         _relayClient = relayClient;
         _authRetryCount = 0;
         _relayReconnectBackoff = const Duration(seconds: 1);
         try {
-          _subscribeBridgeStatus(relayClient: relayClient, config: committedConfig);
+          _subscribeBridgeStatus(relayClient: relayClient, config: config);
           _forwardBridgePresence(relayClient: relayClient);
           _watchSocketClosedWhileBridgeOffline(relayClient);
         } catch (error, stackTrace) {
@@ -370,7 +382,7 @@ class ConnectionService(
           return _RelayConnectFailed(closeCode: relayClient.lastCloseCode);
         }
         _logRelayConnected(detail: "bridge offline");
-        _status.add(ConnectionStatus.bridgeOffline(config: committedConfig));
+        _status.add(ConnectionStatus.bridgeOffline(config: config));
         return const _RelayConnected();
       }
 
@@ -428,7 +440,7 @@ class ConnectionService(
       // never updates the warning shown for the live connection.
       _lastHealth.add(health);
 
-      final committedConfig = _adoptReportedTarget(config: config, relayClient: relayClient);
+      final committedConfig = _adoptVerifiedTarget(config: config, relayClient: relayClient);
       _clearConnectingRelayClient(relayClient);
       _relayClient = relayClient;
       _authRetryCount = 0;
@@ -448,6 +460,7 @@ class ConnectionService(
     } catch (error, stackTrace) {
       loge("Failed to connect via relay", error, stackTrace);
       final closeCode = relayClient.lastCloseCode;
+      final refusal = error is RelayHandshakeRefusedException ? error.refusal : null;
       _clearConnectingRelayClient(relayClient);
       try {
         await relayClient.disconnect().timeout(const Duration(seconds: 3));
@@ -455,21 +468,30 @@ class ConnectionService(
         logw("Best-effort relay disconnect failed after connect error: ${disconnectError.toString()}");
         loge("Relay disconnect cleanup failed", disconnectError, disconnectStackTrace);
       }
-      return _RelayConnectFailed(closeCode: closeCode);
+      return switch (refusal) {
+        RelayHandshakeRefusal.secureConnectionRefused => const _RelayConnectRefused(
+          reason: ConnectionLostReason.secureConnectionRefused,
+        ),
+        RelayHandshakeRefusal.computerNeedsUpdate => const _RelayConnectRefused(
+          reason: ConnectionLostReason.computerNeedsUpdate,
+        ),
+        null => _RelayConnectFailed(closeCode: closeCode),
+      };
     }
   }
 
   /// An unpinned connection follows whichever bridge the relay routed it to.
-  /// Adopting that bridge as the target keeps later reconnects on the same
-  /// computer, without a reconnect of its own.
-  ServerConnectionConfig _adoptReportedTarget({
+  /// Adopting the bridge its signed `ready` names as the target keeps later
+  /// reconnects on the same computer, without a reconnect of its own. The
+  /// relay's own `bridge_connected` id is never trusted for this.
+  ServerConnectionConfig _adoptVerifiedTarget({
     required ServerConnectionConfig config,
     required RelayClient relayClient,
   }) {
-    final reportedBridgeId = relayClient.reportedBridgeId;
-    if (config.bridgeId != null || reportedBridgeId == null) return config;
-    unawaited(_storeAdoptedTarget(bridgeId: reportedBridgeId));
-    return config.copyWith(bridgeId: reportedBridgeId);
+    final verifiedBridgeId = relayClient.verifiedBridgeId;
+    if (config.bridgeId != null || verifiedBridgeId == null) return config;
+    unawaited(_storeAdoptedTarget(bridgeId: verifiedBridgeId));
+    return config.copyWith(bridgeId: verifiedBridgeId);
   }
 
   /// A `retarget` made while this connection was still joining already stored
@@ -808,7 +830,11 @@ class ConnectionService(
         (status is ConnectionConnected || status is ConnectionBridgeOffline) &&
         backgroundedFor >= _resumeReconnectThreshold;
 
-    final needsReconnect = status is ConnectionLost || status is ConnectionReconnecting || connectionLikelyStale;
+    // A refused handshake gets the same answer again; only the user retries it.
+    final needsReconnect =
+        (status is ConnectionLost && status.reason == ConnectionLostReason.dropped) ||
+        status is ConnectionReconnecting ||
+        connectionLikelyStale;
     if (!needsReconnect) return;
 
     logd("App resumed — triggering reconnect (status=${status.runtimeType}, backgrounded=$backgroundedFor)");
@@ -993,8 +1019,14 @@ class ConnectionService(
       }
       if (_status.value is ConnectionDisconnected) return;
 
-      if (connectResult case _RelayConnectFailed(:final closeCode)) {
-        handleFailure(closeCode: closeCode);
+      switch (connectResult) {
+        case _RelayConnected():
+          break;
+        case _RelayConnectFailed(:final closeCode):
+          handleFailure(closeCode: closeCode);
+        case _RelayConnectRefused(:final reason):
+          logw("Relay reconnect stopped: the computer's answer was refused (${reason.name})");
+          _status.add(ConnectionStatus.connectionLost(config: config, reason: reason));
       }
     } catch (error, stackTrace) {
       loge("Relay reconnect attempt failed unexpectedly", error, stackTrace);
@@ -1033,3 +1065,7 @@ sealed class const _RelayConnectResult();
 final class const _RelayConnected() extends _RelayConnectResult;
 
 final class const _RelayConnectFailed({required final int? closeCode}) extends _RelayConnectResult;
+
+/// The bridge's answer to the key exchange was refused; retrying on our own
+/// would get the same answer.
+final class const _RelayConnectRefused({required final ConnectionLostReason reason}) extends _RelayConnectResult;
