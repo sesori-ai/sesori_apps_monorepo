@@ -122,8 +122,7 @@ class const PullRequestConfigDescriptionBuilder() {
     final replyToken = switch (config.replyTokenCommand) {
       [] => "Replies post as the local GitHub account.",
       final command =>
-        "Replies post with the token from `${command.join(" ")}`, or as the local GitHub account "
-            "when it gives none.",
+        "Replies post with the token from `${command.join(" ")}`, and are not posted when it gives none.",
     };
     return "Auto-merge by default: ${_onOff(enabled: config.autoMerge)}"
         "${overrides.isEmpty ? "" : " (${overrides.join(", ")})"}. Reports wait for ${config.quietMinutes} min of "

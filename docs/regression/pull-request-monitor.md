@@ -204,9 +204,10 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   login is ordinary feedback.
 - With a reply token command set (`configure_pr_monitor` `reply_token_command`, `{owner}` replaced by the PR's
   owner), `reply_on_pr` runs it and posts with the token it prints through `GH_TOKEN`, so the reply comes from that
-  account, such as `sesori-bot[bot]`. With no command, or when it fails, times out or prints nothing, the reply posts
-  as the local `gh` account; when GitHub refuses the token (401, 403, 404 or a GraphQL error) the reply is posted
-  once more as the local account. The token's account must be a reply login. Setting the command goes in a call of
+  account, such as `sesori-bot[bot]`. With no command the reply posts as the local `gh` account. Once a command is
+  set it never falls back to the local account: when the command fails, times out or prints nothing, or GitHub
+  refuses the token (401, 403, 404 or a GraphQL error), nothing is posted and `reply_on_pr` fails with "reply not
+  posted:" and the reason. The token's account must be a reply login. Setting the command goes in a call of
   its own and asks the calling session's user to allow it, as turning auto-merge on by default does; clearing it
   (`clear_reply_token_command`) does not. The token is never logged or stored.
 - Sessions carry their watches (`Session.pullRequestWatches`: repository, number, title, url, the session's

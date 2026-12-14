@@ -7,6 +7,7 @@ import "package:sesori_tool_pr_monitor/src/api/gh_cli_api.dart";
 import "package:sesori_tool_pr_monitor/src/api/reply_token_api.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_not_open_exception.dart";
+import "package:sesori_tool_pr_monitor/src/models/reply_not_posted_exception.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_merge_outcome.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_action_repository.dart";
 import "package:test/test.dart";
@@ -259,52 +260,57 @@ void main() {
       ("fails", const CommandResult(exitCode: 1, stdout: "", stderr: "not installed")),
       ("prints nothing", const CommandResult(exitCode: 0, stdout: "  \n", stderr: "")),
     ]) {
-      test("a reply token command that $name falls back to gh's own account", () async {
-        executor
-          ..enqueueResult(result: mintResult)
-          ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-1\n");
+      test("a reply token command that $name posts nothing and says why", () async {
+        executor.enqueueResult(result: mintResult);
 
-        expect(
-          await actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
-          "https://github.com/sesori/example/pull/42#issuecomment-1",
+        await expectLater(
+          actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
+          throwsA(
+            isA<ReplyNotPostedException>().having(
+              (error) => error.toString(),
+              "text",
+              startsWith("reply not posted: the reply token command failed (the reply token command mint-token "),
+            ),
+          ),
         );
-        expect(executor.invocations.last.environment, isNull);
+        expect(executor.invocations, hasLength(1), reason: "never falls back to gh's own account");
       });
     }
 
-    test("a token GitHub refuses is retried once as gh's own account, other failures are not", () async {
+    test("a reply token command that cannot start posts nothing", () async {
+      executor.enqueueError(error: const ProcessException("mint-token", [], "No such file or directory"));
+
+      await expectLater(
+        actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
+        throwsA(isA<ReplyNotPostedException>()),
+      );
+      expect(executor.invocations, hasLength(1));
+    });
+
+    test("a token GitHub refuses posts nothing more, and other failures pass through", () async {
       executor
         ..enqueueStdout(stdout: "fake-app-token\n")
         ..enqueueFailure(exitCode: 1, stderr: "gh: Resource not accessible by integration (HTTP 403)")
-        ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-1\n")
         ..enqueueStdout(stdout: "fake-app-token\n")
         ..enqueueFailure(exitCode: 1, stderr: "gh: Server Error (HTTP 502)");
 
-      expect(
-        await actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
-        "https://github.com/sesori/example/pull/42#issuecomment-1",
+      await expectLater(
+        actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
+        throwsA(
+          isA<ReplyNotPostedException>().having(
+            (error) => error.toString(),
+            "text",
+            allOf(startsWith("reply not posted: GitHub refused"), isNot(contains("fake-app-token"))),
+          ),
+        ),
       );
-      expect(executor.invocations.map((invocation) => invocation.environment?["GH_TOKEN"]), [
-        null,
-        "fake-app-token",
-        null,
-      ]);
+      expect(executor.invocations, hasLength(2), reason: "never retried as gh's own account");
 
       await expectLater(
         actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
         throwsA(isA<GhCliCommandFailedException>()),
       );
-      expect(executor.invocations, hasLength(5), reason: "a reply that may have landed is not posted twice");
-    });
-
-    test("a reply token command that cannot start falls back to gh's own account", () async {
-      executor
-        ..enqueueError(error: const ProcessException("mint-token", [], "No such file or directory"))
-        ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-1\n");
-
-      await actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]);
-
-      expect(executor.invocations.last.environment, isNull);
+      expect(executor.invocations, hasLength(4));
     });
 
     test("a thread reply goes through GraphQL to that thread", () async {

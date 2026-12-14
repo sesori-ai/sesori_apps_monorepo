@@ -6,6 +6,7 @@ import "../api/reply_token_api.dart";
 import "../models/gh_cli_exception.dart";
 import "../models/pull_request_not_open_exception.dart";
 import "../models/pull_request_target.dart";
+import "../models/reply_not_posted_exception.dart";
 import "models/pull_request_merge_outcome.dart";
 import "models/pull_request_monitor_config.dart";
 import "models/pull_request_snapshot.dart";
@@ -84,8 +85,9 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
   /// Posts [body] with [sesoriReplyMarker], in review thread [threadId] or
   /// as a PR comment, and returns its URL. It posts as the account of the
   /// token [tokenCommand] prints for the PR's owner, such as the Sesori Bot
-  /// app, or as `gh`'s own account when there is no command, the command
-  /// gives no token or GitHub refuses it.
+  /// app, or as `gh`'s own account when there is no command. Once a command
+  /// is set it never falls back to `gh`'s own account: a command that gives
+  /// no token, or a token GitHub refuses, throws [ReplyNotPostedException].
   Future<String> reply({
     required PullRequestTarget target,
     required String? threadId,
@@ -96,37 +98,30 @@ class PullRequestActionRepository({required final GhCliApi _api, required final 
     Future<String> post({required String? token}) => threadId == null
         ? _api.addComment(target: target, body: text, token: token)
         : _api.replyToThread(threadId: threadId, body: text, token: token);
-    final token = await _replyToken(target: target, tokenCommand: tokenCommand);
-    if (token == null) return await post(token: null);
-    try {
-      return await post(token: token);
-    } on GhCliException catch (error, stackTrace) {
-      // Only a refusal: after any other failure the reply may have landed, and must not post twice.
-      final refused = switch (error) {
-        GhCliUnauthenticatedException() || GhCliNotFoundException() || GhCliGraphQlException() => true,
-        GhCliCommandFailedException(httpStatus: 403) => true,
-        _ => false,
-      };
-      if (!refused) rethrow;
-      Log.w("PR monitor: GitHub refused the reply token; replying as the local account", error, stackTrace);
-      return await post(token: null);
-    }
-  }
-
-  /// The token [tokenCommand] prints for [target]'s owner, or null when there
-  /// is no command or it gives none.
-  Future<String?> _replyToken({required PullRequestTarget target, required List<String> tokenCommand}) async {
     final command = [
       for (final part in tokenCommand) part.replaceAll(PullRequestMonitorConfig.ownerPlaceholder, target.owner),
     ];
     if (command case [final executable, ...final arguments]) {
+      final String token;
       try {
-        return await _replyTokens.fetchToken(executable: executable, arguments: arguments);
-      } on Exception catch (error, stackTrace) {
-        Log.w("PR monitor: no reply token; replying as the local account", error, stackTrace);
+        token = await _replyTokens.fetchToken(executable: executable, arguments: arguments);
+      } on Exception catch (error) {
+        throw ReplyNotPostedException(reason: "the reply token command failed ($error)");
+      }
+      try {
+        return await post(token: token);
+      } on GhCliException catch (error) {
+        // Only a refusal is "not posted": after any other failure the reply may have landed.
+        final refused = switch (error) {
+          GhCliUnauthenticatedException() || GhCliNotFoundException() || GhCliGraphQlException() => true,
+          GhCliCommandFailedException(httpStatus: 403) => true,
+          _ => false,
+        };
+        if (!refused) rethrow;
+        throw ReplyNotPostedException(reason: "GitHub refused the reply token command's token ($error)");
       }
     }
-    return null;
+    return await post(token: null);
   }
 
   Future<PullRequestMergeOutcome> _reconcile({

@@ -479,7 +479,7 @@ void main() {
     expect(
       (await configure({"quiet_minutes": 2})).text,
       contains(
-        "Replies post with the token from `mint-token {owner}`, or as the local GitHub account when it gives none.",
+        "Replies post with the token from `mint-token {owner}`, and are not posted when it gives none.",
       ),
     );
     expect(

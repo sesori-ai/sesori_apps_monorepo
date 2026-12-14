@@ -33,8 +33,8 @@ mixin _$PullRequestMonitorConfig {
 /// checks that are not required and may stay queued or failing forever.
 @JsonKey(defaultValue: <String>[claCheckName]) List<String> get ignoredChecks;/// The command and its arguments that print a GitHub token for replies,
 /// such as a GitHub App installation token, with [ownerPlaceholder]
-/// replaced by the PR's owner. Empty, failing or silent, replies post as
-/// the local `gh` account.
+/// replaced by the PR's owner. Empty, replies post as the local `gh`
+/// account; set, a command that gives no token means no reply is posted.
 @JsonKey(defaultValue: <String>[]) List<String> get replyTokenCommand;
 /// Create a copy of PullRequestMonitorConfig
 /// with the given fields replaced by the non-null parameter values.
@@ -174,13 +174,13 @@ class _PullRequestMonitorConfig extends PullRequestMonitorConfig {
 
 /// The command and its arguments that print a GitHub token for replies,
 /// such as a GitHub App installation token, with [ownerPlaceholder]
-/// replaced by the PR's owner. Empty, failing or silent, replies post as
-/// the local `gh` account.
+/// replaced by the PR's owner. Empty, replies post as the local `gh`
+/// account; set, a command that gives no token means no reply is posted.
  final  List<String> _replyTokenCommand;
 /// The command and its arguments that print a GitHub token for replies,
 /// such as a GitHub App installation token, with [ownerPlaceholder]
-/// replaced by the PR's owner. Empty, failing or silent, replies post as
-/// the local `gh` account.
+/// replaced by the PR's owner. Empty, replies post as the local `gh`
+/// account; set, a command that gives no token means no reply is posted.
 @override@JsonKey(defaultValue: <String>[]) List<String> get replyTokenCommand {
   if (_replyTokenCommand is EqualUnmodifiableListView) return _replyTokenCommand;
   // ignore: implicit_dynamic_type

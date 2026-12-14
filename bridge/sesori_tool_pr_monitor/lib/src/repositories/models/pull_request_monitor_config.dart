@@ -55,8 +55,8 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
 
     /// The command and its arguments that print a GitHub token for replies,
     /// such as a GitHub App installation token, with [ownerPlaceholder]
-    /// replaced by the PR's owner. Empty, failing or silent, replies post as
-    /// the local `gh` account.
+    /// replaced by the PR's owner. Empty, replies post as the local `gh`
+    /// account; set, a command that gives no token means no reply is posted.
     // COMPATIBILITY 2026-12-14 (v2.0.0): settings saved before this field lack it.
     // Remove the JSON default once every saved config has been rewritten with the field.
     @JsonKey(defaultValue: <String>[]) required List<String> replyTokenCommand,

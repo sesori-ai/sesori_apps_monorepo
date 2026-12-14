@@ -94,7 +94,8 @@ need the current state before the next report arrives.
 - Commit and push a fix **before** replying, so the reply can cite the commit.
 - Reply with `reply_on_pr`, passing `thread_id` for an inline thread and leaving it out for review summaries and PR
   comments. It starts the reply with the hidden marker `$sesoriReplyMarker`, which tells Sesori the feedback was
-  handled, and posts it as the token's account when a reply token command is set, such as the Sesori Bot app. A
+  handled, and posts it as the token's account when a reply token command is set, such as the Sesori Bot app. When
+  it fails with "reply not posted", tell the user the reason; do not post the reply as your own account instead. A
   reply you post another way must start with that exact marker (or the older `$legacySesoriReplyPrefix`) and come
   from your account or a reply login set with `configure_pr_monitor` (by default the Sesori Bot app,
   `sesori-bot[bot]`). Unmarked comments from a reply login are feedback like anyone else's.

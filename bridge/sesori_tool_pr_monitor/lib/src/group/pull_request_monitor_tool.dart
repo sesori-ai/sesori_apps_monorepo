@@ -100,8 +100,9 @@ enum PullRequestMonitorTool({
         "Post your reply on a PR: in a review thread when thread_id is given, otherwise as a PR comment. Sesori "
         "starts it with the hidden marker <!-- sesori-reply --> so the monitor never reports it back as new "
         "feedback, and posts it as the account of the reply token command's token when one is set, such as the "
-        "Sesori Bot app, otherwise as the local GitHub account. Reply to each review comment once you have fixed it "
-        "or decided not to.",
+        "Sesori Bot app, otherwise as the local GitHub account. When that command gives no token or GitHub refuses "
+        "it, nothing is posted and the call fails with the reason. Reply to each review comment once you have fixed "
+        "it or decided not to.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -215,8 +216,8 @@ enum PullRequestMonitorTool({
               "The command and its arguments, run without a shell, that print a GitHub token for reply_on_pr, "
               "such as a GitHub App installation token minted for the owner. {owner} in an argument becomes the "
               "PR's owner. The token's account must be a reply login, as sesori-bot[bot] is by default. When the "
-              "command fails or prints nothing, the reply posts as the local GitHub account. Setting it asks the "
-              "user to allow it and goes in a call of its own; an empty list leaves it unchanged. Default: none.",
+              "command fails or prints nothing, reply_on_pr posts nothing and fails. Setting it asks the user to "
+              "allow it and goes in a call of its own; an empty list leaves it unchanged. Default: none.",
         },
         "clear_reply_token_command": {
           "type": "boolean",
