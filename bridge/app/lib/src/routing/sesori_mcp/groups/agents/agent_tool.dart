@@ -26,8 +26,8 @@ enum AgentTool({
     wireName: "list_harnesses",
     readOnly: true,
     description:
-        "List the harnesses an agent can run on: the harness id to pass to create_agent, its name, and whether "
-        "it can start now. Sesori only.",
+        "List the harnesses an agent can run on: the harness id to pass to create_agent, its name, whether it "
+        "can start now, and the accounts added for it beside the computer's own login. Sesori only.",
     inputSchema: _noArguments,
   ),
   createAgent(
@@ -62,6 +62,12 @@ enum AgentTool({
         "label": {
           "type": "string",
           "description": "A short tag the user sees beside the name, in up to 40 characters.",
+        },
+        "account": {
+          "type": "string",
+          "description":
+              "An account id of that harness from list_harnesses, when the user asked for that account. The "
+              "computer's own login when left out.",
         },
       },
       "required": ["name", "role", "harness"],

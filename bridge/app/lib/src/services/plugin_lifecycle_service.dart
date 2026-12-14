@@ -307,6 +307,9 @@ class PluginLifecycleService({
     _publishManagementIfChanged();
   }
 
+  /// The accounts added for [pluginId], oldest first.
+  List<HarnessAccountSummary> accountsOf({required String pluginId}) => _accountsByPluginId[pluginId] ?? const [];
+
   Stream<List<String>> get readyPluginIds => _readyPluginIdsSubject.stream;
 
   Stream<String> get managementSnapshotTokens => _managementSnapshotTokenController.stream;

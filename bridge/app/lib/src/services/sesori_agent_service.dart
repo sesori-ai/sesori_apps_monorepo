@@ -230,25 +230,33 @@ class SesoriAgentService({
   final Set<String> _moving = {};
 
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
-  /// with why it cannot start a session now, or null when it can.
-  Future<List<({SesoriEligibleHarness harness, HarnessStartBlocker? blocker})>> listHarnesses({
+  /// with why it cannot start a session now, or null when it can, and the
+  /// accounts added for it.
+  Future<List<({SesoriEligibleHarness harness, HarnessStartBlocker? blocker, List<HarnessAccountSummary> accounts})>>
+  listHarnesses({
     required SesoriToolCaller caller,
   }) async {
     await _orchestrator(caller: caller);
     return [
       for (final harness in _setup.eligibleHarnesses())
-        (harness: harness, blocker: _setup.harnessStartBlocker(pluginId: harness.pluginId)),
+        (
+          harness: harness,
+          blocker: _setup.harnessStartBlocker(pluginId: harness.pluginId),
+          accounts: _setup.harnessAccounts(pluginId: harness.pluginId),
+        ),
     ];
   }
 
   /// Starts a new agent in the caller's profile: its session on [pluginId] in
-  /// YOLO, in the catalog project of [folder] or project-less, with [role]
-  /// as its first instructions, then sends it its opening notice.
+  /// YOLO, in the catalog project of [folder] or project-less, on the added
+  /// account [accountId] or the computer's own login, with [role] as its
+  /// first instructions, then sends it its opening notice.
   Future<SesoriAgent> createAgent({
     required SesoriToolCaller caller,
     required String name,
     required String role,
     required String pluginId,
+    required String? accountId,
     required PromptModel? model,
     required String? folder,
     required String? label,
@@ -271,6 +279,7 @@ class SesoriAgentService({
     final session = await _sessionCreation.createSesoriSession(
       inFolderOf: null,
       pluginId: pluginId,
+      accountId: accountId,
       projectId: projectId,
       model: model,
       // With the session row, so the agent never exists outside the roster or
@@ -700,6 +709,9 @@ class SesoriAgentService({
     }
     final session = await _sessionCreation.createSesoriSession(
       pluginId: pluginId,
+      // An account belongs to one harness, so the moved agent runs on the
+      // computer's own login.
+      accountId: null,
       projectId: projectId,
       model: model,
       // Its unfinished work stays where it is: its worktree or scratch folder.

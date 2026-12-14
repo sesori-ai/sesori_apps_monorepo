@@ -25,8 +25,10 @@ import "package:sesori_bridge/src/routing/post_sesori_profile_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/check_in_service.dart";
+import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
+import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/pr_format_skill.dart";
 import "package:sesori_bridge/src/services/sesori_preferences_skill.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
@@ -58,12 +60,13 @@ void main() {
   late _Notices notices;
   late _LegacyTasks legacyTasks;
   late SesoriSetupService service;
+  late PluginLifecycleService lifecycle;
 
   setUp(() async {
     db = createTestDatabase();
     addTearDown(db.close);
     final plugin = FakeBridgePlugin();
-    final lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
+    lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
     runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
     runtime.sesoriToolsPluginIds.add(plugin.id);
     runtime.historyStores = [
@@ -130,8 +133,30 @@ void main() {
       expect((await service.state()).eligibleHarnesses, isEmpty);
     });
 
+    test("starts the orchestrator on the picked account of its harness", () async {
+      lifecycle.replaceAccounts(
+        accountsByPluginId: {
+          "fake": const [HarnessAccountSummary(id: "work", label: "Work")],
+        },
+      );
+
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: "work");
+
+      expect(creation.accountIds, ["work"]);
+    });
+
+    test("refuses an account the harness does not have before storing a profile", () async {
+      await expectLater(
+        service.setUp(profileName: "Work", pluginId: "fake", accountId: "missing"),
+        throwsA(isA<HarnessAccountNotFoundException>()),
+      );
+
+      expect(profiles.hasProfiles, isFalse);
+      expect(creation.accountIds, isEmpty);
+    });
+
     test("writes the profile first, then registers the orchestrator in YOLO and sends the brief", () async {
-      await service.setUp(profileName: "  Work ", pluginId: "fake");
+      await service.setUp(profileName: "  Work ", pluginId: "fake", accountId: null);
 
       expect(creation.sawProfileFirst, isTrue);
       final orchestrator = await agents.agentForSession(sessionId: "orchestrator");
@@ -183,7 +208,7 @@ void main() {
     test(
       "adopts the tasks from before into the new profile, then asks Sesori to reassign them after the brief",
       () async {
-        await service.setUp(profileName: "Main", pluginId: "fake");
+        await service.setUp(profileName: "Main", pluginId: "fake", accountId: null);
         await pumpEventQueue();
 
         final [profile] = (await service.state()).profiles;
@@ -197,7 +222,7 @@ void main() {
     test("adopts only at setup, not when a lost orchestrator is recreated", () async {
       expect(legacyTasks.calls, isEmpty);
       creation.failure = StateError("harness refused");
-      await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake", accountId: null), throwsStateError);
       creation.failure = null;
       await service.ensureOrchestrators();
 
@@ -208,7 +233,7 @@ void main() {
     test("reports the orchestrator missing when its session could not be made", () async {
       creation.failure = StateError("harness refused");
 
-      await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake", accountId: null), throwsStateError);
 
       expect(profiles.hasProfiles, isTrue);
       expect((await service.state()).profiles.single.orchestrator, isNull);
@@ -218,7 +243,7 @@ void main() {
     test("refuses a second setup, a blank name, and a harness that cannot serve it", () async {
       Future<SesoriSetupRefusal?> refusal({required String profileName, required String pluginId}) async {
         try {
-          await service.setUp(profileName: profileName, pluginId: pluginId);
+          await service.setUp(profileName: profileName, pluginId: pluginId, accountId: null);
           return null;
         } on SesoriSetupRefusedException catch (error) {
           return error.reason;
@@ -247,7 +272,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       await expectLater(
-        service.setUp(profileName: "Work", pluginId: "fake"),
+        service.setUp(profileName: "Work", pluginId: "fake", accountId: null),
         throwsA(isA<SesoriSetupRefusedException>()),
       );
       expect(
@@ -264,7 +289,7 @@ void main() {
     test("refuses a harness that turns out not to carry the tools once started, before storing anything", () async {
       final gate = Completer<void>();
       runtime.useGate = gate.future;
-      final setup = service.setUp(profileName: "Work", pluginId: "fake");
+      final setup = service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
       await pumpEventQueue();
       runtime.sesoriToolsPluginIds.clear();
       gate.complete();
@@ -286,7 +311,7 @@ void main() {
   group("SesoriSetupService recovery", () {
     test("at start, gives a profile whose setup failed after writing it its orchestrator", () async {
       creation.failure = StateError("harness refused");
-      await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake", accountId: null), throwsStateError);
       creation.failure = null;
 
       await service.ensureOrchestrators();
@@ -307,7 +332,7 @@ void main() {
 
     test("leaves archived profiles and harnesses that cannot start or carry the tools alone", () async {
       creation.failure = StateError("harness refused");
-      await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake", accountId: null), throwsStateError);
       creation.failure = null;
 
       runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeDisabled());
@@ -344,7 +369,7 @@ void main() {
     Future<Set<String>> idsOf(String profileId) async => {for (final skill in await skillsOf(profileId)) skill.id};
 
     test("a new profile gets the PR format and preferences skills, shared with everyone", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
 
       final skills = await skillsOf((await listed("Work")).id);
       final prFormat = skills.singleWhere((skill) => skill.id == "pr-format");
@@ -407,8 +432,8 @@ void main() {
     });
 
     test("a deleted or edited skill is never brought back or overwritten", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
-      final home = await service.addProfile(profileName: "Home", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+      final home = await service.addProfile(profileName: "Home", pluginId: "fake", accountId: null);
       final work = await listed("Work");
       final seeded = (await skillsOf(work.id)).singleWhere((skill) => skill.id == "pr-format");
       await learning.writeSkill(
@@ -426,8 +451,8 @@ void main() {
     });
 
     test("each profile gets its own copies", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
-      final home = await service.addProfile(profileName: "Home", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+      final home = await service.addProfile(profileName: "Home", pluginId: "fake", accountId: null);
       final work = await listed("Work");
 
       expect(await idsOf(work.id), {"pr-format", "sesori-preferences"});
@@ -438,7 +463,7 @@ void main() {
   group("More than one profile", () {
     Future<SesoriSetupRefusal?> addRefusal({required String profileName, required String pluginId}) async {
       try {
-        await service.addProfile(profileName: profileName, pluginId: pluginId);
+        await service.addProfile(profileName: profileName, pluginId: pluginId, accountId: null);
         return null;
       } on SesoriSetupRefusedException catch (error) {
         return error.reason;
@@ -446,8 +471,8 @@ void main() {
     }
 
     test("adds an empty profile with its own orchestrator and brief, and adopts nothing into it", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
-      final home = await service.addProfile(profileName: " Home ", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+      final home = await service.addProfile(profileName: " Home ", pluginId: "fake", accountId: null);
       await pumpEventQueue();
 
       expect(home.name, "Home");
@@ -478,13 +503,13 @@ void main() {
     });
 
     test("a state read during an add waits until it stored the profile, but not for its orchestrator", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
       // The harness is still starting, so nothing is stored yet.
       final harnessStart = Completer<void>();
       runtime.useGate = harnessStart.future;
       final orchestratorStart = Completer<void>();
       creation.gate = orchestratorStart.future;
-      final adding = service.addProfile(profileName: "Home", pluginId: "fake");
+      final adding = service.addProfile(profileName: "Home", pluginId: "fake", accountId: null);
       await pumpEventQueue();
 
       SesoriState? answer;
@@ -501,11 +526,11 @@ void main() {
     });
 
     test("a state read during an add answers once the add is refused", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
       final harnessStart = Completer<void>();
       runtime.useGate = harnessStart.future;
       final adding = expectLater(
-        service.addProfile(profileName: "Home", pluginId: "fake"),
+        service.addProfile(profileName: "Home", pluginId: "fake", accountId: null),
         throwsA(isA<SesoriSetupRefusedException>()),
       );
       await pumpEventQueue();
@@ -519,7 +544,7 @@ void main() {
 
     test("with no session history on this computer, the first run skips the question and starts fresh", () async {
       runtime.historyStores = [];
-      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
 
       final guidance = notices.delivered.single.notice.guidance;
       expect(guidance, contains("No harness on this computer keeps past sessions you can read"));
@@ -530,7 +555,7 @@ void main() {
       expect(await addRefusal(profileName: "Home", pluginId: "fake"), SesoriSetupRefusal.notSetUp);
       expect(profiles.hasProfiles, isFalse);
 
-      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
       expect(await addRefusal(profileName: " ", pluginId: "fake"), SesoriSetupRefusal.blankName);
       expect(await addRefusal(profileName: "Home", pluginId: "codex"), SesoriSetupRefusal.harnessNotEligible);
       runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeDisabled());
@@ -540,8 +565,8 @@ void main() {
     });
 
     test("counts each profile's open questions and To-dos apart", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
-      final home = await service.addProfile(profileName: "Home", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+      final home = await service.addProfile(profileName: "Home", pluginId: "fake", accountId: null);
       final work = await listed("Work");
 
       await pages.add(
@@ -582,8 +607,8 @@ void main() {
     });
 
     test("counts each profile's agents, leaving out the orchestrator, and its skills", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
-      final home = await service.addProfile(profileName: "Home", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+      final home = await service.addProfile(profileName: "Home", pluginId: "fake", accountId: null);
       final work = await listed("Work");
       await insertTestSession(
         db: db,
@@ -633,7 +658,7 @@ void main() {
     });
 
     test("says whether any of a profile's agents completed a work item", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
       final profile = await listed("Work");
       await insertTestSession(
         db: db,
@@ -700,8 +725,8 @@ void main() {
         ];
       }
 
-      await service.setUp(profileName: "Work", pluginId: "fake");
-      await service.addProfile(profileName: "Home", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
+      await service.addProfile(profileName: "Home", pluginId: "fake", accountId: null);
       expect(await checkedInAt(DateTime(2026, 12, 8, 9)), isEmpty);
 
       expect(await checkedInAt(DateTime(2026, 12, 8, 10)), unorderedEquals(["orchestrator", "orchestrator-2"]));
@@ -711,9 +736,9 @@ void main() {
     });
 
     test("recovers a lost orchestrator in one profile and leaves the other untouched", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
       creation.failure = StateError("harness refused");
-      await expectLater(service.addProfile(profileName: "Home", pluginId: "fake"), throwsStateError);
+      await expectLater(service.addProfile(profileName: "Home", pluginId: "fake", accountId: null), throwsStateError);
       creation.failure = null;
       final work = await listed("Work");
       expect((await listed("Home")).orchestrator, isNull);
@@ -739,7 +764,7 @@ void main() {
 
     test("POST /sesori/setup returns the new state, and 409 once set up", () async {
       final handler = PostSesoriSetupHandler(setup: service);
-      const body = SesoriSetupRequest(profileName: "Work", pluginId: "fake");
+      const body = SesoriSetupRequest(profileName: "Work", pluginId: "fake", accountId: null);
 
       expect(handler.canHandle(makeRequest("POST", "/sesori/setup")), isTrue);
       final state = await handler.handle(request: makeRequest("POST", "/sesori/setup"), body: body);
@@ -753,7 +778,7 @@ void main() {
 
     test("POST /sesori/profiles returns the new profile, and 409 before setup", () async {
       final handler = PostSesoriProfileHandler(setup: service);
-      const body = SesoriSetupRequest(profileName: "Home", pluginId: "fake");
+      const body = SesoriSetupRequest(profileName: "Home", pluginId: "fake", accountId: null);
 
       expect(handler.canHandle(makeRequest("POST", "/sesori/profiles")), isTrue);
       await expectLater(
@@ -761,7 +786,7 @@ void main() {
         throwsA(isA<RelayResponse>().having((response) => response.status, "status", 409)),
       );
 
-      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.setUp(profileName: "Work", pluginId: "fake", accountId: null);
       final home = await handler.handle(request: makeRequest("POST", "/sesori/profiles"), body: body);
       expect(home.name, "Home");
       expect(await listed("Home"), home);
@@ -771,7 +796,7 @@ void main() {
       await expectLater(
         PostSesoriSetupHandler(setup: service).handle(
           request: makeRequest("POST", "/sesori/setup"),
-          body: const SesoriSetupRequest(profileName: "Work", pluginId: "codex"),
+          body: const SesoriSetupRequest(profileName: "Work", pluginId: "codex", accountId: null),
         ),
         throwsA(isA<RelayResponse>().having((response) => response.status, "status", 400)),
       );
@@ -785,6 +810,7 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
     implements SessionCreationService {
   Object? failure;
   bool? sawProfileFirst;
+  final List<String?> accountIds = [];
 
   /// When set, the orchestrator's session is made only once it completes.
   Future<void>? gate;
@@ -793,12 +819,14 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
   @override
   Future<Session> createSesoriSession({
     required String pluginId,
+    required String? accountId,
     required String? projectId,
     required PromptModel? model,
     required StoredSession? inFolderOf,
     required Future<void> Function({required String sessionId}) register,
   }) async {
     sawProfileFirst = profiles.hasProfiles;
+    accountIds.add(accountId);
     await gate;
     if (failure case final failure?) throw failure;
     // "orchestrator", then "orchestrator-2" and on for further profiles.

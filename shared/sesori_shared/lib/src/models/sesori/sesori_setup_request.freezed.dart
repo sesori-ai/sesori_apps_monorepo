@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SesoriSetupRequest {
 
- String get profileName; String get pluginId;
+ String get profileName; String get pluginId;/// The added harness account the orchestrator runs on, or null for the
+/// computer's own login.
+ String? get accountId;
 /// Create a copy of SesoriSetupRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +32,20 @@ $SesoriSetupRequestCopyWith<SesoriSetupRequest> get copyWith => _$SesoriSetupReq
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriSetupRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSetupRequest&&(identical(other.profileName, _this.profileName) || other.profileName == _this.profileName)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSetupRequest&&(identical(other.profileName, _this.profileName) || other.profileName == _this.profileName)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriSetupRequest;
-  return Object.hash(runtimeType,_this.profileName,_this.pluginId);
+  return Object.hash(runtimeType,_this.profileName,_this.pluginId,_this.accountId);
 }
 
 @override
 String toString() {
   final _this = this as SesoriSetupRequest;
-  return 'SesoriSetupRequest(profileName: ${_this.profileName}, pluginId: ${_this.pluginId})';
+  return 'SesoriSetupRequest(profileName: ${_this.profileName}, pluginId: ${_this.pluginId}, accountId: ${_this.accountId})';
 }
 
 
@@ -54,7 +56,7 @@ abstract mixin class $SesoriSetupRequestCopyWith<$Res>  {
   factory $SesoriSetupRequestCopyWith(SesoriSetupRequest value, $Res Function(SesoriSetupRequest) _then) = _$SesoriSetupRequestCopyWithImpl;
 @useResult
 $Res call({
- String profileName, String pluginId
+ String profileName, String pluginId, String? accountId
 });
 
 
@@ -71,11 +73,12 @@ class _$SesoriSetupRequestCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSetupRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? profileName = null,Object? pluginId = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? profileName = null,Object? pluginId = null,Object? accountId = freezed,}) {
   return _then(SesoriSetupRequest(
 profileName: null == profileName ? _self.profileName : profileName // ignore: cast_nullable_to_non_nullable
 as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
-as String,
+as String,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -87,11 +90,14 @@ as String,
 @JsonSerializable()
 
 class _SesoriSetupRequest implements SesoriSetupRequest {
-  const _SesoriSetupRequest({required this.profileName, required this.pluginId});
+  const _SesoriSetupRequest({required this.profileName, required this.pluginId, required this.accountId});
   factory _SesoriSetupRequest.fromJson(Map<String, dynamic> json) => _$SesoriSetupRequestFromJson(json);
 
 @override final  String profileName;
 @override final  String pluginId;
+/// The added harness account the orchestrator runs on, or null for the
+/// computer's own login.
+@override final  String? accountId;
 
 /// Create a copy of SesoriSetupRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -106,18 +112,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriSetupRequest&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriSetupRequest&&(identical(other.profileName, profileName) || other.profileName == profileName)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.accountId, accountId) || other.accountId == accountId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,profileName,pluginId);
+    return Object.hash(runtimeType,profileName,pluginId,accountId);
 }
 
 @override
 String toString() {
-    return 'SesoriSetupRequest(profileName: $profileName, pluginId: $pluginId)';
+    return 'SesoriSetupRequest(profileName: $profileName, pluginId: $pluginId, accountId: $accountId)';
 }
 
 
@@ -128,7 +134,7 @@ abstract mixin class _$SesoriSetupRequestCopyWith<$Res> implements $SesoriSetupR
   factory _$SesoriSetupRequestCopyWith(_SesoriSetupRequest value, $Res Function(_SesoriSetupRequest) _then) = __$SesoriSetupRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String profileName, String pluginId
+ String profileName, String pluginId, String? accountId
 });
 
 
@@ -145,11 +151,12 @@ class __$SesoriSetupRequestCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSetupRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? profileName = null,Object? pluginId = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? profileName = null,Object? pluginId = null,Object? accountId = freezed,}) {
   return _then(_SesoriSetupRequest(
 profileName: null == profileName ? _self.profileName : profileName // ignore: cast_nullable_to_non_nullable
 as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
-as String,
+as String,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

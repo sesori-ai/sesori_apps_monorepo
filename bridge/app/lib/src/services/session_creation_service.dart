@@ -50,9 +50,11 @@ class SessionCreationService({
   /// the session never shows without what it records about it. With no
   /// prompt sent, the harness has no stale pick to refuse yet. Given
   /// [inFolderOf], it runs in that session's folder, its dedicated worktree
-  /// or scratch folder included, instead of a new one.
+  /// or scratch folder included, instead of a new one. It runs on the added
+  /// account [accountId] of [pluginId], or on the computer's own login.
   Future<Session> createSesoriSession({
     required String pluginId,
+    required String? accountId,
     required String? projectId,
     required PromptModel? model,
     required StoredSession? inFolderOf,
@@ -68,8 +70,7 @@ class SessionCreationService({
       commandSource: null,
       variant: null,
       dedicatedWorktree: false,
-      // Sesori's own sessions run on the computer's own login.
-      accountId: null,
+      accountId: accountId,
     ),
     scheduledRun: null,
     runContext: null,

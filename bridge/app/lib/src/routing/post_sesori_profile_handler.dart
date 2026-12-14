@@ -19,7 +19,11 @@ class PostSesoriProfileHandler({required final SesoriSetupService _setup})
   @override
   Future<SesoriProfileSummary> handle({required RelayRequest request, required SesoriSetupRequest body}) async {
     try {
-      return await _setup.addProfile(profileName: body.profileName, pluginId: body.pluginId);
+      return await _setup.addProfile(
+        profileName: body.profileName,
+        pluginId: body.pluginId,
+        accountId: body.accountId,
+      );
     } on SesoriSetupRefusedException catch (error) {
       throw sesoriSetupRefusalResponse(request: request, reason: error.reason);
     }

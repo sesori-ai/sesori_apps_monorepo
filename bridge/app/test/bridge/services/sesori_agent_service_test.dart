@@ -48,6 +48,7 @@ import "package:sesori_bridge/src/runtime/plugin_runtime.dart" show PluginRuntim
 import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
+import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
@@ -56,6 +57,7 @@ import "package:sesori_bridge/src/services/outside_session_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
+import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
@@ -101,6 +103,7 @@ void main() {
   late String pageImagesRoot;
   late PromptUploadRepository pageImages;
   late TestPluginRuntime runtime;
+  late PluginLifecycleService lifecycle;
   late FakeBridgePlugin plugin;
   late _OtherPlugin other;
   late SesoriAgentRepository agents;
@@ -172,7 +175,7 @@ void main() {
     addTearDown(db.close);
     plugin = FakeBridgePlugin();
     other = _OtherPlugin();
-    final lifecycle = await createPluginLifecycleService(plugins: [plugin, other]);
+    lifecycle = await createPluginLifecycleService(plugins: [plugin, other]);
     runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
     runtime.sesoriToolsPluginIds.addAll([plugin.id, other.id]);
     final sessions = singlePluginSessionRepository(
@@ -1057,6 +1060,37 @@ void main() {
       );
     }
     expect(creation.created, isEmpty);
+  });
+
+  test("list_harnesses lists each harness's accounts and create_agent starts on the one asked for", () async {
+    lifecycle.replaceAccounts(
+      accountsByPluginId: {
+        "fake": const [
+          HarnessAccountSummary(id: "work", label: "Work"),
+          HarnessAccountSummary(id: "home", label: "Home"),
+        ],
+      },
+    );
+
+    expect(
+      await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"),
+      "- fake (harness: fake); accounts: Work (account: work), Home (account: home)\n- other (harness: other)",
+    );
+    await succeeded(
+      tool: "create_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"name": "SEO", "role": "Rank.", "harness": "fake", "account": "work"},
+    );
+    expect(
+      await refused(
+        tool: "create_agent",
+        sessionId: "orchestrator-a",
+        arguments: {"name": "Ads", "role": "Buy.", "harness": "fake", "account": "missing"},
+      ),
+      "That harness has no such account. Find account ids with list_harnesses.",
+    );
+    expect(creation.accountIds, ["work"]);
+    expect((await agents.membersOfProfile(profileId: profileA)).map((member) => member.name), ["Sesori", "SEO"]);
   });
 
   test("each tool checks the caller's role and keeps the orchestrator to its own profile", () async {
@@ -2653,17 +2687,21 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
 
   /// The session each new one was asked to share its folder with.
   final List<String?> inFoldersOf = [];
+  final List<String?> accountIds = [];
 
   @override
   Future<Session> createSesoriSession({
     required String pluginId,
+    required String? accountId,
     required String? projectId,
     required PromptModel? model,
     required StoredSession? inFolderOf,
     required Future<void> Function({required String sessionId}) register,
   }) async {
+    if (accountId == "missing") throw HarnessAccountNotFoundException(pluginId: pluginId, accountId: "missing");
     created.add((pluginId: pluginId, projectId: projectId, model: model));
     inFoldersOf.add(inFolderOf?.id);
+    accountIds.add(accountId);
     final sessionId = "agent-session-${created.length}";
     final project = projectId ?? "/scratch";
     await db.transaction(() async {

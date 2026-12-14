@@ -17,6 +17,7 @@ import "../repositories/session_repository.dart";
 import "../repositories/todo_repository.dart";
 import "../repositories/work_list_repository.dart";
 import "../runtime/plugin_runtime.dart" show HarnessSessionHistoryStore;
+import "harness_account_not_found_exception.dart";
 import "learning_service.dart";
 import "legacy_task_adoption_service.dart";
 import "plugin_lifecycle_service.dart";
@@ -174,31 +175,44 @@ class SesoriSetupService({
   /// later step fail, the profile is left with its orchestrator missing,
   /// which [state] reports and [ensureOrchestrators] repairs at the next
   /// start, keeping the duties.
-  Future<void> setUp({required String profileName, required String pluginId}) => _storingProfile(
-    operation: ({required stored}) async {
-      if (_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.alreadySetUp);
-      final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
-      final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
-      stored();
-      await _learning.seedDefaultSkills(profileId: profile.id);
-      await _legacyTasks.adopt(profileId: profile.id);
-      await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness);
-      // Waits for the brief's turn, so it never holds up setup's answer.
-      unawaited(_legacyTasks.resumePending());
-    },
-  );
+  Future<void> setUp({required String profileName, required String pluginId, required String? accountId}) =>
+      _storingProfile(
+        operation: ({required stored}) async {
+          if (_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.alreadySetUp);
+          final (:name, :harness) = await _checkNewProfile(
+            profileName: profileName,
+            pluginId: pluginId,
+            accountId: accountId,
+          );
+          final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
+          stored();
+          await _learning.seedDefaultSkills(profileId: profile.id);
+          await _legacyTasks.adopt(profileId: profile.id);
+          await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness, accountId: accountId);
+          // Waits for the brief's turn, so it never holds up setup's answer.
+          unawaited(_legacyTasks.resumePending());
+        },
+      );
 
   /// Adds a further, empty profile once Sesori is set up, with its own
   /// orchestrator on [pluginId], as [setUp] does for the first. The tasks
   /// from before went to the first profile, so this one adopts nothing.
-  Future<SesoriProfileSummary> addProfile({required String profileName, required String pluginId}) => _storingProfile(
+  Future<SesoriProfileSummary> addProfile({
+    required String profileName,
+    required String pluginId,
+    required String? accountId,
+  }) => _storingProfile(
     operation: ({required stored}) async {
       if (!_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.notSetUp);
-      final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
+      final (:name, :harness) = await _checkNewProfile(
+        profileName: profileName,
+        pluginId: pluginId,
+        accountId: accountId,
+      );
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
       stored();
       await _learning.seedDefaultSkills(profileId: profile.id);
-      await _startFirstOrchestrator(profile: profile, isFirstProfile: false, harness: harness);
+      await _startFirstOrchestrator(profile: profile, isFirstProfile: false, harness: harness, accountId: accountId);
       return await _summary(
         profile: profile,
         orchestrator: await _agents.orchestratorOf(profileId: profile.id),
@@ -242,6 +256,10 @@ class SesoriSetupService({
           await _startOrchestrator(
             profileId: profile.id,
             pluginId: pluginId,
+            // ponytail: the profile keeps no account, so a restarted
+            // orchestrator runs on the computer's login; store one on the
+            // profile if restarts on an account matter.
+            accountId: null,
             summary: "Sesori restarted on ${harness.name}",
             guidance:
                 "$_brief Your earlier conversation on this computer, if there was one, is gone; everything "
@@ -282,12 +300,17 @@ class SesoriSetupService({
   Future<({String name, SesoriEligibleHarness harness})> _checkNewProfile({
     required String profileName,
     required String pluginId,
+    required String? accountId,
   }) async {
     final name = profileName.trim();
     if (name.isEmpty) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.blankName);
     final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
     if (harness == null) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessNotEligible);
     if (!harness.available) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessUnavailable);
+    // Checked before anything is stored, so a wrong account leaves no profile.
+    if (accountId != null && !harnessAccounts(pluginId: pluginId).any((account) => account.id == accountId)) {
+      throw HarnessAccountNotFoundException(pluginId: pluginId, accountId: accountId);
+    }
     // A dormant harness declares tool support before it knows its own
     // version, so start it and ask again before anything is stored.
     await _sessions.ensurePluginRoutable(pluginId: pluginId, operation: SessionOperation.createSession);
@@ -304,11 +327,13 @@ class SesoriSetupService({
     required SesoriProfile profile,
     required bool isFirstProfile,
     required SesoriEligibleHarness harness,
+    required String? accountId,
   }) async {
     final stores = await _sessions.sessionHistoryStores();
     await _startOrchestrator(
       profileId: profile.id,
       pluginId: harness.pluginId,
+      accountId: accountId,
       summary: "Sesori now runs on ${harness.name}",
       guidance: _firstRunGuidance(
         profileName: profile.name,
@@ -363,10 +388,12 @@ class SesoriSetupService({
   }
 
   /// Starts [profileId]'s orchestrator in a new project-less session on
-  /// [pluginId], in YOLO, and sends it the opening brief.
+  /// [pluginId], in YOLO, on [accountId] or the computer's own login, and
+  /// sends it the opening brief.
   Future<void> _startOrchestrator({
     required String profileId,
     required String pluginId,
+    required String? accountId,
     required String summary,
     required String guidance,
     required SesoriNotice detail,
@@ -374,6 +401,7 @@ class SesoriSetupService({
     final session = await _sessionCreation.createSesoriSession(
       inFolderOf: null,
       pluginId: pluginId,
+      accountId: accountId,
       projectId: null,
       model: null,
       // With the session row, so the orchestrator never exists outside the
@@ -420,6 +448,9 @@ class SesoriSetupService({
       unavailableReason: blocker?.toUnavailableReason(),
     );
   }
+
+  /// The accounts added for [pluginId] beside the computer's own login.
+  List<HarnessAccountSummary> harnessAccounts({required String pluginId}) => _plugins.accountsOf(pluginId: pluginId);
 
   /// Why [pluginId]'s harness cannot start a session now, or null when it can.
   HarnessStartBlocker? harnessStartBlocker({required String pluginId}) => _plugins.startBlocker(pluginId: pluginId);

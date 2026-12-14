@@ -945,6 +945,7 @@ void main() {
       bool? rowStoredWhenRegistered;
 
       final created = await service.createSesoriSession(
+        accountId: null,
         inFolderOf: null,
         pluginId: "fake",
         projectId: null,
@@ -965,6 +966,7 @@ void main() {
 
     test("starts Sesori's own session in a catalog project on its model, in the project's folder", () async {
       final created = await service.createSesoriSession(
+        accountId: null,
         inFolderOf: null,
         pluginId: "fake",
         projectId: "/repo",
@@ -984,6 +986,7 @@ void main() {
 
     test("starts Sesori's own session in another session's worktree or scratch folder, not a new one", () async {
       final inWorktree = await service.createSesoriSession(
+        accountId: null,
         inFolderOf: const StoredSession(
           id: "old-agent-session",
           backendSessionId: "backend-old",
@@ -1011,6 +1014,7 @@ void main() {
       expect(dedicated.baseCommit, "abc123");
 
       final inScratch = await service.createSesoriSession(
+        accountId: null,
         inFolderOf: StoredSession(
           id: "old-scratch-session",
           backendSessionId: "backend-old-scratch",
@@ -1039,6 +1043,7 @@ void main() {
     test("stores no session when registering Sesori's own session fails", () async {
       await expectLater(
         service.createSesoriSession(
+          accountId: null,
           inFolderOf: null,
           pluginId: "fake",
           projectId: null,
