@@ -342,10 +342,46 @@ void main() {
     overlay.show(const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.secureConnectionRefused));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    // The banner grows in over the frames after it starts.
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
     expect(find.text("Sesori couldn't verify your computer's identity, so it didn't connect."), findsOneWidget);
     await tester.tap(find.text("Reconnect"));
     expect(overlay.reconnectCalls, 1);
+  });
+
+  testWidgets("a refusal's banner grows in and out over the disconnected page", (tester) async {
+    await tester.pumpWidget(app);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final banner = find.byType(AnimatedSize).first;
+    double height() => tester.getSize(banner).height;
+    expect(height(), 0);
+
+    Future<double> midway() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      return height();
+    }
+
+    Future<double> settled() async {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      return height();
+    }
+
+    overlay.show(const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.computerNeedsUpdate));
+    final growing = await midway();
+    final open = await settled();
+    expect(open, greaterThan(0));
+    expect(growing, inExclusiveRange(0, open));
+
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
+    expect(await midway(), inExclusiveRange(0, open));
+    expect(await settled(), 0);
   });
 
   testWidgets("with reduced motion, the connection banner comes and goes at once without a layout error", (

@@ -205,7 +205,8 @@ class const SesoriHomeView({
           if (state is! SesoriHomeChat || disconnected != null)
             SafeArea(
               bottom: false,
-              child: disconnected == null || refused ? const _AnimatedBanner() : const SizedBox(width: double.infinity),
+              // The animator stays mounted so a refusal grows in rather than jumping.
+              child: _AnimatedBanner(show: disconnected == null || refused),
             ),
           Expanded(
             child: AnimatedSwitcher(
@@ -290,15 +291,15 @@ class const _DisconnectedHome({
 }
 
 /// The connection banner, growing in and out rather than pushing the page
-/// down in one frame.
-class const _AnimatedBanner() extends StatelessWidget {
+/// down in one frame. [show] false keeps the animator mounted with no banner.
+class const _AnimatedBanner({required final bool show}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PregoAnimatedSize(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
-      child: ConnectionBanner.maybeFor(context) ?? const SizedBox(width: double.infinity),
+      child: (show ? ConnectionBanner.maybeFor(context) : null) ?? const SizedBox(width: double.infinity),
     );
   }
 }
@@ -504,7 +505,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
               onManageComputers: widget.onManageComputers,
               onSettings: () => unawaited(_openSettings()),
             ),
-            const _AnimatedBanner(),
+            const _AnimatedBanner(show: true),
           ],
         ),
         // The tabs scroll behind the header, which gives them their top safe area.
