@@ -1176,6 +1176,7 @@ class const _Bar({
       loc.questionPageRejectFailedChanged,
     PageEditing(feedback: PageFeedbackUnknownResult()) => loc.questionPageUnknownResult,
     PageEditing(feedback: PageFeedbackSecretNotKept()) => loc.questionPageSecretNotKept,
+    PageEditing(feedback: PageFeedbackSecretTooLong(:final maxBytes)) => loc.questionPageSecretTooLong(maxBytes),
     PageEditing(feedback: PageFeedbackChanged()) => loc.questionPageChanged,
     PageEditing(feedback: PageFeedbackInvalid(:final questionIds)) when questionIds.isNotEmpty =>
       loc.questionPageInvalid(

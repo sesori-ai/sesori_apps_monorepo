@@ -200,6 +200,12 @@ sealed class PageSubmitResult with _$PageSubmitResult {
   /// unknown.
   const factory secretNotKept() = PageSubmitSecretNotKept;
 
+  /// A persistent secret answer is longer than this computer's secret store
+  /// keeps: [maxBytes] bytes as UTF-8, a username and password together.
+  /// Nothing was stored or sent, and the page stays waiting. Older apps read
+  /// it as unknown.
+  const factory secretTooLong({required int maxBytes}) = PageSubmitSecretTooLong;
+
   factory fromJson(Map<String, dynamic> json) => _$PageSubmitResultFromJson(json);
 }
 

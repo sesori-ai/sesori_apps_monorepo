@@ -159,25 +159,29 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   agent in no notice or message: the bridge tells the asking session how the run went. A bridge restart, an expired
   secret, the user removing the secret or the agent's `forget_secret` withdraws it. Its details never hold the secret.
 - Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`,
-  or `persistent` on a macOS signed release), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),
+  or `persistent` on Windows and macOS signed releases), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),
   received, expiry (received + 1 day; none for a persistent one) and last-used times, and whether it is always allowed. The response never holds
   a value. `POST /secrets/remove` deletes a secret, withdraws its waiting approval To-dos and tells each asking session
   its run was cancelled because the user removed the secret; `POST /secrets/always-allow` sets or clears always
   allow, so the next run asks again. Both succeed when the secret is already gone.
-- A persistent secret (macOS signed releases only) keeps its value in the login keychain (generic password, service
-  `sesori-secrets:<scope>`, where the scope is derived from the bridge's data dir so two data dirs never share or
-  sweep each other's items; label "Sesori secret") and the rest in the bridge database; it survives restarts and
-  updates until the user removes it in Settings › Secrets, which deletes both. A removal that reports success never
-  comes back after a restart; a failed one leaves the secret listed so it can be retried. Agents can't
-  `forget_secret` it. The bridge never shows a keychain prompt: when the keychain doesn't open on a start (locked, or
-  a build that isn't a signed release), those secrets are missing from Settings but kept, nothing is deleted, and an
-  agent using or asking again for one gets "is saved, but this computer's secret store wasn't available when Sesori
-  started; it becomes usable after Sesori restarts with the store unlocked". A stored value the bridge can't parse is
-  skipped with an error log and kept; the start goes on.
-- Submitting a page with a persistent secret while the keychain is closed for this start, or when it refuses the
-  write, stores and sends nothing: the page stays open with "Your computer's secret store couldn't save this secret,
-  so your answers weren't sent. Unlock your computer, restart Sesori on it, and try again." (`secretNotKept`; older
-  apps read it as an unknown result).
+- A persistent secret (Windows, and macOS signed releases) keeps its value in the OS secret store and the rest in the
+  bridge database. On macOS that is the login keychain (generic password, service `sesori-secrets:<scope>`, label
+  "Sesori secret"); on Windows, Credential Manager (generic credential `sesori-secret:<scope>:<id>`, comment "Sesori
+  secret", values up to 2,560 bytes). The scope is derived from the bridge's data dir with symlinks resolved, so two
+  data dirs never share or sweep each other's items. It survives restarts and updates until the user removes it in
+  Settings › Secrets, which deletes both. A removal that reports success never comes back after a restart; a failed one
+  leaves the secret listed so it can be retried. Agents can't `forget_secret` it. The bridge never shows a store
+  prompt: when the store doesn't open on a start (a locked keychain, or a macOS build that isn't a signed release),
+  those secrets are missing from Settings but kept, nothing is deleted, and an agent using or asking again for one gets
+  "is saved, but this computer's secret store wasn't available when Sesori started; it becomes usable after Sesori
+  restarts with the store unlocked". A stored value the bridge can't parse is skipped with an error log and kept; the
+  start goes on.
+- Submitting a page with a persistent secret while the store is closed for this start, or when it refuses the write,
+  stores and sends nothing: the page stays open with "Your computer's secret store couldn't save this secret, so your
+  answers weren't sent. Unlock your computer, restart Sesori on it, and try again." (`secretNotKept`). A value longer
+  than the store keeps (on Windows 2,560 bytes as UTF-8, a username and password together) likewise stores and sends
+  nothing and shows "This secret is longer than your computer's secret store keeps (2560 bytes at most), so your
+  answers weren't sent." (`secretTooLong`). Older apps read both as an unknown result.
 - A notification To-do's agent tag reads "from <agent>" (the sender), not "for <agent>", in the list and the detail.
   Its detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
   To-do without settling it and opens the sender: the agent's page (pushed on the phone, the Agents tab or a page over

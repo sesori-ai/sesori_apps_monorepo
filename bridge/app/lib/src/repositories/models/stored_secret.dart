@@ -26,7 +26,8 @@ final class const StoredSecret({
   required final SecretValue value,
   required final String title,
 
-  /// [PageSecretRetention.ephemeral] or [PageSecretRetention.persistent].
+  /// [PageSecretRetention.persistent] is kept in the secret store; any other
+  /// retention, [PageSecretRetention.unknown] included, is kept in memory.
   required final PageSecretRetention retention,
   required final Set<String> receiverSessionIds,
   required final DateTime receivedAt,

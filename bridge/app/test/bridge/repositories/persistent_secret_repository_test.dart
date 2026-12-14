@@ -2,6 +2,7 @@ import "dart:typed_data";
 
 import "package:sesori_bridge/src/api/database/daos/persistent_secret_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -189,6 +190,55 @@ void main() {
 
     expect(repository.find(id: "key"), isNull);
     expect(await dao.getSecrets(), isEmpty);
+  });
+
+  test("a row write that fails reports its own error, even when undoing the value fails too", () async {
+    final repository = await load();
+    await database.customStatement(
+      "CREATE TRIGGER fail_row BEFORE INSERT ON persistent_secrets BEGIN SELECT RAISE(ABORT, 'disk'); END",
+    );
+    storage.failingDeletes.add("key");
+
+    await expectLater(
+      repository.save(
+        secret: _secret(
+          id: "key",
+          value: const SecretKeyValue(key: "sk"),
+        ),
+      ),
+      throwsA(isNot(isA<OsSecretStorageException>())),
+    );
+
+    expect(repository.find(id: "key"), isNull);
+    // The next start's sweep removes the value no row names.
+    storage.failingDeletes.clear();
+    await load();
+    expect(storage.values, isEmpty);
+  });
+
+  test("a value longer than the store keeps is refused with its limit before anything is written", () async {
+    storage.maxValueBytes = 4;
+    final repository = await load();
+
+    await repository.save(
+      secret: _secret(
+        id: "short",
+        value: const SecretKeyValue(key: "1234"),
+      ),
+    );
+    await expectLater(
+      repository.save(
+        secret: _secret(
+          id: "login",
+          value: const SecretLoginValue(username: "ab", password: "cd"),
+        ),
+      ),
+      throwsA(isA<SecretTooLongException>().having((e) => e.maxBytes, "maxBytes", 4)),
+    );
+
+    expect(repository.find(id: "login"), isNull);
+    expect(storage.values.keys, ["short"]);
+    expect(await dao.getSecrets(), hasLength(1));
   });
 
   test("delete drops the row and the value", () async {

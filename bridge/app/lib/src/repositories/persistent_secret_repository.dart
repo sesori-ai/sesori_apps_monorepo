@@ -93,21 +93,27 @@ class PersistentSecretRepository._({
   List<LockedSecret> locked() => _locked.values.toList();
 
   /// Throws [SecretNotKeptException] when the store did not open on this
-  /// start or refuses the value.
+  /// start, the value is too long for it, or it refuses the value.
   Future<void> save({required StoredSecret secret}) async {
-    if (!available) throw const SecretNotKeptException(reason: "the secret store did not open on this start");
+    if (!available) throw const SecretStoreRefusedException(reason: "the secret store did not open on this start");
+    final bytes = _bytes(value: secret.value);
+    if (_storage.maxValueBytes case final maxBytes? when bytes.length > maxBytes) {
+      throw SecretTooLongException(maxBytes: maxBytes);
+    }
     try {
-      await _storage.write(
-        id: secret.id,
-        value: _bytes(value: secret.value),
-      );
+      await _storage.write(id: secret.id, value: bytes);
     } on OsSecretStorageException catch (error) {
-      throw SecretNotKeptException(reason: "the secret store refused the value (${error.status})");
+      throw SecretStoreRefusedException(reason: "the secret store refused the value (${error.status})");
     }
     try {
       await _dao.upsertSecret(secret: _row(secret: secret));
     } on Object {
-      await _storage.delete(id: secret.id);
+      try {
+        await _storage.delete(id: secret.id);
+      } on OsSecretStorageException catch (error, stackTrace) {
+        // The row error below is the one to report.
+        Log.w("Secret store value ${secret.id} stays until the next start's cleanup", error, stackTrace);
+      }
       rethrow;
     }
     _secrets[secret.id] = secret;
@@ -205,9 +211,17 @@ class PersistentSecretRepository._({
   }
 }
 
-/// A persistent secret could not be kept, for [reason], and nothing of it
-/// was stored.
-final class const SecretNotKeptException({required final String reason}) implements Exception {
+/// A persistent secret could not be kept, and nothing of it was stored.
+sealed class const SecretNotKeptException() implements Exception;
+
+/// The secret store did not open on this start or refused the value.
+final class const SecretStoreRefusedException({required final String reason}) extends SecretNotKeptException {
   @override
-  String toString() => "SecretNotKeptException: $reason";
+  String toString() => "SecretStoreRefusedException: $reason";
+}
+
+/// The value is longer than the secret store keeps: [maxBytes] bytes.
+final class const SecretTooLongException({required final int maxBytes}) extends SecretNotKeptException {
+  @override
+  String toString() => "SecretTooLongException: over $maxBytes bytes";
 }

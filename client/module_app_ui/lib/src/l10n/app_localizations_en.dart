@@ -4337,6 +4337,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your computer\'s secret store couldn\'t save this secret, so your answers weren\'t sent. Unlock your computer, restart Sesori on it, and try again.';
 
   @override
+  String questionPageSecretTooLong(int maxBytes) {
+    return 'This secret is longer than your computer\'s secret store keeps ($maxBytes bytes at most), so your answers weren\'t sent.';
+  }
+
+  @override
   String get questionPageChanged => 'This page was updated. Your answers are kept; check them before you send.';
 
   @override
