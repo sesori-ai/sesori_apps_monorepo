@@ -1,7 +1,7 @@
 # Harness accounts: several Claude Code and Codex logins per computer
 
-Status: drafted 2026-12-14 and architecture-reviewed (approve with changes, all applied), waiting on
-[QUESTIONS.md](QUESTIONS.md). Code read on `sesori_apps_monorepo` origin/main
+Status: drafted 2026-12-14 and architecture-reviewed (approve with changes, all applied). Q3–Q7 decided 2026-12-14;
+Q1 and Q2 in [QUESTIONS.md](QUESTIONS.md) are waiting on the user. Code read on `sesori_apps_monorepo` origin/main
 `b278ff2235`, Claude Code 2.1.346 and Codex CLI 0.177.3 (source tag `rust-v0.177.3`). Progress: [TRACKER.md](TRACKER.md).
 
 ## Goal and scope
@@ -30,7 +30,17 @@ default and keeps working unchanged.
   `ClaudeTranscriptCatalogRepository`, `CodexCatalogRepository` and outside-session listing are unchanged. The account a
   session uses is recorded by the bridge on the session row (`sessions_table.accountId`, section 4) and handed to the
   plugin on every call that can start a process.
-- Open product choices are in [QUESTIONS.md](QUESTIONS.md). Plumbing, storage and wire shape below are decided.
+- **Product choices (decided by the user, 2026-12-14, [QUESTIONS.md](QUESTIONS.md)):**
+  - Q3 A: the orchestrator gets its own account pick (profile setup and orchestrator settings).
+  - Q4 A: removing an account falls back to the computer's login on the next turn; the remove dialog shows how many
+    sessions it affects.
+  - Q5 B: sessions started from the app default to the last account picked for that harness; agents use the
+    computer's login unless the orchestrator names an account.
+  - Q6 A: an existing session's account is fixed in phase 1; no switching.
+  - Q7 B: Codex suggests the account email as the name; Claude asks the user for a name.
+- **Waiting on the user:** Q1 (Codex timing) and Q2 (picker placement). Steps 2 and 3 do not depend on either; the
+  plan follows the recommendations (Q1 B, Q2 B) until the user answers. Plumbing, storage and wire shape below are
+  decided.
 
 ## 1. Evidence: credentials-only override per harness
 
@@ -161,7 +171,8 @@ inline or through a bash script, never a zsh variable.
   `writeRestrictedFile`, 0600 in a 0700 dir). Claude stores `{token}`; Codex stores
   `{accessToken, refreshToken, idToken, chatgptAccountId, expiresAt}`. The bridge app never sees a secret; the plugins
   never see the label list.
-- **Removal:** see Q4 for the user-facing behavior; the plan assumes Q4 A (fall back to the computer's login).
+- **Removal (Q4 A):** sessions on a removed account fall back to the computer's login; the remove dialog shows the
+  affected session count.
 
 ### Plugin interface (narrow, concrete)
 
@@ -235,7 +246,8 @@ inline or through a bash script, never a zsh variable.
 - `CreateSessionRequest.accountId: String?` (null = computer login). `Session.accountId: String?` so the app can show
   it. `ScheduledTask.accountId: String?`.
 - Agents and orchestrator: the `create_agent` and `list_harnesses` MCP tools gain an optional `account` (id; the list
-  shows labels); `SesoriSetupRequest.accountId: String?` only if Q3 says the orchestrator gets its own pick.
+  shows labels); `SesoriSetupRequest.accountId: String?` (Q3 A: the orchestrator gets its own pick). An agent created without
+  `account` uses the computer's login (Q5).
 - **Compatibility (v1.16.0 app ↔ 2.x bridge, and back):** every new field is optional or defaulted, so a v1.16.0 app
   decodes new responses and its requests imply the computer login. A v1.16.0 bridge advertises no `accounts`
   capability, so a new app shows no picker and sends no `accountId`. Each field gets a
@@ -250,9 +262,11 @@ inline or through a bash script, never a zsh variable.
   `harness_settings_sheets.dart`): an "Accounts" section listing "This computer's login" plus added accounts, "Add
   account" (name per Q7) with the existing authentication sheet, and remove with confirmation.
 - **New-session options:** the new-session options cubit reads the harness's accounts from the management metadata and
-  owns the picked account; the remembered pick per harness is the bridge's `new_session_defaults_table` (Q5). Picker
-  placement is Q2.
+  owns the picked account; the remembered last pick per harness is the bridge's `new_session_defaults_table` (Q5 B).
+  Picker placement is Q2 (waiting on the user).
 - Session header/info shows the account label when it is not the computer's login.
+- **Account names (Q7 B):** the add flow asks Claude users for a name; for Codex the name field is optional and the
+  bridge uses the token's email (`suggestedLabel`) when it is left empty.
 
 ## 4. Phase 1 steps
 
@@ -279,7 +293,7 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
 7. **App: accounts in harness settings** (~600): `PluginApi` → `PluginManagementCubit` calls, accounts section, add
    and remove flows reusing the authentication sheet.
 8. **App and MCP: account picker for sessions, agents and orchestrator** (~600): new-session picker and remembered
-   default, session label, `create_agent` / `list_harnesses` account, orchestrator pick per Q3.
+   default, session label, `create_agent` / `list_harnesses` account, orchestrator pick (Q3 A).
 9. **Reconcile docs:** `docs/HARNESS_CAPABILITIES.md` (Login initiation, new accounts row), new
    `docs/regression/harness-accounts.md`, update `claude-code-authentication.md` (it says Sesori never sets
    `CLAUDE_CODE_OAUTH_TOKEN` and has no account switching), `session-creation-and-options.md`,
@@ -315,7 +329,7 @@ and 8 run `architecture-implementation-review` (they change contracts or add pro
   `threadId → accountId` routing entry for resident threads, one refresh timer per running account server.
   Persistent also: `accountId` on `ScheduledTask`.
 - **Deliberately not added:** separate config dirs; API-key accounts; account email lookup for Claude; renaming;
-  switching the account of an existing session (Q6); automatic account switching on quota; Windows Claude accounts;
+  switching the account of an existing session (Q6 A); automatic account switching on quota; Windows Claude accounts;
   any generic account provider for other harnesses.
 
 ## 7. Cleanup assessment
@@ -325,7 +339,7 @@ sets `CLAUDE_CODE_OAUTH_TOKEN` is rewritten in step 8.
 
 ## 8. Later phases (Claude Code and Codex only, rough)
 
-- Switch an existing session or agent to another account (respawn with the new credential), if Q6 defers it.
+- Switch an existing session or agent to another account (respawn with the new credential), deferred by Q6 A.
 - Offer another account when a turn hits a quota (pairs with quota auto-continuation).
 - Show per-account usage and plan where the harness exposes it.
 - Rename accounts; re-sign-in reminders before a Claude token's one-year expiry.
