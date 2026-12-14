@@ -5,6 +5,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart"
     show
         AuthSession,
         AuthTokenProvider,
+        BridgeIdentityKeyRegistrar,
         BridgeRepository,
         ConnectionService,
         LocalNotificationClient,
@@ -38,6 +39,7 @@ import "injection.config.dart";
   ignoreUnregisteredTypes: [
     AuthSession,
     AuthTokenProvider,
+    BridgeIdentityKeyRegistrar,
     ConnectionService,
     LocalNotificationClient,
     NotificationCanceller,
