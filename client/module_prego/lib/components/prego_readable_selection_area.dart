@@ -171,23 +171,32 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   // until the frame ends, after the paint, with its text already out of the
   // render tree, where the outer area's highlight cannot measure it.
   //
-  // Out of the tree, the area also leaves the selection around it, such as a
-  // list's. An exception while a dropped row unmounts leaves the rest of the
-  // row undisposed, and that selection would measure it when it orders new
-  // text.
+  // An area still out of the tree once the frame ends also leaves the
+  // selection around it, such as a list's. An exception while a dropped row
+  // unmounts leaves the rest of the row undisposed, and that selection would
+  // measure it when it orders new text. An area that comes back in the same
+  // frame, as a moved one does, stays in that selection.
   @override
   void deactivate() {
     _outer?._selectionDelegate.nested.remove(_selectionDelegate);
-    _selectionDelegate.markAreaInTree(inTree: false);
+    _deactivated = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _deactivated) _selectionDelegate.markAreaInTree(inTree: false);
+    });
     super.deactivate();
   }
 
   @override
   void activate() {
     super.activate();
+    _deactivated = false;
     _selectionDelegate.markAreaInTree(inTree: true);
     _outer?._selectionDelegate.nested.add(_selectionDelegate);
   }
+
+  /// Whether the area is out of the tree, between a deactivate and an
+  /// activate or its dispose.
+  bool _deactivated = false;
 
   @override
   void dispose() {
