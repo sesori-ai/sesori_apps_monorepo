@@ -345,6 +345,24 @@ void main() {
     expect(drafts.get(requestId: page.id), isNotNull);
   });
 
+  test("a secret longer than the computer keeps says so with the limit and keeps the draft editable", () async {
+    submitAnswers(const PageSubmitResult.secretTooLong(maxBytes: 2560));
+    final cubit = create();
+    await editing(cubit);
+    answerAll(cubit);
+    await cubit.submit();
+    final state = cubit.state;
+    expect(
+      state,
+      isA<PageEditing>().having(
+        (s) => s.feedback,
+        "feedback",
+        isA<PageFeedbackSecretTooLong>().having((f) => f.maxBytes, "maxBytes", 2560),
+      ),
+    );
+    expect(drafts.get(requestId: page.id), isNotNull);
+  });
+
   test("a page changed since it was shown loads the new version and keeps the draft", () async {
     submitAnswers(const PageSubmitResult.changed());
     final cubit = create();

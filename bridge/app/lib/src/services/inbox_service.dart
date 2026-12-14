@@ -12,7 +12,8 @@ import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/todo.dart";
 import "../repositories/models/work_item.dart";
-import "../repositories/persistent_secret_repository.dart" show SecretNotKeptException;
+import "../repositories/persistent_secret_repository.dart"
+    show SecretNotKeptException, SecretStoreRefusedException, SecretTooLongException;
 import "../repositories/question_page_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
@@ -869,7 +870,10 @@ class InboxService({
       kept = await _secrets.intake(page: page.page, answers: answers, receiverSessionIds: receivers);
     } on SecretNotKeptException catch (error) {
       Log.w("Page $pageId was not answered: $error");
-      return const PageSubmitSecretNotKept();
+      return switch (error) {
+        SecretTooLongException(:final maxBytes) => PageSubmitSecretTooLong(maxBytes: maxBytes),
+        SecretStoreRefusedException() => const PageSubmitSecretNotKept(),
+      };
     }
     // Settles only at the revision validated above, so a concurrent update
     // or settle makes this write miss instead of mixing two revisions.

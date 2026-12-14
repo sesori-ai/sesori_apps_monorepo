@@ -131,6 +131,13 @@ class PendingPageCubit({
           emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
         case PageSubmitSecretNotKept():
           emit(_editing(from: current, feedback: const PageFeedbackSecretNotKept()));
+        case PageSubmitSecretTooLong(:final maxBytes):
+          emit(
+            _editing(
+              from: current,
+              feedback: PageFeedbackSecretTooLong(maxBytes: maxBytes),
+            ),
+          );
         // The page changed under the user: show the new one, keeping their answers.
         case PageSubmitChanged():
           await _recover(from: current, feedback: const PageFeedbackChanged());
@@ -164,7 +171,7 @@ class PendingPageCubit({
         // A reject names no questions, so neither is an answer the reject
         // route gives: the app is older than the bridge, as with an unknown
         // reply. The page stays editable with its draft.
-        case PageSubmitInvalid() || PageSubmitUnknown() || PageSubmitSecretNotKept():
+        case PageSubmitInvalid() || PageSubmitUnknown() || PageSubmitSecretNotKept() || PageSubmitSecretTooLong():
           emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
         // The page changed under the user: show the new one, keeping their answers.
         case PageSubmitChanged():

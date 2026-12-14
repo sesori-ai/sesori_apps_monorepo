@@ -2865,6 +2865,8 @@
   "@questionPageRejectFailedChanged": {"description": "Shown when rejecting a question page failed and the page also changed meanwhile; the page now shows the new version."},
   "questionPageUnknownResult": "Sesori didn't understand the reply. Update the app and try again.",
   "questionPageSecretNotKept": "Your computer's secret store couldn't save this secret, so your answers weren't sent. Unlock your computer, restart Sesori on it, and try again.",
+  "questionPageSecretTooLong": "This secret is longer than your computer's secret store keeps ({maxBytes} bytes at most), so your answers weren't sent.",
+  "@questionPageSecretTooLong": {"description": "Shown when a persistent secret answer is longer than the computer's secret store keeps; a username and password count together.", "placeholders": {"maxBytes": {"type": "int"}}},
   "questionPageChanged": "This page was updated. Your answers are kept; check them before you send.",
   "questionPageImageUnavailable": "Image unavailable",
   "sesoriHomeTitle": "Sesori · {profile}",

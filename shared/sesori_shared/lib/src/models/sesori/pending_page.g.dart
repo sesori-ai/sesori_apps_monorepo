@@ -319,6 +319,16 @@ Map<String, dynamic> _$PageSubmitSecretNotKeptToJson(
   PageSubmitSecretNotKept instance,
 ) => <String, dynamic>{'type': instance.$type};
 
+PageSubmitSecretTooLong _$PageSubmitSecretTooLongFromJson(Map json) =>
+    PageSubmitSecretTooLong(
+      maxBytes: (json['maxBytes'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$PageSubmitSecretTooLongToJson(
+  PageSubmitSecretTooLong instance,
+) => <String, dynamic>{'maxBytes': instance.maxBytes, 'type': instance.$type};
+
 _PageLookupRequest _$PageLookupRequestFromJson(Map json) => _PageLookupRequest(
   sessionId: json['sessionId'] as String,
   requestId: json['requestId'] as String,

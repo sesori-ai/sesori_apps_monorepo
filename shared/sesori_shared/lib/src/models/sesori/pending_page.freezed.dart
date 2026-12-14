@@ -1115,6 +1115,10 @@ PageSubmitResult _$PageSubmitResultFromJson(
           return PageSubmitSecretNotKept.fromJson(
             json
           );
+                case 'secretTooLong':
+          return PageSubmitSecretTooLong.fromJson(
+            json
+          );
         
           default:
             return PageSubmitUnknown.fromJson(
@@ -1360,6 +1364,43 @@ bool operator ==(Object other) {
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode => runtimeType.hashCode;
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSubmitSecretTooLong implements PageSubmitResult {
+  const PageSubmitSecretTooLong({required this.maxBytes,  String? $type}): $type = $type ?? 'secretTooLong';
+  factory PageSubmitSecretTooLong.fromJson(Map<String, dynamic> json) => _$PageSubmitSecretTooLongFromJson(json);
+
+ final  int maxBytes;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSubmitSecretTooLongToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSubmitSecretTooLong&&(identical(other.maxBytes, maxBytes) || other.maxBytes == maxBytes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,maxBytes);
+}
 
 
 

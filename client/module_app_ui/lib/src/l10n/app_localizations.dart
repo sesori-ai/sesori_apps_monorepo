@@ -7444,6 +7444,12 @@ abstract class AppLocalizations {
   /// **'Your computer\'s secret store couldn\'t save this secret, so your answers weren\'t sent. Unlock your computer, restart Sesori on it, and try again.'**
   String get questionPageSecretNotKept;
 
+  /// Shown when a persistent secret answer is longer than the computer's secret store keeps; a username and password count together.
+  ///
+  /// In en, this message translates to:
+  /// **'This secret is longer than your computer\'s secret store keeps ({maxBytes} bytes at most), so your answers weren\'t sent.'**
+  String questionPageSecretTooLong(int maxBytes);
+
   /// No description provided for @questionPageChanged.
   ///
   /// In en, this message translates to:

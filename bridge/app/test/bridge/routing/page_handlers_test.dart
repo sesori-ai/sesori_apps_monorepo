@@ -13,6 +13,7 @@ import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/captured_output.dart";
+import "../../helpers/secret_test_support.dart";
 import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
 
@@ -480,6 +481,56 @@ void main() {
       expect(await look(sessionId: "ses-1", requestId: page.id), isA<PageLookupPending>());
       expect(notices.delivered, isEmpty);
     });
+
+    test(
+      "a persistent secret longer than the secret store keeps is refused with its limit, and the page stays",
+      () async {
+        final agentPages = await buildTestAgentPages(
+          database: db,
+          plugin: plugin,
+          secretStorage: FakeOsSecretStorageApi(available: true)..maxValueBytes = 8,
+        );
+        addTearDown(agentPages.pages.dispose);
+        final page = await agentPages.pages.add(
+          sessionId: "ses-1",
+          displaySessionId: null,
+          title: "Credentials",
+          intro: null,
+          sections: const [
+            PageSection(
+              heading: null,
+              body: null,
+              images: [],
+              questions: [
+                PageQuestion(
+                  id: "login",
+                  title: "Registry login",
+                  body: null,
+                  images: [],
+                  kind: PageQuestionKind.secret(
+                    form: PageSecretForm.usernamePassword,
+                    retention: PageSecretRetention.persistent,
+                  ),
+                  isRequired: true,
+                ),
+              ],
+            ),
+          ],
+        );
+
+        // "octocat", a separator and the key: over 8 bytes.
+        expect(
+          await SubmitPageHandler(agentPageService: agentPages.service).handle(
+            request: makeRequest("POST", "/page/submit"),
+            body: submission(requestId: page.id, answers: _secretAnswers.skip(1).toList()),
+          ),
+          const PageSubmitSecretTooLong(maxBytes: 8),
+        );
+
+        expect(agentPages.secrets.all(), isEmpty);
+        expect(agentPages.notices.delivered, isEmpty);
+      },
+    );
 
     group("refuse", () {
       final cases = <String, List<PageAnswer>>{

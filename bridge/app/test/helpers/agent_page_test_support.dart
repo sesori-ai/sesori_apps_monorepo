@@ -5,6 +5,7 @@ import "dart:io";
 import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/repositories/agent_page_repository.dart";
 import "package:sesori_bridge/src/repositories/attachment_thumbnail_builder.dart";
@@ -133,9 +134,10 @@ Future<({AgentPageService service, AgentPageRepository pages, SecretService secr
   required SessionRepository sessions,
   required SessionNoticeService notices,
   required String imagesRoot,
+  OsSecretStorageApi? secretStorage,
 }) async {
   final pages = AgentPageRepository(dao: AgentPagesDao(database: database));
-  final secrets = await loadTestSecretService(database: database);
+  final secrets = await loadTestSecretService(database: database, storage: secretStorage);
   return (
     pages: pages,
     secrets: secrets,
@@ -164,6 +166,7 @@ Future<
 buildTestAgentPages({
   required AppDatabase database,
   required BridgePluginApi plugin,
+  OsSecretStorageApi? secretStorage,
 }) async {
   final notices = RecordingSessionNotices();
   final built = await buildTestAgentPageService(
@@ -176,6 +179,7 @@ buildTestAgentPages({
     ),
     notices: notices,
     imagesRoot: "${Directory.systemTemp.path}/unused-page-images",
+    secretStorage: secretStorage,
   );
   return (service: built.service, pages: built.pages, notices: notices, secrets: built.secrets);
 }

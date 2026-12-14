@@ -701,9 +701,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   image, in sections, questions and options. Question ids are unique in the page and option ids in their question.
 - `send_page` refuses `kind: "secret"` (`sections[0].questions[0].kind secret is only for file_question_page, not this
   tool.`) and its schema does not list it. On the question page tools, a secret question without `secret_form` or
-  `secret_retention` is refused naming the field. A persistent one is filed on a macOS signed release whose login
-  keychain opens; anywhere else (Windows, Linux, a dev or unsigned build, a keychain that doesn't open on this start)
-  it is refused with the "can't keep secrets past a day" text, filing nothing. The `inbox` instructions say which one
+  `secret_retention` is refused naming the field. A persistent one is filed on Windows (Credential Manager) and on
+  a macOS signed release whose login keychain opens; anywhere else (Linux, a dev or unsigned macOS build, a store that
+  doesn't open on this start) it is refused with the "can't keep secrets past a day" text, filing nothing. The `inbox` instructions say which one
   this computer offers. A secret question whose title matches a persistent secret the asking session already has, but
   whose store did not open on this start, is refused with the "is saved, but this computer's secret store wasn't
   available" text, filing nothing, so the user never enters it twice. The `inbox` and `secrets` instructions, the

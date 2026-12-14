@@ -48,11 +48,16 @@ Future<PersistentSecretRepository> loadTestPersistentSecrets({
   dao: PersistentSecretDao(database: database),
 );
 
-/// An in-memory secret store. [failing] ids throw on every call naming them.
+/// An in-memory secret store. [failing] ids throw on every call naming them,
+/// [failingDeletes] ids only on delete.
 class FakeOsSecretStorageApi({required bool available}) implements OsSecretStorageApi {
   bool available = available;
   final Map<String, Uint8List> values = {};
   final Set<String> failing = {};
+  final Set<String> failingDeletes = {};
+
+  @override
+  int? maxValueBytes;
 
   @override
   Future<OsSecretStorageCheck> check() async =>
@@ -73,6 +78,7 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
   @override
   Future<void> delete({required String id}) async {
     _fail(id: id);
+    if (failingDeletes.contains(id)) throw const OsSecretStorageException(status: -2);
     values.remove(id);
   }
 

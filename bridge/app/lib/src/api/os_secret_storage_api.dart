@@ -5,6 +5,19 @@ import "dart:typed_data";
 import "package:ffi/ffi.dart";
 import "package:meta/meta.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
+import "package:win32/win32.dart"
+    show
+        CREDENTIAL,
+        CRED_PERSIST_LOCAL_MACHINE,
+        CRED_TYPE_GENERIC,
+        CredDelete,
+        CredFree,
+        CredRead,
+        CredWrite,
+        ERROR_NOT_FOUND,
+        GetLastError,
+        PWSTR,
+        StringExtension;
 
 /// Whether this computer's secret store can keep the bridge's persistent
 /// secrets on this start without ever asking the user for anything.
@@ -36,7 +49,8 @@ abstract interface class OsSecretStorageApi() {
       service: "${_MacosKeychainApi.servicePrefix}:$scope",
       requirement: _MacosKeychainApi.releaseRequirement,
     ),
-    PlatformOs.windows || PlatformOs.linux => const _NoSecretStorageApi(),
+    PlatformOs.windows => _WindowsCredentialApi(targetPrefix: "${_WindowsCredentialApi.targetPrefix}:$scope:"),
+    PlatformOs.linux => const _NoSecretStorageApi(),
   };
 
   /// The keychain file at [keychainPath] alone, open to any build. Only for
@@ -47,6 +61,10 @@ abstract interface class OsSecretStorageApi() {
     service: "${_MacosKeychainApi.servicePrefix}:$scope",
     requirement: null,
   );
+
+  /// The longest value the store keeps, in bytes; null when it sets no limit
+  /// a secret could reach.
+  int? get maxValueBytes;
 
   /// Whether the store works on this start. Call it before any other call.
   Future<OsSecretStorageCheck> check();
@@ -61,14 +79,16 @@ abstract interface class OsSecretStorageApi() {
   /// [OsSecretStorageException].
   Future<void> delete({required String id});
 
-  /// The id of every value this scope stores, read without decrypting any of
-  /// them.
-  /// Throws [OsSecretStorageException].
+  /// The id of every value this scope stores. Throws
+  /// [OsSecretStorageException].
   Future<Set<String>> ids();
 }
 
 /// Where the bridge has no secret store it can use without prompts.
 final class const _NoSecretStorageApi() implements OsSecretStorageApi {
+  @override
+  int? get maxValueBytes => null;
+
   @override
   Future<OsSecretStorageCheck> check() async =>
       const OsSecretStorageUnavailable(reason: "this platform has no prompt-free secret store yet");
@@ -165,6 +185,9 @@ final class const _MacosKeychainApi({
   static const int _itemNotFound = -25300;
 
   @override
+  int? get maxValueBytes => null;
+
+  @override
   Future<OsSecretStorageCheck> check() async {
     // Process-wide and first: nothing below may ever show a dialog.
     if (_disableInteraction() case final status when status != _success) {
@@ -238,6 +261,7 @@ final class const _MacosKeychainApi({
     if (status != _itemNotFound) _require(status: status);
   }
 
+  /// Lists the accounts only; no value is decrypted.
   @override
   Future<Set<String>> ids() async {
     return await using((arena) {
@@ -269,3 +293,116 @@ final class const _MacosKeychainApi({
     return true;
   }
 }
+
+/// Generic credentials in the user's Windows Credential Manager, named
+/// `sesori-secret:<scope>:<id>`. Credential Manager never prompts. Any
+/// process of the same user can read them, like the bridge's token file.
+final class const _WindowsCredentialApi({
+  /// `sesori-secret:<scope>:`, the name of every credential of this data
+  /// directory up to its id.
+  required final String _targetPrefix,
+}) implements OsSecretStorageApi {
+  static const String targetPrefix = "sesori-secret";
+
+  /// Read back on every start, so a store that stopped keeping values
+  /// counts as unavailable.
+  static const String _sentinelId = "sentinel";
+  static const String _comment = "Sesori secret";
+
+  /// `CRED_MAX_CREDENTIAL_BLOB_SIZE`.
+  @override
+  int? get maxValueBytes => 2560;
+
+  @override
+  Future<OsSecretStorageCheck> check() async {
+    final sentinel = Uint8List.fromList(utf8.encode(_sentinelId));
+    try {
+      await write(id: _sentinelId, value: sentinel);
+      final stored = await read(id: _sentinelId);
+      if (stored == null || utf8.decode(stored, allowMalformed: true) != _sentinelId) {
+        return const OsSecretStorageUnavailable(reason: "Credential Manager did not keep its check item");
+      }
+    } on OsSecretStorageException catch (error) {
+      return OsSecretStorageUnavailable(reason: "Credential Manager refused its check item (${error.status})");
+    }
+    return const OsSecretStorageAvailable();
+  }
+
+  @override
+  Future<void> write({required String id, required Uint8List value}) async {
+    using((arena) {
+      final blob = arena<Uint8>(value.isEmpty ? 1 : value.length);
+      blob.asTypedList(value.length).setAll(0, value);
+      final credential = arena<CREDENTIAL>();
+      credential.ref
+        ..Type = CRED_TYPE_GENERIC
+        ..TargetName = PWSTR(_target(id: id).toNativeUtf16(allocator: arena))
+        ..Comment = PWSTR(_comment.toNativeUtf16(allocator: arena))
+        ..CredentialBlobSize = value.length
+        ..CredentialBlob = blob
+        ..Persist = CRED_PERSIST_LOCAL_MACHINE;
+      final result = CredWrite(credential, 0);
+      if (!result.value) throw OsSecretStorageException(status: result.error);
+    });
+  }
+
+  @override
+  Future<Uint8List?> read({required String id}) async {
+    return await using((arena) {
+      final credential = arena<Pointer<CREDENTIAL>>();
+      final result = CredRead(_target(id: id).toPcwstr(allocator: arena), CRED_TYPE_GENERIC, credential);
+      if (!result.value) {
+        if (result.error == ERROR_NOT_FOUND) return null;
+        throw OsSecretStorageException(status: result.error);
+      }
+      try {
+        final found = credential.value.ref;
+        return Uint8List.fromList(found.CredentialBlob.asTypedList(found.CredentialBlobSize));
+      } finally {
+        CredFree(credential.value);
+      }
+    });
+  }
+
+  @override
+  Future<void> delete({required String id}) async {
+    final result = using((arena) => CredDelete(_target(id: id).toPcwstr(allocator: arena), CRED_TYPE_GENERIC));
+    if (!result.value && result.error != ERROR_NOT_FOUND) throw OsSecretStorageException(status: result.error);
+  }
+
+  @override
+  Future<Set<String>> ids() async {
+    return await using((arena) {
+      final count = arena<Uint32>();
+      final credentials = arena<Pointer<Pointer<CREDENTIAL>>>();
+      // Called once first so its lazy lookup can't overwrite the call's error.
+      GetLastError();
+      if (_credEnumerate("$_targetPrefix*".toNativeUtf16(allocator: arena), 0, count, credentials) == 0) {
+        final error = GetLastError();
+        if (error == ERROR_NOT_FOUND) return <String>{};
+        throw OsSecretStorageException(status: error);
+      }
+      try {
+        return {
+          for (var index = 0; index < count.value; index++)
+            if (credentials.value[index].ref.TargetName.toDartString() case final target
+                when target.startsWith(_targetPrefix) && target != _target(id: _sentinelId))
+              target.substring(_targetPrefix.length),
+        };
+      } finally {
+        CredFree(credentials.value);
+      }
+    });
+  }
+
+  String _target({required String id}) => "$_targetPrefix$id";
+}
+
+// The win32 package has no CredEnumerateW binding.
+final DynamicLibrary _advapi32 = DynamicLibrary.open("advapi32.dll");
+
+final int Function(Pointer<Utf16>, int, Pointer<Uint32>, Pointer<Pointer<Pointer<CREDENTIAL>>>) _credEnumerate =
+    _advapi32.lookupFunction<
+      Int32 Function(Pointer<Utf16>, Uint32, Pointer<Uint32>, Pointer<Pointer<Pointer<CREDENTIAL>>>),
+      int Function(Pointer<Utf16>, int, Pointer<Uint32>, Pointer<Pointer<Pointer<CREDENTIAL>>>)
+    >("CredEnumerateW");

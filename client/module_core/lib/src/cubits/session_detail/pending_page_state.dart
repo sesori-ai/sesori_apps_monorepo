@@ -95,6 +95,11 @@ final class const PageFeedbackUnknownResult() extends PageFeedback;
 /// so nothing was sent; the page stays editable with the answers.
 final class const PageFeedbackSecretNotKept() extends PageFeedback;
 
+/// A persistent secret answer is longer than this computer's secret store
+/// keeps, [maxBytes] bytes, so nothing was sent; the page stays editable with
+/// the answers.
+final class const PageFeedbackSecretTooLong({required final int maxBytes}) extends PageFeedback;
+
 /// Sesori changed the page after it was shown, so the answers were not
 /// sent; the page now shows the new version.
 final class const PageFeedbackChanged() extends PageFeedback;
