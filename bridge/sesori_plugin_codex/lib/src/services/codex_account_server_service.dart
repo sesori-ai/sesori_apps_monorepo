@@ -9,8 +9,9 @@ import "../repositories/codex_account_home_repository.dart";
 import "../repositories/codex_skill_repository.dart";
 
 /// A server request one account's app-server sent. Ids are only unique per
-/// server, so the account is part of the id the approval registry keeps.
-typedef CodexAccountRequestId = ({String accountId, Object id});
+/// server process, so the account and the process are part of the id the
+/// approval registry keeps: a reply never reaches a later process.
+typedef CodexAccountRequestId = ({String accountId, int server, Object id});
 
 /// Creates the stdio app-server client of one account.
 typedef CodexAccountClientFactory = CodexStdioAppServerClient Function({required Map<String, String> environment});
@@ -50,6 +51,13 @@ class CodexAccountServerService({
   /// never moved.
   final Map<String, String?> _threadAccounts = {};
   final Map<String, Future<CodexStdioAppServerClient>> _servers = {};
+
+  /// The process number of each account's running server.
+  final Map<String, int> _serverNumbers = {};
+  int _nextServerNumber = 0;
+
+  /// Each running account server's unanswered requests: native id to thread.
+  final Map<String, Map<Object, String>> _pendingRequests = {};
   final StreamController<CodexServerNotification> _notifications = StreamController.broadcast();
   final StreamController<CodexServerRequest> _serverRequests = StreamController.broadcast();
 
@@ -78,18 +86,19 @@ class CodexAccountServerService({
       _RoutingTransport(service: this, shared: shared);
 
   void respond({required CodexAccountRequestId id, required Object? result}) => _answer(
-    accountId: id.accountId,
+    id: id,
     send: (client) => client.respondToServerRequest(id: id.id, result: result),
   );
 
   void respondWithError({required CodexAccountRequestId id, required int code, required String message}) => _answer(
-    accountId: id.accountId,
+    id: id,
     send: (client) => client.respondToServerRequestWithError(id: id.id, code: code, message: message),
   );
 
   Future<void> stop({required String accountId}) async {
     final server = _servers.remove(accountId);
     if (server == null) return;
+    _forgetServer(accountId: accountId);
     try {
       await (await server).dispose();
     } on Object catch (error, stackTrace) {
@@ -109,9 +118,14 @@ class CodexAccountServerService({
     return await client.request(method: method, params: params, timeout: timeout);
   }
 
-  /// A server whose request is still pending answers it; a stopped one
-  /// already dropped it.
-  void _answer({required String accountId, required void Function(CodexStdioAppServerClient client) send}) {
+  /// Only the process that asked gets the answer; a stopped one already
+  /// dropped its request.
+  void _answer({required CodexAccountRequestId id, required void Function(CodexStdioAppServerClient client) send}) {
+    final accountId = id.accountId;
+    if (_serverNumbers[accountId] != id.server) {
+      Log.w("[codex] dropped an answer to an app-server of account $accountId that is gone");
+      return;
+    }
     unawaited(
       _servers[accountId]?.then(send).catchError((Object error, StackTrace stackTrace) {
         Log.w("[codex] answering the app-server of account $accountId failed", error, stackTrace);
@@ -122,13 +136,20 @@ class CodexAccountServerService({
   Future<CodexStdioAppServerClient> _server({required String accountId}) {
     final running = _servers[accountId];
     if (running != null) return running;
-    final started = _start(accountId: accountId);
+    final number = _nextServerNumber++;
+    _serverNumbers[accountId] = number;
+    final pending = _pendingRequests[accountId] = <Object, String>{};
+    final started = _start(accountId: accountId, number: number, pending: pending);
     _servers[accountId] = started;
     unawaited(_forgetWhenDone(accountId: accountId, server: started));
     return started;
   }
 
-  Future<CodexStdioAppServerClient> _start({required String accountId}) async {
+  Future<CodexStdioAppServerClient> _start({
+    required String accountId,
+    required int number,
+    required Map<Object, String> pending,
+  }) async {
     final sharedHome = _sharedHome;
     if (sharedHome == null) throw StateError("The Codex home folder could not be found.");
     await _homes.prepare(accountId: accountId, sharedHome: sharedHome);
@@ -141,12 +162,19 @@ class CodexAccountServerService({
       await client.dispose();
       rethrow;
     }
-    client.notifications.listen((notification) => _forward(accountId: accountId, notification: notification));
-    client.serverRequests.listen(
-      (request) => _serverRequests.add(
-        CodexServerRequest(id: (accountId: accountId, id: request.id), method: request.method, params: request.params),
-      ),
+    client.notifications.listen(
+      (notification) => _forward(accountId: accountId, number: number, pending: pending, notification: notification),
     );
+    client.serverRequests.listen((request) {
+      if (request.params case {"threadId": final String threadId}) pending[request.id] = threadId;
+      _serverRequests.add(
+        CodexServerRequest(
+          id: (accountId: accountId, server: number, id: request.id),
+          method: request.method,
+          params: request.params,
+        ),
+      );
+    });
     final roots = _skillRoots();
     if (roots.isNotEmpty) {
       try {
@@ -169,28 +197,66 @@ class CodexAccountServerService({
       client = await server;
     } on Object {
       // The request that started it reports the failure.
-      if (identical(_servers[accountId], server)) _servers.remove(accountId)?.ignore();
+      if (!identical(_servers[accountId], server)) return;
+      _servers.remove(accountId)?.ignore();
+      _forgetServer(accountId: accountId);
       return;
     }
     await client.processExit;
     if (!identical(_servers[accountId], server)) return;
     Log.w("[codex] the app-server of account $accountId exited");
     _servers.remove(accountId)?.ignore();
+    _forgetServer(accountId: accountId);
     await client.dispose();
   }
 
-  void _forward({required String accountId, required CodexServerNotification notification}) {
+  /// Withdraws the questions and approvals a server that is gone still had
+  /// open, so none can answer a later server of the account, which may reuse
+  /// their ids.
+  void _forgetServer({required String accountId}) {
+    final number = _serverNumbers.remove(accountId);
+    final pending = _pendingRequests.remove(accountId);
+    if (number == null || pending == null) return;
+    for (final MapEntry(key: id, value: threadId) in pending.entries) {
+      _notifications.add(
+        CodexServerNotification(
+          method: "serverRequest/resolved",
+          params: {"threadId": threadId, "requestId": (accountId: accountId, server: number, id: id)},
+        ),
+      );
+    }
+  }
+
+  void _forward({
+    required String accountId,
+    required int number,
+    required Map<Object, String> pending,
+    required CodexServerNotification notification,
+  }) {
     final params = notification.params;
     if (params["threadId"] case final String threadId when !_threadAccounts.containsKey(threadId)) {
       _threadAccounts[threadId] = accountId;
     }
     _notifications.add(switch ((notification.method, params["requestId"])) {
-      ("serverRequest/resolved", final Object id) => CodexServerNotification(
-        method: notification.method,
-        params: {...params, "requestId": (accountId: accountId, id: id)},
+      ("serverRequest/resolved", final Object id) => _resolved(
+        notification: notification,
+        requestId: (accountId: accountId, server: number, id: id),
+        pending: pending,
       ),
       _ => notification,
     });
+  }
+
+  CodexServerNotification _resolved({
+    required CodexServerNotification notification,
+    required CodexAccountRequestId requestId,
+    required Map<Object, String> pending,
+  }) {
+    pending.remove(requestId.id);
+    return CodexServerNotification(
+      method: notification.method,
+      params: {...notification.params, "requestId": requestId},
+    );
   }
 }
 

@@ -118,8 +118,11 @@ void main() {
     );
     await pumpEventQueue();
 
-    const CodexAccountRequestId id = (accountId: "account-a", id: 7);
-    expect(requests.single.id, id);
+    final CodexAccountRequestId id = switch (requests.single.id) {
+      final CodexAccountRequestId id => id,
+      _ => throw StateError("not an account request id"),
+    };
+    expect((id.accountId, id.id), ("account-a", 7));
     expect(notifications.single.params["requestId"], id);
     service.respond(id: id, result: const {"decision": "accept"});
     service.respondWithError(id: id, code: -32603, message: "user rejected");
@@ -129,6 +132,39 @@ void main() {
       {"decision": "accept"},
       {"code": -32603, "message": "user rejected"},
     ]);
+    await requestSubscription.cancel();
+    await notificationSubscription.cancel();
+  });
+
+  test("a server that is gone withdraws its open requests, and their answers never reach its successor", () async {
+    final account = service.forAccount(accountId: "account-a");
+    await account.request(method: "thread/start", params: null, timeout: _timeout);
+    final requests = <CodexServerRequest>[];
+    final notifications = <CodexServerNotification>[];
+    final requestSubscription = service.serverRequests.listen(requests.add);
+    final notificationSubscription = service.notifications.listen(notifications.add);
+    const question = CodexServerRequest(id: 7, method: "item/tool/requestUserInput", params: {"threadId": "t-1"});
+    clients.single.serverRequestController.add(question);
+    await pumpEventQueue();
+    final stale = requests.single.id;
+
+    clients.single.exit.complete(1);
+    await pumpEventQueue();
+    expect(notifications.single.method, "serverRequest/resolved");
+    expect(notifications.single.params, {"threadId": "t-1", "requestId": stale});
+
+    await account.request(method: "thread/start", params: null, timeout: _timeout);
+    clients.last.serverRequestController.add(question);
+    await pumpEventQueue();
+    expect(requests.last.id, isNot(stale));
+    switch (stale) {
+      case final CodexAccountRequestId stale:
+        service.respond(id: stale, result: const {"answers": <String, Object?>{}});
+      default:
+        fail("not an account request id");
+    }
+    await pumpEventQueue();
+    expect(clients.last.responses, isEmpty);
     await requestSubscription.cancel();
     await notificationSubscription.cancel();
   });

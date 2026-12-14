@@ -83,11 +83,30 @@ void main() {
       expect(accountServers.accountOf(threadId: thread.id), "account-a");
     });
 
-    test("a session keeps the account it was created with", () async {
+    test("a session whose account was removed runs on the computer's login", () async {
       service.useAccount(threadId: "t-1", accountId: "account-a");
+      await service.releaseThread(threadId: "t-1");
+
       service.useAccount(threadId: "t-1", accountId: null);
 
-      expect(accountServers.accountOf(threadId: "t-1"), "account-a");
+      expect(accountServers.isRouted(threadId: "t-1"), isTrue);
+      expect(accountServers.accountOf(threadId: "t-1"), isNull);
+    });
+
+    test("a loaded session whose account was removed resumes on the computer's login", () async {
+      service.useAccount(threadId: "t-1", accountId: "account-a");
+      await accountServers
+          .forAccount(accountId: "account-a")
+          .request(method: "thread/start", params: null, timeout: const Duration(seconds: 1));
+      await service.resumeThreadIfNeeded(threadId: "t-1", force: false);
+
+      service.useAccount(threadId: "t-1", accountId: null);
+      await pumpEventQueue();
+      await service.resumeThreadIfNeeded(threadId: "t-1", force: false);
+
+      expect(accountServers.accountOf(threadId: "t-1"), isNull);
+      expect(clients.single.disposed, isTrue);
+      expect(shared.resumeCount, 2);
     });
 
     test("a sub-agent follows its root session's account", () async {

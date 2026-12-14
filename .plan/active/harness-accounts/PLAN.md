@@ -262,7 +262,10 @@ all required:
   transport: a request naming a thread goes to that thread's server, everything else (and names, archiving,
   `thread/delete`, MCP sign-in) to the shared one. A thread an account server reports first (a sub-agent) lives
   there. Invariant: a thread is resident on at most one server. A session's account is fixed (Q6 A):
-  `CodexSessionService.useAccount` routes only a thread with no server yet, and a sub-agent follows its root session.
+  `CodexSessionService.useAccount` resolves the account from the session's binding, which reads null once its account
+  is removed (Q4 A), so the session moves to the shared server and its next turn resumes there; a sub-agent follows its
+  root session. Server request ids carry the server process, and a process that exits or stops withdraws its open
+  questions and approvals, so no answer reaches a restarted server.
   Threads start on their account's server. Reconnect resumes use the server the thread is on. Deleting or releasing an
   account's last thread stops its server.
 - **Readers stay on the shared home:** catalog, rollout scanning, tailer, session index and config reads all resolve

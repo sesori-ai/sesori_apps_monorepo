@@ -626,14 +626,28 @@ class CodexSessionService({
     return thread;
   }
 
-  /// Routes [threadId] to [accountId]'s server (null: the shared one) unless
-  /// it already has a server: a session's account is fixed when it is
-  /// created, and a sub-agent follows its root session.
+  /// Routes [threadId] to the server of the account it runs on, as
+  /// [_accountFor] resolves it. A thread that moves, which only a removed
+  /// account causes, is resumed on its new server by the next turn.
   void useAccount({required String threadId, required String? accountId}) {
-    if (_accountServers.isRouted(threadId: threadId)) return;
+    final wanted = _accountFor(threadId: threadId, binding: accountId);
+    final routed = _accountServers.isRouted(threadId: threadId);
+    final previous = _accountServers.accountOf(threadId: threadId);
+    if (routed && previous == wanted) return;
+    _accountServers.assign(threadId: threadId, accountId: wanted);
+    if (!routed) return;
+    _loadedThreads.remove(threadId);
+    unawaited(_stopUnusedAccountServer(accountId: previous));
+  }
+
+  /// The one lookup from a session to its account. A session's binding is
+  /// fixed when it is created and reads null once that account is removed,
+  /// which puts it on the computer's login. A sub-agent's own binding is
+  /// always null: it runs where its root session does.
+  String? _accountFor({required String threadId, required String? binding}) {
     final rootId = _subAgentTracker.rootOf(sessionId: threadId);
-    final rootAccountId = rootId == null ? null : _accountServers.accountOf(threadId: rootId);
-    _accountServers.assign(threadId: threadId, accountId: rootAccountId ?? accountId);
+    if (rootId == null || !_accountServers.isRouted(threadId: rootId)) return binding;
+    return _accountServers.accountOf(threadId: rootId);
   }
 
   Future<CodexResumedThread?> resumeThreadIfNeeded({
