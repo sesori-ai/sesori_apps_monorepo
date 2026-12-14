@@ -305,7 +305,6 @@ class const CodexPluginDescriptor({
       if (_supportsManagedInstall(config: config)) PluginControlCapability.install,
       // An account home links the shared Codex home's entries, and Windows
       // symlinks need Developer Mode or admin rights.
-      if (!io.Platform.isWindows) PluginControlCapability.accounts,
     };
   }
 

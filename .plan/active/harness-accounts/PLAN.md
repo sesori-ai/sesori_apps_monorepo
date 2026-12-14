@@ -322,8 +322,8 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    status check), `ClaudeAccountTokenStorage`, launch env on every spawn path, resident restart on account change,
    capability on macOS and Linux, tests with a fake `claude` script.
 5. **Codex account homes and sign-in** (~250): `CodexAccountHomeRepository` (build, re-link, forget), device flow
-   with the account home, `suggestedLabel` from `account/read`, `forgetAccount` gains `stateDirectory`, accounts
-   capability on macOS and Linux.
+   with the account home, `suggestedLabel` from `account/read`, `forgetAccount` gains `stateDirectory`. The accounts
+   capability waits for step 6, so no account is offered before sessions can run on it.
 6. **Codex account servers and routing** (~500): `CodexAccountServerService` (plain stdio servers, home prepared
    before each start, skill roots, merged notifications, stop rules), `CodexThreadRoutingTracker` and the
    one-server-per-thread invariant, tests with a fake app-server.
