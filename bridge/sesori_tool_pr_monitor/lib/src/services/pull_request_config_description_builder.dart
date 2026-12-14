@@ -31,18 +31,49 @@ class const PullRequestConfigDescriptionBuilder() {
         "choice.";
   }
 
-  /// The reply token command card's title.
-  static const String replyTokenApprovalTitle = "Sesori: PR monitor reply account";
+  /// The reply token command approval's title.
+  static const String replyTokenApprovalTitle = "Use a new reply token command";
 
-  /// The card's Markdown for letting the bridge run [command] to get the
-  /// token replies post with. The command shows as its JSON argument list in
-  /// a code block, with backticks escaped, so every argument reads exactly as
+  /// The approval's Markdown for letting the bridge run [command] to get the
+  /// token replies post with, for the session card and apps that don't know
+  /// the approval To-do. The command shows as its JSON argument list in a
+  /// code block, with backticks escaped, so every argument reads exactly as
   /// it runs.
   String replyTokenApprovalBody({required List<String> command}) =>
       "Let the PR monitor run this command to get the GitHub token it posts PR replies with?\n\n"
       "```\n${jsonEncode(command).replaceAll("`", r"\u0060")}\n```\n\n"
       "The command runs on this computer each time an agent replies on a PR, with `{owner}` replaced by the PR's "
-      "owner. Replies then come from the token's account, such as the Sesori Bot app, instead of your GitHub account.";
+      "owner. Replies then come from the token's account, such as the Sesori Bot app, instead of your GitHub account. "
+      "The token it prints is used for the reply and never shown in the chat.";
+
+  /// [command] as one shell line for the approval To-do: each argument
+  /// shell-quoted unless it is plain (a `~` is quoted: no shell expands it), and every control or invisible
+  /// formatting character shown as its `\u{...}` code, so nothing in it can
+  /// hide or reorder what runs.
+  String replyTokenCommandDisplay({required List<String> command}) =>
+      command.map((argument) => _shellWord(argument: argument)).join(" ");
+
+  static final RegExp _plainWord = RegExp(r"^[A-Za-z0-9_@%+=:,./{}-]+$");
+
+  static String _shellWord({required String argument}) {
+    final visible = String.fromCharCodes(
+      argument.runes.expand(
+        (rune) => _isHidden(rune: rune) ? r"\u{".codeUnits + rune.toRadixString(16).codeUnits + "}".codeUnits : [rune],
+      ),
+    );
+    if (_plainWord.hasMatch(visible)) return visible;
+    return "'${visible.replaceAll("'", r"'\''")}'";
+  }
+
+  static bool _isHidden({required int rune}) =>
+      rune < 0x20 ||
+      (rune >= 0x7F && rune <= 0x9F) ||
+      rune == 0xAD ||
+      rune == 0x061C ||
+      (rune >= 0x200B && rune <= 0x200F) ||
+      (rune >= 0x2028 && rune <= 0x202E) ||
+      (rune >= 0x2060 && rune <= 0x206F) ||
+      rune == 0xFEFF;
 
   /// The notice line the user sees once they answered the reply token card.
   String replyTokenOutcomeSummary({required bool allowed}) =>

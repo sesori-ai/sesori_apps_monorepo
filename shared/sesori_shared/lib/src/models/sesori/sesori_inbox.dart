@@ -333,6 +333,18 @@ sealed class SesoriInboxApproval with _$SesoriInboxApproval implements SesoriInb
     required String? sessionTitle,
   }) = SesoriApprovalSecretRun;
 
+  /// Let the PR monitor run [command] each time it posts a PR reply, and
+  /// post with the token it prints. Approve or Deny only.
+  const factory replyTokenCommand({
+    /// The command as the user reads it: its arguments shell-quoted, with
+    /// hidden characters escaped.
+    required String command,
+
+    /// The asking session, and its title; null when it has none.
+    required String sessionId,
+    required String? sessionTitle,
+  }) = SesoriApprovalReplyTokenCommand;
+
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxApprovalFromJson(json);
 }
 

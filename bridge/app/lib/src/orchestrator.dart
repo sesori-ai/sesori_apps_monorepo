@@ -69,6 +69,7 @@ import "listeners/plugin_event_listener.dart";
 import "listeners/running_turn_listener.dart";
 import "listeners/scheduled_task_timer_listener.dart";
 import "listeners/secret_expiry_listener.dart";
+import "listeners/secret_run_answer_listener.dart";
 import "listeners/sesori_skill_bundle_listener.dart";
 import "listeners/session_binding_commit_listener.dart";
 import "listeners/session_continuation_timer_listener.dart";
@@ -76,6 +77,8 @@ import "listeners/session_mutation_listener.dart";
 import "listeners/session_options_changed_refresh_listener.dart";
 import "listeners/session_options_creation_refresh_listener.dart";
 import "listeners/session_wake_up_timer_listener.dart";
+import "listeners/tool_approval_filing_listener.dart";
+import "listeners/tool_approval_settlement_listener.dart";
 import "listeners/viewed_session_plugin_warmup_listener.dart";
 import "listeners/work_link_pull_request_listener.dart";
 import "models/bridge_config.dart";
@@ -1050,6 +1053,7 @@ class Orchestrator({
     final toolGroupApprovalService = ToolGroupApprovalService(
       approvals: agentApprovalRepository,
       sessions: sessionRepository,
+      agents: _sesoriAgents,
       autoApproval: permissionAutoApprovalService,
     );
     final pullRequestMonitorHost = BridgeSesoriToolHostImpl(
@@ -1544,7 +1548,7 @@ class Orchestrator({
         RejectInboxPageHandler(inbox: inboxService),
         SettleTodoHandler(inbox: inboxService),
         AskTodoHandler(inbox: inboxService),
-        AnswerApprovalHandler(runs: secretRunService),
+        AnswerApprovalHandler(inbox: inboxService),
         GetSecretsHandler(runs: secretRunService),
         RemoveSecretHandler(runs: secretRunService),
         SetSecretAlwaysAllowedHandler(runs: secretRunService),
@@ -1593,6 +1597,15 @@ class Orchestrator({
       ),
       secretRunService: secretRunService,
       secretExpiryListener: SecretExpiryListener(expired: ephemeralSecretRepository.expired, runs: secretRunService),
+      secretRunAnswerListener: SecretRunAnswerListener(inbox: inboxService, runs: secretRunService),
+      toolApprovalFilingListener: ToolApprovalFilingListener(
+        toolApprovals: toolGroupApprovalService,
+        inbox: inboxService,
+      ),
+      toolApprovalSettlementListener: ToolApprovalSettlementListener(
+        inbox: inboxService,
+        toolApprovals: toolGroupApprovalService,
+      ),
       mcpSignInTodoListener: McpSignInTodoListener(
         completed: mcpAuthenticationService.completed,
         inbox: inboxService,
@@ -1784,6 +1797,9 @@ class OrchestratorSession._({
   required final McpSignInTodoListener _mcpSignInTodoListener,
   required final SecretRunService _secretRunService,
   required final SecretExpiryListener _secretExpiryListener,
+  required final SecretRunAnswerListener _secretRunAnswerListener,
+  required final ToolApprovalFilingListener _toolApprovalFilingListener,
+  required final ToolApprovalSettlementListener _toolApprovalSettlementListener,
   required final WorkLinkPullRequestListener _workLinkPullRequestListener,
   required final ToolGroupApprovalService _toolGroupApprovalService,
   required final AgentApprovalRepository _agentApprovalRepository,
@@ -2074,7 +2090,13 @@ class OrchestratorSession._({
     _inboxActionDecisionListener.start();
     _mcpSignInTodoListener.start();
     _secretExpiryListener.start();
-    // Withdraws the approvals an earlier bridge left: their secrets went with it.
+    // Answers are heard before any approval is filed; filing starts once the
+    // approvals an earlier bridge left are withdrawn.
+    _secretRunAnswerListener.start();
+    _toolApprovalSettlementListener.start();
+    unawaited(_toolApprovalFilingListener.start());
+    // Withdraws the secret run approvals an earlier bridge left: their
+    // secrets went with it.
     unawaited(_secretRunService.start());
     unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
@@ -2440,6 +2462,9 @@ class OrchestratorSession._({
     await attempt(_inboxActionDecisionListener.dispose);
     await attempt(_mcpSignInTodoListener.dispose);
     await attempt(_secretExpiryListener.dispose);
+    await attempt(_secretRunAnswerListener.dispose);
+    await attempt(_toolApprovalFilingListener.dispose);
+    await attempt(_toolApprovalSettlementListener.dispose);
     await attempt(_workLinkPullRequestListener.dispose);
     // After its push and decision listeners; the SSE subscription goes with
     // the session's.

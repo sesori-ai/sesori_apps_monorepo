@@ -330,6 +330,24 @@ const _$PageSecretRetentionEnumMap = {
   PageSecretRetention.unknown: 'unknown',
 };
 
+SesoriApprovalReplyTokenCommand _$SesoriApprovalReplyTokenCommandFromJson(
+  Map json,
+) => SesoriApprovalReplyTokenCommand(
+  command: json['command'] as String,
+  sessionId: json['sessionId'] as String,
+  sessionTitle: json['sessionTitle'] as String?,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SesoriApprovalReplyTokenCommandToJson(
+  SesoriApprovalReplyTokenCommand instance,
+) => <String, dynamic>{
+  'command': instance.command,
+  'sessionId': instance.sessionId,
+  'sessionTitle': ?instance.sessionTitle,
+  'type': instance.$type,
+};
+
 _SesoriInboxTodoMcpSignIn _$SesoriInboxTodoMcpSignInFromJson(Map json) =>
     _SesoriInboxTodoMcpSignIn(
       inventory: McpInventoryRequest.fromJson(

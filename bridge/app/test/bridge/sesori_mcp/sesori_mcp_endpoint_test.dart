@@ -203,6 +203,7 @@ void main() {
         approvals: approvals,
         sessions: sessions,
         autoApproval: autoApproval,
+        agents: const FakeSesoriAgents(),
       ),
     );
     access = SesoriMcpAccessService(

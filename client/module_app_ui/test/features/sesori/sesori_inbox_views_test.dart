@@ -1636,6 +1636,41 @@ void main() {
       expect(home, findsOneWidget);
     });
 
+    testWidgets("a reply token command is approved or denied, with no Always allow", (tester) async {
+      final token = _approval.copyWith(
+        title: "Use a new reply token command",
+        kind: const SesoriInboxApproval.replyTokenCommand(
+          command: "~/bin/mint-token.sh --owner {owner}",
+          sessionId: "session-1",
+          sessionTitle: "Release notes",
+        ),
+      );
+      when(() => cubit.state).thenReturn(loaded(open: [token]));
+      when(
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve),
+      ).thenAnswer((_) async => TodoOutcomeResult.sent);
+      await pump(tester, child: SesoriTodosView(onOpenTodo: ({required todo}) {}, showsHeading: false));
+
+      expect(find.text("Builder · Release notes"), findsOneWidget);
+      expect(find.text("~/bin/mint-token.sh --owner {owner}"), findsOneWidget);
+      expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
+      await tester.tap(find.byKey(const Key("sesori-approval-approve-run")));
+      await tester.pump();
+      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve)).called(1);
+
+      await pumpDetail(tester, todo: token);
+      expect(find.text("Posting PR replies with the token's account"), findsOneWidget);
+      expect(
+        find.text(
+          "Runs on your computer as you, outside the agent's own permission checks. "
+          "The token it prints is used for the reply and never shown in the chat.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key("sesori-approval-deny-run")), findsOneWidget);
+      expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
+    });
+
     testWidgets("an approval answered elsewhere says so and shows how it ended", (tester) async {
       final states = StreamController<InboxState>();
       addTearDown(states.close);

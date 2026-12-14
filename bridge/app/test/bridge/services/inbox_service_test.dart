@@ -23,6 +23,7 @@ import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/routing/answer_approval_handler.dart";
 import "package:sesori_bridge/src/routing/ask_todo_handler.dart";
 import "package:sesori_bridge/src/routing/get_inbox_handler.dart";
 import "package:sesori_bridge/src/routing/get_inbox_settled_handlers.dart";
@@ -82,6 +83,17 @@ PageAnswer _answer({required String questionId}) => PageAnswer(
 /// landed between the service's checks and its write.
 class _RacingQuestionPages({required super.dao, required super.clock}) extends QuestionPageRepository {
   Future<void> Function()? race;
+
+  /// Runs once at the next count, before it reads.
+  Future<void> Function()? countRace;
+
+  @override
+  Future<int> countPending({required String profileId}) async {
+    final pending = countRace;
+    countRace = null;
+    if (pending != null) await pending();
+    return await super.countPending(profileId: profileId);
+  }
 
   Future<void> _runRace() async {
     final pending = race;
@@ -1597,7 +1609,6 @@ void main() {
     final todo = await service.fileApproval(
       asker: seo,
       title: "Run a command with “API key”",
-      pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: const SesoriInboxApproval.secretRun(
         command: "echo",
@@ -1611,9 +1622,66 @@ void main() {
       ),
     );
     await pumpEventQueue();
+    expect(pushes, isEmpty, reason: "filing announces nothing");
+
+    await service.announceApproval(todo: todo, pushTitle: "An agent wants to run a command with a secret");
+    await pumpEventQueue();
 
     expect(todo.title, "Run a command with “API key”");
     expect(pushes.single.title, "An agent wants to run a command with a secret");
+  });
+
+  test("a Deny during the announcement is published, and a failed count still pushes", () async {
+    const approval = SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null);
+    final heard = <InboxApprovalAnswered>[];
+    final subscription = service.approvalAnswers.listen(heard.add);
+    addTearDown(subscription.cancel);
+    final todo = await service.fileApproval(
+      asker: seo,
+      title: "Use a new reply token command",
+      details: "Approve or deny it in an updated Sesori app.",
+      approval: approval,
+    );
+    pages.countRace = () async {
+      final result = await service.answerApproval(todoId: todo.id, decision: SesoriApprovalDecision.deny);
+      expect(result, const TodoSettleAccepted());
+      throw StateError("count failed");
+    };
+
+    await service.announceApproval(todo: todo, pushTitle: "Use a new reply token command");
+    await pumpEventQueue();
+
+    expect(heard.single.todoId, todo.id);
+    expect(heard.single.approval, approval);
+    expect(heard.single.decision, SesoriApprovalDecision.deny);
+    expect(pushes.single.title, "Use a new reply token command");
+    expect(await service.openApprovals(), isEmpty);
+  });
+
+  test("a failed announcement doesn't throw", () async {
+    final todo = await service.fileApproval(
+      asker: seo,
+      title: "Use a new reply token command",
+      details: "",
+      approval: const SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null),
+    );
+    await db.close();
+
+    await service.announceApproval(todo: todo, pushTitle: "Use a new reply token command");
+    expect(pushes, isEmpty);
+  });
+
+  test("a To-do that can't be stored throws", () async {
+    await db.close();
+    await expectLater(
+      service.fileApproval(
+        asker: seo,
+        title: "Use a new reply token command",
+        details: "",
+        approval: const SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null),
+      ),
+      throwsA(anything),
+    );
   });
 
   test("only the approval route answers an approval To-do, once", () async {
@@ -1630,7 +1698,6 @@ void main() {
     final todo = await service.fileApproval(
       asker: seo,
       title: "Run a command with “API key”",
-      pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
     );
@@ -1640,19 +1707,35 @@ void main() {
     await expectLater(service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null)), refused);
     await expectLater(service.askTodo(todoId: todo.id, question: "Why?"), refused);
 
-    expect(await service.settleApproval(todoId: "todo-missing", approved: true), isNull);
-    expect(await service.settleApproval(todoId: todo.id, approved: true), const TodoSettleAccepted());
-    expect(await service.settleApproval(todoId: todo.id, approved: false), const TodoSettleAlreadySettled());
+    final heard = <(String, SesoriInboxApproval, SesoriApprovalDecision)>[];
+    final subscription = service.approvalAnswers.listen(
+      (answer) => heard.add((answer.todoId, answer.approval, answer.decision)),
+    );
+    addTearDown(subscription.cancel);
+    const always = SesoriApprovalDecision.alwaysAllow;
+    expect(await service.answerApproval(todoId: "todo-missing", decision: always), isNull);
+    expect(await service.answerApproval(todoId: todo.id, decision: always), const TodoSettleAccepted());
+    expect(
+      await service.answerApproval(todoId: todo.id, decision: SesoriApprovalDecision.deny),
+      const TodoSettleAlreadySettled(),
+    );
     expect(await service.openApprovals(), isEmpty);
 
     final denied = await service.fileApproval(
       asker: seo,
       title: "Run another command",
-      pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
     );
-    expect(await service.settleApproval(todoId: denied.id, approved: false), const TodoSettleAccepted());
+    expect(
+      await service.answerApproval(todoId: denied.id, decision: SesoriApprovalDecision.deny),
+      const TodoSettleAccepted(),
+    );
+    await pumpEventQueue();
+    expect(heard, [
+      (todo.id, approval, always),
+      (denied.id, approval, SesoriApprovalDecision.deny),
+    ], reason: "once each");
     expect(
       (await todos.find(id: denied.id))?.state,
       isA<TodoCantDo>().having((state) => state.note, "note", TodoRepository.deniedApprovalNote),
@@ -2422,7 +2505,6 @@ void main() {
       final approval = await service.fileApproval(
         asker: seo,
         title: "Run a command with “API key”",
-        pushTitle: "An agent wants to run a command with a secret",
         details: "Approve or deny it in an updated Sesori app.",
         approval: const SesoriInboxApproval.secretRun(
           command: "echo",
@@ -2440,10 +2522,45 @@ void main() {
         waitingOn: [WorkLinkRequestTodo(todoId: approval.id)],
       );
 
-      await service.settleApproval(todoId: approval.id, approved: true);
+      await service.answerApproval(todoId: approval.id, decision: SesoriApprovalDecision.approve);
       await pumpEventQueue();
 
       expect((await seoItem(itemId: itemId)).state, isA<WorkItemOpen>());
+    });
+
+    test("POST /todo/approval accepts once the decision is published, even when the counts fail", () async {
+      const approval = SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null);
+      final todo = await service.fileApproval(
+        asker: seo,
+        title: "Use a new reply token command",
+        details: "",
+        approval: approval,
+      );
+      final itemId = await seoWaits(
+        name: "Reply",
+        waitingOn: [WorkLinkRequestTodo(todoId: todo.id)],
+      );
+      final heard = <InboxApprovalAnswered>[];
+      final subscription = service.approvalAnswers.listen(heard.add);
+      addTearDown(subscription.cancel);
+      pages.countRace = () async => throw StateError("count failed");
+
+      final response = await AnswerApprovalHandler(inbox: service).routeForTest(
+        makeRequest("POST", "/todo/approval", body: jsonEncode({"todoId": todo.id, "decision": "approve"})),
+      );
+      await pumpEventQueue();
+
+      expect(response.status, 200);
+      expect(
+        TodoSettleResult.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>),
+        const TodoSettleAccepted(),
+      );
+      expect(pages.countRace, isNull, reason: "the count did run and fail");
+      expect(
+        [for (final answer in heard) (answer.todoId, answer.decision)],
+        [(todo.id, SesoriApprovalDecision.approve)],
+      );
+      expect((await seoItem(itemId: itemId)).state, isA<WorkItemOpen>(), reason: "its links still resolve");
     });
 
     test("a linked To-do's title cannot break the frame of the work-list notice", () async {

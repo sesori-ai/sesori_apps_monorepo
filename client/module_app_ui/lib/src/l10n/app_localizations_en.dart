@@ -5313,6 +5313,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
 
   @override
+  String get sesoriApprovalUsedFor => 'Used for';
+
+  @override
+  String get sesoriApprovalReplyTokenUse => 'Posting PR replies with the token\'s account';
+
+  @override
+  String get sesoriApprovalReplyTokenRunsAsYou =>
+      'Runs on your computer as you, outside the agent\'s own permission checks. The token it prints is used for the reply and never shown in the chat.';
+
+  @override
+  String get sesoriApprovalReplyTokenEachReply => 'Sesori runs it each time it posts a PR reply, until you change it.';
+
+  @override
   String get sesoriApprovalOutcomeApproved => 'Approved';
 
   @override

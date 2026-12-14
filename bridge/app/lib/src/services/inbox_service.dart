@@ -128,6 +128,14 @@ final class const InboxCounts({
   required final int todos,
 });
 
+/// The user's [decision] on the approval To-do [todoId], which asked for
+/// [approval].
+final class const InboxApprovalAnswered({
+  required final String todoId,
+  required final SesoriInboxApproval approval,
+  required final SesoriApprovalDecision decision,
+});
+
 /// A newly filed item. It pushes at every priority: the auth server drops it
 /// on each device whose threshold is above [priority].
 final class const InboxItemPush({
@@ -202,6 +210,7 @@ class InboxService({
   final StreamController<InboxCounts> _countChanges = StreamController.broadcast();
   final StreamController<InboxItemPush> _filedItems = StreamController.broadcast();
   final StreamController<InboxActionDecision> _actionDecisions = StreamController.broadcast();
+  final StreamController<InboxApprovalAnswered> _approvalAnswers = StreamController.broadcast();
 
   /// The counts of a profile whenever an item is filed or settled.
   Stream<InboxCounts> get countChanges => _countChanges.stream;
@@ -213,6 +222,9 @@ class InboxService({
   /// [resumePending] each one decided before a restart that was never
   /// claimed.
   Stream<InboxActionDecision> get actionDecisions => _actionDecisions.stream;
+
+  /// Every approval To-do as the user approves or denies it.
+  Stream<InboxApprovalAnswered> get approvalAnswers => _approvalAnswers.stream;
 
   /// Files a question page from the calling orchestrator.
   Future<InboxPageWriteResult> filePage({
@@ -565,13 +577,11 @@ class InboxService({
   /// Files [approval], something the bridge does only once the user
   /// approves it, as a high-priority To-do in [asker]'s profile, titled
   /// [title] with [details] describing it for apps that don't know the
-  /// action. The push says [pushTitle] instead of [title], since it passes
-  /// the auth server unencrypted. Nobody is told it was filed or settled: the
-  /// outcome goes to the asking session.
+  /// action. Nobody is told it was filed or settled: the outcome goes to the
+  /// asking session. Wait for its answer, then [announceApproval] it.
   Future<Todo> fileApproval({
     required SesoriAgent asker,
     required String title,
-    required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
   }) async {
@@ -589,21 +599,46 @@ class InboxService({
       kind: TodoApproval(approval: approval),
     );
     Log.i("${asker.name} filed approval To-do ${todo.id}");
-    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: pushTitle);
     return todo;
   }
 
-  /// The user approved or denied the approval To-do [todoId]. Null when
-  /// there is no such approval.
-  Future<TodoSettleResult?> settleApproval({required String todoId, required bool approved}) async {
+  /// Tells the user's devices of the approval To-do [todo] that was just
+  /// filed, the push saying [pushTitle] instead of its title, since it passes
+  /// the auth server unencrypted. Never throws: the user still finds the
+  /// To-do in the inbox.
+  Future<void> announceApproval({required Todo todo, required String pushTitle}) async {
+    try {
+      await _announce(profileId: todo.profileId, priority: todo.priority, itemId: todo.id, title: pushTitle);
+    } on Object catch (error, stackTrace) {
+      Log.w("Announcing approval To-do ${todo.id} failed", error, stackTrace);
+    }
+  }
+
+  /// The user's [decision] on the approval To-do [todoId]; the first one
+  /// wins, and goes out on [approvalAnswers]. Null when there is no such
+  /// approval.
+  Future<TodoSettleResult?> answerApproval({
+    required String todoId,
+    required SesoriApprovalDecision decision,
+  }) async {
+    final approved = switch (decision) {
+      SesoriApprovalDecision.approve || SesoriApprovalDecision.alwaysAllow => true,
+      SesoriApprovalDecision.deny => false,
+      SesoriApprovalDecision.unknown => throw ArgumentError.value(decision, "decision"),
+    };
     final todo = await _todos.find(id: todoId);
-    if (todo == null || todo.kind is! TodoApproval) return null;
-    final settled = await _todos.settleApproval(id: todoId, approved: approved);
-    if (settled == null) return const TodoSettleAlreadySettled();
-    Log.i("Approval To-do $todoId was ${approved ? "approved" : "denied"}");
-    await _emitCounts(profileId: settled.profileId);
-    await _resolveTodoLinks(todo: settled);
-    return const TodoSettleAccepted();
+    if (todo?.kind case TodoApproval(:final approval)) {
+      final settled = await _todos.settleApproval(id: todoId, approved: approved);
+      if (settled == null) return const TodoSettleAlreadySettled();
+      Log.i("Approval To-do $todoId was answered: ${decision.name}");
+      if (!_approvalAnswers.isClosed) {
+        _approvalAnswers.add(InboxApprovalAnswered(todoId: todoId, approval: approval, decision: decision));
+      }
+      await _emitCounts(profileId: settled.profileId);
+      await _resolveTodoLinks(todo: settled);
+      return const TodoSettleAccepted();
+    }
+    return null;
   }
 
   /// Withdraws the open approval To-do [todoId] for [reason], when what it
@@ -1094,6 +1129,7 @@ class InboxService({
     await _countChanges.close();
     await _filedItems.close();
     await _actionDecisions.close();
+    await _approvalAnswers.close();
   }
 
   /// Sends [page]'s answer to the agent it was filed for, then ends the
@@ -1222,11 +1258,20 @@ class InboxService({
     _filedItems.add(InboxItemPush(profileName: profile.name, itemId: itemId, title: title, priority: priority));
   }
 
+  /// Sends [profileId]'s new counts. Never throws: it runs after a change
+  /// already took effect, which a failed refresh must not undo or hide.
   Future<void> _emitCounts({required String profileId}) async {
-    final (questions, todos) = await (
-      _pages.countPending(profileId: profileId),
-      _todos.countOpen(profileId: profileId),
-    ).wait;
+    final int questions;
+    final int todos;
+    try {
+      (questions, todos) = await (
+        _pages.countPending(profileId: profileId),
+        _todos.countOpen(profileId: profileId),
+      ).wait;
+    } on Object catch (error, stackTrace) {
+      Log.w("Refreshing the inbox counts of profile $profileId failed", error, stackTrace);
+      return;
+    }
     if (_countChanges.isClosed) return;
     _countChanges.add(InboxCounts(profileId: profileId, questions: questions, todos: todos));
   }

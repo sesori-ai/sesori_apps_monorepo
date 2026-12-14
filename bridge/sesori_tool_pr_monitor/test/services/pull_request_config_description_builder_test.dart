@@ -34,6 +34,30 @@ void main() {
     );
   });
 
+  test("the reply token card says the token stays out of the chat", () {
+    expect(
+      builder.replyTokenApprovalBody(command: ["mint"]),
+      endsWith("The token it prints is used for the reply and never shown in the chat."),
+    );
+  });
+
+  test("the reply token command reads as one shell line with nothing hidden", () {
+    expect(
+      builder.replyTokenCommandDisplay(command: ["/usr/local/bin/mint-token.sh", "--owner", "{owner}", "--id=12"]),
+      "/usr/local/bin/mint-token.sh --owner {owner} --id=12",
+    );
+    expect(
+      builder.replyTokenCommandDisplay(command: ["~/bin/mint-token.sh"]),
+      "'~/bin/mint-token.sh'",
+      reason: "no shell expands ~",
+    );
+    expect(builder.replyTokenCommandDisplay(command: ["mint token", "it's", ""]), r"'mint token' 'it'\''s' ''");
+    expect(
+      builder.replyTokenCommandDisplay(command: ["a\nb", "ok\u202Egnp.exe", "x\u200By"]),
+      r"'a\u{a}b' 'ok\u{202e}gnp.exe' 'x\u{200b}y'",
+    );
+  });
+
   test("the settings line lists repository settings and reminders that are off", () {
     expect(
       builder.settingsText(config: withOverride.copyWith(autoMerge: true, idleReminderMinutes: null)),

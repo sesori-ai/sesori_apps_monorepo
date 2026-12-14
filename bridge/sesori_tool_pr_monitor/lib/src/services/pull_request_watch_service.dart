@@ -326,10 +326,11 @@ class PullRequestWatchService({
     required String sessionId,
     required List<String> command,
   }) async {
-    final approval = await _host.requestApproval(
+    final approval = await _host.requestReplyTokenApproval(
       sessionId: askingSessionId,
       title: PullRequestConfigDescriptionBuilder.replyTokenApprovalTitle,
       body: _configDescriptions.replyTokenApprovalBody(command: command),
+      command: _configDescriptions.replyTokenCommandDisplay(command: command),
     );
     switch (approval) {
       case SesoriToolApprovalAllowed():

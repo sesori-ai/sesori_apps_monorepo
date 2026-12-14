@@ -86,15 +86,15 @@ class SecretRunService({
   );
   final Completer<void> _stop = Completer<void>();
 
-  /// Withdraws the approval To-dos an earlier bridge left open: their
-  /// secrets went with it. Never throws.
+  /// Withdraws the secret run approval To-dos an earlier bridge left open:
+  /// their secrets went with it. Never throws.
   Future<void> start() async {
     try {
       for (final todo in await _inbox.openApprovals()) {
-        await _inbox.withdrawApproval(todoId: todo.id, reason: "The bridge restarted, so the secret is gone.");
         if (todo.kind case TodoApproval(
           approval: SesoriApprovalSecretRun(:final sessionId, :final secretTitle, :final command),
         )) {
+          await _inbox.withdrawApproval(todoId: todo.id, reason: "The bridge restarted, so the secret is gone.");
           _notify(
             sessionId: sessionId,
             notice: _builder.cancelled(
@@ -148,7 +148,6 @@ class SecretRunService({
     final todo = await _inbox.fileApproval(
       asker: asker,
       title: "Run a command with “${secret.title}”",
-      pushTitle: approvalPushTitle,
       details: _builder.approvalDetails(secretTitle: secret.title, command: command, folder: run.folder),
       approval: SesoriInboxApproval.secretRun(
         command: command,
@@ -162,39 +161,34 @@ class SecretRunService({
       ),
     );
     _waiting[todo.id] = run;
+    await _inbox.announceApproval(todo: todo, pushTitle: approvalPushTitle);
     return SecretRunStart.waiting;
   }
 
-  /// The user answered the approval To-do [todoId]. Null when there is no
-  /// such approval.
-  Future<TodoSettleResult?> answer({required String todoId, required SesoriApprovalDecision decision}) async {
-    final approved = switch (decision) {
-      SesoriApprovalDecision.approve || SesoriApprovalDecision.alwaysAllow => true,
-      SesoriApprovalDecision.deny => false,
-      SesoriApprovalDecision.unknown => throw ArgumentError.value(decision, "decision"),
-    };
-    final result = await _inbox.settleApproval(todoId: todoId, approved: approved);
-    if (result is! TodoSettleAccepted) return result;
+  /// The user's [decision] on the secret run approval To-do [todoId]: its
+  /// command runs, or its session hears the denial.
+  void approvalAnswered({required String todoId, required SesoriApprovalDecision decision}) {
     final run = _waiting.remove(todoId);
-    if (run == null) {
-      Log.w("Approval To-do $todoId had no waiting run");
-      return result;
-    }
-    if (!approved) {
-      _notify(
-        sessionId: run.sessionId,
-        notice: _builder.denied(secretTitle: run.secretTitle, command: run.command),
-      );
-      return result;
-    }
-    if (decision == SesoriApprovalDecision.alwaysAllow) {
-      if (_secrets.find(id: run.secretId) case final secret?) {
-        _secrets.update(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt));
-        Log.i("The user always allows secret ${run.secretId}");
-      }
+    if (run == null) return;
+    switch (decision) {
+      // The inbox never accepts an unknown decision.
+      case SesoriApprovalDecision.unknown:
+        return;
+      case SesoriApprovalDecision.deny:
+        _notify(
+          sessionId: run.sessionId,
+          notice: _builder.denied(secretTitle: run.secretTitle, command: run.command),
+        );
+        return;
+      case SesoriApprovalDecision.alwaysAllow:
+        if (_secrets.find(id: run.secretId) case final secret?) {
+          _secrets.update(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt));
+          Log.i("The user always allows secret ${run.secretId}");
+        }
+      case SesoriApprovalDecision.approve:
+        break;
     }
     unawaited(_start(run: run));
-    return result;
   }
 
   /// Forgets the secret [secretId], which the calling session received, and

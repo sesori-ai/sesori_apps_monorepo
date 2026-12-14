@@ -8998,6 +8998,30 @@ abstract class AppLocalizations {
   /// **'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
   String get sesoriApprovalRunsOnce;
 
+  /// Approval detail fact label: what the approved command is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Used for'**
+  String get sesoriApprovalUsedFor;
+
+  /// Approval detail 'Used for' value for a PR monitor reply token command.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting PR replies with the token\'s account'**
+  String get sesoriApprovalReplyTokenUse;
+
+  /// Approval detail: what running a reply token command means.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs on your computer as you, outside the agent\'s own permission checks. The token it prints is used for the reply and never shown in the chat.'**
+  String get sesoriApprovalReplyTokenRunsAsYou;
+
+  /// Approval detail: when a reply token command runs once approved.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori runs it each time it posts a PR reply, until you change it.'**
+  String get sesoriApprovalReplyTokenEachReply;
+
   /// No description provided for @sesoriApprovalOutcomeApproved.
   ///
   /// In en, this message translates to:

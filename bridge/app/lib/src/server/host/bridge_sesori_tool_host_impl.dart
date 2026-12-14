@@ -104,4 +104,18 @@ class BridgeSesoriToolHostImpl({
     required String title,
     required String body,
   }) => _approvals.request(groupId: _groupId, sessionId: sessionId, title: title, body: body);
+
+  @override
+  Future<SesoriToolApproval> requestReplyTokenApproval({
+    required String sessionId,
+    required String title,
+    required String body,
+    required String command,
+  }) => _approvals.requestReplyToken(
+    groupId: _groupId,
+    sessionId: sessionId,
+    title: title,
+    body: body,
+    command: command,
+  );
 }

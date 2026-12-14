@@ -1,11 +1,11 @@
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../services/secret_run_service.dart";
+import "../services/inbox_service.dart";
 import "request_handler.dart";
 
 /// Handles `POST /todo/approval`: the user approved, denied or always
 /// allowed what an approval To-do asks. The first answer wins.
-class AnswerApprovalHandler({required final SecretRunService _runs})
+class AnswerApprovalHandler({required final InboxService _inbox})
     extends BodyRequestHandler<AnswerApprovalRequest, TodoSettleResult> {
   this
     : super(
@@ -23,7 +23,7 @@ class AnswerApprovalHandler({required final SecretRunService _runs})
     if (body.decision == SesoriApprovalDecision.unknown) {
       throw buildErrorResponse(request: request, status: 400, message: "unknown decision");
     }
-    return switch (await _runs.answer(todoId: body.todoId, decision: body.decision)) {
+    return switch (await _inbox.answerApproval(todoId: body.todoId, decision: body.decision)) {
       final result? => result,
       null => throw buildErrorResponse(request: request, status: 404, message: "Approval not found."),
     };
