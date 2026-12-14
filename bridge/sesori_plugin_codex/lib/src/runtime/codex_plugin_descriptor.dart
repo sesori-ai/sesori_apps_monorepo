@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
+import "../api/codex_account_home_api.dart";
 import "../api/codex_app_server_api.dart";
 import "../api/codex_rollout_api.dart";
 import "../api/codex_tool_outcome_storage.dart";
@@ -313,7 +314,10 @@ class const CodexPluginDescriptor({
     required String accountId,
     required HostJsonStore store,
     required String stateDirectory,
-  }) => CodexAccountHomeRepository(stateDirectory: stateDirectory).forget(accountId: accountId);
+  }) => CodexAccountHomeRepository(
+    api: const CodexAccountHomeApi(),
+    stateDirectory: stateDirectory,
+  ).forget(accountId: accountId);
 
   /// Whether the pinned managed codex runtime can be installed on request: no
   /// explicit `--codex-bin` override (that binary is authoritative) and a
@@ -601,7 +605,7 @@ class const CodexPluginDescriptor({
           yield const PluginAuthenticationFailed(message: "The Codex home folder could not be found.");
           return;
         }
-        final homes = CodexAccountHomeRepository(stateDirectory: stateDirectory);
+        final homes = CodexAccountHomeRepository(api: const CodexAccountHomeApi(), stateDirectory: stateDirectory);
         await homes.prepare(accountId: accountId, sharedHome: sharedHome);
         loginEnvironment = homes.environmentFor(
           accountId: accountId,

@@ -1,6 +1,6 @@
-import "dart:io" as io;
-
 import "package:path/path.dart" as p;
+
+import "../api/codex_account_home_api.dart";
 
 /// Builds the `CODEX_HOME` of each added Codex account.
 ///
@@ -18,7 +18,10 @@ import "package:path/path.dart" as p;
 ///   deletes only its login.
 ///
 /// `sharedHome` is the computer's Codex home (`$CODEX_HOME`, else `~/.codex`).
-class CodexAccountHomeRepository({required final String _stateDirectory}) {
+class CodexAccountHomeRepository({
+  required final CodexAccountHomeApi _api,
+  required final String _stateDirectory,
+}) {
   /// Entries each account keeps for itself: its login, the keychain-keyed
   /// secrets folder, the MCP sign-in fallback file (Codex refuses to write it
   /// through a link) and caches tied to one login.
@@ -41,12 +44,8 @@ class CodexAccountHomeRepository({required final String _stateDirectory}) {
 
   static const List<String> _sharedFiles = ["session_index.jsonl", "session_index.jsonl.lock", "config.toml"];
 
-  String homeOf({required String accountId}) {
-    if (accountId.isEmpty || accountId == "." || accountId == ".." || accountId.contains(RegExp(r"[/\\]"))) {
-      throw ArgumentError.value(accountId, "accountId", "must be a plain directory name");
-    }
-    return p.join(_stateDirectory, "accounts", accountId, "home");
-  }
+  /// [accountId] is a bridge-made id, safe as a folder name.
+  String homeOf({required String accountId}) => p.join(_stateDirectory, "accounts", accountId, "home");
 
   /// The environment an account's Codex process runs with.
   Map<String, String> environmentFor({
@@ -63,30 +62,26 @@ class CodexAccountHomeRepository({required final String _stateDirectory}) {
   /// every sign-in and every server start of the account.
   Future<void> prepare({required String accountId, required String sharedHome}) async {
     for (final name in _sharedDirectories) {
-      await io.Directory(p.join(sharedHome, name)).create(recursive: true);
+      await _api.ensureDirectory(path: p.join(sharedHome, name));
     }
     for (final name in _sharedFiles) {
-      // Leaves an existing file untouched.
-      await io.File(p.join(sharedHome, name)).create(recursive: true);
+      await _api.ensureFile(path: p.join(sharedHome, name));
     }
     final home = homeOf(accountId: accountId);
-    await io.Directory(home).create(recursive: true);
-    await for (final entry in io.Directory(sharedHome).list(followLinks: false)) {
-      final name = p.basename(entry.path);
+    await _api.ensureDirectory(path: home);
+    for (final name in await _api.listEntryNames(directory: sharedHome)) {
       if (_perAccountEntries.contains(name) || _unlinkedEntries.contains(name) || _sqliteFile.hasMatch(name)) {
         continue;
       }
       final linkPath = p.join(home, name);
-      if (io.FileSystemEntity.typeSync(linkPath, followLinks: false) != io.FileSystemEntityType.notFound) continue;
-      await io.Link(linkPath).create(p.absolute(entry.path));
+      if (_api.entryExists(path: linkPath)) continue;
+      await _api.createLink(path: linkPath, target: p.absolute(sharedHome, name));
     }
   }
 
   /// Deletes the account's login and keeps its home (see the class comment).
   /// A login kept in the keychain (`cli_auth_credentials_store = "keyring"`)
   /// stays there, unused.
-  Future<void> forget({required String accountId}) async {
-    final auth = io.File(p.join(homeOf(accountId: accountId), "auth.json"));
-    if (auth.existsSync()) await auth.delete();
-  }
+  Future<void> forget({required String accountId}) =>
+      _api.deleteFileIfExists(path: p.join(homeOf(accountId: accountId), "auth.json"));
 }

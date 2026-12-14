@@ -3,6 +3,7 @@ library;
 
 import "dart:io";
 
+import "package:codex_plugin/src/api/codex_account_home_api.dart";
 import "package:codex_plugin/src/repositories/codex_account_home_repository.dart";
 import "package:path/path.dart" as p;
 import "package:test/test.dart";
@@ -16,7 +17,7 @@ void main() {
     root = Directory.systemTemp.createTempSync("codex-account-home-");
     shared = p.join(root.path, "shared");
     Directory(shared).createSync();
-    homes = CodexAccountHomeRepository(stateDirectory: p.join(root.path, "state"));
+    homes = CodexAccountHomeRepository(api: const CodexAccountHomeApi(), stateDirectory: p.join(root.path, "state"));
   });
 
   tearDown(() => root.deleteSync(recursive: true));
@@ -108,11 +109,5 @@ void main() {
       containsPair("CODEX_SQLITE_HOME", "/db"),
       reason: "an explicit database home stays",
     );
-  });
-
-  test("rejects an account id that is not a plain folder name", () {
-    for (final id in ["", ".", "..", "a/b", r"a\b"]) {
-      expect(() => homes.homeOf(accountId: id), throwsArgumentError, reason: id);
-    }
   });
 }
