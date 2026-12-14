@@ -1348,6 +1348,45 @@ void main() {
       expect(failures, [ClaudePlugin.accountRejectedMessage]);
     });
 
+    test("launches nothing on an added account when the project sets its own Claude key", () async {
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      final directory = harness.createProjectDirectory(name: "own-key");
+      File("$directory/.claude/settings.local.json")
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"apiKeyHelper": "/usr/local/bin/project-key"}');
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+
+      await expectLater(
+        harness.plugin.createSession(
+          accountId: "account-a",
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          directory: directory,
+          parentSessionId: null,
+          parts: const [PluginPromptPart.text(text: "hello")],
+          userVisibleText: "hello",
+          variant: null,
+          agent: "Agent",
+          model: (providerID: "anthropic", modelID: "default"),
+        ),
+        throwsA(
+          isA<PluginOperationException>().having((e) => e.cause, "cause", isA<ClaudeProjectCredentialException>()),
+        ),
+      );
+      await pump();
+      await subscription.cancel();
+
+      expect(harness.specs, isEmpty);
+      final failures = [
+        for (final event in events)
+          if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error.errorMessage,
+      ];
+      expect(failures, [ClaudeEventDispatcher.projectCredentialMessage]);
+    });
+
     test("stops the processes of a removed account and says why its turn failed", () async {
       await ClaudeAccountTokenStorage(
         store: harness.accountTokenStore,

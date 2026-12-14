@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "../api/claude_account_token_storage.dart";
 import "../api/claude_launch_spec.dart";
 import "../api/claude_process_factory.dart";
+import "../api/claude_project_settings_api.dart";
 import "../api/claude_sesori_mcp_config_api.dart";
 import "../api/claude_stream_client.dart";
 import "../api/models/claude_sesori_mcp_config_file.dart";
@@ -15,6 +16,7 @@ import "../models/claude_effort_level.dart";
 import "../models/claude_message_origin_kind.dart";
 import "../models/claude_permission_mode.dart";
 import "../models/claude_process_purpose.dart";
+import "../models/claude_project_credential_exception.dart";
 import "mappers/claude_mcp_mapper.dart";
 import "mappers/claude_side_answer_mapper.dart";
 import "mappers/claude_weekly_allowance_mapper.dart";
@@ -109,6 +111,7 @@ final class ClaudeSessionProcessRepository({
   required final ClaudeSesoriMcpConfigApi _sesoriMcpConfig,
   required final ClaudeAccountTokenStorage _accountTokens,
   required Map<String, String> environment,
+  final ClaudeProjectSettingsApi _projectSettings = const ClaudeProjectSettingsApi(),
 }) {
   /// The CLI's own side-question deadline is 11 minutes; nobody waits that
   /// long for a quick answer, so the ask is cancelled sooner.
@@ -752,6 +755,10 @@ final class ClaudeSessionProcessRepository({
       _sessionAccounts.remove(sessionId);
     } else {
       final token = await _accountToken(accountId: accountId);
+      // The project's own key would win over the token and bill another account.
+      if (await _projectSettings.setsOwnCredential(directory: directory)) {
+        throw const ClaudeProjectCredentialException();
+      }
       // A teardown during the read owns the session now; a later connect records its own account.
       if (_disposed || (_sessionGenerations[sessionId] ?? 0) != generation) {
         throw StateError("Claude session residency was cancelled");

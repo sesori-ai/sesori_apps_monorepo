@@ -9,6 +9,7 @@ import "../claude_approval_registry.dart";
 import "../models/claude_effort_level.dart";
 import "../models/claude_permission_mode.dart";
 import "../models/claude_process_purpose.dart";
+import "../models/claude_project_credential_exception.dart";
 import "../models/claude_task_status.dart";
 import "../models/claude_task_type.dart";
 import "../models/claude_tool_use_result.dart";
@@ -154,6 +155,7 @@ final class ClaudeSessionService({
   final Map<String, PluginSessionStatus> _retryStatuses = {};
   final StreamController<BridgeSseEvent> _events = StreamController.broadcast();
   final StreamController<ClaudeTurnDispatched> _dispatches = StreamController.broadcast(sync: true);
+  final StreamController<String> _projectCredentialRefusals = StreamController.broadcast(sync: true);
   final PluginWorkStateController _workState = PluginWorkStateController(initial: PluginWorkState.idle);
   final PendingOperations _inFlightTeardowns = PendingOperations();
   final Map<String, Future<void>> _teardownsBySession = {};
@@ -163,6 +165,10 @@ final class ClaudeSessionService({
 
   Stream<BridgeSseEvent> get events => _events.stream;
   Stream<ClaudeTurnDispatched> get dispatches => _dispatches.stream;
+
+  /// Sessions whose turn was not launched because the project's own Claude
+  /// settings set a credential that would override the selected account.
+  Stream<String> get projectCredentialRefusals => _projectCredentialRefusals.stream;
   Stream<PluginWorkState> get workState => _workState.stream;
   PluginWorkState get currentWorkState => _workState.current;
 
@@ -776,6 +782,7 @@ final class ClaudeSessionService({
     _settleQueuedEntry(sessionId: sessionId, state: state, mode: mode);
     if (_isCurrent(sessionId: sessionId, state: state, generation: generation)) {
       Log.w("[claude] queued turn failed for $sessionId", error, stack);
+      if (error is ClaudeProjectCredentialException) _projectCredentialRefusals.add(sessionId);
       _finish(sessionId: sessionId, state: state, outcome: const ClaudeTurnFailed());
     } else {
       _finish(sessionId: sessionId, state: state, outcome: null);
@@ -1064,6 +1071,7 @@ final class ClaudeSessionService({
     await _inFlightTeardowns.drain();
     await _events.close();
     await _dispatches.close();
+    await _projectCredentialRefusals.close();
     await _workState.close();
   }
 

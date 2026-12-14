@@ -56,6 +56,14 @@ final class ClaudePlugin({
   this {
     _sessions.events.listen(_eventBuffer.add).addTo(_subscriptions);
     _sessions.dispatches.listen(_handleTurnDispatched).addTo(_subscriptions);
+    _sessions.projectCredentialRefusals
+        .listen(
+          (sessionId) => _eventBuffer.add(
+            // The session id generator makes random UUIDs, which serve as message ids too.
+            _eventDispatcher.projectCredentialOverridesAccount(sessionId: sessionId, messageId: _generateSessionId()),
+          ),
+        )
+        .addTo(_subscriptions);
     _processes.events.listen(_handleProcessEvent).addTo(_subscriptions);
     _weeklyAllowance.readings
         .listen((allowance) => _eventBuffer.add(BridgeSseWeeklyAllowanceChanged(allowance: allowance)))
