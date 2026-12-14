@@ -1,0 +1,331 @@
+# Harness accounts: several Claude Code and Codex logins per computer
+
+Status: drafted 2026-12-14 and architecture-reviewed (approve with changes, all applied), waiting on
+[QUESTIONS.md](QUESTIONS.md). Code read on `sesori_apps_monorepo` origin/main
+`b278ff2235`, Claude Code 2.1.346 and Codex CLI 0.177.3 (source tag `rust-v0.177.3`). Progress: [TRACKER.md](TRACKER.md).
+
+## Goal and scope
+
+Today each harness runs on the one login the bridge's environment sees. The bridge reads `CLAUDE_CONFIG_DIR` and
+`CODEX_HOME` once per process (`claude_config_directory.dart`, `codex_rollout_api.dart:42 resolveCodexHome`) and never
+per launch. The user wants extra **accounts** per harness, added in the app under Settings > Harnesses next to the
+computer's own login. Each session, agent or orchestrator runs on a chosen account; the computer's own login stays the
+default and keeps working unchanged.
+
+- **Pilot: Claude Code and Codex only.** Sesori will not build this for other harnesses; several (OpenCode, Pi,
+  Copilot) already handle multiple models and accounts themselves. There is no generic account framework: no
+  account-provider interface and no per-harness plugin points. The design is two concrete code paths (one in
+  `sesori_plugin_claude`, one in `sesori_plugin_codex`) plus the small shared storage and wire fields they need.
+- **Naming:** the UI says "account", never "profile". "Profile" already means a Sesori profile (an orchestrator and its
+  agents, `sesori_profiles` table), Antigravity's isolated profile, and Codex config profiles. "Account" is unused in
+  the code today.
+
+## Decisions
+
+- **Isolation (decided by the user, 2026-12-14): an added account swaps only the login.** Settings, plugins, MCP
+  servers, hooks, skills and history stay shared with the computer's default setup (`~/.claude`, `~/.codex`, or the
+  `CLAUDE_CONFIG_DIR` / `CODEX_HOME` the bridge already sees). Each harness gets a credentials-only per-launch override;
+  no separate config dir is created for an account. Section 1 shows this is possible for both harnesses.
+- **Consequence: catalog and resume need no per-account lookup.** Transcripts and rollouts stay in the default dir, so
+  `ClaudeTranscriptCatalogRepository`, `CodexCatalogRepository` and outside-session listing are unchanged. The account a
+  session uses is recorded by the bridge on the session row (`sessions_table.accountId`, section 4) and handed to the
+  plugin on every call that can start a process.
+- Open product choices are in [QUESTIONS.md](QUESTIONS.md). Plumbing, storage and wire shape below are decided.
+
+## 1. Evidence: credentials-only override per harness
+
+All experiments ran in an isolated HOME under `env -i` from `l3-sandbox.sh` with a throwaway keychain, using fake
+credentials and a local capture server. No real sign-in happened. See [Safety note](#safety-note-from-the-research).
+
+### Claude Code: `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`
+
+- **Precedence** (docs `code.claude.com/docs/en/authentication.md`, confirmed in the sandbox): cloud provider >
+  `ANTHROPIC_AUTH_TOKEN` > `ANTHROPIC_API_KEY` > `apiKeyHelper` > `CLAUDE_CODE_OAUTH_TOKEN` > stored `/login`. With a
+  fake stored Max login present, a child launched with `CLAUDE_CODE_OAUTH_TOKEN` reported `authMethod:"oauth_token"`
+  and sent `Authorization: Bearer <that token>` to the capture server. The stored `.credentials.json` stayed
+  byte-identical and `.claude.json`'s `oauthAccount` was not overwritten. On a 401 the CLI keeps the env token
+  (binary string "OAuth 401: keeping the user-supplied CLAUDE_CODE_OAUTH_TOKEN instead of adopting the stored
+  credential"), so it never silently falls back to the computer's login.
+- **Source of the token:** `claude setup-token` mints a one-year OAuth token (docs; CLI banner "long-lived (1-year)"),
+  prints it, and saves nothing (sandbox: keychain and credentials file unchanged after reaching the URL step). Scope is
+  inference only (binary string "env-var and setup-token sessions default to user:inference only").
+- **Needs a terminal:** with piped stdio it prints nothing; under `script` (a pseudo-terminal) it prints an
+  `https://claude.ai/oauth/authorize?...` link wrapped in ANSI/OSC-8 escapes and `Paste code here if prompted >`. The
+  bridge already has `HostClaudeProcessFactory.spawnTerminal` (`claude_process_factory.dart:40`, `/usr/bin/script`,
+  used by `claude mcp login --no-browser`), macOS and Linux only.
+- **Rejected alternatives:** `CLAUDE_CODE_OAUTH_REFRESH_TOKEN` is consumed only by `claude auth login` and saves the
+  result as the stored login (replaces the default). There is no credentials-path variable. Running our own OAuth with
+  Claude's client id and refreshing short-lived tokens imitates Anthropic's client and a running child does not pick up
+  a rotated env token; not used.
+- **Storage per config dir (for the record):** macOS keychain, falling back to `$CLAUDE_CONFIG_DIR/.credentials.json`
+  (0600); Linux and Windows use `~/.claude/.credentials.json`. Docs: a non-default `CLAUDE_CONFIG_DIR` "keys the macOS
+  Keychain entry to that directory" (historically `Claude Code-credentials-<first 8 hex of sha256(dir)>`; the exact
+  formula in 2.1.346 is not visible in the bytecode). Irrelevant to the chosen design, which never writes the store.
+- **Limits of a token-only login:** `claude auth status` shows no email, org or plan, so the app asks the user to name
+  the account. No claude.ai connectors or Remote Control (docs). `/usage` most likely fails (needs `user:profile`);
+  unverified. An `apiKeyHelper` in the shared `settings.json`, or `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` in the
+  bridge environment, would win over the account token; on such a computer the default login is not a subscription
+  login anyway, so phase 1 shows the account as unusable there (setup inspection with the token reports the auth
+  method) rather than adding override machinery.
+
+### Codex: per-account app-server with external ChatGPT tokens
+
+- **Protocol:** `LoginAccountParams.chatgptAuthTokens {accessToken, chatgptAccountId, chatgptPlanType?}`
+  (`codex app-server generate-json-schema`). Marked "[UNSTABLE] FOR OPENAI INTERNAL USE ONLY - DO NOT USE." and gated on
+  the `experimentalApi` initialize capability (sandbox error without it: "account/login/start.chatgptAuthTokens requires
+  experimentalApi capability"). The `AuthMode` doc says these tokens "are only stored in memory. Token refresh must be
+  handled by the external host app." The server sends `account/chatgptAuthTokens/refresh {reason:"unauthorized",
+  previousAccountId}` on a 401 and waits 10 s (`external_auth.rs`); new tokens can also be pushed with another
+  `account/login/start`.
+- **Sandbox:** with a fake stored `auth.json` present, the external login succeeded, `account/updated` reported
+  `authMode:"chatgptAuthTokens"`, and `auth.json` stayed byte-identical.
+- **Auth is per process:** one `AuthManager` per app-server, so one app-server serves one account. The bridge runs one
+  shared app-server today (`codex_plugin_descriptor.dart:624 start`, `buildCodexManagedRuntimeSpec`), so each added
+  account gets its own app-server, started on demand, with the **same** `CODEX_HOME`. Rollouts are shared, so a thread
+  can be resumed on any of them.
+- **Hazards found:** `account/logout` on an external-token server deletes the stored `auth.json` (`logout_all_stores`);
+  the bridge never calls it on an account server, it stops the process. `apiKey` login persists to `auth.json`, so API
+  keys are out of scope. `CODEX_API_KEY` / `OPENAI_API_KEY` are ignored by the app-server (sandbox: `account:null`).
+- **Sign-in without touching `~/.codex/auth.json`:** the existing device-code flow (`codex_plugin_descriptor.dart:571
+  _authenticate`, temporary stdio app-server, `account/login/start chatgptDeviceCode`) runs with `CODEX_HOME` set to a
+  bridge-private temporary dir. On completion the bridge reads `tokens.{access_token, refresh_token, id_token,
+  account_id}` from the temporary `auth.json`, stores them, and deletes the dir. Sandbox: `codex login --device-auth`
+  with a temp home prints `https://auth.openai.com/codex/device` and a one-time code without a TTY.
+- **Refresh:** the bridge refreshes as Codex does: `POST https://auth.openai.com/oauth/token`
+  `{client_id:"app_EMoamEEZ73f0CkXaXp7hrann", grant_type:"refresh_token", refresh_token}` (`manager.rs`,
+  `oauth/client.rs`). Refresh tokens rotate, so the new one is saved before use.
+- **Label:** the access-token JWT carries `https://api.openai.com/profile.email` and `chatgpt_plan_type`; the bridge can
+  suggest the email as the account name.
+- **Risk:** this mode is documented as internal and unstable, and a non-Codex client refreshing with Codex's client id
+  may not be tolerated. That is the one real product risk of the pilot; it is question Q1 in QUESTIONS.md. No separate
+  `CODEX_HOME` fallback is planned (ruled out by the user).
+
+### Safety note from the research
+
+During the research, a few `claude --version`, `claude auth status` and `--help` runs happened with `HOME` unset
+because zsh did not word-split `$E` in `env -i $E ...`. Claude fell back to the real home directory: it may have read
+the real `~/.claude` and `~/.claude.json` and probably refreshed startup metadata in `~/.claude.json`. No login,
+`setup-token` or model call ran that way, and nothing inside the real directory was inspected afterwards. Later runs
+used a bash wrapper and `check` was all PASS. Live tests for this plan must call `env -i $(l3-sandbox.sh env DIR) ...`
+inline or through a bash script, never a zsh variable.
+
+## 2. Current behavior (code paths)
+
+- **Sign-in:** `InteractivePluginAuthenticationDescriptor.authenticate` (`plugin_authentication.dart:13`) is the only
+  hook; operations `.deviceCode` (Codex), `.browser` (Antigravity), `.pastedCode` (Claude). Routes
+  `POST/DELETE /plugin/:id/authentication`, `/authentication/code`, `/authentication/redirect`
+  (`plugin_authentication_handlers.dart`), driven by `PluginLifecycleService.authenticate` (`:451`). Claude runs
+  `claude auth login --claudeai` with `BROWSER=true` (`claude_authentication_repository.dart:43`); Codex the device
+  flow above. No sign-out, no account identity: `ClaudeAuthStatusDto` has only `loggedIn`; Codex status is parsed text.
+- **Claude launches:** every child goes through `HostClaudeProcessFactory` with `{...bridgeEnv, ...launch.environment}`.
+  Sessions, resumes and rewinds build a `ClaudeLaunchSpec` in `ClaudeSessionProcessRepository._connect` (`:648`),
+  reached from `ensureResident`, `resumeAt` and `_resumeWithoutTurn` (side questions and MCP `startSessionProcess`
+  resume a non-resident session this way); `/compact` reuses the resident process; title
+  generation is server-side. So `ClaudeLaunchSpec.environment` is the one place the credential is set, fed by every path that reaches `_connect`.
+- **Codex:** one managed `codex app-server --listen ws://` per bridge (`codex_runtime_policy.dart:79,94,159`), one
+  `CodexAppServerApi` client used by every thread (`startThread :134`, `resumeThread :159`, `forkThread :330`).
+- **Session choices:** the bridge passes harness choices on every plugin call (`BridgePlugin.createSession :75`,
+  `sendPrompt :186`; bridge side `session_repository.dart:346,830`, defaults from the row at `:2590`). Persisted on
+  `sessions_table` (`pluginId`, `lastAgentModel`, `fastMode`) and `new_session_defaults_table` (per `pluginId`).
+- **Agents and orchestrator:** agents come from the orchestrator's `create_agent` MCP tool (`agent_tool.dart:34`, params
+  `name, role, harness, model`) → `SesoriAgentService.createAgent` → `SessionCreationService.createSesoriSession`.
+  Harness changes go through `SetAgentHarnessRequest{pluginId, model}` (`POST /agents/:id/harness`). Orchestrator setup
+  is `SesoriSetupRequest{profileName, pluginId}`.
+- **Data:** `sesoriDataDirectory()` (`sesori_data_directory.dart:27`, `~/.local/share/sesori`); per-plugin state at
+  `<installRoot>/plugins/<id>` exposed as `HostJsonStore` (plain atomic writes). Secrets use `writeRestrictedFile`
+  (`data_directory_hardening.dart:44`, 0600 in a 0700 dir). Bridge settings in `~/.config/sesori/config.json` are not
+  restricted and must not hold secrets.
+- **Gating:** per-harness `managementCapabilities` (`plugin_management.dart:174`, checked by the app at
+  `harness_settings_detail_view.dart:146`); compatibility comments per AGENTS.md.
+
+## 3. Design (phase 1)
+
+### Storage and ownership
+
+- **Account list (bridge app):** new Drift table `harness_accounts {id TEXT PK (uuid), pluginId TEXT, label TEXT,
+  createdAt INT}` behind `HarnessAccountDao` (`api/database`) and `HarnessAccountRepository`. Labels are not secret.
+- **`HarnessAccountService` (bridge app)** owns the account routes, creates the row after a completed account sign-in,
+  validates on session create and send that an `accountId` belongs to that session's `pluginId`, and on removal
+  deletes the secret first (through the descriptor, below), then the row, then nulls `accountId` on sessions, defaults
+  and scheduled tasks.
+- **Account on sessions:** nullable `accountId` on `sessions_table` and `new_session_defaults_table`. Null means the
+  computer's login; it is an honest null (absence is meaningful), so no backfill. Agents and the orchestrator are
+  sessions, so their account rides on their session row.
+- **Scheduled tasks:** `ScheduledTask` gains `accountId: String?` with a compatibility marker; null (and every task
+  stored today) runs on the computer's login.
+- **Harness change of an agent** (`SesoriAgentService._moveAgent`, which creates a new session): the new session gets
+  the new harness's remembered default account (null when none), never the old one, since an account belongs to one
+  `pluginId`.
+- **Secrets (plugin-owned):** `ClaudeAccountTokenStorage` and `CodexAccountTokenStorage` keep one file per account in
+  the plugin state dir. `HostJsonStore` gains a locked `updateRestricted` (same lock as `update`, file written through
+  `writeRestrictedFile`, 0600 in a 0700 dir). Claude stores `{token}`; Codex stores
+  `{accessToken, refreshToken, idToken, chatgptAccountId, expiresAt}`. The bridge app never sees a secret; the plugins
+  never see the label list.
+- **Removal:** see Q4 for the user-facing behavior; the plan assumes Q4 A (fall back to the computer's login).
+
+### Plugin interface (narrow, concrete)
+
+- `PluginControlCapability.accounts`, declared only by Claude (macOS and Linux) and Codex.
+- **Sign-in target.** `authenticate(...)` gains `required PluginAuthenticationTarget target`, a sealed type:
+  `computer()` (today's flow, unchanged) or `account(accountId)`. `PluginAuthenticationCompleted` gains an optional
+  `suggestedLabel` (Codex fills it with the token's email; Claude leaves it null).
+- **Descriptor-level removal.** The authentication descriptor gains `forgetAccount({accountId, store})`, which deletes
+  the secret and works while the harness is stopped. The running plugin stops processes bound to an account through
+  the same call routed by the runtime when the plugin is running.
+- **Account per call.** The rule: every plugin call that can make a session resident takes `required String?
+  accountId`, passed from the session row. Today that is `createSession`, `sendPrompt`, `sendCommand`,
+  `compactSession`, `askSideQuestion`, `SessionForkPluginApi.forkSession` (a fork inherits its parent's account),
+  `SessionRewindPluginApi.rewindAndSendPrompt` and `McpManagementPluginApi.startSessionProcess`. The implementing step
+  re-checks the list against this rule. Plugins without the capability ignore the value; the bridge never sends a
+  non-null id to them. `getSessionOptions` stays account-free: the model catalog is read with the default login.
+
+### Bridge sign-in flow
+
+- `PluginLifecycleService` models the in-flight sign-in target with the same sealed type. For `account(id, label)` it
+  skips the "setup must be authentication required" check (`plugin_lifecycle_service.dart:480-487`) and the
+  post-sign-in setup inspection (`:671-677`); instead it requires the harness to be Ready and, on completion, calls
+  `HarnessAccountService` to create the row (label from the request, else `suggestedLabel`, else a numbered default).
+  There is still one in-flight sign-in per harness.
+
+### Claude path
+
+- **Sign-in:** `ClaudeAccountAuthenticationRepository` spawns `claude setup-token` through `spawnTerminal`, strips
+  ANSI/OSC-8, parses the authorize URL (reusing `ClaudeLoginOutputParser`'s URL rules), writes the pasted code, and
+  parses the token (`sk-ant-oat01-` prefix) from the output. It then runs `claude auth status --json` with the token in
+  the environment; if the reported method is not `oauth_token` (an `apiKeyHelper`, `ANTHROPIC_API_KEY` or
+  `ANTHROPIC_AUTH_TOKEN` on this computer would win), it fails with `PluginAuthenticationFailed` and a clear message
+  and stores nothing. Same `.pastedCode` operation, URL and paste sheet as today. The exact token output after a real
+  sign-in is unverified; step 4 parses it defensively and the owner check (section 5) confirms it.
+- **Launch:** every path that spawns a session process (`ClaudeSessionProcessRepository._connect`, reached from
+  `ensureResident`, `resumeAt` and `_resumeWithoutTurn`) receives the account id; it reads the token from
+  `ClaudeAccountTokenStorage` and sets `ClaudeLaunchSpec.environment["CLAUDE_CODE_OAUTH_TOKEN"]`. A resident process
+  remembers its account; `ensureResident` with a different account restarts it (same path as an idle respawn).
+- **Failure:** a 401 on an account surfaces as today's authentication-required error for that session, with a hint to
+  sign that account in again (re-running the add flow for the same id replaces its token).
+
+### Codex path
+
+- **Sign-in:** the existing `_authenticate` device-code flow, run with `CODEX_HOME=<plugin state>/account-login-<id>`
+  (fresh, deleted afterwards). On `account/login/completed` the plugin reads the tokens from that dir's `auth.json`,
+  saves them through `CodexAccountTokenRepository`, and deletes the dir. The app shows the same device-code sheet.
+- **Tokens:** `CodexOAuthApi` (HTTP, `POST https://auth.openai.com/oauth/token`) and `CodexAccountTokenRepository`,
+  the only place that refreshes: one refresh in flight per account, rotated refresh token saved before use, through
+  `updateRestricted`.
+- **Account servers:** `CodexAccountServerService` starts at most one `codex app-server` per account over **stdio**
+  with the existing `CodexStdioAppServerClient` (as the sign-in flow does), so the child ends with the bridge and needs
+  no port or ownership record. Same environment and `CODEX_HOME` as the shared server. On start it sends
+  `initialize` with `experimentalApi`, logs in with `chatgptAuthTokens`, applies the same Sesori skill roots
+  (`setExtraRoots`) as the shared server, answers `account/chatgptAuthTokens/refresh` through the repository, and
+  refreshes proactively shortly before `expiresAt`. It exposes the notifications of all its servers as one stream that
+  the plugin merges with the shared server's. Servers stop when their last thread is released and with the plugin;
+  they are never sent `account/logout`.
+- **Routing:** `CodexThreadRoutingTracker` (used by `CodexSessionService`, not `CodexPlugin`) maps a resident thread to
+  its server. Invariant: a thread is resident on at most one server. Before resuming a thread on a different server
+  than the one it is resident on, the service releases it there. Reconnect resumes use the server the thread is on.
+
+### Wire (shared)
+
+- `PluginManagementCapability.accounts` and `PluginManagementMetadata.accounts: List<HarnessAccountSummary{id, label}>`
+  `@Default([])`. Old bridges omit both, so the app hides all account UI.
+- `POST /plugin/:id/accounts {label?}` starts an account sign-in and returns the existing
+  `PluginAuthenticationChallengeResponse`; code submit, progress and cancel reuse the existing authentication routes
+  and SSE event. A separate start route keeps an old bridge from ever treating an account sign-in as a computer
+  sign-in.
+- `DELETE /plugin/:id/accounts/:accountId`.
+- `CreateSessionRequest.accountId: String?` (null = computer login). `Session.accountId: String?` so the app can show
+  it. `ScheduledTask.accountId: String?`.
+- Agents and orchestrator: the `create_agent` and `list_harnesses` MCP tools gain an optional `account` (id; the list
+  shows labels); `SesoriSetupRequest.accountId: String?` only if Q3 says the orchestrator gets its own pick.
+- **Compatibility (v1.16.0 app ↔ 2.x bridge, and back):** every new field is optional or defaulted, so a v1.16.0 app
+  decodes new responses and its requests imply the computer login. A v1.16.0 bridge advertises no `accounts`
+  capability, so a new app shows no picker and sends no `accountId`. Each field gets a
+  `// COMPATIBILITY 2026-12-14 (v2.0.0): ...` marker per AGENTS.md.
+
+### Client
+
+- **Layers:** `PluginApi` gains `addAccount` and `removeAccount`, through `PluginRepository` to
+  `PluginManagementService` and `PluginManagementCubit`, beside the existing authentication calls. The account list
+  arrives in `PluginManagementMetadata.accounts` through the existing management updates; no new stream.
+- **Settings > Harnesses > Claude Code / Codex** (`harness_settings_detail_view.dart`, sheets in
+  `harness_settings_sheets.dart`): an "Accounts" section listing "This computer's login" plus added accounts, "Add
+  account" (name per Q7) with the existing authentication sheet, and remove with confirmation.
+- **New-session options:** the new-session options cubit reads the harness's accounts from the management metadata and
+  owns the picked account; the remembered pick per harness is the bridge's `new_session_defaults_table` (Q5). Picker
+  placement is Q2.
+- Session header/info shows the account label when it is not the computer's login.
+
+## 4. Phase 1 steps
+
+See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates.
+
+1. **Raise the plan** (this PR).
+2. **Account storage, wire fields and routes** (~600 + generated Drift and freezed): `harness_accounts` table and
+   migration, `accountId` on `sessions_table`, `new_session_defaults_table`; `HarnessAccountDao`,
+   `HarnessAccountRepository`, `HarnessAccountService`; `HarnessAccountSummary`, `PluginManagementCapability.accounts`,
+   `PluginManagementMetadata.accounts`, `CreateSessionRequest.accountId`, `Session.accountId`,
+   `ScheduledTask.accountId`; account routes returning "not supported" until a harness declares the capability.
+3. **Plugin interface for accounts** (~500, mostly mechanical): `PluginAuthenticationTarget`, `suggestedLabel`,
+   descriptor `forgetAccount`, `accountId` on every resident-making call in all plugins (others ignore it),
+   `HostJsonStore.updateRestricted`, `PluginLifecycleService` account sign-in target, bridge passes the row's
+   `accountId` on each call and on agent harness change.
+4. **Claude Code accounts** (~600): `ClaudeAccountAuthenticationRepository` (setup-token over `spawnTerminal`, auth
+   status check), `ClaudeAccountTokenStorage`, launch env on every spawn path, resident restart on account change,
+   capability on macOS and Linux, tests with a fake `claude` script.
+5. **Codex account sign-in and token store** (~450): device flow in a temporary `CODEX_HOME`, token extraction,
+   `CodexAccountTokenStorage`, `CodexOAuthApi`, `CodexAccountTokenRepository`, `suggestedLabel` from the token email.
+6. **Codex account servers and routing** (~700): `CodexAccountServerService` (stdio servers, `experimentalApi`,
+   `chatgptAuthTokens`, refresh request handler, proactive refresh, skill roots, merged notifications, stop rules),
+   `CodexThreadRoutingTracker` and the one-server-per-thread invariant, tests with a fake app-server.
+7. **App: accounts in harness settings** (~600): `PluginApi` → `PluginManagementCubit` calls, accounts section, add
+   and remove flows reusing the authentication sheet.
+8. **App and MCP: account picker for sessions, agents and orchestrator** (~600): new-session picker and remembered
+   default, session label, `create_agent` / `list_harnesses` account, orchestrator pick per Q3.
+9. **Reconcile docs:** `docs/HARNESS_CAPABILITIES.md` (Login initiation, new accounts row), new
+   `docs/regression/harness-accounts.md`, update `claude-code-authentication.md` (it says Sesori never sets
+   `CLAUDE_CODE_OAUTH_TOKEN` and has no account switching), `session-creation-and-options.md`,
+   `sesori-agents-and-calendar.md`, `plugin-setup-and-lifecycle.md`, `scheduled-tasks.md`.
+10. **Run the verification matrix and retire the plan.**
+
+Order: 2 → 3 → (4, 5 → 6) and (7, 8) in parallel → 9 → 10. Q1 B would move 5–6 after a real Claude trial. Steps 2–6
+and 8 run `architecture-implementation-review` (they change contracts or add production classes).
+
+## 5. Verification
+
+- **Unit and widget tests** per step: Drift migration test, wire round-trips with and without the new fields (v1.16.0
+  payload fixtures), fake `claude` (records env, emulates setup-token output under a PTY), fake Codex app-server
+  (records `initialize` capabilities, `chatgptAuthTokens` login, emits a refresh request).
+- **Sandbox live tests (L3, `l3-sandbox.sh`, `check` all PASS, models pinned to 9router):** a bridge with a fake stored
+  default login and one added Claude account whose token is a fake `sk-ant-oat01-` value; a capture server confirms
+  that account sessions send the account token and default sessions send the default credential, and the sandbox
+  `.credentials.json` / `auth.json` stay byte-identical. Codex: an account server receives `chatgptAuthTokens` and the
+  sandbox `auth.json` is unchanged after sign-in, refresh and removal.
+- **Headless iOS simulator** (fixture data): Settings > Harnesses accounts list, add sheet, remove; new-session picker;
+  agent and orchestrator pick.
+- **Owner check after merge** (cannot be automated without a real sign-in): add a real Claude account and a real Codex
+  account, run one turn on each beside the computer login, confirm the default login and other terminal sessions are
+  untouched, confirm a Codex refresh after the access token expires.
+- **Highest coverage level:** L3 sandbox bridge plus the iOS simulator; the real-account owner check is recorded as
+  pending until the user runs it.
+
+## 6. Complexity budget
+
+- **New persistent:** `harness_accounts` table; `accountId` on two tables; one secret file per account in the
+  Claude or Codex plugin state dir.
+- **New in-memory:** Claude: the account id on each resident process. Codex: a map `accountId → app-server handle`, a
+  `threadId → accountId` routing entry for resident threads, one refresh timer per running account server.
+  Persistent also: `accountId` on `ScheduledTask`.
+- **Deliberately not added:** separate config dirs; API-key accounts; account email lookup for Claude; renaming;
+  switching the account of an existing session (Q6); automatic account switching on quota; Windows Claude accounts;
+  any generic account provider for other harnesses.
+
+## 7. Cleanup assessment
+
+Nothing becomes obsolete: the computer-login flow stays as the default. The regression doc claim that Sesori never
+sets `CLAUDE_CODE_OAUTH_TOKEN` is rewritten in step 8.
+
+## 8. Later phases (Claude Code and Codex only, rough)
+
+- Switch an existing session or agent to another account (respawn with the new credential), if Q6 defers it.
+- Offer another account when a turn hits a quota (pairs with quota auto-continuation).
+- Show per-account usage and plan where the harness exposes it.
+- Rename accounts; re-sign-in reminders before a Claude token's one-year expiry.
