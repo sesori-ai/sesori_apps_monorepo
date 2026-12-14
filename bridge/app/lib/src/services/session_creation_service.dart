@@ -268,7 +268,9 @@ class SessionCreationService({
           sessionId: created.id,
           pluginId: request.pluginId,
           defaults: promptDefaults,
-          accountId: accountId,
+          // The account the session ended up on: null if it was removed while
+          // the harness was creating the session.
+          accountId: created.accountId,
         ),
       );
     }

@@ -60,6 +60,7 @@ import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
 import "listeners/check_in_timer_listener.dart";
 import "listeners/first_session_turn_listener.dart";
+import "listeners/harness_accounts_listener.dart";
 import "listeners/inbox_action_decision_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
 import "listeners/mcp_sign_in_todo_listener.dart";
@@ -1536,8 +1537,10 @@ class Orchestrator({
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router);
 
     final session = OrchestratorSession._(
-      harnessAccounts: harnessAccountService.watchAccountsByPluginId(),
-      pluginLifecycleService: _pluginLifecycleService,
+      harnessAccountsListener: HarnessAccountsListener(
+        harnessAccountService: harnessAccountService,
+        pluginLifecycleService: _pluginLifecycleService,
+      ),
       sessionContinuationService: sessionContinuationService,
       sessionContinuationTimer: sessionContinuationTimer,
       sessionWakeUpTimer: sessionWakeUpTimer,
@@ -1732,13 +1735,12 @@ enum OrchestratorSessionStartResult() {
 /// [waitUntilStopped] immediately, and use [cancel] to shut down gracefully.
 class OrchestratorSession._({
   required Stream<BridgeConnectionNotificationPolicy> connectionNotificationPolicies,
-  required Stream<Map<String, List<HarnessAccountSummary>>> harnessAccounts,
-  required PluginLifecycleService pluginLifecycleService,
   required final BridgeConfig config,
   required final RelayClient _client,
   required final Stream<NormalizedSourcedBridgeEvent> _pluginEvents,
   required final PluginEventListener _pluginEventListener,
   required final SessionBindingCommitListener _sessionBindingCommitListener,
+  required final HarnessAccountsListener _harnessAccountsListener,
   required final SessionMutationListener _sessionMutationListener,
   required final ChatHistoryListener _chatHistoryListener,
   required final ChatHistoryActivityListener _chatHistoryActivityListener,
@@ -1857,9 +1859,6 @@ class OrchestratorSession._({
   this {
     connectionNotificationPolicies
         .listen((policy) => _client.updateConnectionNotificationPolicy(policy: policy))
-        .addTo(_subscriptions);
-    harnessAccounts
-        .listen((accounts) => pluginLifecycleService.replaceAccounts(accountsByPluginId: accounts))
         .addTo(_subscriptions);
     // The dispatcher turns every failure into a reply, and respond logs its own.
     sesoriMcpRequests
@@ -2018,6 +2017,7 @@ class OrchestratorSession._({
     _chatHistoryListener.start();
     _runningTurnListener.start();
     _sessionBindingCommitListener.start();
+    _harnessAccountsListener.start();
     _pluginEventListener.start();
     _sessionOptionsCreationRefreshListener.start();
     _sessionOptionsChangedRefreshListener.start();
@@ -2330,6 +2330,7 @@ class OrchestratorSession._({
       attempt(_sessionWakeUpTimer.dispose),
       attempt(_checkInTimer.dispose),
       attempt(_sessionBindingCommitListener.dispose),
+      attempt(_harnessAccountsListener.dispose),
       attempt(_chatHistoryListener.dispose),
       attempt(_chatHistoryActivityListener.dispose),
       attempt(_runningTurnListener.dispose),

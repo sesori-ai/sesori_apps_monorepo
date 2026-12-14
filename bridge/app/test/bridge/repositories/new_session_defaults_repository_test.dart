@@ -40,7 +40,7 @@ void main() {
     );
 
     expect(
-      await repository.read(pluginId: "plugin-a"),
+      (await repository.read(pluginId: "plugin-a")).defaults,
       const SessionPromptDefaults(
         agent: "plan",
         model: AgentModel(providerID: "provider-a", modelID: "model-c", variant: "xhigh"),
@@ -48,7 +48,7 @@ void main() {
       ),
     );
     expect(
-      await repository.read(pluginId: "plugin-b"),
+      (await repository.read(pluginId: "plugin-b")).defaults,
       const SessionPromptDefaults(
         agent: "review",
         model: AgentModel(providerID: "provider-b", modelID: "model-b", variant: "low"),
@@ -77,6 +77,6 @@ void main() {
       defaults: const SessionPromptDefaults(agent: null, model: null),
     );
 
-    expect(await repository.read(pluginId: "plugin-a"), isNull);
+    expect((await repository.read(pluginId: "plugin-a")).defaults, isNull);
   });
 }

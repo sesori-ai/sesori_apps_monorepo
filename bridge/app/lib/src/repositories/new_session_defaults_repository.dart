@@ -4,17 +4,20 @@ import "../api/database/daos/new_session_defaults_dao.dart";
 import "../api/database/database.dart";
 
 class NewSessionDefaultsRepository({required final NewSessionDefaultsDao _dao}) {
-  Future<SessionPromptDefaults?> read({required String pluginId}) async {
+  /// The choices last used to start a session on [pluginId], read from one row
+  /// so they always belong together. `defaults` is null when no prompt choice
+  /// was recorded; `accountId` is null for the computer's own login, which is
+  /// also the pick before any.
+  Future<({SessionPromptDefaults? defaults, String? accountId})> read({required String pluginId}) async {
     final row = await _dao.getRow(pluginId: pluginId);
-    if (row == null || (row.agent == null && row.agentModel == null && !row.fastMode)) return null;
-    return SessionPromptDefaults(agent: row.agent, model: row.agentModel, fastMode: row.fastMode);
-  }
-
-  /// The harness account last picked for [pluginId], or null for the
-  /// computer's own login, which is also the pick before any.
-  Future<String?> readAccountId({required String pluginId}) async {
-    final row = await _dao.getRow(pluginId: pluginId);
-    return row?.accountId;
+    if (row == null) return (defaults: null, accountId: null);
+    final hasDefaults = row.agent != null || row.agentModel != null || row.fastMode;
+    return (
+      defaults: hasDefaults
+          ? SessionPromptDefaults(agent: row.agent, model: row.agentModel, fastMode: row.fastMode)
+          : null,
+      accountId: row.accountId,
+    );
   }
 
   Future<void> write({

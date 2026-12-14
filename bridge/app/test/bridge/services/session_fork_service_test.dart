@@ -221,6 +221,20 @@ void main() {
       expect((await db.sessionDao.getSession(sessionId: forked.id))?.accountId, "work");
     });
 
+    test("a fork whose origin's account is removed meanwhile lands on the computer's login", () async {
+      final accounts = HarnessAccountDao(database: db);
+      await accounts.insertAccount(
+        account: const HarnessAccountDto(id: "work", pluginId: "fake", label: "Work", createdAt: 1),
+      );
+      await db.sessionDao.setAccount(sessionId: "s1", accountId: "work");
+      plugin.onFork = () => accounts.deleteAccount(id: "work");
+
+      final forked = await fork(const ForkPoint.latest());
+
+      expect(plugin.forks, hasLength(1));
+      expect((await db.sessionDao.getSession(sessionId: forked.id))?.accountId, isNull);
+    });
+
     test("latest skips the running turn", () async {
       runningSecondTurn();
 
@@ -669,6 +683,7 @@ PluginMessageWithParts _agent({required String id, required String text}) => Plu
 class _FakeForkPlugin() extends FakeBridgePlugin implements SessionForkPluginApi {
   final Map<String, List<PluginMessageWithParts>> messagesByBackendId = {};
   final List<({String sessionId, String throughMessageId})> forks = [];
+  Future<void> Function()? onFork;
   List<PluginProjectActivitySummary> activeSummaries = [];
   Object? forkError;
 
@@ -716,6 +731,7 @@ class _FakeForkPlugin() extends FakeBridgePlugin implements SessionForkPluginApi
   Future<PluginSession> forkSession({required String sessionId, required String throughMessageId}) async {
     if (forkError case final error?) throw error;
     forks.add((sessionId: sessionId, throughMessageId: throughMessageId));
+    await onFork?.call();
     return const PluginSession(
       id: "backend-fork",
       projectID: "/repo",

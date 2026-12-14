@@ -183,7 +183,7 @@ void main() {
       );
 
       expect(plugin.createCalls, isZero);
-      expect(await defaultsRepository.readAccountId(pluginId: "fake"), isNull);
+      expect((await defaultsRepository.read(pluginId: "fake")).accountId, isNull);
     });
 
     test("stores the chosen account on the session and remembers it for the harness", () async {
@@ -195,7 +195,23 @@ void main() {
       await service.drain();
 
       expect((await db.sessionDao.getSession(sessionId: created.id))?.accountId, "work");
-      expect(await defaultsRepository.readAccountId(pluginId: "fake"), "work");
+      expect((await defaultsRepository.read(pluginId: "fake")).accountId, "work");
+    });
+
+    test("an account removed while the harness creates the session leaves it on the computer's login", () async {
+      final accounts = HarnessAccountDao(database: db);
+      await accounts.insertAccount(
+        account: const HarnessAccountDto(id: "work", pluginId: "fake", label: "Work", createdAt: 1),
+      );
+      plugin.onCreate = () => accounts.deleteAccount(id: "work");
+
+      final created = await service.createSession(request: _accountRequest(accountId: "work"));
+      await service.drain();
+
+      expect(plugin.createCalls, 1);
+      expect(created.accountId, isNull);
+      expect((await db.sessionDao.getSession(sessionId: created.id))?.accountId, isNull);
+      expect((await defaultsRepository.read(pluginId: "fake")).accountId, isNull);
     });
 
     test("starts metadata only after backend creation is accepted", () async {
@@ -466,7 +482,7 @@ void main() {
         ),
       );
       expect(metadataRepository.generateCalls, isZero);
-      expect(await defaultsRepository.read(pluginId: "fake"), isNull);
+      expect((await defaultsRepository.read(pluginId: "fake")).defaults, isNull);
       expect(sessionOptionsService.explicitInvalidations, [(pluginId: "fake", projectId: "/repo")]);
       // The refused session is deleted, and the deletion event removes its row.
       expect(plugin.deletedSessionIds, ["backend-session"]);
@@ -534,7 +550,7 @@ void main() {
       expect(stored.pluginId, "fake");
       expect(stored.projectId, "/repo");
       expect(
-        await defaultsRepository.read(pluginId: "fake"),
+        (await defaultsRepository.read(pluginId: "fake")).defaults,
         const SessionPromptDefaults(
           agent: "build",
           model: AgentModel(providerID: "provider", modelID: "model", variant: "high"),
@@ -598,7 +614,7 @@ void main() {
       final stored = await db.sessionDao.getSession(sessionId: created.id) ?? fail("missing stored session");
       expect(stored.scheduledTaskId, task.id);
       expect(stored.approvalOverride, SessionApprovalMode.yolo);
-      expect(await defaultsRepository.read(pluginId: "fake"), isNull);
+      expect((await defaultsRepository.read(pluginId: "fake")).defaults, isNull);
       // The run note follows the worktree note, for the harness only.
       expect(plugin.lastCreateParts, [
         PluginPromptPart.text(
@@ -954,7 +970,7 @@ void main() {
       expect(plugin.lastCreateParts, isEmpty);
       expect((await db.sessionDao.getSession(sessionId: created.id))?.projectId, scratchRoot);
       await service.drain();
-      expect(await defaultsRepository.read(pluginId: "fake"), isNull);
+      expect((await defaultsRepository.read(pluginId: "fake")).defaults, isNull);
     });
 
     test("starts Sesori's own session in a catalog project on its model, in the project's folder", () async {
@@ -973,7 +989,7 @@ void main() {
       expect(stored.lastAgentModel, const AgentModel(providerID: "provider", modelID: "model", variant: null));
       expect(plugin.lastCreateParts, isEmpty);
       await service.drain();
-      expect(await defaultsRepository.read(pluginId: "fake"), isNull);
+      expect((await defaultsRepository.read(pluginId: "fake")).defaults, isNull);
     });
 
     test("starts Sesori's own session in another session's worktree or scratch folder, not a new one", () async {
@@ -1253,6 +1269,7 @@ Matcher _pluginText(Object? text) => isA<PluginPromptPartText>().having((part) =
 
 class _FakePlugin() implements NativeProjectsPluginApi {
   int createCalls = 0;
+  Future<void> Function()? onCreate;
   String? lastCreateDirectory;
   String? lastCreateUserVisibleText;
   List<PluginPromptPart>? lastCreateParts;
@@ -1282,6 +1299,7 @@ class _FakePlugin() implements NativeProjectsPluginApi {
   }) async {
     if (userVisibleText == null && variant != null) throw StateError("command variant applied during creation");
     createCalls++;
+    await onCreate?.call();
     lastCreateDirectory = directory;
     lastCreateUserVisibleText = userVisibleText;
     lastCreateParts = parts;

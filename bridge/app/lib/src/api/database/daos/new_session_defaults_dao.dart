@@ -15,18 +15,28 @@ class NewSessionDefaultsDao({required AppDatabase database})
     return (select(newSessionDefaultsTable)..where((table) => table.pluginId.equals(pluginId))).getSingleOrNull();
   }
 
-  Future<void> writeRow({required NewSessionDefaultsTableData row}) async {
-    await into(newSessionDefaultsTable).insert(
-      row,
-      onConflict: DoUpdate(
-        (_) => NewSessionDefaultsTableCompanion(
-          agent: Value(row.agent),
-          agentModel: Value(row.agentModel),
-          fastMode: Value(row.fastMode),
-          accountId: Value(row.accountId),
+  /// Writes [row]. Its account falls back to the computer's login (null) when
+  /// that account was removed before this write.
+  Future<void> writeRow({required NewSessionDefaultsTableData row}) {
+    return transaction(() async {
+      final accountId = row.accountId;
+      final accounts = attachedDatabase.harnessAccountsTable;
+      final existingAccountId = accountId == null
+          ? null
+          : (await (select(accounts)..where((t) => t.id.equals(accountId))).getSingleOrNull())?.id;
+      final written = row.copyWith(accountId: Value(existingAccountId));
+      await into(newSessionDefaultsTable).insert(
+        written,
+        onConflict: DoUpdate(
+          (_) => NewSessionDefaultsTableCompanion(
+            agent: Value(written.agent),
+            agentModel: Value(written.agentModel),
+            fastMode: Value(written.fastMode),
+            accountId: Value(written.accountId),
+          ),
+          target: [newSessionDefaultsTable.pluginId],
         ),
-        target: [newSessionDefaultsTable.pluginId],
-      ),
-    );
+      );
+    });
   }
 }

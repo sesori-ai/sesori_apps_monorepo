@@ -92,13 +92,13 @@ void main() {
       accountId: "work",
     );
     expect((await db.sessionDao.getSession(sessionId: "s1"))?.accountId, "work");
-    expect(await defaults.readAccountId(pluginId: "codex"), "work");
+    expect((await defaults.read(pluginId: "codex")).accountId, "work");
 
     await service.removeAccount(pluginId: "codex", accountId: "work");
 
     expect(await dao.getAccount(id: "work"), isNull);
     expect((await db.sessionDao.getSession(sessionId: "s1"))?.accountId, isNull);
-    expect(await defaults.readAccountId(pluginId: "codex"), isNull);
+    expect((await defaults.read(pluginId: "codex")).accountId, isNull);
   });
 
   test("DELETE removes an account and maps an unknown one to 404", () async {
