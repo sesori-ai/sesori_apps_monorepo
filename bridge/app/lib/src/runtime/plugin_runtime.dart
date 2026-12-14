@@ -483,7 +483,11 @@ class PluginRuntime({
     final registration = _slots[pluginId]?.registration;
     if (registration == null) return;
     if (registration.descriptor case final PluginAccountsDescriptor accounts) {
-      await accounts.forgetAccount(accountId: accountId, store: registration.store);
+      await accounts.forgetAccount(
+        accountId: accountId,
+        store: registration.store,
+        stateDirectory: registration.stateDirectory,
+      );
     }
   }
 

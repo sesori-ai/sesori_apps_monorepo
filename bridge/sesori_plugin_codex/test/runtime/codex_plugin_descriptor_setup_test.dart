@@ -90,7 +90,7 @@ void main() {
       // asset, so the managed install capability is advertised.
       expect(
         descriptor.managementCapabilities(config: config),
-        const {
+        {
           PluginControlCapability.lifecycle,
           PluginControlCapability.setupRefresh,
           PluginControlCapability.idleTimeout,
@@ -105,7 +105,7 @@ void main() {
         descriptor.managementCapabilities(
           config: const PluginConfig(values: {"port": null, "bin": "/opt/codex/bin/codex"}),
         ),
-        const {
+        {
           PluginControlCapability.lifecycle,
           PluginControlCapability.setupRefresh,
           PluginControlCapability.idleTimeout,
@@ -444,6 +444,50 @@ void main() {
       expect(result, isA<PluginSetupRuntimeMissing>());
     });
 
+    test("an account signs in on its own home and keeps the computer's databases", () async {
+      final root = Directory.systemTemp.createTempSync("codex-account-sign-in-");
+      addTearDown(() => root.deleteSync(recursive: true));
+      final sharedHome = Directory("${root.path}/shared")..createSync();
+      final processes = _ProbeProcessService(
+        processSequence: [
+          _ProbeProcess(pid: 10, stdoutBytes: utf8.encode("codex 0.177.3\n"), exitCode: Future<int>.value(0)),
+          // The login app-server exits at once; only its environment matters.
+          _ProbeProcess(pid: 11, stdoutBytes: const [], exitCode: Future<int>.value(1)),
+        ],
+      );
+
+      final events = await descriptor
+          .authenticate(
+            target: const PluginAuthenticationTarget.account(accountId: "a1"),
+            config: const PluginConfig(values: {"port": null, "bin": "/custom/codex"}),
+            processes: processes,
+            environment: {"CODEX_HOME": sharedHome.path},
+            stateDirectory: "${root.path}/state",
+            store: const _UnusedHostJsonStore(),
+            aborted: StartAbortSignal.never,
+          )
+          .events
+          .toList();
+
+      final accountHome = "${root.path}/state/accounts/a1/home";
+      expect(events.single, isA<PluginAuthenticationFailed>());
+      expect(processes.spawnedArguments.last, contains("app-server"));
+      expect(processes.spawnedEnvironments.last, {"CODEX_HOME": accountHome, "CODEX_SQLITE_HOME": sharedHome.path});
+      expect(Link("$accountHome/sessions").targetSync(), "${sharedHome.path}/sessions");
+    }, skip: Platform.isWindows ? "Codex accounts are macOS and Linux only" : null);
+
+    test("forgetting an account deletes its login and keeps its home", () async {
+      final root = Directory.systemTemp.createTempSync("codex-account-forget-");
+      addTearDown(() => root.deleteSync(recursive: true));
+      final home = Directory("${root.path}/accounts/a1/home")..createSync(recursive: true);
+      File("${home.path}/auth.json").writeAsStringSync("{}");
+
+      await descriptor.forgetAccount(accountId: "a1", store: const _UnusedHostJsonStore(), stateDirectory: root.path);
+
+      expect(File("${home.path}/auth.json").existsSync(), isFalse);
+      expect(home.existsSync(), isTrue);
+    });
+
     test("authentication preserves abort after runtime selection", () async {
       final processes = _ProbeProcessService(
         processSequence: [
@@ -656,6 +700,7 @@ class _ProbeProcessService({
   final List<_ProbeProcess> _processSequence = processSequence ?? const <_ProbeProcess>[];
   final List<String> spawnedExecutables = <String>[];
   final List<List<String>> spawnedArguments = <List<String>>[];
+  final List<Map<String, String>?> spawnedEnvironments = <Map<String, String>?>[];
   int _nextProcess = 0;
 
   @override
@@ -670,6 +715,7 @@ class _ProbeProcessService({
   }) async {
     spawnedExecutables.add(executable);
     spawnedArguments.add(List<String>.from(arguments));
+    spawnedEnvironments.add(environment);
     final outcomes = _spawnOutcomes;
     if (outcomes != null) {
       final outcome = outcomes[_nextProcess++];

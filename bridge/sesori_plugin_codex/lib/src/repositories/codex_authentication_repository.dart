@@ -81,6 +81,12 @@ class CodexAuthenticationRepository({
     return completion.future;
   }
 
+  /// The signed-in account's email, or null when the login has none.
+  Future<String?> readEmail() async {
+    final response = await _appServerApi.readAccount(timeout: _requestTimeout);
+    return response.account?.email;
+  }
+
   Future<void> cancel() async {
     final loginId = _loginId;
     if (loginId == null) return;

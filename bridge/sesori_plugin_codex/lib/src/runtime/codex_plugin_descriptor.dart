@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
+import "../api/codex_account_home_api.dart";
 import "../api/codex_app_server_api.dart";
 import "../api/codex_rollout_api.dart";
 import "../api/codex_tool_outcome_storage.dart";
@@ -20,6 +21,7 @@ import "../codex_event_mapper.dart";
 import "../codex_metadata_repository.dart";
 import "../codex_plugin_impl.dart";
 import "../codex_stdio_app_server_client.dart";
+import "../repositories/codex_account_home_repository.dart";
 import "../repositories/codex_authentication_repository.dart";
 import "../repositories/codex_catalog_repository.dart";
 import "../repositories/codex_message_repository.dart";
@@ -139,7 +141,7 @@ class const CodexPluginDescriptor({
   /// enumerates them with [codexDesktopAppCliCandidates] for the current
   /// platform.
   required final List<String>? _desktopAppCliCandidates,
-}) extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor {
+}) extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor {
   static CodexPluginDescriptor production() {
     return const CodexPluginDescriptor(desktopAppCliCandidates: null);
   }
@@ -301,8 +303,20 @@ class const CodexPluginDescriptor({
       ...super.managementCapabilities(config: config),
       PluginControlCapability.authentication,
       if (_supportsManagedInstall(config: config)) PluginControlCapability.install,
+      // An account home links the shared Codex home's entries, and Windows
+      // symlinks need Developer Mode or admin rights.
     };
   }
+
+  @override
+  Future<void> forgetAccount({
+    required String accountId,
+    required HostJsonStore store,
+    required String stateDirectory,
+  }) => CodexAccountHomeRepository(
+    api: const CodexAccountHomeApi(),
+    stateDirectory: stateDirectory,
+  ).forget(accountId: accountId);
 
   /// Whether the pinned managed codex runtime can be installed on request: no
   /// explicit `--codex-bin` override (that binary is authoritative) and a
@@ -561,6 +575,7 @@ class const CodexPluginDescriptor({
     required StartAbortSignal aborted,
   }) => PluginAuthenticationOperation.deviceCode(
     events: _authenticate(
+      target: target,
       config: config,
       processes: processes,
       environment: environment,
@@ -569,13 +584,34 @@ class const CodexPluginDescriptor({
     ),
   );
 
+  /// An account signs in with `CODEX_HOME` set to its own home, so Codex writes
+  /// that login there and never touches the computer's.
   Stream<PluginAuthenticationDeviceCodeEvent> _authenticate({
+    required PluginAuthenticationTarget target,
     required PluginConfig config,
     required HostProcessService processes,
     required Map<String, String> environment,
     required String stateDirectory,
     required StartAbortSignal aborted,
   }) async* {
+    final Map<String, String> loginEnvironment;
+    switch (target) {
+      case PluginAuthenticationComputerTarget():
+        loginEnvironment = environment;
+      case PluginAuthenticationAccountTarget(:final accountId):
+        final sharedHome = resolveCodexHome(environment: environment);
+        if (sharedHome == null) {
+          yield const PluginAuthenticationFailed(message: "The Codex home folder could not be found.");
+          return;
+        }
+        final homes = CodexAccountHomeRepository(api: const CodexAccountHomeApi(), stateDirectory: stateDirectory);
+        await homes.prepare(accountId: accountId, sharedHome: sharedHome);
+        loginEnvironment = homes.environmentFor(
+          accountId: accountId,
+          sharedHome: sharedHome,
+          environment: environment,
+        );
+    }
     final selection = await _selectRuntime(
       config: config,
       processes: processes,
@@ -601,7 +637,7 @@ class const CodexPluginDescriptor({
     final client = CodexStdioAppServerClient(
       processes: processes,
       executable: executable,
-      environment: environment,
+      environment: loginEnvironment,
       shutdownTimeout: codexGracefulShutdownWait,
     );
     final api = CodexAppServerApi(client: client);
@@ -613,6 +649,7 @@ class const CodexPluginDescriptor({
       ),
       aborted: aborted,
       requestTimeout: codexVersionProbeTimeout,
+      suggestLabel: target is PluginAuthenticationAccountTarget,
     ).authenticate();
   }
 

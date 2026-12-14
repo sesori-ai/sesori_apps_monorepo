@@ -1,7 +1,9 @@
 # Harness accounts: several Claude Code and Codex logins per computer
 
 Status: drafted 2026-12-14 and architecture-reviewed (approve with changes, all applied). Q3–Q7 decided 2026-12-14;
-Q1 and Q2 in [QUESTIONS.md](QUESTIONS.md) are waiting on the user. Code read on `sesori_apps_monorepo` origin/main
+Q2 in [QUESTIONS.md](QUESTIONS.md) is waiting on the user. The Codex path was redesigned on 2026-12-14 around one
+`CODEX_HOME` per account (research report `sesori-eng-agent/codex-accounts/REPORT.md`), which replaces the internal
+`chatgptAuthTokens` mode and makes Q1 moot. Code read on `sesori_apps_monorepo` origin/main
 `b278ff2235`, Claude Code 2.1.346 and Codex CLI 0.177.3 (source tag `rust-v0.177.3`). Progress: [TRACKER.md](TRACKER.md).
 
 ## Goal and scope
@@ -24,8 +26,9 @@ default and keeps working unchanged.
 
 - **Isolation (decided by the user, 2026-12-14): an added account swaps only the login.** Settings, plugins, MCP
   servers, hooks, skills and history stay shared with the computer's default setup (`~/.claude`, `~/.codex`, or the
-  `CLAUDE_CONFIG_DIR` / `CODEX_HOME` the bridge already sees). Each harness gets a credentials-only per-launch override;
-  no separate config dir is created for an account. Section 1 shows this is possible for both harnesses.
+  `CLAUDE_CONFIG_DIR` / `CODEX_HOME` the bridge already sees). Claude gets a credentials-only per-launch override and
+  no config dir. Codex gets an account home that holds only the login and links every other entry of the shared home,
+  so settings, plugins, MCP servers, skills and threads stay shared. Section 1 shows both work.
 - **Consequence: catalog and resume need no per-account lookup.** Transcripts and rollouts stay in the default dir, so
   `ClaudeTranscriptCatalogRepository`, `CodexCatalogRepository` and outside-session listing are unchanged. The account a
   session uses is recorded by the bridge on the session row (`sessions_table.accountId`, section 4) and handed to the
@@ -45,9 +48,11 @@ default and keeps working unchanged.
     this is part of step 2.
   - Signing an account in again keeps its account id, so sessions assigned to it stay valid. Re-sign-in replaces only
     the stored token; it is an update of the existing account, never a remove plus add.
-- **Waiting on the user:** Q1 (Codex timing) and Q2 (picker placement). Steps 2 and 3 do not depend on either; the
-  plan follows the recommendations (Q1 B, Q2 B) until the user answers. Plumbing, storage and wire shape below are
-  decided.
+- **Waiting on the user:** Q2 (picker placement). The plan follows its recommendation (Q2 B) until the user answers.
+  Q1 (Codex on an internal protocol mode) is moot: the per-account `CODEX_HOME` design uses only documented
+  environment variables and Codex's own login and refresh. Plumbing, storage and wire shape below are decided.
+- **Codex accounts are macOS and Linux only in phase 1:** account homes need symlinks, which Windows allows only with
+  Developer Mode or admin rights. On Windows Codex does not declare the accounts capability.
 
 ## 1. Evidence: credentials-only override per harness
 
@@ -85,37 +90,29 @@ credentials and a local capture server. No real sign-in happened. See [Safety no
   login anyway, so phase 1 shows the account as unusable there (setup inspection with the token reports the auth
   method) rather than adding override machinery.
 
-### Codex: per-account app-server with external ChatGPT tokens
+### Codex: one `CODEX_HOME` per account
 
-- **Protocol:** `LoginAccountParams.chatgptAuthTokens {accessToken, chatgptAccountId, chatgptPlanType?}`
-  (`codex app-server generate-json-schema`). Marked "[UNSTABLE] FOR OPENAI INTERNAL USE ONLY - DO NOT USE." and gated on
-  the `experimentalApi` initialize capability (sandbox error without it: "account/login/start.chatgptAuthTokens requires
-  experimentalApi capability"). The `AuthMode` doc says these tokens "are only stored in memory. Token refresh must be
-  handled by the external host app." The server sends `account/chatgptAuthTokens/refresh {reason:"unauthorized",
-  previousAccountId}` on a 401 and waits 10 s (`external_auth.rs`); new tokens can also be pushed with another
-  `account/login/start`.
-- **Sandbox:** with a fake stored `auth.json` present, the external login succeeded, `account/updated` reported
-  `authMode:"chatgptAuthTokens"`, and `auth.json` stayed byte-identical.
-- **Auth is per process:** one `AuthManager` per app-server, so one app-server serves one account. The bridge runs one
-  shared app-server today (`codex_plugin_descriptor.dart:624 start`, `buildCodexManagedRuntimeSpec`), so each added
-  account gets its own app-server, started on demand, with the **same** `CODEX_HOME`. Rollouts are shared, so a thread
-  can be resumed on any of them.
-- **Hazards found:** `account/logout` on an external-token server deletes the stored `auth.json` (`logout_all_stores`);
-  the bridge never calls it on an account server, it stops the process. `apiKey` login persists to `auth.json`, so API
-  keys are out of scope. `CODEX_API_KEY` / `OPENAI_API_KEY` are ignored by the app-server (sandbox: `account:null`).
-- **Sign-in without touching `~/.codex/auth.json`:** the existing device-code flow (`codex_plugin_descriptor.dart:571
-  _authenticate`, temporary stdio app-server, `account/login/start chatgptDeviceCode`) runs with `CODEX_HOME` set to a
-  bridge-private temporary dir. On completion the bridge reads `tokens.{access_token, refresh_token, id_token,
-  account_id}` from the temporary `auth.json`, stores them, and deletes the dir. Sandbox: `codex login --device-auth`
-  with a temp home prints `https://auth.openai.com/codex/device` and a one-time code without a TTY.
-- **Refresh:** the bridge refreshes as Codex does: `POST https://auth.openai.com/oauth/token`
-  `{client_id:"app_EMoamEEZ73f0CkXaXp7hrann", grant_type:"refresh_token", refresh_token}` (`manager.rs`,
-  `oauth/client.rs`). Refresh tokens rotate, so the new one is saved before use.
-- **Label:** the access-token JWT carries `https://api.openai.com/profile.email` and `chatgpt_plan_type`; the bridge can
-  suggest the email as the account name.
-- **Risk:** this mode is documented as internal and unstable, and a non-Codex client refreshing with Codex's client id
-  may not be tolerated. That is the one real product risk of the pilot; it is question Q1 in QUESTIONS.md. No separate
-  `CODEX_HOME` fallback is planned (ruled out by the user).
+Research on Codex 0.177.3 (source and sandbox, report `sesori-eng-agent/codex-accounts/REPORT.md`):
+
+- **Login is per home.** Every login and refresh goes through `create_auth_storage(codex_home, …)`
+  (`login/src/auth/storage.rs`): file mode writes `$CODEX_HOME/auth.json`, keyring mode keys the item by the home's
+  real path. A login on an account home never touches the shared `auth.json`; `account/logout` there deletes only that
+  home's login.
+- **Everything else can be shared by symlink.** Codex writes `config.toml` through the link, appends rollouts, history
+  and the session index under shared locks, and expects several processes on one home already (terminal, Desktop app
+  and the bridge share `~/.codex` today). Three app-servers on three homes ran turns concurrently with clean databases.
+- **Threads resume across homes,** with one catch: the shared state database stores each rollout path through the
+  home that created it, so an account home must never disappear.
+- **Hazards:** the SQLite databases carry a version in their names, so they are pointed at with `CODEX_SQLITE_HOME`
+  instead of linked. Anything missing from the shared home when the links are made is created inside the account
+  home and drifts. `thread/delete` replaces the session index by rename, turning the link into a file.
+  `.credentials.json` refuses writes through a link; `secrets/` is keyed per home.
+- **Sign-in:** the existing device-code flow (`codex_plugin_descriptor.dart` `_authenticate`, temporary stdio
+  app-server, `account/login/start chatgptDeviceCode`) runs with `CODEX_HOME=<account home>`; `account/read` then
+  returns the email used as the suggested name. No token handling or Codex client id in the bridge.
+- **Accepted risks:** a future Codex version could add per-home state that should be per account (re-linking at every
+  start limits this; check the home layout on each Codex upgrade); Sesori creates a few empty entries in the user's
+  shared home when missing; every account shares one `installation_id`.
 
 ### Safety note from the research
 
@@ -176,11 +173,11 @@ inline or through a bash script, never a zsh variable.
 - **Harness change of an agent** (`SesoriAgentService._moveAgent`, which creates a new session): the new session uses
   the computer's login (Q5: agents use it unless the orchestrator names an account), never the old account, since an
   account belongs to one `pluginId`.
-- **Secrets (plugin-owned):** `ClaudeAccountTokenStorage` and `CodexAccountTokenStorage` keep one file per account in
-  the plugin state dir. `HostJsonStore` gains a locked `updateRestricted` (same lock as `update`, file written through
-  `writeRestrictedFile`, 0600 in a 0700 dir), added in step 4 with its first user. Claude stores `{token}`; Codex stores
-  `{accessToken, refreshToken, idToken, chatgptAccountId, expiresAt}`. The bridge app never sees a secret; the plugins
-  never see the label list.
+- **Secrets (plugin-owned):** `ClaudeAccountTokenStorage` keeps one file per account in the plugin state dir.
+  `HostJsonStore` gains a locked `updateRestricted` (same lock as `update`, file written through `writeRestrictedFile`,
+  0600 in a 0700 dir), added in step 4 with its first user. Claude stores `{token}`. Codex keeps each account's login
+  where Codex itself puts it, in the account home (`<plugin state>/accounts/<id>/home`). The bridge app never sees a
+  secret; the plugins never see the label list.
 - **Removal (Q4 A):** sessions on a removed account fall back to the computer's login (foreign keys with
   `ON DELETE SET NULL` null `accountId` on sessions and defaults); the remove dialog shows the affected session count,
   whose wire source comes with step 7.
@@ -191,8 +188,9 @@ inline or through a bash script, never a zsh variable.
 - **Sign-in target.** `authenticate(...)` gains `required PluginAuthenticationTarget target`, a sealed type:
   `computer()` (today's flow, unchanged) or `account(accountId)`. `PluginAuthenticationCompleted` gains an optional
   `suggestedLabel` (Codex fills it with the token's email; Claude leaves it null).
-- **Descriptor-level removal.** The authentication descriptor gains `forgetAccount({accountId, store})`, which deletes
-  the secret and works while the harness is stopped. Stopping the running processes bound to a removed account comes
+- **Descriptor-level removal.** The authentication descriptor gains `forgetAccount({accountId, store,
+  stateDirectory})`, which deletes the secret and works while the harness is stopped (`stateDirectory` added in step 5
+  for the Codex account home). Stopping the running processes bound to a removed account comes
   with the steps that start them (4 for Claude, 6 for Codex).
 - **Account per call.** The rule: every plugin call that can make a session resident takes `required String?
   accountId`, passed from the session row. Today that is `createSession`, `sendPrompt`, `sendCommand`,
@@ -232,23 +230,37 @@ inline or through a bash script, never a zsh variable.
 
 ### Codex path
 
-- **Sign-in:** the existing `_authenticate` device-code flow, run with `CODEX_HOME=<plugin state>/account-login-<id>`
-  (fresh, deleted afterwards). On `account/login/completed` the plugin reads the tokens from that dir's `auth.json`,
-  saves them through `CodexAccountTokenRepository`, and deletes the dir. The app shows the same device-code sheet.
-- **Tokens:** `CodexOAuthApi` (HTTP, `POST https://auth.openai.com/oauth/token`) and `CodexAccountTokenRepository`,
-  the only place that refreshes: one refresh in flight per account, rotated refresh token saved before use, through
-  `updateRestricted`.
-- **Account servers:** `CodexAccountServerService` starts at most one `codex app-server` per account over **stdio**
-  with the existing `CodexStdioAppServerClient` (as the sign-in flow does), so the child ends with the bridge and needs
-  no port or ownership record. Same environment and `CODEX_HOME` as the shared server. On start it sends
-  `initialize` with `experimentalApi`, logs in with `chatgptAuthTokens`, applies the same Sesori skill roots
-  (`setExtraRoots`) as the shared server, answers `account/chatgptAuthTokens/refresh` through the repository, and
-  refreshes proactively shortly before `expiresAt`. It exposes the notifications of all its servers as one stream that
-  the plugin merges with the shared server's. Servers stop when their last thread is released and with the plugin;
-  they are never sent `account/logout`.
+Each account has a home at `<plugin stateDirectory>/accounts/<id>/home` (`CodexAccountHomeRepository`). Five rules,
+all required:
+
+1. **The account home is a real folder.** These entries stay per account: `auth.json`, `auth.json.lock`, `auth.lock`,
+   `secrets/`, `.credentials.json`, `models_cache.json` and `cloud-config-bundle-cache.json`. Every other top-level
+   entry of the shared home is symlinked in, except install and daemon state (`packages/`, `app-server-daemon/`,
+   `version.json`).
+2. **The SQLite databases are not linked.** Every account process starts with `CODEX_SQLITE_HOME=<shared home>` (an
+   explicit `CODEX_SQLITE_HOME` in the bridge environment stays).
+3. **Before each account server start and each account sign-in:** create `sessions/`, `archived_sessions/`,
+   `thread-writer-locks/`, `session_index.jsonl` (and its `.lock`) and `config.toml` in the shared home when missing
+   (empty), then link every shared entry that is not per account and not linked yet.
+4. **An account home is never deleted.** Removing an account deletes only its `auth.json` and keeps the folder, because
+   the shared database stores thread paths through it. A login kept in the keychain (`cli_auth_credentials_store =
+   "keyring"`, not the default) stays there unused.
+5. **Never send `thread/delete` to an account server.** Thread names, archiving and MCP sign-in go to the shared server.
+
+- **Sign-in:** the existing `_authenticate` device-code flow with `CODEX_HOME=<account home>` and
+  `CODEX_SQLITE_HOME=<shared home>`; Codex writes the login into that home. `account/read`'s email becomes
+  `suggestedLabel`. Signing in again reuses the home, so the account id stays. The app shows the same device-code sheet.
+- **Account servers:** `CodexAccountServerService` starts at most one plain `codex app-server` per account over
+  **stdio** with the existing `CodexStdioAppServerClient`, so the child ends with the bridge and needs no port or
+  ownership record. Same environment as the shared server plus the account home variables. No token login or refresh:
+  Codex refreshes each account's login itself. It applies the same Sesori skill roots (`setExtraRoots`) as the shared
+  server and exposes the notifications of all its servers as one stream that the plugin merges with the shared
+  server's. Servers stop when their last thread is released, when their account is forgotten, and with the plugin.
 - **Routing:** `CodexThreadRoutingTracker` (used by `CodexSessionService`, not `CodexPlugin`) maps a resident thread to
   its server. Invariant: a thread is resident on at most one server. Before resuming a thread on a different server
   than the one it is resident on, the service releases it there. Reconnect resumes use the server the thread is on.
+- **Readers stay on the shared home:** catalog, rollout scanning, tailer, session index and config reads all resolve
+  the shared home; rollouts written by account servers land in the shared `sessions/` through the link.
 
 ### Wire (shared)
 
@@ -309,11 +321,12 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
 4. **Claude Code accounts** (~600): `ClaudeAccountAuthenticationRepository` (setup-token over `spawnTerminal`, auth
    status check), `ClaudeAccountTokenStorage`, launch env on every spawn path, resident restart on account change,
    capability on macOS and Linux, tests with a fake `claude` script.
-5. **Codex account sign-in and token store** (~450): device flow in a temporary `CODEX_HOME`, token extraction,
-   `CodexAccountTokenStorage`, `CodexOAuthApi`, `CodexAccountTokenRepository`, `suggestedLabel` from the token email.
-6. **Codex account servers and routing** (~700): `CodexAccountServerService` (stdio servers, `experimentalApi`,
-   `chatgptAuthTokens`, refresh request handler, proactive refresh, skill roots, merged notifications, stop rules),
-   `CodexThreadRoutingTracker` and the one-server-per-thread invariant, tests with a fake app-server.
+5. **Codex account homes and sign-in** (~250): `CodexAccountHomeRepository` (build, re-link, forget), device flow
+   with the account home, `suggestedLabel` from `account/read`, `forgetAccount` gains `stateDirectory`. The accounts
+   capability waits for step 6, so no account is offered before sessions can run on it.
+6. **Codex account servers and routing** (~500): `CodexAccountServerService` (plain stdio servers, home prepared
+   before each start, skill roots, merged notifications, stop rules), `CodexThreadRoutingTracker` and the
+   one-server-per-thread invariant, tests with a fake app-server.
 7. **App: accounts in harness settings** (~600): `PluginApi` → `PluginManagementCubit` calls, accounts section, add
    and remove flows reusing the authentication sheet, and a wire source for the remove dialog's session count (Q4).
 8. **App and MCP: account picker for sessions, agents and orchestrator** (~600): new-session picker and remembered
@@ -324,35 +337,38 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    `sesori-agents-and-calendar.md`, `plugin-setup-and-lifecycle.md`.
 10. **Run the verification matrix and retire the plan.**
 
-Order: 2 → 3 → (4, 5 → 6) and (7, 8) in parallel → 9 → 10. Q1 B would move 5–6 after a real Claude trial. Steps 2–6
+Order: 2 → 3 → (4, 5 → 6) and (7, 8) in parallel → 9 → 10. Steps 2–6
 and 8 run `architecture-implementation-review` (they change contracts or add production classes).
 
 ## 5. Verification
 
 - **Unit and widget tests** per step: Drift migration test, wire round-trips with and without the new fields (v1.16.0
   payload fixtures), fake `claude` (records env, emulates setup-token output under a PTY), fake Codex app-server
-  (records `initialize` capabilities, `chatgptAuthTokens` login, emits a refresh request).
+  (records which server each thread request reaches), account homes built in temporary folders.
 - **Sandbox live tests (L3, `l3-sandbox.sh`, `check` all PASS, models pinned to 9router):** a bridge with a fake stored
   default login and one added Claude account whose token is a fake `sk-ant-oat01-` value; a capture server confirms
   that account sessions send the account token and default sessions send the default credential, and the sandbox
-  `.credentials.json` / `auth.json` stay byte-identical. Codex: an account server receives `chatgptAuthTokens` and the
-  sandbox `auth.json` is unchanged after sign-in, refresh and removal.
+  `.credentials.json` / `auth.json` stay byte-identical. Codex: with a fake shared `.codex` in the sandbox and `--with-api-key`
+  logins, an account home's server runs a turn, the shared `auth.json` stays byte-identical, the rollout lands in the
+  shared `sessions/`, and removal keeps the home.
 - **Headless iOS simulator** (fixture data): Settings > Harnesses accounts list, add sheet, remove; new-session picker;
   agent and orchestrator pick.
 - **Owner check after merge** (cannot be automated without a real sign-in): add a real Claude account and a real Codex
   account, run one turn on each beside the computer login, confirm the default login and other terminal sessions are
-  untouched, confirm a Codex refresh after the access token expires.
+  untouched, confirm a Codex account still works after its access token expires (Codex refreshes it in the account
+  home).
 - **Highest coverage level:** L3 sandbox bridge plus the iOS simulator; the real-account owner check is recorded as
   pending until the user runs it.
 
 ## 6. Complexity budget
 
-- **New persistent:** `harness_accounts` table; `accountId` on two tables; one secret file per account in the
-  Claude or Codex plugin state dir.
+- **New persistent:** `harness_accounts` table; `accountId` on two tables; one secret file per Claude account in the
+  plugin state dir; one Codex account home per account (its login plus links), never deleted.
 - **New in-memory:** Claude: the account id on each resident process. Codex: a map `accountId → app-server handle`, a
-  `threadId → accountId` routing entry for resident threads, one refresh timer per running account server.
-- **Deliberately not added:** separate config dirs; API-key accounts; account email lookup for Claude; renaming;
-  switching the account of an existing session (Q6 A); automatic account switching on quota; Windows Claude accounts;
+  `threadId → accountId` routing entry for resident threads.
+- **Deliberately not added:** separate config dirs (a Codex account home only links the shared entries); Codex token
+  handling; API-key accounts; account email lookup for Claude; renaming;
+  switching the account of an existing session (Q6 A); automatic account switching on quota; Windows Claude and Codex accounts;
   any generic account provider for other harnesses.
 
 ## 7. Cleanup assessment

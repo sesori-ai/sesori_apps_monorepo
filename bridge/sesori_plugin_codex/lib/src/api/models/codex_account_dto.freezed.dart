@@ -715,4 +715,300 @@ as String?,
 
 }
 
+
+/// @nodoc
+mixin _$CodexAccountReadResponseDto {
+
+ CodexAccountDto? get account;
+/// Create a copy of CodexAccountReadResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexAccountReadResponseDtoCopyWith<CodexAccountReadResponseDto> get copyWith => _$CodexAccountReadResponseDtoCopyWithImpl<CodexAccountReadResponseDto>(this as CodexAccountReadResponseDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as CodexAccountReadResponseDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexAccountReadResponseDto&&(identical(other.account, _this.account) || other.account == _this.account));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as CodexAccountReadResponseDto;
+  return Object.hash(runtimeType,_this.account);
+}
+
+@override
+String toString() {
+  final _this = this as CodexAccountReadResponseDto;
+  return 'CodexAccountReadResponseDto(account: ${_this.account})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexAccountReadResponseDtoCopyWith<$Res>  {
+  factory $CodexAccountReadResponseDtoCopyWith(CodexAccountReadResponseDto value, $Res Function(CodexAccountReadResponseDto) _then) = _$CodexAccountReadResponseDtoCopyWithImpl;
+@useResult
+$Res call({
+ CodexAccountDto? account
+});
+
+
+$CodexAccountDtoCopyWith<$Res>? get account;
+
+}
+/// @nodoc
+class _$CodexAccountReadResponseDtoCopyWithImpl<$Res>
+    implements $CodexAccountReadResponseDtoCopyWith<$Res> {
+  _$CodexAccountReadResponseDtoCopyWithImpl(this._self, this._then);
+
+  final CodexAccountReadResponseDto _self;
+  final $Res Function(CodexAccountReadResponseDto) _then;
+
+/// Create a copy of CodexAccountReadResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? account = freezed,}) {
+  return _then(CodexAccountReadResponseDto(
+account: freezed == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
+as CodexAccountDto?,
+  ));
+}
+/// Create a copy of CodexAccountReadResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CodexAccountDtoCopyWith<$Res>? get account {
+    if (_self.account == null) {
+    return null;
+  }
+
+  return $CodexAccountDtoCopyWith<$Res>(_self.account!, (value) {
+    return _then(_self.copyWith(account: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _CodexAccountReadResponseDto implements CodexAccountReadResponseDto {
+  const _CodexAccountReadResponseDto({required this.account});
+  factory _CodexAccountReadResponseDto.fromJson(Map<String, dynamic> json) => _$CodexAccountReadResponseDtoFromJson(json);
+
+@override final  CodexAccountDto? account;
+
+/// Create a copy of CodexAccountReadResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$CodexAccountReadResponseDtoCopyWith<_CodexAccountReadResponseDto> get copyWith => __$CodexAccountReadResponseDtoCopyWithImpl<_CodexAccountReadResponseDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexAccountReadResponseDto&&(identical(other.account, account) || other.account == account));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,account);
+}
+
+@override
+String toString() {
+    return 'CodexAccountReadResponseDto(account: $account)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$CodexAccountReadResponseDtoCopyWith<$Res> implements $CodexAccountReadResponseDtoCopyWith<$Res> {
+  factory _$CodexAccountReadResponseDtoCopyWith(_CodexAccountReadResponseDto value, $Res Function(_CodexAccountReadResponseDto) _then) = __$CodexAccountReadResponseDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ CodexAccountDto? account
+});
+
+
+@override $CodexAccountDtoCopyWith<$Res>? get account;
+
+}
+/// @nodoc
+class __$CodexAccountReadResponseDtoCopyWithImpl<$Res>
+    implements _$CodexAccountReadResponseDtoCopyWith<$Res> {
+  __$CodexAccountReadResponseDtoCopyWithImpl(this._self, this._then);
+
+  final _CodexAccountReadResponseDto _self;
+  final $Res Function(_CodexAccountReadResponseDto) _then;
+
+/// Create a copy of CodexAccountReadResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? account = freezed,}) {
+  return _then(_CodexAccountReadResponseDto(
+account: freezed == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
+as CodexAccountDto?,
+  ));
+}
+
+/// Create a copy of CodexAccountReadResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CodexAccountDtoCopyWith<$Res>? get account {
+    if (_self.account == null) {
+    return null;
+  }
+
+  return $CodexAccountDtoCopyWith<$Res>(_self.account!, (value) {
+    return _then(_self.copyWith(account: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$CodexAccountDto {
+
+ String? get email;
+/// Create a copy of CodexAccountDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexAccountDtoCopyWith<CodexAccountDto> get copyWith => _$CodexAccountDtoCopyWithImpl<CodexAccountDto>(this as CodexAccountDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as CodexAccountDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexAccountDto&&(identical(other.email, _this.email) || other.email == _this.email));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as CodexAccountDto;
+  return Object.hash(runtimeType,_this.email);
+}
+
+@override
+String toString() {
+  final _this = this as CodexAccountDto;
+  return 'CodexAccountDto(email: ${_this.email})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexAccountDtoCopyWith<$Res>  {
+  factory $CodexAccountDtoCopyWith(CodexAccountDto value, $Res Function(CodexAccountDto) _then) = _$CodexAccountDtoCopyWithImpl;
+@useResult
+$Res call({
+ String? email
+});
+
+
+
+
+}
+/// @nodoc
+class _$CodexAccountDtoCopyWithImpl<$Res>
+    implements $CodexAccountDtoCopyWith<$Res> {
+  _$CodexAccountDtoCopyWithImpl(this._self, this._then);
+
+  final CodexAccountDto _self;
+  final $Res Function(CodexAccountDto) _then;
+
+/// Create a copy of CodexAccountDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? email = freezed,}) {
+  return _then(CodexAccountDto(
+email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _CodexAccountDto implements CodexAccountDto {
+  const _CodexAccountDto({required this.email});
+  factory _CodexAccountDto.fromJson(Map<String, dynamic> json) => _$CodexAccountDtoFromJson(json);
+
+@override final  String? email;
+
+/// Create a copy of CodexAccountDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$CodexAccountDtoCopyWith<_CodexAccountDto> get copyWith => __$CodexAccountDtoCopyWithImpl<_CodexAccountDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexAccountDto&&(identical(other.email, email) || other.email == email));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,email);
+}
+
+@override
+String toString() {
+    return 'CodexAccountDto(email: $email)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$CodexAccountDtoCopyWith<$Res> implements $CodexAccountDtoCopyWith<$Res> {
+  factory _$CodexAccountDtoCopyWith(_CodexAccountDto value, $Res Function(_CodexAccountDto) _then) = __$CodexAccountDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ String? email
+});
+
+
+
+
+}
+/// @nodoc
+class __$CodexAccountDtoCopyWithImpl<$Res>
+    implements _$CodexAccountDtoCopyWith<$Res> {
+  __$CodexAccountDtoCopyWithImpl(this._self, this._then);
+
+  final _CodexAccountDto _self;
+  final $Res Function(_CodexAccountDto) _then;
+
+/// Create a copy of CodexAccountDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? email = freezed,}) {
+  return _then(_CodexAccountDto(
+email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
 // dart format on

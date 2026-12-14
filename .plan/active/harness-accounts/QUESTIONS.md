@@ -1,11 +1,12 @@
 # harness-accounts: open questions
 
-Isolation is already decided (only the login is swapped). Q3–Q7 were decided by the user on 2026-12-14. Q1 and Q2
-are waiting on the user; the plan follows their recommendation until the user answers.
+Isolation is already decided (only the login is swapped). Q3–Q7 were decided by the user on 2026-12-14. Q1 is moot
+(below). Q2 is waiting on the user; the plan follows its recommendation until the user answers.
 
 ## Q1. Codex accounts rely on an OpenAI-internal protocol mode. Ship them?
 
-**Status: waiting on the user.**
+**Status: moot (2026-12-14).** Codex accounts now use one `CODEX_HOME` per account (PLAN.md, Codex path), which relies
+only on documented environment variables and Codex's own login and refresh. The text below is kept for the record.
 
 Codex can only swap the login per launch through `chatgptAuthTokens`, which the app-server schema marks
 "[UNSTABLE] FOR OPENAI INTERNAL USE ONLY". The bridge also has to refresh tokens with Codex's own client id. It works in
