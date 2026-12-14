@@ -591,6 +591,7 @@ class InboxService({
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("Approval To-do $todoId was ${approved ? "approved" : "denied"}");
     await _emitCounts(profileId: settled.profileId);
+    await _resolveTodoLinks(todo: settled);
     return const TodoSettleAccepted();
   }
 

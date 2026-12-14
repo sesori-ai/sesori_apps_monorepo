@@ -244,8 +244,11 @@ class SecretRunService({
     try {
       await _run(run: run);
     } on Object catch (error, stackTrace) {
-      // Only the error's type: its text could hold the secret.
-      Log.w("A command with secret ${run.secretId} failed: ${error.runtimeType}", null, stackTrace);
+      // Its text could hold the secret: masked while the secret is known,
+      // only its type once it is gone.
+      final secret = _secrets.find(id: run.secretId);
+      final details = secret == null ? "${error.runtimeType}" : _masker.mask(text: "$error", value: secret.value);
+      Log.w("A command with secret ${run.secretId} failed: $details", null, stackTrace);
       _notify(
         sessionId: run.sessionId,
         notice: _builder.couldNotStart(

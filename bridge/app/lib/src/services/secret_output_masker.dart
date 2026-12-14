@@ -10,21 +10,30 @@ class const SecretOutputMasker() {
   /// [text] with every form of [value] replaced by [hidden]. A login's
   /// username is not a secret, so only its password and its HTTP Basic
   /// credentials are hidden.
+  /// A form is also found wrapped over several lines, as `base64` prints
+  /// long values.
   String mask({required String text, required SecretValue value}) {
     var masked = text;
     for (final form in forms(value: value)) {
-      masked = masked.replaceAll(form, hidden);
+      masked = masked.replaceAll(_wrapped(form: form), hidden);
     }
     return masked;
   }
 
-  /// [text] masked as [mask] does, for a text cut off after its end: its
-  /// last characters, which could start a form of [value], are dropped first.
+  /// [text] masked as [mask] does, for a text cut off after its end: once
+  /// whole forms are hidden, its last characters, which could start a form of
+  /// [value], are dropped.
   String maskCut({required String text, required SecretValue value}) {
     final all = forms(value: value);
-    final tail = all.isEmpty ? 0 : all.first.length - 1;
-    return mask(text: text.substring(0, text.length > tail ? text.length - tail : 0), value: value);
+    final masked = mask(text: text, value: value);
+    // Twice the longest form, less one: room for a line break after each
+    // character of a wrapped one.
+    final tail = all.isEmpty ? 0 : all.first.length * 2 - 1;
+    return masked.substring(0, masked.length > tail ? masked.length - tail : 0);
   }
+
+  /// [form] with a line break allowed between any two of its characters.
+  static RegExp _wrapped({required String form}) => RegExp(form.split("").map(RegExp.escape).join(r"(?:\r?\n)?"));
 
   /// Each form of [value] to hide, longest first, so a longer form is hidden
   /// whole before a shorter one inside it.

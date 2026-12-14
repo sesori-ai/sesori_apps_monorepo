@@ -43,6 +43,29 @@ void main() {
       expect(masked.length, lessThan(_hidden.length + 8));
     });
 
+    test("base64 wrapped over lines is hidden", () {
+      final long = "k" * 120;
+      final encoded = base64.encode(utf8.encode(long));
+      final wrapped = [
+        for (var i = 0; i < encoded.length; i += 76)
+          encoded.substring(i, i + 76 < encoded.length ? i + 76 : encoded.length),
+      ].join("\n");
+      expect(wrapped, contains("\n"));
+      expect(
+        _masker.mask(
+          text: "a\n$wrapped\nb",
+          value: SecretKeyValue(key: long),
+        ),
+        "a\n$_hidden\nb",
+      );
+    });
+
+    test("a cut text hides a whole key before dropping its tail", () {
+      final masked = _masker.maskCut(text: "${"ok " * 40}$_key${"x" * 3}", value: value);
+      expect(masked, isNot(contains(_key.substring(0, 6))));
+      expect(masked, startsWith("ok ok"));
+    });
+
     test("a cut text drops a tail that could start the key", () {
       final kept = "ok " * 40;
       final masked = _masker.maskCut(text: "$kept${_key.substring(0, 6)}", value: value);
