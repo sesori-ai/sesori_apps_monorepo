@@ -25,14 +25,19 @@ class NewSessionDefaultsRepository({required final NewSessionDefaultsDao _dao}) 
     required SessionPromptDefaults defaults,
     required String? accountId,
   }) {
-    return _dao.writeRow(
-      row: NewSessionDefaultsTableData(
-        pluginId: pluginId,
-        agent: defaults.agent,
-        agentModel: defaults.model,
-        fastMode: defaults.fastMode,
-        accountId: accountId,
-      ),
-    );
+    // An account removed before this write leaves the computer's own login
+    // (null) as the pick. One transaction keeps the check and the write together.
+    return _dao.attachedDatabase.transaction(() async {
+      final stillPresent = accountId != null && await _dao.harnessAccountExists(accountId: accountId);
+      await _dao.writeRow(
+        row: NewSessionDefaultsTableData(
+          pluginId: pluginId,
+          agent: defaults.agent,
+          agentModel: defaults.model,
+          fastMode: defaults.fastMode,
+          accountId: stillPresent ? accountId : null,
+        ),
+      );
+    });
   }
 }

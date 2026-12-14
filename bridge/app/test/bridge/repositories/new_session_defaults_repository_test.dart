@@ -1,4 +1,5 @@
 import "package:sesori_bridge/src/api/database/daos/new_session_defaults_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/new_session_defaults_repository.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -78,5 +79,30 @@ void main() {
     );
 
     expect((await repository.read(pluginId: "plugin-a")).defaults, isNull);
+  });
+
+  test("an account removed before the write leaves the computer's login as the pick", () async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final dao = NewSessionDefaultsDao(database: database);
+    final repository = NewSessionDefaultsRepository(dao: dao);
+    const defaults = SessionPromptDefaults(agent: "build", model: null);
+
+    await repository.write(pluginId: "plugin-a", defaults: defaults, accountId: "removed");
+
+    expect((await repository.read(pluginId: "plugin-a")).accountId, isNull);
+    // The DAO writes what it is given; choosing the fallback is the repository's job.
+    await expectLater(
+      dao.writeRow(
+        row: const NewSessionDefaultsTableData(
+          pluginId: "plugin-a",
+          agent: null,
+          agentModel: null,
+          fastMode: false,
+          accountId: "removed",
+        ),
+      ),
+      throwsA(anything),
+    );
   });
 }

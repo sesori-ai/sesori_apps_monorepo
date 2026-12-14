@@ -292,31 +292,24 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
         title: Value(title),
         branchName: Value(branchName),
         approvalOverride: const Value(null),
-        accountId: Value(accountId == null ? null : await _existingAccountId(accountId: accountId)),
+        accountId: Value(accountId),
       ),
     );
   }
 
-  /// Puts [sessionId] on the added harness account [accountId], or on the
-  /// computer's own login when that account was removed meanwhile. Returns the
-  /// account the session ended up on.
-  Future<String?> setAccount({required String sessionId, required String accountId}) {
-    return transaction(() async {
-      final existing = await _existingAccountId(accountId: accountId);
-      await (update(sessionTable)..where((t) => t.sessionId.equals(sessionId))).write(
-        SessionTableCompanion(accountId: Value(existing)),
-      );
-      return existing;
-    });
+  /// Puts [sessionId] on the harness account [accountId] (null: the
+  /// computer's own login).
+  Future<void> setAccount({required String sessionId, required String? accountId}) async {
+    await (update(sessionTable)..where((t) => t.sessionId.equals(sessionId))).write(
+      SessionTableCompanion(accountId: Value(accountId)),
+    );
   }
 
-  /// [accountId] while its account exists, else null. A removal can land while
-  /// a harness is still creating the session; the session then falls back to
-  /// the computer's login instead of failing its write.
-  Future<String?> _existingAccountId({required String accountId}) async {
+  /// Whether the harness account [accountId] exists.
+  Future<bool> harnessAccountExists({required String accountId}) async {
     final accounts = attachedDatabase.harnessAccountsTable;
     final row = await (select(accounts)..where((t) => t.id.equals(accountId))).getSingleOrNull();
-    return row?.id;
+    return row != null;
   }
 
   /// Returns the updated row, or null when [sessionId] has none.
