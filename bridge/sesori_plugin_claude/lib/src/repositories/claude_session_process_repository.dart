@@ -528,11 +528,17 @@ final class ClaudeSessionProcessRepository({
   /// The login's weekly allowance read through the session's process
   /// (`get_usage`); null when the CLI lacks the request, the session process
   /// ended, or the login reports no weekly window.
-  Future<PluginWeeklyAllowance?> readWeeklyAllowance({required String sessionId}) async {
+  Future<PluginWeeklyAllowance?> readWeeklyAllowance({
+    required String sessionId,
+    required DateTime readStartedAt,
+  }) async {
     final process = _resident[sessionId];
     if (process == null) return null;
     try {
-      return const ClaudeWeeklyAllowanceMapper().fromUsage(usage: await process.client.getUsage());
+      return const ClaudeWeeklyAllowanceMapper().fromUsage(
+        usage: await process.client.getUsage(),
+        readStartedAt: readStartedAt,
+      );
     } on ClaudeControlUnsupportedSubtypeException catch (error) {
       // A CLI before get_usage. Other failures reach the caller.
       Log.d("[claude] get_usage unavailable: $error");

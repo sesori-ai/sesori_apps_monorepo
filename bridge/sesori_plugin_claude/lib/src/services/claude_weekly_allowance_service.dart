@@ -25,13 +25,9 @@ final class ClaudeWeeklyAllowanceService({
   /// the screen again does not start another process.
   static const _maxReadingAge = Duration(seconds: 60);
 
-  /// The last read's answer and when it came.
-  ({PluginWeeklyAllowance? reading, DateTime at})? _last;
-
-  /// Bumped as each read starts, so a slow older read never replaces the
-  /// answer of a newer one in [_last].
-  int _reads = 0;
-  int _lastRead = 0;
+  /// The newest answer by the time its read started, which reads within
+  /// [_maxReadingAge] of it reuse. Kept only through [_accept].
+  ({PluginWeeklyAllowance? reading, DateTime startedAt})? _held;
 
   final StreamController<PluginWeeklyAllowance> _readings = StreamController.broadcast();
 
@@ -44,46 +40,53 @@ final class ClaudeWeeklyAllowanceService({
   /// Readings after turns.
   Stream<PluginWeeklyAllowance> get readings => _readings.stream;
 
+  /// The newest reading, which may be newer than this read's own.
   Future<PluginWeeklyAllowance?> read() async {
-    if (_last case (:final reading, :final at) when _clock.now().difference(at) < _maxReadingAge) return reading;
-    // Join a probe on its way first: once started it is a resident process
-    // too, and the first caller tears it down.
+    if (_held case (:final reading, :final startedAt) when _clock.now().difference(startedAt) < _maxReadingAge) {
+      return reading;
+    }
+    // A probe on its way is a resident process too: join it rather than
+    // start a second read, as the first caller tears it down.
     final probe = _probe;
-    if (probe != null) return await probe;
-    final sessionId = _processes.anyResidentSessionId;
-    final read = ++_reads;
-    final reading = await switch (sessionId) {
-      final sessionId? => _readUsage(sessionId: sessionId),
-      null => _probe = _readWithProbe().whenComplete(() => _probe = null),
-    };
-    _remember(reading: reading, read: read);
-    return reading;
+    if (probe == null) {
+      final startedAt = _clock.now();
+      final sessionId = _processes.anyResidentSessionId;
+      final reading = await switch (sessionId) {
+        final sessionId? => _readUsage(sessionId: sessionId, startedAt: startedAt),
+        null => _probe = _readWithProbe(startedAt: startedAt).whenComplete(() => _probe = null),
+      };
+      _accept(reading: reading, startedAt: startedAt);
+    } else {
+      await probe;
+    }
+    return _held?.reading;
   }
 
   void observeRateLimit({required ClaudeRateLimitEventMessage message}) {
-    final reading = _mapper.fromRateLimitEvent(message: message);
+    final reading = _mapper.fromRateLimitEvent(message: message, receivedAt: _clock.now());
     if (reading != null) _turnRateLimit = reading;
   }
 
+  /// Publishes the turn's reading unless a newer one is already held.
   Future<void> refreshAfterTurn({required String sessionId}) async {
     final fallback = _turnRateLimit;
     _turnRateLimit = null;
-    final read = ++_reads;
-    final reading = await _readUsage(sessionId: sessionId) ?? fallback;
-    if (reading == null) return;
-    _remember(reading: reading, read: read);
+    final reading = await _readUsage(sessionId: sessionId, startedAt: _clock.now()) ?? fallback;
+    if (reading == null || !_accept(reading: reading, startedAt: reading.readStartedAt)) return;
     if (!_readings.isClosed) _readings.add(reading);
   }
 
-  void _remember({required PluginWeeklyAllowance? reading, required int read}) {
-    if (read < _lastRead) return;
-    _lastRead = read;
-    _last = (reading: reading, at: _clock.now());
+  /// The one ordering rule: a reading whose read started before the held
+  /// one's is dropped, whichever finished last. False when dropped.
+  bool _accept({required PluginWeeklyAllowance? reading, required DateTime startedAt}) {
+    if (_held case (reading: _, startedAt: final heldStartedAt) when startedAt.isBefore(heldStartedAt)) return false;
+    _held = (reading: reading, startedAt: startedAt);
+    return true;
   }
 
   Future<void> dispose() => _readings.close();
 
-  Future<PluginWeeklyAllowance?> _readWithProbe() async {
+  Future<PluginWeeklyAllowance?> _readWithProbe({required DateTime startedAt}) async {
     final probeSessionId = _generateProbeSessionId();
     try {
       await _processes.ensureResident(
@@ -97,7 +100,7 @@ final class ClaudeWeeklyAllowanceService({
         fastMode: false,
         allowedTools: const [],
       );
-      return await _readUsage(sessionId: probeSessionId);
+      return await _readUsage(sessionId: probeSessionId, startedAt: startedAt);
     } on Object catch (error, stackTrace) {
       Log.w("[claude] starting a process to read the weekly allowance failed", error, stackTrace);
       return null;
@@ -106,9 +109,9 @@ final class ClaudeWeeklyAllowanceService({
     }
   }
 
-  Future<PluginWeeklyAllowance?> _readUsage({required String sessionId}) async {
+  Future<PluginWeeklyAllowance?> _readUsage({required String sessionId, required DateTime startedAt}) async {
     try {
-      return await _processes.readWeeklyAllowance(sessionId: sessionId);
+      return await _processes.readWeeklyAllowance(sessionId: sessionId, readStartedAt: startedAt);
     } on Object catch (error, stackTrace) {
       Log.w("[claude] reading the weekly allowance failed", error, stackTrace);
       return null;

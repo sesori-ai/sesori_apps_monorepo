@@ -15,7 +15,8 @@ class CodexRateLimitRepository({
   /// full; other failures reach the caller.
   Future<PluginWeeklyAllowance?> readWeeklyAllowance() async {
     try {
-      return _mapper.fromReadResponse(response: await _appServerApi.readRateLimits());
+      final readStartedAt = DateTime.now().toUtc();
+      return _mapper.fromReadResponse(response: await _appServerApi.readRateLimits(), readStartedAt: readStartedAt);
     } on CodexRpcException catch (error, stackTrace) {
       Log.w("[codex] rate limits unavailable", error, stackTrace);
       return null;

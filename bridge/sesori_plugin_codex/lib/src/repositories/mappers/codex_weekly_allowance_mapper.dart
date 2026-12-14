@@ -9,10 +9,16 @@ final class const CodexWeeklyAllowanceMapper() {
   static const _weekMinutes = 7 * 24 * 60;
   static const _codexLimitId = "codex";
 
-  PluginWeeklyAllowance? fromReadResponse({required CodexRateLimitsReadResponseDto response}) =>
-      fromSnapshot(snapshot: response.rateLimitsByLimitId?[_codexLimitId] ?? response.rateLimits);
+  PluginWeeklyAllowance? fromReadResponse({
+    required CodexRateLimitsReadResponseDto response,
+    required DateTime readStartedAt,
+  }) => fromSnapshot(
+    snapshot: response.rateLimitsByLimitId?[_codexLimitId] ?? response.rateLimits,
+    readStartedAt: readStartedAt,
+  );
 
-  PluginWeeklyAllowance? fromSnapshot({required CodexRateLimitSnapshotDto snapshot}) {
+  /// For a pushed snapshot, [readStartedAt] is when it arrived.
+  PluginWeeklyAllowance? fromSnapshot({required CodexRateLimitSnapshotDto snapshot, required DateTime readStartedAt}) {
     // Codex reads a missing limitId as the general bucket; others are
     // model-specific limits.
     final limitId = snapshot.limitId;
@@ -23,6 +29,7 @@ final class const CodexWeeklyAllowanceMapper() {
       return PluginWeeklyAllowance(
         usedPercent: window.usedPercent.clamp(0, 100),
         resetsAt: resetsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(resetsAt * 1000, isUtc: true),
+        readStartedAt: readStartedAt,
       );
     }
     return null;

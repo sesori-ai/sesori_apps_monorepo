@@ -325,6 +325,7 @@ class CodexEventMapper({
       case "account/rateLimits/updated":
         final allowance = _weeklyAllowanceMapper.fromSnapshot(
           snapshot: CodexRateLimitsUpdatedDto.fromJson(params).rateLimits,
+          readStartedAt: _clock.now(),
         );
         return allowance == null ? const [] : [BridgeSseWeeklyAllowanceChanged(allowance: allowance)];
     }

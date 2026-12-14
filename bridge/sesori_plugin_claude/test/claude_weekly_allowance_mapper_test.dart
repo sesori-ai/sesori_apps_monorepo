@@ -20,7 +20,7 @@ void main() {
         },
       });
 
-      final allowance = mapper.fromUsage(usage: usage);
+      final allowance = mapper.fromUsage(usage: usage, readStartedAt: DateTime.utc(2026, 12, 14, 12));
 
       expect(allowance?.usedPercent, 38);
       expect(allowance?.resetsAt, DateTime.utc(2026, 12, 18, 9));
@@ -29,7 +29,7 @@ void main() {
     test("returns null when the login has no rate limits", () {
       final usage = ClaudeUsageDto.fromJson({"rate_limits_available": false});
 
-      expect(mapper.fromUsage(usage: usage), isNull);
+      expect(mapper.fromUsage(usage: usage, readStartedAt: DateTime.utc(2026, 12, 14, 12)), isNull);
     });
 
     test("returns null without a seven_day window instead of guessing", () {
@@ -40,7 +40,7 @@ void main() {
         },
       });
 
-      expect(mapper.fromUsage(usage: usage), isNull);
+      expect(mapper.fromUsage(usage: usage, readStartedAt: DateTime.utc(2026, 12, 14, 12)), isNull);
     });
   });
 
@@ -57,6 +57,7 @@ void main() {
     test("reads a weekly event's fraction as a percentage", () {
       final allowance = mapper.fromRateLimitEvent(
         message: event(type: ClaudeRateLimitType.sevenDay, utilization: 0.8),
+        receivedAt: DateTime.utc(2026, 12, 14, 12),
       );
 
       expect(allowance?.usedPercent, 80);
@@ -64,8 +65,20 @@ void main() {
     });
 
     test("ignores other windows and events without utilization", () {
-      expect(mapper.fromRateLimitEvent(message: event(type: ClaudeRateLimitType.other, utilization: 0.8)), isNull);
-      expect(mapper.fromRateLimitEvent(message: event(type: ClaudeRateLimitType.sevenDay, utilization: null)), isNull);
+      expect(
+        mapper.fromRateLimitEvent(
+          message: event(type: ClaudeRateLimitType.other, utilization: 0.8),
+          receivedAt: DateTime.utc(2026, 12, 14, 12),
+        ),
+        isNull,
+      );
+      expect(
+        mapper.fromRateLimitEvent(
+          message: event(type: ClaudeRateLimitType.sevenDay, utilization: null),
+          receivedAt: DateTime.utc(2026, 12, 14, 12),
+        ),
+        isNull,
+      );
     });
   });
 }

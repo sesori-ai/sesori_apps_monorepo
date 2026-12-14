@@ -10,7 +10,11 @@ void main() {
   test("reads running plugins that report allowances and leaves out the rest", () async {
     final reporting = _AllowancePlugin(
       pluginId: "claude-code",
-      read: () async => PluginWeeklyAllowance(usedPercent: 38, resetsAt: DateTime.utc(2026, 12, 18, 9)),
+      read: () async => PluginWeeklyAllowance(
+        usedPercent: 38,
+        resetsAt: DateTime.utc(2026, 12, 18, 9),
+        readStartedAt: DateTime.utc(2026, 12, 14, 12),
+      ),
     );
     final failing = _AllowancePlugin(pluginId: "codex", read: () async => throw StateError("usageUnavailable"));
     final empty = _AllowancePlugin(pluginId: "empty", read: () async => null);

@@ -8,7 +8,7 @@ import "../../models/claude_rate_limit_type.dart";
 /// nothing else: a reading without it maps to null rather than a guess.
 final class const ClaudeWeeklyAllowanceMapper() {
   /// From `get_usage`, whose `utilization` is a percentage (0-100).
-  PluginWeeklyAllowance? fromUsage({required ClaudeUsageDto usage}) {
+  PluginWeeklyAllowance? fromUsage({required ClaudeUsageDto usage, required DateTime readStartedAt}) {
     if (usage.rateLimitsAvailable != true) return null;
     final window = usage.rateLimits?.sevenDay;
     final utilization = window?.utilization;
@@ -17,16 +17,25 @@ final class const ClaudeWeeklyAllowanceMapper() {
     return PluginWeeklyAllowance(
       usedPercent: _percent(utilization),
       resetsAt: resetsAt == null ? null : DateTime.tryParse(resetsAt)?.toUtc(),
+      readStartedAt: readStartedAt,
     );
   }
 
   /// From a `rate_limit_event` about the weekly window, whose `utilization` is
   /// a fraction (0-1): shipped CLIs render it as `Math.floor(utilization*100)`
   /// in "You've used N% of your weekly limit" (verified in 2.1.80's cli.js).
-  PluginWeeklyAllowance? fromRateLimitEvent({required ClaudeRateLimitEventMessage message}) {
+  /// [receivedAt] stands in for the start: the CLI sends it as the turn runs.
+  PluginWeeklyAllowance? fromRateLimitEvent({
+    required ClaudeRateLimitEventMessage message,
+    required DateTime receivedAt,
+  }) {
     final utilization = message.utilization;
     if (message.rateLimitType != ClaudeRateLimitType.sevenDay || utilization == null) return null;
-    return PluginWeeklyAllowance(usedPercent: _percent(utilization * 100), resetsAt: message.resetsAt);
+    return PluginWeeklyAllowance(
+      usedPercent: _percent(utilization * 100),
+      resetsAt: message.resetsAt,
+      readStartedAt: receivedAt,
+    );
   }
 
   int _percent(double value) => value.round().clamp(0, 100);

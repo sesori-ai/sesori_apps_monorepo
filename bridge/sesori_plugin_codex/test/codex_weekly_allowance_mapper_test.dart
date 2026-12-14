@@ -26,7 +26,7 @@ void main() {
       "ordinaryUsageAllowed": true,
     });
 
-    final allowance = mapper.fromReadResponse(response: response);
+    final allowance = mapper.fromReadResponse(response: response, readStartedAt: DateTime.utc(2026, 12, 14, 12));
 
     expect(allowance?.usedPercent, 35);
     expect(allowance?.resetsAt, DateTime.fromMillisecondsSinceEpoch(1766048400 * 1000, isUtc: true));
@@ -37,7 +37,7 @@ void main() {
       "rateLimits": {"primary": window(minutes: 10100, used: 61), "secondary": null},
     });
 
-    expect(mapper.fromReadResponse(response: response)?.usedPercent, 61);
+    expect(mapper.fromReadResponse(response: response, readStartedAt: DateTime.utc(2026, 12, 14, 12))?.usedPercent, 61);
   });
 
   test("returns null when no window lasts about a week", () {
@@ -47,6 +47,6 @@ void main() {
       "secondary": {"usedPercent": 22, "windowDurationMins": null, "resetsAt": null},
     });
 
-    expect(mapper.fromSnapshot(snapshot: snapshot), isNull);
+    expect(mapper.fromSnapshot(snapshot: snapshot, readStartedAt: DateTime.utc(2026, 12, 14, 12)), isNull);
   });
 }

@@ -26,7 +26,11 @@ void main() {
     test("a weekly allowance reading becomes the computer login's entry for its plugin", () {
       final event = mapEvent(
         BridgeSseWeeklyAllowanceChanged(
-          allowance: PluginWeeklyAllowance(usedPercent: 38, resetsAt: DateTime.utc(2026, 12, 18, 9)),
+          allowance: PluginWeeklyAllowance(
+            usedPercent: 38,
+            resetsAt: DateTime.utc(2026, 12, 18, 9),
+            readStartedAt: DateTime.utc(2026, 12, 14, 12),
+          ),
         ),
       );
 

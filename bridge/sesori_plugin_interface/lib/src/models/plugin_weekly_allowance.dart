@@ -5,4 +5,8 @@ class const PluginWeeklyAllowance({
 
   /// When the weekly window resets; null when the harness did not say.
   required final DateTime? resetsAt,
+
+  /// When the read that produced this reading started. Of two readings, the
+  /// later start is the newer one, whichever finished last.
+  required final DateTime readStartedAt,
 });
