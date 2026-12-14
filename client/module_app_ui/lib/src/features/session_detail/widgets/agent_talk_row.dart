@@ -39,18 +39,10 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
     final prego = context.prego;
     final loc = context.loc;
     final talk = widget.talk;
-    final agents = talk.agents;
     final links = SesoriAgentLinks.maybeOf(context);
     final header = TranscriptStepRow(
       leading: Icon(TablerRegular.messages, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-      // Named for who sent the talk's first message.
-      label: switch ((talk.lines.firstOrNull, [for (final agent in agents) agent.name])) {
-        // Only a message Sesori is still sending, or whose recipient the
-        // bridge didn't name, leaves the talk without a name.
-        (_, []) => loc.sesoriTalkFromSesoriToAgent,
-        (AgentTalkFromAgent(), final names) => loc.sesoriTalkToSesori(_joined(loc: loc, names: names)),
-        (_, final names) => loc.sesoriTalkFromSesori(_joined(loc: loc, names: names)),
-      },
+      label: _label(loc: loc, lines: talk.lines),
       detail: TextSpan(text: "· ${loc.sesoriTalkMessages(talk.lines.length)}"),
       live: talk.lines.any((line) => line is AgentTalkFromSesori && line.status == TranscriptStepStatus.running),
       color: null,
@@ -134,6 +126,35 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
         openAgent: links.openAgent,
       ),
     );
+  }
+
+  /// Named for who sent the talk's first message, joining only the agents on
+  /// that side: the ones who messaged Sesori, or the ones Sesori messaged. A
+  /// first message Sesori failed to send says so rather than read as sent.
+  static String _label({required AppLocalizations loc, required List<AgentTalkLine> lines}) {
+    switch (lines.firstOrNull) {
+      case AgentTalkFromSesori(status: TranscriptStepStatus.failed):
+        return loc.sesoriTalkNotSent;
+      case AgentTalkFromAgent():
+        final senders = {
+          for (final line in lines)
+            if (line case AgentTalkFromAgent(:final agentName)) agentName,
+        };
+        return loc.sesoriTalkToSesori(_joined(loc: loc, names: senders.toList()));
+      case AgentTalkFromSesori() || null:
+        final recipients = {
+          for (final line in lines)
+            if (line case AgentTalkFromSesori(
+              message: (agentId: _, :final agentName, text: _)?,
+              status: != TranscriptStepStatus.failed,
+            ))
+              agentName,
+        };
+        // Only a message Sesori is still sending, or whose recipient the
+        // bridge didn't name, leaves the talk without a name.
+        if (recipients.isEmpty) return loc.sesoriTalkFromSesoriToAgent;
+        return loc.sesoriTalkFromSesori(_joined(loc: loc, names: recipients.toList()));
+    }
   }
 
   /// "SEO", "SEO and Billing", "SEO, Dev and Billing".

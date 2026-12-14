@@ -396,7 +396,6 @@ void main() {
       expect(_shape(transcript, "n2"), isEmpty);
       expect(_shape(transcript, "m2"), ["parts[x2]"]);
       final talk = _onlyTalk(transcript, "m1");
-      expect(talk.agents, [(id: "SEO-id", name: "SEO"), (id: "Billing-id", name: "Billing")]);
       expect(talk.lines[2], isA<AgentTalkFromAgent>().having((line) => line.text, "text", "Done."));
       expect(
         talk.lines.first,

@@ -86,25 +86,7 @@ final class const TranscriptAgentTalkBlock({
   /// message the other way between Sesori and the same agent, anywhere later
   /// in the transcript.
   required final Map<String, AgentTalkLine> repliesByLineId,
-}) extends TranscriptBlock {
-  /// The agents Sesori talked with, in the order they first appear.
-  List<({String id, String name})> get agents {
-    final seen = <String>{};
-    return [
-      for (final line in lines)
-        if (switch (line) {
-              AgentTalkFromAgent(:final agentId, :final agentName) => (id: agentId, name: agentName),
-              AgentTalkFromSesori(message: (:final agentId, :final agentName, text: _)?) => (
-                id: agentId,
-                name: agentName,
-              ),
-              AgentTalkFromSesori(message: null) => null,
-            }
-            case final agent? when seen.add(agent.id))
-          agent,
-    ];
-  }
-}
+}) extends TranscriptBlock;
 
 /// One message inside a [TranscriptAgentTalkBlock].
 @immutable
