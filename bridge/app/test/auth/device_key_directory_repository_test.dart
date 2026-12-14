@@ -46,20 +46,19 @@ void main() {
     expect(server.fetches, 1);
   });
 
-  test("a key the cache does not list triggers a refetch, at most once per gap", () async {
+  test("a miss always asks the server, so a key enrolled right after a miss is found", () async {
     server.deviceKeys = [_phoneKey];
     await repository.isEnrolled(deviceKey: _phoneKey);
-    server.deviceKeys = [_phoneKey, _newPhoneKey];
 
     expect(await repository.isEnrolled(deviceKey: _newPhoneKey), isFalse);
-    expect(server.fetches, 1, reason: "a miss right after a fetch does not refetch");
+    expect(server.fetches, 2);
 
-    now = now.add(DeviceKeyDirectoryRepository.missRefetchGap);
+    server.deviceKeys = [_phoneKey, _newPhoneKey];
     expect(await repository.isEnrolled(deviceKey: _newPhoneKey), isTrue);
-    expect(server.fetches, 2);
+    expect(server.fetches, 3);
 
-    expect(await repository.isEnrolled(deviceKey: "unknown"), isFalse);
-    expect(server.fetches, 2);
+    expect(await repository.isEnrolled(deviceKey: _newPhoneKey), isTrue);
+    expect(server.fetches, 3, reason: "a hit is served from the cache");
   });
 
   test("the cache goes stale after 10 minutes", () async {

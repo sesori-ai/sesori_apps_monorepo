@@ -175,6 +175,9 @@ class BridgeRegistrationService({
   }
 
   Future<void> _deliverIdentityKey({required BridgeSummary summary}) async {
+    // A retry for a registration that was revoked or replaced meanwhile must
+    // not touch the current one's retry.
+    if (summary.id != _bridgeId) return;
     _identityKeyRetry?.cancel();
     switch (_identityKeyDelivery) {
       case ControlChannelIdentityKeyDelivery():
@@ -194,8 +197,8 @@ class BridgeRegistrationService({
             error,
             stackTrace,
           );
-          // Disposed meanwhile: shutdown must not leave a timer behind.
-          if (_registrations.isClosed) return;
+          // Disposed or re-registered meanwhile: leave no timer behind.
+          if (_registrations.isClosed || summary.id != _bridgeId) return;
           _identityKeyRetry = Timer(identityKeyRetryDelay, () => unawaited(_deliverIdentityKey(summary: summary)));
         }
     }

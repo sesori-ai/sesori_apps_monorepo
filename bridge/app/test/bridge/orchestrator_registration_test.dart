@@ -508,39 +508,59 @@ void main() {
     });
 
     test("a handshake still resolving when the relay reconnects is dropped with its parked frames", () async {
-      final phone = await _SigningPhone.create(crypto: crypto);
-      final directory = FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey});
-      final relay = await connect(directory: directory);
-      final directoryRead = Completer<void>();
-      directory.delay = directoryRead.future;
+      final output = await _captureLogOutput(() async {
+        final unknownPhone = await _SigningPhone.create(crypto: crypto);
+        final directory = FakeDeviceKeyDirectoryRepository();
+        final relay = await connect(directory: directory);
 
-      relay.socket.add(<int>[0, 7, ...utf8.encode(jsonEncode((await phone.signedKeyExchange()).toJson()))]);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      await relay.socket.close();
+        // A legacy phone hands the test the room key, so it can park a real request.
+        final legacyPhone = await _SigningPhone.create(crypto: crypto);
+        final ready = await _decryptReady(
+          response: await exchange(
+            socket: relay.socket,
+            messages: relay.messages,
+            connId: 8,
+            message: legacyPhone.legacyKeyExchange(),
+          ),
+          phoneKeyPair: legacyPhone.ephemeralKeyPair,
+        );
+        final encryptor = crypto.createSessionEncryptor(
+          SecretKey(base64Url.decode(base64Url.normalize(ready.roomKey))),
+        );
 
-      final socket = await relay.harness.relayServer.nextClient();
-      final messages = StreamIterator<dynamic>(socket);
-      addTearDown(messages.cancel);
-      expect(await messages.moveNext(), isTrue, reason: "auth");
-      directoryRead.complete();
-      directory.delay = null;
+        final directoryRead = Completer<void>();
+        directory.delay = directoryRead.future;
+        relay.socket.add(<int>[0, 7, ...utf8.encode(jsonEncode((await unknownPhone.signedKeyExchange()).toJson()))]);
+        await _sendEncrypted(
+          socket: relay.socket,
+          connId: 7,
+          encryptor: encryptor,
+          message: const RelayMessage.request(id: "parked", method: "GET", path: "/projects", headers: {}, body: null),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        directory.delay = null;
+        await relay.socket.close();
 
-      // The old handshake must not answer on the new relay connection.
-      final next = messages.moveNext();
-      final stray = await Future.any<bool>([
-        next.then((_) => true),
-        Future<bool>.delayed(const Duration(milliseconds: 200), () => false),
-      ]);
-      expect(stray, isFalse, reason: "no ready from the old relay connection's handshake");
+        // On the new relay connection, connection id 7 belongs to another phone.
+        final socket = await relay.harness.relayServer.nextClient();
+        final messages = StreamIterator<dynamic>(socket);
+        addTearDown(messages.cancel);
+        expect(await messages.moveNext(), isTrue, reason: "auth");
+        final newPhone = await _SigningPhone.create(crypto: crypto);
+        socket.add(<int>[0, 7, ...utf8.encode(jsonEncode(newPhone.legacyKeyExchange().toJson()))]);
+        expect(await messages.moveNext(), isTrue);
+        final reply = messages.current as List<int>;
+        expect(reply.sublist(0, 2), [0, 7]);
+        await _decryptReady(response: reply.sublist(2), phoneKeyPair: newPhone.ephemeralKeyPair);
 
-      // The same connection id starts cleanly on the new relay connection.
-      final newPhone = await _SigningPhone.create(crypto: crypto);
-      directory.enrolledDeviceKeys.add(newPhone.encodedDeviceKey);
-      socket.add(<int>[0, 7, ...utf8.encode(jsonEncode((await newPhone.signedKeyExchange()).toJson()))]);
-      expect(await next, isTrue);
-      final reply = messages.current as List<int>;
-      expect(reply.sublist(0, 2), [0, 7]);
-      await _decryptReady(response: reply.sublist(2), phoneKeyPair: newPhone.ephemeralKeyPair);
+        directoryRead.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      expect(
+        output,
+        isNot(contains("decrypted OK from connID=7")),
+        reason: "the old connection's parked request must never run as the new phone's",
+      );
     });
 
     test("a directory fetch failure rejects legacy and signed exchanges alike", () async {

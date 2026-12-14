@@ -112,6 +112,40 @@ void main() {
         unawaited(cli.dispose());
       });
     });
+
+    test("a write in flight when the bridge is revoked never retries for the revoked record", () {
+      fakeAsync((async) {
+        repository.putIdentityKeyError = const SocketException("auth server down");
+        final firstWrite = Completer<void>();
+        repository.putIdentityKeyDelay = firstWrite.future;
+        final cli = cliService();
+        unawaited(cli.ensureRegistered());
+        async.flushMicrotasks();
+        expect(repository.putIdentityKeys.single.bridgeId, "br_test1234");
+
+        final secondWrite = Completer<void>();
+        repository.putIdentityKeyDelay = secondWrite.future;
+        unawaited(cli.handleBridgeRevoked());
+        repository.nextBridgeId = "br_minted002";
+        unawaited(cli.ensureRegistered());
+        async.flushMicrotasks();
+        // The revoked record's write fails first, then the current one's.
+        firstWrite.complete();
+        async.flushMicrotasks();
+        secondWrite.complete();
+        async.flushMicrotasks();
+
+        repository.putIdentityKeyError = null;
+        async.elapse(BridgeRegistrationService.identityKeyRetryDelay * 3);
+
+        expect(repository.putIdentityKeys.map((call) => call.bridgeId), [
+          "br_test1234",
+          "br_minted002",
+          "br_minted002",
+        ]);
+        unawaited(cli.dispose());
+      });
+    });
   });
 
   group("BridgeRegistrationService.ensureRegistered", () {

@@ -18,17 +18,16 @@ class const _DeviceKeyDirectory({
 /// The cache serves for [cacheTtl], and only for the account it was fetched
 /// for: every read checks the current access token's `userId`, so after a
 /// switch to another account the old account's keys and legacy policy are
-/// never used. A device key the cache does not list triggers a refetch (at
-/// most once per [missRefetchGap]), so a phone enrolled a moment ago is
-/// accepted on its first or next attempt. Both reads fail closed: a fetch that
-/// fails throws, and the caller rejects the exchange.
+/// never used. A device key the cache does not list always triggers a
+/// refetch, so a phone enrolled a moment ago is accepted at once; only a
+/// phone signed in to the same account can cause one. Both reads fail closed:
+/// a fetch that fails throws, and the caller rejects the exchange.
 class DeviceKeyDirectoryRepository({
   required final AuthApi _api,
   required final TokenRefresher _tokenRefresher,
   required final Clock _clock,
 }) {
   static const cacheTtl = Duration(minutes: 10);
-  static const missRefetchGap = Duration(seconds: 30);
 
   _DeviceKeyDirectory? _cache;
 
@@ -36,13 +35,9 @@ class DeviceKeyDirectoryRepository({
   /// it) is enrolled on the account.
   Future<bool> isEnrolled({required String deviceKey}) async {
     final accessToken = await _tokenRefresher.getAccessToken();
-    final cache = _freshCache(accessToken: accessToken);
-    if (cache != null) {
-      if (cache.deviceKeys.contains(deviceKey)) return true;
-      // Anyone holding a token can mint unenrolled keys; refetch on a miss at
-      // most once per [missRefetchGap] so they cannot make every exchange wait on the auth server.
-      if (_clock.now().difference(cache.fetchedAt) < missRefetchGap) return false;
-    }
+    if (_freshCache(accessToken: accessToken)?.deviceKeys.contains(deviceKey) ?? false) return true;
+    // Only hits are served from the cache: a phone retries right after it
+    // enrolls, so a miss always asks the auth server.
     return (await _fetch(accessToken: accessToken)).deviceKeys.contains(deviceKey);
   }
 

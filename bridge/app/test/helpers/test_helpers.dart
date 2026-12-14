@@ -102,6 +102,9 @@ class FakeBridgeRegistrationRepository() implements BridgeRegistrationRepository
   /// When non-null, [putIdentityKey] throws this error instead of succeeding.
   Object? putIdentityKeyError;
 
+  /// When non-null, [putIdentityKey] waits for it before answering.
+  Future<void>? putIdentityKeyDelay;
+
   @override
   Future<BridgeSummary> register({
     required String name,
@@ -136,6 +139,7 @@ class FakeBridgeRegistrationRepository() implements BridgeRegistrationRepository
     required String refreshToken,
   }) async {
     putIdentityKeys.add((bridgeId: bridgeId, identityKey: identityKey, refreshToken: refreshToken));
+    await putIdentityKeyDelay;
     if (putIdentityKeyError case final error?) {
       throw error;
     }
