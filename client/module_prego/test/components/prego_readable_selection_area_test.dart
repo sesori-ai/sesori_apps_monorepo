@@ -411,6 +411,108 @@ void main() {
     expect(readInRebuildFrame, isNotNull);
   });
 
+  group("a message the selection keeps alive off screen takes streamed text", () {
+    const firstKey = Key("first");
+    const streamedKey = Key("streamed");
+
+    // A list keeps a message that holds part of the selection alive when it
+    // scrolls away. The message still rebuilds there, but the list lays out
+    // its new text only once it scrolls back.
+    Future<void> selectScrollAwayAndStream({
+      required WidgetTester tester,
+      required Widget Function({required bool streamed}) message,
+    }) async {
+      final streamed = ValueNotifier(false);
+      addTearDown(streamed.dispose);
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      final outer = GlobalKey<PregoReadableSelectionAreaState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PregoReadableSelectionArea(
+              key: outer,
+              child: ListView.builder(
+                controller: scroll,
+                itemCount: 20,
+                // Rows size to their text, as transcript rows do, so a
+                // change in a row's text lays out the list, not the row alone.
+                itemBuilder: (context, index) => Padding(
+                  padding: const EdgeInsets.only(bottom: 300),
+                  child: index == 0
+                      ? ValueListenableBuilder(
+                          valueListenable: streamed,
+                          builder: (context, streamed, _) =>
+                              PregoReadableSelectionArea(child: message(streamed: streamed)),
+                        )
+                      : PregoReadableSelectionArea(child: Text("Message $index.")),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      Future<void> drag({required Key textKey, required int from, required int to}) async {
+        final paragraph = _renderParagraph(tester: tester, textKey: textKey);
+        final gesture = await tester.startGesture(
+          _textPosition(paragraph: paragraph, offset: from),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await gesture.moveTo(_textPosition(paragraph: paragraph, offset: to));
+        await tester.pump();
+        await gesture.up();
+        await tester.pump();
+        await gesture.removePointer();
+      }
+
+      await drag(textKey: firstKey, from: 0, to: 5);
+      expect(outer.currentState?.selectedText, "First");
+
+      scroll.jumpTo(3000);
+      await tester.pump();
+      streamed.value = true;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      // Back on screen, the streamed text joins the selection.
+      scroll.jumpTo(0);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final streamedText = _renderParagraph(tester: tester, textKey: streamedKey).text.toPlainText();
+      await drag(textKey: streamedKey, from: 0, to: streamedText.length);
+      expect(outer.currentState?.selectedText, contains("Streamed text."));
+    }
+
+    testWidgets("beside the selected text", (tester) async {
+      await selectScrollAwayAndStream(
+        tester: tester,
+        message: ({required streamed}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text("First message.", key: firstKey),
+            if (streamed) const Text("Streamed text.", key: streamedKey),
+          ],
+        ),
+      );
+    });
+
+    testWidgets("in place of the selected text", (tester) async {
+      await selectScrollAwayAndStream(
+        tester: tester,
+        // A new widget, not an update, as a markdown block's kind changes.
+        message: ({required streamed}) => streamed
+            ? const Text("First message. Streamed text.", key: streamedKey)
+            : const Text("First message.", key: firstKey),
+      );
+    });
+  });
+
   testWidgets(
     "the toolbar stays at the selection's start while its end scrolls far out of view",
     (tester) async {
