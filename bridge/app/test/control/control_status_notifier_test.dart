@@ -8,6 +8,8 @@ import "package:test/test.dart";
 
 import "../helpers/fake_control_channel_client.dart";
 
+const String _identityKey = "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
+
 void main() {
   late FakeControlChannelClient client;
   late StreamController<List<PluginMetadata>> pluginMetadata;
@@ -25,6 +27,7 @@ void main() {
     notifier = ControlStatusNotifier(
       client: client,
       startupState: startupState.stream,
+      identityKey: _identityKey,
     );
     notifier.observeRuntime(
       pluginMetadata: pluginMetadata.stream,
@@ -69,7 +72,11 @@ void main() {
 
   test("reports waiting before runtime attachment and resends it on reconnect", () async {
     await notifier.dispose();
-    notifier = ControlStatusNotifier(client: client, startupState: startupState.stream)..start();
+    notifier = ControlStatusNotifier(
+      client: client,
+      startupState: startupState.stream,
+      identityKey: _identityKey,
+    )..start();
     startupState.add(ControlStartupState.waitingForServer);
     await pump();
     expect((client.sentMessages.last as ControlStatus).startup, ControlStartupState.waitingForServer);
@@ -303,6 +310,7 @@ void main() {
       expect(client.sentMessages, hasLength(1));
       final registered = client.sentMessages.single as ControlRegistered;
       expect(registered.bridgeId, "br_test1234");
+      expect(registered.identityKey, _identityKey);
     });
 
     test("a re-registration after revocation pushes the fresh id", () async {
@@ -343,6 +351,7 @@ void main() {
       expect(client.sentMessages, hasLength(2));
       final registered = client.sentMessages[0] as ControlRegistered;
       expect(registered.bridgeId, "br_test1234");
+      expect(registered.identityKey, _identityKey);
       final status = client.sentMessages[1] as ControlStatus;
       expect(status.unhealthyPlugins, isEmpty);
     });

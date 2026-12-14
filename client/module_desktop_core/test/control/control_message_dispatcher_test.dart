@@ -163,7 +163,7 @@ void main() {
   test("registered frames record the bridge id", () async {
     final WebSocket helper = await connectHelper();
 
-    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "bridge-9", identityKey: null));
+    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "bridge-9", identityKey: "key-9"));
     await statusTracker.statusStream.firstWhere((status) => status.bridgeId != null);
     await pumpEventQueue();
 
@@ -171,12 +171,6 @@ void main() {
     expect(bridgeIdStorage.registration?.bridgeId, "bridge-9");
     expect(bridgeIdStorage.registration?.accountId, "account-a");
     expect(statusTracker.registeredBridge?.accountId, "account-a");
-    verifyNever(
-      () => identityKeyService.syncIdentityKey(
-        bridgeId: any(named: "bridgeId"),
-        identityKey: any(named: "identityKey"),
-      ),
-    );
   });
 
   test("a registered identity key goes to the key directory", () async {
@@ -220,7 +214,7 @@ void main() {
     final WebSocket helper = await connectHelper();
 
     sendFromHelper(helper, const ControlMessage.restartToUpdate());
-    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "after-restart", identityKey: null));
+    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "after-restart", identityKey: "key-x"));
     await statusTracker.statusStream.firstWhere((status) => status.bridgeId != null);
 
     verify(() => updateService.requestRemoteRestart()).called(1);
@@ -230,7 +224,7 @@ void main() {
     final WebSocket helper = await connectHelper();
 
     helper.add("not json at all");
-    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "after-garbage", identityKey: null));
+    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "after-garbage", identityKey: "key-x"));
     await statusTracker.statusStream.firstWhere((status) => status.bridgeId != null);
 
     expect(statusTracker.status.bridgeId, "after-garbage");
@@ -244,7 +238,7 @@ void main() {
     sendFromHelper(helper, const ControlMessage.shutdown());
     sendFromHelper(helper, const ControlMessage.unregisterAndExit());
     sendFromHelper(helper, const ControlMessage.updateAvailability(ready: null));
-    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "still-alive", identityKey: null));
+    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "still-alive", identityKey: "key-x"));
     await statusTracker.statusStream.firstWhere((status) => status.bridgeId != null);
 
     expect(statusTracker.status.bridgeId, "still-alive");

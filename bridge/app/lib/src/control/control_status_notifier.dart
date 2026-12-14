@@ -20,8 +20,10 @@ import "../foundation/relay_client.dart";
 ///   hints (eligibility is not runtime residency);
 /// - relay connection state: [RelayClient.connectionState];
 /// - registration success: the auth-subsystem `registrations` stream, mapped
-///   to a `registered{bridgeId}` push so the GUI can persist a readable copy
-///   of the id before any crash/stop (offline-unregister fallback);
+///   to a `registered{bridgeId, identityKey}` push so the GUI can persist a
+///   readable copy of the id before any crash/stop (offline-unregister
+///   fallback) and register the bridge's identity key with its own refresh
+///   token (this bridge holds none);
 /// - active-session summary: fed by the Orchestrator's SSE pipeline through
 ///   [handleProjectsSummary] (the same already-built summary event phones
 ///   receive), so no second derivation path into the plugin exists;
@@ -36,6 +38,7 @@ import "../foundation/relay_client.dart";
 class ControlStatusNotifier({
   required final ControlChannelClient _client,
   required final Stream<ControlStartupState> _startupState,
+  required final String _identityKey,
 }) {
   final CompositeSubscription _subscriptions = CompositeSubscription();
 
@@ -113,7 +116,7 @@ class ControlStatusNotifier({
 
   void _handleRegistered(String bridgeId) {
     _bridgeId = bridgeId;
-    _send(ControlMessage.registered(bridgeId: bridgeId, identityKey: null));
+    _send(ControlMessage.registered(bridgeId: bridgeId, identityKey: _identityKey));
   }
 
   /// After a control-channel blip the GUI may have missed edge-triggered
@@ -125,7 +128,7 @@ class ControlStatusNotifier({
     if (state != ControlChannelConnectionState.connected) return;
     final bridgeId = _bridgeId;
     if (bridgeId != null) {
-      _send(ControlMessage.registered(bridgeId: bridgeId, identityKey: null));
+      _send(ControlMessage.registered(bridgeId: bridgeId, identityKey: _identityKey));
     }
     _pushStatus(force: true);
   }

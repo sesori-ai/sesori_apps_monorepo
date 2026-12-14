@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/auth/bridge_id_provider.dart";
 import "package:sesori_bridge/src/auth/bridge_id_storage.dart";
 import "package:sesori_bridge/src/auth/bridge_registration_repository.dart";
 import "package:sesori_bridge/src/auth/bridge_registration_service.dart";
+import "package:sesori_bridge/src/auth/device_key_directory_repository.dart";
 import "package:sesori_bridge/src/auth/token_refresher.dart";
 import "package:sesori_bridge/src/foundation/relay_client.dart";
 import "package:sesori_bridge/src/orchestrator.dart";
@@ -92,6 +93,15 @@ class FakeBridgeRegistrationRepository() implements BridgeRegistrationRepository
   /// The id returned from successful [register] calls.
   String nextBridgeId = "br_test1234";
 
+  /// The identity key the registered record reports.
+  String? registeredIdentityKey;
+
+  /// The `(bridgeId, identityKey, refreshToken)` of each [putIdentityKey] call.
+  final List<({String bridgeId, String identityKey, String refreshToken})> putIdentityKeys = [];
+
+  /// When non-null, [putIdentityKey] throws this error instead of succeeding.
+  Object? putIdentityKeyError;
+
   @override
   Future<BridgeSummary> register({
     required String name,
@@ -115,8 +125,20 @@ class FakeBridgeRegistrationRepository() implements BridgeRegistrationRepository
       addedAt: DateTime.utc(2026, 6, 1),
       lastSeenAt: null,
       kind: null,
-      identityKey: null,
+      identityKey: registeredIdentityKey,
     );
+  }
+
+  @override
+  Future<void> putIdentityKey({
+    required String bridgeId,
+    required String identityKey,
+    required String refreshToken,
+  }) async {
+    putIdentityKeys.add((bridgeId: bridgeId, identityKey: identityKey, refreshToken: refreshToken));
+    if (putIdentityKeyError case final error?) {
+      throw error;
+    }
   }
 
   @override
@@ -138,7 +160,32 @@ BridgeRegistrationService createFakeBridgeRegistrationService({
     hostName: "test-host",
     platform: "macos",
     kind: BridgeKind.cli,
+    identityKeyDelivery: const ControlChannelIdentityKeyDelivery(),
   );
+}
+
+/// A [DeviceKeyDirectoryRepository] that answers from memory. By default no
+/// device is enrolled and legacy (v1.16) clients are accepted.
+class FakeDeviceKeyDirectoryRepository({
+  Set<String> enrolledDeviceKeys = const {},
+  var bool refusesLegacyClients = false,
+}) implements DeviceKeyDirectoryRepository {
+  final Set<String> enrolledDeviceKeys = {...enrolledDeviceKeys};
+
+  /// When non-null, every read throws this error, as a failed fetch does.
+  Object? fetchError;
+
+  @override
+  Future<bool> isEnrolled({required String deviceKey}) async {
+    if (fetchError case final error?) throw error;
+    return enrolledDeviceKeys.contains(deviceKey);
+  }
+
+  @override
+  Future<bool> legacyClientsRefused() async {
+    if (fetchError case final error?) throw error;
+    return refusesLegacyClients;
+  }
 }
 
 class FakeFailureReporter() implements FailureReporter {

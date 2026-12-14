@@ -275,6 +275,8 @@ class _ConcurrencyHarness._({
       accessTokenProvider: FakeAccessTokenProvider(),
       tokenRefresher: FakeTokenRefresher(),
       bridgeRegistrationService: registrationService,
+      identityKeyPair: await RelayCryptoService().generateIdentityKeyPair(),
+      deviceKeyDirectory: FakeDeviceKeyDirectoryRepository(),
       failureReporter: failureReporter,
       filesystemAccessOk: true,
       bridgeKind: BridgeKind.cli,

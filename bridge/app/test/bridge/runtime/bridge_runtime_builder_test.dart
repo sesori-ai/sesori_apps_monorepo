@@ -64,6 +64,8 @@ void main() {
       accessTokenProvider: FakeAccessTokenProvider(),
       tokenRefresher: FakeTokenRefresher(),
       bridgeRegistrationService: createFakeBridgeRegistrationService(),
+      identityKeyPair: await RelayCryptoService().generateIdentityKeyPair(),
+      deviceKeyDirectory: FakeDeviceKeyDirectoryRepository(),
       failureReporter: failureReporter,
       filesystemAccessOk: true,
       bridgeKind: BridgeKind.cli,

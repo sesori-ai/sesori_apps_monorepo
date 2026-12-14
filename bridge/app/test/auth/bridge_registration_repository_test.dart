@@ -101,5 +101,6 @@ BridgeRegistrationRepository _repository({
           },
     ),
     machineIdApi: MachineIdApi.forPlatform(platform: PlatformOs.linux, commandExecutor: runner),
+    machineIdOverride: null,
   );
 }

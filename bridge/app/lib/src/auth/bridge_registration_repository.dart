@@ -12,6 +12,9 @@ import "machine_id_api.dart";
 class BridgeRegistrationRepository({
   required final AuthApi _api,
   required final MachineIdApi _machineIdApi,
+  // Test-only `--host-key-override`: stands in for the machine identifier so
+  // two bridges on one machine register as distinct hosts.
+  required final String? _machineIdOverride,
 }) {
   /// Read once per process: the machine identifier does not change while the
   /// bridge runs.
@@ -35,6 +38,16 @@ class BridgeRegistrationRepository({
     );
   }
 
+  /// Sets or replaces the identity key of [bridgeId] in the auth server's key
+  /// directory, authorized by the account's [refreshToken].
+  Future<void> putIdentityKey({
+    required String bridgeId,
+    required String identityKey,
+    required String refreshToken,
+  }) {
+    return _api.putBridgeIdentityKey(bridgeId: bridgeId, identityKey: identityKey, refreshToken: refreshToken);
+  }
+
   /// Removes the registration identified by [bridgeId].
   Future<void> unregister({
     required String bridgeId,
@@ -51,7 +64,7 @@ class BridgeRegistrationRepository({
   }
 
   Future<String?> _readHostKey() async {
-    final machineId = await _machineIdApi.readMachineId();
+    final machineId = _machineIdOverride ?? await _machineIdApi.readMachineId();
     if (machineId == null) {
       Log.w("[registration] no machine identifier; registering without a host key");
       return null;

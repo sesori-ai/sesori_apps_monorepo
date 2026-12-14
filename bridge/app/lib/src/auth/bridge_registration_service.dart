@@ -2,13 +2,29 @@ import "dart:async";
 import "dart:io";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
-import "package:sesori_shared/sesori_shared.dart" show BridgeKind;
+import "package:sesori_shared/sesori_shared.dart" show BridgeKind, BridgeSummary;
 
 import "auth_api.dart";
 import "bridge_id_provider.dart";
 import "bridge_id_storage.dart";
 import "bridge_registration_repository.dart";
 import "token_refresher.dart";
+
+/// How a registration gets this bridge's identity key into the auth server's
+/// key directory.
+sealed class const BridgeIdentityKeyDelivery();
+
+/// A standalone (CLI) bridge writes [identityKey] itself with its own refresh
+/// token whenever the registered record holds a different key.
+final class const RefreshTokenIdentityKeyDelivery({
+  required final String identityKey,
+  required final Future<String> Function() readRefreshToken,
+}) extends BridgeIdentityKeyDelivery;
+
+/// A desktop-hosted bridge holds only an access token. The ControlStatusNotifier
+/// sends its key on every `registered` control message, and the desktop app
+/// registers it with the app's own refresh token.
+final class const ControlChannelIdentityKeyDelivery() extends BridgeIdentityKeyDelivery;
 
 /// Registers this bridge with the auth server and tracks the assigned
 /// bridge id across reconnects.
@@ -25,13 +41,18 @@ class BridgeRegistrationService({
   required String hostName,
   required final String _platform,
   required final BridgeKind _kind,
+  required final BridgeIdentityKeyDelivery _identityKeyDelivery,
 }) implements BridgeIdProvider {
   static const fallbackName = "sesori-bridge";
+
+  /// How long a failed identity-key write waits before it is tried again.
+  static const identityKeyRetryDelay = Duration(minutes: 1);
 
   final String _hostName = sanitizeBridgeName(name: hostName);
   bool _registered = false;
   String? _bridgeId;
   final StreamController<String> _registrations = StreamController<String>.broadcast();
+  Timer? _identityKeyRetry;
 
   /// The bridge platform name reported to the auth server.
   static String currentPlatformName() {
@@ -70,6 +91,11 @@ class BridgeRegistrationService({
   /// existing registration; the returned id is persisted to its file.
   /// Throws on failure so the caller can fail the connect attempt and retry
   /// on its existing backoff.
+  ///
+  /// Each real registration then delivers the identity key (see
+  /// [BridgeIdentityKeyDelivery]) before it returns, so a fresh run's key is
+  /// in the directory before the relay connects. A failed key write is logged
+  /// and retried after [identityKeyRetryDelay]; it never fails registration.
   Future<void> ensureRegistered() async {
     if (_registered) {
       return;
@@ -94,6 +120,7 @@ class BridgeRegistrationService({
     if (!_registrations.isClosed) {
       _registrations.add(summary.id);
     }
+    await _deliverIdentityKey(summary: summary);
   }
 
   /// Clears the in-memory and persisted bridge id and resets the
@@ -103,6 +130,7 @@ class BridgeRegistrationService({
   /// The next [ensureRegistered] call re-registers from scratch and receives
   /// a fresh server-minted bridge id.
   Future<void> handleBridgeRevoked() async {
+    _identityKeyRetry?.cancel();
     _registered = false;
     _bridgeId = null;
     try {
@@ -140,8 +168,36 @@ class BridgeRegistrationService({
 
   /// Closes the [registrations] stream. Idempotent.
   Future<void> dispose() async {
+    _identityKeyRetry?.cancel();
     if (!_registrations.isClosed) {
       await _registrations.close();
+    }
+  }
+
+  Future<void> _deliverIdentityKey({required BridgeSummary summary}) async {
+    _identityKeyRetry?.cancel();
+    switch (_identityKeyDelivery) {
+      case ControlChannelIdentityKeyDelivery():
+        return;
+      case RefreshTokenIdentityKeyDelivery(:final identityKey, :final readRefreshToken):
+        if (summary.identityKey == identityKey) return;
+        try {
+          await _repository.putIdentityKey(
+            bridgeId: summary.id,
+            identityKey: identityKey,
+            refreshToken: await readRefreshToken(),
+          );
+          Log.i("[identity] registered this bridge's identity key for ${summary.id}");
+        } on Object catch (error, stackTrace) {
+          Log.w(
+            "[identity] failed to register this bridge's identity key; retrying in $identityKeyRetryDelay",
+            error,
+            stackTrace,
+          );
+          // Disposed meanwhile: shutdown must not leave a timer behind.
+          if (_registrations.isClosed) return;
+          _identityKeyRetry = Timer(identityKeyRetryDelay, () => unawaited(_deliverIdentityKey(summary: summary)));
+        }
     }
   }
 

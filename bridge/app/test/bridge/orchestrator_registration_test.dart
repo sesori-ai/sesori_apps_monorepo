@@ -246,6 +246,199 @@ void main() {
     });
   });
 
+  group("OrchestratorSession verified key exchange (fake relay)", () {
+    final crypto = RelayCryptoService();
+
+    Future<({_RegistrationHarness harness, WebSocket socket, StreamIterator<dynamic> messages})> connect({
+      required FakeDeviceKeyDirectoryRepository directory,
+      SimpleKeyPair? identityKeyPair,
+    }) async {
+      final harness = await _RegistrationHarness.start(
+        repository: FakeBridgeRegistrationRepository()..nextBridgeId = "br_first001",
+        identityKeyPair: identityKeyPair,
+        deviceKeyDirectory: directory,
+      );
+      addTearDown(harness.close);
+      final socket = await harness.relayServer.nextClient();
+      final messages = StreamIterator<dynamic>(socket);
+      addTearDown(messages.cancel);
+      expect(await messages.moveNext(), isTrue);
+      return (harness: harness, socket: socket, messages: messages);
+    }
+
+    Future<List<int>> exchange({
+      required WebSocket socket,
+      required StreamIterator<dynamic> messages,
+      required int connId,
+      required RelayKeyExchange message,
+    }) async {
+      socket.add(<int>[0, connId, ...utf8.encode(jsonEncode(message.toJson()))]);
+      expect(await messages.moveNext(), isTrue);
+      final reply = messages.current as List<int>;
+      expect(reply.sublist(0, 2), [0, connId]);
+      return reply.sublist(2);
+    }
+
+    Future<void> expectRejected({
+      required List<int> reply,
+      required KeyExchangeRejectedReason reason,
+      required _RegistrationHarness harness,
+    }) async {
+      expect(
+        RelayMessage.fromJson(jsonDecodeMap(utf8.decode(reply))),
+        RelayMessage.keyExchangeRejected(reason: reason),
+      );
+      final phoneConnected = await Future.any<bool>([
+        harness.session.firstPhoneConnected.then((_) => true),
+        Future<bool>.delayed(const Duration(milliseconds: 100), () => false),
+      ]);
+      expect(phoneConnected, isFalse, reason: "a rejected exchange must not activate a phone");
+    }
+
+    test("an enrolled phone gets a ready signed by the bridge identity key", () async {
+      final identityKeyPair = await crypto.generateIdentityKeyPair();
+      final phone = await _SigningPhone.create(crypto: crypto);
+      final relay = await connect(
+        directory: FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey}),
+        identityKeyPair: identityKeyPair,
+      );
+
+      final reply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 7,
+        message: await phone.signedKeyExchange(),
+      );
+
+      final ready = await _decryptReady(response: reply, phoneKeyPair: phone.ephemeralKeyPair);
+      expect(ready.bridgeId, "br_first001");
+      final verified = await crypto.verifyBridgeReady(
+        identityKey: await identityKeyPair.extractPublicKey(),
+        phoneEphemeralKey: await phone.ephemeralKeyPair.extractPublicKey(),
+        bridgeEphemeralKey: SimplePublicKey(reply.sublist(0, 32), type: KeyPairType.x25519),
+        deviceKey: await phone.deviceKeyPair.extractPublicKey(),
+        bridgeId: "br_first001",
+        signature: ready.signature ?? "",
+      );
+      expect(verified, isTrue);
+      await relay.harness.session.firstPhoneConnected.timeout(const Duration(seconds: 2));
+    });
+
+    test("a token holder posing as a new phone with an unenrolled key is rejected", () async {
+      final phone = await _SigningPhone.create(crypto: crypto);
+      final relay = await connect(directory: FakeDeviceKeyDirectoryRepository());
+
+      final reply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 7,
+        message: await phone.signedKeyExchange(),
+      );
+
+      await expectRejected(reply: reply, reason: KeyExchangeRejectedReason.unknownDeviceKey, harness: relay.harness);
+    });
+
+    test("a relay swapping in its own ephemeral key fails the signature and gets no room key", () async {
+      final phone = await _SigningPhone.create(crypto: crypto);
+      final relayKeyPair = await crypto.generateKeyPair();
+      final relay = await connect(
+        directory: FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey}),
+      );
+      final signed = await phone.signedKeyExchange();
+
+      final reply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 7,
+        message: RelayKeyExchange(
+          publicKey: base64Url.encode((await relayKeyPair.extractPublicKey()).bytes).replaceAll("=", ""),
+          deviceKey: signed.deviceKey,
+          signature: signed.signature,
+        ),
+      );
+
+      await expectRejected(reply: reply, reason: KeyExchangeRejectedReason.invalidSignature, harness: relay.harness);
+    });
+
+    test("a replayed signed exchange gets a ready the relay cannot open", () async {
+      final phone = await _SigningPhone.create(crypto: crypto);
+      final relayKeyPair = await crypto.generateKeyPair();
+      final relay = await connect(
+        directory: FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey}),
+      );
+
+      final reply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 9,
+        message: await phone.signedKeyExchange(),
+      );
+
+      await expectLater(_decryptReady(response: reply, phoneKeyPair: relayKeyPair), throwsA(anything));
+    });
+
+    test("a legacy phone is served while the account allows legacy clients", () async {
+      final relay = await connect(directory: FakeDeviceKeyDirectoryRepository());
+      final phone = await _SigningPhone.create(crypto: crypto);
+
+      final reply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 7,
+        message: phone.legacyKeyExchange(),
+      );
+
+      final ready = await _decryptReady(response: reply, phoneKeyPair: phone.ephemeralKeyPair);
+      expect(ready.signature, isNull);
+      await relay.harness.session.firstPhoneConnected.timeout(const Duration(seconds: 2));
+    });
+
+    test("a legacy phone is rejected once the account refuses legacy clients", () async {
+      final relay = await connect(directory: FakeDeviceKeyDirectoryRepository(refusesLegacyClients: true));
+      final phone = await _SigningPhone.create(crypto: crypto);
+
+      final reply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 7,
+        message: phone.legacyKeyExchange(),
+      );
+
+      await expectRejected(reply: reply, reason: KeyExchangeRejectedReason.legacyClientRefused, harness: relay.harness);
+    });
+
+    test("a directory fetch failure rejects legacy and signed exchanges alike", () async {
+      final phone = await _SigningPhone.create(crypto: crypto);
+      final directory = FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey})
+        ..fetchError = const SocketException("offline");
+      final relay = await connect(directory: directory);
+
+      final legacyReply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 7,
+        message: phone.legacyKeyExchange(),
+      );
+      await expectRejected(
+        reply: legacyReply,
+        reason: KeyExchangeRejectedReason.directoryUnavailable,
+        harness: relay.harness,
+      );
+
+      final signedReply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 8,
+        message: await phone.signedKeyExchange(),
+      );
+      await expectRejected(
+        reply: signedReply,
+        reason: KeyExchangeRejectedReason.directoryUnavailable,
+        harness: relay.harness,
+      );
+    });
+  });
+
   group("OrchestratorSession routed request boundaries", () {
     test("a current response send failure closes that handle and reconnects", () async {
       final repository = FakeBridgeRegistrationRepository()..nextBridgeId = "br_sendfail01";
@@ -521,6 +714,8 @@ class _RegistrationHarness._({
     required FakeBridgeRegistrationRepository repository,
     Future<void>? connectReturnDelay,
     ReconnectBackoffPolicy backoffPolicy = _registrationTestBackoff,
+    SimpleKeyPair? identityKeyPair,
+    FakeDeviceKeyDirectoryRepository? deviceKeyDirectory,
   }) async {
     final relayServer = await _CountingRelayServer.start();
     final database = createTestDatabase();
@@ -533,6 +728,7 @@ class _RegistrationHarness._({
       hostName: "test-host",
       platform: "macos",
       kind: BridgeKind.cli,
+      identityKeyDelivery: const ControlChannelIdentityKeyDelivery(),
     );
     final lifecycleService = await createSinglePluginLifecycleService(plugin: plugin);
     final httpClient = http.Client();
@@ -571,6 +767,8 @@ class _RegistrationHarness._({
       accessTokenProvider: FakeAccessTokenProvider(),
       tokenRefresher: FakeTokenRefresher(),
       bridgeRegistrationService: registrationService,
+      identityKeyPair: identityKeyPair ?? await RelayCryptoService().generateIdentityKeyPair(),
+      deviceKeyDirectory: deviceKeyDirectory ?? FakeDeviceKeyDirectoryRepository(),
       failureReporter: FakeFailureReporter(),
       filesystemAccessOk: true,
       bridgeKind: BridgeKind.cli,
@@ -715,6 +913,42 @@ Future<({WebSocket socket, StreamIterator<dynamic> messages, SessionEncryptor en
   final roomKey = SecretKey(base64Url.decode(base64Url.normalize(ready.roomKey)));
   await harness.session.firstPhoneConnected.timeout(const Duration(seconds: 2));
   return (socket: socket, messages: messages, encryptor: crypto.createSessionEncryptor(roomKey));
+}
+
+/// A v2 phone: an X25519 ephemeral key plus an Ed25519 device key.
+class _SigningPhone._({
+  required final RelayCryptoService crypto,
+  required final SimpleKeyPair ephemeralKeyPair,
+  required final SimpleKeyPair deviceKeyPair,
+  required final String encodedEphemeralKey,
+  required final String encodedDeviceKey,
+}) {
+  static Future<_SigningPhone> create({required RelayCryptoService crypto}) async {
+    final ephemeralKeyPair = await crypto.generateKeyPair();
+    final deviceKeyPair = await crypto.generateIdentityKeyPair();
+    return _SigningPhone._(
+      crypto: crypto,
+      ephemeralKeyPair: ephemeralKeyPair,
+      deviceKeyPair: deviceKeyPair,
+      encodedEphemeralKey: base64Url.encode((await ephemeralKeyPair.extractPublicKey()).bytes).replaceAll("=", ""),
+      encodedDeviceKey: crypto.encodeIdentityPublicKey(key: await deviceKeyPair.extractPublicKey()),
+    );
+  }
+
+  RelayKeyExchange legacyKeyExchange() {
+    return RelayKeyExchange(publicKey: encodedEphemeralKey, deviceKey: null, signature: null);
+  }
+
+  Future<RelayKeyExchange> signedKeyExchange() async {
+    return RelayKeyExchange(
+      publicKey: encodedEphemeralKey,
+      deviceKey: encodedDeviceKey,
+      signature: await crypto.signPhoneKeyExchange(
+        deviceKeyPair: deviceKeyPair,
+        phoneEphemeralKey: await ephemeralKeyPair.extractPublicKey(),
+      ),
+    );
+  }
 }
 
 Future<RelayReady> _decryptReady({required List<int> response, required SimpleKeyPair phoneKeyPair}) async {

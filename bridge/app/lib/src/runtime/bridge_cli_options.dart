@@ -18,6 +18,12 @@ class const BridgeCliOptions({
   /// Loopback control-channel URL supplied by a GUI supervisor via
   /// `--control-url`. `null` in standalone mode. See [isSupervised].
   required final String? controlUrl,
+
+  /// Test-only `--host-key-override`: replaces the machine identifier the
+  /// registration host key is derived from, so two bridges on one machine
+  /// (each with its own `--data-dir`) register as distinct computers. `null`
+  /// in normal use.
+  required final String? hostKeyOverride,
 }) {
   /// Whether the bridge runs under a GUI supervisor (the desktop app). True
   /// exactly when `--control-url` was supplied; in that mode the bridge
@@ -53,6 +59,8 @@ class const BridgeCliOptions({
     // a standalone invocation; it is parsed only when supervised mode is active.
     final controlUrlRaw = results.option("control-url")?.trim();
     final controlUrl = (controlUrlRaw != null && controlUrlRaw.isNotEmpty) ? controlUrlRaw : null;
+    final hostKeyOverrideRaw = results.option("host-key-override")?.trim();
+    final hostKeyOverride = (hostKeyOverrideRaw != null && hostKeyOverrideRaw.isNotEmpty) ? hostKeyOverrideRaw : null;
 
     return BridgeCliOptions(
       cliArgs: cliArgs,
@@ -62,6 +70,7 @@ class const BridgeCliOptions({
       debugPort: debugPortRaw == null ? null : int.tryParse(debugPortRaw),
       logLevelName: _optionWithDefault(results: results, name: "log-level"),
       controlUrl: controlUrl,
+      hostKeyOverride: hostKeyOverride,
     );
   }
 

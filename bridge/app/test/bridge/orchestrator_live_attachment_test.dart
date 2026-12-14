@@ -406,6 +406,8 @@ class _LiveAttachmentHarness({
       accessTokenProvider: FakeAccessTokenProvider(),
       tokenRefresher: FakeTokenRefresher(token: "token"),
       bridgeRegistrationService: createFakeBridgeRegistrationService(),
+      identityKeyPair: await RelayCryptoService().generateIdentityKeyPair(),
+      deviceKeyDirectory: FakeDeviceKeyDirectoryRepository(),
       failureReporter: failureReporter,
       filesystemAccessOk: true,
       bridgeKind: BridgeKind.cli,

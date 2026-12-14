@@ -41,6 +41,7 @@ import "api/sesori_server_api.dart";
 import "api/shell_command_api.dart";
 import "auth/access_token_provider.dart";
 import "auth/bridge_registration_service.dart";
+import "auth/device_key_directory_repository.dart";
 import "auth/token_refresh_exception.dart";
 import "auth/token_refresher.dart";
 import "control/control_status_notifier.dart";
@@ -407,6 +408,9 @@ class Orchestrator({
   required final AccessTokenProvider _accessTokenProvider,
   required final TokenRefresher _tokenRefresher,
   required final BridgeRegistrationService _bridgeRegistrationService,
+  // The bridge identity key I_b, which signs every v2 `ready`.
+  required final SimpleKeyPair _identityKeyPair,
+  required final DeviceKeyDirectoryRepository _deviceKeyDirectory,
   required final FailureReporter _failureReporter,
   required final bool _filesystemAccessOk,
   required final BridgeKind _bridgeKind,
@@ -724,7 +728,11 @@ class Orchestrator({
     final roomKey = _generateRoomKey();
     final cryptoService = RelayCryptoService();
     final sessionEncryptor = cryptoService.createSessionEncryptor(SecretKey(roomKey));
-    final keyExchangeManager = KeyExchangeManager(roomKey: roomKey, cryptoService: cryptoService);
+    final keyExchangeManager = KeyExchangeManager(
+      roomKey: roomKey,
+      identityKeyPair: _identityKeyPair,
+      cryptoService: cryptoService,
+    );
     final bytesSentController = StreamController<int>.broadcast();
     final localWireEventsController = StreamController<SesoriSseEvent>.broadcast();
     final sseManager = SSEManager(
@@ -1581,6 +1589,7 @@ class Orchestrator({
       accessTokenProvider: _accessTokenProvider,
       tokenRefresher: _tokenRefresher,
       bridgeRegistrationService: _bridgeRegistrationService,
+      deviceKeyDirectory: _deviceKeyDirectory,
       sessionEncryptor: sessionEncryptor,
       keyExchangeManager: keyExchangeManager,
       sseManager: sseManager,
@@ -1752,6 +1761,7 @@ class OrchestratorSession._({
   required final AccessTokenProvider _accessTokenProvider,
   required final TokenRefresher _tokenRefresher,
   required final BridgeRegistrationService _bridgeRegistrationService,
+  required final DeviceKeyDirectoryRepository _deviceKeyDirectory,
   required final SessionEncryptor _sessionEncryptor,
   required final KeyExchangeManager _keyExchangeManager,
   required final SSEManager _sseManager,
@@ -3502,6 +3512,38 @@ class OrchestratorSession._({
     }
   }
 
+  /// Resolves an inspected key exchange against the account's device-key
+  /// directory. A signed exchange must name an enrolled device key and never
+  /// falls back to legacy; an unsigned one is served only while the account
+  /// accepts legacy clients. Fails closed: a directory that cannot be read
+  /// rejects the exchange.
+  Future<KeyExchangeDecision> _decideKeyExchange({required KeyExchangeClaim claim, required int connID}) async {
+    try {
+      switch (claim) {
+        case InvalidKeyExchangeClaim():
+          return const RejectKeyExchange(reason: KeyExchangeRejectedReason.invalidSignature);
+        case SignedKeyExchangeClaim(:final encodedDeviceKey):
+          if (!await _deviceKeyDirectory.isEnrolled(deviceKey: encodedDeviceKey)) {
+            return const RejectKeyExchange(reason: KeyExchangeRejectedReason.unknownDeviceKey);
+          }
+          return AcceptSignedKeyExchange(claim: claim);
+        // COMPATIBILITY 2026-12-14 (v2.0.0): v1.16 apps cannot sign. Remove once legacy clients are refused for good
+        // (sesori-1x-removal).
+        case LegacyKeyExchangeClaim():
+          if (await _deviceKeyDirectory.legacyClientsRefused()) {
+            return const RejectKeyExchange(reason: KeyExchangeRejectedReason.legacyClientRefused);
+          }
+          // One line per legacy exchange, so the share of v1.16 apps is visible
+          // before legacy clients are refused.
+          Log.w("serving a legacy (unsigned) key exchange to connID=$connID (v1.16 app)");
+          return AcceptLegacyKeyExchange(claim: claim);
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("device-key directory unavailable; rejecting the key exchange from connID=$connID", error, stackTrace);
+      return const RejectKeyExchange(reason: KeyExchangeRejectedReason.directoryUnavailable);
+    }
+  }
+
   Future<void> _runRelayLoop({
     required StreamIterator<RelayClientMessage> iterator,
     required Future<bool> firstRead,
@@ -3579,20 +3621,45 @@ class OrchestratorSession._({
             break processMessage;
           }
 
-          Uint8List encrypted;
+          final bridgeId = _bridgeRegistrationService.bridgeId;
+          if (bridgeId == null) {
+            Log.w("ignoring key exchange from connID=$connID: this bridge is not registered");
+            break processMessage;
+          }
+
+          KeyExchangeReply reply;
           try {
-            encrypted = await _keyExchangeManager.handleKeyExchange(message: relayMessage);
-            Log.d("key exchange OK, sending ready to connID=$connID");
+            final claim = await _keyExchangeManager.inspect(message: relayMessage);
+            reply = await _keyExchangeManager.respond(
+              decision: await _decideKeyExchange(claim: claim, connID: connID),
+              bridgeId: bridgeId,
+            );
           } catch (e, st) {
             Log.e("failed key exchange for connId $connID", e, st);
             break processMessage;
+          }
+
+          switch (reply) {
+            case KeyExchangeRejectedReply(:final payload, :final reason):
+              Log.w("rejected key exchange from connID=$connID: ${reason.name}");
+              try {
+                _sendIfCurrent(connection: connection, connID: connID, payload: payload);
+              } on Object catch (error, stackTrace) {
+                if (_cancelled) {
+                  throw StateError("cancelled");
+                }
+                Log.w("failed to send key_exchange_rejected to connID=$connID", error, stackTrace);
+              }
+              break processMessage;
+            case KeyExchangeReadyReply():
+              Log.d("key exchange OK, sending ready to connID=$connID");
           }
 
           try {
             final outcome = _sendIfCurrent(
               connection: connection,
               connID: connID,
-              payload: encrypted,
+              payload: reply.payload,
             );
             if (outcome == RelaySendOutcome.stale) {
               throw StateError("relay connection changed before key exchange completed");

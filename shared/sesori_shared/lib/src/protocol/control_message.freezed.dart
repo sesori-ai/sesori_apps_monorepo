@@ -661,7 +661,7 @@ class ControlRegistered implements ControlMessage {
   factory ControlRegistered.fromJson(Map<String, dynamic> json) => _$ControlRegisteredFromJson(json);
 
  final  String bridgeId;
- final  String? identityKey;
+ final  String identityKey;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -702,7 +702,7 @@ abstract mixin class $ControlRegisteredCopyWith<$Res> implements $ControlMessage
   factory $ControlRegisteredCopyWith(ControlRegistered value, $Res Function(ControlRegistered) _then) = _$ControlRegisteredCopyWithImpl;
 @useResult
 $Res call({
- String bridgeId, String? identityKey
+ String bridgeId, String identityKey
 });
 
 
@@ -719,11 +719,11 @@ class _$ControlRegisteredCopyWithImpl<$Res>
 
 /// Create a copy of ControlMessage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,Object? identityKey = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,Object? identityKey = null,}) {
   return _then(ControlRegistered(
 bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
-as String,identityKey: freezed == identityKey ? _self.identityKey : identityKey // ignore: cast_nullable_to_non_nullable
-as String?,
+as String,identityKey: null == identityKey ? _self.identityKey : identityKey // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

@@ -180,7 +180,8 @@ BridgeCliOptions _parseOptions({required List<String> args}) {
       defaultsTo: "info",
       allowed: ["verbose", "debug", "info", "warning", "error"],
     )
-    ..addOption("control-url", hide: true);
+    ..addOption("control-url", hide: true)
+    ..addOption("host-key-override", hide: true);
 
   final results = parser.parse(args);
   return BridgeCliOptions.fromArgResults(
