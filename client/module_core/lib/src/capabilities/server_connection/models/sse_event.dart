@@ -46,6 +46,7 @@ class SseEvent({required final SesoriSseEvent data, final String? directory}) {
     SesoriDesktopUpdateChanged() ||
     SesoriPluginManagementChanged() ||
     SesoriPluginInstallProgress() ||
+    SesoriWeeklyAllowanceChanged() ||
     SesoriPluginAuthenticationProgress() ||
     SesoriSessionOptionsUpdated() ||
     SesoriPermissionUpdated() ||

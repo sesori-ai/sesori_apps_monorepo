@@ -110,6 +110,13 @@ class TestPluginRuntime({
   @override
   bool supportsSideQuestions({required String pluginId}) => sideQuestionPluginIds.contains(pluginId);
 
+  /// Plugin ids whose descriptor reports weekly allowances: none unless a
+  /// test adds one.
+  final Set<String> weeklyAllowancePluginIds = {};
+
+  @override
+  bool reportsWeeklyAllowance({required String pluginId}) => weeklyAllowancePluginIds.contains(pluginId);
+
   @override
   bool injectsSesoriTools({required String pluginId}) => sesoriToolsPluginIds.contains(pluginId);
 

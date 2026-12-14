@@ -72,6 +72,10 @@ SesoriSseEvent _$SesoriSseEventFromJson(
           return SesoriPluginInstallProgress.fromJson(
             json
           );
+                case 'weeklyAllowance.changed':
+          return SesoriWeeklyAllowanceChanged.fromJson(
+            json
+          );
                 case 'plugin.authentication.progress':
           return SesoriPluginAuthenticationProgress.fromJson(
             json
@@ -1106,6 +1110,90 @@ as String?,
 }
 
 
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriWeeklyAllowanceChanged implements SesoriSseEvent {
+  const SesoriWeeklyAllowanceChanged({required this.allowance,  String? $type}): $type = $type ?? 'weeklyAllowance.changed';
+  factory SesoriWeeklyAllowanceChanged.fromJson(Map<String, dynamic> json) => _$SesoriWeeklyAllowanceChangedFromJson(json);
+
+ final  WeeklyAllowance allowance;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriWeeklyAllowanceChangedCopyWith<SesoriWeeklyAllowanceChanged> get copyWith => _$SesoriWeeklyAllowanceChangedCopyWithImpl<SesoriWeeklyAllowanceChanged>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriWeeklyAllowanceChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriWeeklyAllowanceChanged&&(identical(other.allowance, allowance) || other.allowance == allowance));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,allowance);
+}
+
+@override
+String toString() {
+    return 'SesoriSseEvent.weeklyAllowanceChanged(allowance: $allowance)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriWeeklyAllowanceChangedCopyWith<$Res> implements $SesoriSseEventCopyWith<$Res> {
+  factory $SesoriWeeklyAllowanceChangedCopyWith(SesoriWeeklyAllowanceChanged value, $Res Function(SesoriWeeklyAllowanceChanged) _then) = _$SesoriWeeklyAllowanceChangedCopyWithImpl;
+@useResult
+$Res call({
+ WeeklyAllowance allowance
+});
+
+
+$WeeklyAllowanceCopyWith<$Res> get allowance;
+
+}
+/// @nodoc
+class _$SesoriWeeklyAllowanceChangedCopyWithImpl<$Res>
+    implements $SesoriWeeklyAllowanceChangedCopyWith<$Res> {
+  _$SesoriWeeklyAllowanceChangedCopyWithImpl(this._self, this._then);
+
+  final SesoriWeeklyAllowanceChanged _self;
+  final $Res Function(SesoriWeeklyAllowanceChanged) _then;
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? allowance = null,}) {
+  return _then(SesoriWeeklyAllowanceChanged(
+allowance: null == allowance ? _self.allowance : allowance // ignore: cast_nullable_to_non_nullable
+as WeeklyAllowance,
+  ));
+}
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$WeeklyAllowanceCopyWith<$Res> get allowance {
+  
+  return $WeeklyAllowanceCopyWith<$Res>(_self.allowance, (value) {
+    return _then(_self.copyWith(allowance: value));
+  });
+}
 }
 
 /// @nodoc

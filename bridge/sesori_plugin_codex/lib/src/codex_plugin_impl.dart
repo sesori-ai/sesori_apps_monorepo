@@ -27,6 +27,7 @@ import "repositories/codex_mcp_authentication_repository.dart";
 import "repositories/codex_mcp_repository.dart";
 import "repositories/codex_message_repository.dart";
 import "repositories/codex_model_repository.dart";
+import "repositories/codex_rate_limit_repository.dart";
 import "repositories/codex_skill_repository.dart";
 import "repositories/codex_thread_repository.dart";
 import "repositories/codex_tool_lifecycle_tracker.dart";
@@ -34,6 +35,7 @@ import "repositories/codex_tool_outcome_repository.dart";
 import "repositories/mappers/codex_mcp_mapper.dart";
 import "repositories/mappers/codex_question_mapper.dart";
 import "repositories/mappers/codex_user_agent_mapper.dart";
+import "repositories/mappers/codex_weekly_allowance_mapper.dart";
 import "repositories/models/codex_projected_tool.dart";
 import "repositories/models/codex_resumed_thread.dart";
 import "repositories/models/codex_thread_record.dart";
@@ -102,7 +104,8 @@ class CodexPlugin._({
     SessionExternalActionsPluginApi,
     SessionForkPluginApi,
     SessionRewindPluginApi,
-    SideQuestionPluginApi {
+    SideQuestionPluginApi,
+    WeeklyAllowancePluginApi {
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
       PluginSessionReadiness.unavailable;
@@ -133,6 +136,7 @@ class CodexPlugin._({
   StreamSubscription<CodexRolloutAppend>? _rolloutSubscription;
   ApprovalRegistry? _approvalRegistry;
   CodexMcpRepository? _mcpRepository;
+  CodexRateLimitRepository? _rateLimitRepository;
   CodexMcpAuthenticationService? _mcpAuthentication;
 
   /// Periodic no-op RPC timer. codex `app-server` closes a connection that goes
@@ -312,6 +316,13 @@ class CodexPlugin._({
         reason: PluginMcpAuthenticationUnavailableReason.notSupported,
       );
 
+  /// Connects when needed: the app-server is the only source.
+  @override
+  Future<PluginWeeklyAllowance?> readWeeklyAllowance() async {
+    if (!await _ensureConnected()) return null;
+    return await _rateLimitRepository?.readWeeklyAllowance();
+  }
+
   @override
   Stream<PluginWorkState> get workState => _workState.stream;
 
@@ -341,6 +352,10 @@ class CodexPlugin._({
           mapper: CodexMcpMapper(codexVersion: codexVersion),
         );
         _mcpRepository = inventory;
+        _rateLimitRepository = CodexRateLimitRepository(
+          appServerApi: appServerApi,
+          mapper: const CodexWeeklyAllowanceMapper(),
+        );
         _mcpAuthentication = CodexMcpAuthenticationService(
           inventory: inventory,
           repository: CodexMcpAuthenticationRepository(
@@ -379,6 +394,7 @@ class CodexPlugin._({
           _client = null;
           _routing = null;
           _mcpRepository = null;
+          _rateLimitRepository = null;
           _sessionService.detachAppServerRepositories();
           _connectFuture = null;
           await authentication?.dispose();
@@ -434,6 +450,7 @@ class CodexPlugin._({
     // connection that shows it.
     unawaited(_accountServers.stopAll());
     _mcpRepository = null;
+    _rateLimitRepository = null;
     final authentication = _mcpAuthentication;
     _mcpAuthentication = null;
     unawaited(
@@ -2187,6 +2204,7 @@ class CodexPlugin._({
   @override
   Future<void> dispose() async {
     _mcpRepository = null;
+    _rateLimitRepository = null;
     final authentication = _mcpAuthentication;
     _mcpAuthentication = null;
     _keepaliveTimer?.cancel();

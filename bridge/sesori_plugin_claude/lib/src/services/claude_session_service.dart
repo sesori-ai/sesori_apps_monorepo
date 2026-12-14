@@ -1288,6 +1288,7 @@ final class ClaudeSessionService({
           ClaudeControlRequestMessage() ||
           ClaudeControlCancelRequestMessage() ||
           ClaudeControlResponseMessage() ||
+          ClaudeRateLimitEventMessage() ||
           ClaudeIgnoredMessage() ||
           ClaudeUnknownMessage():
         break;
@@ -1347,6 +1348,7 @@ final class ClaudeSessionService({
           ClaudeControlRequestMessage() ||
           ClaudeControlCancelRequestMessage() ||
           ClaudeControlResponseMessage() ||
+          ClaudeRateLimitEventMessage() ||
           ClaudeIgnoredMessage() ||
           ClaudeUnknownMessage():
         break;
@@ -1412,6 +1414,7 @@ final class ClaudeSessionService({
           ClaudeControlRequestMessage() ||
           ClaudeControlCancelRequestMessage() ||
           ClaudeControlResponseMessage() ||
+          ClaudeRateLimitEventMessage() ||
           ClaudeIgnoredMessage() ||
           ClaudeUnknownMessage():
         break;

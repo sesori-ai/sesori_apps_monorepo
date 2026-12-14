@@ -16,6 +16,7 @@ import "../models/claude_permission_mode.dart";
 import "../models/claude_process_purpose.dart";
 import "mappers/claude_mcp_mapper.dart";
 import "mappers/claude_side_answer_mapper.dart";
+import "mappers/claude_weekly_allowance_mapper.dart";
 import "models/claude_mcp_authentication_context.dart";
 import "models/claude_rewind_point.dart";
 
@@ -127,6 +128,10 @@ final class ClaudeSessionProcessRepository({
   Stream<ClaudeSessionProcessEvent> get events => _events.stream;
 
   bool isResident({required String sessionId}) => _resident.containsKey(sessionId);
+
+  /// Any session whose process runs now, to ask about the login rather than
+  /// the session; null when none runs.
+  String? get anyResidentSessionId => _resident.keys.firstOrNull;
 
   /// CLI authentication resolves native configuration in the same project.
   /// Dynamic session overrides cannot be safely addressed by a named CLI login.
@@ -520,6 +525,27 @@ final class ClaudeSessionProcessRepository({
     return process.client.sendControlRequest(subtype: subtype, params: params);
   }
 
+  /// The login's weekly allowance read through the session's process
+  /// (`get_usage`); null when the CLI lacks the request, the session process
+  /// ended, or the login reports no weekly window.
+  Future<PluginWeeklyAllowance?> readWeeklyAllowance({
+    required String sessionId,
+    required DateTime readStartedAt,
+  }) async {
+    final process = _resident[sessionId];
+    if (process == null) return null;
+    try {
+      return const ClaudeWeeklyAllowanceMapper().fromUsage(
+        usage: await process.client.getUsage(),
+        readStartedAt: readStartedAt,
+      );
+    } on ClaudeControlUnsupportedSubtypeException catch (error) {
+      // A CLI before get_usage. Other failures reach the caller.
+      Log.d("[claude] get_usage unavailable: $error");
+      return null;
+    }
+  }
+
   /// Stops one of the session's tasks (`stop_task`): null once the CLI
   /// stopped it, else its refusal or the timeout. The CLI also answers success
   /// for a task that is unknown or already ended.
@@ -882,6 +908,7 @@ final class ClaudeSessionProcessRepository({
           ClaudeUserMessage() ||
           ClaudeControlCancelRequestMessage() ||
           ClaudeControlResponseMessage() ||
+          ClaudeRateLimitEventMessage() ||
           ClaudeIgnoredMessage() ||
           ClaudeUnknownMessage():
         break;
@@ -988,6 +1015,7 @@ bool _startsNewTurn(ClaudeStreamMessage message) => switch (message) {
   ClaudeResultMessage() ||
   ClaudeControlCancelRequestMessage() ||
   ClaudeControlResponseMessage() ||
+  ClaudeRateLimitEventMessage() ||
   ClaudeIgnoredMessage() ||
   ClaudeUnknownMessage() => false,
 };

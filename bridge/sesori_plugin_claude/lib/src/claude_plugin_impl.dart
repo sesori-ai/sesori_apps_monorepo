@@ -19,6 +19,7 @@ import "repositories/models/claude_transcript_record.dart";
 import "services/claude_catalog_service.dart";
 import "services/claude_mcp_authentication_service.dart";
 import "services/claude_session_service.dart";
+import "services/claude_weekly_allowance_service.dart";
 
 typedef ClaudeSessionIdGenerator = String Function();
 
@@ -30,6 +31,7 @@ final class ClaudePlugin({
   required final ClaudeTranscriptCatalogRepository _transcripts,
   required final ClaudeSessionService _sessions,
   required final ClaudeCatalogService _catalogService,
+  required final ClaudeWeeklyAllowanceService _weeklyAllowance,
   required final ClaudeApprovalRegistry _approvals,
   required final ClaudeEventDispatcher _eventDispatcher,
   required final ClaudeHistoryMapper _history,
@@ -48,11 +50,15 @@ final class ClaudePlugin({
         SessionExternalActionsPluginApi,
         SessionRewindPluginApi,
         SessionForkPluginApi,
-        SideQuestionPluginApi {
+        SideQuestionPluginApi,
+        WeeklyAllowancePluginApi {
   this {
     _sessions.events.listen(_eventBuffer.add).addTo(_subscriptions);
     _sessions.dispatches.listen(_handleTurnDispatched).addTo(_subscriptions);
     _processes.events.listen(_handleProcessEvent).addTo(_subscriptions);
+    _weeklyAllowance.readings
+        .listen((allowance) => _eventBuffer.add(BridgeSseWeeklyAllowanceChanged(allowance: allowance)))
+        .addTo(_subscriptions);
   }
 
   static const String pluginId = "claude";
@@ -852,9 +858,13 @@ final class ClaudePlugin({
 
   Future<void> dispose() => _disposeFuture ??= _dispose();
 
+  @override
+  Future<PluginWeeklyAllowance?> readWeeklyAllowance() => _weeklyAllowance.read();
+
   Future<void> _dispose() async {
     await _subscriptions.cancel();
     await _sessions.dispose();
+    await _weeklyAllowance.dispose();
     _createdSessions.clear();
     _unstartedSessions.clear();
     _primedDirectories.clear();
@@ -1204,8 +1214,12 @@ final class ClaudePlugin({
         _sessions.consumeQueuedPrompt(sessionId: event.sessionId, promptId: promptId);
         return;
       }
+      if (message is ClaudeRateLimitEventMessage) _weeklyAllowance.observeRateLimit(message: message);
       _addMapped(_eventDispatcher.map(message: message, now: null));
-      if (message is ClaudeResultMessage) _eventDispatcher.completeTurn(sessionId: event.sessionId);
+      if (message is ClaudeResultMessage) {
+        _eventDispatcher.completeTurn(sessionId: event.sessionId);
+        unawaited(_weeklyAllowance.refreshAfterTurn(sessionId: event.sessionId));
+      }
       // A known launch's tile absorbs its outcome; any other outcome is an
       // Automation row the stream never delivers as a user frame.
       if (message case ClaudeTaskNotificationMessage(taskId: final taskId?, :final toolUseId)

@@ -33,6 +33,7 @@ class SessionOptionsChangedRefreshListener({
             pluginId: source.pluginId,
             generation: source.generation,
           ),
+          BridgeSseWeeklyAllowanceChanged() ||
           BridgeSseTerminalHandoff() ||
           BridgeSseServerConnected() ||
           BridgeSseServerHeartbeat() ||

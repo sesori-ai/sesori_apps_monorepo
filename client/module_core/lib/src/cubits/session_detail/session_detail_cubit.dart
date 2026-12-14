@@ -1916,6 +1916,7 @@ class SessionDetailCubit(
       SesoriDesktopUpdateChanged() ||
       SesoriPluginManagementChanged() ||
       SesoriPluginInstallProgress() ||
+      SesoriWeeklyAllowanceChanged() ||
       SesoriPluginAuthenticationProgress() ||
       SesoriSessionDeleted() ||
       SesoriSessionError() ||
@@ -1998,6 +1999,7 @@ class SessionDetailCubit(
             SesoriDesktopUpdateChanged() ||
             SesoriPluginManagementChanged() ||
             SesoriPluginInstallProgress() ||
+            SesoriWeeklyAllowanceChanged() ||
             SesoriPluginAuthenticationProgress() ||
             SesoriMessageUpdated() ||
             SesoriMessageRemoved() ||

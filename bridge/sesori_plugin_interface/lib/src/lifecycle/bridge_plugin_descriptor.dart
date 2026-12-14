@@ -65,6 +65,11 @@ abstract class const BridgePluginDescriptor() {
   /// the plugin starts.
   bool get supportsSideQuestions => false;
 
+  /// Whether the started plugin reports its weekly plan allowance through
+  /// `WeeklyAllowancePluginApi`. Declared here so the bridge can say so before
+  /// the plugin starts.
+  bool get reportsWeeklyAllowance => false;
+
   /// Whether the started plugin's `compactSession` can compact a session, as
   /// verified for this harness. Declared here so the bridge can say so before
   /// the plugin starts; `compactSession` stays authoritative for the running

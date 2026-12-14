@@ -125,6 +125,12 @@ sealed class PluginMetadata with _$PluginMetadata {
     @JsonKey(unknownEnumValue: SessionBranchingOperation.unknown)
     @Default(<SessionBranchingOperation>{})
     Set<SessionBranchingOperation> sessionBranching,
+
+    /// Whether this harness reports its weekly plan allowance through
+    /// `GET /weekly-allowances` and the `weeklyAllowance.changed` event.
+    // COMPATIBILITY 2026-12-14 (v2.0.0): Bridges before weekly allowances omit this capability and have no route, so
+    // clients show no allowance. Remove @Default and require the field once all supported production bridges send it.
+    @Default(false) bool reportsWeeklyAllowance,
   }) = _PluginMetadata;
 
   factory fromJson(Map<String, dynamic> json) => _$PluginMetadataFromJson(json);

@@ -69,6 +69,7 @@ class const PushNotificationContentBuilder() {
       SesoriInboxCounts() ||
       SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
+      SesoriWeeklyAllowanceChanged() ||
       SesoriPluginAuthenticationProgress() ||
       SesoriSessionOptionsUpdated() ||
       SesoriSessionCreated() ||

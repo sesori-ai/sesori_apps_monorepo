@@ -304,6 +304,9 @@ class PluginRuntime({
   bool supportsSideQuestions({required String pluginId}) =>
       _slots[pluginId]?.registration.descriptor.supportsSideQuestions ?? false;
 
+  bool reportsWeeklyAllowance({required String pluginId}) =>
+      _slots[pluginId]?.registration.descriptor.reportsWeeklyAllowance ?? false;
+
   /// Declared MCP support, readable whether or not the plugin is running.
   Set<PluginMcpCapability> mcpCapabilities({required String pluginId, required Enum operation}) =>
       _requireOperationSlot(pluginId: pluginId, operation: operation).registration.descriptor.mcpCapabilities;

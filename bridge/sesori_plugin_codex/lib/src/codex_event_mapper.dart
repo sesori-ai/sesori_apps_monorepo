@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart" as shared;
 import "api/models/codex_correlatable_item_event_dto.dart";
 import "api/models/codex_file_change_dto.dart";
 import "api/models/codex_image_bearing_item_dto.dart";
+import "api/models/codex_rate_limits_dto.dart";
 import "api/models/codex_rollout_dto.dart";
 import "api/parsers/codex_image_bearing_item_parser.dart";
 import "codex_app_server_client.dart";
@@ -14,6 +15,7 @@ import "repositories/mappers/codex_rollout_tool_mapper.dart";
 import "repositories/mappers/codex_stopped_turn_mapper.dart";
 import "repositories/mappers/codex_tool_part_mapper.dart";
 import "repositories/mappers/codex_user_content_mapper.dart";
+import "repositories/mappers/codex_weekly_allowance_mapper.dart";
 import "repositories/models/codex_projected_tool.dart";
 import "repositories/models/codex_thread_record.dart";
 
@@ -52,6 +54,8 @@ class CodexEventMapper({
   /// from its rollout (the authoritative per-session source).
   required final CodexConfigDefaults config,
 }) {
+  static const _weeklyAllowanceMapper = CodexWeeklyAllowanceMapper();
+
   /// Per-thread provider captured from `thread/started.modelProvider`, used to
   /// stamp streaming assistant messages.
   final Map<String, String> _threadProvider = {};
@@ -316,6 +320,14 @@ class CodexEventMapper({
 
       case "skills/changed":
         return const [BridgeSseCommandCatalogUpdated()];
+
+      // Sent after each turn, once per metered bucket.
+      case "account/rateLimits/updated":
+        final allowance = _weeklyAllowanceMapper.fromSnapshot(
+          snapshot: CodexRateLimitsUpdatedDto.fromJson(params).rateLimits,
+          readStartedAt: _clock.now(),
+        );
+        return allowance == null ? const [] : [BridgeSseWeeklyAllowanceChanged(allowance: allowance)];
     }
 
     // Everything else is dropped intentionally:
@@ -331,7 +343,7 @@ class CodexEventMapper({
     //     `item/completed` tool item, which we DO map (see _itemToEvents).
     //   - item/autoApprovalReview/started — approvals arrive separately via
     //     ApprovalRegistry as permission/question events.
-    //   - account/*, fs/changed, configWarning, realtime/* … — no analog.
+    //   - other account/*, fs/changed, configWarning, realtime/* … — no analog.
     return const [];
   }
 

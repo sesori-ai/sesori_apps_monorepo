@@ -64,6 +64,7 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
           SesoriInboxCounts() ||
           SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
+          SesoriWeeklyAllowanceChanged() ||
           SesoriPluginAuthenticationProgress() ||
           SesoriSessionOptionsUpdated() ||
           SesoriSessionError() ||

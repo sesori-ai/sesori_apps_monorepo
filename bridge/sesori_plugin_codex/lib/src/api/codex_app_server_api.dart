@@ -11,6 +11,7 @@ import "models/codex_config_read_dto.dart";
 import "models/codex_mcp_oauth_dto.dart";
 import "models/codex_mcp_status_dto.dart";
 import "models/codex_model_dto.dart";
+import "models/codex_rate_limits_dto.dart";
 import "models/codex_skill_dto.dart";
 import "models/codex_thread_dto.dart";
 import "models/codex_thread_sample_dto.dart";
@@ -214,6 +215,15 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
       throw StateError("expected a Codex config response object, got ${result.runtimeType}");
     }
     return CodexConfigReadResponseDto.fromJson(result.cast<String, dynamic>());
+  }
+
+  /// The login's plan rate limits. Fails for logins without a ChatGPT plan.
+  Future<CodexRateLimitsReadResponseDto> readRateLimits() async {
+    final result = await _client.request(method: "account/rateLimits/read", params: null, timeout: codexRequestTimeout);
+    if (result is! Map) {
+      throw StateError("expected a Codex rate limits response object, got ${result.runtimeType}");
+    }
+    return CodexRateLimitsReadResponseDto.fromJson(result.cast<String, dynamic>());
   }
 
   Future<CodexThreadEnvelopeDto> readThread({

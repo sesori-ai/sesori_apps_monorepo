@@ -55,6 +55,7 @@ _PluginMetadata _$PluginMetadataFromJson(Map json) => _PluginMetadata(
           )
           .toSet() ??
       const <SessionBranchingOperation>{},
+  reportsWeeklyAllowance: json['reportsWeeklyAllowance'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$PluginMetadataToJson(_PluginMetadata instance) =>
@@ -78,6 +79,7 @@ Map<String, dynamic> _$PluginMetadataToJson(_PluginMetadata instance) =>
       'sessionBranching': instance.sessionBranching
           .map((e) => _$SessionBranchingOperationEnumMap[e]!)
           .toList(),
+      'reportsWeeklyAllowance': instance.reportsWeeklyAllowance,
     };
 
 const _$PluginLifecycleStateEnumMap = {

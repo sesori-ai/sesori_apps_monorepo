@@ -166,10 +166,6 @@ void main() {
 
     test("absorbs known frames nothing surfaces without logging them as unknown", () {
       final frames = <Map<String, Object?>>[
-        {
-          "type": "rate_limit_event",
-          "rate_limit_info": <String, Object?>{"status": "allowed"},
-        },
         {"type": "system", "subtype": "thinking_tokens", "estimated_tokens": 512},
         {"type": "system", "subtype": "task_progress", "task_id": "task-1"},
         {"type": "tool_progress", "tool_use_id": "toolu_1", "elapsed_time_seconds": 2.5},
@@ -181,6 +177,39 @@ void main() {
       for (final frame in frames) {
         expect(ClaudeStreamMessage.parse(frame), isA<ClaudeIgnoredMessage>(), reason: "$frame");
       }
+    });
+
+    test("parses a weekly rate_limit_event with its fraction and Unix-seconds reset", () {
+      final message = ClaudeStreamMessage.parse({
+        "type": "rate_limit_event",
+        "session_id": "s",
+        "uuid": "u",
+        "rate_limit_info": <String, Object?>{
+          "status": "allowed_warning",
+          "rateLimitType": "seven_day",
+          "utilization": 0.62,
+          "resetsAt": 1765900800,
+        },
+      });
+
+      expect(message, isA<ClaudeRateLimitEventMessage>());
+      final event = message as ClaudeRateLimitEventMessage;
+      expect(event.rateLimitType, ClaudeRateLimitType.sevenDay);
+      expect(event.utilization, 0.62);
+      expect(event.resetsAt, DateTime.fromMillisecondsSinceEpoch(1765900800 * 1000, isUtc: true));
+    });
+
+    test("parses a rate_limit_event without type or utilization as other", () {
+      final message = ClaudeStreamMessage.parse({
+        "type": "rate_limit_event",
+        "rate_limit_info": <String, Object?>{"status": "allowed", "rateLimitType": "five_hour"},
+      });
+
+      expect(message, isA<ClaudeRateLimitEventMessage>());
+      final event = message as ClaudeRateLimitEventMessage;
+      expect(event.rateLimitType, ClaudeRateLimitType.other);
+      expect(event.utilization, isNull);
+      expect(event.resetsAt, isNull);
     });
 
     test("absorbs unknown types and unknown system subtypes", () {

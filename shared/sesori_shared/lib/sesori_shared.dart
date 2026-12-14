@@ -145,6 +145,7 @@ export "src/models/sesori/stop_background_command_request.dart";
 export "src/models/sesori/success_empty_response.dart";
 export "src/models/sesori/task_run_fold_calculator.dart";
 export "src/models/sesori/update_session_archive_request.dart";
+export "src/models/sesori/weekly_allowance.dart";
 export "src/models/sesori/yolo_settings.dart";
 export "src/notifications/session_notification_id.dart";
 export "src/protocol/bridge_supervised_exit_code.dart";

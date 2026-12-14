@@ -11,6 +11,7 @@ import "question.dart";
 import "queued_prompt.dart";
 import "session.dart";
 import "session_status.dart";
+import "weekly_allowance.dart";
 
 part "sesori_sse_event.freezed.dart";
 
@@ -113,6 +114,13 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
     required int? totalBytes,
     required String? message,
   }) = SesoriPluginInstallProgress;
+
+  /// A harness reported a new weekly allowance for one of its logins, after a
+  /// turn. Screens showing allowances replace that login's entry.
+  // COMPATIBILITY 2026-12-14 (v2.0.0): Clients before weekly allowances skip
+  // this unknown event type. Nothing to remove.
+  @FreezedUnionValue("weeklyAllowance.changed")
+  const factory weeklyAllowanceChanged({required WeeklyAllowance allowance}) = SesoriWeeklyAllowanceChanged;
 
   /// Terminal progress for one plugin authentication operation. Challenges are
   /// request-scoped and never enter SSE replay or persistence.

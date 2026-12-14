@@ -2535,6 +2535,12 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
         generateProbeSessionId: () => "99999999-8888-4777-8666-${(++_probeIndex).toString().padLeft(12, "0")}",
         discoveryDirectory: temporary.path,
       ),
+      weeklyAllowance: ClaudeWeeklyAllowanceService(
+        processes: processRepository,
+        generateProbeSessionId: () => "99999999-8888-4777-8666-${(++_probeIndex).toString().padLeft(12, "0")}",
+        probeDirectory: temporary.path,
+        clock: const ServerClock(),
+      ),
       approvals: approvals,
       eventDispatcher: ClaudeEventDispatcher(
         content: content,

@@ -24,6 +24,9 @@ class BridgeEventMapper({
         // Refreshes the options cache through SessionOptionsChangedRefreshListener;
         // clients hear about it as `session.options_updated` once that commits.
         BridgeSseCommandCatalogUpdated() => null,
+        BridgeSseWeeklyAllowanceChanged(:final allowance) => SesoriSseEvent.weeklyAllowanceChanged(
+          allowance: allowance.toShared(pluginId: pluginId),
+        ),
         BridgeSseSessionCreated(:final info) => _tryParseSseEvent({"type": "session.created", "info": info}),
         BridgeSseSessionUpdated(:final info) => _tryParseSseEvent({"type": "session.updated", "info": info}),
         BridgeSseSessionOptionsChanged() => null,
