@@ -12,7 +12,8 @@ import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/todo.dart";
 import "../repositories/models/work_item.dart";
-import "../repositories/persistent_secret_repository.dart" show SecretNotKeptException, SecretStoreRefusedException, SecretTooLongException;
+import "../repositories/persistent_secret_repository.dart"
+    show SecretNotKeptException, SecretStoreRefusedException, SecretTooLongException;
 import "../repositories/question_page_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";

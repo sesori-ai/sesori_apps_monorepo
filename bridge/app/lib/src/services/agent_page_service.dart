@@ -8,7 +8,8 @@ import "../repositories/agent_page_repository.dart";
 import "../repositories/mappers/agent_page_mapper.dart";
 import "../repositories/models/agent_page.dart";
 import "../repositories/models/session_operation.dart";
-import "../repositories/persistent_secret_repository.dart" show SecretNotKeptException, SecretStoreRefusedException, SecretTooLongException;
+import "../repositories/persistent_secret_repository.dart"
+    show SecretNotKeptException, SecretStoreRefusedException, SecretTooLongException;
 import "../repositories/session_repository.dart";
 import "agent_page_answer_notice_builder.dart";
 import "archived_session_validator.dart";

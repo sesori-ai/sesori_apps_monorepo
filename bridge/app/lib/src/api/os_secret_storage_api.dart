@@ -405,4 +405,4 @@ final int Function(Pointer<Utf16>, int, Pointer<Uint32>, Pointer<Pointer<Pointer
     _advapi32.lookupFunction<
       Int32 Function(Pointer<Utf16>, Uint32, Pointer<Uint32>, Pointer<Pointer<Pointer<CREDENTIAL>>>),
       int Function(Pointer<Utf16>, int, Pointer<Uint32>, Pointer<Pointer<Pointer<CREDENTIAL>>>)
-    >("CredEnumerateW", isLeaf: true);
+    >("CredEnumerateW");
