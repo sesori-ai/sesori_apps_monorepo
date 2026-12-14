@@ -3,7 +3,6 @@ import "dart:ffi";
 import "dart:typed_data";
 
 import "package:ffi/ffi.dart";
-import "package:meta/meta.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:win32/win32.dart"
     show
@@ -32,6 +31,10 @@ final class const OsSecretStorageUnavailable({
 
 /// A secret store call failed with the store's own [status] code.
 final class const OsSecretStorageException({required final int status}) implements Exception {
+  /// The macOS keychain refused code its item doesn't trust, without a
+  /// prompt: errSecInteractionNotAllowed, or errSecAuthFailed.
+  bool get isUntrustedCodeRefusal => status == -25308 || status == -25293;
+
   @override
   String toString() => "OsSecretStorageException(status: $status)";
 }
@@ -53,23 +56,17 @@ abstract interface class OsSecretStorageApi() {
     PlatformOs.linux => const _NoSecretStorageApi(),
   };
 
-  /// The user's default macOS keychain without this build's own release
-  /// check. Only for the release probe, which proves the keychain itself
-  /// refuses code that isn't signed as `sesori-bridge`.
-  factory macosKeychainWithoutCodeCheck({required String scope}) => _MacosKeychainApi(
-    keychainPath: null,
-    service: "${_MacosKeychainApi.servicePrefix}:$scope",
-    requirement: null,
-  );
-
-  /// The keychain file at [keychainPath] alone, open to any build. Only for
-  /// tests against a throwaway keychain.
-  @visibleForTesting
-  factory macosKeychainFile({required String keychainPath, required String scope}) => _MacosKeychainApi(
-    keychainPath: keychainPath,
-    service: "${_MacosKeychainApi.servicePrefix}:$scope",
-    requirement: null,
-  );
+  /// The keychain file at [keychainPath] alone: every call targets it and
+  /// never the user's search list. Only for tests and the release build's
+  /// probe, both on a throwaway keychain. With [releaseCheck], [check] also
+  /// requires a signed Sesori release with the hardened runtime, as in
+  /// production.
+  factory macosKeychainFile({required String keychainPath, required String scope, required bool releaseCheck}) =>
+      _MacosKeychainApi(
+        keychainPath: keychainPath,
+        service: "${_MacosKeychainApi.servicePrefix}:$scope",
+        requirement: releaseCheck ? _MacosKeychainApi.releaseRequirement : null,
+      );
 
   /// The longest value the store keeps, in bytes; null when it sets no limit
   /// a secret could reach.

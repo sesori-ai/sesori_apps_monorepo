@@ -260,11 +260,18 @@ jobs:
             codesign --verify --strict --verbose=2 "$library"
           done
           codesign --verify --strict --verbose=2 "$verification_dir/bin/sesori-bridge"
-          # Keychain continuity, in the throwaway build.keychain (the default keychain
-          # here) with keychain prompts off. The shipped binary (A) writes a probe item.
-          # An updated build (B: same Developer ID and identifier, different cdhash) must
-          # read it, and the same identity signed as `bridge` (C) must be refused with
-          # errSecInteractionNotAllowed. B differs from A only by an extra entitlement.
+          # Keychain continuity, on the throwaway build.keychain alone with keychain
+          # prompts off. The shipped binary (A) writes a probe item. An updated build
+          # (B: same Developer ID and identifier, different cdhash) must read it, and the
+          # same identity signed as `bridge` (C) must be refused. B differs from A only by
+          # an extra entitlement. Older tags rebuilt for submission predate the probe, so
+          # the checked-out source decides; every source that has it must pass.
+          if ! grep -q "'secret-store-probe'" bin/bridge.dart; then
+            echo "::warning::This source has no secret-store-probe; skipping the keychain continuity probe."
+            exit 0
+          fi
+          shipped="$verification_dir/bin/sesori-bridge"
+          keychain="$HOME/Library/Keychains/build.keychain-db"
           identity="Developer ID Application: DigitalBlock Labs LTD ($APPLE_TEAM_ID)"
           entitlements=../../client/desktop/macos/Bridge.entitlements
           cdhash() { codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
@@ -278,15 +285,15 @@ jobs:
             --entitlements "$RUNNER_TEMP/updated.entitlements" "$updated"
           codesign -s "$identity" --timestamp=none --force --identifier bridge --options runtime \
             --entitlements "$entitlements" "$foreign"
-          shipped_cdhash="$(cdhash "$verification_dir/bin/sesori-bridge")"
+          shipped_cdhash="$(cdhash "$shipped")"
           updated_cdhash="$(cdhash "$updated")"
           if [ -z "$shipped_cdhash" ] || [ "$shipped_cdhash" = "$updated_cdhash" ]; then
             echo "::error::The updated probe build must have a different cdhash ($shipped_cdhash vs $updated_cdhash)" >&2
             exit 1
           fi
-          "$verification_dir/bin/sesori-bridge" secret-store-probe --step write
-          "$foreign" secret-store-probe --step refused
-          "$updated" secret-store-probe --step read
+          "$shipped" secret-store-probe --step write --keychain "$keychain"
+          "$foreign" secret-store-probe --step refused --keychain "$keychain"
+          "$updated" secret-store-probe --step read --keychain "$keychain"
         working-directory: bridge/app
 
       - name: Create archive (Windows)

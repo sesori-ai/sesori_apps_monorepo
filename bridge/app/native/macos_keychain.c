@@ -65,6 +65,11 @@ int32_t sesori_keychain_check_code(const char *requirement_text) {
 static OSStatus base_query(const char *keychain, const char *service, const char *account,
                            CFMutableDictionaryRef *query, SecKeychainRef *keychain_ref) {
   *keychain_ref = NULL;
+  *query = NULL;
+  // Again before every call, so no call can show a dialog even if it runs
+  // before the store's check.
+  OSStatus interaction = SecKeychainSetUserInteractionAllowed(false);
+  if (interaction != errSecSuccess) return interaction;
   *query = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
   if (*query == NULL) return errSecAllocate;
   CFDictionarySetValue(*query, kSecClass, kSecClassGenericPassword);

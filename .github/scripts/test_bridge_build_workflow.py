@@ -60,11 +60,16 @@ class BridgeBuildWorkflowTest(unittest.TestCase):
         self.assertIn('"$shipped_cdhash" = "$updated_cdhash"', verification)
         self.assertIn("--identifier sesori-bridge --options runtime", verification)
         self.assertIn("--identifier bridge --options runtime", verification)
-        probes = [verification.index(f'secret-store-probe --step {step}') for step in ("write", "refused", "read")]
-        self.assertEqual(probes, sorted(probes))
-        self.assertIn('"$verification_dir/bin/sesori-bridge" secret-store-probe --step write', verification)
-        self.assertIn('"$foreign" secret-store-probe --step refused', verification)
-        self.assertIn('"$updated" secret-store-probe --step read', verification)
+        gate = verification.index("""if ! grep -q "'secret-store-probe'" bin/bridge.dart; then""")
+        self.assertIn("final name = 'secret-store-probe';", (WORKFLOW.parents[2] / "bridge/app/bin/bridge.dart").read_text())
+        self.assertLess(verification.index('codesign --verify --strict --verbose=2 "$verification_dir/bin/sesori-bridge"'),
+                        gate)  # Older sources keep the archive checks.
+        probes = [verification.index(f"secret-store-probe --step {step}") for step in ("write", "refused", "read")]
+        self.assertEqual([gate, *probes], sorted([gate, *probes]))  # Older rebuilt tags skip the probe.
+        self.assertIn("::warning::This source has no secret-store-probe", verification)
+        self.assertIn('keychain="$HOME/Library/Keychains/build.keychain-db"', verification)
+        for binary, step in (("$shipped", "write"), ("$foreign", "refused"), ("$updated", "read")):
+            self.assertIn(f'"{binary}" secret-store-probe --step {step} --keychain "$keychain"', verification)
         self.assertLess(self.steps.index(verification), self.steps.index(self.step_using("actions/upload-artifact@")))
 
 

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart' show ArgParserException;
@@ -43,6 +42,7 @@ import 'package:sesori_bridge/src/server/repositories/process_repository.dart';
 import 'package:sesori_bridge/src/server/repositories/terminal_prompt_repository.dart';
 import 'package:sesori_bridge/src/server/services/bridge_instance_service.dart';
 import 'package:sesori_bridge/src/services/bridge_config_service.dart';
+import 'package:sesori_bridge/src/services/secret_store_probe_service.dart';
 import 'package:sesori_bridge/src/updater/formatters/terminal_download_progress_listener.dart';
 import 'package:sesori_bridge/src/updater/formatters/update_command_formatter.dart';
 import 'package:sesori_bridge/src/updater/formatters/update_output_formatter.dart';
@@ -728,29 +728,11 @@ class UpdateCommand() extends cli.Command<void> {
   }
 }
 
-enum SecretStoreProbeStep() {
-  /// The release build stores the probe value.
-  write,
-
-  /// A copy signed as another identifier must be refused without a prompt.
-  refused,
-
-  /// An updated build (same identity, different code hash) reads the value
-  /// without a prompt, then deletes it.
-  read,
-}
-
-/// Run by the release build only, in its throwaway keychain, so a release
+/// Run by the release build only, on its throwaway keychain, so a release
 /// whose updates couldn't read persistent secrets without a prompt fails
-/// before it ships.
+/// before it ships. Every keychain call targets `--keychain` alone, never the
+/// user's keychains.
 class SecretStoreProbeCommand() extends cli.Command<void> {
-  static const String _scope = 'release-probe';
-  static const String _probeId = 'probe';
-  static const String _probeValue = 'sesori-release-probe';
-
-  /// errSecInteractionNotAllowed: the keychain would have asked the user.
-  static const int _interactionNotAllowed = -25308;
-
   @override
   final name = 'secret-store-probe';
 
@@ -761,62 +743,43 @@ class SecretStoreProbeCommand() extends cli.Command<void> {
   bool get hidden => true;
 
   this {
-    argParser.addOption(
-      'step',
-      allowed: [for (final step in SecretStoreProbeStep.values) step.name],
-      mandatory: true,
-    );
+    argParser
+      ..addOption(
+        'step',
+        allowed: [for (final step in SecretStoreProbeStep.values) step.name],
+        mandatory: true,
+      )
+      ..addOption('keychain', valueHelp: 'path', mandatory: true, help: 'The throwaway keychain file to probe');
   }
 
   @override
   Future<void> run() async {
+    if (!Platform.isMacOS) {
+      stderr.writeln('The secret store probe runs only on macOS.');
+      exit(1);
+    }
     final results = argResults ?? usageException('Unable to read command arguments.');
     final step = SecretStoreProbeStep.values.byName(results.option('step') ?? usageException('Missing --step.'));
-    final store = switch (step) {
-      SecretStoreProbeStep.write || SecretStoreProbeStep.read => OsSecretStorageApi.forPlatform(
-        platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
-        scope: _scope,
+    final keychainPath = results.option('keychain') ?? usageException('Missing --keychain.');
+    final service = SecretStoreProbeService(
+      releaseStore: OsSecretStorageApi.macosKeychainFile(
+        keychainPath: keychainPath,
+        scope: SecretStoreProbeService.scope,
+        releaseCheck: true,
       ),
-      // Skips the build's own release check, so the keychain itself must refuse.
-      SecretStoreProbeStep.refused => OsSecretStorageApi.macosKeychainWithoutCodeCheck(scope: _scope),
-    };
-    // Turns keychain prompts off for this process before any keychain call.
-    final check = await store.check();
-    switch (step) {
-      case SecretStoreProbeStep.write:
-        _requireAvailable(check: check);
-        await store.write(id: _probeId, value: utf8.encode(_probeValue));
-      case SecretStoreProbeStep.refused:
-        try {
-          final stored = await store.read(id: _probeId);
-          _fail(
-            message: 'The keychain gave a copy signed as another identifier ${stored == null ? 'no' : 'the'} item.',
-          );
-        } on OsSecretStorageException catch (error) {
-          if (error.status != _interactionNotAllowed) {
-            _fail(message: 'The keychain refused with ${error.status}, not $_interactionNotAllowed.');
-          }
-        }
-      case SecretStoreProbeStep.read:
-        _requireAvailable(check: check);
-        final stored = await store.read(id: _probeId);
-        await store.delete(id: _probeId);
-        if (stored == null || utf8.decode(stored) != _probeValue) {
-          _fail(message: 'The updated build did not read the probe value.');
-        }
+      uncheckedStore: OsSecretStorageApi.macosKeychainFile(
+        keychainPath: keychainPath,
+        scope: SecretStoreProbeService.scope,
+        releaseCheck: false,
+      ),
+    );
+    switch (await service.run(step: step)) {
+      case SecretStoreProbePassed(:final detail):
+        stdout.writeln('Secret store probe ${step.name}: $detail');
+      case SecretStoreProbeFailed(:final reason):
+        stderr.writeln('Secret store probe ${step.name} failed: $reason');
+        exit(1);
     }
-    stdout.writeln('Secret store probe ${step.name}: ok');
-  }
-
-  static void _requireAvailable({required OsSecretStorageCheck check}) {
-    if (check case OsSecretStorageUnavailable(:final reason)) {
-      _fail(message: 'The secret store is unavailable: $reason');
-    }
-  }
-
-  static Never _fail({required String message}) {
-    stderr.writeln(message);
-    exit(1);
   }
 }
 
