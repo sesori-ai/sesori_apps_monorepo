@@ -1,5 +1,6 @@
 import "dart:ui" show PointerDeviceKind;
 
+import "package:flutter/gestures.dart" show kSecondaryButton;
 import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -409,6 +410,73 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(readInRebuildFrame, isNotNull);
   });
+
+  testWidgets(
+    "the toolbar stays at the selection's start while its end scrolls far out of view",
+    (tester) async {
+      // The list builds nothing beyond the screen, so the selection keeps the
+      // end's message alive off screen, where it has no place.
+      final scroll = ScrollController(initialScrollOffset: 416);
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PregoReadableSelectionArea(
+              child: ListView.builder(
+                controller: scroll,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                itemCount: 6,
+                itemBuilder: (context, index) => Padding(
+                  padding: const EdgeInsets.only(bottom: 400),
+                  child: PregoReadableSelectionArea(child: Text("Message $index.", key: ValueKey(index))),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final start = _renderParagraph(tester: tester, textKey: const ValueKey(1));
+      final gesture = await tester.startGesture(
+        _textPosition(paragraph: start, offset: 1),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await gesture.moveTo(
+        _textPosition(
+          paragraph: _renderParagraph(tester: tester, textKey: const ValueKey(2)),
+          offset: 7,
+        ),
+      );
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await gesture.removePointer();
+      // A right-click shows the toolbar, as a long-press does on a phone.
+      await tester.tapAt(
+        start.localToGlobal(const Offset(30, 5)),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsOneWidget);
+
+      // Scrolling up takes the end's message below the screen.
+      for (final offset in [316.0, 216.0, 116.0, 16.0]) {
+        scroll.jumpTo(offset);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.byKey(const ValueKey(2)), findsNothing);
+      expect(find.text("Copy"), findsOneWidget);
+      // Anchored at the start, just above it.
+      final startTop = tester.getTopLeft(find.byKey(const ValueKey(1))).dy;
+      expect(tester.getBottomLeft(find.text("Copy")).dy, lessThan(startTop));
+      expect(tester.getTopLeft(find.text("Copy")).dy, greaterThan(startTop - 200));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets(
     "up and down move a text field's caret on a selectable page",

@@ -190,6 +190,31 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     super.dispose();
   }
 
+  /// The platform's selection toolbar.
+  ///
+  /// A list leaves no place for an end of the selection it has scrolled far
+  /// out of view, as one in a message the selection keeps alive off screen.
+  /// The platform's toolbar measures both ends and throws then, so this one
+  /// anchors at the end still in view, as the handles do.
+  Widget _contextMenu(BuildContext context, SelectableRegionState region) {
+    final SelectionGeometry(startSelectionPoint: start, endSelectionPoint: end) = _selectionDelegate.value;
+    if (start != null && end != null) {
+      return AdaptiveTextSelectionToolbar.selectableRegion(selectableRegionState: region);
+    }
+    final shown = start ?? end;
+    final box = region.context.findRenderObject();
+    if (shown == null || box is! RenderBox) return const SizedBox.shrink();
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      buttonItems: region.contextMenuButtonItems,
+      anchors: TextSelectionToolbarAnchors.fromSelection(
+        renderBox: box,
+        startGlyphHeight: shown.lineHeight,
+        endGlyphHeight: shown.lineHeight,
+        selectionEndpoints: region.selectionEndpoints,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_outer != null) {
@@ -216,6 +241,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     final selectionArea = SelectionArea(
       key: _selectionArea,
       focusNode: _focusNode,
+      contextMenuBuilder: _contextMenu,
       child: SelectionContainer(
         delegate: _selectionDelegate,
         child: Actions(
