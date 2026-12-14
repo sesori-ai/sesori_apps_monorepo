@@ -5074,6 +5074,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpSignInCancel => 'Cancel';
 
   @override
+  String mcpSignInCannotCancel(String harness) {
+    return '$harness can\'t stop this sign-in from here';
+  }
+
+  @override
+  String get mcpSignInCannotCancelDetail =>
+      'It ends by itself if you don\'t approve it. You can close this and leave it.';
+
+  @override
   String mcpSignInConnected(String server) {
     return '$server is connected';
   }

@@ -901,6 +901,7 @@ void main() {
     final signInCubit = _MockMcpSignInCubit();
     when(() => signInCubit.state).thenReturn(const McpSignInPreparing());
     when(signInCubit.cancel).thenAnswer((_) async {});
+    when(() => signInCubit.canCancel).thenReturn(true);
     final created = <(McpInventoryRequest, String)>[];
     final navigator = await pumpDetail(
       tester,

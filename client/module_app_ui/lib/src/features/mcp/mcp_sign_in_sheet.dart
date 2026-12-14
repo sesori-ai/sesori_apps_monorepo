@@ -225,6 +225,13 @@ class const _Progress({super.key, required final McpSignInState state, required 
             size: PregoButtonsSolidSize.lg,
             fullWidth: true,
             onPressed: () {
+              if (!cubit.canCancel) {
+                PregoPopupAlertPresenter.of(context).show(
+                  title: loc.mcpSignInCannotCancel(names.harness),
+                  content: PregoPopupAlertContent(message: loc.mcpSignInCannotCancelDetail),
+                );
+                return;
+              }
               unawaited(cubit.cancel());
               Navigator.of(context).pop();
             },

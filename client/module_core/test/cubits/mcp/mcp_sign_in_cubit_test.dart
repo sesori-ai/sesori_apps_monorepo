@@ -14,13 +14,11 @@ const _scope = McpSessionScope(sessionId: "session-1");
 const _inventory = McpInventoryRequest(pluginId: "claude", scope: _scope);
 const _target = McpServerTarget(scope: _scope, serverKey: "acme-issues");
 
-McpAuthenticationAttempt _attempt({String id = "attempt-1", McpServerTarget target = _target}) =>
-    McpAuthenticationAttempt(
-      attemptId: id,
-      pluginId: "claude",
-      target: target,
-      cancellation: McpAuthenticationCancellation.cancelable,
-    );
+McpAuthenticationAttempt _attempt({
+  String id = "attempt-1",
+  McpServerTarget target = _target,
+  McpAuthenticationCancellation cancellation = McpAuthenticationCancellation.cancelable,
+}) => McpAuthenticationAttempt(attemptId: id, pluginId: "claude", target: target, cancellation: cancellation);
 
 McpAuthenticationClientState _client({
   required McpAuthenticationObservation observation,
@@ -192,5 +190,31 @@ void main() {
     final cubit = await build();
     await cubit.cancel();
     verifyNever(() => authentication.cancel());
+  });
+
+  test("an uncertain start that a newer read doesn't show fails with Try again", () async {
+    McpAuthenticationClientState uncertain() => _client(
+      // Each read observes anew, as the service does.
+      // ignore: prefer_const_constructors
+      observation: McpAuthenticationObserved(state: const McpAuthenticationIdle(), refreshFailure: null),
+      request: McpAuthenticationRequestUncertain(cause: ApiError.generic()),
+    );
+    afterStart = uncertain;
+    final cubit = await build();
+    expect(cubit.state, isA<McpSignInPreparing>());
+    states.add(uncertain());
+    await _pump();
+    expect(cubit.state, isA<McpSignInFailed>().having((s) => s.problem, "problem", McpSignInProblem.offline));
+  });
+
+  test("a sign-in the harness only ends on its own can't be cancelled", () async {
+    afterStart = () => _observed(
+      _challenge(attempt: _attempt(cancellation: McpAuthenticationCancellation.nativeSettlement)),
+    );
+    final cubit = await build();
+    expect(cubit.canCancel, isFalse);
+    states.add(_observed(_challenge()));
+    await _pump();
+    expect(cubit.canCancel, isTrue);
   });
 }

@@ -57,6 +57,17 @@ void main() {
     verify(() => cubit.openBrowser()).called(1);
   });
 
+  testWidgets("Cancel on a sign-in the harness can't stop says why and stops nothing", (tester) async {
+    when(() => cubit.canCancel).thenReturn(false);
+    await pump(tester, state: const McpSignInApproving(browser: McpSignInBrowser.open));
+
+    await tester.tap(find.byKey(const Key("mcp-sign-in-cancel")));
+    await tester.pump();
+    expect(find.text("Claude Code can't stop this sign-in from here"), findsOneWidget);
+    verifyNever(() => cubit.cancel());
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+  });
+
   testWidgets("a page that didn't open opens again on tap", (tester) async {
     await pump(tester, state: const McpSignInApproving(browser: McpSignInBrowser.failed));
 

@@ -8596,6 +8596,18 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get mcpSignInCancel;
 
+  /// Alert when the user taps Cancel on a sign-in the coding tool can only end on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} can\'t stop this sign-in from here'**
+  String mcpSignInCannotCancel(String harness);
+
+  /// Message of the alert when a sign-in can't be cancelled from the app.
+  ///
+  /// In en, this message translates to:
+  /// **'It ends by itself if you don\'t approve it. You can close this and leave it.'**
+  String get mcpSignInCannotCancelDetail;
+
   /// Title of the sign-in sheet once the sign-in succeeded.
   ///
   /// In en, this message translates to:

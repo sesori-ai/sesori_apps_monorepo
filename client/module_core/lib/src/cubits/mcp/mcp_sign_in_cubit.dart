@@ -35,6 +35,19 @@ class McpSignInCubit({
   /// Whether the sign-in page still opens by itself at its first challenge.
   var _opensBrowser = true;
 
+  /// What the app last read from the computer when the start answered. An
+  /// uncertain start waits for a newer read to tell whether it started.
+  McpAuthenticationObservation? _observedAtStart;
+
+  /// Whether [cancel] can stop this sign-in. Some harnesses only end their
+  /// sign-in on their own; before the start answered, cancel stops it then.
+  bool get canCancel {
+    final tracking = _tracking;
+    if (tracking == null) return true;
+    final attempt = tracking.attemptIn(state: _authentication.currentState);
+    return attempt?.cancellation != McpAuthenticationCancellation.nativeSettlement;
+  }
+
   /// Signs in again after the sign-in stopped or failed.
   Future<void> retry() async {
     switch (state) {
@@ -78,6 +91,7 @@ class McpSignInCubit({
         emit(const McpSignInFailed(problem: McpSignInProblem.sessionNotStarted));
       case McpSignInTracking():
         _tracking = start;
+        _observedAtStart = _authentication.currentState.observation;
         _onAuthentication(authentication: _authentication.currentState);
     }
   }
@@ -142,7 +156,10 @@ class McpSignInCubit({
       McpAuthenticationObserved(:final state) when mcpAuthenticationRunning(state: state) => const McpSignInFailed(
         problem: McpSignInProblem.otherSignInRunning,
       ),
-      // An uncertain start recovers through the next read.
+      // The start may not have reached the computer; a newer read without it means it did not.
+      final McpAuthenticationObserved observed
+          when authentication.request is McpAuthenticationRequestUncertain && !identical(observed, _observedAtStart) =>
+        const McpSignInFailed(problem: McpSignInProblem.offline),
       McpAuthenticationLoading() || McpAuthenticationObserved() => const McpSignInPreparing(),
     };
   }
