@@ -1,0 +1,16 @@
+# relay-key-pinning tracker
+
+Decisions answered on 2026-12-14; see [PLAN.md](PLAN.md#decisions).
+
+| Step | Repo | Title | Depends on | Status |
+|---|---|---|---|---|
+| 1 | monorepo | 🌱 [relay-key-pinning] Raise the plan [step 1/7] | — | in PR |
+| 2 | auth server | 🚧 [relay-key-pinning] Auth server key directory for bridges and devices [step 2/7] | — | in progress |
+| 3 | monorepo | ⚙️ [relay-key-pinning] Shared Ed25519 helpers and handshake v2 models [step 3/7] | — | not started |
+| 4 | monorepo | 🚧 [relay-key-pinning] Bridge identity key and verified handshake [step 4/7] | 2, 3 | not started |
+| 5 | monorepo | 🚧 [relay-key-pinning] Client device key, verified handshake and per-bridge room key [step 5/7] | 2, 3 | not started |
+| 6 | monorepo | 🌱 [relay-key-pinning] Reconcile security and regression docs [step 6/7] | 4, 5 | not started |
+| 7 | monorepo | 🌿 [relay-key-pinning] Run the verification matrix and retire the plan [step 7/7] | 6 | not started |
+
+Gate: step 2 must be deployed before a release ships steps 4 and 5. The later flag flip (`legacyClientsRefused` on by
+default, about March 2027) is tracked outside this series.
