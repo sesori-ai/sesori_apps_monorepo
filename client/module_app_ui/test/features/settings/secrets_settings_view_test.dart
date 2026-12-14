@@ -76,6 +76,28 @@ void main() {
     expect(find.text("Last used 3h ago"), findsOneWidget);
   });
 
+  testWidgets("a secret from a newer bridge still lists with the day-long ones, without a form tag", (tester) async {
+    await pump(
+      tester,
+      state: SecretsReady(
+        secrets: [
+          _token.copyWith(
+            id: "s9",
+            title: "Future secret",
+            form: PageSecretForm.unknown,
+            retention: PageSecretRetention.unknown,
+          ),
+        ],
+        pending: const {},
+      ),
+    );
+
+    expect(find.text("Deleted after a day"), findsOneWidget);
+    expect(find.text("Future secret"), findsOneWidget);
+    expect(find.text("Key"), findsNothing);
+    expect(find.byKey(const ValueKey("secret-actions-s9")), findsOneWidget);
+  });
+
   testWidgets("Stop always allowing shows only where it is set, and sends", (tester) async {
     when(() => cubit.stopAlwaysAllowing(secretId: "s1")).thenAnswer((_) async => true);
     await pump(

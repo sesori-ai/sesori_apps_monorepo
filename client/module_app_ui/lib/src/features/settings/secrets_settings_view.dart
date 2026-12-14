@@ -60,12 +60,16 @@ class const SecretsSettingsView({super.key, required final SettingsPageChrome ch
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: PregoSpacing.x2l,
                     children: [
-                      for (final (retention, title) in [
-                        (PageSecretRetention.persistent, loc.settingsSecretsPersistentSection),
-                        (PageSecretRetention.ephemeral, loc.settingsSecretsEphemeralSection),
+                      // A retention this app doesn't know yet lists with the
+                      // day-long ones, so it can still be seen and removed.
+                      for (final (persistent, title) in [
+                        (true, loc.settingsSecretsPersistentSection),
+                        (false, loc.settingsSecretsEphemeralSection),
                       ])
-                        if (secrets.where((secret) => secret.retention == retention).toList() case final group
-                            when group.isNotEmpty)
+                        if (secrets
+                                .where((secret) => (secret.retention == PageSecretRetention.persistent) == persistent)
+                                .toList()
+                            case final group when group.isNotEmpty)
                           SettingsSection(
                             title: title,
                             child: PregoGroupedRows(
@@ -96,7 +100,11 @@ class const _SecretRow({required final SesoriSecretSummary secret, required fina
     final loc = context.loc;
     final prego = context.prego;
     final detail = prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary);
-    final login = secret.form == PageSecretForm.usernamePassword;
+    final (IconData icon, String? formTag) = switch (secret.form) {
+      PageSecretForm.key => (TablerRegular.key, loc.sesoriSecretFormKey),
+      PageSecretForm.usernamePassword => (TablerRegular.user, loc.sesoriSecretFormLogin),
+      PageSecretForm.unknown => (TablerRegular.lock, null),
+    };
     final askedBy = secret.askedBy;
     final expiresAt = secret.expiresAt;
     final lastUsedAt = secret.lastUsedAt;
@@ -115,12 +123,12 @@ class const _SecretRow({required final SesoriSecretSummary secret, required fina
     ].join(" · ");
     return PregoGroupedRow(
       key: ValueKey("secret-${secret.id}"),
-      icon: login ? TablerRegular.user : TablerRegular.key,
+      icon: icon,
       title: Row(
         spacing: PregoSpacing.sm,
         children: [
           Flexible(child: Text(secret.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          PregoTag(label: login ? loc.sesoriSecretFormLogin : loc.sesoriSecretFormKey),
+          if (formTag != null) PregoTag(label: formTag),
           if (secret.alwaysAllowed) PregoTag(label: loc.settingsSecretsAlwaysAllowed),
         ],
       ),

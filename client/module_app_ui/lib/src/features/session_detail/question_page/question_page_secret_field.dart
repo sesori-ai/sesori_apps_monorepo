@@ -33,6 +33,18 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
   final TextEditingController _password = TextEditingController();
 
   @override
+  void didUpdateWidget(QuestionPageSecretField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Once the page can't be edited (sent, settled or closed), the typed
+    // secret has no use left: drop it from memory.
+    if (!widget.enabled) {
+      _key.clear();
+      _username.clear();
+      _password.clear();
+    }
+  }
+
+  @override
   void dispose() {
     _key.dispose();
     _username.dispose();
@@ -147,8 +159,8 @@ class const _Label({required final String text}) extends StatelessWidget {
   );
 }
 
-/// One masked or plain field. A masked one has an eye that shows the value
-/// while the user checks it.
+/// One masked or plain field. A masked, editable one has an eye that shows
+/// the value while the user checks it.
 class const _SecretInput({
   super.key,
   required final TextEditingController controller,
@@ -164,6 +176,12 @@ class const _SecretInput({
 
 class _SecretInputState() extends State<_SecretInput> {
   bool _shown = false;
+
+  @override
+  void didUpdateWidget(_SecretInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled) _shown = false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -202,7 +220,7 @@ class _SecretInputState() extends State<_SecretInput> {
                 ),
               ),
             ),
-            if (widget.obscures)
+            if (widget.obscures && widget.enabled)
               PregoButtonsSolid.iconOnly(
                 key: const Key("question-page-secret-eye"),
                 leadingIcon: _shown ? TablerRegular.eye_off : TablerRegular.eye,

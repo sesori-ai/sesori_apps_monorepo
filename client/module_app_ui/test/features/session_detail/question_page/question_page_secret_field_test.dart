@@ -25,7 +25,7 @@ void main() {
 
   setUp(() => cubit = _MockPendingPageCubit());
 
-  Future<void> pump(WidgetTester tester, {required PageSecretForm form, PageAnswer? answer}) async {
+  Future<void> pump(WidgetTester tester, {required PageSecretForm form, PageAnswer? answer, bool enabled = true}) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
@@ -39,7 +39,7 @@ void main() {
               form: form,
               retention: PageSecretRetention.ephemeral,
               answer: answer,
-              enabled: true,
+              enabled: enabled,
               isFlagged: false,
             ),
           ),
@@ -99,5 +99,19 @@ void main() {
 
     expect(find.text("Secret provided"), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets("once the page can't be edited, the typed secret is dropped and can't be shown", (tester) async {
+    await pump(tester, form: PageSecretForm.key);
+    await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "sk-1");
+    await tester.tap(find.byKey(const Key("question-page-secret-eye")));
+    await tester.pump();
+
+    await pump(tester, form: PageSecretForm.key, enabled: false);
+
+    final key = field(tester, "question-page-secret-key-q");
+    expect(key.controller?.text, isEmpty);
+    expect(key.obscureText, isTrue);
+    expect(find.byKey(const Key("question-page-secret-eye")), findsNothing);
   });
 }

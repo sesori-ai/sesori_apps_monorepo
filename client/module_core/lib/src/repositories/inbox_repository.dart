@@ -94,8 +94,7 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
         request: SettleTodoRequest(todoId: todoId, outcome: outcome),
       );
 
-  /// Asks Sesori [question] about the open To-do [todoId], replacing any
-  /// earlier question and its answer.
+  /// Answers the open approval To-do [todoId] with the user's [decision].
   Future<ApiResponse<TodoSettleResult>> answerApproval({
     required String todoId,
     required SesoriApprovalDecision decision,
@@ -103,6 +102,8 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     request: AnswerApprovalRequest(todoId: todoId, decision: decision),
   );
 
+  /// Asks Sesori [question] about the open To-do [todoId], replacing any
+  /// earlier question and its answer.
   Future<ApiResponse<TodoSettleResult>> askTodo({required String todoId, required String question}) => _api.askTodo(
     request: AskTodoRequest(todoId: todoId, question: question),
   );
