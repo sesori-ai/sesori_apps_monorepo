@@ -1,7 +1,8 @@
 # harness-accounts tracker
 
 Q3–Q7 decided 2026-12-14. Q1 (Codex timing) and Q2 (picker placement) in [QUESTIONS.md](QUESTIONS.md) are waiting
-on the user; steps 2 and 3 do not depend on them.
+on the user; steps 2 and 3 do not depend on them. Follow-up decisions (scheduled tasks deferred, remembered
+account in step 2, re-sign-in keeps the account id) recorded in step 1c.
 
 | Step | Title | Depends on | Status |
 |---|---|---|---|
