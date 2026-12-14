@@ -405,6 +405,26 @@ class CodexEventMapper({
     ];
   }
 
+  /// The failed row for a turn cut short because its added account was
+  /// removed, worded like the Claude plugin's.
+  BridgeSseMessageUpdated accountRemoved({required String threadId, required String turnId}) => BridgeSseMessageUpdated(
+    info: PluginMessage.error(
+      id: turnId,
+      sessionID: threadId,
+      agent: "codex",
+      modelID: _threadModel[threadId] ?? config.model,
+      providerID: _threadProvider[threadId] ?? config.effectiveModelProvider,
+      variant: _threadEffort[threadId],
+      kind: PluginErrorKind.failure,
+      errorName: "AccountRemoved",
+      errorMessage: accountRemovedMessage,
+      time: null,
+    ),
+  );
+
+  static const String accountRemovedMessage =
+      "This turn was stopped because its Codex account was removed from Sesori.";
+
   BridgeSseMessageUpdated mapRolloutTerminalError({
     required String threadId,
     required String turnId,

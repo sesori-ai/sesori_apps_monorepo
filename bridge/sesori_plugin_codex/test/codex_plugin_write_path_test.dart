@@ -1443,16 +1443,25 @@ void main() {
         );
         final permission = await asked.timeout(const Duration(seconds: 1));
         expect((await accountPlugin.getSessionStatuses())["t-account"], const PluginSessionStatus.busy());
-        final sessionError = accountPlugin.events.where((event) => event is BridgeSseSessionError).first;
+        final removedRow = accountPlugin.events
+            .where((event) => event is BridgeSseMessageUpdated && event.info is PluginMessageError)
+            .cast<BridgeSseMessageUpdated>()
+            .first;
 
         await accountPlugin.stopAccountProcesses(accountId: "account-a");
         await pumpEventQueue();
 
         expect(client.disposed, isTrue);
-        expect(
-          ((await sessionError.timeout(const Duration(seconds: 1))) as BridgeSseSessionError).sessionID,
-          "t-account",
-        );
+        switch ((await removedRow.timeout(const Duration(seconds: 1))).info) {
+          case PluginMessageError(:final sessionID, :final id, :final errorName, :final errorMessage, :final kind):
+            expect(
+              (sessionID, id, errorName, kind),
+              ("t-account", "u-account", "AccountRemoved", PluginErrorKind.failure),
+            );
+            expect(errorMessage, CodexEventMapper.accountRemovedMessage);
+          default:
+            fail("not an error row");
+        }
         expect((await accountPlugin.getSessionStatuses())["t-account"], isNot(const PluginSessionStatus.busy()));
         expect(await accountPlugin.getPendingPermissions(sessionId: "t-account"), isEmpty);
         await accountPlugin.replyToPermission(

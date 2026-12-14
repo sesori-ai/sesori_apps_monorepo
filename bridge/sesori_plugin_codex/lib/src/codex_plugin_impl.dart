@@ -109,7 +109,8 @@ class CodexPlugin._({
     WeeklyAllowancePluginApi {
   /// Moves the account's sessions to the computer's login, then stops its
   /// app-server, which withdraws its open questions and approvals. A turn
-  /// that was running ends with an error, since its server is gone.
+  /// that was running ends with the account-removed row, since its server is
+  /// gone.
   @override
   Future<void> stopAccountProcesses({required String accountId}) async {
     final threadIds = _sessionService.leaveAccount(accountId: accountId);
@@ -119,15 +120,14 @@ class CodexPlugin._({
       if (turnId == null) continue;
       _enqueueNotification(
         CodexServerNotification(
-          method: "error",
+          method: "turn/completed",
           params: {
             "threadId": threadId,
-            "turnId": turnId,
-            "willRetry": false,
-            "error": {"message": "The account this session ran on was removed."},
+            "turn": {"id": turnId, "status": "failed"},
           },
         ),
       );
+      _eventBuffer.add(_eventMapper.accountRemoved(threadId: threadId, turnId: turnId));
     }
     await _notificationWork;
   }
