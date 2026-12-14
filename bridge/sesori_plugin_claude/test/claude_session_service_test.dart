@@ -1604,6 +1604,39 @@ void main() {
         expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-new");
       });
 
+      test("refuses a queued turn on an account whose project sets its own key, with a reason row", () async {
+        final project = Directory.systemTemp.createTempSync("claude-own-key-");
+        addTearDown(() => project.deleteSync(recursive: true));
+        File("${project.path}/.claude/settings.json")
+          ..createSync(recursive: true)
+          ..writeAsStringSync('{"env": {"ANTHROPIC_API_KEY": "sk-project"}}');
+        await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
+        final refusals = <String>[];
+        final subscription = harness.service.projectCredentialRefusals.listen(refusals.add);
+
+        await harness.service.enqueueTurn(
+          accountId: "account-a",
+          isSynthetic: false,
+          sessionId: testSessionId,
+          directory: project.path,
+          createNew: false,
+          parts: const [PluginPromptPart.text(text: "hello")],
+          model: null,
+          effort: null,
+          permissionMode: null,
+          fastMode: false,
+          promptId: "prompt-hello",
+          displayText: "hello",
+          command: null,
+          attachmentCount: 0,
+        );
+        await harness.waitForIdle();
+        await subscription.cancel();
+
+        expect(harness.specs, isEmpty);
+        expect(refusals, [testSessionId]);
+      });
+
       test("keeps a resident process and rearms its idle reap", () async {
         unawaited(harness.enqueue("first"));
         final process = await harness.firstProcess;

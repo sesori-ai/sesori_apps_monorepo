@@ -1,7 +1,6 @@
 import "dart:io";
 
 import "package:path/path.dart" as p;
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
 /// Layer-1 reader for a project's own Claude Code settings. It reads only
@@ -12,7 +11,8 @@ final class const ClaudeProjectSettingsApi() {
   /// Whether `.claude/settings.json` or `.claude/settings.local.json` in
   /// [directory] sets `apiKeyHelper`, `env.ANTHROPIC_API_KEY` or
   /// `env.ANTHROPIC_AUTH_TOKEN`, each of which takes precedence over an added
-  /// account's token. A missing or unreadable file sets nothing.
+  /// account's token. A missing file sets nothing; an unreadable or malformed
+  /// one throws, so the launch fails instead of guessing.
   Future<bool> setsOwnCredential({required String directory}) async {
     for (final name in _files) {
       if (await _setsOwnCredential(path: p.join(directory, ".claude", name))) return true;
@@ -25,9 +25,6 @@ final class const ClaudeProjectSettingsApi() {
     try {
       settings = jsonDecodeMap(await File(path).readAsString());
     } on PathNotFoundException {
-      return false;
-    } on Object catch (error, stack) {
-      Log.w("[claude] project settings unreadable, treated as setting no credential: $path", error, stack);
       return false;
     }
     return switch (settings) {

@@ -11,6 +11,7 @@ import "claude_history_mapper.dart";
 import "models/claude_agent_selection.dart";
 import "models/claude_effort_level.dart";
 import "models/claude_permission_mode.dart";
+import "models/claude_project_credential_exception.dart";
 import "models/claude_subagent_session_id.dart";
 import "repositories/claude_backend_catalog_repository.dart";
 import "repositories/claude_session_process_repository.dart";
@@ -1044,6 +1045,12 @@ final class ClaudePlugin({
       );
     } on PluginOperationException {
       rethrow;
+    } on ClaudeProjectCredentialException catch (error) {
+      throw PluginRefusalException(
+        operation: operation,
+        userFacingReason: ClaudeEventDispatcher.projectCredentialMessage,
+        cause: error,
+      );
     } on Object catch (error) {
       throw PluginOperationException(operation: operation, message: "Claude did not accept the turn", cause: error);
     }

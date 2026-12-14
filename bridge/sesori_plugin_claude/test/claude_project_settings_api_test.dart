@@ -19,7 +19,7 @@ void main() {
     return directory.path;
   }
 
-  test("finds a project's own credential and nothing in a control project", () async {
+  test("finds a project's own credential, nothing in a control project, and fails on a broken file", () async {
     const api = ClaudeProjectSettingsApi();
 
     expect(
@@ -43,10 +43,21 @@ void main() {
       ),
       isFalse,
     );
-    expect(await api.setsOwnCredential(directory: project(name: "none", files: const {})), isFalse);
     expect(
-      await api.setsOwnCredential(directory: project(name: "broken", files: {"settings.json": "{not json"})),
+      await api.setsOwnCredential(
+        directory: project(name: "none", files: const {}),
+      ),
       isFalse,
     );
+    // Only a missing file sets nothing; a broken one fails the launch rather than counting as no key.
+    await expectLater(
+      api.setsOwnCredential(
+        directory: project(name: "broken", files: {"settings.json": "{not json"}),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    final unreadable = project(name: "unreadable", files: const {});
+    Directory("$unreadable/.claude/settings.json").createSync(recursive: true);
+    await expectLater(api.setsOwnCredential(directory: unreadable), throwsA(isA<FileSystemException>()));
   });
 }

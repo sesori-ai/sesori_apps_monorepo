@@ -1373,18 +1373,17 @@ void main() {
           model: (providerID: "anthropic", modelID: "default"),
         ),
         throwsA(
-          isA<PluginOperationException>().having((e) => e.cause, "cause", isA<ClaudeProjectCredentialException>()),
+          isA<PluginRefusalException>()
+              .having((e) => e.userFacingReason, "userFacingReason", ClaudeEventDispatcher.projectCredentialMessage)
+              .having((e) => e.cause, "cause", isA<ClaudeProjectCredentialException>()),
         ),
       );
       await pump();
       await subscription.cancel();
 
       expect(harness.specs, isEmpty);
-      final failures = [
-        for (final event in events)
-          if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error.errorMessage,
-      ];
-      expect(failures, [ClaudeEventDispatcher.projectCredentialMessage]);
+      // The caller gets the reason; the refused session has no row to show it in.
+      expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
     });
 
     test("stops the processes of a removed account and says why its turn failed", () async {

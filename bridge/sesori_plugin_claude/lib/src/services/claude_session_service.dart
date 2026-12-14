@@ -782,7 +782,10 @@ final class ClaudeSessionService({
     _settleQueuedEntry(sessionId: sessionId, state: state, mode: mode);
     if (_isCurrent(sessionId: sessionId, state: state, generation: generation)) {
       Log.w("[claude] queued turn failed for $sessionId", error, stack);
-      if (error is ClaudeProjectCredentialException) _projectCredentialRefusals.add(sessionId);
+      // A blocking (first-prompt) turn hands the refusal to its caller instead.
+      if (error is ClaudeProjectCredentialException && mode is _QueuedTurnMode) {
+        _projectCredentialRefusals.add(sessionId);
+      }
       _finish(sessionId: sessionId, state: state, outcome: const ClaudeTurnFailed());
     } else {
       _finish(sessionId: sessionId, state: state, outcome: null);
