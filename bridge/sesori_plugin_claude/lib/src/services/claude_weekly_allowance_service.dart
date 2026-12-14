@@ -76,10 +76,20 @@ final class ClaudeWeeklyAllowanceService({
     if (!_readings.isClosed) _readings.add(reading);
   }
 
-  /// The one ordering rule: a reading whose read started before the held
-  /// one's is dropped, whichever finished last. False when dropped.
+  /// The one rule for what is held and published. False when dropped.
+  ///
+  /// - A miss (no reading) never replaces a real reading. It is held only
+  ///   while there is none, so reads within [_maxReadingAge] skip the probe.
+  /// - A real reading always replaces a held miss.
+  /// - Otherwise the reading whose read started later wins, whichever
+  ///   finished last.
   bool _accept({required PluginWeeklyAllowance? reading, required DateTime startedAt}) {
-    if (_held case (reading: _, startedAt: final heldStartedAt) when startedAt.isBefore(heldStartedAt)) return false;
+    final held = _held;
+    if (held != null) {
+      final heldIsReal = held.reading != null;
+      if (reading == null && heldIsReal) return false;
+      if ((reading != null) == heldIsReal && startedAt.isBefore(held.startedAt)) return false;
+    }
     _held = (reading: reading, startedAt: startedAt);
     return true;
   }

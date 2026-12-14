@@ -161,7 +161,63 @@ void main() {
     expect(published, [50]);
     expect((await service.read())?.usedPercent, 50);
   });
+
+  test("a miss from a later read never hides a real reading", () async {
+    final first = service.read();
+    await answerUsage(utilization: 42);
+    expect((await first)?.usedPercent, 42);
+
+    // Past the cache age, a probe whose CLI refuses get_usage reads nothing.
+    clock.current = clock.current.add(const Duration(seconds: 61));
+    final second = service.read();
+    while (usageRequests.length < 2) {
+      await pump();
+    }
+    refuse(request: usageRequests.last);
+    expect((await second)?.usedPercent, 42);
+  });
+
+  test("a Home read mid-turn on a CLI without get_usage keeps the turn's weekly event", () async {
+    const sessionId = "11111111-1111-4111-8111-111111111111";
+    await startSession(sessionId: sessionId);
+    final published = <int>[];
+    final subscription = service.readings.listen((reading) => published.add(reading.usedPercent));
+    addTearDown(subscription.cancel);
+
+    service.observeRateLimit(
+      message: ClaudeRateLimitEventMessage(
+        rateLimitType: ClaudeRateLimitType.sevenDay,
+        utilization: 0.42,
+        resetsAt: DateTime.utc(2026, 12, 18, 9),
+        sessionId: sessionId,
+        uuid: "u",
+      ),
+    );
+    clock.current = clock.current.add(const Duration(seconds: 1));
+    final homeRead = service.read();
+    while (usageRequests.isEmpty) {
+      await pump();
+    }
+    refuse(request: usageRequests.last);
+    expect(await homeRead, isNull);
+
+    final turn = service.refreshAfterTurn(sessionId: sessionId);
+    while (usageRequests.length < 2) {
+      await pump();
+    }
+    refuse(request: usageRequests.last);
+    await turn;
+    await pump();
+
+    expect(published, [42]);
+    expect((await service.read())?.usedPercent, 42);
+  });
 }
+
+void refuse({required ({FakeClaudeProcess process, String requestId}) request}) => request.process.emitControlError(
+  requestId: request.requestId,
+  error: "Unsupported control request subtype: get_usage",
+);
 
 void answer({required ({FakeClaudeProcess process, String requestId}) request, required double utilization}) =>
     request.process.emitControlResponse(
