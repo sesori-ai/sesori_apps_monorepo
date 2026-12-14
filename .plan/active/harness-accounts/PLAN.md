@@ -395,3 +395,4 @@ sets `CLAUDE_CODE_OAUTH_TOKEN` is rewritten in step 8.
 - Show per-account usage and plan where the harness exposes it.
 - Rename accounts; re-sign-in reminders before a Claude token's one-year expiry.
 - Run scheduled tasks on a chosen account.
+- Use Claude Code accounts without the computer's own `claude` login: phase 1 requires it as the default account and fallback, so a user with only added accounts cannot use Claude Code from Sesori.

@@ -115,7 +115,8 @@ void main() {
         allowedTools: const [],
       );
 
-      await repository.teardownAccount(accountId: "account-a");
+      // No turn was running, so none is reported as stopped.
+      expect(await repository.teardownAccount(accountId: "account-a"), isEmpty);
 
       expect(repository.isResident(sessionId: testSessionId), isFalse);
       expect(repository.isResident(sessionId: otherTestSessionId), isTrue);

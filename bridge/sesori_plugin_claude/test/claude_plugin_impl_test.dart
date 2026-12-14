@@ -1343,15 +1343,26 @@ void main() {
       ]);
     });
 
-    test("stops the processes of a removed account", () async {
+    test("stops the processes of a removed account and says why its turn failed", () async {
       await ClaudeAccountTokenStorage(
         store: harness.accountTokenStore,
       ).write(accountId: "account-a", token: "sk-ant-oat01-a");
       await harness.createSession(accountId: "account-a");
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.stopAccountProcesses(accountId: "account-a");
+      await pump();
+      await subscription.cancel();
 
       expect(harness.processRepository.isResident(sessionId: testSessionId), isFalse);
+      final failures = [
+        for (final event in events)
+          if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error,
+      ];
+      expect(failures.single.errorMessage, ClaudeEventDispatcher.accountRemovedMessage);
+      expect(failures.single.sessionID, testSessionId);
+      expect(events.whereType<BridgeSseSessionError>(), isNotEmpty);
     });
 
     test("points a gateway auth failure at the gateway instead of a Claude login", () async {

@@ -698,6 +698,25 @@ final class ClaudeEventDispatcher({
     null => const [],
   };
 
+  /// The failed row for a turn cut short because its added account was removed.
+  BridgeSseEvent accountRemoved({required String sessionId, required String messageId}) => BridgeSseMessageUpdated(
+    info: PluginMessage.error(
+      id: messageId,
+      sessionID: sessionId,
+      agent: ClaudeAgentSelection.messageAgent,
+      modelID: _modelId(sessionId: sessionId),
+      providerID: ClaudeBackendCatalogRepository.providerId,
+      variant: _variant(sessionId: sessionId),
+      kind: PluginErrorKind.failure,
+      errorName: "AccountRemoved",
+      errorMessage: accountRemovedMessage,
+      time: null,
+    ),
+  );
+
+  static const String accountRemovedMessage =
+      "This turn was stopped because its Claude Code account was removed from Sesori.";
+
   List<BridgeSseEvent> _mapResult({
     required String sessionId,
     required ClaudeResultMessage message,

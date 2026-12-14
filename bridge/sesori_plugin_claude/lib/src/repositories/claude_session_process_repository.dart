@@ -145,15 +145,21 @@ final class ClaudeSessionProcessRepository({
       _resident.containsKey(sessionId) ? _sessionAccounts[sessionId]?.accountId : null;
 
   /// Stops every process, running or starting, on the added account
-  /// [accountId].
-  Future<void> teardownAccount({required String accountId}) async {
+  /// [accountId], and returns the sessions whose running turn it stopped.
+  Future<List<String>> teardownAccount({required String accountId}) async {
     final sessionIds = {
       ..._resident.keys,
       ..._connecting.keys,
-    }.where((id) => _sessionAccounts[id]?.accountId == accountId);
-    for (final sessionId in sessionIds.toList(growable: false)) {
+    }.where((id) => _sessionAccounts[id]?.accountId == accountId).toList(growable: false);
+    final busy = [
+      for (final sessionId in sessionIds)
+        if (_resident[sessionId] case final process? when process.turnActive || process.pendingTurns.isNotEmpty)
+          sessionId,
+    ];
+    for (final sessionId in sessionIds) {
       await teardown(sessionId: sessionId);
     }
+    return busy;
   }
 
   /// CLI authentication resolves native configuration in the same project.

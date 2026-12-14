@@ -483,9 +483,16 @@ final class ClaudePlugin({
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _sessions.releaseProcess(sessionId: sessionId);
 
-  /// Stops every process running on the removed account [accountId].
+  /// Stops every process running on the removed account [accountId]; a turn
+  /// it stops says why.
   @override
-  Future<void> stopAccountProcesses({required String accountId}) => _processes.teardownAccount(accountId: accountId);
+  Future<void> stopAccountProcesses({required String accountId}) async {
+    final stopped = await _processes.teardownAccount(accountId: accountId);
+    for (final sessionId in stopped) {
+      // The session id generator makes random UUIDs, which serve as message ids too.
+      _eventBuffer.add(_eventDispatcher.accountRemoved(sessionId: sessionId, messageId: _generateSessionId()));
+    }
+  }
 
   /// Resumes the session's process with no turn, so its MCP servers can be
   /// read and signed in to.
