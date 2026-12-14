@@ -12,6 +12,7 @@ import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/todo.dart";
 import "../repositories/models/work_item.dart";
+import "../repositories/persistent_secret_repository.dart" show SecretNotKeptException;
 import "../repositories/question_page_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
@@ -863,18 +864,24 @@ class InboxService({
     // Secrets leave the answers before they are stored or told: only
     // Sesori and the agent the page was filed for learn their ids.
     final receivers = await _secretReceivers(page: page);
-    final kept = _secrets.intake(page: page.page, answers: answers, receiverSessionIds: receivers);
+    final List<PageAnswer> kept;
+    try {
+      kept = await _secrets.intake(page: page.page, answers: answers, receiverSessionIds: receivers);
+    } on SecretNotKeptException catch (error) {
+      Log.w("Page $pageId was not answered: $error");
+      return const PageSubmitSecretNotKept();
+    }
     // Settles only at the revision validated above, so a concurrent update
     // or settle makes this write miss instead of mixing two revisions.
-    final answered = await _pages.answer(id: pageId, revision: revision, answers: kept, note: note).onError<Object>((
-      error,
-      stack,
-    ) {
-      _secrets.discard(answers: kept);
-      Error.throwWithStackTrace(error, stack);
-    });
+    final QuestionPage? answered;
+    try {
+      answered = await _pages.answer(id: pageId, revision: revision, answers: kept, note: note);
+    } on Object {
+      await _secrets.discard(answers: kept);
+      rethrow;
+    }
     if (answered == null) {
-      _secrets.discard(answers: kept);
+      await _secrets.discard(answers: kept);
       return switch (await _pages.find(id: pageId)) {
         QuestionPage(state: QuestionPagePending()) => const PageSubmitChanged(),
         _ => const PageSubmitAlreadySettled(),

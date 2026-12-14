@@ -1,6 +1,6 @@
 import "dart:async";
 
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
@@ -17,49 +17,63 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 import "package:test/test.dart";
 
+import "../../helpers/secret_test_support.dart";
+import "../../helpers/test_database.dart";
+
 const _key = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
 const _receiver = SesoriToolCaller(sessionId: "ses-a");
 const _stranger = SesoriToolCaller(sessionId: "ses-b");
 
 void main() {
-  late EphemeralSecretRepository secrets;
+  late AppDatabase database;
+  late FakeOsSecretStorageApi storage;
+  late TestSecrets secrets;
   late _FakeInbox inbox;
   late _FakeCommands commands;
   late _FakeNotices notices;
   late SecretRunService service;
 
-  void save({required String id}) => secrets.save(
-    secret: StoredSecret(
-      id: id,
-      value: const SecretKeyValue(key: _key),
-      title: "API key",
-      receiverSessionIds: {"ses-a"},
-      receivedAt: DateTime.utc(2026),
-      alwaysAllowed: false,
-      lastUsedAt: null,
-    ),
+  Future<TestSecrets> loadSecrets() => loadTestSecrets(database: database, storage: storage);
+
+  SecretRunService buildService() => SecretRunService(
+    secrets: secrets.service,
+    commands: commands,
+    inbox: inbox,
+    agents: _FakeAgents(),
+    sessions: _FakeSessions(),
+    notices: notices,
   );
 
-  setUp(() {
-    secrets = EphemeralSecretRepository();
+  Future<void> save({required String id, PageSecretRetention retention = PageSecretRetention.ephemeral}) =>
+      secrets.save(
+        secret: StoredSecret(
+          id: id,
+          value: const SecretKeyValue(key: _key),
+          title: "API key",
+          retention: retention,
+          receiverSessionIds: {"ses-a"},
+          receivedAt: DateTime.utc(2026),
+          alwaysAllowed: false,
+          lastUsedAt: null,
+        ),
+      );
+
+  setUp(() async {
+    database = createTestDatabase();
+    addTearDown(database.close);
+    storage = FakeOsSecretStorageApi(available: true);
+    secrets = await loadSecrets();
     inbox = _FakeInbox();
     commands = _FakeCommands();
     notices = _FakeNotices();
-    service = SecretRunService(
-      secrets: secrets,
-      commands: commands,
-      inbox: inbox,
-      agents: _FakeAgents(),
-      sessions: _FakeSessions(),
-      notices: notices,
-    );
-    save(id: "sec-1");
-    save(id: "sec-2");
+    service = buildService();
+    await save(id: "sec-1");
+    await save(id: "sec-2");
   });
 
   tearDown(() {
     service.dispose();
-    secrets.dispose();
+    secrets.service.dispose();
   });
 
   test("a session that did not receive the secret can't run or forget it", () async {
@@ -73,7 +87,7 @@ void main() {
       );
     }
     expect(inbox.filed, isEmpty);
-    expect(secrets.find(id: "sec-1"), isNotNull);
+    expect(secrets.service.find(id: "sec-1"), isNotNull);
   });
 
   test("a command with characters that could hide part of it is refused", () async {
@@ -132,7 +146,7 @@ void main() {
     await service.run(caller: _receiver, secretId: "sec-1", command: "first");
     service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
     await pumpEventQueue();
-    expect(secrets.find(id: "sec-1")?.alwaysAllowed, isTrue);
+    expect(secrets.service.find(id: "sec-1")?.alwaysAllowed, isTrue);
 
     expect(await service.run(caller: _receiver, secretId: "sec-1", command: "second"), SecretRunStart.started);
     await pumpEventQueue();
@@ -141,7 +155,7 @@ void main() {
 
     expect(await service.run(caller: _receiver, secretId: "sec-2", command: "third"), SecretRunStart.waiting);
     expect(inbox.filed, hasLength(2));
-    expect(secrets.find(id: "sec-2")?.alwaysAllowed, isFalse);
+    expect(secrets.service.find(id: "sec-2")?.alwaysAllowed, isFalse);
   });
 
   test("a run waits for its answer before it is announced, and runs once", () async {
@@ -154,7 +168,7 @@ void main() {
 
   test("an expired secret withdraws its waiting runs and tells their sessions", () async {
     await service.run(caller: _receiver, secretId: "sec-1", command: "late");
-    secrets.delete(id: "sec-1");
+    await secrets.service.delete(id: "sec-1");
     await service.secretExpired(secretId: "sec-1");
     await pumpEventQueue();
 
@@ -162,20 +176,90 @@ void main() {
     expect(notices.sent.single.notice.summary, contains("cancelled"));
   });
 
+  test("a persistent secret can't be forgotten by an agent", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+
+    await expectLater(
+      service.forget(caller: _receiver, secretId: "sec-p"),
+      throwsA(isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.persistentSecret)),
+    );
+    expect(secrets.service.find(id: "sec-p"), isNotNull);
+  });
+
+  test("a persistent secret whose store is locked on this start is saved but locked, never unknown", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    storage.available = false;
+    secrets = await loadSecrets();
+    service.dispose();
+    service = buildService();
+
+    for (final call in [
+      () => service.run(caller: _receiver, secretId: "sec-p", command: "echo"),
+      () => service.forget(caller: _receiver, secretId: "sec-p"),
+    ]) {
+      await expectLater(
+        call(),
+        throwsA(isA<SecretStoreLockedException>().having((e) => e.secretTitle, "secretTitle", "API key")),
+      );
+    }
+    await expectLater(
+      service.run(caller: _stranger, secretId: "sec-p", command: "echo"),
+      throwsA(isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.unknownSecret)),
+    );
+    expect(inbox.filed, isEmpty);
+    expect(storage.values.keys, ["sec-p"]);
+  });
+
+  test("a persistent secret removed in Settings never comes back, even after a failed try", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    Future<List<String>> listed() async => [for (final secret in (await service.list()).secrets) secret.id];
+    Future<void> restart() async {
+      secrets = await loadSecrets();
+      service.dispose();
+      service = buildService();
+    }
+
+    storage.failing.add("sec-p");
+    await expectLater(service.remove(secretId: "sec-p"), throwsA(isA<Exception>()));
+    expect(await listed(), contains("sec-p"));
+
+    storage.failing.clear();
+    await service.remove(secretId: "sec-p");
+    expect(await listed(), isNot(contains("sec-p")));
+
+    await restart();
+    expect(await listed(), isNot(contains("sec-p")));
+    expect(storage.values, isEmpty);
+  });
+
+  test("a removed secret whose row outlived its value is forgotten at the next start", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    // As a crash between the two deletes leaves it.
+    await storage.delete(id: "sec-p");
+
+    secrets = await loadSecrets();
+    service.dispose();
+    service = buildService();
+
+    expect([for (final secret in (await service.list()).secrets) secret.id], isNot(contains("sec-p")));
+    expect(secrets.service.findLocked(id: "sec-p"), isNull);
+  });
+
   test("forgetting a secret drops it and withdraws its waiting runs", () async {
     await service.run(caller: _receiver, secretId: "sec-1", command: "late");
     expect(await service.forget(caller: _receiver, secretId: "sec-1"), 1);
 
-    expect(secrets.find(id: "sec-1"), isNull);
+    expect(secrets.service.find(id: "sec-1"), isNull);
     expect(inbox.withdrawn, [inbox.filed.single.id]);
   });
 
   test("forgetting a shared secret tells the other session its waiting run was cancelled", () async {
-    secrets.save(
+    await secrets.save(
       secret: StoredSecret(
         id: "sec-3",
         value: const SecretKeyValue(key: _key),
         title: "API key",
+        retention: PageSecretRetention.ephemeral,
         receiverSessionIds: {"ses-a", "ses-b"},
         receivedAt: DateTime.utc(2026),
         alwaysAllowed: false,

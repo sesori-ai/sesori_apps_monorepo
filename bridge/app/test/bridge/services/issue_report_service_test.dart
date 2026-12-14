@@ -1,7 +1,6 @@
 import "dart:async";
 import "dart:convert";
 import "dart:io";
-import "dart:math";
 
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
@@ -9,7 +8,6 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
@@ -27,7 +25,6 @@ import "package:sesori_bridge/src/services/issue_report_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
-import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
@@ -43,6 +40,7 @@ import "../../helpers/fake_mcp_repository.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/scripted_session_notices.dart";
+import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
@@ -137,18 +135,19 @@ void main() {
       clock: testClock,
     );
     messages = SesoriMessageRepository(dao: records, clock: testClock);
+    final secretService = await loadTestSecretService(database: db);
     inbox = InboxService(
       agents: agents,
       profiles: profiles,
       pages: pages,
       todos: todos,
-      pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path),
+      pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path, secrets: secretService),
       validator: const PageSubmissionValidator(),
       notices: notices,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
-      secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
+      secrets: secretService,
       mcp: FakeMcpRepository(),
       relays: InboxRelayRepository(dao: records, clock: testClock),
     );
@@ -411,7 +410,12 @@ void main() {
 
   test("update_todo's refusal on a report tells each caller how to replace it", () async {
     final todo = await filed();
-    final group = InboxToolGroup(inbox: inbox, reports: service, notifications: UnusedUserNotificationService());
+    final group = InboxToolGroup(
+      canPersistSecrets: false,
+      inbox: inbox,
+      reports: service,
+      notifications: UnusedUserNotificationService(),
+    );
     Future<String> refusal({required SesoriToolCaller caller}) async {
       final result = await group.call(
         tool: "update_todo",
@@ -507,7 +511,12 @@ void main() {
   });
 
   test("report_issue answers through the inbox tools", () async {
-    final group = InboxToolGroup(inbox: inbox, reports: service, notifications: UnusedUserNotificationService());
+    final group = InboxToolGroup(
+      canPersistSecrets: false,
+      inbox: inbox,
+      reports: service,
+      notifications: UnusedUserNotificationService(),
+    );
     Future<SesoriToolResult> call({required SesoriToolCaller caller}) => group.call(
       tool: "report_issue",
       caller: caller,
@@ -528,7 +537,12 @@ void main() {
   }, skip: !issueReportsEnabled);
 
   test("the inbox tools refuse report_issue until the server takes issue reports", () async {
-    final group = InboxToolGroup(inbox: inbox, reports: service, notifications: UnusedUserNotificationService());
+    final group = InboxToolGroup(
+      canPersistSecrets: false,
+      inbox: inbox,
+      reports: service,
+      notifications: UnusedUserNotificationService(),
+    );
 
     expect(group.tools.map((tool) => tool.name), isNot(contains("report_issue")));
     final result = await group.call(

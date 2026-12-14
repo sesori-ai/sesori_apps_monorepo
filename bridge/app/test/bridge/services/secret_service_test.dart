@@ -1,11 +1,16 @@
-import "dart:math";
+import "dart:async";
 
 import "package:fake_async/fake_async.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
+import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../../helpers/secret_test_support.dart";
+import "../../helpers/test_database.dart";
 
 const _fakeKey = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
 
@@ -57,12 +62,13 @@ const _answers = [
 ];
 
 void main() {
-  late EphemeralSecretRepository repository;
+  late AppDatabase database;
   late SecretService secrets;
 
-  setUp(() {
-    repository = EphemeralSecretRepository();
-    secrets = SecretService(secrets: repository, random: Random(0));
+  setUp(() async {
+    database = createTestDatabase();
+    addTearDown(database.close);
+    secrets = await loadTestSecretService(database: database);
   });
 
   String secretIdOf(PageAnswer answer) => switch (answer.value) {
@@ -70,8 +76,8 @@ void main() {
     _ => fail("Not a secret marker: ${answer.questionId}"),
   };
 
-  test("swaps each secret for its id and keeps the value, title and receivers", () {
-    final kept = secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"});
+  test("swaps each secret for its id and keeps the value, title and receivers", () async {
+    final kept = await secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"});
 
     expect(kept.map((answer) => answer.value), [
       isA<PageSecretProvided>(),
@@ -82,14 +88,15 @@ void main() {
     expect(secretIdOf(kept[0]), isNot(secretIdOf(kept[1])));
     expect(kept.map((answer) => answer.toJson().toString()).join(), isNot(contains(_fakeKey)));
 
-    final key = repository.find(id: secretIdOf(kept[0]));
+    final key = secrets.find(id: secretIdOf(kept[0]));
     expect(key?.value, isA<SecretKeyValue>().having((value) => value.key, "key", _fakeKey));
     expect(key?.value.form, PageSecretForm.key);
     expect(key?.title, "Question key");
+    expect(key?.retention, PageSecretRetention.ephemeral);
     expect(key?.receiverSessionIds, {"ses-1"});
 
     expect(
-      repository.find(id: secretIdOf(kept[1]))?.value,
+      secrets.find(id: secretIdOf(kept[1]))?.value,
       isA<SecretLoginValue>()
           .having((value) => value.username, "username", "octocat")
           .having((value) => value.password, "password", _fakeKey),
@@ -98,31 +105,179 @@ void main() {
 
   test("drops a secret a day after the user gave it", () {
     fakeAsync((async) {
-      final kept = secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"});
+      late final List<PageAnswer> kept;
+      unawaited(
+        secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"}).then((answers) => kept = answers),
+      );
+      async.flushMicrotasks();
 
       async.elapse(EphemeralSecretRepository.lifetime - const Duration(minutes: 1));
-      expect(repository.find(id: secretIdOf(kept[0])), isNotNull);
+      expect(secrets.find(id: secretIdOf(kept[0])), isNotNull);
 
       async.elapse(const Duration(minutes: 1));
-      expect(repository.find(id: secretIdOf(kept[0])), isNull);
-      expect(repository.find(id: secretIdOf(kept[1])), isNull);
+      expect(secrets.find(id: secretIdOf(kept[0])), isNull);
+      expect(secrets.find(id: secretIdOf(kept[1])), isNull);
     });
   });
 
-  test("discard drops the secrets of a submit that did not settle", () {
-    final kept = secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"});
+  test("discard drops the secrets of a submit that did not settle", () async {
+    final kept = await secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"});
 
-    secrets.discard(answers: kept);
+    await secrets.discard(answers: kept);
 
-    expect(repository.find(id: secretIdOf(kept[0])), isNull);
-    expect(repository.find(id: secretIdOf(kept[1])), isNull);
+    expect(secrets.find(id: secretIdOf(kept[0])), isNull);
+    expect(secrets.find(id: secretIdOf(kept[1])), isNull);
   });
 
-  test("dispose drops every secret", () {
-    final kept = secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"});
+  test("dispose drops every ephemeral secret", () async {
+    final kept = await secrets.intake(page: _page, answers: _answers, receiverSessionIds: {"ses-1"});
 
-    repository.dispose();
+    secrets.dispose();
 
-    expect(repository.find(id: secretIdOf(kept[0])), isNull);
+    expect(secrets.find(id: secretIdOf(kept[0])), isNull);
+  });
+
+  group("persistent", () {
+    late FakeOsSecretStorageApi storage;
+
+    final persistentPage = PendingPage(
+      id: "page-2",
+      sessionId: "ses-1",
+      displaySessionId: null,
+      title: "Keys",
+      intro: null,
+      sections: [
+        PageSection(
+          heading: null,
+          body: null,
+          images: const [],
+          questions: [
+            _question(id: "key", kind: _ephemeralKey),
+            _question(
+              id: "login",
+              kind: const PageQuestionKind.secret(
+                form: PageSecretForm.usernamePassword,
+                retention: PageSecretRetention.persistent,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    setUp(() async {
+      storage = FakeOsSecretStorageApi(available: true);
+      secrets = await loadTestSecretService(database: database, storage: storage);
+      addTearDown(secrets.dispose);
+    });
+
+    test("a persistent secret goes to the secret store, an ephemeral one stays in memory", () async {
+      final kept = await secrets.intake(
+        page: persistentPage,
+        answers: _answers.take(2).toList(),
+        receiverSessionIds: {"ses-1"},
+      );
+
+      expect(secrets.find(id: secretIdOf(kept[1]))?.retention, PageSecretRetention.persistent);
+      expect(storage.values.keys, [secretIdOf(kept[1])]);
+      expect(secrets.find(id: secretIdOf(kept[0]))?.retention, PageSecretRetention.ephemeral);
+    });
+
+    test("a secret the store refuses drops the ones kept before it", () async {
+      storage.available = false;
+      secrets = await loadTestSecretService(database: database, storage: storage);
+
+      await expectLater(
+        secrets.intake(page: persistentPage, answers: _answers.take(2).toList(), receiverSessionIds: {"ses-1"}),
+        throwsA(isA<SecretNotKeptException>()),
+      );
+
+      expect(secrets.all(), isEmpty);
+    });
+
+    test("summaries list the secrets newest first, with metadata only", () async {
+      final seeded = await loadTestSecrets(database: database, storage: storage);
+      addTearDown(seeded.service.dispose);
+      await seeded.save(
+        secret: StoredSecret(
+          id: "old",
+          value: const SecretKeyValue(key: "sk-live-1"),
+          title: "API key",
+          retention: PageSecretRetention.ephemeral,
+          receiverSessionIds: {"ses-a"},
+          receivedAt: DateTime.utc(2026),
+          alwaysAllowed: true,
+          lastUsedAt: DateTime.utc(2026, 1, 1, 2),
+        ),
+      );
+      await seeded.save(
+        secret: StoredSecret(
+          id: "new",
+          value: const SecretLoginValue(username: "ana", password: "hunter2"),
+          title: "Staging login",
+          retention: PageSecretRetention.persistent,
+          receiverSessionIds: {"ses-b"},
+          receivedAt: DateTime.utc(2026, 1, 1, 1),
+          alwaysAllowed: false,
+          lastUsedAt: null,
+        ),
+      );
+
+      final summaries = seeded.service.summaries(askedBy: {"old": "Builder"});
+
+      expect(summaries, [
+        SesoriSecretSummary(
+          id: "new",
+          title: "Staging login",
+          form: PageSecretForm.usernamePassword,
+          retention: PageSecretRetention.persistent,
+          askedBy: null,
+          receivedAt: DateTime.utc(2026, 1, 1, 1).millisecondsSinceEpoch,
+          expiresAt: null,
+          lastUsedAt: null,
+          alwaysAllowed: false,
+        ),
+        SesoriSecretSummary(
+          id: "old",
+          title: "API key",
+          form: PageSecretForm.key,
+          retention: PageSecretRetention.ephemeral,
+          askedBy: "Builder",
+          receivedAt: DateTime.utc(2026).millisecondsSinceEpoch,
+          expiresAt: DateTime.utc(2026, 1, 2).millisecondsSinceEpoch,
+          lastUsedAt: DateTime.utc(2026, 1, 1, 2).millisecondsSinceEpoch,
+          alwaysAllowed: true,
+        ),
+      ]);
+      expect(summaries.map((summary) => summary.toJson().toString()).join(), isNot(contains("hunter2")));
+      expect(storage.values.keys, ["new"]);
+    });
+
+    test("a locked secret is found by its title, only for the sessions it was given to", () async {
+      final first = await loadTestSecrets(database: database, storage: storage);
+      await first.save(
+        secret: StoredSecret(
+          id: "key",
+          value: const SecretKeyValue(key: "sk"),
+          title: "GitHub token",
+          retention: PageSecretRetention.persistent,
+          receiverSessionIds: {"ses-a"},
+          receivedAt: DateTime.utc(2026),
+          alwaysAllowed: false,
+          lastUsedAt: null,
+        ),
+      );
+      first.service.dispose();
+      storage.available = false;
+
+      final next = await loadTestSecretService(database: database, storage: storage);
+      addTearDown(next.dispose);
+
+      expect(next.canPersist, isFalse);
+      expect(next.find(id: "key"), isNull);
+      expect(next.findLocked(id: "key")?.title, "GitHub token");
+      expect(next.findLockedTitled(title: "GitHub token", sessionId: "ses-a")?.id, "key");
+      expect(next.findLockedTitled(title: "GitHub token", sessionId: "ses-b"), isNull);
+    });
   });
 }

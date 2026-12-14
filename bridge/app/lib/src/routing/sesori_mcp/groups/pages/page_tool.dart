@@ -156,8 +156,9 @@ const Map<String, Object?> _questionPageQuestionSchema = {
       "type": "string",
       "enum": ["ephemeral", "persistent"],
       "description":
-          "secret only, and required for it. Only ephemeral is available for now: kept 1 day in the bridge's "
-          "memory and lost when it restarts; store the secret yourself if you need it longer. persistent is refused.",
+          "secret only, and required for it. ephemeral: kept 1 day in the bridge's memory and lost when it "
+          "restarts. persistent: kept in this computer's secret store until the user removes it in Settings › "
+          "Secrets, where the computer offers one; the inbox instructions say whether this one does.",
     },
   },
   "required": ["id", "title", "kind"],

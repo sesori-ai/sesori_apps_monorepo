@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../repositories/attachment_thumbnail_builder.dart";
 import "../repositories/filesystem_repository.dart";
 import "../repositories/prompt_upload_repository.dart";
+import "secret_service.dart";
 
 /// Turns a page an agent composed into the page the user sees: it enforces
 /// the page limits and copies the page's images, so the page keeps them
@@ -15,6 +16,7 @@ class PageDraftService({
   required final FilesystemRepository _filesystem,
   required final PromptUploadRepository _images,
   required final AttachmentThumbnailBuilder _imageReader,
+  required final SecretService _secrets,
 }) {
   static const int maxTitleLength = 200;
   static const int maxImages = 20;
@@ -58,7 +60,7 @@ class PageDraftService({
     required List<PageSection> existing,
   }) async {
     if (_limitProblem(sections: sections, existing: existing) case final problem?) return problem;
-    if (_secretProblem(sections: sections) case final problem?) return problem;
+    if (_secretProblem(sessionId: sessionId, sections: sections) case final problem?) return problem;
 
     final images = <String, _ReadImage>{};
     // The limit counts the whole page, so the stored copies are read again to size them.
@@ -138,14 +140,21 @@ class PageDraftService({
     );
   }
 
-  /// A persistent secret question: the bridge keeps secrets only in memory,
-  /// for a day, so the agent must ask for an ephemeral one instead, never get
-  /// a silent downgrade.
-  PageDraftProblem? _secretProblem({required List<PageSectionDraft> sections}) {
+  /// A secret question asking [sessionId] again for a persistent secret it
+  /// already has but that is locked on this start, so the user never enters
+  /// one twice; or a persistent secret question on a computer that keeps
+  /// secrets only in memory, so the agent asks for an ephemeral one instead
+  /// and never gets a silent downgrade.
+  PageDraftProblem? _secretProblem({required String sessionId, required List<PageSectionDraft> sections}) {
     for (final section in sections) {
       for (final question in section.questions) {
-        if (question.kind case PageSecretDraft(retention: PageSecretRetention.persistent)) {
-          return PagePersistentSecretUnavailable(questionId: question.id);
+        if (question.kind case PageSecretDraft(:final retention)) {
+          if (_secrets.findLockedTitled(title: question.title, sessionId: sessionId) case final locked?) {
+            return PageSecretSavedButLocked(questionId: question.id, secretTitle: locked.title);
+          }
+          if (retention == PageSecretRetention.persistent && !_secrets.canPersist) {
+            return PagePersistentSecretUnavailable(questionId: question.id);
+          }
         }
       }
     }
@@ -330,6 +339,11 @@ final class const PageTooManyOptions({required final String questionId}) extends
 /// Question [questionId] asks for a persistent secret, but this computer can
 /// keep secrets only in memory, for a day.
 final class const PagePersistentSecretUnavailable({required final String questionId}) extends PageDraftProblem;
+
+/// Question [questionId] asks again for [secretTitle], a persistent secret
+/// that is saved but whose secret store is locked on this start.
+final class const PageSecretSavedButLocked({required final String questionId, required final String secretTitle})
+    extends PageDraftProblem;
 
 /// Question ids are unique within a page.
 final class const PageDuplicateQuestionId({required final String questionId}) extends PageDraftProblem;

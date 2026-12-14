@@ -5,7 +5,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
-import "../repositories/ephemeral_secret_repository.dart";
 import "../repositories/models/secret_command_result.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
@@ -17,6 +16,7 @@ import "../repositories/session_repository.dart";
 import "inbox_service.dart";
 import "secret_output_masker.dart";
 import "secret_run_text_builder.dart";
+import "secret_service.dart";
 import "session_notice_service.dart";
 
 /// Why a run_with_secret or forget_secret call was refused.
@@ -35,9 +35,17 @@ enum SecretRunRefusal() {
 
   /// The calling session is no longer stored.
   sessionGone,
+
+  /// Only the user removes a persistent secret, in Settings › Secrets.
+  persistentSecret,
 }
 
 class const SecretRunRefusedException({required final SecretRunRefusal reason}) implements Exception;
+
+/// The persistent secret titled [secretTitle] is kept, but this computer's
+/// secret store did not open on this start, as when the keychain is locked.
+/// It is never reported as missing: the user must not enter it twice.
+class const SecretStoreLockedException({required final String secretTitle}) implements Exception;
 
 /// How a run_with_secret call went on.
 enum SecretRunStart() {
@@ -54,7 +62,7 @@ enum SecretRunStart() {
 /// asking session as a notice. The secret reaches only the command's
 /// environment: never a log, the database, a To-do or a notice.
 class SecretRunService({
-  required final EphemeralSecretRepository _secrets,
+  required final SecretService _secrets,
   required final SecretCommandRepository _commands,
   required final InboxService _inbox,
   required final SesoriAgentRepository _agents,
@@ -87,21 +95,27 @@ class SecretRunService({
   final Completer<void> _stop = Completer<void>();
 
   /// Withdraws the secret run approval To-dos an earlier bridge left open:
-  /// their secrets went with it. Never throws.
+  /// their runs went with it, and so did their secrets unless persistent.
+  /// Never throws.
   Future<void> start() async {
     try {
       for (final todo in await _inbox.openApprovals()) {
         if (todo.kind case TodoApproval(
-          approval: SesoriApprovalSecretRun(:final sessionId, :final secretTitle, :final command),
+          approval: SesoriApprovalSecretRun(:final sessionId, :final secretTitle, :final command, :final retention),
         )) {
-          await _inbox.withdrawApproval(todoId: todo.id, reason: "The bridge restarted, so the secret is gone.");
+          final kept = retention == PageSecretRetention.persistent;
+          await _inbox.withdrawApproval(
+            todoId: todo.id,
+            reason: kept ? "The bridge restarted." : "The bridge restarted, so the secret is gone.",
+          );
           _notify(
             sessionId: sessionId,
             notice: _builder.cancelled(
               secretTitle: secretTitle,
               command: command,
-              reason:
-                  "the bridge restarted before the user answered, so the secret is gone. Ask the user for it again.",
+              reason: kept
+                  ? "the bridge restarted before the user answered. Call run_with_secret again if you still need it."
+                  : "the bridge restarted before the user answered, so the secret is gone. Ask the user for it again.",
             ),
           );
         }
@@ -155,7 +169,7 @@ class SecretRunService({
         secretId: secretId,
         secretTitle: secret.title,
         form: secret.value.form,
-        retention: PageSecretRetention.ephemeral,
+        retention: secret.retention,
         sessionId: caller.sessionId,
         sessionTitle: await _sessions.getSessionTitle(sessionId: caller.sessionId),
       ),
@@ -182,7 +196,7 @@ class SecretRunService({
         return;
       case SesoriApprovalDecision.alwaysAllow:
         if (_secrets.find(id: run.secretId) case final secret?) {
-          _secrets.update(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt));
+          unawaited(_save(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt)));
           Log.i("The user always allows secret ${run.secretId}");
         }
       case SesoriApprovalDecision.approve:
@@ -191,12 +205,15 @@ class SecretRunService({
     unawaited(_start(run: run));
   }
 
-  /// Forgets the secret [secretId], which the calling session received, and
-  /// withdraws its runs still waiting for the user. Returns how many; other
-  /// sessions that received it are told of theirs.
+  /// Forgets the ephemeral secret [secretId], which the calling session
+  /// received, and withdraws its runs still waiting for the user. Returns
+  /// how many; other sessions that received it are told of theirs.
   Future<int> forget({required SesoriToolCaller caller, required String secretId}) async {
-    _receivedSecret(caller: caller, secretId: secretId);
-    _secrets.delete(id: secretId);
+    final secret = _receivedSecret(caller: caller, secretId: secretId);
+    if (secret.retention == PageSecretRetention.persistent) {
+      throw const SecretRunRefusedException(reason: SecretRunRefusal.persistentSecret);
+    }
+    await _secrets.delete(id: secretId);
     Log.i("Session ${caller.sessionId} forgot secret $secretId");
     return await _withdrawWaiting(
       secretId: secretId,
@@ -219,8 +236,8 @@ class SecretRunService({
     );
   }
 
-  /// The kept secrets as Settings › Secrets lists them, newest first, without
-  /// their values.
+  /// The secrets usable on this start as Settings › Secrets lists them,
+  /// newest first, without their values.
   Future<SesoriSecretList> list() async => SesoriSecretList(
     secrets: _secrets.summaries(
       askedBy: {for (final secret in _secrets.all()) secret.id: await _askedBy(secret: secret)},
@@ -232,7 +249,7 @@ class SecretRunService({
   /// Nothing happens when it is already gone.
   Future<void> remove({required String secretId}) async {
     if (_secrets.find(id: secretId) == null) return;
-    _secrets.delete(id: secretId);
+    await _secrets.delete(id: secretId);
     Log.i("The user removed secret $secretId");
     await _withdrawWaiting(
       secretId: secretId,
@@ -244,10 +261,10 @@ class SecretRunService({
 
   /// Sets whether runs with the secret [secretId] skip approval. Nothing
   /// happens when it is already gone.
-  void setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) {
+  Future<void> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async {
     final secret = _secrets.find(id: secretId);
     if (secret == null) return;
-    _secrets.update(
+    await _secrets.update(
       secret: secret.copyWith(alwaysAllowed: alwaysAllowed, lastUsedAt: secret.lastUsedAt),
     );
     Log.i("The user ${alwaysAllowed ? "always allows" : "no longer always allows"} secret $secretId");
@@ -259,10 +276,24 @@ class SecretRunService({
   }
 
   StoredSecret _receivedSecret({required SesoriToolCaller caller, required String secretId}) {
-    return switch (_secrets.find(id: secretId)) {
-      final secret? when secret.receiverSessionIds.contains(caller.sessionId) => secret,
-      _ => throw const SecretRunRefusedException(reason: SecretRunRefusal.unknownSecret),
-    };
+    if (_secrets.find(id: secretId) case final secret? when secret.receiverSessionIds.contains(caller.sessionId)) {
+      return secret;
+    }
+    if (_secrets.findLocked(id: secretId) case final locked?
+        when locked.receiverSessionIds.contains(caller.sessionId)) {
+      throw SecretStoreLockedException(secretTitle: locked.title);
+    }
+    throw const SecretRunRefusedException(reason: SecretRunRefusal.unknownSecret);
+  }
+
+  /// Saves [secret]'s new run state; a failed write is logged, as the run
+  /// goes on with the state in memory.
+  Future<void> _save({required StoredSecret secret}) async {
+    try {
+      await _secrets.update(secret: secret);
+    } on Object catch (error, stackTrace) {
+      Log.w("Saving the state of secret ${secret.id} failed", error, stackTrace);
+    }
   }
 
   /// Withdraws the runs of [secretId] still waiting and tells their sessions,
@@ -338,7 +369,7 @@ class SecretRunService({
       );
       return;
     }
-    _secrets.update(
+    await _save(
       secret: secret.copyWith(alwaysAllowed: secret.alwaysAllowed, lastUsedAt: clock.now()),
     );
     final result = await _commands.run(

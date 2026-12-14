@@ -312,6 +312,13 @@ PageSubmitChanged _$PageSubmitChangedFromJson(Map json) =>
 Map<String, dynamic> _$PageSubmitChangedToJson(PageSubmitChanged instance) =>
     <String, dynamic>{'type': instance.$type};
 
+PageSubmitSecretNotKept _$PageSubmitSecretNotKeptFromJson(Map json) =>
+    PageSubmitSecretNotKept($type: json['type'] as String?);
+
+Map<String, dynamic> _$PageSubmitSecretNotKeptToJson(
+  PageSubmitSecretNotKept instance,
+) => <String, dynamic>{'type': instance.$type};
+
 _PageLookupRequest _$PageLookupRequestFromJson(Map json) => _PageLookupRequest(
   sessionId: json['sessionId'] as String,
   requestId: json['requestId'] as String,

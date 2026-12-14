@@ -23,6 +23,7 @@ class InboxToolGroup({
   required final InboxService _inbox,
   required final IssueReportService _reports,
   required final UserNotificationService _notifications,
+  required final bool _canPersistSecrets,
 }) implements SesoriToolGroup {
   static const PageDraftArgumentsMapper _drafts = PageDraftArgumentsMapper();
   static const PageAnswerTextBuilder _text = PageAnswerTextBuilder();
@@ -50,6 +51,7 @@ class InboxToolGroup({
       "Keep waiting pages and To-dos current: update or withdraw one that went stale. "
       "Ask for an API key, token or login only with a secret question on a question page (kind secret), never in "
       "chat, a text question or a To-do. "
+      "${_canPersistSecrets ? "This computer keeps persistent secrets in its secret store, so ask with retention persistent for a secret you will need again. " : "This computer can't keep secrets past a day: ask only with retention ephemeral (kept 1 day in memory, lost when the bridge restarts) and store the secret yourself if you need it longer. "}"
       "${issueReportsEnabled ? "Sesori and its agents report problems with Sesori itself with report_issue, for the user to review and send. " : ""}"
       "Sesori and its agents notify the user's phone with notify_user only when the user asked to be told or "
       "something critical can't wait.";

@@ -334,6 +334,17 @@ void main() {
     expect(reportedEvents(), 0);
   });
 
+  test("a secret the computer couldn't keep says so and keeps the draft editable", () async {
+    submitAnswers(const PageSubmitResult.secretNotKept());
+    final cubit = create();
+    await editing(cubit);
+    answerAll(cubit);
+    await cubit.submit();
+    final state = cubit.state;
+    expect(state, isA<PageEditing>().having((s) => s.feedback, "feedback", isA<PageFeedbackSecretNotKept>()));
+    expect(drafts.get(requestId: page.id), isNotNull);
+  });
+
   test("a page changed since it was shown loads the new version and keeps the draft", () async {
     submitAnswers(const PageSubmitResult.changed());
     final cubit = create();

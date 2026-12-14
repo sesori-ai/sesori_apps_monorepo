@@ -2,6 +2,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../services/secret_run_service.dart";
+import "../../../../services/secret_run_text_builder.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../in_app_tool_texts.dart";
 import "secret_tool.dart";
@@ -89,8 +90,12 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
             "command holds control, bidi or zero-width characters that could hide part of it from the user. "
                 "Use only visible characters, tabs and newlines.",
           SecretRunRefusal.sessionGone => callerGoneText,
+          SecretRunRefusal.persistentSecret =>
+            "This secret is persistent: only the user removes it, in Settings › Secrets. If it seems stale, say so.",
         },
       );
+    } on SecretStoreLockedException catch (error) {
+      return SesoriToolFailure(text: const SecretRunTextBuilder().locked(secretTitle: error.secretTitle));
     }
   }
 }

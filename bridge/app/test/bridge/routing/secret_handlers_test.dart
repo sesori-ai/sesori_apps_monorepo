@@ -1,7 +1,6 @@
 import "dart:async";
 import "dart:convert";
 
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
@@ -20,19 +19,21 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 import "package:test/test.dart";
 
+import "../../helpers/secret_test_support.dart";
+import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
 
 const _key = "sk-FAKE-51c2e8-DO-NOT-LEAK";
 const _password = "hunter2-FAKE-DO-NOT-LEAK";
 
 void main() {
-  late EphemeralSecretRepository secrets;
+  late TestSecrets secrets;
   late _FakeInbox inbox;
   late _FakeNotices notices;
   late _FakeAgents agents;
   late SecretRunService runs;
 
-  void save({
+  Future<void> save({
     required String id,
     required SecretValue value,
     required Set<String> receivers,
@@ -42,6 +43,7 @@ void main() {
       id: id,
       value: value,
       title: "Title $id",
+      retention: PageSecretRetention.ephemeral,
       receiverSessionIds: receivers,
       receivedAt: receivedAt,
       alwaysAllowed: false,
@@ -49,13 +51,15 @@ void main() {
     ),
   );
 
-  setUp(() {
-    secrets = EphemeralSecretRepository();
+  setUp(() async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    secrets = await loadTestSecrets(database: database);
     inbox = _FakeInbox();
     notices = _FakeNotices();
     agents = _FakeAgents();
     runs = SecretRunService(
-      secrets: secrets,
+      secrets: secrets.service,
       commands: _NoCommands(),
       inbox: inbox,
       agents: agents,
@@ -65,13 +69,13 @@ void main() {
     agents.bySession
       ..["ses-sesori"] = _agent(sessionId: "ses-sesori", role: SesoriAgentRole.orchestrator, name: "Sesori")
       ..["ses-builder"] = _agent(sessionId: "ses-builder", role: SesoriAgentRole.agent, name: "Builder");
-    save(
+    await save(
       id: "sec-old",
       value: const SecretKeyValue(key: _key),
       receivers: {"ses-sesori", "ses-builder"},
       receivedAt: DateTime.utc(2026, 1, 1, 10),
     );
-    save(
+    await save(
       id: "sec-new",
       value: const SecretLoginValue(username: "alex", password: _password),
       receivers: {"ses-sesori"},
@@ -81,7 +85,7 @@ void main() {
 
   tearDown(() {
     runs.dispose();
-    secrets.dispose();
+    secrets.service.dispose();
   });
 
   group("GET /secrets", () {
@@ -135,12 +139,12 @@ void main() {
       await pumpEventQueue();
 
       expect(response.status, 200);
-      expect(secrets.find(id: "sec-old"), isNull);
+      expect(secrets.service.find(id: "sec-old"), isNull);
       expect(inbox.withdrawn, [inbox.filed.single.id]);
       final sent = notices.sent.single;
       expect(sent.sessionId, "ses-builder");
       expect(sent.notice.guidance, contains("the user removed the secret"));
-      expect(secrets.find(id: "sec-new"), isNotNull);
+      expect(secrets.service.find(id: "sec-new"), isNotNull);
     });
 
     test("succeeds when the secret is already gone", () async {
@@ -168,15 +172,15 @@ void main() {
 
     test("sets and clears always allow", () async {
       expect((await set(secretId: "sec-old", alwaysAllowed: true)).status, 200);
-      expect(secrets.find(id: "sec-old")?.alwaysAllowed, isTrue);
+      expect(secrets.service.find(id: "sec-old")?.alwaysAllowed, isTrue);
 
       expect((await set(secretId: "sec-old", alwaysAllowed: false)).status, 200);
-      expect(secrets.find(id: "sec-old")?.alwaysAllowed, isFalse);
+      expect(secrets.service.find(id: "sec-old")?.alwaysAllowed, isFalse);
     });
 
     test("succeeds when the secret is already gone", () async {
       expect((await set(secretId: "sec-missing", alwaysAllowed: false)).status, 200);
-      expect(secrets.find(id: "sec-missing"), isNull);
+      expect(secrets.service.find(id: "sec-missing"), isNull);
     });
   });
 }

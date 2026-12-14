@@ -1,5 +1,4 @@
 import "dart:io";
-import "dart:math";
 
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
@@ -8,7 +7,6 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
@@ -22,7 +20,6 @@ import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
-import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/user_notification_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
@@ -35,6 +32,7 @@ import "../../helpers/fake_mcp_repository.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/scripted_session_notices.dart";
+import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
@@ -98,24 +96,26 @@ void main() {
       clock: testClock,
     );
     messages = SesoriMessageRepository(dao: records, clock: testClock);
+    final secretService = await loadTestSecretService(database: db);
     inbox = InboxService(
       agents: agents,
       profiles: profiles,
       pages: pages,
       todos: todos,
-      pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path),
+      pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path, secrets: secretService),
       validator: const PageSubmissionValidator(),
       notices: notices,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
-      secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
+      secrets: secretService,
       mcp: FakeMcpRepository(),
       relays: InboxRelayRepository(dao: records, clock: testClock),
     );
     addTearDown(inbox.dispose);
     push = _FakePushDispatcher();
     tools = InboxToolGroup(
+      canPersistSecrets: false,
       inbox: inbox,
       reports: UnusedIssueReportService(),
       notifications: UserNotificationService(agents: agents, todos: todos, inbox: inbox, push: push),
@@ -208,6 +208,7 @@ void main() {
 
     final result =
         await InboxToolGroup(
+          canPersistSecrets: false,
           inbox: inbox,
           reports: UnusedIssueReportService(),
           notifications: UnusedUserNotificationService(),

@@ -1,7 +1,6 @@
 import "dart:async";
 import "dart:convert";
 import "dart:io";
-import "dart:math";
 
 import "package:clock/clock.dart";
 import "package:image/image.dart" as img;
@@ -10,7 +9,6 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/inbox_settled_cursor.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
@@ -55,6 +53,7 @@ import "../../helpers/fake_mcp_repository.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/scripted_session_notices.dart";
+import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
@@ -137,7 +136,7 @@ void main() {
   late SesoriMessageRepository messages;
   late List<InboxCounts> counts;
   late List<InboxItemPush> pushes;
-  late EphemeralSecretRepository secrets;
+  late SecretService secrets;
 
   Future<void> addSession({required String sessionId}) => insertTestSession(
     db: db,
@@ -214,20 +213,20 @@ void main() {
       clock: ticking,
     );
     messages = SesoriMessageRepository(dao: records, clock: ticking);
-    secrets = EphemeralSecretRepository();
+    secrets = await loadTestSecretService(database: db);
     mcp = FakeMcpRepository();
     service = InboxService(
       agents: agents,
       profiles: profiles,
       pages: pages,
       todos: todos,
-      pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path),
+      pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path, secrets: secrets),
       validator: const PageSubmissionValidator(),
       notices: notices,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
-      secrets: SecretService(secrets: secrets, random: Random(0)),
+      secrets: secrets,
       mcp: mcp,
       relays: InboxRelayRepository(dao: records, clock: ticking),
     );
@@ -878,6 +877,7 @@ void main() {
 
   test("the inbox tools file, list and extend pages and To-dos for the orchestrator only", () async {
     final group = InboxToolGroup(
+      canPersistSecrets: false,
       inbox: service,
       reports: UnusedIssueReportService(),
       notifications: UnusedUserNotificationService(),
@@ -1090,6 +1090,7 @@ void main() {
     };
 
     final group = InboxToolGroup(
+      canPersistSecrets: false,
       inbox: service,
       reports: UnusedIssueReportService(),
       notifications: UnusedUserNotificationService(),
@@ -1164,12 +1165,13 @@ void main() {
       throwsA(anything),
     );
 
-    expect(secrets.count, 0);
+    expect(secrets.all().length, 0);
     expect((await pages.find(id: page.page.id))?.state, isA<QuestionPagePending>());
   });
 
   test("list_question_pages finds settled pages and their answers by status and query", () async {
     final group = InboxToolGroup(
+      canPersistSecrets: false,
       inbox: service,
       reports: UnusedIssueReportService(),
       notifications: UnusedUserNotificationService(),
@@ -1280,6 +1282,7 @@ void main() {
 
   test("Sesori lists, updates and withdraws waiting To-dos with the tools, until they settle", () async {
     final group = InboxToolGroup(
+      canPersistSecrets: false,
       inbox: service,
       reports: UnusedIssueReportService(),
       notifications: UnusedUserNotificationService(),
@@ -2013,6 +2016,7 @@ void main() {
       expect(notices.sent, hasLength(1));
 
       final group = InboxToolGroup(
+        canPersistSecrets: false,
         inbox: service,
         reports: UnusedIssueReportService(),
         notifications: UnusedUserNotificationService(),
@@ -2100,6 +2104,7 @@ void main() {
     test("concurrent appends that each fit cannot together pass the details limit", () async {
       final todo = await fileTodo(title: "Set up the store account");
       final group = InboxToolGroup(
+        canPersistSecrets: false,
         inbox: service,
         reports: UnusedIssueReportService(),
         notifications: UnusedUserNotificationService(),
@@ -2610,6 +2615,7 @@ void main() {
 
       final result =
           await InboxToolGroup(
+            canPersistSecrets: false,
             inbox: service,
             reports: UnusedIssueReportService(),
             notifications: UnusedUserNotificationService(),

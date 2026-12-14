@@ -79,7 +79,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `attach_skill` | Orchestrator: adds `agent_ids` of its profile to an agent skill. |
 | `share_skill` | Orchestrator: shares a skill by `skill_id` with everyone in its profile. |
 | `run_with_secret` | Orchestrator or agent that received the secret: runs `command` (4,000 characters at most; control, bidi and zero-width characters other than tab and newline are refused, so nothing hides part of it from the user) in its session's folder (worktree first) with the secret in the environment (`SESORI_SECRET`, or `SESORI_USERNAME` and `SESORI_PASSWORD`). Returns at once: an approval To-do waits for the user unless they always allow that secret. The result (exit code, stdout and stderr up to 64 KB each, every raw, base64 and base64url (also inside longer base64), percent (upper and lower hex, RFC 3986 strict), hex, JSON-escaped and HTTP Basic form of the secret shown as `[secret hidden]`; output cut short or from a killed command first loses the tail a secret could start in), the denial, or a cancellation reaches the session as a notice; a gone session gets nothing and the bridge logs it. Runs stop after 2 minutes or at shutdown. Output is kept in memory only. |
-| `forget_secret` | Orchestrator or agent that received the secret: drops it and withdraws its runs still waiting for the user. Any other session, or a secret that expired (a day) or went with a restart, is "No secret of that id is available to this session". |
+| `forget_secret` | Orchestrator or agent that received the secret: drops an ephemeral one and withdraws its runs still waiting for the user. Any other session, or a secret that expired (a day) or went with a restart, is "No secret of that id is available to this session". A persistent secret is refused ("only the user removes it, in Settings › Secrets"); one whose secret store is locked on this start is "“<title>” is saved, but this computer's secret store wasn't available when Sesori started; it becomes usable after Sesori restarts with the store unlocked (normally after logging in to this computer)." for its receivers, for `run_with_secret` too. |
 
 ## Required Behavior
 
@@ -701,9 +701,14 @@ active Hermes profile has no MCP servers of its own, because a session given one
   image, in sections, questions and options. Question ids are unique in the page and option ids in their question.
 - `send_page` refuses `kind: "secret"` (`sections[0].questions[0].kind secret is only for file_question_page, not this
   tool.`) and its schema does not list it. On the question page tools, a secret question without `secret_form` or
-  `secret_retention` is refused naming the field, and a persistent one is refused with the "can't keep secrets past a
-  day" text, filing nothing. The `inbox` and `secrets` instructions, the `kind` field and `run_with_secret` tell agents
-  to ask for a key, token or login only with a secret question, never in chat, a text question or a To-do.
+  `secret_retention` is refused naming the field. A persistent one is filed on a macOS signed release whose login
+  keychain opens; anywhere else (Windows, Linux, a dev or unsigned build, a keychain that doesn't open on this start)
+  it is refused with the "can't keep secrets past a day" text, filing nothing. The `inbox` instructions say which one
+  this computer offers. A secret question whose title matches a persistent secret the asking session already has, but
+  whose store did not open on this start, is refused with the "is saved, but this computer's secret store wasn't
+  available" text, filing nothing, so the user never enters it twice. The `inbox` and `secrets` instructions, the
+  `kind` field and `run_with_secret` tell agents to ask for a key, token or login only with a secret question, never
+  in chat, a text question or a To-do.
 - Every refusal is an `isError` result that names what failed and stores nothing: a parse error, a cap, a duplicate
   id, a refused image, or a caller whose session row is gone ("This session is no longer known to Sesori.").
 - A page image is an absolute path to a png, jpg, gif or webp file whose content matches its extension; a relative,

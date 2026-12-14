@@ -8,6 +8,7 @@ import "../repositories/agent_page_repository.dart";
 import "../repositories/mappers/agent_page_mapper.dart";
 import "../repositories/models/agent_page.dart";
 import "../repositories/models/session_operation.dart";
+import "../repositories/persistent_secret_repository.dart" show SecretNotKeptException;
 import "../repositories/session_repository.dart";
 import "agent_page_answer_notice_builder.dart";
 import "archived_session_validator.dart";
@@ -119,29 +120,37 @@ class AgentPageService({
 
     // Secrets leave the answers before they are stored or told: only the
     // session the notice goes to learns their ids.
-    final answers = _secrets.intake(
-      page: stored.page,
-      answers: request.answers,
-      receiverSessionIds: {stored.page.displaySessionId ?? stored.page.sessionId},
-    );
-    final settled = await _pages
-        .settle(
-          id: request.requestId,
-          outcome: AgentPageAnswered(answers: answers, note: request.note),
-        )
-        .onError<Object>((error, stack) {
-          _secrets.discard(answers: answers);
-          Error.throwWithStackTrace(error, stack);
-        });
+    final List<PageAnswer> answers;
+    try {
+      answers = await _secrets.intake(
+        page: stored.page,
+        answers: request.answers,
+        receiverSessionIds: {stored.page.displaySessionId ?? stored.page.sessionId},
+      );
+    } on SecretNotKeptException catch (error) {
+      Log.w("Page ${request.requestId} was not answered: $error");
+      return const PageSubmitSecretNotKept();
+    }
+    final PendingPage? settled;
+    try {
+      settled = await _pages.settle(
+        id: request.requestId,
+        outcome: AgentPageAnswered(answers: answers, note: request.note),
+      );
+    } on Object {
+      await _secrets.discard(answers: answers);
+      rethrow;
+    }
     if (settled == null) {
-      _secrets.discard(answers: answers);
+      await _secrets.discard(answers: answers);
       return const PageSubmitAlreadySettled();
     }
     Log.i("Page ${request.requestId} was answered");
+    final answered = settled;
     unawaited(
       _notices.deliver(
-        sessionId: settled.displaySessionId ?? settled.sessionId,
-        build: () => _noticeBuilder.answered(page: settled, answers: answers, note: request.note),
+        sessionId: answered.displaySessionId ?? answered.sessionId,
+        build: () => _noticeBuilder.answered(page: answered, answers: answers, note: request.note),
         timing: SessionNoticeTiming.derived,
         onSent: null,
       ),

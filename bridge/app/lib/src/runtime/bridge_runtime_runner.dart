@@ -868,6 +868,11 @@ class const BridgeRuntimeRunner._() {
         dao: SesoriAgentDao(database: database),
         clock: clock,
       );
+      final persistentSecrets = await Orchestrator.loadPersistentSecrets(
+        database: database,
+        platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
+        dataDirectory: options.dataDirectory,
+      );
       final chatHistoryDatabase = ChatHistoryDatabase.create(
         dataDirectory: options.dataDirectory,
       );
@@ -918,6 +923,7 @@ class const BridgeRuntimeRunner._() {
         skillBundles: skillBundles,
         sesoriProfiles: sesoriProfiles,
         sesoriAgents: sesoriAgents,
+        persistentSecrets: persistentSecrets,
       ).create();
       runtime = BridgeRuntime(
         database: database,

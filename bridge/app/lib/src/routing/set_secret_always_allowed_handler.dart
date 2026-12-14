@@ -20,7 +20,7 @@ class SetSecretAlwaysAllowedHandler({required final SecretRunService _runs})
     required SetSecretAlwaysAllowedRequest body,
   }) async {
     requireNonEmpty(request: request, value: body.secretId, label: "secret id");
-    _runs.setAlwaysAllowed(secretId: body.secretId, alwaysAllowed: body.alwaysAllowed);
+    await _runs.setAlwaysAllowed(secretId: body.secretId, alwaysAllowed: body.alwaysAllowed);
     return const SuccessEmptyResponse();
   }
 }

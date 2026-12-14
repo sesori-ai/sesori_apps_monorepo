@@ -2052,7 +2052,7 @@
                           "ephemeral",
                           "persistent"
                         ],
-                        "description": "secret only, and required for it. Only ephemeral is available for now: kept 1 day in the bridge's memory and lost when it restarts; store the secret yourself if you need it longer. persistent is refused."
+                        "description": "secret only, and required for it. ephemeral: kept 1 day in the bridge's memory and lost when it restarts. persistent: kept in this computer's secret store until the user removes it in Settings › Secrets, where the computer offers one; the inbox instructions say whether this one does."
                       }
                     },
                     "required": [
@@ -2266,7 +2266,7 @@
                           "ephemeral",
                           "persistent"
                         ],
-                        "description": "secret only, and required for it. Only ephemeral is available for now: kept 1 day in the bridge's memory and lost when it restarts; store the secret yourself if you need it longer. persistent is refused."
+                        "description": "secret only, and required for it. ephemeral: kept 1 day in the bridge's memory and lost when it restarts. persistent: kept in this computer's secret store until the user removes it in Settings › Secrets, where the computer offers one; the inbox instructions say whether this one does."
                       }
                     },
                     "required": [
@@ -2447,7 +2447,7 @@
                           "ephemeral",
                           "persistent"
                         ],
-                        "description": "secret only, and required for it. Only ephemeral is available for now: kept 1 day in the bridge's memory and lost when it restarts; store the secret yourself if you need it longer. persistent is refused."
+                        "description": "secret only, and required for it. ephemeral: kept 1 day in the bridge's memory and lost when it restarts. persistent: kept in this computer's secret store until the user removes it in Settings › Secrets, where the computer offers one; the inbox instructions say whether this one does."
                       }
                     },
                     "required": [
@@ -3224,7 +3224,7 @@
     },
     {
       "name": "forget_secret",
-      "description": "Forget a secret you no longer need, so nothing can use it again, and cancel its runs still waiting for the user. Secrets are also forgotten a day after the user gave them, and when the bridge restarts.",
+      "description": "Forget an ephemeral secret you no longer need, so nothing can use it again, and cancel its runs still waiting for the user. Ephemeral secrets are also forgotten a day after the user gave them, and when the bridge restarts. Persistent secrets stay until the user removes them in Settings › Secrets; you can't forget them.",
       "inputSchema": {
         "type": "object",
         "properties": {

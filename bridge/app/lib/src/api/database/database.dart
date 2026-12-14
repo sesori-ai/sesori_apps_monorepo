@@ -12,6 +12,7 @@ import "../../foundation/data_directory_hardening.dart";
 import "converters/agent_model_converter.dart";
 import "converters/issue_report_converter.dart";
 import "converters/pending_page_converter.dart";
+import "converters/session_ids_converter.dart";
 import "converters/todo_approval_converter.dart";
 import "converters/todo_notification_converter.dart";
 import "daos/catalog_hydrations_dao.dart";
@@ -24,6 +25,7 @@ import "tables/catalog_hydrations_table.dart";
 import "tables/deleted_sessions_table.dart";
 import "tables/harness_accounts_table.dart";
 import "tables/new_session_defaults_table.dart";
+import "tables/persistent_secrets_table.dart";
 import "tables/projects_table.dart";
 import "tables/scheduled_task_runs_table.dart";
 import "tables/scheduled_tasks_table.dart";
@@ -74,6 +76,7 @@ part "database.g.dart";
     SesoriDutiesTable,
     SesoriAgentWorktreesTable,
     HarnessAccountsTable,
+    PersistentSecretsTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -81,7 +84,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 54;
+  int get schemaVersion => 55;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -591,6 +594,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from53To54: (m, schema) async {
         // Profiles from before v54 keep their orchestrator on the computer's own login.
         await m.addColumn(schema.sesoriProfiles, schema.sesoriProfiles.orchestratorAccountId);
+      },
+      from54To55: (m, schema) async {
+        await m.createTable(schema.persistentSecrets);
       },
     ),
     beforeOpen: (details) async {

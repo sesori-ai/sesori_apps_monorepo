@@ -34,7 +34,7 @@ void main() {
       final pending = buildTestPendingInteractionService(database: db, plugin: plugin);
       addTearDown(pending.dispatcher.dispose);
       addTearDown(pending.service.dispose);
-      final agentPages = buildTestAgentPages(database: db, plugin: plugin);
+      final agentPages = await buildTestAgentPages(database: db, plugin: plugin);
       pages = agentPages.pages;
       notices = agentPages.notices;
       addTearDown(pages.dispose);
