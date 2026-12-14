@@ -1055,7 +1055,7 @@ void main() {
           tester,
           session: root,
           initialState: sideChatState(),
-          connection: const ConnectionOverlayState.connectionLost(),
+          connection: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
         );
         final pill = find.byKey(const Key("desktop-connection-pill"));
         final resting = tester.getRect(pill);
@@ -1090,7 +1090,7 @@ void main() {
           tester,
           session: root,
           initialState: sideChatState(),
-          connection: const ConnectionOverlayState.connectionLost(),
+          connection: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
         );
         await tester.binding.setSurfaceSize(const Size(560, 800));
         await tester.pump();
@@ -1129,7 +1129,7 @@ void main() {
           tester,
           session: root,
           initialState: sideChatState(),
-          connection: const ConnectionOverlayState.connectionLost(),
+          connection: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
         );
         final pill = find.byKey(const Key("desktop-connection-pill"));
         final resting = tester.getRect(pill);

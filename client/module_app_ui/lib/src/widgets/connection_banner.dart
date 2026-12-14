@@ -20,30 +20,29 @@ import "../extensions/build_context_x.dart";
 ///   relay socket dropped and auto-reconnect is still running, so it is
 ///   informational too;
 /// - [ConnectionBanner.connectionLost] is the *relay-unreachable* alert, whose
-///   auto-reconnect has stopped, so it carries a Retry action.
+///   auto-reconnect has stopped, so it carries a Retry action. A refused
+///   handshake adds one sentence saying why; Retry runs the handshake again.
 class ConnectionBanner extends StatelessWidget {
   /// The bridge-offline banner: informational only. The relay connection stays
   /// alive and `ConnectionService` reconnects the moment the bridge is back, so
   /// there is no action to offer.
-  const new({super.key}) : _onRetry = null, _isReconnecting = false;
+  const new({super.key}) : _kind = const _Offline();
 
   /// The reconnecting banner: the relay socket dropped and auto-reconnect is
   /// in progress, so there is no action to offer. Only surfaced once the
   /// reconnect outlasts [ConnectionOverlayCubit]'s grace window.
-  const new reconnecting({super.key}) : _onRetry = null, _isReconnecting = true;
+  const new reconnecting({super.key}) : _kind = const _Reconnecting();
 
   /// The connection-lost banner: the relay itself is unreachable and
   /// auto-reconnect has given up, so this variant carries a Retry action that
-  /// re-triggers a relay reconnect via [onRetry].
-  const new connectionLost({super.key, required VoidCallback onRetry}) : _onRetry = onRetry, _isReconnecting = false;
+  /// re-triggers a relay reconnect via [onRetry]. [reason] adds the refusal
+  /// sentence when the computer failed the verified handshake.
+  new connectionLost({super.key, required VoidCallback onRetry, required ConnectionLostReason reason})
+    : _kind = _Lost(onRetry: onRetry, reason: reason);
 
-  /// Reconnect callback for the connection-lost variant; `null` for the
-  /// self-healing variants, which offer no action. Its nullness selects the
-  /// variant at [build] time.
-  final VoidCallback? _onRetry;
-
-  /// Selects the reconnecting variant among the action-less banners.
-  final bool _isReconnecting;
+  /// Which banner this is; only the connection-lost variant carries a retry
+  /// callback and a reason.
+  final _Kind _kind;
 
   /// Returns the banner for [PregoGlassScaffold.banner], or `null` when nothing
   /// should be shown. Watches [ConnectionOverlayCubit] (provided app-wide above
@@ -56,7 +55,10 @@ class ConnectionBanner extends StatelessWidget {
     return switch (cubit.state) {
       ConnectionOverlayBridgeOffline() => const ConnectionBanner(),
       ConnectionOverlayReconnecting() => const ConnectionBanner.reconnecting(),
-      ConnectionOverlayConnectionLost() => ConnectionBanner.connectionLost(onRetry: cubit.reconnect),
+      ConnectionOverlayConnectionLost(:final reason) => ConnectionBanner.connectionLost(
+        onRetry: cubit.reconnect,
+        reason: reason,
+      ),
       ConnectionOverlayHidden() => null,
     };
   }
@@ -75,26 +77,41 @@ class ConnectionBanner extends StatelessWidget {
     // Flutter's own SnackBar uses, so the title stays navigable as well as
     // announced. The nav slot excludes the departing retained copy from
     // semantics, so recovery doesn't re-announce.
-    final onRetry = _onRetry;
     return Semantics(
       container: true,
       liveRegion: true,
-      child: onRetry == null
-          ? PregoInlineAlertsNotifications(
-              type: PregoInlineAlertsNotificationsType.warning,
-              title: _isReconnecting ? context.loc.connectionReconnectingTitle : context.loc.bridgeDisconnectedTitle,
-              icon: _isReconnecting ? TablerRegular.cloud_off : TablerRegular.broadcast_off,
-            )
-          : PregoInlineAlertsNotifications(
-              type: PregoInlineAlertsNotificationsType.error,
-              title: context.loc.connectionLostTitle,
-              icon: TablerRegular.cloud_off,
-              primaryAction: PregoInlineAlertsNotificationsAction(
-                label: context.loc.connectionLostReconnect,
-                icon: TablerRegular.rotate_clockwise,
-                onPressed: onRetry,
-              ),
-            ),
+      child: switch (_kind) {
+        _Offline() => PregoInlineAlertsNotifications(
+          type: PregoInlineAlertsNotificationsType.warning,
+          title: context.loc.bridgeDisconnectedTitle,
+          icon: TablerRegular.broadcast_off,
+        ),
+        _Reconnecting() => PregoInlineAlertsNotifications(
+          type: PregoInlineAlertsNotificationsType.warning,
+          title: context.loc.connectionReconnectingTitle,
+          icon: TablerRegular.cloud_off,
+        ),
+        _Lost(:final onRetry, :final reason) => PregoInlineAlertsNotifications(
+          type: PregoInlineAlertsNotificationsType.error,
+          title: context.loc.connectionLostTitle,
+          supportingText: reason == ConnectionLostReason.dropped ? null : context.loc.connectionRefused,
+          icon: TablerRegular.cloud_off,
+          primaryAction: PregoInlineAlertsNotificationsAction(
+            label: context.loc.connectionLostReconnect,
+            icon: TablerRegular.rotate_clockwise,
+            onPressed: onRetry,
+          ),
+        ),
+      },
     );
   }
 }
+
+sealed class const _Kind();
+
+final class const _Offline() extends _Kind;
+
+final class const _Reconnecting() extends _Kind;
+
+final class const _Lost({required final VoidCallback onRetry, required final ConnectionLostReason reason})
+    extends _Kind;

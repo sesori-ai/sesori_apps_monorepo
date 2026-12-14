@@ -54,7 +54,7 @@ void main() {
     whenListen(
       cubit,
       const Stream<ConnectionOverlayState>.empty(),
-      initialState: const ConnectionOverlayState.connectionLost(),
+      initialState: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
     );
 
     await pumpBanner(tester: tester, cubit: cubit);
@@ -63,7 +63,27 @@ void main() {
     expect(find.text("Reconnect"), findsOneWidget);
     await tester.tap(find.text("Reconnect"));
     expect(cubit.reconnectCalls, 1);
+    expect(find.text("Sesori couldn't connect securely to your computer."), findsNothing);
   });
+
+  for (final reason in [ConnectionLostReason.secureConnectionRefused, ConnectionLostReason.computerNeedsUpdate]) {
+    testWidgets("renders the refusal line for ${reason.name} and a working Reconnect", (WidgetTester tester) async {
+      final _MockConnectionOverlayCubit cubit = _MockConnectionOverlayCubit();
+      addTearDown(cubit.close);
+      whenListen(
+        cubit,
+        const Stream<ConnectionOverlayState>.empty(),
+        initialState: ConnectionOverlayState.connectionLost(reason: reason),
+      );
+
+      await pumpBanner(tester: tester, cubit: cubit);
+
+      expect(find.text("Connection lost"), findsOneWidget);
+      expect(find.text("Sesori couldn't connect securely to your computer."), findsOneWidget);
+      await tester.tap(find.text("Reconnect"));
+      expect(cubit.reconnectCalls, 1);
+    });
+  }
 
   testWidgets("renders the reconnecting warning without an action", (WidgetTester tester) async {
     final _MockConnectionOverlayCubit cubit = _MockConnectionOverlayCubit();

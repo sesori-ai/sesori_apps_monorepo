@@ -63,7 +63,7 @@ void main() {
         isA<ConnectionBanner>(),
       );
       expect(
-        await resolveFor(tester, const ConnectionOverlayState.connectionLost()),
+        await resolveFor(tester, const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped)),
         isA<ConnectionBanner>(),
       );
       expect(await resolveFor(tester, const ConnectionOverlayState.hidden(connected: true)), isNull);
@@ -73,7 +73,7 @@ void main() {
 
   testWidgets("the connection-lost banner shows an error alert with a Reconnect action that retries", (tester) async {
     final cubit = _MutableConnectionOverlayCubit(
-      initialState: const ConnectionOverlayState.connectionLost(),
+      initialState: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
     );
     addTearDown(cubit.close);
 

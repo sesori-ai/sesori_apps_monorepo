@@ -24,7 +24,9 @@ class const DesktopConnectionPill({super.key}) extends StatelessWidget {
       ConnectionOverlayBridgeOffline() => context.loc.bridgeDisconnectedTitle,
       // Relay recovery can still be needed when using another bridge.
       ConnectionOverlayReconnecting() => context.loc.connectionReconnectingTitle,
-      ConnectionOverlayConnectionLost() => context.loc.connectionLostTitle,
+      // A refusal says so in the pill's one line; Reconnect runs the handshake again.
+      ConnectionOverlayConnectionLost(:final reason) =>
+        reason == ConnectionLostReason.dropped ? context.loc.connectionLostTitle : context.loc.connectionRefused,
     };
     final colors = context.prego.colors;
     // A stopped bridge is explained by the page and the recovery card; a pill would be

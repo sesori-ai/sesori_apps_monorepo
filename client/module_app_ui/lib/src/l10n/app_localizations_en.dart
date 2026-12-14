@@ -503,6 +503,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionLostReconnect => 'Reconnect';
 
   @override
+  String get connectionRefused => 'Sesori couldn\'t connect securely to your computer.';
+
+  @override
   String get connectionReconnectingTitle => 'Reconnecting…';
 
   @override

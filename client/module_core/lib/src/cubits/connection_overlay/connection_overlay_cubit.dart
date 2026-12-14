@@ -84,7 +84,7 @@ class ConnectionOverlayCubit(
   // ignore: no_slop_linter/prefer_required_named_parameters, combineLatest2 combiner requires positional parameters
   static ConnectionOverlayState _derive(ConnectionStatus status, bool isRegistered) {
     return switch (status) {
-      ConnectionLost() => const ConnectionOverlayState.connectionLost(),
+      ConnectionLost(:final reason) => ConnectionOverlayState.connectionLost(reason: reason),
       ConnectionReconnecting() => const ConnectionOverlayState.reconnecting(),
       ConnectionBridgeOffline() =>
         isRegistered

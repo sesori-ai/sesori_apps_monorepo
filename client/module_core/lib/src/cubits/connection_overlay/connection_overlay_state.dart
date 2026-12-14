@@ -1,5 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "../../capabilities/server_connection/models/connection_status.dart";
+
 part "connection_overlay_state.freezed.dart";
 
 /// What the app-wide connection banner should display, derived from the
@@ -28,7 +30,8 @@ sealed class ConnectionOverlayState with _$ConnectionOverlayState {
   const factory reconnecting() = ConnectionOverlayReconnecting;
 
   /// The blocking "connection lost" card with Reconnect / Disconnect actions.
-  const factory connectionLost() = ConnectionOverlayConnectionLost;
+  /// [reason] tells a dropped connection apart from a refused handshake.
+  const factory connectionLost({required ConnectionLostReason reason}) = ConnectionOverlayConnectionLost;
 
   /// The non-blocking bridge-offline banner — shown only when the account has a
   /// registered bridge, so an offline bridge is worth flagging.

@@ -519,6 +519,10 @@
   },
   "connectionLostTitle": "Connection lost",
   "connectionLostReconnect": "Reconnect",
+  "connectionRefused": "Sesori couldn't connect securely to your computer.",
+  "@connectionRefused": {
+    "description": "Shown under Connection lost when the app refuses the computer's relay handshake, for every refusal reason."
+  },
   "connectionReconnectingTitle": "Reconnecting…",
   "bridgeDisconnectedTitle": "Bridge disconnected",
   "settingsTitle": "Settings",

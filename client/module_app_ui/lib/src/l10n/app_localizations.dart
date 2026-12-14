@@ -952,6 +952,12 @@ abstract class AppLocalizations {
   /// **'Reconnect'**
   String get connectionLostReconnect;
 
+  /// Shown under Connection lost when the app refuses the computer's relay handshake, for every refusal reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori couldn\'t connect securely to your computer.'**
+  String get connectionRefused;
+
   /// No description provided for @connectionReconnectingTitle.
   ///
   /// In en, this message translates to:
