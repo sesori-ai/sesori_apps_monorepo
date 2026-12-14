@@ -50,7 +50,7 @@ void main() {
       );
       expect(_descriptor.mcpScopes, isEmpty);
       expect(HermesPluginDescriptor.minVersion, "0.20.0");
-      expect(HermesPluginDescriptor.targetVersion, "1.0.3");
+      expect(HermesPluginDescriptor.targetVersion, "1.0.4");
     });
 
     test("declares only the binary option and no install capability", () {
