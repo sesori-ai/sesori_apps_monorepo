@@ -1,16 +1,19 @@
 import "dart:io";
 
 import "package:flutter/foundation.dart" show TargetPlatform, debugDefaultTargetPlatformOverride;
+import "package:flutter/services.dart" show MethodChannel;
 import "package:flutter_test/flutter_test.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show GoRouterRouteDispatcher, NoOpFeedbackPromptConfigSource, PathProviderTemporaryDirectoryProvider;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop/core/di/injection.dart";
+import "package:sesori_desktop/core/di/register_module.dart";
 import "package:sesori_desktop/core/platform/channel_voice_mode_config_source.dart";
 import "package:sesori_desktop/core/platform/desktop_active_bridge_locality.dart";
 import "package:sesori_desktop/core/platform/desktop_analytics_client.dart";
 import "package:sesori_desktop/core/platform/desktop_composer_file_picker.dart";
 import "package:sesori_desktop/core/platform/desktop_crashlytics_failure_reporter.dart";
+import "package:sesori_desktop/core/platform/desktop_crashlytics_sdk.dart";
 import "package:sesori_desktop/core/platform/desktop_failure_reporter.dart";
 import "package:sesori_desktop/core/platform/desktop_file_image_saver.dart";
 import "package:sesori_desktop/core/platform/desktop_firebase_analytics.dart";
@@ -24,6 +27,8 @@ class _FixtureDirectory({required final Directory root}) implements PersistenceD
   @override
   Future<Directory> resolve() async => root;
 }
+
+class _Module() extends RegisterModule;
 
 class _FixtureMasterStore() implements MasterKeyStore {
   String? value;
@@ -130,21 +135,49 @@ void main() {
     expect(await getIt<AuthSession>().restoreLocalSession(), isFalse);
   });
 
-  for (final platform in [TargetPlatform.macOS, TargetPlatform.windows, TargetPlatform.linux]) {
-    test("$platform binds the failure reporter for its platform", () {
-      debugDefaultTargetPlatformOverride = platform;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      configureDesktopDependencies(
-        router: desktopRouter,
-        routerReady: Future<void>.value(),
-      );
+  test("a debug macOS bootstrap keeps failures in the local log", () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    configureDesktopDependencies(
+      router: desktopRouter,
+      routerReady: Future<void>.value(),
+    );
 
-      expect(
-        getIt<FailureReporter>(),
-        platform == TargetPlatform.macOS ? isA<DesktopCrashlyticsFailureReporter>() : isA<DesktopFailureReporter>(),
-      );
+    expect(getIt<FailureReporter>(), isA<DesktopFailureReporter>());
+  });
+
+  group("failure reporter binding", () {
+    final DesktopFailureReporter localLog = DesktopFailureReporter();
+    final DesktopCrashlyticsFailureReporter crashlytics = DesktopCrashlyticsFailureReporter(
+      localLog: localLog,
+      sdk: DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics")),
+    );
+    const AnalyticsRuntimeCapability release = AnalyticsRuntimeCapability.enabled();
+
+    FailureReporter bind({required AnalyticsRuntimeCapability capability}) =>
+        _Module().failureReporter(capability: capability, localLog: localLog, crashlytics: crashlytics);
+
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    test("a packaged macOS release reports to Crashlytics", () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      expect(bind(capability: release), same(crashlytics));
     });
-  }
+
+    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+      test("$platform keeps the local log", () {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(bind(capability: release), same(localLog));
+      });
+    }
+
+    for (final reason in AnalyticsRuntimeDisabledReason.values) {
+      test("a macOS build disabled for $reason keeps the local log", () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        expect(bind(capability: AnalyticsRuntimeCapability.disabled(reason: reason)), same(localLog));
+      });
+    }
+  });
 
   test("desktop bootstrap resolves the complete image dependency graph", () {
     configureDesktopDependencies(

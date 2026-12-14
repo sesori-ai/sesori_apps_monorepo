@@ -40,6 +40,13 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   product reporting.
   Account-linked product events are not mirrored into Firebase, avoiding duplicate warehouse rows. The account
   preference still governs those product events, not native usage or the approved account-less authentication events.
+- Desktop Crashlytics follows the same gate: macOS only, after primary-process admission, in a release build with a
+  compiled bundle identity, through its own native channel. The failure reporter still writes every failure to the local
+  log and, once Crashlytics initializes, also reports it with the mobile reporter's rules: fatal reports always, each
+  non-fatal identifier once. Uncaught framework and asynchronous errors are fatal reports; Crashlytics records them as
+  non-fatal exceptions because they do not end the process, while native crashes are true crashes. Windows, Linux,
+  debug, profile and source builds keep the local log only. Release packaging uploads the product's dSYMs before the
+  probe build replaces them; an upload failure fails packaging.
 - Disable applies immediately here and records durable local intent before any network work; a failed sync shows
   pending, never saved, and survives logout and restart. Enable activates only after server success plus local
   persistence.
@@ -255,7 +262,7 @@ account against a real property.
 ## Known Limitations
 
 - The Firebase overview can show macOS usage and app versions, but mobile-only release-monitoring cards need not include
-  macOS identically. Crash-free metrics are not added: desktop does not integrate Crashlytics. Windows/Linux product
+  macOS identically. Desktop crash-free metrics cover macOS only. Windows/Linux product
   metrics remain available through server reporting, not Firebase. Do not combine Firebase app-instance counts with
   account counts or count the same macOS authentication outcomes twice across reports.
 - The vendor SDK, property, warehouse, and dashboards are external; their correctness is never passed from client

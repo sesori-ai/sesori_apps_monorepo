@@ -55,12 +55,15 @@ abstract class RegisterModule() {
   DesktopCrashlyticsSdk get desktopCrashlyticsSdk =>
       DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics"));
 
-  // Crashlytics ships on macOS only; Windows and Linux keep the local log.
+  // Crashlytics ships on macOS only, and like desktop Firebase analytics only in
+  // packaged release builds (the capability), so debug and source builds stay
+  // local. Windows and Linux keep the local log.
   @lazySingleton
   FailureReporter failureReporter({
+    required AnalyticsRuntimeCapability capability,
     required DesktopFailureReporter localLog,
     required DesktopCrashlyticsFailureReporter crashlytics,
-  }) => defaultTargetPlatform == TargetPlatform.macOS ? crashlytics : localLog;
+  }) => defaultTargetPlatform == TargetPlatform.macOS && capability.isEnabled ? crashlytics : localLog;
 
   @lazySingleton
   RelayCryptoService get relayCryptoService => RelayCryptoService();
