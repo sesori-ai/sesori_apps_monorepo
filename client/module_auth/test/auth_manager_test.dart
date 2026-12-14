@@ -1763,6 +1763,60 @@ void main() {
       verifyNever(mockOAuthStorage.clearAuthProvider);
     });
 
+    test("a failed invalidateAllSessions keeps the session able to enroll its device key again", () async {
+      final keyDirectory = KeyDirectoryService(
+        client: mockHttpClient,
+        tokenStorage: mockTokenStorage,
+        storage: _MemorySecrets(),
+      );
+      authManager = AuthManager(
+        mockHttpClient,
+        mockTokenStorage,
+        mockOAuthStorage,
+        FakeOAuthDeviceDescriptorProvider(),
+        lastSignInStorage: lastSignInStorage,
+        keyDirectory: keyDirectory,
+      );
+      final enrollUri = Uri.parse("$authBaseUrl/auth/device-keys");
+      when(() => mockTokenStorage.getRefreshToken()).thenAnswer((_) async => "refresh-1");
+      when(() => mockTokenStorage.getAccessToken()).thenAnswer(
+        (_) async => (token: "valid-access-token", validityLeft: const Duration(minutes: 3)),
+      );
+      when(
+        () => mockHttpClient.post(
+          any(),
+          headers: any(named: "headers"),
+          body: any(named: "body"),
+        ),
+      ).thenAnswer((_) async => http.Response("{}", 200));
+      when(
+        () => mockHttpClient.post(
+          Uri.parse("$authBaseUrl/auth/logout"),
+          headers: any(named: "headers"),
+          body: any(named: "body"),
+        ),
+      ).thenAnswer((_) async => http.Response("{}", 500));
+      await keyDirectory.enrollDeviceKey(publicKey: "device-key", force: false);
+
+      await expectLater(authManager.invalidateAllSessions(), throwsA(isA<StateError>()));
+      await keyDirectory.enrollDeviceKey(publicKey: "device-key", force: false);
+
+      verify(
+        () => mockHttpClient.post(
+          Uri.parse("$authBaseUrl/auth/device-keys/delete"),
+          headers: any(named: "headers"),
+          body: any(named: "body"),
+        ),
+      ).called(1);
+      verify(
+        () => mockHttpClient.post(
+          enrollUri,
+          headers: any(named: "headers"),
+          body: any(named: "body"),
+        ),
+      ).called(2);
+    });
+
     test("logoutCurrentDevice clears local auth data without calling API", () async {
       when(mockTokenStorage.clearTokens).thenAnswer((_) async {});
       when(mockOAuthStorage.clearPkceVerifier).thenAnswer((_) async {});

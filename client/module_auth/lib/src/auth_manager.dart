@@ -826,12 +826,20 @@ class AuthManager(
       await _keyDirectory.deleteDeviceKeyEnrollment();
       _throwIfGenerationSuperseded(generation: requestGeneration);
       final uri = Uri.parse("$authBaseUrl/auth/logout");
-      final response = await _post(
-        uri,
-        headers: _authHeader(accessToken),
-      );
-      _throwIfGenerationSuperseded(generation: requestGeneration);
-      _ensureSuccess(response, context: "Failed to invalidate all sessions");
+      try {
+        final response = await _post(
+          uri,
+          headers: _authHeader(accessToken),
+        );
+        _throwIfGenerationSuperseded(generation: requestGeneration);
+        _ensureSuccess(response, context: "Failed to invalidate all sessions");
+      } on _AuthFlowSuperseded {
+        rethrow;
+      } catch (_) {
+        // The session stays, so its device key must be enrollable again.
+        _keyDirectory.reopenDeviceKeyEnrollment();
+        rethrow;
+      }
     }
 
     final int generation = _beginLocalLogout();

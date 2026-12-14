@@ -35,6 +35,14 @@ void main() {
     storage = RoomKeyRecordStorage(storage: secureStorage);
   });
 
+  test("a clear called after a write still in progress leaves no record", () async {
+    final writing = storage.write(record: _a);
+    final clearing = storage.clear();
+    await Future.wait([writing, clearing]);
+
+    expect(await storage.read(bridgeId: "br_a"), isNull);
+  });
+
   test("keeps one record per bridge, the latest write winning", () async {
     await storage.write(record: _a);
     await storage.write(record: _b);

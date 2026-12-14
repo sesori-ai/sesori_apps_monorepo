@@ -155,6 +155,26 @@ void main() {
       );
     });
 
+    test("stores no record when the client is disconnected while the directory answers", () async {
+      final gate = Completer<void>();
+      relay.directory.answerGate = gate;
+      final client = relay.client(
+        bridgeId: _target,
+        respond: _signingBridge(identity: identity, onResume: null, tamper: null),
+      );
+
+      final connecting = client.connect();
+      while (relay.directory.lookups == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      await client.disconnect();
+      gate.complete();
+      await connecting.catchError((Object _) {});
+
+      expect(client.isConnected, isFalse);
+      expect(await relay.storage.read(bridgeId: _target), isNull);
+    });
+
     test("is refused when its signature does not verify", () async {
       final other = await FakeBridgeIdentity.generate(bridgeId: _target);
       final client = relay.client(

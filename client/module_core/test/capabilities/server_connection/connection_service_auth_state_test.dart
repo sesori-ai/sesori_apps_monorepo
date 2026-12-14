@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
@@ -328,6 +330,29 @@ void main() {
         expect(await service.connectWithFreshAuthToken(), isFalse);
 
         expect(service.currentStatus, isA<ConnectionDisconnected>());
+      });
+
+      test("a sign-out clears the room-key records only after the joining socket is torn down", () async {
+        final client = workingClient();
+        final joined = Completer<void>();
+        final tornDown = Completer<void>();
+        when(client.connect).thenAnswer((_) => joined.future);
+        when(client.disconnect).thenAnswer((_) => tornDown.future);
+        final service = serviceWith(clients: [client]);
+        final connecting = service.connectWithFreshAuthToken();
+        await untilCalled(client.connect);
+
+        when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+        authStateController.add(const AuthState.unauthenticated());
+        await untilCalled(client.disconnect);
+        await pumpEventQueue();
+        verifyNever(roomKeyStorage.clear);
+
+        tornDown.complete();
+        await pumpEventQueue();
+        verify(roomKeyStorage.clear).called(1);
+        joined.complete();
+        await connecting;
       });
 
       test("a sign-out during the handshake tears the socket down instead of connecting", () async {

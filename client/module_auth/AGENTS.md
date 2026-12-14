@@ -67,7 +67,7 @@ lib/src/
 - **No relay knowledge**: Auth package knows nothing about relay, WebSocket, or room keys. Logout emits `AuthState.unauthenticated` — `ConnectionService` reacts by disconnecting.
 - **Singleflight refresh**: Concurrent token refresh requests are coalesced (`_activeRefresh ??= ...`). Only one refresh HTTP call per expiry window.
 - **Proactive refresh**: Tokens refreshed before expiry (30s hard threshold, 90s background soft threshold).
-- **Logout deletes the device key first (exception to interface-only deps)**: `AuthManager` depends on the concrete, internal `KeyDirectoryService` and calls `deleteDeviceKeyEnrollment()` before `/auth/logout` and before clearing tokens, because the deletion needs the still-valid refresh token. Keep that order. `KeyDirectoryService` owns `AuthSecretKey.enrolledDeviceKey` and deletes it itself; `clearTokens()` does not touch it.
+- **Logout deletes the device key first (exception to interface-only deps)**: `AuthManager` depends on the concrete, internal `KeyDirectoryService` and calls `deleteDeviceKeyEnrollment()` before `/auth/logout` and before clearing tokens, because the deletion needs the still-valid refresh token. Keep that order. When `/auth/logout` fails and the session stays, it calls `reopenDeviceKeyEnrollment()` so the deleted key is enrolled again. `KeyDirectoryService` owns `AuthSecretKey.enrolledDeviceKey` and deletes it itself; `clearTokens()` does not touch it.
 
 ## Conventions
 

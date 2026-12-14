@@ -40,10 +40,13 @@ sealed class RoomKeyRecordList with _$RoomKeyRecordList {
 }
 
 /// Persists one [RoomKeyRecord] per bridge in secure storage. Reads throw when
-/// storage fails, so a failed read is never mistaken for "no pin".
+/// storage fails, so a failed read is never mistaken for "no pin". Writes and
+/// clears run in call order, so a write queued before a logout's [clear] can't
+/// land after it.
 @lazySingleton
 class RoomKeyRecordStorage({required final SecureStorageRepository _storage}) {
   late final Future<void> _legacyKeyDeleted = _deleteLegacyKey();
+  Future<void> _lastMutation = Future<void>.value();
 
   /// The record for [bridgeId], or `null` when the app has none.
   Future<RoomKeyRecord?> read({required String bridgeId}) async {
@@ -52,14 +55,23 @@ class RoomKeyRecordStorage({required final SecureStorageRepository _storage}) {
   }
 
   /// Stores [record], replacing the bridge's previous one.
-  Future<void> write({required RoomKeyRecord record}) async {
-    final others = (await _readAll()).where((stored) => stored.bridgeId != record.bridgeId);
-    final list = RoomKeyRecordList(records: [...others, record]);
-    await _storage.write(key: CoreSecretKey.relayRoomKeyRecords, value: jsonEncode(list.toJson()));
-  }
+  Future<void> write({required RoomKeyRecord record}) => _inOrder(
+    mutation: () async {
+      final others = (await _readAll()).where((stored) => stored.bridgeId != record.bridgeId);
+      final list = RoomKeyRecordList(records: [...others, record]);
+      await _storage.write(key: CoreSecretKey.relayRoomKeyRecords, value: jsonEncode(list.toJson()));
+    },
+  );
 
   /// Deletes every record, at logout.
-  Future<void> clear() => _storage.delete(key: CoreSecretKey.relayRoomKeyRecords);
+  Future<void> clear() => _inOrder(mutation: () => _storage.delete(key: CoreSecretKey.relayRoomKeyRecords));
+
+  Future<void> _inOrder({required Future<void> Function() mutation}) {
+    final result = _lastMutation.then((_) => mutation());
+    // The caller gets [result]'s failure; the queue only waits for its end.
+    _lastMutation = result.catchError((Object _) {});
+    return result;
+  }
 
   Future<List<RoomKeyRecord>> _readAll() async {
     await _legacyKeyDeleted;

@@ -256,9 +256,13 @@ final class FakeBridgeKeyLookup() implements BridgeKeyLookup {
   bool unavailable = false;
   int lookups = 0;
 
+  /// When set, lookups answer only once it completes.
+  Completer<void>? answerGate;
+
   @override
   Future<BridgeDirectoryKey> lookup({required String bridgeId}) async {
     lookups++;
+    await answerGate?.future;
     final entry = entries[bridgeId];
     if (unavailable || entry == null) {
       throw BridgeKeyLookupException(message: "No directory entry for $bridgeId", innerError: null);

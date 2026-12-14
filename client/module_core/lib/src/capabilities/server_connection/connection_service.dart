@@ -149,11 +149,7 @@ class ConnectionService(
             unawaited(connectWithFreshAuthToken());
           case AuthUnauthenticated():
             disconnect();
-            unawaited(
-              _roomKeyStorage.clear().catchError((Object error, StackTrace stackTrace) {
-                loge("Failed to clear the room-key records after logout", error, stackTrace);
-              }),
-            );
+            unawaited(_clearRoomKeyRecordsAfterDisconnect());
             unawaited(
               _targetBridgeStorage.clear().catchError((Object error, StackTrace stackTrace) {
                 loge("Failed to clear the target bridge id after logout", error, stackTrace);
@@ -738,6 +734,18 @@ class ConnectionService(
   /// opened until the previous client's disconnect has fully completed, avoiding
   /// briefly holding two phone sockets for the same account (which the relay can
   /// reject as account-full at the device limit).
+  /// A handshake can store a record until its client is disposed, so the
+  /// logout clear waits for the disconnect; a write already queued then lands
+  /// before the clear.
+  Future<void> _clearRoomKeyRecordsAfterDisconnect() async {
+    await _disconnectRelayClient();
+    try {
+      await _roomKeyStorage.clear();
+    } catch (error, stackTrace) {
+      loge("Failed to clear the room-key records after logout", error, stackTrace);
+    }
+  }
+
   Future<void> _disconnectRelayClient() {
     return _activeDisconnect ??= _doDisconnectRelayClient().whenComplete(() {
       _activeDisconnect = null;

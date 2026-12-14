@@ -468,6 +468,9 @@ class RelayClient._({
     );
     switch (trust) {
       case _VerifiedBridge(:final bridgeId, :final identityKey):
+        // A handshake disposed meanwhile (for example by a logout, which then
+        // clears the records) must not store one again.
+        if (_disposed) throw StateError("Relay client was disconnected during the key exchange");
         await _roomKeyStorage.write(
           record: RoomKeyRecord(bridgeId: bridgeId, identityKey: identityKey, roomKey: readyMessage.roomKey),
         );

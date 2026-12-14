@@ -106,6 +106,14 @@ class KeyDirectoryService({
     }
   }
 
+  /// Undoes the logout guard of [deleteDeviceKeyEnrollment] when that logout
+  /// failed and the session stays, so the next call enrolls the deleted key
+  /// again.
+  void reopenDeviceKeyEnrollment() {
+    _loggingOutRefreshToken = null;
+    _enrolled = null;
+  }
+
   Future<void> _forgetEnrolledKey() async {
     try {
       await _storage.delete(key: AuthSecretKey.enrolledDeviceKey);
