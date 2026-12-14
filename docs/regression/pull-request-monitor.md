@@ -22,7 +22,7 @@ what to do ("Install it from https://cli.github.com, then run `gh auth login`", 
 | `pr_watch_status` | yes | This session's watches (buffered or held report, time since the last report, poll failures, readiness), the number of PRs this computer polls, and the settings. |
 | `get_pr_report` | yes | Fetches the PR now and returns this session's report, which then counts as reported to it. |
 | `get_pr_feedback` | yes | The feedback still awaiting a reply, with bodies and review-thread ids. Needs no watch. |
-| `reply_on_pr` | no | Posts a `[Sesori reply]` reply, in a thread with `thread_id`, else as a PR comment. Needs no watch. |
+| `reply_on_pr` | no | Posts a reply starting with the hidden `<!-- sesori-reply -->` marker, in a thread with `thread_id`, else as a PR comment, as the reply token command's account or else the local `gh` account. Needs no watch. |
 | `mark_pr_ready`, `unmark_pr_ready` | no | Adds or removes `agent-ready`; on a watched PR with auto-merge, a mark is the merge approval. |
 | `set_pr_auto_merge` | no | Turns auto-merge on or off for this session's watch. |
 | `configure_pr_monitor` | no | The bridge-wide auto-merge default, per-repository overrides, report timings, reply logins, required reviewers and ignored checks. |
@@ -56,7 +56,7 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   the latest activity, rolling). While CI runs on an open PR a due report waits, up to the CI wait (default 30
   minutes), then goes out with a line saying CI is still running. A newly failing check (once per head), a new
   conflict, a merge or a close, and a withdrawn ready label report at once. CI starting or progressing is quiet, and a
-  `[Sesori reply]` is never activity.
+  marked reply is never activity.
 - Reports use the notice's derived timing: a steering harness takes one into its running turn, the others after the
   turn, and a scheduled run's session always after the turn. The summary reads `PR monitor: owner/repo#12 — <reason>`
   and the report is the agent's guidance. Reports leave comment bodies out; the agent reads them with
@@ -87,7 +87,7 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   bridge was off reports at once and anything else after the quiet window, in a report that opens "Resumed after the
   bridge restarted; this covers changes since the last report." An unchanged PR stays quiet.
 - Readiness: a PR is eligible when it is open, its CI has no checks or all of them passed, it is mergeable, and every
-  review thread and the PR's comments and review summaries since the last reply are answered with `[Sesori reply]`
+  review thread and the PR's comments and review summaries since the last reply are answered with a marked reply
   from the local `gh` account or a reply login, and every required reviewer's latest approving or change-requesting
   review is an APPROVE whose commit is the PR's current head. A later comment-only review does not hide the approval,
   as on GitHub. A push therefore needs a new approval. Each missing one shows in the report's blockers as
@@ -197,13 +197,18 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   `auto-merge: on|off (source: …)`. When this session's watch does not enable auto-merge but another session's watch
   of the PR does, the source names that other watch. Watches saved before sources
   were recorded show "not recorded for this watch".
-- `reply_on_pr` adds the `[Sesori reply]` prefix once, and a thread reply goes to that thread. A prefixed reply makes
+- `reply_on_pr` adds the hidden `<!-- sesori-reply -->` marker once, and a thread reply goes to that thread. A reply
+  starting with the marker, or with the older visible `[Sesori reply]` prefix, makes
   its thread or comment count as answered when it comes from the local `gh` account or a reply login; matching
-  takes both the REST `name[bot]` and the GraphQL `name` form of an app's login. An unprefixed comment from a reply
+  takes both the REST `name[bot]` and the GraphQL `name` form of an app's login. An unmarked comment from a reply
   login is ordinary feedback.
+- With a reply token command set (`configure_pr_monitor` `reply_token_command`, `{owner}` replaced by the PR's
+  owner), `reply_on_pr` runs it and posts with the token it prints through `GH_TOKEN`, so the reply comes from that
+  account, such as `sesori-bot[bot]`. With no command, or when it fails, times out or prints nothing, the reply posts
+  as the local `gh` account. The token is never logged or stored.
 - Sessions carry their watches (`Session.pullRequestWatches`: repository, number, title, url, the session's
   auto-merge, and a status). The status is `needsYou` with its reasons (CI concluded and failing, a merge conflict,
-  review feedback without a `[Sesori reply]` from the local account or a reply login, or ready while no watch
+  review feedback without a marked reply from the local account or a reply login, or ready while no watch
   auto-merges it), otherwise `ready` when labelled ready, otherwise `waiting`, or `merged` with its time and
   `autoMerged` when the bridge's own squash merge made it; older bridges omit `autoMerged`, which reads as false.
   The bridge stores the status after every poll, watch, unwatch and auto-merge change, and republishes each session
@@ -330,9 +335,9 @@ stand. Use only scratch repositories and fixture text.
 - A PR is labelled or merged, by `mark_pr_ready` or automatically, while a blocked item linked to it has an open
   subtask; or the hold is silent: the refusal or the report's "Automatic readiness blocked by:" line does not name the
   item and its owner; or an item with no open subtask that only waits for the PR holds it.
-- A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
-- A prefixed comment from an account that is neither the local one nor a reply login, including a user named like a
-  reply login's app, counts as an answer; or an unprefixed comment from a reply login does not count as feedback.
+- A failed delivery advances the baseline, or a marked reply shows as new feedback.
+- A marked comment from an account that is neither the local one nor a reply login, including a user named like a
+  reply login's app, counts as an answer; or an unmarked comment from a reply login does not count as feedback.
 - A PR turns ready while a required reviewer has not approved its current head, an approval of an older head counts,
   or a watch's own `required_reviewers` does not replace the default.
 - A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
@@ -399,7 +404,7 @@ stand. Use only scratch repositories and fixture text.
 - Polling, not webhooks: a report waits for the next 60-second poll, and each poll costs about one GraphQL point, so
   50 watched PRs use about 3,000 of the 5,000 points an hour.
 - `gh` must be on the bridge's PATH; a supervised desktop bridge gets the user's login-shell environment.
-- The labels and the `[Sesori reply]` prefix are fixed, and the plugin's config files are not read. Only agents change
+- The labels and the `<!-- sesori-reply -->` marker are fixed, and the plugin's config files are not read. Only agents change
   the settings, through `configure_pr_monitor`.
 - The app shows only the open profile on the current computer, and no "checked N ago": the wire carries no poll time.
 - PRs watched by a 1.x session outside a Sesori profile, or watched before Sesori was set up, show nowhere in the new

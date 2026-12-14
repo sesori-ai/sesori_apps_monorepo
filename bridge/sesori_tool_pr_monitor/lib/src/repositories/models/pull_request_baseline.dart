@@ -26,7 +26,7 @@ sealed class PullRequestBaseline with _$PullRequestBaseline {
     /// reviewers.
     required String reviewSignature,
 
-    /// Relevant comments only: the agent's prefixed replies are never news.
+    /// Relevant comments only: the agent's marked replies are never news.
     required Set<String> issueCommentIds,
     required int issueCommentsTotal,
     required Set<String> reviewSummaryIds,

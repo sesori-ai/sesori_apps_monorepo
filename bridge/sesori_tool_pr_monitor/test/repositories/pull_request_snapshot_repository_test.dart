@@ -396,28 +396,33 @@ void main() {
       return (assessment.awaitingThreadReplies, assessment.awaitingUnthreadedReply);
     }
 
-    test("a prefixed reply from the bot clears threads and unthreaded feedback, in both login forms", () async {
+    test("a marked reply from the bot clears threads and unthreaded feedback, in both login forms", () async {
       for (final (login, type) in [("sesori-bot", "Bot"), ("sesori-bot[bot]", "Bot"), ("Sesori-Bot", "Bot")]) {
+        for (final body in ["<!-- sesori-reply -->\nRenamed.", "[Sesori reply] Renamed."]) {
+          expect(
+            await assessAfter(
+              reply: node(id: "", login: login, type: type, body: body),
+            ),
+            (0, false),
+            reason: "$login: $body",
+          );
+        }
+      }
+    });
+
+    test("an unmarked bot review comment is feedback, not a reply", () async {
+      for (final body in ["Looks wrong.", "Looks wrong.\n<!-- sesori-reply -->"]) {
         expect(
           await assessAfter(
-            reply: node(id: "", login: login, type: type, body: "[Sesori reply] Renamed."),
+            reply: node(id: "", login: "sesori-bot", type: "Bot", body: body),
           ),
-          (0, false),
-          reason: login,
+          (1, true),
+          reason: body,
         );
       }
     });
 
-    test("an unprefixed bot review comment is feedback, not a reply", () async {
-      expect(
-        await assessAfter(
-          reply: node(id: "", login: "sesori-bot", type: "Bot", body: "Looks wrong."),
-        ),
-        (1, true),
-      );
-    });
-
-    test("a prefixed reply from an unknown login is not an answer", () async {
+    test("a marked reply from an unknown login is not an answer", () async {
       expect(
         await assessAfter(
           reply: node(id: "", login: "other-bot", type: "Bot", body: "[Sesori reply] Renamed."),
@@ -433,7 +438,7 @@ void main() {
       );
     });
 
-    test("a review summary is answered by the bot's prefixed issue comment and not by its review", () async {
+    test("a review summary is answered by the bot's marked issue comment and not by its review", () async {
       Future<bool> summaryAwaits({required String replyBody}) async {
         executor.enqueueStdout(
           stdout: _pullRequestJson(
@@ -644,7 +649,7 @@ void main() {
             lastDefiniteMergeable: PullRequestMergeable.mergeable,
           );
 
-      test("a prefixed bot reply keeps a ready label, and an unprefixed bot comment withdraws it", () async {
+      test("a marked bot reply keeps a ready label, and an unmarked bot comment withdraws it", () async {
         final marked = await fetchWith(
           comments: [at(comment: feedback, createdAt: "2026-11-20T11:00:00Z")],
         );
@@ -675,7 +680,7 @@ void main() {
         expect(invalidates(previous: replied, next: botCommented), isTrue);
       });
 
-      test("new reviewer feedback after a prefixed bot reply reopens the thread and withdraws readiness", () async {
+      test("new reviewer feedback after a marked bot reply reopens the thread and withdraws readiness", () async {
         final replied = await fetchWith(
           comments: [
             at(comment: feedback, createdAt: "2026-11-20T11:00:00Z"),

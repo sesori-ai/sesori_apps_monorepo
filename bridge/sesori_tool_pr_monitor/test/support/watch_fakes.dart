@@ -101,8 +101,15 @@ class FakeActions() implements PullRequestActionRepository {
   }
 
   @override
-  Future<String> reply({required PullRequestTarget target, required String? threadId, required String body}) async {
-    calls.add("reply ${threadId ?? "comment"}: $body");
+  Future<String> reply({
+    required PullRequestTarget target,
+    required String? threadId,
+    required String body,
+    required List<String> tokenCommand,
+  }) async {
+    calls.add(
+      "reply ${threadId ?? "comment"}: $body${tokenCommand.isEmpty ? "" : " (token: ${tokenCommand.join(" ")})"}",
+    );
     return "https://github.com/sesori/example/pull/42#reply";
   }
 }

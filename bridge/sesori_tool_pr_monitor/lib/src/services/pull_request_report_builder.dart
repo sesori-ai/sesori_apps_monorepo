@@ -285,7 +285,7 @@ class const PullRequestReportBuilder({
   String _requiredNextStepLine({required PullRequestTarget target}) =>
       "- Required next step: Do more work until the PR is ready, or use ${_markReadyCall(target: target)} if you "
       "believe nothing else is required. Local agent replies count only when they begin with "
-      "${_inlineCode(value: sesoriReplyPrefix)}.";
+      "${_inlineCode(value: sesoriReplyMarker)}, which reply_on_pr adds.";
 
   String _header({required PullRequestTarget target, required PullRequestSnapshot snapshot}) {
     final title = snapshot.title.replaceAll(RegExp(r"\s+"), " ").trim();
@@ -415,7 +415,7 @@ class const PullRequestReportBuilder({
         "${_threadLocator(thread: item.thread)} (${item.thread.isResolved ? "resolved" : "unresolved"}; ${_authorBreakdown(comments: item.comments)})",
     ].join("; ");
     final localNotice = fresh.any((comment) => comment.origin == PullRequestCommentOrigin.local)
-        ? " A listed ${_inlineCode(value: "[local account, unprefixed]")} entry is a new human comment, not an "
+        ? " A listed ${_inlineCode(value: "[local account, unmarked]")} entry is a new human comment, not an "
               "earlier agent reply."
         : "";
     final pendingNotice = fresh.any(_isLocalPending)
@@ -446,7 +446,7 @@ class const PullRequestReportBuilder({
     for (final comment in comments) {
       final account = comment.isBot ? "${comment.author}[bot]" : comment.author;
       final qualifiers = [
-        if (comment.origin == PullRequestCommentOrigin.local) "local account, unprefixed",
+        if (comment.origin == PullRequestCommentOrigin.local) "local account, unmarked",
         if (comment.reviewState == PullRequestReviewState.pending) "pending review",
       ];
       final name = qualifiers.isEmpty ? account : "$account [${qualifiers.join("; ")}]";

@@ -293,6 +293,16 @@ class PullRequestMonitorToolGroup({
       replyLogins: _logins(value: arguments["reply_logins"], field: "reply_logins"),
       requiredReviewers: _logins(value: arguments["required_reviewers"], field: "required_reviewers"),
       ignoredChecks: _checkNames(value: arguments["ignored_checks"]),
+      replyTokenCommand: switch ((
+        _tokenCommand(value: arguments["reply_token_command"]),
+        _flag(value: arguments["clear_reply_token_command"], field: "clear_reply_token_command") ?? false,
+      )) {
+        (_?, true) => throw const InvalidToolArguments(
+          reason: "Give either reply_token_command or clear_reply_token_command, not both.",
+        ),
+        (null, true) => const <String>[],
+        (final command, false) => command,
+      },
     );
   }
 
@@ -356,6 +366,24 @@ class PullRequestMonitorToolGroup({
 
   /// Lowercased, deduplicated check names, or null when absent or empty, as
   /// [_logins] treats its lists.
+  /// The command and its arguments, or null when absent; an empty list is
+  /// absent too, as for [_logins].
+  List<String>? _tokenCommand({required Object? value}) {
+    final entries = switch (value) {
+      null || "" => const <Object?>[],
+      final List<Object?> list => list,
+      _ => throw const InvalidToolArguments(reason: "reply_token_command must be a list of strings."),
+    };
+    if (entries.isEmpty) return null;
+    return [
+      for (final entry in entries)
+        switch (entry) {
+          final String part when part.isNotEmpty => part,
+          _ => throw InvalidToolArguments(reason: "reply_token_command entries must be non-empty strings; got $entry."),
+        },
+    ];
+  }
+
   List<String>? _checkNames({required Object? value}) {
     final entries = switch (value) {
       null || "" => const <Object?>[],

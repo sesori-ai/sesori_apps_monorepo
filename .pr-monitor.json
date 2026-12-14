@@ -1,6 +1,6 @@
 {
   "autoMerge": true,
-  "ignoreCommentTag": "[Sesori reply]",
+  "ignoreCommentTag": "<!-- sesori-reply -->",
   "maxCiWaitMinutes": 30,
   "debounceMinutes": 2,
   "pollIntervalSeconds": 45

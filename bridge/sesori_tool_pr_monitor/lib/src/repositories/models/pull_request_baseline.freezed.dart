@@ -20,7 +20,7 @@ mixin _$PullRequestBaseline {
 /// finishing.
  PullRequestCiPhase get ciPhase; Set<String> get failedCheckIds;/// Each latest review's author, state and time, plus the pending
 /// reviewers.
- String get reviewSignature;/// Relevant comments only: the agent's prefixed replies are never news.
+ String get reviewSignature;/// Relevant comments only: the agent's marked replies are never news.
  Set<String> get issueCommentIds; int get issueCommentsTotal; Set<String> get reviewSummaryIds;/// Relevant comment ids per review thread id.
  Map<String, Set<String>> get threadCommentIds; Set<String> get resolvedThreadIds; int get unresolvedThreadCount;/// Whether the PR carried the ready label, so a label change alone, such
 /// as one the monitor made or one removed from outside, is reported.
@@ -125,9 +125,9 @@ class _PullRequestBaseline implements PullRequestBaseline {
 /// Each latest review's author, state and time, plus the pending
 /// reviewers.
 @override final  String reviewSignature;
-/// Relevant comments only: the agent's prefixed replies are never news.
+/// Relevant comments only: the agent's marked replies are never news.
  final  Set<String> _issueCommentIds;
-/// Relevant comments only: the agent's prefixed replies are never news.
+/// Relevant comments only: the agent's marked replies are never news.
 @override Set<String> get issueCommentIds {
   if (_issueCommentIds is EqualUnmodifiableSetView) return _issueCommentIds;
   // ignore: implicit_dynamic_type

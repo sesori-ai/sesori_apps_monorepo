@@ -34,7 +34,7 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     /// it; null sends no reminders.
     required int? idleReminderMinutes,
 
-    /// GitHub logins, besides the local account, whose prefixed replies
+    /// GitHub logins, besides the local account, whose marked replies
     /// count as answers, lowercased in REST form (`name[bot]` for an app).
     // COMPATIBILITY 2026-12-09 (v2.0.0): settings saved before this field lack it.
     // Remove the JSON default once every saved config has been rewritten with the field.
@@ -52,7 +52,18 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     // COMPATIBILITY 2026-12-10 (v2.0.0): settings saved before this field lack it.
     // Remove the JSON default once every saved config has been rewritten with the field.
     @JsonKey(defaultValue: <String>[claCheckName]) required List<String> ignoredChecks,
+
+    /// The command and its arguments that print a GitHub token for replies,
+    /// such as a GitHub App installation token, with [ownerPlaceholder]
+    /// replaced by the PR's owner. Empty, failing or silent, replies post as
+    /// the local `gh` account.
+    // COMPATIBILITY 2026-12-14 (v2.0.0): settings saved before this field lack it.
+    // Remove the JSON default once every saved config has been rewritten with the field.
+    @JsonKey(defaultValue: <String>[]) required List<String> replyTokenCommand,
   }) = _PullRequestMonitorConfig;
+
+  /// Stands for the PR's owner in [replyTokenCommand].
+  static const String ownerPlaceholder = "{owner}";
 
   /// The plugin's timings, with auto-merge off everywhere.
   static const PullRequestMonitorConfig defaults = PullRequestMonitorConfig(
@@ -64,6 +75,7 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     replyLogins: [sesoriBotLogin],
     requiredReviewers: [],
     ignoredChecks: [claCheckName],
+    replyTokenCommand: [],
   );
 
   factory fromJson(Map<String, dynamic> json) => _$PullRequestMonitorConfigFromJson(json);

@@ -1,7 +1,10 @@
 import "dart:async";
 import "dart:convert";
+import "dart:io" show ProcessException;
 
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandResult;
 import "package:sesori_tool_pr_monitor/src/api/gh_cli_api.dart";
+import "package:sesori_tool_pr_monitor/src/api/reply_token_api.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_not_open_exception.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_merge_outcome.dart";
@@ -20,6 +23,7 @@ void main() {
     executor = FakeCommandExecutor();
     actions = PullRequestActionRepository(
       api: GhCliApi(commandExecutor: executor, network: FakeNetworkReachability()),
+      replyTokens: ReplyTokenApi(commandExecutor: executor),
     );
   });
 
@@ -215,19 +219,67 @@ void main() {
   });
 
   group("reply", () {
-    test("a PR comment gets the reply prefix once and returns its URL", () async {
+    test("a PR comment gets the hidden marker once and returns its URL", () async {
       executor
         ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-1\n")
         ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-2\n");
 
       expect(
-        await actions.reply(target: target, threadId: null, body: "Fixed."),
+        await actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const []),
         "https://github.com/sesori/example/pull/42#issuecomment-1",
       );
-      await actions.reply(target: target, threadId: null, body: "[Sesori reply] Done.");
+      await actions.reply(target: target, threadId: null, body: "<!-- sesori-reply -->\nDone.", tokenCommand: const []);
 
-      expect(executor.invocations[0].field(field: "body"), "[Sesori reply] Fixed.");
-      expect(executor.invocations[1].field(field: "body"), "[Sesori reply] Done.");
+      expect(executor.invocations[0].field(field: "body"), "<!-- sesori-reply -->\nFixed.");
+      expect(executor.invocations[1].field(field: "body"), "<!-- sesori-reply -->\nDone.");
+      expect(executor.invocations.map((invocation) => invocation.environment), [null, null]);
+    });
+
+    test("a token from the reply token command posts as its account", () async {
+      executor
+        ..enqueueStdout(stdout: "fake-app-token\n")
+        ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-1\n");
+
+      await actions.reply(
+        target: target,
+        threadId: null,
+        body: "Fixed.",
+        tokenCommand: const ["mint-token", "--org", "{owner}"],
+      );
+
+      final [mint, post] = executor.invocations;
+      expect(mint.executable, "mint-token");
+      expect(mint.arguments, ["--org", "sesori"]);
+      expect(mint.environment, isNull);
+      expect(post.executable, "gh");
+      expect(post.environment, {"GH_TOKEN": "fake-app-token"});
+    });
+
+    for (final (name, mintResult) in [
+      ("fails", const CommandResult(exitCode: 1, stdout: "", stderr: "not installed")),
+      ("prints nothing", const CommandResult(exitCode: 0, stdout: "  \n", stderr: "")),
+    ]) {
+      test("a reply token command that $name falls back to gh's own account", () async {
+        executor
+          ..enqueueResult(result: mintResult)
+          ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-1\n");
+
+        expect(
+          await actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
+          "https://github.com/sesori/example/pull/42#issuecomment-1",
+        );
+        expect(executor.invocations.last.environment, isNull);
+      });
+    }
+
+    test("a reply token command that cannot start falls back to gh's own account", () async {
+      executor
+        ..enqueueError(error: const ProcessException("mint-token", [], "No such file or directory"))
+        ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-1\n");
+
+      await actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]);
+
+      expect(executor.invocations.last.environment, isNull);
     });
 
     test("a thread reply goes through GraphQL to that thread", () async {
@@ -242,11 +294,11 @@ void main() {
       );
 
       expect(
-        await actions.reply(target: target, threadId: "PRRT_1", body: "Fixed."),
+        await actions.reply(target: target, threadId: "PRRT_1", body: "Fixed.", tokenCommand: const []),
         "https://github.com/sesori/example/pull/42#discussion_r1",
       );
       expect(executor.invocations.single.field(field: "thread"), "PRRT_1");
-      expect(executor.invocations.single.field(field: "body"), "[Sesori reply] Fixed.");
+      expect(executor.invocations.single.field(field: "body"), "<!-- sesori-reply -->\nFixed.");
     });
   });
 }

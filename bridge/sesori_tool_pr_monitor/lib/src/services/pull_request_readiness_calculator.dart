@@ -61,7 +61,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
     if (awaitingThreadReplies > 0) {
       blockers.add(
         "$awaitingThreadReplies review ${awaitingThreadReplies == 1 ? "thread awaits" : "threads await"} "
-        "a prefixed reply from the local GitHub account or a configured reply login",
+        "a marked reply from the local GitHub account or a configured reply login",
       );
     }
 
@@ -69,7 +69,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
     final awaitingUnthreadedReply = unthreaded.isNotEmpty && !channelIsAcknowledged(comments: unthreaded);
     if (awaitingUnthreadedReply) {
       blockers.add(
-        "issue or review-summary feedback awaits a prefixed reply from the local GitHub account or a configured "
+        "issue or review-summary feedback awaits a marked reply from the local GitHub account or a configured "
         "reply login",
       );
     }
@@ -152,7 +152,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
 
   /// True when a channel that was acknowledged no longer is. A present empty
   /// thread is unacknowledged, so its appearance, or the deletion of its last
-  /// prefixed reply, counts.
+  /// marked reply, counts.
   bool hasAcknowledgementRegression({required PullRequestSnapshot previous, required PullRequestSnapshot next}) {
     final unthreaded = _unthreaded(snapshot: next);
     if (unthreaded.isNotEmpty &&

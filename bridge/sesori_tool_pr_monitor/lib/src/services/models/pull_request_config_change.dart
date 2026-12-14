@@ -10,6 +10,7 @@ final class const PullRequestConfigChange({
   required final List<String>? replyLogins,
   required final List<String>? requiredReviewers,
   required final List<String>? ignoredChecks,
+  required final List<String>? replyTokenCommand,
 }) {
   /// Everything but the auto-merge default, which may need the user's Allow.
   PullRequestMonitorConfig settingsAppliedTo({required PullRequestMonitorConfig config}) => config.copyWith(
@@ -23,6 +24,7 @@ final class const PullRequestConfigChange({
     replyLogins: replyLogins ?? config.replyLogins,
     requiredReviewers: requiredReviewers ?? config.requiredReviewers,
     ignoredChecks: ignoredChecks ?? config.ignoredChecks,
+    replyTokenCommand: replyTokenCommand ?? config.replyTokenCommand,
   );
 }
 

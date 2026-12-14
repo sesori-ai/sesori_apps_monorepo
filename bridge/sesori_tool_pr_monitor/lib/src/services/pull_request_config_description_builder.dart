@@ -1,6 +1,6 @@
 import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_monitor_config.dart";
-import "../repositories/models/pull_request_snapshot.dart" show sesoriReplyPrefix;
+import "../repositories/models/pull_request_snapshot.dart" show sesoriReplyMarker;
 import "models/pull_request_approval_answer.dart";
 import "models/pull_request_config_change.dart";
 
@@ -97,10 +97,16 @@ class const PullRequestConfigDescriptionBuilder() {
       null => "idle reminders are off",
     };
     final replyAccounts = ["the local GitHub account", ...config.replyLogins].join(", ");
+    final replyToken = switch (config.replyTokenCommand) {
+      [] => "Replies post as the local GitHub account.",
+      final command =>
+        "Replies post with the token from `${command.join(" ")}`, or as the local GitHub account "
+            "when it gives none.",
+    };
     return "Auto-merge by default: ${_onOff(enabled: config.autoMerge)}"
         "${overrides.isEmpty ? "" : " (${overrides.join(", ")})"}. Reports wait for ${config.quietMinutes} min of "
         "quiet, running CI holds them for up to ${config.ciWaitMinutes} min, and $idle. Replies starting with "
-        "$sesoriReplyPrefix count as answers from $replyAccounts. "
+        "$sesoriReplyMarker count as answers from $replyAccounts. $replyToken "
         "${_approvalsText(reviewers: config.requiredReviewers)} "
         "${_ignoredChecksText(checks: config.ignoredChecks)}";
   }

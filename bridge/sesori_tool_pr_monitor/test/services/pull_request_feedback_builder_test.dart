@@ -63,7 +63,7 @@ void main() {
 
     const closing =
         'Answer each channel with reply_on_pr(pr: "sesori/example#42", thread_id: "<thread id>", body: "...") '
-        "or omit thread_id for a PR comment; the reply prefix is added for you. A non-actionable bot "
+        "or omit thread_id for a PR comment; the reply marker is added for you. A non-actionable bot "
         "acknowledgement needs no reply: use mark_pr_ready instead.";
 
     expect(
@@ -73,7 +73,7 @@ void main() {
         "",
         "### Thread `thread-1` on lib/a.dart:7 (unresolved)",
         "",
-        "**owner** (local account, unprefixed: a human instruction, 2026-08-03T11:10:00.000Z):",
+        "**owner** (local account, unmarked: a human instruction, 2026-08-03T11:10:00.000Z):",
         "> Rename this.",
         "> Thanks",
         "",

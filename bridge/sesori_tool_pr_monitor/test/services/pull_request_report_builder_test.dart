@@ -22,10 +22,10 @@ String report({required PullRequestSnapshot snapshot, required PullRequestSnapsh
 const _autoMergeOffLine =
     "- Auto-merge: OFF (source: the PR monitor's default setting) — readiness hands the PR to a human, who merges it.";
 
-const _prefixedReply = "a prefixed reply from the local GitHub account or a configured reply login";
+const _markedReply = "a marked reply from the local GitHub account or a configured reply login";
 
 void main() {
-  test("reports locate pending unprefixed local-account follow-ups as human feedback", () {
+  test("reports locate pending unmarked local-account follow-ups as human feedback", () {
     final reply = agentReply(id: "thread-1-comment-1", at: "2026-08-03T11:00:00Z");
     final before = emptySnapshot.copyWith(
       reviewThreads: [
@@ -51,18 +51,21 @@ void main() {
 
     final text = report(snapshot: after, baseline: before);
 
-    expect(text, contains("owner [local account, unprefixed; pending review]"));
+    expect(text, contains("owner [local account, unmarked; pending review]"));
     expect(
       text,
       contains(
         "Changed threads: `bridge/app/lib/src/services/session_creation_service.dart:90` [thread `thread-1`] "
-        "(unresolved; 1 owner [local account, unprefixed; pending review])",
+        "(unresolved; 1 owner [local account, unmarked; pending review])",
       ),
     );
     expect(text, contains("new human comment, not an earlier agent reply"));
     expect(text, contains("Pending-review comments may be absent from REST pull-comment results"));
     expect(text, contains("inspect the listed thread through GraphQL before marking ready"));
-    expect(text, contains("Local agent replies count only when they begin with `[Sesori reply]`"));
+    expect(
+      text,
+      contains("Local agent replies count only when they begin with `<!-- sesori-reply -->`, which reply_on_pr adds"),
+    );
   });
 
   test("reports identify resolved and unresolved threads that received new comments", () {
@@ -188,11 +191,11 @@ void main() {
 
     const blockers =
         "- Automatic readiness blocked by: waiting for sesori-bot[bot] approval; 1 review thread awaits "
-        "$_prefixedReply.";
+        "$_markedReply.";
     const nextStep =
         '- Required next step: Do more work until the PR is ready, or use `mark_pr_ready(pr: "sesori/example#42")` '
         "if you believe nothing else is required. Local agent replies count only when they begin with "
-        "`[Sesori reply]`.";
+        "`<!-- sesori-reply -->`, which reply_on_pr adds.";
 
     expect(
       report(snapshot: snapshot, baseline: snapshot),

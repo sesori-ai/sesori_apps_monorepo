@@ -897,7 +897,7 @@
     },
     {
       "name": "reply_on_pr",
-      "description": "Post your reply on a PR: in a review thread when thread_id is given, otherwise as a PR comment. Sesori prefixes it with [Sesori reply] so the monitor never reports it back as new feedback. Reply to each review comment once you have fixed it or decided not to.",
+      "description": "Post your reply on a PR: in a review thread when thread_id is given, otherwise as a PR comment. Sesori starts it with the hidden marker <!-- sesori-reply --> so the monitor never reports it back as new feedback, and posts it as the account of the reply token command's token when one is set, such as the Sesori Bot app, otherwise as the local GitHub account. Reply to each review comment once you have fixed it or decided not to.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -991,7 +991,7 @@
     },
     {
       "name": "configure_pr_monitor",
-      "description": "Change the PR monitor's settings on this computer, only when the user asks: whether PRs watched without choosing auto_merge get auto-merge, for every repository or one, the report timings, which accounts' prefixed replies count as answers, whose approval of the head commit readiness waits for, and which checks it ignores. Timings, reply logins and ignored checks apply to every watch from its next poll, and required reviewers to every watch without its own list from watch_pr; the auto-merge default applies to watches started afterwards. Turning auto-merge on by default asks the user to allow it, and the result says whether it waits for their answer. pr_watch_status shows the current settings.",
+      "description": "Change the PR monitor's settings on this computer, only when the user asks: whether PRs watched without choosing auto_merge get auto-merge, for every repository or one, the report timings, which accounts' marked replies count as answers, which command gives the token replies post with, whose approval of the head commit readiness waits for, and which checks it ignores. Timings, reply logins and ignored checks apply to every watch from its next poll, the reply token command to the next reply, and required reviewers to every watch without its own list from watch_pr; the auto-merge default applies to watches started afterwards. Turning auto-merge on by default asks the user to allow it, and the result says whether it waits for their answer. pr_watch_status shows the current settings.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1028,7 +1028,18 @@
             "items": {
               "type": "string"
             },
-            "description": "GitHub logins whose replies starting with [Sesori reply] count as answers, besides the local account; a GitHub App is name[bot]. Replaces the list; an empty list leaves it unchanged. Default: sesori-bot[bot]."
+            "description": "GitHub logins whose replies starting with <!-- sesori-reply --> or [Sesori reply] count as answers, besides the local account; a GitHub App is name[bot]. Replaces the list; an empty list leaves it unchanged. Default: sesori-bot[bot]."
+          },
+          "reply_token_command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The command and its arguments, run without a shell, that print a GitHub token for reply_on_pr, such as a GitHub App installation token minted for the owner. {owner} in an argument becomes the PR's owner. When it fails or prints nothing, the reply posts as the local GitHub account. An empty list leaves it unchanged. Default: none."
+          },
+          "clear_reply_token_command": {
+            "type": "boolean",
+            "description": "true to remove the reply token command, so replies post as the local GitHub account."
           },
           "required_reviewers": {
             "type": "array",

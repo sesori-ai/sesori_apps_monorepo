@@ -2,15 +2,17 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show Log;
 
 import "../api/gh_cli_api.dart";
 import "../api/models/gh_rest_pull_request_dto.dart";
+import "../api/reply_token_api.dart";
 import "../models/gh_cli_exception.dart";
 import "../models/pull_request_not_open_exception.dart";
 import "../models/pull_request_target.dart";
 import "models/pull_request_merge_outcome.dart";
+import "models/pull_request_monitor_config.dart";
 import "models/pull_request_snapshot.dart";
 
 /// GitHub identity and the monitor's writes on GitHub: the ready label, the
 /// pinned squash merge, and replies.
-class PullRequestActionRepository({required final GhCliApi _api}) {
+class PullRequestActionRepository({required final GhCliApi _api, required final ReplyTokenApi _replyTokens}) {
   /// Added after a squash merge the monitor made.
   static const String mergedLabel = "automatically-merged";
 
@@ -79,13 +81,29 @@ class PullRequestActionRepository({required final GhCliApi _api}) {
     return await _markMerged(target: target);
   }
 
-  /// Posts [body] with [sesoriReplyPrefix], in review thread [threadId] or
-  /// as a PR comment, and returns its URL.
-  Future<String> reply({required PullRequestTarget target, required String? threadId, required String body}) {
-    final text = body.startsWith(sesoriReplyPrefix) ? body : "$sesoriReplyPrefix $body";
+  /// Posts [body] with [sesoriReplyMarker], in review thread [threadId] or
+  /// as a PR comment, and returns its URL. It posts as the account of the
+  /// token [tokenCommand] prints for the PR's owner, such as the Sesori Bot
+  /// app, or as `gh`'s own account when there is no command or no token.
+  Future<String> reply({
+    required PullRequestTarget target,
+    required String? threadId,
+    required String body,
+    required List<String> tokenCommand,
+  }) async {
+    final text = body.startsWith(sesoriReplyMarker) ? body : "$sesoriReplyMarker\n$body";
+    final token = switch ([
+      for (final part in tokenCommand) part.replaceAll(PullRequestMonitorConfig.ownerPlaceholder, target.owner),
+    ]) {
+      [final executable, ...final arguments] => await _replyTokens.fetchToken(
+        executable: executable,
+        arguments: arguments,
+      ),
+      [] => null,
+    };
     return threadId == null
-        ? _api.addComment(target: target, body: text)
-        : _api.replyToThread(threadId: threadId, body: text);
+        ? await _api.addComment(target: target, body: text, token: token)
+        : await _api.replyToThread(threadId: threadId, body: text, token: token);
   }
 
   Future<PullRequestMergeOutcome> _reconcile({

@@ -1546,6 +1546,7 @@ void main() {
       List<String>? replyLogins,
       List<String>? requiredReviewers,
       List<String>? ignoredChecks,
+      List<String>? replyTokenCommand,
     }) => h.service.configure(
       askingSessionId: askingSessionId ?? sessionId,
       sessionId: sessionId,
@@ -1557,6 +1558,7 @@ void main() {
         replyLogins: replyLogins,
         requiredReviewers: requiredReviewers,
         ignoredChecks: ignoredChecks,
+        replyTokenCommand: replyTokenCommand,
       ),
     );
 
@@ -1593,6 +1595,16 @@ void main() {
       await configure(replyLogins: ["review-app[bot]"]);
       await h.poll();
       expect(h.snapshots.lastReplyLogins, ["review-app[bot]"]);
+    });
+
+    test("replies use the reply token command from the next reply, until it is cleared", () async {
+      await h.service.reply(target: target, threadId: null, body: "A");
+      await configure(replyTokenCommand: ["mint", "{owner}"]);
+      await h.service.reply(target: target, threadId: null, body: "B");
+      await configure(replyTokenCommand: []);
+      await h.service.reply(target: target, threadId: null, body: "C");
+
+      expect(h.actions.calls, ["reply comment: A", "reply comment: B (token: mint {owner})", "reply comment: C"]);
     });
 
     test("ignored checks default to cla and a new list applies from the next poll", () async {

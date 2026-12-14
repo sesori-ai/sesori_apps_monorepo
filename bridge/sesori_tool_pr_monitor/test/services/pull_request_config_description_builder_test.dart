@@ -28,8 +28,8 @@ void main() {
     expect(
       builder.settingsText(config: withOverride.copyWith(autoMerge: true, idleReminderMinutes: null)),
       "Auto-merge by default: on (sesori/example: off). Reports wait for 2 min of quiet, running CI holds them for "
-      "up to 30 min, and idle reminders are off. Replies starting with [Sesori reply] count as answers from the local "
-      "GitHub account, sesori-bot[bot]. Readiness waits for no reviewer's approval by default. Ignored checks: cla.",
+      "up to 30 min, and idle reminders are off. Replies starting with <!-- sesori-reply --> count as answers from "
+      "the local GitHub account, sesori-bot[bot]. Replies post as the local GitHub account. Readiness waits for no reviewer's approval by default. Ignored checks: cla.",
     );
     expect(
       builder.settingsText(
@@ -40,7 +40,8 @@ void main() {
         ),
       ),
       endsWith(
-        "Replies starting with [Sesori reply] count as answers from the local GitHub account, a[bot], octocat. "
+        "Replies starting with <!-- sesori-reply --> count as answers from the local GitHub account, a[bot], octocat. "
+        "Replies post as the local GitHub account. "
         "Readiness waits by default for approval of the head commit from sesori-bot[bot]. No checks are ignored.",
       ),
     );

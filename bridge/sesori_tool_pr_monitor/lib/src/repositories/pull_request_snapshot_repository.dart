@@ -410,7 +410,7 @@ class _PullRequestCommentMapper({required final String _selfLogin, required fina
     final login = author?.login ?? _ghostLogin;
     final isLocal = login.toLowerCase() == _selfLogin.toLowerCase();
     final isReplyAccount = author != null && _isReplyAccount(author: author);
-    // A reply account may also review, so only its prefixed comments are
+    // A reply account may also review, so only its marked comments are
     // replies; the rest are feedback like anyone else's.
     return PullRequestComment(
       id: id,
@@ -418,7 +418,7 @@ class _PullRequestCommentMapper({required final String _selfLogin, required fina
       isBot: author?.kind == GhActorKindDto.bot,
       createdAt: createdAt,
       body: body,
-      origin: switch ((isLocal, isReplyAccount, body.startsWith(sesoriReplyPrefix))) {
+      origin: switch ((isLocal, isReplyAccount, isSesoriReply(body: body))) {
         (true, _, true) || (_, true, true) => PullRequestCommentOrigin.agentReply,
         (true, _, false) => PullRequestCommentOrigin.local,
         (false, _, _) => PullRequestCommentOrigin.other,

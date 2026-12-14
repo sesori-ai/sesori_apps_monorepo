@@ -824,7 +824,7 @@ class PullRequestWatchService({
 
   /// `reply_on_pr`: posts [body] as the agent's reply and returns its URL.
   Future<String> reply({required PullRequestTarget target, required String? threadId, required String body}) =>
-      _actions.reply(target: target, threadId: threadId, body: body);
+      _actions.reply(target: target, threadId: threadId, body: body, tokenCommand: _config.replyTokenCommand);
 
   /// Polls each watched PR whose last poll is [pollInterval] old, one at a
   /// time, and sends the reports and reminders that are due. A PR whose
