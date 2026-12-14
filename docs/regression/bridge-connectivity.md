@@ -414,5 +414,5 @@ an id.
   `relay_client_verified_handshake_test.dart`, `relay_client_handshake_replay_test.dart`,
   `connection_service_reconnect_test.dart`, and `test/helpers/fake_relay_bridge.dart`. Desktop:
   `client/module_desktop_core/lib/src/services/hosted_bridge_identity_key_service.dart` and its test.
-- Plan: `.plan/active/relay-key-pinning/PLAN.md` (decisions Q1–Q3, legacy rules, verification matrix).
+- Plan: `.plan/completed/relay-key-pinning/PLAN.md` (decisions Q1–Q3, legacy rules, verification matrix).
 - Historical: `.plan/completed/relay-request-concurrency/`

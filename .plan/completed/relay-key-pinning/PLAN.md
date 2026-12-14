@@ -1,6 +1,7 @@
 # Relay key pinning: authenticate the phone ↔ bridge handshake
 
-Status: decided 2026-12-14 (see [Decisions](#decisions)); being built as the `relay-key-pinning` series. Code read on
+Status: completed 2026-12-14. Every step merged and the full verification matrix passed (results in
+[TRACKER.md](TRACKER.md#verification-matrix)). Decided 2026-12-14 (see [Decisions](#decisions)). Code read on
 `sesori_apps_monorepo` origin/main `ebe4b3ba3e`, `sesori_relay_server` origin/master, `sesori_auth_server`
 origin/master, and the `v1.16.0` tag (a1a7218). Progress: [TRACKER.md](TRACKER.md).
 
