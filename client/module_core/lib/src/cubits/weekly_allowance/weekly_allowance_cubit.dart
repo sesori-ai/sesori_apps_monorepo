@@ -30,15 +30,31 @@ class WeeklyAllowanceCubit({
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
+  /// Readings that came while the newest load was on its way: newer than
+  /// what it returns.
+  Map<String, HarnessWeeklyAllowance> _sinceLoad = {};
+
   Future<void> _load() async {
     final load = ++_loads;
+    _sinceLoad = {};
     final allowances = await _repository.load();
     if (isClosed || load != _loads) return;
-    emit(_sorted(allowances));
+    emit(_merged(allowances: allowances, readings: _sinceLoad));
   }
 
-  void _apply(HarnessWeeklyAllowance allowance) =>
-      emit(_sorted([...state.where((other) => other.pluginId != allowance.pluginId), allowance]));
+  void _apply(HarnessWeeklyAllowance allowance) {
+    _sinceLoad[allowance.pluginId] = allowance;
+    emit(_merged(allowances: state, readings: {allowance.pluginId: allowance}));
+  }
+
+  /// [allowances] with each harness in [readings] replaced, sorted by name.
+  List<HarnessWeeklyAllowance> _merged({
+    required List<HarnessWeeklyAllowance> allowances,
+    required Map<String, HarnessWeeklyAllowance> readings,
+  }) => _sorted([
+    ...allowances.where((allowance) => !readings.containsKey(allowance.pluginId)),
+    ...readings.values,
+  ]);
 
   List<HarnessWeeklyAllowance> _sorted(List<HarnessWeeklyAllowance> allowances) => List.unmodifiable(
     <HarnessWeeklyAllowance>[...allowances]..sort((a, b) => a.displayName.compareTo(b.displayName)),

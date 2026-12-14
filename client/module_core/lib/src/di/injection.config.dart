@@ -898,13 +898,6 @@ extension GetItInjectableX on _i174.GetIt {
         api: gh<_i675.PullRequestWatchApi>(),
       ),
     );
-    gh.lazySingleton<_i815.WeeklyAllowanceRepository>(
-      () => _i815.WeeklyAllowanceRepository(
-        pluginRepository: gh<_i337.PluginRepository>(),
-        api: gh<_i809.WeeklyAllowanceApi>(),
-        connectionService: gh<_i369.ConnectionService>(),
-      ),
-    );
     gh.lazySingleton<_i578.PendingPageService>(
       () => _i578.PendingPageService(
         repository: gh<_i7.SessionRepository>(),
@@ -994,6 +987,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i679.PermissionRepository>(
       () => _i679.PermissionRepository(api: gh<_i232.PermissionApi>()),
+    );
+    gh.lazySingleton<_i815.WeeklyAllowanceRepository>(
+      () => _i815.WeeklyAllowanceRepository(
+        pluginApi: gh<_i546.PluginApi>(),
+        api: gh<_i809.WeeklyAllowanceApi>(),
+        connectionService: gh<_i369.ConnectionService>(),
+      ),
     );
     gh.lazySingleton<_i349.McpRepository>(
       () => _i349.McpRepository(api: gh<_i187.McpApi>()),
