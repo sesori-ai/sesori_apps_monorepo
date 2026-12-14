@@ -846,9 +846,19 @@ class CodexPlugin._({
     );
     // Account servers stop with the connection, so their requests always meet
     // the current registry.
-    _accountServerRequestSubscription ??= _accountServers.serverRequests.listen(
-      (request) => _approvalRegistry?.handleRequest(CodexPendingRequest(request: request)),
-    );
+    _accountServerRequestSubscription ??= _accountServers.serverRequests.listen(_handleAccountServerRequest);
+  }
+
+  void _handleAccountServerRequest(CodexServerRequest request) {
+    final registry = _approvalRegistry;
+    if (registry != null) {
+      registry.handleRequest(CodexPendingRequest(request: request));
+      return;
+    }
+    Log.w("[codex] an account server asked ${request.method} while the app-server is disconnected");
+    if (request.id case final CodexAccountRequestId id) {
+      _accountServers.respondWithError(id: id, code: -32603, message: "app-server disconnected");
+    }
   }
 
   void _emitApprovalEvent({required ApprovalRegistry registry, required BridgeSseEvent event}) {
@@ -1150,7 +1160,7 @@ class CodexPlugin._({
     required ({String providerID, String modelID})? model,
   }) async {
     await _connectedClient();
-    await _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     await _startTurn(
       threadId: sessionId,
       promptId: promptId,
@@ -1178,7 +1188,7 @@ class CodexPlugin._({
     required ({String providerID, String modelID})? model,
   }) async {
     await _connectedClient();
-    await _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     final turnId = await _sessionService.rewindTurnId(
       threadId: sessionId,
       beforeMessageId: beforeMessageId,
@@ -1211,7 +1221,7 @@ class CodexPlugin._({
     required String throughMessageId,
   }) async {
     await _connectedClient();
-    await _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     final thread = await _sessionService.forkThread(threadId: sessionId, throughMessageId: throughMessageId);
     final threadId = thread.id;
     _eventMapper.setThreadTime(record: thread);
@@ -1231,7 +1241,7 @@ class CodexPlugin._({
     required List<PluginSideExchange> history,
   }) async {
     await _connectedClient();
-    await _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     _sideQuestionsByThread.update(sessionId, (count) => count + 1, ifAbsent: () => 1);
     try {
       // Codex samples only a loaded thread. A resume can also reveal a turn
@@ -1277,7 +1287,7 @@ class CodexPlugin._({
   @override
   Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {
     await _connectedClient();
-    await _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     // A resume can reveal a turn still running, which becomes the active turn.
     final evidenceRevision = _turnEvidenceRevisionByThread[sessionId] ?? 0;
     final resumed = await _sessionService.resumeThreadIfNeeded(threadId: sessionId, force: false);
@@ -1303,7 +1313,7 @@ class CodexPlugin._({
     required ({String providerID, String modelID})? model,
   }) async {
     await _connectedClient();
-    await _sessionService.useAccount(threadId: sessionId, accountId: accountId);
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     if (model != null) {
       _eventMapper.setThreadModel(threadId: sessionId, model: model.modelID);
     }

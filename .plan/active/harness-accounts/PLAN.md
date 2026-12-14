@@ -261,9 +261,10 @@ all required:
 - **Routing:** `CodexAccountServerService` keeps the `threadId → accountId` map and gives the plugin a routing
   transport: a request naming a thread goes to that thread's server, everything else (and names, archiving,
   `thread/delete`, MCP sign-in) to the shared one. A thread an account server reports first (a sub-agent) lives
-  there. Invariant: a thread is resident on at most one server. `CodexSessionService.useAccount` releases a thread
-  on its old server before moving it; threads start on their account's server. Reconnect resumes use the server the
-  thread is on.
+  there. Invariant: a thread is resident on at most one server. A session's account is fixed (Q6 A):
+  `CodexSessionService.useAccount` routes only a thread with no server yet, and a sub-agent follows its root session.
+  Threads start on their account's server. Reconnect resumes use the server the thread is on. Deleting or releasing an
+  account's last thread stops its server.
 - **Readers stay on the shared home:** catalog, rollout scanning, tailer, session index and config reads all resolve
   the shared home; rollouts written by account servers land in the shared `sessions/` through the link.
 

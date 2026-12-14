@@ -45,6 +45,7 @@ void main() {
     late _StubThreadRepository shared;
     late _StubThreadRepository account;
     late CodexSessionService service;
+    late CodexSubAgentTracker subAgents;
 
     setUp(() {
       root = Directory.systemTemp.createTempSync("codex-session-accounts-");
@@ -59,7 +60,8 @@ void main() {
       );
       shared = _StubThreadRepository();
       account = _StubThreadRepository();
-      service = _newService(accountServers: accountServers);
+      subAgents = CodexSubAgentTracker();
+      service = _newService(accountServers: accountServers, subAgentTracker: subAgents);
       service.attachAppServerRepositories(
         threadRepository: shared,
         accountThreadRepository: ({required accountId}) => account,
@@ -81,26 +83,34 @@ void main() {
       expect(accountServers.accountOf(threadId: thread.id), "account-a");
     });
 
-    test("moving a loaded thread to an account releases it on its server first", () async {
-      await service.resumeThreadIfNeeded(threadId: "t-1", force: false);
+    test("a session keeps the account it was created with", () async {
+      service.useAccount(threadId: "t-1", accountId: "account-a");
+      service.useAccount(threadId: "t-1", accountId: null);
 
-      await service.useAccount(threadId: "t-1", accountId: "account-a");
-
-      expect(shared.unsubscribeCount, 1);
       expect(accountServers.accountOf(threadId: "t-1"), "account-a");
-      await service.useAccount(threadId: "t-1", accountId: "account-a");
-      expect(shared.unsubscribeCount, 1);
     });
 
-    test("a thread still being resumed keeps its server", () async {
-      final gate = Completer<void>();
-      shared.resumeGate = gate.future;
-      final resume = service.resumeThreadIfNeeded(threadId: "t-1", force: false);
+    test("a sub-agent follows its root session's account", () async {
+      service.useAccount(threadId: "t-root", accountId: "account-a");
+      subAgents.record(
+        child: const CodexThreadRecord(
+          id: "t-child",
+          name: null,
+          directory: "/repo",
+          createdAt: null,
+          updatedAt: null,
+          model: null,
+          reasoningEffort: null,
+          modelProvider: null,
+          parentId: "t-root",
+          agentNickname: null,
+          agentPath: null,
+        ),
+      );
 
-      await expectLater(service.useAccount(threadId: "t-1", accountId: "account-a"), throwsStateError);
-      expect(accountServers.accountOf(threadId: "t-1"), isNull);
-      gate.complete();
-      await resume;
+      service.useAccount(threadId: "t-child", accountId: null);
+
+      expect(accountServers.accountOf(threadId: "t-child"), "account-a");
     });
 
     test("releasing an account's last thread stops its server", () async {

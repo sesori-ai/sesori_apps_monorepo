@@ -6,6 +6,7 @@ import "../api/codex_app_server_api.dart";
 import "../codex_app_server_client.dart";
 import "../codex_stdio_app_server_client.dart";
 import "../repositories/codex_account_home_repository.dart";
+import "../repositories/codex_skill_repository.dart";
 
 /// A server request one account's app-server sent. Ids are only unique per
 /// server, so the account is part of the id the approval registry keeps.
@@ -61,6 +62,9 @@ class CodexAccountServerService({
   Stream<CodexServerRequest> get serverRequests => _serverRequests.stream;
 
   String? accountOf({required String threadId}) => _threadAccounts[threadId];
+
+  /// Whether [threadId] has a server, an account's or the shared one.
+  bool isRouted({required String threadId}) => _threadAccounts.containsKey(threadId);
 
   void assign({required String threadId, required String? accountId}) => _threadAccounts[threadId] = accountId;
 
@@ -146,7 +150,7 @@ class CodexAccountServerService({
     final roots = _skillRoots();
     if (roots.isNotEmpty) {
       try {
-        await CodexAppServerApi(client: client).setSkillExtraRoots(roots: roots);
+        await CodexSkillRepository(appServerApi: CodexAppServerApi(client: client)).setExtraRoots(roots: roots);
       } on Object catch (error, stackTrace) {
         Log.w("[codex] loading Sesori's skills on account $accountId failed", error, stackTrace);
       }

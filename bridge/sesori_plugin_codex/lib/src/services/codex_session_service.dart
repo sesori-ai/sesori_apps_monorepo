@@ -626,15 +626,14 @@ class CodexSessionService({
     return thread;
   }
 
-  /// Moves [threadId] to [accountId]'s server (null: the shared one) for its
-  /// next resume. A thread lives on one server at a time, so the server it is
-  /// on lets it go first.
-  Future<void> useAccount({required String threadId, required String? accountId}) async {
-    if (_accountServers.accountOf(threadId: threadId) == accountId) return;
-    if (await releaseThread(threadId: threadId) == PluginSessionRelease.kept) {
-      throw StateError("codex thread $threadId is still in use on its previous account");
-    }
-    _accountServers.assign(threadId: threadId, accountId: accountId);
+  /// Routes [threadId] to [accountId]'s server (null: the shared one) unless
+  /// it already has a server: a session's account is fixed when it is
+  /// created, and a sub-agent follows its root session.
+  void useAccount({required String threadId, required String? accountId}) {
+    if (_accountServers.isRouted(threadId: threadId)) return;
+    final rootId = _subAgentTracker.rootOf(sessionId: threadId);
+    final rootAccountId = rootId == null ? null : _accountServers.accountOf(threadId: rootId);
+    _accountServers.assign(threadId: threadId, accountId: rootAccountId ?? accountId);
   }
 
   Future<CodexResumedThread?> resumeThreadIfNeeded({
@@ -1142,6 +1141,7 @@ class CodexSessionService({
     }
     _loadedThreads.remove(sessionId);
     _threadModels.remove(sessionId);
+    await _stopUnusedAccountServer(accountId: _accountServers.accountOf(threadId: sessionId));
   }
 
   /// Moves the rollouts a fork still builds on out of Codex's own thread
