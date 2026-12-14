@@ -6,8 +6,9 @@ import "../services/inbox_service.dart";
 import "../services/tool_group_approval_service.dart";
 
 /// Files the approval To-dos tool groups ask for, and hands each answer back
-/// to the group waiting on it. A listener because the inbox is built after
-/// the tool groups it serves.
+/// to the group waiting on it. One listener for both directions of a single
+/// handoff, which exists because the inbox is built after the tool groups it
+/// serves.
 class ToolApprovalTodoListener({
   required final ToolGroupApprovalService _toolApprovals,
   required final InboxService _inbox,
@@ -33,9 +34,10 @@ class ToolApprovalTodoListener({
         approval: request.approval,
       )).id;
     } on Object catch (error, stackTrace) {
-      Log.w("Filing approval To-do ${request.requestId} failed", error, stackTrace);
+      Log.w("Filing a tool group's approval To-do failed", error, stackTrace);
     }
-    _toolApprovals.todoFiled(requestId: request.requestId, todoId: todoId);
+    // Already completed when the bridge began to stop meanwhile.
+    if (!request.filed.isCompleted) request.filed.complete(todoId);
   }
 
   Future<void> dispose() async {

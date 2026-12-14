@@ -43,8 +43,13 @@ void main() {
 
   test("the reply token command reads as one shell line with nothing hidden", () {
     expect(
-      builder.replyTokenCommandDisplay(command: ["~/bin/mint-token.sh", "--owner", "{owner}", "--id=12"]),
-      "~/bin/mint-token.sh --owner {owner} --id=12",
+      builder.replyTokenCommandDisplay(command: ["/usr/local/bin/mint-token.sh", "--owner", "{owner}", "--id=12"]),
+      "/usr/local/bin/mint-token.sh --owner {owner} --id=12",
+    );
+    expect(
+      builder.replyTokenCommandDisplay(command: ["~/bin/mint-token.sh"]),
+      "'~/bin/mint-token.sh'",
+      reason: "no shell expands ~",
     );
     expect(builder.replyTokenCommandDisplay(command: ["mint token", "it's", ""]), r"'mint token' 'it'\''s' ''");
     expect(

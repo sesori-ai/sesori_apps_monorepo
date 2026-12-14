@@ -203,8 +203,9 @@ void main() {
       _ => fail("expected a shown approval, got $approval"),
     };
 
-    test("an agent's request is an approval To-do that settles the request", () async {
-      final outcome = answerOf(await askReplyToken(sessionId: "agent"));
+    test("an agent's request is an approval To-do, even in Approve everything", () async {
+      autoApproval.yoloSessionIds.add("agent");
+      final asking = askReplyToken(sessionId: "agent");
       await pumpEventQueue();
 
       final filed = todoRequests.single;
@@ -221,21 +222,23 @@ void main() {
       );
       expect(asked, isEmpty, reason: "no session card");
 
-      service.todoFiled(requestId: filed.requestId, todoId: "todo-1");
+      filed.filed.complete("todo-1");
+      final outcome = answerOf(await asking);
       service.todoSettled(todoId: "todo-1", approved: true);
       expect(await outcome, SesoriToolApprovalOutcome.allowed);
     });
 
-    test("Deny rejects, and a failed filing drops", () async {
-      final denied = answerOf(await askReplyToken(sessionId: "agent"));
-      final failed = answerOf(await askReplyToken(sessionId: "agent"));
+    test("Deny rejects, and a To-do that can't be filed drops the request", () async {
+      final denied = askReplyToken(sessionId: "agent");
+      final failed = askReplyToken(sessionId: "agent");
       await pumpEventQueue();
 
-      service.todoFiled(requestId: todoRequests[0].requestId, todoId: "todo-1");
-      service.todoFiled(requestId: todoRequests[1].requestId, todoId: null);
+      todoRequests[0].filed.complete("todo-1");
+      todoRequests[1].filed.complete(null);
+      final outcome = answerOf(await denied);
       service.todoSettled(todoId: "todo-1", approved: false);
-      expect(await denied, SesoriToolApprovalOutcome.rejected);
-      expect(await failed, SesoriToolApprovalOutcome.dropped);
+      expect(await outcome, SesoriToolApprovalOutcome.rejected);
+      expect(await failed, isA<SesoriToolApprovalDropped>());
     });
 
     test("another session's request shows the session card", () async {
@@ -248,23 +251,16 @@ void main() {
       expect(await outcome, SesoriToolApprovalOutcome.allowed);
     });
 
-    test("Approve everything allows an agent's request with no To-do", () async {
-      autoApproval.yoloSessionIds.add("agent");
-
-      expect(await askReplyToken(sessionId: "agent"), isA<SesoriToolApprovalAllowed>());
-      await pumpEventQueue();
-      expect(todoRequests, isEmpty);
-    });
-
     test("a bridge stop drops requests being filed and waiting on a To-do", () async {
-      final filing = answerOf(await askReplyToken(sessionId: "agent"));
-      final waiting = answerOf(await askReplyToken(sessionId: "agent"));
+      final filing = askReplyToken(sessionId: "agent");
+      final waitingRequest = askReplyToken(sessionId: "agent");
       await pumpEventQueue();
-      service.todoFiled(requestId: todoRequests[1].requestId, todoId: "todo-2");
+      todoRequests[1].filed.complete("todo-2");
+      final waiting = answerOf(await waitingRequest);
 
       service.dispose();
 
-      expect(await filing, SesoriToolApprovalOutcome.dropped);
+      expect(await filing, isA<SesoriToolApprovalDropped>());
       expect(await waiting, SesoriToolApprovalOutcome.dropped);
       expect(await askReplyToken(sessionId: "agent"), isA<SesoriToolApprovalDropped>());
     });

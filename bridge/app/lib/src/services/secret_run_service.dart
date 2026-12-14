@@ -87,11 +87,18 @@ class SecretRunService({
   final Completer<void> _stop = Completer<void>();
 
   /// Withdraws the approval To-dos an earlier bridge left open: their
-  /// secrets went with it. Never throws.
+  /// secrets, or the tool group request waiting on them, went with it. Never
+  /// throws.
   Future<void> start() async {
     try {
       for (final todo in await _inbox.openApprovals()) {
-        await _inbox.withdrawApproval(todoId: todo.id, reason: "The bridge restarted, so the secret is gone.");
+        await _inbox.withdrawApproval(
+          todoId: todo.id,
+          reason: switch (todo.kind) {
+            TodoApproval(approval: SesoriApprovalSecretRun()) => "The bridge restarted, so the secret is gone.",
+            _ => "The bridge restarted before you answered. The agent can ask again.",
+          },
+        );
         if (todo.kind case TodoApproval(
           approval: SesoriApprovalSecretRun(:final sessionId, :final secretTitle, :final command),
         )) {

@@ -28,11 +28,12 @@ void main() {
   });
 
   test("files each request as an approval To-do and hands its answer back", () async {
-    toolApprovals.requests.add(_request(requestId: "pr_monitor-0"));
+    final request = _request();
+    toolApprovals.requests.add(request);
     await pumpEventQueue();
 
     expect(inbox.filed, [("Use a new reply token command", "details", _approval)]);
-    expect(toolApprovals.filed, [("pr_monitor-0", "todo-1")]);
+    expect(await request.filed.future, "todo-1");
 
     inbox.settled.add(const InboxApprovalSettled(todoId: "todo-1", approved: true));
     await pumpEventQueue();
@@ -41,15 +42,16 @@ void main() {
 
   test("a request whose To-do can't be filed is reported with no To-do", () async {
     inbox.fails = true;
-    toolApprovals.requests.add(_request(requestId: "pr_monitor-0"));
+    final request = _request();
+    toolApprovals.requests.add(request);
     await pumpEventQueue();
 
-    expect(toolApprovals.filed, [("pr_monitor-0", null)]);
+    expect(await request.filed.future, isNull);
   });
 }
 
-ToolApprovalTodoRequest _request({required String requestId}) => ToolApprovalTodoRequest(
-  requestId: requestId,
+ToolApprovalTodoRequest _request() => ToolApprovalTodoRequest(
+  filed: Completer(),
   asker: SesoriAgent(
     id: "agent-1",
     profileId: "profile-1",
@@ -69,14 +71,10 @@ ToolApprovalTodoRequest _request({required String requestId}) => ToolApprovalTod
 
 class _FakeToolApprovals() implements ToolGroupApprovalService {
   final StreamController<ToolApprovalTodoRequest> requests = StreamController();
-  final List<(String, String?)> filed = [];
   final List<(String, bool)> settled = [];
 
   @override
   Stream<ToolApprovalTodoRequest> get todoRequests => requests.stream;
-
-  @override
-  void todoFiled({required String requestId, required String? todoId}) => filed.add((requestId, todoId));
 
   @override
   void todoSettled({required String todoId, required bool approved}) => settled.add((todoId, approved));

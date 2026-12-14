@@ -47,14 +47,15 @@ class const PullRequestConfigDescriptionBuilder() {
       "The token it prints is used for the reply and never shown in the chat.";
 
   /// [command] as one shell line for the approval To-do: each argument
-  /// shell-quoted unless it is plain, and every control or invisible
+  /// shell-quoted unless it is plain (a `~` is quoted: no shell expands it), and every control or invisible
   /// formatting character shown as its `\u{...}` code, so nothing in it can
   /// hide or reorder what runs.
-  String replyTokenCommandDisplay({required List<String> command}) => command.map(_shellWord).join(" ");
+  String replyTokenCommandDisplay({required List<String> command}) =>
+      command.map((argument) => _shellWord(argument: argument)).join(" ");
 
-  static final RegExp _plainWord = RegExp(r"^[A-Za-z0-9_@%+=:,./{}~-]+$");
+  static final RegExp _plainWord = RegExp(r"^[A-Za-z0-9_@%+=:,./{}-]+$");
 
-  static String _shellWord(String argument) {
+  static String _shellWord({required String argument}) {
     final visible = String.fromCharCodes(
       argument.runes.expand(
         (rune) => _isHidden(rune: rune) ? r"\u{".codeUnits + rune.toRadixString(16).codeUnits + "}".codeUnits : [rune],

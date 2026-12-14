@@ -20,9 +20,10 @@ import "../repositories/session_repository.dart";
 import "permission_auto_approval_service.dart";
 
 /// A tool group's approval for a Sesori agent, to file as an approval To-do
-/// in [asker]'s profile.
+/// in [asker]'s profile. [filed] completes with the To-do's id, or null when
+/// it could not be filed.
 final class const ToolApprovalTodoRequest({
-  required final String requestId,
+  required final Completer<String?> filed,
   required final SesoriAgent asker,
   required final String title,
   required final String details,
@@ -38,8 +39,9 @@ final class const ToolApprovalTodoRequest({
 /// allowed with no card.
 ///
 /// A reply token command a Sesori agent asks for is an approval To-do
-/// instead: [todoRequests] hands it to be filed, and [todoSettled] answers
-/// it.
+/// instead, which Approve everything never answers: an agent's session is
+/// always in it, and the command runs as the user. [todoRequests] hands it
+/// to be filed, and [todoSettled] answers it.
 class ToolGroupApprovalService({
   required final AgentApprovalRepository _approvals,
   required final SessionRepository _sessions,
@@ -49,17 +51,16 @@ class ToolGroupApprovalService({
   /// The open requests by request id. In memory only, as every agent approval.
   final Map<String, Completer<SesoriToolApprovalOutcome>> _waiting = {};
 
-  /// The approval To-dos being filed, by request id, then waiting for the
-  /// user, by To-do id.
-  final Map<String, Completer<SesoriToolApprovalOutcome>> _filing = {};
+  /// The approval To-dos being filed, then those waiting for the user, by
+  /// To-do id.
+  final Set<Completer<String?>> _filing = {};
   final Map<String, Completer<SesoriToolApprovalOutcome>> _waitingTodos = {};
-  int _todoRequestCount = 0;
 
   /// Not broadcast, so requests made before the filer listens wait for it.
   final StreamController<ToolApprovalTodoRequest> _todoRequests = StreamController();
   bool _closed = false;
 
-  /// The approval To-dos to file; each filed one goes back to [todoFiled].
+  /// The approval To-dos to file.
   Stream<ToolApprovalTodoRequest> get todoRequests => _todoRequests.stream;
 
   /// Asks the user to allow [groupId]'s change for [sessionId]'s agent.
@@ -111,15 +112,13 @@ class ToolGroupApprovalService({
     if (_closed) return const SesoriToolApprovalDropped();
     final asker = await _agents.agentForSession(sessionId: sessionId);
     if (asker == null) return await request(groupId: groupId, sessionId: sessionId, title: title, body: body);
-    if (await _autoApproval.isYolo(sessionId: sessionId)) return const SesoriToolApprovalAllowed();
     final sessionTitle = await _sessions.getSessionTitle(sessionId: sessionId);
     if (_closed) return const SesoriToolApprovalDropped();
-    final completer = Completer<SesoriToolApprovalOutcome>();
-    final requestId = "${groupId.value}-${_todoRequestCount++}";
-    _filing[requestId] = completer;
+    final filed = Completer<String?>();
+    _filing.add(filed);
     _todoRequests.add(
       ToolApprovalTodoRequest(
-        requestId: requestId,
+        filed: filed,
         asker: asker,
         title: title,
         details: body,
@@ -130,20 +129,13 @@ class ToolGroupApprovalService({
         ),
       ),
     );
-    Log.i("Session $sessionId asked for a ${groupId.value} approval To-do ($requestId)");
-    return SesoriToolApprovalShown(answer: completer.future);
-  }
-
-  /// The request [requestId] was filed as the approval To-do [todoId]; null
-  /// when filing it failed, which drops it.
-  void todoFiled({required String requestId, required String? todoId}) {
-    final completer = _filing.remove(requestId);
-    if (completer == null) return;
-    if (todoId == null) {
-      completer.complete(SesoriToolApprovalOutcome.dropped);
-    } else {
-      _waitingTodos[todoId] = completer;
-    }
+    final todoId = await filed.future;
+    _filing.remove(filed);
+    if (todoId == null || _closed) return const SesoriToolApprovalDropped();
+    final answer = Completer<SesoriToolApprovalOutcome>();
+    _waitingTodos[todoId] = answer;
+    Log.i("Session $sessionId asked for a ${groupId.value} approval To-do ($todoId)");
+    return SesoriToolApprovalShown(answer: answer.future);
   }
 
   /// The user answered the approval To-do [todoId]; nothing happens when no
@@ -167,13 +159,17 @@ class ToolGroupApprovalService({
   /// way, so nothing waiting on an approval holds up the bridge's stop.
   void dispose() {
     _closed = true;
-    final waiting = [..._waiting.values, ..._filing.values, ..._waitingTodos.values];
+    final waiting = [..._waiting.values, ..._waitingTodos.values];
+    final filing = [..._filing];
     _waiting.clear();
     _filing.clear();
     _waitingTodos.clear();
     unawaited(_todoRequests.close());
     for (final completer in waiting) {
       completer.complete(SesoriToolApprovalOutcome.dropped);
+    }
+    for (final filed in filing) {
+      if (!filed.isCompleted) filed.complete(null);
     }
   }
 }

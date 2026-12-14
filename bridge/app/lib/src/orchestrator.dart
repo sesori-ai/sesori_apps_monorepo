@@ -2078,9 +2078,9 @@ class OrchestratorSession._({
     _inboxActionDecisionListener.start();
     _mcpSignInTodoListener.start();
     _secretExpiryListener.start();
-    _toolApprovalTodoListener.start();
-    // Withdraws the approvals an earlier bridge left: their secrets went with it.
-    unawaited(_secretRunService.start());
+    // Withdraws the approvals an earlier bridge left, then files new ones,
+    // so the sweep never takes a To-do this bridge just filed.
+    unawaited(_secretRunService.start().then((_) => _toolApprovalTodoListener.start()));
     unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
