@@ -58,3 +58,9 @@ McpAuthenticationAttempt? mcpAuthenticationAttempt({required McpAuthenticationSt
   McpAuthenticationCancelled(:final attempt) => attempt,
   McpAuthenticationUnknown() || McpAuthenticationIdle() => null,
 };
+
+/// Whether [state] is an attempt the computer is still running.
+bool mcpAuthenticationRunning({required McpAuthenticationState state}) =>
+    state is McpAuthenticationStarting ||
+    state is McpAuthenticationCallbackChallenge ||
+    state is McpAuthenticationSettling;

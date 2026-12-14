@@ -9,7 +9,7 @@ import "../../core/di/injection.dart";
 McpSignInCubit createDesktopMcpSignInCubit({required McpInventoryRequest inventory, required String serverKey}) =>
     McpSignInCubit(
       authentication: getIt<McpAuthenticationService>(),
-      sessions: getIt<SessionRepository>(),
+      signIns: getIt<McpSignInService>(),
       inventory: inventory,
       serverKey: serverKey,
     );

@@ -421,7 +421,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   static McpSignInCubit _createMcpSignInCubit({required McpInventoryRequest inventory, required String serverKey}) =>
       McpSignInCubit(
         authentication: getIt<McpAuthenticationService>(),
-        sessions: getIt<SessionRepository>(),
+        signIns: getIt<McpSignInService>(),
         inventory: inventory,
         serverKey: serverKey,
       );

@@ -81,7 +81,7 @@ void main() {
   Future<McpSignInCubit> build() async {
     final cubit = McpSignInCubit(
       authentication: authentication,
-      sessions: sessions,
+      signIns: McpSignInService(authentication: authentication, sessions: sessions),
       inventory: _inventory,
       serverKey: "acme-issues",
     );
@@ -168,5 +168,29 @@ void main() {
     await cubit.retry();
     verify(() => authentication.start(request: any(named: "request"))).called(2);
     expect(cubit.state, isA<McpSignInPreparing>());
+  });
+
+  test("Cancel before the start answered stops the sign-in it started, and only that one", () async {
+    final session = Completer<SessionProcessStartResult>();
+    when(() => sessions.startSessionProcess(sessionId: any(named: "sessionId"))).thenAnswer((_) => session.future);
+    final cubit = await build();
+    await cubit.cancel();
+    verifyNever(() => authentication.cancel());
+    session.complete(const SessionProcessStartReady());
+    await _pump();
+    verify(() => authentication.cancel()).called(1);
+  });
+
+  test("Cancel leaves another server's sign-in running", () async {
+    afterStart = () => _observed(
+      _challenge(
+        attempt: _attempt(
+          target: const McpServerTarget(scope: _scope, serverKey: "other"),
+        ),
+      ),
+    );
+    final cubit = await build();
+    await cubit.cancel();
+    verifyNever(() => authentication.cancel());
   });
 }

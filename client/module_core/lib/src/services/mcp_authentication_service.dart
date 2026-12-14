@@ -199,10 +199,7 @@ class McpAuthenticationService({
     _observationVersion++;
     if (response case McpAuthenticationReceived(result: McpAuthenticationStateResult(:final state))) {
       final nextId = mcpAuthenticationAttempt(state: state)?.attemptId;
-      final active =
-          state is McpAuthenticationStarting ||
-          state is McpAuthenticationCallbackChallenge ||
-          state is McpAuthenticationSettling;
+      final active = mcpAuthenticationRunning(state: state);
       final browser = _browser;
       final changedChallenge =
           browser != null &&
@@ -325,10 +322,7 @@ class McpAuthenticationService({
       _current(epoch: epoch) &&
       switch (currentState.observation) {
         McpAuthenticationObserved(:final state) =>
-          mcpAuthenticationAttempt(state: state)?.attemptId == attemptId &&
-              (state is McpAuthenticationStarting ||
-                  state is McpAuthenticationCallbackChallenge ||
-                  state is McpAuthenticationSettling),
+          mcpAuthenticationAttempt(state: state)?.attemptId == attemptId && mcpAuthenticationRunning(state: state),
         McpAuthenticationIdentityUnavailable() ||
         McpAuthenticationOffline() ||
         McpAuthenticationLoading() ||

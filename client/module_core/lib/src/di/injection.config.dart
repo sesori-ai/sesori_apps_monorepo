@@ -271,6 +271,8 @@ import 'package:sesori_dart_core/src/services/issue_report_service.dart'
 import 'package:sesori_dart_core/src/services/mcp_authentication_service.dart'
     as _i585;
 import 'package:sesori_dart_core/src/services/mcp_service.dart' as _i948;
+import 'package:sesori_dart_core/src/services/mcp_sign_in_service.dart'
+    as _i210;
 import 'package:sesori_dart_core/src/services/message_composer_restore_service.dart'
     as _i72;
 import 'package:sesori_dart_core/src/services/message_thumbnail_cache_service.dart'
@@ -1077,6 +1079,12 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i210.McpSignInService>(
+      () => _i210.McpSignInService(
+        authentication: gh<_i585.McpAuthenticationService>(),
+        sessions: gh<_i7.SessionRepository>(),
+      ),
     );
     gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
       (profileId, pageId) => _i954.InboxQuestionPageSource(

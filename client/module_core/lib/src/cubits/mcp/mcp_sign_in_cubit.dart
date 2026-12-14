@@ -4,21 +4,19 @@ import "package:bloc/bloc.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../repositories/models/mcp_authentication_response.dart";
-import "../../repositories/models/session_process_start_result.dart";
-import "../../repositories/session_repository.dart";
 import "../../services/mcp_authentication_service.dart";
+import "../../services/mcp_sign_in_service.dart";
 import "../../services/models/mcp_authentication_client_state.dart";
+import "../../services/models/mcp_sign_in_start.dart";
 import "mcp_sign_in_state.dart";
 
-/// Signs [serverKey] in, in the inventory [inventory] names, from the user's
-/// tap on its To-do: starts the agent's session, which may have stopped while
-/// idle, then the sign-in, and opens the sign-in page once it is ready. It
-/// takes over a sign-in of the same server already running, and ignores one
-/// that ended before. Closing it stops watching, not the sign-in; only
-/// [cancel] stops that.
+/// Follows the sign-in of [serverKey], in the inventory [inventory] names,
+/// that the user started from its To-do, and opens the sign-in page once it
+/// is ready. Closing it stops watching, not the sign-in; only [cancel] stops
+/// that.
 class McpSignInCubit({
   required final McpAuthenticationService _authentication,
-  required final SessionRepository _sessions,
+  required final McpSignInService _signIns,
   required final McpInventoryRequest inventory,
   required final String serverKey,
 }) extends Cubit<McpSignInState> {
@@ -28,15 +26,14 @@ class McpSignInCubit({
   }
   late final StreamSubscription<McpAuthenticationClientState> _subscription;
 
-  var _phase = _Phase.preparingSession;
+  /// The sign-in followed, once its start answered, until it settles.
+  McpSignInTracking? _tracking;
+
+  /// Whether the user cancelled; a start still on its way is then stopped.
+  var _cancelled = false;
 
   /// Whether the sign-in page still opens by itself at its first challenge.
   var _opensBrowser = true;
-
-  /// The attempt on this server that ended before this sign-in began.
-  String? _endedAttemptId;
-
-  McpServerTarget get _target => McpServerTarget(scope: inventory.scope, serverKey: serverKey);
 
   /// Signs in again after the sign-in stopped or failed.
   Future<void> retry() async {
@@ -53,72 +50,58 @@ class McpSignInCubit({
 
   /// Stops the sign-in: before it starts on the computer, it never does.
   Future<void> cancel() async {
-    _phase = _Phase.halted;
-    await _authentication.cancel();
+    _cancelled = true;
+    final tracking = _tracking;
+    _tracking = null;
+    if (tracking != null) await _cancelOwn(tracking: tracking);
+  }
+
+  Future<void> _cancelOwn({required McpSignInTracking tracking}) async {
+    if (tracking.attemptIn(state: _authentication.currentState) != null) await _authentication.cancel();
   }
 
   Future<void> _begin() async {
+    _cancelled = false;
     _opensBrowser = true;
-    _endedAttemptId = null;
-    _phase = _Phase.preparingSession;
+    _tracking = null;
     emit(const McpSignInPreparing());
-    final current = _authentication.currentState;
-    final existing = _ownAttempt(state: current);
-    // A sign-in of this server already running is the one to finish.
-    if (existing != null && _running(state: _observed(state: current))) {
-      _phase = _Phase.signingIn;
-      _onAuthentication(authentication: current);
+    final start = await _signIns.signIn(inventory: inventory, serverKey: serverKey);
+    if (_cancelled) {
+      if (start is McpSignInTracking) await _cancelOwn(tracking: start);
       return;
     }
-    _endedAttemptId = existing?.attemptId;
-    final session = switch (inventory.scope) {
-      McpSessionScope(:final sessionId) => await _sessions.startSessionProcess(sessionId: sessionId),
-      McpHarnessScope() || McpProjectScope() => const SessionProcessStartReady(),
-    };
-    if (isClosed || _phase != _Phase.preparingSession) return;
-    switch (session) {
-      case SessionProcessStartReady():
-        break;
-      case SessionProcessStartRefused(:final message?) when message.trim().isNotEmpty:
-        _phase = _Phase.halted;
-        emit(McpSignInSessionRefused(message: message.trim()));
-        return;
-      case SessionProcessStartRefused() || SessionProcessStartFailure():
-        _phase = _Phase.halted;
+    if (isClosed) return;
+    switch (start) {
+      case McpSignInSessionNotStarted(:final message?):
+        emit(McpSignInSessionRefused(message: message));
+      case McpSignInSessionNotStarted():
         emit(const McpSignInFailed(problem: McpSignInProblem.sessionNotStarted));
-        return;
+      case McpSignInTracking():
+        _tracking = start;
+        _onAuthentication(authentication: _authentication.currentState);
     }
-    // Until the start answers, its pending state and any earlier answer say
-    // nothing about this sign-in; only its own attempt does.
-    _phase = _Phase.startingSignIn;
-    await _authentication.start(
-      request: McpAuthenticationStartRequest(pluginId: inventory.pluginId, target: _target),
-    );
-    if (isClosed || _phase != _Phase.startingSignIn) return;
-    _phase = _Phase.signingIn;
-    _onAuthentication(authentication: _authentication.currentState);
   }
 
   void _onAuthentication({required McpAuthenticationClientState authentication}) {
-    if (isClosed) return;
-    final next = switch (_phase) {
-      _Phase.preparingSession || _Phase.halted => null,
-      _Phase.startingSignIn => _ownState(authentication: authentication) ?? const McpSignInPreparing(),
-      _Phase.signingIn => _ownState(authentication: authentication) ?? _otherState(authentication: authentication),
-    };
-    if (next == null) return;
+    final tracking = _tracking;
+    if (isClosed || tracking == null) return;
+    final next =
+        _ownState(authentication: authentication, tracking: tracking) ?? _otherState(authentication: authentication);
     if (next is McpSignInApproving && next.browser == McpSignInBrowser.closed && _opensBrowser) {
       _opensBrowser = false;
       unawaited(_authentication.openBrowser());
     }
-    if (next is McpSignInStopped || next is McpSignInFailed || next is McpSignInConnected) _phase = _Phase.halted;
+    if (next is McpSignInStopped || next is McpSignInFailed || next is McpSignInConnected) _tracking = null;
     emit(next);
   }
 
   /// This sign-in's state from its own attempt, or null without one.
-  McpSignInState? _ownState({required McpAuthenticationClientState authentication}) {
+  McpSignInState? _ownState({
+    required McpAuthenticationClientState authentication,
+    required McpSignInTracking tracking,
+  }) {
     final observation = authentication.observation;
-    if (observation is! McpAuthenticationObserved || _ownAttempt(state: authentication) == null) return null;
+    if (observation is! McpAuthenticationObserved || tracking.attemptIn(state: authentication) == null) return null;
     return switch (observation.state) {
       McpAuthenticationStarting() => const McpSignInPreparing(),
       McpAuthenticationCallbackChallenge() => McpSignInApproving(
@@ -156,7 +139,7 @@ class McpSignInCubit({
       McpAuthenticationOffline() => const McpSignInFailed(problem: McpSignInProblem.offline),
       McpAuthenticationIdentityUnavailable() => const McpSignInFailed(problem: McpSignInProblem.unknown),
       McpAuthenticationReadFailure(:final response) => McpSignInFailed(problem: _problem(response: response)),
-      McpAuthenticationObserved(:final state) when _running(state: state) => const McpSignInFailed(
+      McpAuthenticationObserved(:final state) when mcpAuthenticationRunning(state: state) => const McpSignInFailed(
         problem: McpSignInProblem.otherSignInRunning,
       ),
       // An uncertain start recovers through the next read.
@@ -164,50 +147,11 @@ class McpSignInCubit({
     };
   }
 
-  /// The attempt on this server, unless it ended before this sign-in began.
-  McpAuthenticationAttempt? _ownAttempt({required McpAuthenticationClientState state}) {
-    final observation = state.observation;
-    if (observation is! McpAuthenticationObserved) return null;
-    final attempt = mcpAuthenticationAttempt(state: observation.state);
-    if (attempt == null ||
-        attempt.attemptId == _endedAttemptId ||
-        attempt.pluginId != inventory.pluginId ||
-        attempt.target != _target) {
-      return null;
-    }
-    return attempt;
-  }
-
-  McpAuthenticationState? _observed({required McpAuthenticationClientState state}) => switch (state.observation) {
-    McpAuthenticationObserved(:final state) => state,
-    McpAuthenticationOffline() ||
-    McpAuthenticationLoading() ||
-    McpAuthenticationIdentityUnavailable() ||
-    McpAuthenticationReadFailure() => null,
-  };
-
-  bool _running({required McpAuthenticationState? state}) =>
-      state is McpAuthenticationStarting ||
-      state is McpAuthenticationCallbackChallenge ||
-      state is McpAuthenticationSettling;
-
   @override
   Future<void> close() async {
     await _subscription.cancel();
     await super.close();
   }
-}
-
-enum _Phase() {
-  /// Starting the agent's session.
-  preparingSession,
-
-  /// The sign-in's start is on its way.
-  startingSignIn,
-  signingIn,
-
-  /// Settled, cancelled or refused: nothing more to follow.
-  halted,
 }
 
 McpSignInProblem _problem({required McpAuthenticationResponse response}) => switch (response) {
