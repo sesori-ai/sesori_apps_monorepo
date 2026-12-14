@@ -24,16 +24,17 @@ class WeeklyAllowanceRepository({
   /// called.
   Future<List<HarnessWeeklyAllowance>> load() async {
     final plugins = await _pluginRepository.listPlugins();
-    final displayNames = switch (plugins) {
-      SuccessResponse(:final data) => {
-        for (final plugin in data.plugins)
-          if (plugin.reportsWeeklyAllowance) plugin.id: plugin.displayName,
-      },
-      ErrorResponse(:final error) => () {
+    final Map<String, String> displayNames;
+    switch (plugins) {
+      case SuccessResponse(:final data):
+        displayNames = {
+          for (final plugin in data.plugins)
+            if (plugin.reportsWeeklyAllowance) plugin.id: plugin.displayName,
+        };
+      case ErrorResponse(:final error):
         logw("Could not list harnesses for weekly allowances", error);
-        return <String, String>{};
-      }(),
-    };
+        displayNames = const {};
+    }
     _displayNames = displayNames;
     if (displayNames.isEmpty) return const [];
     switch (await _api.list()) {

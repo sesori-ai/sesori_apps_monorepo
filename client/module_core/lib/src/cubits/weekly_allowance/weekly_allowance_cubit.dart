@@ -27,9 +27,14 @@ class WeeklyAllowanceCubit({
     unawaited(_load());
   }
 
+  /// Bumped by every load, so only the newest one lands.
+  int _loads = 0;
+
   Future<void> _load() async {
+    final load = ++_loads;
     final allowances = await _repository.load();
-    if (!isClosed) emit(_sorted(allowances));
+    if (isClosed || load != _loads) return;
+    emit(_sorted(allowances));
   }
 
   void _apply(HarnessWeeklyAllowance allowance) =>

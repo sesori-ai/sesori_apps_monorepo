@@ -127,4 +127,28 @@ void main() {
     verify(api.list).called(2);
     expect(cubit.state.single.percentLeft, 80);
   });
+
+  test("a load that finishes after a newer one is dropped", () async {
+    final first = Completer<ApiResponse<WeeklyAllowanceListResponse>>();
+    var calls = 0;
+    ApiResponse<WeeklyAllowanceListResponse> used(int percent) => ApiResponse.success(
+      WeeklyAllowanceListResponse(
+        allowances: [WeeklyAllowance(pluginId: "codex", accountId: null, usedPercent: percent, resetsAt: null)],
+      ),
+    );
+    when(api.list).thenAnswer((_) => ++calls == 1 ? first.future : Future.value(used(40)));
+    final cubit = createCubit(
+      plugins: [_plugin(id: "codex", displayName: "Codex", reports: true)],
+    );
+    addTearDown(cubit.close);
+    await pumpEventQueue();
+
+    status.add(_connected());
+    await pumpEventQueue();
+    expect(cubit.state.single.percentLeft, 60);
+
+    first.complete(used(10));
+    await pumpEventQueue();
+    expect(cubit.state.single.percentLeft, 60);
+  });
 }
