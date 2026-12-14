@@ -1608,7 +1608,7 @@ void main() {
       expect(find.text("~/code/app"), findsOneWidget);
       expect(
         find.text(
-          "It runs once. Always allow lets Builder's later runs with this secret go ahead without asking, "
+          "It runs once. Always allow lets later runs with this secret go ahead without asking, "
           "until you stop it in Settings › Secrets.",
         ),
         findsOneWidget,

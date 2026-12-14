@@ -119,4 +119,24 @@ void main() {
     expect(key.obscureText, isTrue);
     expect(find.byKey(const Key("question-page-secret-eye")), findsNothing);
   });
+
+  testWidgets("a failed send gives the fields back their draft", (tester) async {
+    await pump(tester, form: PageSecretForm.usernamePassword);
+    await tester.enterText(find.byKey(const Key("question-page-secret-username-q")), "ana");
+    await tester.enterText(find.byKey(const Key("question-page-secret-password-q")), "pw");
+    await pump(tester, form: PageSecretForm.usernamePassword, enabled: false);
+
+    await pump(
+      tester,
+      form: PageSecretForm.usernamePassword,
+      answer: const PageAnswer(
+        questionId: "q",
+        value: PageSecretLoginAnswer(username: "ana", password: "pw"),
+        note: null,
+      ),
+    );
+
+    expect(field(tester, "question-page-secret-username-q").controller?.text, "ana");
+    expect(field(tester, "question-page-secret-password-q").controller?.text, "pw");
+  });
 }

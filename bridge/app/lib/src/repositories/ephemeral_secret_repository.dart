@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:sesori_shared/sesori_shared.dart";
+
 import "models/stored_secret.dart";
 
 /// The secrets users gave on secret questions, held only in this process,
@@ -30,6 +32,24 @@ class EphemeralSecretRepository() {
 
   /// Every kept secret, in no particular order.
   List<StoredSecret> all() => _secrets.values.toList();
+
+  /// Every kept secret, newest first, as Settings › Secrets lists it: no
+  /// value, only what the user needs to recognise it. [askedBy] holds the
+  /// name of each secret's asker by secret id.
+  List<SesoriSecretSummary> summaries({required Map<String, String?> askedBy}) => [
+    for (final secret in all()..sort((a, b) => b.receivedAt.compareTo(a.receivedAt)))
+      SesoriSecretSummary(
+        id: secret.id,
+        title: secret.title,
+        form: secret.value.form,
+        retention: PageSecretRetention.ephemeral,
+        askedBy: askedBy[secret.id],
+        receivedAt: secret.receivedAt.millisecondsSinceEpoch,
+        expiresAt: secret.receivedAt.add(lifetime).millisecondsSinceEpoch,
+        lastUsedAt: secret.lastUsedAt?.millisecondsSinceEpoch,
+        alwaysAllowed: secret.alwaysAllowed,
+      ),
+  ];
 
   int get count => _secrets.length;
 

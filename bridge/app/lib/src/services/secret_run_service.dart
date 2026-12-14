@@ -222,25 +222,11 @@ class SecretRunService({
 
   /// The kept secrets as Settings › Secrets lists them, newest first, without
   /// their values.
-  Future<SesoriSecretList> list() async {
-    final secrets = _secrets.all()..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
-    return SesoriSecretList(
-      secrets: [
-        for (final secret in secrets)
-          SesoriSecretSummary(
-            id: secret.id,
-            title: secret.title,
-            form: secret.value.form,
-            retention: PageSecretRetention.ephemeral,
-            askedBy: await _askedBy(secret: secret),
-            receivedAt: secret.receivedAt.millisecondsSinceEpoch,
-            expiresAt: secret.receivedAt.add(EphemeralSecretRepository.lifetime).millisecondsSinceEpoch,
-            lastUsedAt: secret.lastUsedAt?.millisecondsSinceEpoch,
-            alwaysAllowed: secret.alwaysAllowed,
-          ),
-      ],
-    );
-  }
+  Future<SesoriSecretList> list() async => SesoriSecretList(
+    secrets: _secrets.summaries(
+      askedBy: {for (final secret in _secrets.all()) secret.id: await _askedBy(secret: secret)},
+    ),
+  );
 
   /// The user removed the secret [secretId]: it is deleted, and its runs
   /// still waiting for approval are withdrawn and their sessions told.

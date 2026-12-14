@@ -291,7 +291,6 @@ class const _ApprovalDetail({
     final outcome = _todoOutcome(todo: todo, loc: loc);
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     final from = _approvalFrom(todo: todo, approval: approval);
-    final agent = todo.forAgent?.name;
     return Padding(
       padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
       child: Column(
@@ -355,9 +354,7 @@ class const _ApprovalDetail({
                         _InfoLine(text: loc.sesoriApprovalRunsAsYou),
                         if (outcome == null) ...[
                           const SizedBox(height: PregoSpacing.sm),
-                          _InfoLine(
-                            text: agent == null ? loc.sesoriApprovalRunsOnceNoAgent : loc.sesoriApprovalRunsOnce(agent),
-                          ),
+                          _InfoLine(text: loc.sesoriApprovalRunsOnce),
                         ],
                       ],
                     ),

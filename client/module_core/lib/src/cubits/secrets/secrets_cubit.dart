@@ -13,11 +13,23 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
     unawaited(refresh());
   }
 
+  /// Bumped by every read and every change, so a list read before a change
+  /// landed never overwrites it.
+  int _generation = 0;
+
   Future<void> refresh() async {
+    final generation = ++_generation;
     final result = await _repository.list();
-    if (isClosed) return;
+    if (isClosed || generation != _generation) return;
     emit(switch (result) {
-      SecretsLoaded(:final secrets) => SecretsReady(secrets: secrets, pending: const {}),
+      // Rows still being changed stay locked; the change applies on top.
+      SecretsLoaded(:final secrets) => SecretsReady(
+        secrets: secrets,
+        pending: switch (state) {
+          SecretsReady(:final pending) => pending,
+          _ => const {},
+        },
+      ),
       SecretsUnsupported() => const SecretsNeedBridgeUpdate(),
       SecretsLoadFailed() => const SecretsFailed(),
     });
@@ -53,7 +65,9 @@ class SecretsCubit({required final SecretsRepository _repository}) extends Cubit
     } else {
       return false;
     }
+    _generation++;
     final sent = await send();
+    _generation++;
     if (isClosed) return sent;
     if (state case final SecretsReady ready) {
       emit(

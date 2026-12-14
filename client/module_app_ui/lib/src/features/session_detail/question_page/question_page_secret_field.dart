@@ -35,12 +35,23 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
   @override
   void didUpdateWidget(QuestionPageSecretField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Once the page can't be edited (sent, settled or closed), the typed
-    // secret has no use left: drop it from memory.
+    // While the page can't be edited (sending, settled or closed), the
+    // fields hold no secret. A failed send makes the page editable again with
+    // its draft, which fills them back in.
     if (!widget.enabled) {
       _key.clear();
       _username.clear();
       _password.clear();
+    } else if (!oldWidget.enabled) {
+      switch (widget.answer?.value) {
+        case PageSecretKeyAnswer(:final key):
+          _key.text = key;
+        case PageSecretLoginAnswer(:final username, :final password):
+          _username.text = username;
+          _password.text = password;
+        case _:
+          break;
+      }
     }
   }
 

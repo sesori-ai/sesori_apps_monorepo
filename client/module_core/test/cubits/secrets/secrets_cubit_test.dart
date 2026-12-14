@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -94,5 +96,36 @@ void main() {
 
     expect(await cubit.remove(secretId: "s1"), isFalse);
     expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_token, _login]));
+  });
+
+  test("a list read before a removal landed doesn't bring the row back", () async {
+    when(
+      () => api.remove(request: const RemoveSecretRequest(secretId: "s1")),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    final cubit = await create();
+    final staleList = Completer<ApiResponse<SesoriSecretList>>();
+    when(() => api.list()).thenAnswer((_) => staleList.future);
+
+    final refreshing = cubit.refresh();
+    expect(await cubit.remove(secretId: "s1"), isTrue);
+    staleList.complete(ApiResponse.success(const SesoriSecretList(secrets: [_token, _login])));
+    await refreshing;
+
+    expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_login]));
+  });
+
+  test("a refresh during a removal keeps the row locked until the removal answers", () async {
+    final removed = Completer<ApiResponse<SuccessEmptyResponse>>();
+    when(() => api.remove(request: const RemoveSecretRequest(secretId: "s1"))).thenAnswer((_) => removed.future);
+    final cubit = await create();
+
+    final removing = cubit.remove(secretId: "s1");
+    await cubit.refresh();
+    expect((cubit.state as SecretsReady).pending, {"s1"});
+
+    removed.complete(ApiResponse.success(const SuccessEmptyResponse()));
+    expect(await removing, isTrue);
+    expect(cubit.state, isA<SecretsReady>().having((s) => s.secrets, "secrets", [_login]));
+    expect((cubit.state as SecretsReady).pending, isEmpty);
   });
 }

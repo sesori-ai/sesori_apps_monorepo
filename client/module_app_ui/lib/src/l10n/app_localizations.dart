@@ -8746,17 +8746,11 @@ abstract class AppLocalizations {
   /// **'Runs on your computer as you, outside the agent\'s own permission checks. Anything in the output that looks like the secret is hidden before the agent sees it.'**
   String get sesoriApprovalRunsAsYou;
 
-  /// Approval detail: what Approve and Always allow do.
+  /// Approval detail: what Approve and Always allow do. Always allow covers every later run with the secret, whoever asks.
   ///
   /// In en, this message translates to:
-  /// **'It runs once. Always allow lets {agent}\'s later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
-  String sesoriApprovalRunsOnce(String agent);
-
-  /// No description provided for @sesoriApprovalRunsOnceNoAgent.
-  ///
-  /// In en, this message translates to:
-  /// **'It runs once. Always allow lets the agent\'s later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
-  String get sesoriApprovalRunsOnceNoAgent;
+  /// **'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
+  String get sesoriApprovalRunsOnce;
 
   /// No description provided for @sesoriApprovalOutcomeApproved.
   ///

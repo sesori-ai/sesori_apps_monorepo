@@ -5149,13 +5149,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Runs on your computer as you, outside the agent\'s own permission checks. Anything in the output that looks like the secret is hidden before the agent sees it.';
 
   @override
-  String sesoriApprovalRunsOnce(String agent) {
-    return 'It runs once. Always allow lets $agent\'s later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
-  }
-
-  @override
-  String get sesoriApprovalRunsOnceNoAgent =>
-      'It runs once. Always allow lets the agent\'s later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
+  String get sesoriApprovalRunsOnce =>
+      'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
 
   @override
   String get sesoriApprovalOutcomeApproved => 'Approved';
