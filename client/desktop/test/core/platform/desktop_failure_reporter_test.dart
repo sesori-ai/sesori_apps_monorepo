@@ -1,4 +1,6 @@
+import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:sesori_desktop/core/platform/desktop_crashlytics_sdk.dart";
 import "package:sesori_desktop/core/platform/desktop_failure_reporter.dart";
 
 void main() {
@@ -14,6 +16,8 @@ void main() {
         loggedError = error;
         loggedStackTrace = stackTrace;
       },
+      // Never started here, so these tests only exercise the local log.
+      crashlytics: DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics")),
     );
 
     await reporter.recordFailure(
@@ -39,6 +43,8 @@ void main() {
       logSink: ({required String message, required Object? error, required StackTrace? stackTrace}) {
         loggedMessage = message;
       },
+      // Never started here, so these tests only exercise the local log.
+      crashlytics: DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics")),
     );
 
     reporter.log(message: "line one\nline two");

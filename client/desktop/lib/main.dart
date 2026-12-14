@@ -1,14 +1,18 @@
 import "dart:async";
+import "dart:ui" show PlatformDispatcher;
 
-import "package:flutter/foundation.dart" show defaultTargetPlatform;
+import "package:flutter/foundation.dart" show TargetPlatform, defaultTargetPlatform;
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "app.dart";
 import "core/di/injection.dart";
+import "core/di/register_module.dart";
+import "core/platform/desktop_failure_reporter.dart";
 import "core/platform/desktop_firebase_analytics.dart";
 import "core/platform/desktop_launch_arguments.dart";
 import "core/platform/io_installed_desktop_bundle_source.dart";
@@ -38,6 +42,14 @@ Future<void> main(List<String> arguments) async {
   // SDK failures are best-effort and do not disable the server analytics path.
   logi("Desktop startup: initializing desktop Firebase analytics");
   await getIt<DesktopFirebaseAnalytics>().initialize(platform: defaultTargetPlatform);
+  // Crashlytics ships in packaged macOS releases only; elsewhere failures stay
+  // in the local log and the default error handlers are left alone.
+  if (defaultTargetPlatform == TargetPlatform.macOS && isDesktopPackagedRelease) {
+    logi("Desktop startup: initializing Crashlytics");
+    final DesktopFailureReporter failureReporter = getIt();
+    await failureReporter.startCrashlytics();
+    _reportUncaughtErrors(reporter: failureReporter);
+  }
 
   // Only the primary process renders UI; premium remains disabled.
   await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.never);
@@ -107,6 +119,35 @@ Future<void> main(List<String> arguments) async {
     ),
   );
   unawaited(startupOrchestrator.restoreBridgeDesiredState());
+}
+
+/// Like the mobile app, uncaught framework and asynchronous errors are fatal reports.
+void _reportUncaughtErrors({required FailureReporter reporter}) {
+  FlutterError.onError = (details) {
+    unawaited(
+      reporter.recordFailure(
+        error: details.exception,
+        stackTrace: details.stack ?? StackTrace.current,
+        uniqueIdentifier: "flutter_error",
+        fatal: true,
+        reason: details.context?.toString(),
+        information: details.informationCollector?.call() ?? const [],
+      ),
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    unawaited(
+      reporter.recordFailure(
+        error: error,
+        stackTrace: stackTrace,
+        uniqueIdentifier: "platform_dispatcher_error",
+        fatal: true,
+        reason: null,
+        information: const [],
+      ),
+    );
+    return true;
+  };
 }
 
 Future<void> _markProductAnalyticsReady({required ProductAnalyticsService service}) async {

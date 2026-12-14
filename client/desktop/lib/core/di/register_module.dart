@@ -18,11 +18,16 @@ import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../platform/desktop_analytics_client.dart";
+import "../platform/desktop_crashlytics_sdk.dart";
+import "../platform/desktop_failure_reporter.dart";
 import "../platform/desktop_firebase_sdk.dart";
 import "../platform/desktop_master_key_store.dart";
 
 // Injectable module providers require a class; bootstrap registers this enum value explicitly.
 const clientPersistenceScope = kReleaseMode ? PersistenceScope.production : PersistenceScope.development;
+
+/// A release build with a compiled bundle identity: source builds have none.
+const bool isDesktopPackagedRelease = kReleaseMode && bool.hasEnvironment(DesktopBundleIdentity.defineName);
 
 @module
 abstract class RegisterModule() {
@@ -47,6 +52,13 @@ abstract class RegisterModule() {
   @lazySingleton
   DesktopFirebaseSdk get desktopFirebaseSdk =>
       DesktopFirebaseSdk(channel: const MethodChannel("sesori/desktop_firebase_analytics"));
+
+  @lazySingleton
+  DesktopCrashlyticsSdk get desktopCrashlyticsSdk =>
+      DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics"));
+
+  @lazySingleton
+  FailureReporter failureReporter({required DesktopFailureReporter reporter}) => reporter;
 
   @lazySingleton
   RelayCryptoService get relayCryptoService => RelayCryptoService();

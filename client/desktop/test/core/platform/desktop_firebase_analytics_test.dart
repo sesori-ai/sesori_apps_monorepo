@@ -157,8 +157,9 @@ void main() {
 
   test("native initialization uses explicit options and denies advertising before enabling collection", () {
     final native = File("macos/Runner/DesktopFirebaseAnalyticsChannel.swift").readAsStringSync();
-    expect(native, contains('Bundle.main.path(forResource: "DesktopFirebase-Info", ofType: "plist")'));
-    expect(native, contains("FirebaseApp.configure(options: options)"));
+    final app = File("macos/Runner/DesktopFirebaseApp.swift").readAsStringSync();
+    expect(app, contains('Bundle.main.path(forResource: "DesktopFirebase-Info", ofType: "plist")'));
+    expect(app, contains("FirebaseApp.configure(options: options)"));
     expect(native, contains(".analyticsStorage: .granted"));
     for (final consent in ["adStorage", "adUserData", "adPersonalization"]) {
       expect(native, contains(".$consent: .denied"));
@@ -167,7 +168,14 @@ void main() {
       native.indexOf("Analytics.setConsent("),
       lessThan(native.indexOf("Analytics.setAnalyticsCollectionEnabled(true)")),
     );
-    expect(native.indexOf('case "initialize":'), lessThan(native.indexOf("FirebaseApp.configure(")));
+    // Configuration runs only from the explicit initialize calls (analytics here, Crashlytics in its channel).
+    expect(native.indexOf('case "initialize":'), lessThan(native.indexOf("DesktopFirebaseApp.configure()")));
+    final crashlytics = File("macos/Runner/DesktopCrashlyticsChannel.swift").readAsStringSync();
+    expect("DesktopFirebaseApp.configure()".allMatches(crashlytics), hasLength(1));
+    expect(
+      crashlytics.indexOf('call.method == "initialize"'),
+      lessThan(crashlytics.indexOf("DesktopFirebaseApp.configure()")),
+    );
   });
 
   test("native analytics initialization follows primary admission and precedes rendering", () {

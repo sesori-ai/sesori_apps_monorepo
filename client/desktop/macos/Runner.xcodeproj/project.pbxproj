@@ -36,6 +36,9 @@
 		5E5A2D032F00A00100D1A001 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 5E5A2D042F00A00100D1A001 /* FirebaseAnalytics */; };
 		5E5A2D052F00A00100D1A001 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5E5A2D062F00A00100D1A001 /* FirebaseCore */; };
 		5E5A2D082F00A00100D1A001 /* DesktopFirebase-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 5E5A2D092F00A00100D1A001 /* DesktopFirebase-Info.plist */; };
+		5E5A2D0A2F00A00100D1A001 /* DesktopCrashlyticsChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5A2D0B2F00A00100D1A001 /* DesktopCrashlyticsChannel.swift */; };
+		5E5A2D0E2F00A00100D1A001 /* DesktopFirebaseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5A2D0F2F00A00100D1A001 /* DesktopFirebaseApp.swift */; };
+		5E5A2D0C2F00A00100D1A001 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 5E5A2D0D2F00A00100D1A001 /* FirebaseCrashlytics */; };
 		A539CC302F76D2F200475A64 /* Sesori.icon in Resources */ = {isa = PBXBuildFile; fileRef = A539CC2F2F76D2F200475A64 /* Sesori.icon */; };
 /* End PBXBuildFile section */
 
@@ -85,6 +88,8 @@
 		5E5A2C082F00A00100D1A001 /* MenuBarAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAppearance.swift; sourceTree = "<group>"; };
 		5E5A2D022F00A00100D1A001 /* DesktopFirebaseAnalyticsChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopFirebaseAnalyticsChannel.swift; sourceTree = "<group>"; };
 		5E5A2D092F00A00100D1A001 /* DesktopFirebase-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DesktopFirebase-Info.plist"; sourceTree = "<group>"; };
+		5E5A2D0B2F00A00100D1A001 /* DesktopCrashlyticsChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopCrashlyticsChannel.swift; sourceTree = "<group>"; };
+		5E5A2D0F2F00A00100D1A001 /* DesktopFirebaseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopFirebaseApp.swift; sourceTree = "<group>"; };
 		33CEB47222A05771004F2AC0 /* Flutter-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Debug.xcconfig"; sourceTree = "<group>"; };
 		33CEB47422A05771004F2AC0 /* Flutter-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Release.xcconfig"; sourceTree = "<group>"; };
 		33CEB47722A0578A004F2AC0 /* Flutter-Generated.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "Flutter-Generated.xcconfig"; path = "ephemeral/Flutter-Generated.xcconfig"; sourceTree = "<group>"; };
@@ -113,6 +118,7 @@
 				5E5A2C012F00A00100D1A001 /* Sparkle in Frameworks */,
 				5E5A2D032F00A00100D1A001 /* FirebaseAnalytics in Frameworks */,
 				5E5A2D052F00A00100D1A001 /* FirebaseCore in Frameworks */,
+				5E5A2D0C2F00A00100D1A001 /* FirebaseCrashlytics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -191,6 +197,8 @@
 				5E5A2C062F00A00100D1A001 /* SparkleUpdater.swift */,
 				5E5A2C082F00A00100D1A001 /* MenuBarAppearance.swift */,
 				5E5A2D022F00A00100D1A001 /* DesktopFirebaseAnalyticsChannel.swift */,
+				5E5A2D0B2F00A00100D1A001 /* DesktopCrashlyticsChannel.swift */,
+				5E5A2D0F2F00A00100D1A001 /* DesktopFirebaseApp.swift */,
 				5E5A2D092F00A00100D1A001 /* DesktopFirebase-Info.plist */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -249,6 +257,7 @@
 				5E5A2C022F00A00100D1A001 /* Sparkle */,
 				5E5A2D042F00A00100D1A001 /* FirebaseAnalytics */,
 				5E5A2D062F00A00100D1A001 /* FirebaseCore */,
+				5E5A2D0D2F00A00100D1A001 /* FirebaseCrashlytics */,
 			);
 			productName = Runner;
 			productReference = 33CC10ED2044A3C60003C045 /* sesori_desktop.app */;
@@ -391,6 +400,8 @@
 				5E5A2C072F00A00100D1A001 /* SparkleUpdater.swift in Sources */,
 				5E5A2C092F00A00100D1A001 /* MenuBarAppearance.swift in Sources */,
 				5E5A2D012F00A00100D1A001 /* DesktopFirebaseAnalyticsChannel.swift in Sources */,
+				5E5A2D0A2F00A00100D1A001 /* DesktopCrashlyticsChannel.swift in Sources */,
+				5E5A2D0E2F00A00100D1A001 /* DesktopFirebaseApp.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -782,6 +793,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5E5A2D072F00A00100D1A001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCore;
+		};
+		5E5A2D0D2F00A00100D1A001 /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E5A2D072F00A00100D1A001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
 		};
 		78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */ = {
 			isa = XCSwiftPackageProductDependency;

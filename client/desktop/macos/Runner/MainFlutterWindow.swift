@@ -23,6 +23,7 @@ class MainFlutterWindow: NSWindow {
     SparkleUpdater.shared.attach(messenger: messenger)
     MenuBarAppearance.shared.attach(messenger: messenger)
     DesktopFirebaseAnalyticsChannel.attach(messenger: messenger)
+    DesktopCrashlyticsChannel.attach(messenger: messenger)
     appMenuChannel = FlutterMethodChannel(name: "sesori/app_menu", binaryMessenger: messenger)
 
     // The page runs to the window's top edge (the Dart side hides the title

@@ -14,18 +14,10 @@ enum DesktopFirebaseAnalyticsChannel {
     channel.setMethodCallHandler { call, result in
       switch call.method {
       case "initialize":
-        // Read the registered desktop app's explicit options only here, never
-        // through a default Firebase plist or automatic plugin startup.
-        guard let path = Bundle.main.path(forResource: "DesktopFirebase-Info", ofType: "plist"),
-              let options = FirebaseOptions(contentsOfFile: path) else {
-          result(FlutterError(
-            code: "firebase_configuration_missing",
-            message: "Missing desktop Firebase configuration",
-            details: nil
-          ))
+        if let error = DesktopFirebaseApp.configure() {
+          result(error)
           return
         }
-        FirebaseApp.configure(options: options)
         Analytics.setAnalyticsCollectionEnabled(false)
         Analytics.setConsent([
           .analyticsStorage: .granted,

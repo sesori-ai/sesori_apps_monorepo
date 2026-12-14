@@ -128,6 +128,15 @@ void main() {
     expect(await getIt<AuthSession>().restoreLocalSession(), isFalse);
   });
 
+  test("every platform binds the one desktop failure reporter", () {
+    configureDesktopDependencies(
+      router: desktopRouter,
+      routerReady: Future<void>.value(),
+    );
+
+    expect(getIt<FailureReporter>(), same(getIt<DesktopFailureReporter>()));
+  });
+
   test("desktop bootstrap resolves the complete image dependency graph", () {
     configureDesktopDependencies(
       router: desktopRouter,

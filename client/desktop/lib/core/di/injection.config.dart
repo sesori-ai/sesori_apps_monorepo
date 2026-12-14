@@ -28,6 +28,8 @@ import 'package:sesori_desktop/core/platform/desktop_bridge_executable_path_reso
     as _i964;
 import 'package:sesori_desktop/core/platform/desktop_composer_file_picker.dart'
     as _i262;
+import 'package:sesori_desktop/core/platform/desktop_crashlytics_sdk.dart'
+    as _i533;
 import 'package:sesori_desktop/core/platform/desktop_failure_reporter.dart'
     as _i227;
 import 'package:sesori_desktop/core/platform/desktop_file_clipboard.dart'
@@ -101,6 +103,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i644.DesktopFirebaseSdk>(
       () => registerModule.desktopFirebaseSdk,
     );
+    gh.lazySingleton<_i533.DesktopCrashlyticsSdk>(
+      () => registerModule.desktopCrashlyticsSdk,
+    );
     gh.lazySingleton<_i553.RelayCryptoService>(
       () => registerModule.relayCryptoService,
     );
@@ -150,9 +155,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.AttributionClient>(
       () => _i91.NoOpAttributionClient(),
     );
-    gh.lazySingleton<_i553.FailureReporter>(
-      () => _i227.DesktopFailureReporter(),
-    );
     gh.lazySingleton<_i903.MasterKeyStore>(
       () => registerModule.masterKeyStore(scope: gh<_i903.PersistenceScope>()),
     );
@@ -160,6 +162,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.ActiveBridgeLocality>(
       () => _i202.DesktopActiveBridgeLocality(
         statusTracker: gh<_i316.BridgeStatusTracker>(),
+      ),
+    );
+    gh.lazySingleton<_i227.DesktopFailureReporter>(
+      () => _i227.DesktopFailureReporter(
+        crashlytics: gh<_i533.DesktopCrashlyticsSdk>(),
       ),
     );
     gh.lazySingleton<_i948.UrlLauncher>(() => _i137.DesktopUrlLauncher());
@@ -236,6 +243,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.NotificationCanceller>(
       () => registerModule.notificationCanceller(
         client: gh<_i948.LocalNotificationClient>(),
+      ),
+    );
+    gh.lazySingleton<_i553.FailureReporter>(
+      () => registerModule.failureReporter(
+        reporter: gh<_i227.DesktopFailureReporter>(),
       ),
     );
     gh.lazySingleton<_i948.PluginAuthenticationBrowser>(
