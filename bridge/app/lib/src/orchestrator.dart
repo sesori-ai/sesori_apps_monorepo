@@ -463,7 +463,6 @@ class Orchestrator({
     final harnessAccountService = HarnessAccountService(
       repository: HarnessAccountRepository(dao: HarnessAccountDao(database: _database)),
       pluginLifecycleService: _pluginLifecycleService,
-      pluginLifecycleRepository: _pluginLifecycleRepository,
       random: Random.secure(),
     );
     final sessionOptionsRepository = SessionOptionsRepository(

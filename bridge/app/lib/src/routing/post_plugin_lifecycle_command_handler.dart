@@ -1,6 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../services/plugin_lifecycle_service.dart";
+import "../services/plugin_management_plugin_not_found_exception.dart";
 import "request_handler.dart";
 
 class PostPluginLifecycleCommandHandler({required final PluginLifecycleService _lifecycleService})

@@ -4,7 +4,9 @@ import "package:sesori_bridge/src/repositories/bridge_settings.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/plugin_lifecycle_repository.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
+import "package:sesori_bridge/src/services/plugin_authentication_conflict_exception.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/plugin_management_plugin_not_found_exception.dart";
 import "package:sesori_bridge/src/services/plugin_sign_in_target.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared show PluginRuntimeState;
@@ -586,7 +588,7 @@ void main() {
       expect(repository.startCalls, 0);
     });
 
-    test("fails when the account can't be added", () async {
+    test("fails, and has the plugin forget the stored login, when the account can't be added", () async {
       final terminal = service.authenticationProgress.first;
       final challenge = service.authenticate(
         pluginId: "one",
@@ -598,6 +600,32 @@ void main() {
       await repository.authenticationEvents.close();
 
       expect((await terminal).progress, isA<PluginAuthenticationFailedProgress>());
+      expect(repository.forgottenAccounts, ["one/a1"]);
+    });
+
+    test("refuses to forget an account while it signs in, and forgets it otherwise", () async {
+      Future<void> noop({required String? suggestedLabel}) async {}
+      final challenge = service.authenticate(
+        pluginId: "one",
+        target: account(accountId: "a1", onSignedIn: noop),
+      );
+      sendChallenge();
+      await challenge;
+
+      await expectLater(
+        service.forgetAccount(pluginId: "one", accountId: "a1"),
+        throwsA(
+          isA<PluginAuthenticationConflictException>().having(
+            (error) => error.conflict.reasons,
+            "reasons",
+            [PluginAuthenticationConflictReason.inFlight],
+          ),
+        ),
+      );
+      await service.forgetAccount(pluginId: "one", accountId: "a2");
+      await service.forgetAccount(pluginId: "unknown", accountId: "a1");
+
+      expect(repository.forgottenAccounts, ["one/a2"]);
     });
 
     test("joins the same account's sign-in and rejects any other login meanwhile", () async {
@@ -4134,6 +4162,12 @@ class _CommandLifecycleRepository({
   Object? inspectionError;
 
   final List<PluginAuthenticationTarget> authenticationTargets = [];
+  final List<String> forgottenAccounts = [];
+
+  @override
+  Future<void> forgetAccount({required String pluginId, required String accountId}) async {
+    forgottenAccounts.add("$pluginId/$accountId");
+  }
 
   @override
   PluginRuntimeAuthenticationOperation authenticate({

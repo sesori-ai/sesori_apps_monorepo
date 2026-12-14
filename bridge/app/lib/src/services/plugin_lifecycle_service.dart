@@ -17,6 +17,8 @@ import "../repositories/mappers/plugin_to_shared_mapping.dart";
 import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/plugin_lifecycle_repository.dart";
 import "../runtime/plugin_runtime.dart";
+import "plugin_authentication_conflict_exception.dart";
+import "plugin_management_plugin_not_found_exception.dart";
 import "plugin_sign_in_target.dart";
 
 typedef PluginCompositionView = ({
@@ -305,6 +307,26 @@ class PluginLifecycleService({
 
   void _requireAcceptingRequests() {
     if (_disposing) throw StateError("Plugin lifecycle is shutting down.");
+  }
+
+  /// Makes [pluginId] forget the stored login of the added account
+  /// [accountId]. Refused while that account is signing in, which would
+  /// store the login again. A plugin the bridge doesn't know has nothing to
+  /// forget.
+  Future<void> forgetAccount({required String pluginId, required String accountId}) async {
+    _requireAcceptingRequests();
+    if (!_knownPluginIds.contains(pluginId)) return;
+    if (_activePluginAuthentications[pluginId]?.target case PluginAccountSignInTarget(accountId: final signingIn)
+        when signingIn == accountId) {
+      throw PluginAuthenticationConflictException(
+        conflict: PluginAuthenticationConflict(
+          pluginId: pluginId,
+          reasons: const [PluginAuthenticationConflictReason.inFlight],
+          current: _managementRowForPluginId(pluginId),
+        ),
+      );
+    }
+    await _lifecycleRepository.forgetAccount(pluginId: pluginId, accountId: accountId);
   }
 
   Future<PluginManagementResponse> command({
@@ -678,6 +700,7 @@ class PluginLifecycleService({
             return terminal;
           }(),
           PluginAuthenticationCompleted(:final suggestedLabel) => await _completeSignIn(
+            pluginId: pluginId,
             target: authentication.target,
             suggestedLabel: suggestedLabel,
           ),
@@ -741,13 +764,20 @@ class PluginLifecycleService({
   }
 
   /// Finishes a completed login: an added account's [PluginAccountSignInTarget.onSignedIn]
-  /// runs first, and its failure fails the sign-in.
+  /// runs first. When it fails, the plugin forgets the login it just stored,
+  /// so no secret outlives its account, and the sign-in fails.
   Future<PluginAuthenticationProgress> _completeSignIn({
+    required String pluginId,
     required PluginSignInTarget target,
     required String? suggestedLabel,
   }) async {
-    if (target case PluginAccountSignInTarget(:final onSignedIn)) {
-      await onSignedIn(suggestedLabel: suggestedLabel);
+    if (target case PluginAccountSignInTarget(:final accountId, :final onSignedIn)) {
+      try {
+        await onSignedIn(suggestedLabel: suggestedLabel);
+      } on Object {
+        await _lifecycleRepository.forgetAccount(pluginId: pluginId, accountId: accountId);
+        rethrow;
+      }
     }
     return const PluginAuthenticationProgress.completed();
   }
@@ -1879,12 +1909,7 @@ final class const _PluginManagementSnapshot({
   }
 }
 
-class const PluginManagementPluginNotFoundException({required final String pluginId}) implements Exception;
-
 class const PluginManagementConflictException({required final PluginLifecycleConflict conflict}) implements Exception;
-
-class const PluginAuthenticationConflictException({required final PluginAuthenticationConflict conflict})
-    implements Exception;
 
 enum PluginAuthenticationContinuationConflictReason() {
   noActive,

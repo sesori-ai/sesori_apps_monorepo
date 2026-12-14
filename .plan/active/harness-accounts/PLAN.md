@@ -206,7 +206,10 @@ inline or through a bash script, never a zsh variable.
 - `PluginLifecycleService` models the in-flight sign-in target with the same sealed type. For `account(id, label)` it
   skips the "setup must be authentication required" check (`plugin_lifecycle_service.dart:480-487`) and the
   post-sign-in setup inspection (`:671-677`); instead it requires the harness to be Ready and, on completion, calls
-  `HarnessAccountService` to create the row (label from the request, else `suggestedLabel`, else a numbered default).
+  `HarnessAccountService` to create the row (label from the request, else the trimmed `suggestedLabel` when it fits,
+  else "Account N" one past the highest N in use). When that insert fails, the plugin forgets the login it stored.
+  Removal goes through `PluginLifecycleService.forgetAccount`, which refuses (409 `inFlight`) while that account is
+  signing in.
   A re-sign-in of an existing account uses the same target with that account's id; on completion the plugin has
   replaced the token and the row stays as it is. There is still one in-flight sign-in per harness.
 

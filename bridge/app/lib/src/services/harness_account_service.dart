@@ -4,7 +4,6 @@ import "dart:math";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/harness_account_repository.dart";
-import "../repositories/plugin_lifecycle_repository.dart";
 import "harness_account_not_found_exception.dart";
 import "plugin_lifecycle_service.dart";
 import "plugin_sign_in_target.dart";
@@ -15,7 +14,6 @@ import "plugin_sign_in_target.dart";
 class HarnessAccountService({
   required final HarnessAccountRepository _repository,
   required final PluginLifecycleService _pluginLifecycleService,
-  required final PluginLifecycleRepository _pluginLifecycleRepository,
   required final Random _random,
 }) {
   static const int _idBytes = 16;
@@ -40,7 +38,8 @@ class HarnessAccountService({
       target: PluginSignInTarget.account(
         accountId: accountId,
         onSignedIn: ({required suggestedLabel}) async {
-          final name = label ?? suggestedLabel ?? "Account ${await _repository.count(pluginId: pluginId) + 1}";
+          final name =
+              label ?? _usableLabel(label: suggestedLabel) ?? await _repository.nextDefaultLabel(pluginId: pluginId);
           await _repository.add(accountId: accountId, pluginId: pluginId, label: name);
         },
       ),
@@ -61,12 +60,21 @@ class HarnessAccountService({
   }
 
   /// Removes [accountId] from [pluginId]. The plugin forgets its secret
-  /// first, so a failure never leaves a secret without its account. Its
+  /// first, so a failure never leaves a secret without its account; this is
+  /// refused while the account is signing in. Its
   /// sessions and the harness's remembered pick fall back to the computer's
   /// own login on their next turn.
   Future<void> removeAccount({required String pluginId, required String accountId}) async {
     await requireAccount(pluginId: pluginId, accountId: accountId);
-    await _pluginLifecycleRepository.forgetAccount(pluginId: pluginId, accountId: accountId);
+    await _pluginLifecycleService.forgetAccount(pluginId: pluginId, accountId: accountId);
     await _repository.delete(accountId: accountId);
+  }
+
+  /// [label] trimmed, or null when that is empty or longer than an account
+  /// name may be.
+  static String? _usableLabel({required String? label}) {
+    final trimmed = label?.trim();
+    if (trimmed == null || trimmed.isEmpty || trimmed.length > AddHarnessAccountRequest.maxLabelLength) return null;
+    return trimmed;
   }
 }

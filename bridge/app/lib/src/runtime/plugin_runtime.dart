@@ -225,6 +225,17 @@ class PluginRuntime({
     if (_slots.length != registrations.length) {
       throw ArgumentError.value(registrations, "registrations", "must not contain duplicate plugin ids");
     }
+    for (final registration in registrations) {
+      final descriptor = registration.descriptor;
+      if (descriptor is! PluginAccountsDescriptor &&
+          descriptor.managementCapabilities(config: registration.config).contains(PluginControlCapability.accounts)) {
+        throw ArgumentError.value(
+          descriptor.id,
+          "registrations",
+          "declares the accounts capability without implementing PluginAccountsDescriptor",
+        );
+      }
+    }
     _snapshotsSubject = BehaviorSubject<List<PluginRuntimeSnapshot>>.seeded(_buildSnapshots());
   }
 
@@ -466,11 +477,13 @@ class PluginRuntime({
   }
 
   /// Deletes the stored sign-in of the added account [accountId] when the
-  /// plugin keeps one. Works whether or not the plugin is running.
+  /// plugin keeps one. Works whether or not the plugin is running; an
+  /// unregistered plugin has nothing to forget.
   Future<void> forgetAccount({required String pluginId, required String accountId}) async {
-    final slot = _requireSlot(pluginId);
-    if (slot.registration.descriptor case final PluginAccountsDescriptor accounts) {
-      await accounts.forgetAccount(accountId: accountId, store: slot.registration.store);
+    final registration = _slots[pluginId]?.registration;
+    if (registration == null) return;
+    if (registration.descriptor case final PluginAccountsDescriptor accounts) {
+      await accounts.forgetAccount(accountId: accountId, store: registration.store);
     }
   }
 

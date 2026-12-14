@@ -1,7 +1,9 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../services/plugin_authentication_conflict_exception.dart";
 import "../services/plugin_lifecycle_service.dart";
+import "../services/plugin_management_plugin_not_found_exception.dart";
 import "../services/plugin_sign_in_target.dart";
 import "request_handler.dart";
 

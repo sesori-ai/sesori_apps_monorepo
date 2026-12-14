@@ -1,3 +1,4 @@
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../services/harness_account_service.dart";
@@ -19,7 +20,8 @@ class PostHarnessAccountHandler({required final HarnessAccountService _harnessAc
     final String? label;
     try {
       label = AddHarnessAccountRequest.fromJson(jsonDecodeMap(request.body ?? "{}")).label?.trim();
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      Log.w("POST ${request.path}: invalid add account body", error, stackTrace);
       return buildErrorResponse(request: request, status: 400, message: "invalid add account body");
     }
     if (label != null && (label.isEmpty || label.length > AddHarnessAccountRequest.maxLabelLength)) {

@@ -9,7 +9,8 @@ import "package:sesori_bridge/src/repositories/new_session_defaults_repository.d
 import "package:sesori_bridge/src/routing/harness_account_handlers.dart";
 import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
 import "package:sesori_bridge/src/services/harness_account_service.dart";
-import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/plugin_authentication_conflict_exception.dart";
+import "package:sesori_bridge/src/services/plugin_management_plugin_not_found_exception.dart";
 import "package:sesori_bridge/src/services/plugin_sign_in_target.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -27,19 +28,16 @@ void main() {
   late NewSessionDefaultsRepository defaults;
   late FakeSignInLifecycleService signIns;
   late List<String> events;
-  late FakeAccountsLifecycleRepository plugins;
 
   setUp(() async {
     db = createTestDatabase();
     dao = HarnessAccountDao(database: db);
     repository = HarnessAccountRepository(dao: dao);
-    signIns = FakeSignInLifecycleService();
     events = [];
-    plugins = FakeAccountsLifecycleRepository(events: events);
+    signIns = FakeSignInLifecycleService(events: events);
     service = HarnessAccountService(
       repository: repository,
       pluginLifecycleService: signIns,
-      pluginLifecycleRepository: plugins,
       random: Random(0),
     );
     defaults = NewSessionDefaultsRepository(dao: NewSessionDefaultsDao(database: db));
@@ -132,6 +130,11 @@ void main() {
     expect(missing.status, 404);
     expect(otherHarness.status, 404);
     expect(await dao.getAccount(id: "team"), isNotNull);
+
+    signIns.forgetError = const PluginAuthenticationConflictException(conflict: _conflict);
+    final signingIn = await handler.routeForTest(makeRequest("DELETE", "/plugin/codex/accounts/home"));
+    expect(signingIn.status, 409);
+    expect(await dao.getAccount(id: "home"), isNotNull);
   });
 
   group("adding an account", () {
@@ -158,15 +161,36 @@ void main() {
       expect(row?.label, "Side");
     });
 
-    test("falls back to the harness's suggested name, then to a numbered one", () async {
-      final suggested = await startAdd(label: null);
-      await suggested.onSignedIn(suggestedLabel: "me@example.com");
-      expect((await dao.getAccount(id: suggested.accountId))?.label, "me@example.com");
+    test("falls back to the harness's trimmed suggested name, then to a numbered one", () async {
+      Future<String?> addNamed({required String? suggestedLabel}) async {
+        signIns.started.clear();
+        final target = await startAdd(label: null);
+        await target.onSignedIn(suggestedLabel: suggestedLabel);
+        return (await dao.getAccount(id: target.accountId))?.label;
+      }
 
-      signIns.started.clear();
-      final numbered = await startAdd(label: null);
-      await numbered.onSignedIn(suggestedLabel: null);
-      expect((await dao.getAccount(id: numbered.accountId))?.label, "Account 4");
+      expect(await addNamed(suggestedLabel: "  me@example.com "), "me@example.com");
+      expect(await addNamed(suggestedLabel: null), "Account 1");
+      expect(await addNamed(suggestedLabel: "   "), "Account 2");
+      expect(await addNamed(suggestedLabel: "x" * (AddHarnessAccountRequest.maxLabelLength + 1)), "Account 3");
+    });
+
+    test("numbers a default name past the highest in use, so a removed one never returns", () async {
+      await dao.insertAccount(
+        account: const HarnessAccountDto(id: "a7", pluginId: "codex", label: "Account 7", createdAt: 4),
+      );
+      await dao.insertAccount(
+        account: const HarnessAccountDto(id: "a2", pluginId: "codex", label: "Account 2", createdAt: 5),
+      );
+      await dao.insertAccount(
+        account: const HarnessAccountDto(id: "a9", pluginId: "claude", label: "Account 9", createdAt: 6),
+      );
+      await service.removeAccount(pluginId: "codex", accountId: "a2");
+
+      final target = await startAdd(label: null);
+      await target.onSignedIn(suggestedLabel: null);
+
+      expect((await dao.getAccount(id: target.accountId))?.label, "Account 8");
     });
 
     test("gives each new account its own id", () async {
@@ -199,12 +223,12 @@ void main() {
   });
 
   test("removal makes the plugin forget the secret before the row goes", () async {
-    plugins.error = StateError("keychain locked");
+    signIns.forgetError = StateError("keychain locked");
 
     await expectLater(service.removeAccount(pluginId: "codex", accountId: "work"), throwsStateError);
     expect(await dao.getAccount(id: "work"), isNotNull);
 
-    plugins.error = null;
+    signIns.forgetError = null;
     await service.removeAccount(pluginId: "codex", accountId: "work");
 
     expect(events, ["forget codex/work"]);

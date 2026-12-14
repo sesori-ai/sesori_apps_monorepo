@@ -262,6 +262,16 @@ void main() {
     expect(events.single, isA<ProvisionFailed>());
   });
 
+  test("a plugin declaring accounts must be able to forget them", () {
+    expect(
+      () => _runtime(
+        factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+        descriptor: const _AccountsWithoutForgetDescriptor(),
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test("authenticate tells the plugin whose login it is, and forgetAccount reaches only an accounts plugin", () async {
     final targets = <PluginAuthenticationTarget>[];
     final forgotten = <String>[];
@@ -282,6 +292,7 @@ void main() {
     await operation.events.drain<void>();
     await runtime.forgetAccount(pluginId: "one", accountId: "a1");
     await plain.forgetAccount(pluginId: "one", accountId: "a1");
+    await runtime.forgetAccount(pluginId: "unregistered", accountId: "a1");
 
     expect(targets.single, isA<PluginAuthenticationAccountTarget>());
     expect(forgotten, ["a1"]);
@@ -2832,6 +2843,13 @@ class const _AccountsDescriptor({
     forgotten.add(accountId);
     forgetStores.add(store);
   }
+}
+
+class const _AccountsWithoutForgetDescriptor() extends _FakeDescriptor {
+  @override
+  Set<PluginControlCapability> managementCapabilities({required PluginConfig config}) => const {
+    PluginControlCapability.accounts,
+  };
 }
 
 class const _UnusedHostJsonStore() implements HostJsonStore {

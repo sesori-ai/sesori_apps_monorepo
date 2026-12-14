@@ -1,7 +1,9 @@
 import "dart:convert";
 
 import "package:sesori_bridge/src/routing/plugin_authentication_handlers.dart";
+import "package:sesori_bridge/src/services/plugin_authentication_conflict_exception.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/plugin_management_plugin_not_found_exception.dart";
 import "package:sesori_bridge/src/services/plugin_sign_in_target.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
