@@ -1603,7 +1603,7 @@ void main() {
 
       expect(await setCommand(), isA<PullRequestReplyTokenCommandAwaitingApproval>());
       expect(h.host.asked.single.sessionId, "child");
-      expect(h.host.asked.single.body, startsWith("Let the PR monitor run `mint {owner}`"));
+      expect(h.host.asked.single.body, contains('```\n["mint","{owner}"]\n```'));
       await h.service.reply(target: target, threadId: null, body: "A");
 
       h.host.asked.single.answer.complete(SesoriToolApprovalOutcome.allowed);

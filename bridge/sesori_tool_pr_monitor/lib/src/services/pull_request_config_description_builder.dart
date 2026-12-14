@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_monitor_config.dart";
 import "../repositories/models/pull_request_snapshot.dart" show sesoriReplyMarker;
@@ -33,9 +35,12 @@ class const PullRequestConfigDescriptionBuilder() {
   static const String replyTokenApprovalTitle = "Sesori: PR monitor reply account";
 
   /// The card's Markdown for letting the bridge run [command] to get the
-  /// token replies post with.
+  /// token replies post with. The command shows as its JSON argument list in
+  /// a code block, with backticks escaped, so every argument reads exactly as
+  /// it runs.
   String replyTokenApprovalBody({required List<String> command}) =>
-      "Let the PR monitor run `${command.join(" ")}` to get the GitHub token it posts PR replies with?\n\n"
+      "Let the PR monitor run this command to get the GitHub token it posts PR replies with?\n\n"
+      "```\n${jsonEncode(command).replaceAll("`", r"\u0060")}\n```\n\n"
       "The command runs on this computer each time an agent replies on a PR, with `{owner}` replaced by the PR's "
       "owner. Replies then come from the token's account, such as the Sesori Bot app, instead of your GitHub account.";
 

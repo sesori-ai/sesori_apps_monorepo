@@ -24,6 +24,16 @@ void main() {
     );
   });
 
+  test("the reply token card shows every argument as it runs, with no Markdown in it", () {
+    expect(
+      builder.replyTokenApprovalBody(command: ["mint token", "--x=`rm`", "a\nb"]),
+      startsWith(
+        "Let the PR monitor run this command to get the GitHub token it posts PR replies with?\n\n"
+        '```\n["mint token","--x=\\u0060rm\\u0060","a\\nb"]\n```\n\n',
+      ),
+    );
+  });
+
   test("the settings line lists repository settings and reminders that are off", () {
     expect(
       builder.settingsText(config: withOverride.copyWith(autoMerge: true, idleReminderMinutes: null)),
