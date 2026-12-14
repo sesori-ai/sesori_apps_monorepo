@@ -328,7 +328,7 @@ void main() {
     await _settle();
     when(
       () => service.removeAccount(pluginId: "one", accountId: "work"),
-    ).thenAnswer((_) async => const HarnessAccountRemoveResult.notFound());
+    ).thenAnswer((_) async => const HarnessAccountRemoveResult.uncertain());
 
     await cubit.removeAccount(pluginId: "one", accountId: "work");
 
@@ -338,7 +338,7 @@ void main() {
       isA<PluginManagementActionFailed>().having(
         (failure) => failure.error,
         "error",
-        const PluginManagementActionError.notFound(),
+        const PluginManagementActionError.uncertain(),
       ),
     );
   });

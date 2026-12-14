@@ -108,6 +108,12 @@ void main() {
       expect(p.pathParams, equals({"id": "abc123"}));
     });
 
+    test("decodes percent-encoded path params", () {
+      final h = _StubHandler(method: HttpMethod.get, path: "/plugin/:id/accounts/:accountId");
+      final p = h.extractParams(makeRequest("GET", "/plugin/codex/accounts/${Uri.encodeComponent("a-b_c==")}"));
+      expect(p.pathParams, equals({"id": "codex", "accountId": "a-b_c=="}));
+    });
+
     test("extracts multiple path params", () {
       final h = _StubHandler(method: HttpMethod.get, path: "/org/:orgId/repo/:repoId");
       final p = h.extractParams(makeRequest("GET", "/org/my-org/repo/my-repo"));

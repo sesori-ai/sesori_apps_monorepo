@@ -59,8 +59,8 @@ class PluginRepository({required final PluginApi _api}) {
 
   Future<HarnessAccountRemoveResult> removeAccount({required String pluginId, required String accountId}) async {
     return switch (await _api.removeAccount(pluginId: pluginId, accountId: accountId)) {
-      SuccessResponse() => const HarnessAccountRemoveResult.removed(),
-      ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => const HarnessAccountRemoveResult.notFound(),
+      SuccessResponse() ||
+      ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => const HarnessAccountRemoveResult.removed(),
       ErrorResponse(
         error: JsonParsingError() ||
             EmptyResponseError() ||

@@ -302,10 +302,6 @@ class PluginManagementCubit({
       target: target,
       action: switch (result) {
         HarnessAccountRemoveResultRemoved() => const PluginManagementActionState.idle(),
-        HarnessAccountRemoveResultNotFound() => PluginManagementActionState.failed(
-          target: target,
-          error: const PluginManagementActionError.notFound(),
-        ),
         HarnessAccountRemoveResultUncertain() => PluginManagementActionState.failed(
           target: target,
           error: const PluginManagementActionError.uncertain(),

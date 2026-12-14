@@ -333,6 +333,10 @@ class const _HarnessControlCard({
               availability: accounts,
               plugin: plugin,
               blocked: blocked || globalActionBlocked || action.blocksControls || authenticationActive,
+              setupReady: setupReady,
+              // A dismissed account sign-in has no other way back to its sheet.
+              viewSignIn: authenticationForThisHarness && !showAuthentication,
+              signInStarting: authenticationStarting,
             ),
           ],
           if (showSetupRefresh || showRestart) ...[
@@ -407,11 +411,17 @@ class const _HarnessAccounts({
   required final HarnessAccountsAvailability availability,
   required final PluginManagementMetadata plugin,
   required final bool blocked,
+
+  /// Signing in needs a ready harness; removing an account does not.
+  required final bool setupReady,
+  required final bool viewSignIn,
+  required final bool signInStarting,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final pluginId = plugin.setup.id;
+    final canSignIn = !blocked && setupReady;
     if (availability == HarnessAccountsAvailability.notOnWindows) {
       return SettingsSection(
         title: loc.harnessAccountsTitle,
@@ -452,7 +462,7 @@ class const _HarnessAccounts({
                     leadingIcon: TablerRegular.login,
                     isSelected: false,
                     shortcutLabel: null,
-                    isEnabled: !blocked,
+                    isEnabled: canSignIn,
                     onTap: () => unawaited(
                       cubit.startAuthentication(
                         pluginId: pluginId,
@@ -485,12 +495,23 @@ class const _HarnessAccounts({
                 ),
               ),
             ),
-          PregoGroupedRow(
-            key: Key("harness_accounts_add_$pluginId"),
-            icon: TablerRegular.plus,
-            title: Text(loc.harnessAccountsAdd),
-            onTap: blocked ? null : () => unawaited(_addAccount(context: context, cubit: cubit, pluginId: pluginId)),
-          ),
+          if (viewSignIn)
+            PregoGroupedRow(
+              key: Key("harness_accounts_view_sign_in_$pluginId"),
+              icon: TablerRegular.login,
+              title: Text(loc.harnessAuthenticationViewProgress),
+              trailing: signInStarting ? const PregoActivityIndicator(color: null) : null,
+              onTap: signInStarting ? null : () => unawaited(_showAuthenticationSheet(context: context, cubit: cubit)),
+            )
+          else
+            PregoGroupedRow(
+              key: Key("harness_accounts_add_$pluginId"),
+              icon: TablerRegular.plus,
+              title: Text(loc.harnessAccountsAdd),
+              onTap: canSignIn
+                  ? () => unawaited(_addAccount(context: context, cubit: cubit, pluginId: pluginId))
+                  : null,
+            ),
         ],
       ),
     );

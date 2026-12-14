@@ -1177,6 +1177,63 @@ void main() {
       expect(find.text("Accounts aren't available on Windows yet."), findsNothing);
     });
 
+    testWidgets("signing in waits for a ready harness while Remove stays available", (tester) async {
+      phone(tester: tester);
+      publish(
+        plugins: [codex.copyWith(setup: codex.setup.copyWith(state: PluginSetupState.authenticationRequired))],
+      );
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<PregoGroupedRow>(find.byKey(Key("harness_accounts_add_${Harness.codex.name}"))).onTap,
+        isNull,
+      );
+      await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("harness_account_sign_in_work")));
+      await tester.pumpAndSettle();
+      verifyNever(
+        () => service.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          target: any(named: "target"),
+        ),
+      );
+
+      when(
+        () => service.countAccountSessions(pluginId: Harness.codex.name, accountId: "work"),
+      ).thenAnswer((_) async => 0);
+      // A disabled entry leaves the menu open.
+      await tester.tap(find.byKey(const Key("harness_account_remove_work")));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("harness_account_remove_confirm")), findsOneWidget);
+    });
+
+    testWidgets("a dismissed account sign-in reopens from the accounts section", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex]);
+      final challenge = PluginAuthenticationDeviceCodeChallenge(
+        verificationUri: Uri.parse("https://auth.example/device"),
+        userCode: "ABCD-EFGH",
+      );
+      authenticationChallenges.add({Harness.codex.name: challenge});
+      const target = PluginAuthenticationTarget.existingAccount(accountId: "work");
+      when(
+        () => service.startAuthentication(pluginId: Harness.codex.name, target: target),
+      ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(Duration.zero);
+        await cubit.startAuthentication(pluginId: Harness.codex.name, target: target);
+      });
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Add account"), findsNothing);
+      await tester.tap(find.byKey(Key("harness_accounts_view_sign_in_${Harness.codex.name}")));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
+    });
+
     testWidgets("Add account starts a sign-in for a new account with the name typed", (tester) async {
       phone(tester: tester);
       stubStart();

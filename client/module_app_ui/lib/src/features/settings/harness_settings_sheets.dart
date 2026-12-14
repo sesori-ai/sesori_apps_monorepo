@@ -878,9 +878,12 @@ class _AddAccountSheetState() extends State<_AddAccountSheet> {
             key: const Key("harness_account_name_field"),
             controller: _controller,
             label: loc.harnessAccountsNameLabel,
-            hintText: widget.pluginId == Harness.codex.name
-                ? loc.harnessAccountsNameHintCodex
-                : loc.harnessAccountsNameHintClaude,
+            // Each hint names the harness' own fallback label; others get none.
+            hintText: switch (Harness.values.asNameMap()[widget.pluginId]) {
+              Harness.codex => loc.harnessAccountsNameHintCodex,
+              Harness.claude => loc.harnessAccountsNameHintClaude,
+              _ => null,
+            },
             autofocus: true,
             autocorrect: false,
             textInputAction: TextInputAction.done,

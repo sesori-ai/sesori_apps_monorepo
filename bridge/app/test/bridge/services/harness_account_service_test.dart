@@ -151,10 +151,7 @@ void main() {
     final otherHarness = await handler.routeForTest(makeRequest("GET", "/plugin/codex/accounts/team/sessions/count"));
 
     expect(counted.status, 200);
-    expect(
-      HarnessAccountSessionCountResponse.fromJson(jsonDecode(counted.body ?? "") as Map<String, dynamic>).count,
-      2,
-    );
+    expect(HarnessAccountSessionCountResponse.fromJson(jsonDecodeMap(counted.body ?? "")).count, 2);
     expect(otherHarness.status, 404);
   });
 

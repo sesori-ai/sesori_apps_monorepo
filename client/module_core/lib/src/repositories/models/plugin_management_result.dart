@@ -200,9 +200,8 @@ final class const PluginAuthenticationTargetExistingAccount({required final Stri
     extends PluginAuthenticationTarget;
 
 sealed class const HarnessAccountRemoveResult() {
+  /// Also returned when the bridge no longer has the account: it is gone either way.
   const factory removed() = HarnessAccountRemoveResultRemoved;
-
-  const factory notFound() = HarnessAccountRemoveResultNotFound;
 
   /// The request was sent but its outcome is unknown.
   const factory uncertain() = HarnessAccountRemoveResultUncertain;
@@ -211,8 +210,6 @@ sealed class const HarnessAccountRemoveResult() {
 }
 
 final class const HarnessAccountRemoveResultRemoved() extends HarnessAccountRemoveResult;
-
-final class const HarnessAccountRemoveResultNotFound() extends HarnessAccountRemoveResult;
 
 final class const HarnessAccountRemoveResultUncertain() extends HarnessAccountRemoveResult;
 

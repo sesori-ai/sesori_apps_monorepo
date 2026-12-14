@@ -454,7 +454,7 @@ void main() {
       expect(await remove(ApiResponse.success(const SuccessEmptyResponse())), isA<HarnessAccountRemoveResultRemoved>());
       expect(
         await remove(ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null))),
-        isA<HarnessAccountRemoveResultNotFound>(),
+        isA<HarnessAccountRemoveResultRemoved>(),
       );
       expect(
         await remove(ApiResponse.error(ApiError.dartHttpClient(TimeoutException("lost")))),
