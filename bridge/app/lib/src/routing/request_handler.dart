@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/session_archived_read_only_exception.dart";
 import "../repositories/models/project_not_found_exception.dart";
+import "../services/harness_account_not_found_exception.dart";
 import "../services/scheduled_task_request_exception.dart";
 import "../services/session_branch_refused_exception.dart";
 import "../services/session_prompt_refused_exception.dart";
@@ -182,6 +183,8 @@ abstract class const RequestHandlerBase({
       return await handleInternal(request: request, targetParams: targetParams);
     } on ProjectNotFoundException {
       return buildErrorResponse(request: request, status: 404, message: "project not found");
+    } on HarnessAccountNotFoundException {
+      return buildErrorResponse(request: request, status: 404, message: "account not found");
     } on SessionArchivedReadOnlyException catch (error) {
       return buildArchivedRejectionResponse(request: request, rejection: error.rejection);
     } on StaleSessionPromptOptionsException catch (error) {

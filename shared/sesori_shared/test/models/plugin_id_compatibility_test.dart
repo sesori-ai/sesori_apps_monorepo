@@ -21,6 +21,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
 
       expect(Session.fromJson(session.toJson()).pluginId, "opencode");
@@ -55,6 +56,7 @@ void main() {
       command: null,
       variant: null,
       dedicatedWorktree: false,
+      accountId: null,
     );
 
     test("round-trips a non-null value", () {

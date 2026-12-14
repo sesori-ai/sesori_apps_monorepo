@@ -237,11 +237,15 @@ class SessionOptionsService({
     final resolved = await outcome;
     if (resolved case SessionOptionsAvailable(:final response)) {
       try {
-        final defaults = await _newSessionDefaultsRepository.read(pluginId: pluginId);
-        return SessionOptionsAvailable(response: response.copyWith(lastUsedPromptDefaults: defaults));
+        final (:defaults, :accountId) = await _newSessionDefaultsRepository.read(pluginId: pluginId);
+        return SessionOptionsAvailable(
+          response: response.copyWith(lastUsedPromptDefaults: defaults, lastUsedAccountId: accountId),
+        );
       } on Object catch (error, stackTrace) {
         Log.w("Failed to read new-session defaults for plugin $pluginId", error, stackTrace);
-        return SessionOptionsAvailable(response: response.copyWith(lastUsedPromptDefaults: null));
+        return SessionOptionsAvailable(
+          response: response.copyWith(lastUsedPromptDefaults: null, lastUsedAccountId: null),
+        );
       }
     }
     return resolved;

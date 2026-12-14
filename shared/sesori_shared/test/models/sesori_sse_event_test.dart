@@ -363,6 +363,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
       const event = SesoriSseEvent.sessionCreated(info: session);
       final json = event.toJson();
@@ -401,6 +402,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
       const event = SesoriSseEvent.sessionUpdated(info: session);
       final json = event.toJson();
@@ -437,6 +439,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
       const event = SesoriSseEvent.sessionDeleted(info: session);
       final json = event.toJson();
@@ -751,6 +754,7 @@ void main() {
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         ),
       );
       expect(created, isA<SesoriSessionEvent>());
@@ -775,6 +779,7 @@ void main() {
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         ),
       );
       expect(updated, isA<SesoriSessionEvent>());
@@ -799,6 +804,7 @@ void main() {
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         ),
       );
       expect(deleted, isA<SesoriSessionEvent>());
@@ -1065,6 +1071,7 @@ void main() {
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         ),
       ).toJson();
       expect(json['type'], 'session.created');
@@ -1089,6 +1096,7 @@ void main() {
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         ),
       ).toJson();
       expect(json['type'], 'session.updated');
@@ -1113,6 +1121,7 @@ void main() {
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         ),
       ).toJson();
       expect(json['type'], 'session.deleted');

@@ -1171,6 +1171,7 @@ SessionOptionsOutcome _offering({required List<String> models, required bool sta
     commands: const CommandListResponse(items: []),
     lastUsedPromptDefaults: null,
     stale: stale,
+    lastUsedAccountId: null,
   ),
 );
 
@@ -1223,6 +1224,7 @@ Session _session({required String id, required SessionApprovalMode? approvalOver
   pinOrder: null,
   scheduledTask: null,
   interruption: null,
+  accountId: null,
 );
 
 class _FakeLifecycle() implements SessionLifecycleService {

@@ -54,6 +54,10 @@ enum PluginManagementCapability() {
   idleTimeout,
   install,
   authentication,
+
+  /// The harness can run sessions on added accounts beside the computer's
+  /// own login. Older apps read it as [unknown] and show no account UI.
+  accounts,
   unknown,
 }
 
@@ -186,9 +190,29 @@ sealed class PluginManagementMetadata with _$PluginManagementMetadata {
     /// user. Null when the harness has not failed or gave no such reason; older
     /// bridges omit it, which reads the same.
     required String? failureReason,
+
+    /// The accounts added for this harness beside the computer's own login,
+    /// oldest first. Empty when none were added or the harness has no
+    /// [PluginManagementCapability.accounts].
+    // COMPATIBILITY 2026-12-14 (v2.0.0): Bridges before harness accounts omit
+    // accounts, which honestly means none were added. Remove @Default once the
+    // minimum supported bridge always sends it.
+    @Default(<HarnessAccountSummary>[]) List<HarnessAccountSummary> accounts,
   }) = _PluginManagementMetadata;
 
   factory fromJson(Map<String, dynamic> json) => _$PluginManagementMetadataFromJson(json);
+}
+
+/// An account added for a harness beside the computer's own login. The bridge
+/// keeps its sign-in secret; only the id and the name the user sees travel.
+@Freezed(fromJson: true, toJson: true)
+sealed class HarnessAccountSummary with _$HarnessAccountSummary {
+  const factory({
+    required String id,
+    required String label,
+  }) = _HarnessAccountSummary;
+
+  factory fromJson(Map<String, dynamic> json) => _$HarnessAccountSummaryFromJson(json);
 }
 
 @Freezed(

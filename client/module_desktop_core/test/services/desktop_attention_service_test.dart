@@ -38,6 +38,7 @@ const _session = Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 void main() {

@@ -15,6 +15,36 @@ import "../helpers/plugin_runtime_test_support.dart";
 import "../helpers/test_helpers.dart";
 
 void main() {
+  test("publishes each harness's added accounts and clears them again", () async {
+    final repository = _CommandLifecycleRepository(
+      inspectionResult: const PluginSetupReady(),
+      inspectionGate: null,
+      startFailureMessage: null,
+    );
+    addTearDown(repository.dispose);
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: const {},
+      disabledPluginIds: const {},
+      setupById: const {"one": PluginSetupReady()},
+    );
+    addTearDown(service.dispose);
+    expect(service.managementSnapshot.plugins.single.accounts, isEmpty);
+
+    const work = HarnessAccountSummary(id: "work", label: "Work");
+    service.replaceAccounts(
+      accountsByPluginId: const {
+        "one": [work],
+        "other": [HarnessAccountSummary(id: "x", label: "X")],
+      },
+    );
+    expect(service.managementSnapshot.plugins.single.accounts, const [work]);
+
+    service.replaceAccounts(accountsByPluginId: const {});
+    expect(service.managementSnapshot.plugins.single.accounts, isEmpty);
+  });
+
   test("maps authoritative setup without exposing managed install", () async {
     final repository = _CommandLifecycleRepository(
       inspectionResult: const PluginSetupReady(),

@@ -5,6 +5,8 @@ part of 'scheduled_task_dao.dart';
 // ignore_for_file: type=lint
 mixin _$ScheduledTaskDaoMixin on DatabaseAccessor<AppDatabase> {
   $ProjectsTableTable get projectsTable => attachedDatabase.projectsTable;
+  $HarnessAccountsTableTable get harnessAccountsTable =>
+      attachedDatabase.harnessAccountsTable;
   $SessionTableTable get sessionTable => attachedDatabase.sessionTable;
   $ScheduledTasksTableTable get scheduledTasksTable =>
       attachedDatabase.scheduledTasksTable;
@@ -18,6 +20,11 @@ class ScheduledTaskDaoManager {
   ScheduledTaskDaoManager(this._db);
   $$ProjectsTableTableTableManager get projectsTable =>
       $$ProjectsTableTableTableManager(_db.attachedDatabase, _db.projectsTable);
+  $$HarnessAccountsTableTableTableManager get harnessAccountsTable =>
+      $$HarnessAccountsTableTableTableManager(
+        _db.attachedDatabase,
+        _db.harnessAccountsTable,
+      );
   $$SessionTableTableTableManager get sessionTable =>
       $$SessionTableTableTableManager(_db.attachedDatabase, _db.sessionTable);
   $$ScheduledTasksTableTableTableManager get scheduledTasksTable =>

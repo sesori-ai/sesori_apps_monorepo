@@ -2082,6 +2082,7 @@ BridgeSseSessionUpdated _lateSessionUpdate({required String pluginId}) {
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     ).toJson(),
     titleChanged: true,
   );

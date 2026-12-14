@@ -293,6 +293,7 @@ void main() {
 
       sessionDao.setSession(
         const SessionDto(
+          accountId: null,
           fastMode: false,
           pluginId: "opencode",
           sessionId: "s1",
@@ -372,6 +373,7 @@ void main() {
 
       sessionDao.setSession(
         const SessionDto(
+          accountId: null,
           fastMode: false,
           pluginId: "opencode",
           sessionId: "s1",
@@ -444,6 +446,7 @@ void main() {
 
       sessionDao.setSession(
         const SessionDto(
+          accountId: null,
           fastMode: false,
           pluginId: "opencode",
           sessionId: "s1",
@@ -476,6 +479,7 @@ void main() {
       );
       sessionDao.setSession(
         const SessionDto(
+          accountId: null,
           fastMode: false,
           pluginId: "opencode",
           sessionId: "s2",
@@ -532,6 +536,7 @@ void main() {
 
       sessionDao.setSession(
         const SessionDto(
+          accountId: null,
           fastMode: false,
           pluginId: "opencode",
           sessionId: "s1",
@@ -585,6 +590,7 @@ void main() {
 
       sessionDao.setSession(
         const SessionDto(
+          accountId: null,
           fastMode: false,
           pluginId: "opencode",
           sessionId: "s1",

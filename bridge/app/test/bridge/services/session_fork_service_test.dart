@@ -2,6 +2,7 @@ import "dart:convert";
 import "dart:io" show FileSystemEntityType;
 
 import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
@@ -207,6 +208,31 @@ void main() {
       await fork(const ForkPoint.latest());
 
       expect(plugin.forks, [(sessionId: "backend-s1", throughMessageId: "a2")]);
+    });
+
+    test("a fork keeps its origin's account", () async {
+      await HarnessAccountDao(database: db).insertAccount(
+        account: const HarnessAccountDto(id: "work", pluginId: "fake", label: "Work", createdAt: 1),
+      );
+      await db.sessionDao.setAccount(sessionId: "s1", accountId: "work");
+
+      final forked = await fork(const ForkPoint.latest());
+
+      expect((await db.sessionDao.getSession(sessionId: forked.id))?.accountId, "work");
+    });
+
+    test("a fork whose origin's account is removed meanwhile lands on the computer's login", () async {
+      final accounts = HarnessAccountDao(database: db);
+      await accounts.insertAccount(
+        account: const HarnessAccountDto(id: "work", pluginId: "fake", label: "Work", createdAt: 1),
+      );
+      await db.sessionDao.setAccount(sessionId: "s1", accountId: "work");
+      plugin.onFork = () => accounts.deleteAccount(id: "work");
+
+      final forked = await fork(const ForkPoint.latest());
+
+      expect(plugin.forks, hasLength(1));
+      expect((await db.sessionDao.getSession(sessionId: forked.id))?.accountId, isNull);
     });
 
     test("latest skips the running turn", () async {
@@ -657,6 +683,7 @@ PluginMessageWithParts _agent({required String id, required String text}) => Plu
 class _FakeForkPlugin() extends FakeBridgePlugin implements SessionForkPluginApi {
   final Map<String, List<PluginMessageWithParts>> messagesByBackendId = {};
   final List<({String sessionId, String throughMessageId})> forks = [];
+  Future<void> Function()? onFork;
   List<PluginProjectActivitySummary> activeSummaries = [];
   Object? forkError;
 
@@ -704,6 +731,7 @@ class _FakeForkPlugin() extends FakeBridgePlugin implements SessionForkPluginApi
   Future<PluginSession> forkSession({required String sessionId, required String throughMessageId}) async {
     if (forkError case final error?) throw error;
     forks.add((sessionId: sessionId, throughMessageId: throughMessageId));
+    await onFork?.call();
     return const PluginSession(
       id: "backend-fork",
       projectID: "/repo",

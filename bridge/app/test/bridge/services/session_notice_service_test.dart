@@ -394,6 +394,7 @@ final class _Sessions() implements SessionRepository {
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         );
 
   @override

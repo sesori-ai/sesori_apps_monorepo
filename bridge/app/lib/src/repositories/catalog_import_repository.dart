@@ -1016,6 +1016,7 @@ class CatalogImportRepository({
       forkedFromSessionId: existing?.forkedFromSessionId,
       forkedFromTitle: existing?.forkedFromTitle,
       scheduledTaskId: existing?.scheduledTaskId,
+      accountId: existing?.accountId,
     );
   }
 

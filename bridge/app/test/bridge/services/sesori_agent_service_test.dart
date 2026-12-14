@@ -2697,6 +2697,7 @@ class _SessionCreation({required final AppDatabase db}) implements SessionCreati
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
   }
 
@@ -2754,6 +2755,7 @@ const _offering = SessionOptionsAvailable(
     commands: CommandListResponse(items: []),
     lastUsedPromptDefaults: null,
     stale: false,
+    lastUsedAccountId: null,
   ),
 );
 

@@ -96,6 +96,12 @@ sealed class const Session._() with _$Session {
     // The PRs the bridge's PR monitor watches for this root session, merged ones included.
     // COMPATIBILITY 2026-11-25 (v1.16.0): Bridges before the PR monitor omit the list, which honestly means none. Remove the default once the minimum supported bridge always sends it.
     @Default(<SessionPullRequestWatch>[]) List<SessionPullRequestWatch> pullRequestWatches,
+    // The added harness account this session runs on, or null for the
+    // computer's own login. An account removed later falls back to that login.
+    // COMPATIBILITY 2026-12-14 (v2.0.0): Bridges before harness accounts omit
+    // accountId, which reads as null: their sessions all run on the computer's
+    // own login. Nothing to remove, since null keeps that meaning.
+    required String? accountId,
   }) = _Session;
 
   factory fromJson(Map<String, dynamic> json) => _$SessionFromJson(json);

@@ -1094,6 +1094,7 @@ void main() {
         int? archivedAt,
         required int? activityAt,
       }) => SessionDto(
+        accountId: null,
         sessionId: sessionId,
         backendSessionId: sessionId,
         projectId: projectId,

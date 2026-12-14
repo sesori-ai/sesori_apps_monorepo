@@ -44,6 +44,7 @@ void main() {
         agent: "build",
         model: AgentModel(providerID: "openai", modelID: "gpt-5", variant: "high"),
       ),
+      lastUsedAccountId: "work",
     );
 
     final json = response.toJson();
@@ -58,6 +59,8 @@ void main() {
       SessionOptionsResponse.fromJson({...json}..remove("lastUsedPromptDefaults")).lastUsedPromptDefaults,
       isNull,
     );
+    // An older bridge remembers no account, so the computer's login is picked.
+    expect(SessionOptionsResponse.fromJson({...json}..remove("lastUsedAccountId")).lastUsedAccountId, isNull);
   });
 
   test("session options errors round-trip known codes and authentication guidance", () {

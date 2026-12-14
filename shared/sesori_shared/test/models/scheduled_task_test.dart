@@ -160,6 +160,7 @@ void main() {
       scheduledTask: SessionScheduledTaskMark(taskId: "task-1", name: "Morning triage", kind: ScheduledTaskKind.once),
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
 
     expect(Session.fromJson(roundTrip(session.toJson())).scheduledTask, session.scheduledTask);

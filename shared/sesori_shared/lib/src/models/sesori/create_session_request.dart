@@ -29,6 +29,13 @@ sealed class CreateSessionRequest with _$CreateSessionRequest {
     // COMPATIBILITY 2026-09-23 (v1.9.0): Apps before fast mode omit fastMode and cannot select it, so the session starts at normal speed. Remove @Default and require the field once the minimum supported app always sends it.
     @Default(false) bool fastMode,
     required bool dedicatedWorktree,
+
+    /// The added harness account the session runs on, or null for the
+    /// computer's own login.
+    // COMPATIBILITY 2026-12-14 (v2.0.0): Apps before harness accounts omit
+    // accountId, which reads as null: their sessions run on the computer's own
+    // login, as before. Nothing to remove, since null keeps that meaning.
+    required String? accountId,
   }) = _CreateSessionRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$CreateSessionRequestFromJson(json);

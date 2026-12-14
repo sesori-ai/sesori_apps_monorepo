@@ -183,6 +183,7 @@ const _optionsResponse = SessionOptionsResponse(
   providers: ProviderListResponse(items: [], connectedOnly: true),
   commands: CommandListResponse(items: []),
   lastUsedPromptDefaults: null,
+  lastUsedAccountId: null,
 );
 
 class _FakeSessionOptionsService() implements SessionOptionsService {

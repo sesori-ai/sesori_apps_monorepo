@@ -32,6 +32,7 @@ _CreateSessionRequest _$CreateSessionRequestFromJson(Map json) =>
             ),
       fastMode: json['fastMode'] as bool? ?? false,
       dedicatedWorktree: json['dedicatedWorktree'] as bool,
+      accountId: json['accountId'] as String?,
     );
 
 Map<String, dynamic> _$CreateSessionRequestToJson(
@@ -47,6 +48,7 @@ Map<String, dynamic> _$CreateSessionRequestToJson(
   'variant': ?instance.variant?.toJson(),
   'fastMode': instance.fastMode,
   'dedicatedWorktree': instance.dedicatedWorktree,
+  'accountId': ?instance.accountId,
 };
 
 const _$CommandSourceEnumMap = {

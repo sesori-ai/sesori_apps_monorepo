@@ -535,6 +535,7 @@ void main() {
         agent: "review",
         model: AgentModel(providerID: "provider-1", modelID: "model-1", variant: "high"),
       ),
+      lastUsedAccountId: null,
     );
     when(
       () => api.loadSessionOptions(

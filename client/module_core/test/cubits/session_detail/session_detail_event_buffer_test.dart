@@ -305,6 +305,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
       globalEvents.add(
         SseEvent(data: const SesoriSessionCreated(info: childSession)),

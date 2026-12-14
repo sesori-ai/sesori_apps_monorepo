@@ -80,6 +80,7 @@ void main() {
   test("SessionCatalogMapper maps stable identity and projection metadata", () {
     const mapper = SessionCatalogMapper();
     const row = SessionDto(
+      accountId: null,
       fastMode: false,
       sessionId: "sesori-id",
       backendSessionId: "backend-id",
@@ -131,6 +132,7 @@ void main() {
   test("SessionCatalogMapper reports live activity newer than the backend's updated time", () {
     const mapper = SessionCatalogMapper();
     const base = SessionDto(
+      accountId: null,
       fastMode: false,
       sessionId: "sesori-id",
       backendSessionId: "backend-id",
@@ -179,6 +181,7 @@ void main() {
 
   test("StoredSessionMapper projects the fields repository consumers need", () {
     const row = SessionDto(
+      accountId: null,
       fastMode: false,
       sessionId: "sesori-id",
       backendSessionId: "backend-id",

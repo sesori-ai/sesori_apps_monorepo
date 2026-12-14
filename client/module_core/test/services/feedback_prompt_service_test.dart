@@ -54,6 +54,7 @@ Session _childSession({required String id}) => Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 void main() {

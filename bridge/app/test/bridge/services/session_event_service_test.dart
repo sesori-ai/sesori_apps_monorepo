@@ -710,6 +710,7 @@ void main() {
               scheduledTask: null,
               interruption: null,
               forkedFrom: null,
+              accountId: null,
             ).toJson(),
           ),
         ),
@@ -1607,6 +1608,7 @@ void main() {
               scheduledTask: null,
               interruption: null,
               forkedFrom: null,
+              accountId: null,
             ).toJson(),
             titleChanged: false,
           ),
@@ -1798,6 +1800,7 @@ void main() {
               scheduledTask: null,
               interruption: null,
               forkedFrom: null,
+              accountId: null,
             ).toJson(),
           ),
         ),
@@ -1830,6 +1833,7 @@ void main() {
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         ).toJson(),
         titleChanged: false,
       );
@@ -1956,6 +1960,7 @@ Map<String, dynamic> _sessionInfo({
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   ).toJson();
 }
 

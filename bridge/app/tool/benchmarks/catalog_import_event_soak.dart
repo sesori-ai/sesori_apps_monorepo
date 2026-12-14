@@ -553,6 +553,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
     await database.sessionDao.upsertSessionRows(
       rows: [
         SessionDto(
+          accountId: null,
           fastMode: false,
           sessionId: _sentinelSessionId,
           backendSessionId: fixture.sessions.first.id,
@@ -638,6 +639,7 @@ class const _CatalogImportEventSoak({required final _BenchmarkConfiguration _con
           scheduledTask: null,
           interruption: null,
           forkedFrom: null,
+          accountId: null,
         ).toJson(),
         titleChanged: false,
       ),

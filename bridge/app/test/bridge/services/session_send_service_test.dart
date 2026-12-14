@@ -980,6 +980,7 @@ Session _session({
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 final class _Sessions() implements SessionRepository {

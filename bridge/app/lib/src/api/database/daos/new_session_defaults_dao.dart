@@ -23,9 +23,17 @@ class NewSessionDefaultsDao({required AppDatabase database})
           agent: Value(row.agent),
           agentModel: Value(row.agentModel),
           fastMode: Value(row.fastMode),
+          accountId: Value(row.accountId),
         ),
         target: [newSessionDefaultsTable.pluginId],
       ),
     );
+  }
+
+  /// Whether the harness account [accountId] exists.
+  Future<bool> harnessAccountExists({required String accountId}) async {
+    final accounts = attachedDatabase.harnessAccountsTable;
+    final row = await (select(accounts)..where((t) => t.id.equals(accountId))).getSingleOrNull();
+    return row != null;
   }
 }

@@ -567,5 +567,6 @@ Session _session({
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 }

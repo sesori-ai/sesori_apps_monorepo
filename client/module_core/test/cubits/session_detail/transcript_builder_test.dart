@@ -110,6 +110,7 @@ Session _child(String id, {String? title}) => Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 ToolState _taskState(ToolStatus status) =>

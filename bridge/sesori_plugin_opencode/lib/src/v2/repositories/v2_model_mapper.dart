@@ -63,6 +63,7 @@ class const V2ModelMapper({required final String _pluginId}) {
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 
   shared.Session mapSessionDetails({

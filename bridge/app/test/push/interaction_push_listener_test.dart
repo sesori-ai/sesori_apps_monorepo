@@ -119,5 +119,6 @@ Session _session({required String id}) {
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 }

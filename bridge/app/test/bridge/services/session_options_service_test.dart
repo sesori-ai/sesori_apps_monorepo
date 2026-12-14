@@ -1,6 +1,8 @@
 import "dart:async";
 import "dart:io";
 
+import "package:sesori_bridge/src/api/database/daos/new_session_defaults_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/session_options_cache_key.dart";
 import "package:sesori_bridge/src/repositories/new_session_defaults_repository.dart";
 import "package:sesori_bridge/src/repositories/session_options_repository.dart";
@@ -53,7 +55,8 @@ void main() {
         ..defaultsByPlugin["plugin-1"] = const SessionPromptDefaults(
           agent: "build",
           model: AgentModel(providerID: "provider", modelID: "model", variant: "high"),
-        );
+        )
+        ..accountIdByPlugin["plugin-1"] = "work";
       final service = SessionOptionsService(
         repository: repository,
         newSessionDefaultsRepository: defaultsRepository,
@@ -68,7 +71,53 @@ void main() {
         (outcome as SessionOptionsAvailable).response.lastUsedPromptDefaults,
         defaultsRepository.defaultsByPlugin["plugin-1"],
       );
+      expect(outcome.response.lastUsedAccountId, "work");
       expect(defaultsRepository.readCalls, 1);
+    });
+
+    test("the remembered choices and account come from one defaults row", () async {
+      final repository = _FakeSessionOptionsRepository()
+        ..projectPaths["project-1"] = "/projects/one"
+        ..put(
+          _entry(
+            key: const SessionOptionsCacheKey.plugin(pluginId: "plugin-1"),
+            response: _response(marker: "cached"),
+            capturedAt: now,
+          ),
+        );
+      // Each read sees the next row, as if another session's create rewrote
+      // the defaults between two reads.
+      final dao = _SequencedDefaultsDao(
+        rows: [
+          const NewSessionDefaultsTableData(
+            pluginId: "plugin-1",
+            agent: "first",
+            agentModel: null,
+            fastMode: false,
+            accountId: "work",
+          ),
+          const NewSessionDefaultsTableData(
+            pluginId: "plugin-1",
+            agent: "second",
+            agentModel: null,
+            fastMode: false,
+            accountId: "home",
+          ),
+        ],
+      );
+      final service = SessionOptionsService(
+        repository: repository,
+        newSessionDefaultsRepository: NewSessionDefaultsRepository(dao: dao),
+        pluginScopes: const {"plugin-1": PluginSessionOptionsScope.plugin},
+        clock: _FixedClock(nowValue: now),
+        retention: const Duration(days: 30),
+      );
+
+      final outcome = await service.loadCacheOnly(pluginId: "plugin-1", projectId: "project-1");
+
+      final response = (outcome as SessionOptionsAvailable).response;
+      expect(response.lastUsedPromptDefaults?.agent, "first");
+      expect(response.lastUsedAccountId, "work");
     });
 
     test("a defaults read failure keeps the options catalog usable and observable", () async {
@@ -1852,6 +1901,7 @@ SessionOptionsResponse _response({required String marker}) {
     providers: const ProviderListResponse(items: [], connectedOnly: true),
     commands: const CommandListResponse(items: []),
     lastUsedPromptDefaults: null,
+    lastUsedAccountId: null,
   );
 }
 
@@ -1922,15 +1972,16 @@ class const _ConditionalDeleteCall({required final SessionOptionsCacheKey key, r
 
 class _FakeNewSessionDefaultsRepository() implements NewSessionDefaultsRepository {
   final Map<String, SessionPromptDefaults> defaultsByPlugin = {};
+  final Map<String, String> accountIdByPlugin = {};
   Object? readError;
   int readCalls = 0;
 
   @override
-  Future<SessionPromptDefaults?> read({required String pluginId}) async {
+  Future<({SessionPromptDefaults? defaults, String? accountId})> read({required String pluginId}) async {
     readCalls++;
     final error = readError;
     if (error != null) throw error;
-    return defaultsByPlugin[pluginId];
+    return (defaults: defaultsByPlugin[pluginId], accountId: accountIdByPlugin[pluginId]);
   }
 
   @override
@@ -2093,6 +2144,16 @@ class _FakeSessionOptionsRepository() implements SessionOptionsRepository {
   _CacheIdentity _identity(SessionOptionsCacheKey key) {
     return (pluginId: key.pluginId, scope: key.scope, ownerId: key.ownerId);
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _SequencedDefaultsDao({required final List<NewSessionDefaultsTableData> rows}) implements NewSessionDefaultsDao {
+  int _reads = 0;
+
+  @override
+  Future<NewSessionDefaultsTableData?> getRow({required String pluginId}) async => rows[_reads++];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

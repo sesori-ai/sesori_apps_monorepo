@@ -193,6 +193,7 @@ Session _session({required String id}) => Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 final class const _TitlingSessionViews() implements SessionViewService {

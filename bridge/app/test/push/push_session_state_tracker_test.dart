@@ -224,5 +224,6 @@ Session _session({required String id, String projectID = "project-a", String? pa
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 }

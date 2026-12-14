@@ -20,6 +20,7 @@ import "api/archived_session_storage.dart";
 import "api/attachment_spill_storage.dart";
 import "api/database/daos/accepted_prompts_dao.dart";
 import "api/database/daos/agent_pages_dao.dart";
+import "api/database/daos/harness_account_dao.dart";
 import "api/database/daos/new_session_defaults_dao.dart";
 import "api/database/daos/scheduled_task_dao.dart";
 import "api/database/daos/sesori_agent_worktree_dao.dart";
@@ -59,6 +60,7 @@ import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
 import "listeners/check_in_timer_listener.dart";
 import "listeners/first_session_turn_listener.dart";
+import "listeners/harness_accounts_listener.dart";
 import "listeners/inbox_action_decision_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
 import "listeners/mcp_sign_in_todo_listener.dart";
@@ -99,6 +101,7 @@ import "repositories/ephemeral_secret_repository.dart";
 import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
+import "repositories/harness_account_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
@@ -204,6 +207,7 @@ import "routing/get_session_tool_output_handler.dart";
 import "routing/get_sessions_handler.dart";
 import "routing/get_side_chats_handler.dart";
 import "routing/get_skills_handler.dart";
+import "routing/harness_account_handlers.dart";
 import "routing/health_check_handler.dart";
 import "routing/hide_project_handler.dart";
 import "routing/lookup_page_handler.dart";
@@ -294,6 +298,7 @@ import "services/desktop_update_restart_service.dart";
 import "services/duty_script_service.dart";
 import "services/duty_service.dart";
 import "services/first_session_milestone_service.dart";
+import "services/harness_account_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
@@ -454,6 +459,9 @@ class Orchestrator({
     );
     final newSessionDefaultsRepository = NewSessionDefaultsRepository(
       dao: NewSessionDefaultsDao(database: _database),
+    );
+    final harnessAccountService = HarnessAccountService(
+      repository: HarnessAccountRepository(dao: HarnessAccountDao(database: _database)),
     );
     final sessionOptionsRepository = SessionOptionsRepository(
       runtime: _pluginRuntime,
@@ -866,6 +874,7 @@ class Orchestrator({
       projectCatalogIdentityCalculator: projectCatalogIdentityCalculator,
       promptPartDelivery: promptPartDeliveryService,
       sessionDeletionService: sessionDeletionService,
+      harnessAccountService: harnessAccountService,
     );
     final sessionEventService = SessionEventService(
       sessionViews: sessionViews,
@@ -1371,6 +1380,7 @@ class Orchestrator({
         PostPluginAuthenticationRedirectHandler(lifecycleService: _pluginLifecycleService),
         PostPluginAuthenticationCodeHandler(lifecycleService: _pluginLifecycleService),
         DeletePluginAuthenticationHandler(lifecycleService: _pluginLifecycleService),
+        DeleteHarnessAccountHandler(harnessAccountService: harnessAccountService),
         PatchPluginIdleTimeoutHandler(lifecycleService: _pluginLifecycleService),
         GetBridgeSettingsHandler(
           settingsRepository: _bridgeSettingsRepository,
@@ -1527,6 +1537,10 @@ class Orchestrator({
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router);
 
     final session = OrchestratorSession._(
+      harnessAccountsListener: HarnessAccountsListener(
+        harnessAccountService: harnessAccountService,
+        pluginLifecycleService: _pluginLifecycleService,
+      ),
       sessionContinuationService: sessionContinuationService,
       sessionContinuationTimer: sessionContinuationTimer,
       sessionWakeUpTimer: sessionWakeUpTimer,
@@ -1726,6 +1740,7 @@ class OrchestratorSession._({
   required final Stream<NormalizedSourcedBridgeEvent> _pluginEvents,
   required final PluginEventListener _pluginEventListener,
   required final SessionBindingCommitListener _sessionBindingCommitListener,
+  required final HarnessAccountsListener _harnessAccountsListener,
   required final SessionMutationListener _sessionMutationListener,
   required final ChatHistoryListener _chatHistoryListener,
   required final ChatHistoryActivityListener _chatHistoryActivityListener,
@@ -2002,6 +2017,7 @@ class OrchestratorSession._({
     _chatHistoryListener.start();
     _runningTurnListener.start();
     _sessionBindingCommitListener.start();
+    _harnessAccountsListener.start();
     _pluginEventListener.start();
     _sessionOptionsCreationRefreshListener.start();
     _sessionOptionsChangedRefreshListener.start();
@@ -2314,6 +2330,7 @@ class OrchestratorSession._({
       attempt(_sessionWakeUpTimer.dispose),
       attempt(_checkInTimer.dispose),
       attempt(_sessionBindingCommitListener.dispose),
+      attempt(_harnessAccountsListener.dispose),
       attempt(_chatHistoryListener.dispose),
       attempt(_chatHistoryActivityListener.dispose),
       attempt(_runningTurnListener.dispose),

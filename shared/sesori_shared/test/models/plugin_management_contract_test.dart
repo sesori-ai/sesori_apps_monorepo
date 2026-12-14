@@ -59,6 +59,7 @@ void main() {
         "hasIdleTimeoutOverride",
         "managementCapabilities",
         "mcpScopes",
+        "accounts",
       ]),
     );
     expect(json["snapshotToken"], "snapshot-token");
@@ -109,6 +110,14 @@ void main() {
     final withoutMcp = plugin.copyWith(mcpScopes: const {}).toJson();
     expect(withoutMcp["mcpScopes"], isEmpty);
     expect(PluginManagementMetadata.fromJson(withoutMcp).mcpScopes, isEmpty);
+  });
+
+  test("added accounts round-trip, and older payloads have none", () {
+    const accounts = [HarnessAccountSummary(id: "work", label: "Work")];
+    final json = plugin.copyWith(accounts: accounts).toJson();
+
+    expect(PluginManagementMetadata.fromJson(json).accounts, accounts);
+    expect(PluginManagementMetadata.fromJson(json..remove("accounts")).accounts, isEmpty);
   });
 
   test("older management payloads leave MCP scopes unreported", () {

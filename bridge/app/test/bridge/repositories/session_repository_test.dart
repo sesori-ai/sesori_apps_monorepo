@@ -855,6 +855,7 @@ void main() {
       );
 
       final created = await repository.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         reservedSessionId: "ses_reserved",
         fastMode: false,
@@ -932,6 +933,7 @@ void main() {
       );
 
       final created = await repository.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         reservedSessionId: "ses_reserved",
         fastMode: false,
@@ -1003,6 +1005,7 @@ void main() {
       );
 
       final created = await repository.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         reservedSessionId: "ses_reserved",
         fastMode: false,
@@ -1048,6 +1051,7 @@ void main() {
 
       for (final variant in cases) {
         await repository.createSession(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           reservedSessionId: await repository.reserveSessionId(),
           fastMode: false,
@@ -1090,6 +1094,7 @@ void main() {
 
       await expectLater(
         repository.createSession(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           reservedSessionId: "ses_reserved",
           fastMode: false,
@@ -3047,6 +3052,7 @@ class _CountingSessionDao({required final Set<String> tombstones, required final
   @override
   Future<SessionDto?> getSession({required String sessionId}) async {
     return SessionDto(
+      accountId: null,
       fastMode: false,
       sessionId: sessionId,
       backendSessionId: sessionId,

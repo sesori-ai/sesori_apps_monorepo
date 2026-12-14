@@ -168,6 +168,12 @@ class SessionRepository({
   static const SessionPinOrderCalculator _pinOrderCalculator = SessionPinOrderCalculator();
 
   final Map<String, Set<String>> _tombstonedBackendSessionIds = <String, Set<String>>{};
+
+  /// [accountId], or null (the computer's own login) when the account was
+  /// removed while the harness was creating the session. Called inside the
+  /// commit transaction, so the check and the write see the same accounts.
+  Future<String?> _accountIfStillPresent({required String accountId}) async =>
+      await _sessionDao.harnessAccountExists(accountId: accountId) ? accountId : null;
   final Set<String> _deletedSessionIds = <String>{};
   final StreamController<SessionBindingsCommitted> _bindingCommitsController =
       StreamController<SessionBindingsCommitted>.broadcast(sync: true);
@@ -363,6 +369,10 @@ class SessionRepository({
     required AgentModel? lastAgentModel,
     required bool fastMode,
 
+    /// The added harness account the session runs on, or null for the
+    /// computer's own login.
+    required String? accountId,
+
     /// Written in the insert transaction, so a permission the first prompt
     /// asks is held until the binding commits and then sees the override.
     required ScheduledRunSessionLink? scheduledRun,
@@ -419,6 +429,12 @@ class SessionRepository({
           lastAgentModel: lastAgentModel,
           fastMode: fastMode,
           completeRow: ({required sessionId}) async {
+            if (accountId != null) {
+              await _sessionDao.setAccount(
+                sessionId: sessionId,
+                accountId: await _accountIfStillPresent(accountId: accountId),
+              );
+            }
             if (scheduledRun != null) {
               await _sessionDao.setScheduledRun(
                 sessionId: sessionId,
@@ -519,13 +535,17 @@ class SessionRepository({
           lastAgent: origin.lastAgent,
           lastAgentModel: origin.lastAgentModel,
           fastMode: origin.fastMode,
-          completeRow: ({required sessionId}) => _sessionDao.setForkOrigin(
-            sessionId: sessionId,
-            forkedFromSessionId: origin.sessionId,
-            forkedFromTitle: forkedFromTitle,
-            title: title,
-            branchName: origin.branchName,
-          ),
+          completeRow: ({required sessionId}) async {
+            final originAccountId = origin.accountId;
+            await _sessionDao.setForkOrigin(
+              sessionId: sessionId,
+              forkedFromSessionId: origin.sessionId,
+              forkedFromTitle: forkedFromTitle,
+              title: title,
+              branchName: origin.branchName,
+              accountId: originAccountId == null ? null : await _accountIfStillPresent(accountId: originAccountId),
+            );
+          },
         );
         return (row: committedRow, backendSessionId: created.id, generation: generation);
       },

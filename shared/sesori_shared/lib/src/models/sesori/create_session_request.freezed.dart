@@ -19,7 +19,9 @@ mixin _$CreateSessionRequest {
  String get projectId; String get pluginId; List<PromptPart> get parts; String? get agent; PromptModel? get model; String? get command;/// Source of [command] as the command picker listed it. Null for a plain
 /// prompt and from clients that predate it; the bridge then records the
 /// invocation as [CommandSource.unknown].
-@JsonKey(unknownEnumValue: CommandSource.unknown) CommandSource? get commandSource; SessionVariant? get variant; bool get fastMode; bool get dedicatedWorktree;
+@JsonKey(unknownEnumValue: CommandSource.unknown) CommandSource? get commandSource; SessionVariant? get variant; bool get fastMode; bool get dedicatedWorktree;/// The added harness account the session runs on, or null for the
+/// computer's own login.
+ String? get accountId;
 /// Create a copy of CreateSessionRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,20 +35,20 @@ $CreateSessionRequestCopyWith<CreateSessionRequest> get copyWith => _$CreateSess
 @override
 bool operator ==(Object other) {
   final _this = this as CreateSessionRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateSessionRequest&&(identical(other.projectId, _this.projectId) || other.projectId == _this.projectId)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&const DeepCollectionEquality().equals(other.parts, _this.parts)&&(identical(other.agent, _this.agent) || other.agent == _this.agent)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.commandSource, _this.commandSource) || other.commandSource == _this.commandSource)&&(identical(other.variant, _this.variant) || other.variant == _this.variant)&&(identical(other.fastMode, _this.fastMode) || other.fastMode == _this.fastMode)&&(identical(other.dedicatedWorktree, _this.dedicatedWorktree) || other.dedicatedWorktree == _this.dedicatedWorktree));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateSessionRequest&&(identical(other.projectId, _this.projectId) || other.projectId == _this.projectId)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&const DeepCollectionEquality().equals(other.parts, _this.parts)&&(identical(other.agent, _this.agent) || other.agent == _this.agent)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.commandSource, _this.commandSource) || other.commandSource == _this.commandSource)&&(identical(other.variant, _this.variant) || other.variant == _this.variant)&&(identical(other.fastMode, _this.fastMode) || other.fastMode == _this.fastMode)&&(identical(other.dedicatedWorktree, _this.dedicatedWorktree) || other.dedicatedWorktree == _this.dedicatedWorktree)&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CreateSessionRequest;
-  return Object.hash(runtimeType,_this.projectId,_this.pluginId,const DeepCollectionEquality().hash(_this.parts),_this.agent,_this.model,_this.command,_this.commandSource,_this.variant,_this.fastMode,_this.dedicatedWorktree);
+  return Object.hash(runtimeType,_this.projectId,_this.pluginId,const DeepCollectionEquality().hash(_this.parts),_this.agent,_this.model,_this.command,_this.commandSource,_this.variant,_this.fastMode,_this.dedicatedWorktree,_this.accountId);
 }
 
 @override
 String toString() {
   final _this = this as CreateSessionRequest;
-  return 'CreateSessionRequest(projectId: ${_this.projectId}, pluginId: ${_this.pluginId}, parts: ${_this.parts}, agent: ${_this.agent}, model: ${_this.model}, command: ${_this.command}, commandSource: ${_this.commandSource}, variant: ${_this.variant}, fastMode: ${_this.fastMode}, dedicatedWorktree: ${_this.dedicatedWorktree})';
+  return 'CreateSessionRequest(projectId: ${_this.projectId}, pluginId: ${_this.pluginId}, parts: ${_this.parts}, agent: ${_this.agent}, model: ${_this.model}, command: ${_this.command}, commandSource: ${_this.commandSource}, variant: ${_this.variant}, fastMode: ${_this.fastMode}, dedicatedWorktree: ${_this.dedicatedWorktree}, accountId: ${_this.accountId})';
 }
 
 
@@ -57,7 +59,7 @@ abstract mixin class $CreateSessionRequestCopyWith<$Res>  {
   factory $CreateSessionRequestCopyWith(CreateSessionRequest value, $Res Function(CreateSessionRequest) _then) = _$CreateSessionRequestCopyWithImpl;
 @useResult
 $Res call({
- String projectId, String pluginId, List<PromptPart> parts, String? agent, PromptModel? model, String? command,@JsonKey(unknownEnumValue: CommandSource.unknown) CommandSource? commandSource, SessionVariant? variant, bool fastMode, bool dedicatedWorktree
+ String projectId, String pluginId, List<PromptPart> parts, String? agent, PromptModel? model, String? command,@JsonKey(unknownEnumValue: CommandSource.unknown) CommandSource? commandSource, SessionVariant? variant, bool fastMode, bool dedicatedWorktree, String? accountId
 });
 
 
@@ -74,7 +76,7 @@ class _$CreateSessionRequestCopyWithImpl<$Res>
 
 /// Create a copy of CreateSessionRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? projectId = null,Object? pluginId = null,Object? parts = null,Object? agent = freezed,Object? model = freezed,Object? command = freezed,Object? commandSource = freezed,Object? variant = freezed,Object? fastMode = null,Object? dedicatedWorktree = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? projectId = null,Object? pluginId = null,Object? parts = null,Object? agent = freezed,Object? model = freezed,Object? command = freezed,Object? commandSource = freezed,Object? variant = freezed,Object? fastMode = null,Object? dedicatedWorktree = null,Object? accountId = freezed,}) {
   return _then(CreateSessionRequest(
 projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
@@ -86,7 +88,8 @@ as String?,commandSource: freezed == commandSource ? _self.commandSource : comma
 as CommandSource?,variant: freezed == variant ? _self.variant : variant // ignore: cast_nullable_to_non_nullable
 as SessionVariant?,fastMode: null == fastMode ? _self.fastMode : fastMode // ignore: cast_nullable_to_non_nullable
 as bool,dedicatedWorktree: null == dedicatedWorktree ? _self.dedicatedWorktree : dedicatedWorktree // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of CreateSessionRequest
@@ -122,7 +125,7 @@ $SessionVariantCopyWith<$Res>? get variant {
 @JsonSerializable()
 
 class _CreateSessionRequest implements CreateSessionRequest {
-  const _CreateSessionRequest({required this.projectId, this.pluginId = legacyMissingPluginId, required  List<PromptPart> parts, required this.agent, required this.model, required this.command, @JsonKey(unknownEnumValue: CommandSource.unknown) required this.commandSource, required this.variant, this.fastMode = false, required this.dedicatedWorktree}): _parts = parts;
+  const _CreateSessionRequest({required this.projectId, this.pluginId = legacyMissingPluginId, required  List<PromptPart> parts, required this.agent, required this.model, required this.command, @JsonKey(unknownEnumValue: CommandSource.unknown) required this.commandSource, required this.variant, this.fastMode = false, required this.dedicatedWorktree, required this.accountId}): _parts = parts;
   factory _CreateSessionRequest.fromJson(Map<String, dynamic> json) => _$CreateSessionRequestFromJson(json);
 
 @override final  String projectId;
@@ -144,6 +147,9 @@ class _CreateSessionRequest implements CreateSessionRequest {
 @override final  SessionVariant? variant;
 @override@JsonKey() final  bool fastMode;
 @override final  bool dedicatedWorktree;
+/// The added harness account the session runs on, or null for the
+/// computer's own login.
+@override final  String? accountId;
 
 /// Create a copy of CreateSessionRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -158,18 +164,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateSessionRequest&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&const DeepCollectionEquality().equals(other.parts, _parts)&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.model, model) || other.model == model)&&(identical(other.command, command) || other.command == command)&&(identical(other.commandSource, commandSource) || other.commandSource == commandSource)&&(identical(other.variant, variant) || other.variant == variant)&&(identical(other.fastMode, fastMode) || other.fastMode == fastMode)&&(identical(other.dedicatedWorktree, dedicatedWorktree) || other.dedicatedWorktree == dedicatedWorktree));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateSessionRequest&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&const DeepCollectionEquality().equals(other.parts, _parts)&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.model, model) || other.model == model)&&(identical(other.command, command) || other.command == command)&&(identical(other.commandSource, commandSource) || other.commandSource == commandSource)&&(identical(other.variant, variant) || other.variant == variant)&&(identical(other.fastMode, fastMode) || other.fastMode == fastMode)&&(identical(other.dedicatedWorktree, dedicatedWorktree) || other.dedicatedWorktree == dedicatedWorktree)&&(identical(other.accountId, accountId) || other.accountId == accountId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,projectId,pluginId,const DeepCollectionEquality().hash(_parts),agent,model,command,commandSource,variant,fastMode,dedicatedWorktree);
+    return Object.hash(runtimeType,projectId,pluginId,const DeepCollectionEquality().hash(_parts),agent,model,command,commandSource,variant,fastMode,dedicatedWorktree,accountId);
 }
 
 @override
 String toString() {
-    return 'CreateSessionRequest(projectId: $projectId, pluginId: $pluginId, parts: $parts, agent: $agent, model: $model, command: $command, commandSource: $commandSource, variant: $variant, fastMode: $fastMode, dedicatedWorktree: $dedicatedWorktree)';
+    return 'CreateSessionRequest(projectId: $projectId, pluginId: $pluginId, parts: $parts, agent: $agent, model: $model, command: $command, commandSource: $commandSource, variant: $variant, fastMode: $fastMode, dedicatedWorktree: $dedicatedWorktree, accountId: $accountId)';
 }
 
 
@@ -180,7 +186,7 @@ abstract mixin class _$CreateSessionRequestCopyWith<$Res> implements $CreateSess
   factory _$CreateSessionRequestCopyWith(_CreateSessionRequest value, $Res Function(_CreateSessionRequest) _then) = __$CreateSessionRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String projectId, String pluginId, List<PromptPart> parts, String? agent, PromptModel? model, String? command,@JsonKey(unknownEnumValue: CommandSource.unknown) CommandSource? commandSource, SessionVariant? variant, bool fastMode, bool dedicatedWorktree
+ String projectId, String pluginId, List<PromptPart> parts, String? agent, PromptModel? model, String? command,@JsonKey(unknownEnumValue: CommandSource.unknown) CommandSource? commandSource, SessionVariant? variant, bool fastMode, bool dedicatedWorktree, String? accountId
 });
 
 
@@ -197,7 +203,7 @@ class __$CreateSessionRequestCopyWithImpl<$Res>
 
 /// Create a copy of CreateSessionRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? projectId = null,Object? pluginId = null,Object? parts = null,Object? agent = freezed,Object? model = freezed,Object? command = freezed,Object? commandSource = freezed,Object? variant = freezed,Object? fastMode = null,Object? dedicatedWorktree = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? projectId = null,Object? pluginId = null,Object? parts = null,Object? agent = freezed,Object? model = freezed,Object? command = freezed,Object? commandSource = freezed,Object? variant = freezed,Object? fastMode = null,Object? dedicatedWorktree = null,Object? accountId = freezed,}) {
   return _then(_CreateSessionRequest(
 projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
@@ -209,7 +215,8 @@ as String?,commandSource: freezed == commandSource ? _self.commandSource : comma
 as CommandSource?,variant: freezed == variant ? _self.variant : variant // ignore: cast_nullable_to_non_nullable
 as SessionVariant?,fastMode: null == fastMode ? _self.fastMode : fastMode // ignore: cast_nullable_to_non_nullable
 as bool,dedicatedWorktree: null == dedicatedWorktree ? _self.dedicatedWorktree : dedicatedWorktree // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

@@ -218,6 +218,7 @@ class SessionOptionsRepository({
             items: options.commands.map((command) => command.toSharedCommandInfo()).toList(growable: false),
           ),
           lastUsedPromptDefaults: null,
+          lastUsedAccountId: null,
         ),
         completeness: options.completeness,
         generation: generation,
@@ -248,6 +249,7 @@ class SessionOptionsRepository({
         providers: ProviderListResponse.fromJson(jsonDecodeMap(row.providersJson)),
         commands: CommandListResponse.fromJson(jsonDecodeMap(row.commandsJson)),
         lastUsedPromptDefaults: null,
+        lastUsedAccountId: null,
       ),
     );
   }

@@ -2,17 +2,20 @@ import "dart:async";
 import "dart:convert";
 
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/new_session_defaults_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart" show SessionDto;
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
+import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/models/project_not_found_exception.dart";
 import "package:sesori_bridge/src/repositories/new_session_defaults_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/create_session_handler.dart";
+import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_deletion_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
@@ -103,6 +106,9 @@ void main() {
         sessionOperationDispatcher: sessionOperationDispatcher,
       );
       sessionCreationService = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: sessionRepository,
@@ -160,6 +166,7 @@ void main() {
               agent: null,
               model: null,
               command: null,
+              accountId: null,
             ).toJson(),
           ),
         ),
@@ -221,6 +228,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -283,6 +291,7 @@ void main() {
           agent: "architect",
           model: PromptModel(providerID: "anthropic", modelID: "claude-sonnet"),
           command: null,
+          accountId: null,
         ),
       );
 
@@ -321,6 +330,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -374,6 +384,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -422,6 +433,7 @@ void main() {
             agent: null,
             model: null,
             command: null,
+            accountId: null,
           ),
         );
 
@@ -473,6 +485,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -523,6 +536,9 @@ void main() {
         sessionOperationDispatcher: localOperationDispatcher,
       );
       final localCreationService = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: localRepository,
@@ -561,6 +577,7 @@ void main() {
             agent: null,
             model: null,
             command: null,
+            accountId: null,
           ),
         ),
         throwsA(isA<StaleSessionPromptOptionsException>()),
@@ -599,6 +616,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -643,6 +661,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -671,6 +690,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -703,6 +723,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -722,6 +743,7 @@ void main() {
           agent: "architect",
           model: PromptModel(providerID: "openai", modelID: "gpt-5"),
           command: null,
+          accountId: null,
         ),
       );
 
@@ -767,6 +789,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -807,6 +830,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -837,6 +861,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -867,6 +892,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -896,6 +922,7 @@ void main() {
           agent: null,
           model: null,
           command: "review",
+          accountId: null,
         ),
       );
 
@@ -940,6 +967,7 @@ void main() {
           agent: null,
           model: null,
           command: "review",
+          accountId: null,
         ),
       );
       unawaited(response.then<void>((_) => responseCompleted = true));
@@ -983,6 +1011,7 @@ void main() {
           agent: null,
           model: null,
           command: "review",
+          accountId: null,
         ),
       );
       await commandStarted.future;
@@ -1019,6 +1048,7 @@ void main() {
           agent: null,
           model: null,
           command: "review",
+          accountId: null,
         ),
       );
 
@@ -1057,6 +1087,9 @@ void main() {
         sessionOperationDispatcher: orderedOperationDispatcher,
       );
       final orderedCreationService = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: orderedRepository,
@@ -1089,6 +1122,7 @@ void main() {
           agent: "coder",
           model: PromptModel(providerID: "openai", modelID: "gpt-5"),
           command: "review",
+          accountId: null,
         ),
       );
 
@@ -1132,6 +1166,7 @@ void main() {
           agent: "reviewer",
           model: PromptModel(providerID: "openai", modelID: "gpt-5"),
           command: "review",
+          accountId: null,
         ),
       );
 
@@ -1165,6 +1200,7 @@ void main() {
             agent: null,
             model: null,
             command: null,
+            accountId: null,
           ),
         ),
         throwsA(isA<ProjectNotFoundException>()),
@@ -1197,6 +1233,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -1226,6 +1263,7 @@ void main() {
           agent: "coder",
           model: PromptModel(providerID: "openai", modelID: "gpt-5.4"),
           command: "   ",
+          accountId: null,
         ),
       );
 
@@ -1258,6 +1296,9 @@ void main() {
         sessionOperationDispatcher: throwingOperationDispatcher,
       );
       final localCreationService = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: throwingRepository,
@@ -1290,6 +1331,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 

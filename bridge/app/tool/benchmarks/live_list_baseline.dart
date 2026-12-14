@@ -394,6 +394,7 @@ class const _LiveListBenchmark({required final _BenchmarkConfiguration _configur
           pluginIds: pluginIds,
         ),
         SessionDto(
+          accountId: null,
           fastMode: false,
           sessionId: _childSessionId,
           backendSessionId: "child-backend-00000",
@@ -558,6 +559,7 @@ class const _LiveListBenchmark({required final _BenchmarkConfiguration _configur
     return List<SessionDto>.generate(
       count,
       (index) => SessionDto(
+        accountId: null,
         fastMode: false,
         sessionId: _sessionId(prefix: idPrefix, index: index),
         backendSessionId: "$idPrefix-backend-${index.toString().padLeft(5, "0")}",
