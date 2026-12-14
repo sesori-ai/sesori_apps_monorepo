@@ -324,4 +324,11 @@ class _FakeStdioClient({final Object? connectError}) implements CodexStdioAppSer
 
   @override
   Stream<CodexServerRequest> get serverRequests => const Stream.empty();
+
+  @override
+  void respondToServerRequest({required Object id, required Object? result}) => throw UnimplementedError();
+
+  @override
+  void respondToServerRequestWithError({required Object id, required int code, required String message}) =>
+      throw UnimplementedError();
 }

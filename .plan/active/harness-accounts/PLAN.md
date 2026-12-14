@@ -254,11 +254,20 @@ all required:
   **stdio** with the existing `CodexStdioAppServerClient`, so the child ends with the bridge and needs no port or
   ownership record. Same environment as the shared server plus the account home variables. No token login or refresh:
   Codex refreshes each account's login itself. It applies the same Sesori skill roots (`setExtraRoots`) as the shared
-  server and exposes the notifications of all its servers as one stream that the plugin merges with the shared
-  server's. Servers stop when their last thread is released, when their account is forgotten, and with the plugin.
-- **Routing:** `CodexThreadRoutingTracker` (used by `CodexSessionService`, not `CodexPlugin`) maps a resident thread to
-  its server. Invariant: a thread is resident on at most one server. Before resuming a thread on a different server
-  than the one it is resident on, the service releases it there. Reconnect resumes use the server the thread is on.
+  server and exposes the notifications and server requests of all its servers as one stream each, which the plugin
+  merges with the shared server's (request ids carry the account). Servers stop when their last thread is released,
+  when the shared connection drops, and with the plugin. Forgetting an account deletes its login; a server still
+  running ends when its last thread is released.
+- **Routing:** `CodexAccountServerService` keeps the `threadId → accountId` map and gives the plugin a routing
+  transport: a request naming a thread goes to that thread's server, everything else (and names, archiving,
+  `thread/delete`, MCP sign-in) to the shared one. A thread an account server reports first (a sub-agent) lives
+  there. Invariant: a thread is resident on at most one server. A session's account is fixed (Q6 A):
+  `CodexSessionService.useAccount` resolves the account from the session's binding, which reads null once its account
+  is removed (Q4 A), so the session moves to the shared server and its next turn resumes there; a sub-agent follows its
+  root session. Server request ids carry the server process, and a process that exits or stops withdraws its open
+  questions and approvals, so no answer reaches a restarted server.
+  Threads start on their account's server. Reconnect resumes use the server the thread is on. Deleting or releasing an
+  account's last thread stops its server.
 - **Readers stay on the shared home:** catalog, rollout scanning, tailer, session index and config reads all resolve
   the shared home; rollouts written by account servers land in the shared `sessions/` through the link.
 
@@ -325,8 +334,9 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    with the account home, `suggestedLabel` from `account/read`, `forgetAccount` gains `stateDirectory`. The accounts
    capability waits for step 6, so no account is offered before sessions can run on it.
 6. **Codex account servers and routing** (~500): `CodexAccountServerService` (plain stdio servers, home prepared
-   before each start, skill roots, merged notifications, stop rules), `CodexThreadRoutingTracker` and the
-   one-server-per-thread invariant, tests with a fake app-server.
+   before each start, skill roots, merged notifications and server requests, thread routing, stop rules), the
+   one-server-per-thread invariant in `CodexSessionService`, accounts capability on macOS and Linux, tests with a fake
+   app-server.
 7. **App: accounts in harness settings** (~600): `PluginApi` → `PluginManagementCubit` calls, accounts section, add
    and remove flows reusing the authentication sheet, and a wire source for the remove dialog's session count (Q4).
 8. **App and MCP: account picker for sessions, agents and orchestrator** (~600): new-session picker and remembered

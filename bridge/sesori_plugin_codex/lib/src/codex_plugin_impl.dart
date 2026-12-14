@@ -37,6 +37,7 @@ import "repositories/mappers/codex_user_agent_mapper.dart";
 import "repositories/models/codex_projected_tool.dart";
 import "repositories/models/codex_resumed_thread.dart";
 import "repositories/models/codex_thread_record.dart";
+import "services/codex_account_server_service.dart";
 import "services/codex_idle_thread_release_service.dart";
 import "services/codex_mcp_authentication_service.dart";
 import "services/codex_rollout_tailer.dart";
@@ -61,6 +62,7 @@ import "services/codex_session_service.dart";
 class CodexPlugin._({
   required final String _serverUrl,
   required final CodexAppServerClient Function()? _clientFactory,
+  required final CodexAccountServerService _accountServers,
   required final CodexSessionService _sessionService,
   required final CodexMessageRepository _messageRepository,
   required final CodexEventMapper _eventMapper,
@@ -118,9 +120,15 @@ class CodexPlugin._({
   // otherwise [_ensureConnected] builds the default client itself so it can
   // wire the client's disconnect signal into [_handleClientDisconnected].
   CodexAppServerClient? _client;
+
+  /// Sends each thread's requests to the server the thread lives on, for the
+  /// current connection.
+  CodexAppServerTransport? _routing;
   Future<bool>? _connectFuture;
   StreamSubscription<CodexServerNotification>? _notificationSubscription;
   StreamSubscription<CodexServerRequest>? _serverRequestSubscription;
+  StreamSubscription<CodexServerNotification>? _accountNotificationSubscription;
+  StreamSubscription<CodexServerRequest>? _accountServerRequestSubscription;
   Future<void> _notificationWork = Future<void>.value();
   StreamSubscription<CodexRolloutAppend>? _rolloutSubscription;
   ApprovalRegistry? _approvalRegistry;
@@ -195,6 +203,7 @@ class CodexPlugin._({
   new composed({
     required String serverUrl,
     required CodexAppServerClient Function()? clientFactory,
+    required CodexAccountServerService accountServers,
     required CodexSessionService sessionService,
     required CodexMessageRepository messageRepository,
     required CodexEventMapper eventMapper,
@@ -214,6 +223,7 @@ class CodexPlugin._({
   }) : this._(
          serverUrl: serverUrl,
          clientFactory: clientFactory,
+         accountServers: accountServers,
          sessionService: sessionService,
          messageRepository: messageRepository,
          eventMapper: eventMapper,
@@ -323,6 +333,8 @@ class CodexPlugin._({
         await _sessionService.hydratePersistedChildAncestry();
         final initialized = await client.connect();
         final appServerApi = CodexAppServerApi(client: client);
+        final routing = _accountServers.routing(shared: client);
+        _routing = routing;
         final codexVersion = const CodexUserAgentMapper().codexVersion(userAgent: initialized.userAgent);
         final inventory = CodexMcpRepository(
           appServerApi: appServerApi,
@@ -338,7 +350,14 @@ class CodexPlugin._({
           ),
         );
         _sessionService.attachAppServerRepositories(
-          threadRepository: CodexThreadRepository(appServerApi: appServerApi, codexVersion: codexVersion),
+          threadRepository: CodexThreadRepository(
+            appServerApi: CodexAppServerApi(client: routing),
+            codexVersion: codexVersion,
+          ),
+          accountThreadRepository: ({required accountId}) => CodexThreadRepository(
+            appServerApi: CodexAppServerApi(client: _accountServers.forAccount(accountId: accountId)),
+            codexVersion: codexVersion,
+          ),
           modelRepository: CodexModelRepository(appServerApi: appServerApi),
           skillRepository: CodexSkillRepository(appServerApi: appServerApi),
         );
@@ -358,6 +377,7 @@ class CodexPlugin._({
           final authentication = _mcpAuthentication;
           _mcpAuthentication = null;
           _client = null;
+          _routing = null;
           _mcpRepository = null;
           _sessionService.detachAppServerRepositories();
           _connectFuture = null;
@@ -409,6 +429,10 @@ class CodexPlugin._({
     _sessionService.cancelOpenSubAgents(sessionIds: null).forEach(_eventBuffer.add);
     _connectFuture = null;
     _client = null;
+    _routing = null;
+    // Account servers go with the shared one, so a turn never outlives the
+    // connection that shows it.
+    unawaited(_accountServers.stopAll());
     _mcpRepository = null;
     final authentication = _mcpAuthentication;
     _mcpAuthentication = null;
@@ -461,19 +485,24 @@ class CodexPlugin._({
   /// while side-effecting on a few notifications to keep session-status
   /// and turn-id bookkeeping current.
   void _subscribeToNotifications({required CodexAppServerClient client}) {
-    _notificationSubscription = client.notifications.listen((notification) {
-      // Serialize notification side effects so a terminal rollout drain cannot
-      // let session.idle overtake its final tool update.
-      _notificationWork = _notificationWork.then((_) => _handleNotification(notification: notification)).catchError((
-        Object error,
-        StackTrace stackTrace,
-      ) {
-        Log.e(
-          "[codex] failed to map app-server notification",
-          error,
-          stackTrace,
-        );
-      });
+    _notificationSubscription = client.notifications.listen(_enqueueNotification);
+    // The account servers' stream outlives connections; one subscription
+    // serves them all.
+    _accountNotificationSubscription ??= _accountServers.notifications.listen(_enqueueNotification);
+  }
+
+  void _enqueueNotification(CodexServerNotification notification) {
+    // Serialize notification side effects so a terminal rollout drain cannot
+    // let session.idle overtake its final tool update.
+    _notificationWork = _notificationWork.then((_) => _handleNotification(notification: notification)).catchError((
+      Object error,
+      StackTrace stackTrace,
+    ) {
+      Log.e(
+        "[codex] failed to map app-server notification",
+        error,
+        stackTrace,
+      );
     });
   }
 
@@ -785,12 +814,12 @@ class CodexPlugin._({
     late final ApprovalRegistry registry;
     registry = ApprovalRegistry(
       emit: (event) => _emitApprovalEvent(registry: registry, event: event),
-      respond: (id, result) => client.respondToServerRequest(id: id, result: result),
-      respondError: (id, code, message) => client.respondToServerRequestWithError(
-        id: id,
-        code: code,
-        message: message,
-      ),
+      respond: (id, result) => id is CodexAccountRequestId
+          ? _accountServers.respond(id: id, result: result)
+          : client.respondToServerRequest(id: id, result: result),
+      respondError: (id, code, message) => id is CodexAccountRequestId
+          ? _accountServers.respondWithError(id: id, code: code, message: message)
+          : client.respondToServerRequestWithError(id: id, code: code, message: message),
       resolvePendingInputScope: _sessionService.pendingInputScope,
       questionParser: const CodexQuestionParser(),
       questionMapper: const CodexQuestionMapper(),
@@ -815,6 +844,21 @@ class CodexPlugin._({
     _serverRequestSubscription = client.serverRequests.listen(
       (request) => registry.handleRequest(CodexPendingRequest(request: request)),
     );
+    // Account servers stop with the connection, so their requests always meet
+    // the current registry.
+    _accountServerRequestSubscription ??= _accountServers.serverRequests.listen(_handleAccountServerRequest);
+  }
+
+  void _handleAccountServerRequest(CodexServerRequest request) {
+    final registry = _approvalRegistry;
+    if (registry != null) {
+      registry.handleRequest(CodexPendingRequest(request: request));
+      return;
+    }
+    Log.w("[codex] an account server asked ${request.method} while the app-server is disconnected");
+    if (request.id case final CodexAccountRequestId id) {
+      _accountServers.respondWithError(id: id, code: -32603, message: "app-server disconnected");
+    }
   }
 
   void _emitApprovalEvent({required ApprovalRegistry registry, required BridgeSseEvent event}) {
@@ -893,11 +937,11 @@ class CodexPlugin._({
       Log.w("[codex] deleted session $threadId started without an interruptible turn id");
       return;
     }
-    final client = _client;
-    if (client == null) return;
+    final routing = _routing;
+    if (routing == null) return;
     _interruptOnTurnStartThreadIds.remove(threadId);
     try {
-      await client.request(
+      await routing.request(
         method: "turn/interrupt",
         params: {"threadId": threadId, "turnId": turnId},
         timeout: codexRequestTimeout,
@@ -1057,6 +1101,7 @@ class CodexPlugin._({
   }) async {
     await _connectedClient();
     final thread = await _sessionService.startThread(
+      accountId: accountId,
       cwd: directory,
       model: model?.modelID,
       fastMode: fastMode,
@@ -1115,6 +1160,7 @@ class CodexPlugin._({
     required ({String providerID, String modelID})? model,
   }) async {
     await _connectedClient();
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     await _startTurn(
       threadId: sessionId,
       promptId: promptId,
@@ -1142,6 +1188,7 @@ class CodexPlugin._({
     required ({String providerID, String modelID})? model,
   }) async {
     await _connectedClient();
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     final turnId = await _sessionService.rewindTurnId(
       threadId: sessionId,
       beforeMessageId: beforeMessageId,
@@ -1174,6 +1221,7 @@ class CodexPlugin._({
     required String throughMessageId,
   }) async {
     await _connectedClient();
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     final thread = await _sessionService.forkThread(threadId: sessionId, throughMessageId: throughMessageId);
     final threadId = thread.id;
     _eventMapper.setThreadTime(record: thread);
@@ -1193,6 +1241,7 @@ class CodexPlugin._({
     required List<PluginSideExchange> history,
   }) async {
     await _connectedClient();
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     _sideQuestionsByThread.update(sessionId, (count) => count + 1, ifAbsent: () => 1);
     try {
       // Codex samples only a loaded thread. A resume can also reveal a turn
@@ -1238,6 +1287,7 @@ class CodexPlugin._({
   @override
   Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {
     await _connectedClient();
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     // A resume can reveal a turn still running, which becomes the active turn.
     final evidenceRevision = _turnEvidenceRevisionByThread[sessionId] ?? 0;
     final resumed = await _sessionService.resumeThreadIfNeeded(threadId: sessionId, force: false);
@@ -1263,6 +1313,7 @@ class CodexPlugin._({
     required ({String providerID, String modelID})? model,
   }) async {
     await _connectedClient();
+    _sessionService.useAccount(threadId: sessionId, accountId: accountId);
     if (model != null) {
       _eventMapper.setThreadModel(threadId: sessionId, model: model.modelID);
     }
@@ -1439,14 +1490,14 @@ class CodexPlugin._({
       return;
     }
     _interruptOnTurnStartThreadIds.remove(sessionId);
-    final client = _client;
-    if (client == null) {
+    final routing = _routing;
+    if (routing == null) {
       _syncWorkState();
       return;
     }
     var backendAlreadyIdle = false;
     try {
-      await client.request(
+      await routing.request(
         method: "turn/interrupt",
         params: {"threadId": sessionId, "turnId": turnId},
         timeout: codexRequestTimeout,
@@ -2155,6 +2206,11 @@ class CodexPlugin._({
     _notificationSubscription = null;
     await capture(() => _serverRequestSubscription?.cancel() ?? Future<void>.value());
     _serverRequestSubscription = null;
+    await capture(() => _accountNotificationSubscription?.cancel() ?? Future<void>.value());
+    _accountNotificationSubscription = null;
+    await capture(() => _accountServerRequestSubscription?.cancel() ?? Future<void>.value());
+    _accountServerRequestSubscription = null;
+    await capture(_accountServers.stopAll);
     await capture(() => _notificationWork);
     await capture(() => _rolloutSubscription?.cancel() ?? Future<void>.value());
     _rolloutSubscription = null;
@@ -2163,6 +2219,7 @@ class CodexPlugin._({
     _approvalRegistry = null;
     await capture(() => _client?.dispose() ?? Future<void>.value());
     _client = null;
+    _routing = null;
     _sessionService.detachAppServerRepositories();
     _toolLifecycleTracker.clear();
     await capture(_eventBuffer.close);

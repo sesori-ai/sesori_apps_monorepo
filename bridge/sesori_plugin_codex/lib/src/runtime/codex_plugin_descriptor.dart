@@ -32,6 +32,7 @@ import "../repositories/mappers/codex_image_attachment_mapper.dart";
 import "../repositories/mappers/codex_rollout_tool_mapper.dart";
 import "../repositories/mappers/codex_session_mapper.dart";
 import "../repositories/mappers/codex_user_content_mapper.dart";
+import "../services/codex_account_server_service.dart";
 import "../services/codex_authentication_service.dart";
 import "../services/codex_idle_thread_release_service.dart";
 import "../services/codex_rollout_tailer.dart";
@@ -60,6 +61,7 @@ CodexPlugin buildCodexPlugin({
   required Duration idleThreadTimeout,
   required Duration rolloutPollInterval,
   required SesoriMcpAccess sesoriMcp,
+  required CodexAccountServerService accountServers,
 }) {
   final configReader = CodexConfigReader(environment: environment);
   final rolloutApi = CodexRolloutApi(environment: environment);
@@ -85,11 +87,13 @@ CodexPlugin buildCodexPlugin({
     subAgentTracker: CodexSubAgentTracker(),
     sessionMapper: const CodexSessionMapper(),
     sesoriMcp: sesoriMcp,
+    accountServers: accountServers,
     launchDirectory: launchDirectory,
   );
   return CodexPlugin.composed(
     serverUrl: serverUrl,
     clientFactory: clientFactory,
+    accountServers: accountServers,
     sessionService: sessionService,
     messageRepository: messageRepository,
     eventMapper: CodexEventMapper(
@@ -305,6 +309,7 @@ class const CodexPluginDescriptor({
       if (_supportsManagedInstall(config: config)) PluginControlCapability.install,
       // An account home links the shared Codex home's entries, and Windows
       // symlinks need Developer Mode or admin rights.
+      if (!io.Platform.isWindows) PluginControlCapability.accounts,
     };
   }
 
@@ -774,6 +779,18 @@ class const CodexPluginDescriptor({
       idleThreadTimeout: CodexIdleThreadReleaseService.idleTimeout,
       rolloutPollInterval: const Duration(milliseconds: 50),
       sesoriMcp: host.sesoriMcp,
+      accountServers: CodexAccountServerService(
+        clientFactory: ({required environment}) => CodexStdioAppServerClient(
+          processes: host.processes,
+          executable: executablePath,
+          environment: environment,
+          shutdownTimeout: codexGracefulShutdownWait,
+        ),
+        homes: CodexAccountHomeRepository(api: const CodexAccountHomeApi(), stateDirectory: host.stateDirectory),
+        sharedHome: resolveCodexHome(environment: host.environment),
+        environment: host.environment,
+        skillRoots: () => [?host.sesoriMcp.skillBundle?.skillsRoot],
+      ),
     );
 
     final plugin = ManagedRuntimeBridgePlugin<CodexOwnershipRecord, CodexPlugin>(

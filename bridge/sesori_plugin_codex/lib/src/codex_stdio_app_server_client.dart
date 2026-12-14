@@ -8,7 +8,8 @@ import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 
 import "codex_app_server_client.dart";
 
-/// JSONL transport for a short-lived `codex app-server` stdio connection.
+/// JSONL transport for a `codex app-server` stdio connection: the sign-in
+/// flow's short-lived server and each added account's server.
 class CodexStdioAppServerClient({
   required final HostProcessService _processes,
   required final String _executable,
@@ -58,6 +59,7 @@ class CodexStdioAppServerClient({
         method: "initialize",
         params: {
           "clientInfo": {"name": "sesori-bridge", "title": "Sesori Bridge", "version": bridgeVersion},
+          "capabilities": codexClientCapabilities,
         },
         timeout: timeout,
       );
@@ -106,6 +108,19 @@ class CodexStdioAppServerClient({
     }
     return response["result"];
   }
+
+  /// Reply to a [CodexServerRequest] with a result payload.
+  void respondToServerRequest({required Object id, required Object? result}) =>
+      _transport.sendFrame(frame: {"id": id, "result": result});
+
+  /// Reply to a [CodexServerRequest] with a JSON-RPC error.
+  void respondToServerRequestWithError({required Object id, required int code, required String message}) =>
+      _transport.sendFrame(
+        frame: {
+          "id": id,
+          "error": {"code": code, "message": message},
+        },
+      );
 
   void _notify({required String method, required Object? params}) {
     final frame = <String, dynamic>{"method": method};
