@@ -382,16 +382,7 @@ class CodexEventMapper({
     final turnId = _optionalString(map: turn, key: "id");
     if (turnId == null || _optionalString(map: turn, key: "status") != "interrupted") return const [];
     return [
-      for (final MapEntry(:key, value: text) in _streamedReplies.entries)
-        if (key.threadId == threadId)
-          BridgeSseMessagePartUpdated(
-            part: PluginMessagePart.text(
-              id: "${key.itemId}-text",
-              sessionID: threadId,
-              messageID: key.itemId,
-              text: text.toString(),
-            ),
-          ),
+      ...snapshotStreamedReplies(threadId: threadId),
       BridgeSseMessageUpdated(
         info: codexStoppedTurnMessage(
           id: turnId,
@@ -404,6 +395,21 @@ class CodexEventMapper({
       ),
     ];
   }
+
+  /// A final snapshot of each reply [threadId] is streaming, so the chat
+  /// history stores the text the user saw before its turn ends early.
+  List<BridgeSseEvent> snapshotStreamedReplies({required String threadId}) => [
+    for (final MapEntry(:key, value: text) in _streamedReplies.entries)
+      if (key.threadId == threadId)
+        BridgeSseMessagePartUpdated(
+          part: PluginMessagePart.text(
+            id: "${key.itemId}-text",
+            sessionID: threadId,
+            messageID: key.itemId,
+            text: text.toString(),
+          ),
+        ),
+  ];
 
   /// The failed row for a turn cut short because its added account was
   /// removed, worded like the Claude plugin's.

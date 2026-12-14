@@ -642,9 +642,15 @@ class CodexSessionService({
 
   /// Moves every thread of the removed [accountId] to the shared server
   /// before its server stops, so no request naming one starts that server
-  /// again; each resumes there with its next turn. Returns the moved threads.
+  /// again; each resumes there with its next turn. Returns the moved threads,
+  /// with the sub-agents they spawned that the server never reported.
   List<String> leaveAccount({required String accountId}) {
-    final threadIds = _accountServers.threadsOn(accountId: accountId);
+    final onAccount = _accountServers.threadsOn(accountId: accountId);
+    final threadIds = {
+      ...onAccount,
+      for (final threadId in onAccount)
+        for (final child in _subAgentTracker.descendantsOf(parentId: threadId)) child.id,
+    }.toList();
     for (final threadId in threadIds) {
       _accountServers.assign(threadId: threadId, accountId: null);
       _loadedThreads.remove(threadId);

@@ -115,19 +115,26 @@ class CodexPlugin._({
   Future<void> stopAccountProcesses({required String accountId}) async {
     final threadIds = _sessionService.leaveAccount(accountId: accountId);
     await _accountServers.stop(accountId: accountId);
+    // What the stopped server already sent lands first.
+    await _notificationWork;
     for (final threadId in threadIds) {
       final turnId = _activeTurnByThread[threadId];
-      if (turnId == null) continue;
-      _enqueueNotification(
-        CodexServerNotification(
-          method: "turn/completed",
-          params: {
-            "threadId": threadId,
-            "turn": {"id": turnId, "status": "failed"},
-          },
-        ),
-      );
-      _eventBuffer.add(_eventMapper.accountRemoved(threadId: threadId, turnId: turnId));
+      if (turnId != null) {
+        _eventMapper.snapshotStreamedReplies(threadId: threadId).forEach(_eventBuffer.add);
+        _eventBuffer.add(_eventMapper.accountRemoved(threadId: threadId, turnId: turnId));
+        _enqueueNotification(
+          CodexServerNotification(
+            method: "turn/completed",
+            params: {
+              "threadId": threadId,
+              "turn": {"id": turnId, "status": "failed"},
+            },
+          ),
+        );
+      }
+      // The server is gone, so each thread is closed. This also retires a busy
+      // sub-agent that has no turn id yet, releasing its parent's idle.
+      _enqueueNotification(CodexServerNotification(method: "thread/closed", params: {"threadId": threadId}));
     }
     await _notificationWork;
   }

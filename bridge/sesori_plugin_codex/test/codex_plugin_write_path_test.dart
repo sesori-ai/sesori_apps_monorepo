@@ -1504,6 +1504,157 @@ void main() {
       skip: Platform.isWindows ? "account homes link entries" : null,
     );
 
+    /// A plugin running turn u-account of t-account on account-a's server.
+    Future<(CodexPlugin, FakeCodexAccountClient)> turnOnAccount() async {
+      final clients = <FakeCodexAccountClient>[];
+      final accountPlugin = createInjectedCodexPlugin(
+        serverUrl: "ws://127.0.0.1:0",
+        environment: {"CODEX_HOME": codexHome.path},
+        projectCwd: "/work/sample",
+        clientFactory: () => CodexAppServerClient(
+          serverUrl: "ws://127.0.0.1:0",
+          channelFactory: (_) => fake.channel,
+          onDisconnected: null,
+        ),
+        keepaliveInterval: const Duration(seconds: 30),
+        toolOutcomeRepository: toolOutcomeRepository,
+        runtimeExit: runningCodexRuntime,
+        accountServers: fakeAccountServers(
+          stateDirectory: p.join(codexHome.path, "state"),
+          sharedHome: codexHome.path,
+          clients: clients,
+          skillRoots: const [],
+          results: const {
+            "thread/resume": {
+              "model": "gpt-5.4-mini",
+              "modelProvider": "openai",
+              "thread": {"id": "t-account"},
+            },
+            "turn/start": {
+              "turn": {"id": "u-account"},
+            },
+          },
+        ),
+      );
+      addTearDown(accountPlugin.dispose);
+      fake.respondInOrder([const _Response(result: _initOk)]);
+      await accountPlugin.sendPrompt(
+        accountId: "account-a",
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        promptId: "prm_1",
+        sessionId: "t-account",
+        parts: const [PluginPromptPart.text(text: "implement it")],
+        variant: null,
+        agent: null,
+        model: null,
+      );
+      final client = clients.single;
+      client.notificationController.add(
+        const CodexServerNotification(
+          method: "turn/started",
+          params: {
+            "threadId": "t-account",
+            "turn": {"id": "u-account"},
+          },
+        ),
+      );
+      await pumpEventQueue();
+      return (accountPlugin, client);
+    }
+
+    test(
+      "removing an account mid-reply keeps the streamed text before the account-removed row",
+      () async {
+        final (accountPlugin, client) = await turnOnAccount();
+        client.notificationController.add(
+          const CodexServerNotification(
+            method: "item/agentMessage/delta",
+            params: {
+              "threadId": "t-account",
+              "turnId": "u-account",
+              "itemId": "i-partial",
+              "delta": "The first paragraph",
+            },
+          ),
+        );
+        await pumpEventQueue();
+        final events = <BridgeSseEvent>[];
+        final subscription = accountPlugin.events.listen(events.add);
+
+        await accountPlugin.stopAccountProcesses(accountId: "account-a");
+        await pumpEventQueue();
+        await subscription.cancel();
+
+        final snapshot = events.indexWhere(
+          (event) =>
+              event is BridgeSseMessagePartUpdated &&
+              switch (event.part) {
+                PluginMessagePartText(:final messageID, :final text) =>
+                  messageID == "i-partial" && text == "The first paragraph",
+                _ => false,
+              },
+        );
+        final removed = events.indexWhere(
+          (event) =>
+              event is BridgeSseMessageUpdated &&
+              switch (event.info) {
+                PluginMessageError(:final errorName) => errorName == "AccountRemoved",
+                _ => false,
+              },
+        );
+        expect(snapshot, isNonNegative);
+        expect(removed, greaterThan(snapshot));
+      },
+      skip: Platform.isWindows ? "account homes link entries" : null,
+    );
+
+    for (final statusFirst in [false, true]) {
+      test(
+        "removing an account idles a busy sub-agent with no turn yet (status first: $statusFirst)",
+        () async {
+          final (accountPlugin, client) = await turnOnAccount();
+          const childId = "019a0000-1111-2222-3333-aaaaaaaaaaab";
+          const status = CodexServerNotification(
+            method: "thread/status/changed",
+            params: {
+              "threadId": childId,
+              "status": {"type": "active", "activeFlags": <Object?>[]},
+            },
+          );
+          const spawn = CodexServerNotification(
+            method: "item/started",
+            params: {
+              "threadId": "t-account",
+              "turnId": "u-account",
+              "item": {
+                "type": "subAgentActivity",
+                "id": "call_spawn",
+                "kind": "started",
+                "agentThreadId": childId,
+                "agentPath": "/root/sleeper",
+                "model": "gpt-5.6-codex-mini",
+                "reasoningEffort": "low",
+              },
+            },
+          );
+          if (statusFirst) client.notificationController.add(status);
+          client.notificationController.add(spawn);
+          await pumpEventQueue();
+          expect(accountPlugin.currentWorkState, PluginWorkState.busy);
+
+          await accountPlugin.stopAccountProcesses(accountId: "account-a");
+          await pumpEventQueue();
+
+          final statuses = await accountPlugin.getSessionStatuses();
+          expect(statuses[childId], isNot(const PluginSessionStatus.busy()));
+          expect(statuses["t-account"], isNot(const PluginSessionStatus.busy()));
+          expect(accountPlugin.currentWorkState, PluginWorkState.idle);
+        },
+        skip: Platform.isWindows ? "account homes link entries" : null,
+      );
+    }
+
     test("sendPrompt joins adjacent text parts a blank line apart, in order", () async {
       fake.respondInOrder([
         const _Response(result: _initOk),
