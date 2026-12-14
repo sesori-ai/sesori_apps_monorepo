@@ -757,7 +757,13 @@ class InboxService({
     final kept = _secrets.intake(page: page.page, answers: answers, receiverSessionIds: receivers);
     // Settles only at the revision validated above, so a concurrent update
     // or settle makes this write miss instead of mixing two revisions.
-    final answered = await _pages.answer(id: pageId, revision: revision, answers: kept, note: note);
+    final answered = await _pages.answer(id: pageId, revision: revision, answers: kept, note: note).onError<Object>((
+      error,
+      stack,
+    ) {
+      _secrets.discard(answers: kept);
+      Error.throwWithStackTrace(error, stack);
+    });
     if (answered == null) {
       _secrets.discard(answers: kept);
       return switch (await _pages.find(id: pageId)) {

@@ -20,6 +20,8 @@ class EphemeralSecretRepository() {
 
   StoredSecret? find({required String id}) => _secrets[id];
 
+  int get count => _secrets.length;
+
   void delete({required String id}) {
     _expiries.remove(id)?.cancel();
     _secrets.remove(id);

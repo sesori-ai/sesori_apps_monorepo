@@ -124,10 +124,15 @@ class AgentPageService({
       answers: request.answers,
       receiverSessionIds: {stored.page.displaySessionId ?? stored.page.sessionId},
     );
-    final settled = await _pages.settle(
-      id: request.requestId,
-      outcome: AgentPageAnswered(answers: answers, note: request.note),
-    );
+    final settled = await _pages
+        .settle(
+          id: request.requestId,
+          outcome: AgentPageAnswered(answers: answers, note: request.note),
+        )
+        .onError<Object>((error, stack) {
+          _secrets.discard(answers: answers);
+          Error.throwWithStackTrace(error, stack);
+        });
     if (settled == null) {
       _secrets.discard(answers: answers);
       return const PageSubmitAlreadySettled();

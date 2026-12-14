@@ -430,6 +430,18 @@ void main() {
       );
     });
 
+    test("a failed answer write drops the secrets it took in", () async {
+      final page = await addSecretPage();
+      await db.customStatement(
+        "CREATE TRIGGER fail_settle BEFORE UPDATE ON agent_pages BEGIN SELECT RAISE(ABORT, 'disk'); END",
+      );
+
+      await expectLater(send(submission(requestId: page.id, answers: _secretAnswers)), throwsA(anything));
+
+      expect(secrets.count, 0);
+      expect(await look(sessionId: "ses-1", requestId: page.id), isA<PageLookupPending>());
+    });
+
     group("refuse", () {
       final cases = <String, List<PageAnswer>>{
         "an empty key": const [

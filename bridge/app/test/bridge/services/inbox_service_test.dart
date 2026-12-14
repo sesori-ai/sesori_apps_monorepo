@@ -1068,6 +1068,57 @@ void main() {
     expect(stored?.receiverSessionIds, {_orchestrator.sessionId, "seo"});
   });
 
+  test("a failed answer write drops the secret it took in", () async {
+    final page = await pages.add(
+      profileId: seo.profileId,
+      sessionId: _orchestrator.sessionId,
+      title: "Deploy",
+      intro: null,
+      sections: const [
+        PageSection(
+          heading: null,
+          body: null,
+          images: [],
+          questions: [
+            PageQuestion(
+              id: "token",
+              title: "Deploy token",
+              body: null,
+              images: [],
+              kind: PageQuestionKind.secret(form: PageSecretForm.key, retention: PageSecretRetention.ephemeral),
+              isRequired: false,
+            ),
+          ],
+        ),
+      ],
+      priority: SesoriInboxPriority.normal,
+      forAgentId: seo.id,
+      action: null,
+    );
+    await db.customStatement(
+      "CREATE TRIGGER fail_answer BEFORE UPDATE ON sesori_question_pages BEGIN SELECT RAISE(ABORT, 'disk'); END",
+    );
+
+    await expectLater(
+      service.submitPage(
+        pageId: page.page.id,
+        revision: page.revision,
+        answers: const [
+          PageAnswer(
+            questionId: "token",
+            value: PageAnswerValue.secretKey(key: "sk-FAKE"),
+            note: null,
+          ),
+        ],
+        note: null,
+      ),
+      throwsA(anything),
+    );
+
+    expect(secrets.count, 0);
+    expect((await pages.find(id: page.page.id))?.state, isA<QuestionPagePending>());
+  });
+
   test("list_question_pages finds settled pages and their answers by status and query", () async {
     final group = InboxToolGroup(
       inbox: service,
