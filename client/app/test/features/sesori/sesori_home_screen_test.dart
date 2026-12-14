@@ -197,6 +197,7 @@ void main() {
         BlocProvider<SesoriHomeCubit>.value(value: home),
         BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
         BlocProvider<InboxCubit>.value(value: inbox),
+        BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
       ],
       child: MaterialApp.router(
@@ -621,4 +622,12 @@ void main() {
 
     expect(find.text("harnesses-route"), findsOneWidget);
   });
+}
+
+class _MockWeeklyAllowanceCubit() extends MockCubit<List<HarnessWeeklyAllowance>> implements WeeklyAllowanceCubit;
+
+WeeklyAllowanceCubit _noWeeklyAllowance() {
+  final cubit = _MockWeeklyAllowanceCubit();
+  whenListen(cubit, const Stream<List<HarnessWeeklyAllowance>>.empty(), initialState: const <HarnessWeeklyAllowance>[]);
+  return cubit;
 }

@@ -101,6 +101,13 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
         ),
       ),
+      // The weekly allowance line in the toolbar.
+      BlocProvider(
+        create: (_) => WeeklyAllowanceCubit(
+          repository: getIt<WeeklyAllowanceRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+      ),
     ],
     child: DesktopSesoriView(
       chatBuilder: chatBuilder,
@@ -869,6 +876,9 @@ class const _SesoriToolbar({required final Widget title, required final Widget t
         Expanded(
           child: Align(alignment: AlignmentDirectional.centerStart, child: title),
         ),
+        // Bounded rather than flexible, so the title keeps the rest of the
+        // band whether or not there is a line.
+        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 320), child: const WeeklyAllowanceLine()),
         trailing,
       ],
     ),

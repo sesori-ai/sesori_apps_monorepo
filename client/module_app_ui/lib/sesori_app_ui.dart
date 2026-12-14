@@ -128,3 +128,4 @@ export "src/widgets/session_scope.dart";
 export "src/widgets/settings_gear_button.dart";
 export "src/widgets/sse_toast_listener.dart";
 export "src/widgets/top_bar_leading_clearance.dart";
+export "src/widgets/weekly_allowance_line.dart";

@@ -5829,4 +5829,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get issueReportDone => 'Done';
+
+  @override
+  String weeklyAllowanceEntry(String harness, int percent) {
+    return '$harness $percent%';
+  }
+
+  @override
+  String weeklyAllowanceLine(String entries) {
+    return '$entries left this week';
+  }
+
+  @override
+  String weeklyAllowanceDetail(String harness, int percent, String resetsAt) {
+    return '$harness: $percent% of the weekly allowance left, resets $resetsAt';
+  }
+
+  @override
+  String weeklyAllowanceDetailNoReset(String harness, int percent) {
+    return '$harness: $percent% of the weekly allowance left';
+  }
 }

@@ -9879,6 +9879,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get issueReportDone;
+
+  /// One harness in the weekly allowance line, e.g. 'Claude Code 62%'. The percent is what is left.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} {percent}%'**
+  String weeklyAllowanceEntry(String harness, int percent);
+
+  /// Line under Sesori's header with the weekly plan allowance left per harness. The placeholder joins entries like 'Claude Code 62% · Codex 80%'.
+  ///
+  /// In en, this message translates to:
+  /// **'{entries} left this week'**
+  String weeklyAllowanceLine(String entries);
+
+  /// Tooltip and screen reader text for one harness's weekly allowance. resetsAt is a weekday and time, e.g. 'Thu 9:00 AM'.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness}: {percent}% of the weekly allowance left, resets {resetsAt}'**
+  String weeklyAllowanceDetail(String harness, int percent, String resetsAt);
+
+  /// Tooltip and screen reader text for one harness's weekly allowance when the reset time is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness}: {percent}% of the weekly allowance left'**
+  String weeklyAllowanceDetailNoReset(String harness, int percent);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

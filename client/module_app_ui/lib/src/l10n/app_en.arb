@@ -3601,5 +3601,13 @@
   "issueReportSentBody": "Thank you. The Sesori team reads every report.",
   "@issueReportSentBody": {"description": "Text shown after an issue report was sent"},
   "issueReportDone": "Done",
-  "@issueReportDone": {"description": "Button that closes the editor after an issue report was sent"}
+  "@issueReportDone": {"description": "Button that closes the editor after an issue report was sent"},
+  "weeklyAllowanceEntry": "{harness} {percent}%",
+  "@weeklyAllowanceEntry": {"description": "One harness in the weekly allowance line, e.g. 'Claude Code 62%'. The percent is what is left.", "placeholders": {"harness": {"type": "String"}, "percent": {"type": "int"}}},
+  "weeklyAllowanceLine": "{entries} left this week",
+  "@weeklyAllowanceLine": {"description": "Line under Sesori's header with the weekly plan allowance left per harness. The placeholder joins entries like 'Claude Code 62% · Codex 80%'.", "placeholders": {"entries": {"type": "String"}}},
+  "weeklyAllowanceDetail": "{harness}: {percent}% of the weekly allowance left, resets {resetsAt}",
+  "@weeklyAllowanceDetail": {"description": "Tooltip and screen reader text for one harness's weekly allowance. resetsAt is a weekday and time, e.g. 'Thu 9:00 AM'.", "placeholders": {"harness": {"type": "String"}, "percent": {"type": "int"}, "resetsAt": {"type": "String"}}},
+  "weeklyAllowanceDetailNoReset": "{harness}: {percent}% of the weekly allowance left",
+  "@weeklyAllowanceDetailNoReset": {"description": "Tooltip and screen reader text for one harness's weekly allowance when the reset time is unknown.", "placeholders": {"harness": {"type": "String"}, "percent": {"type": "int"}}}
 }

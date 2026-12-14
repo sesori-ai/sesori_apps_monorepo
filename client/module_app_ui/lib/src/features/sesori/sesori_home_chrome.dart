@@ -37,6 +37,10 @@ class const SesoriHomeHeader({
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
   required final VoidCallback onSettings,
+
+  /// A full-width line under the title and buttons, such as the weekly
+  /// allowance left. The header grows by its height.
+  required final Widget? subtitle,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -46,30 +50,36 @@ class const SesoriHomeHeader({
       bottom: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.sm, PregoSpacing.lg, PregoSpacing.sm),
-        child: Row(
-          spacing: PregoSpacing.sm,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
+            Row(
+              spacing: PregoSpacing.sm,
+              children: [
+                Expanded(
+                  child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
+                ),
+                PregoButtonsIconGlass(
+                  key: const Key("sesori-header-agents"),
+                  icon: TablerRegular.users,
+                  semanticLabel: loc.sesoriAgents,
+                  onPressed: onAgents,
+                ),
+                PregoButtonsIconGlass(
+                  key: const Key("sesori-header-calendar"),
+                  icon: TablerRegular.calendar,
+                  semanticLabel: loc.sesoriCalendar,
+                  onPressed: onCalendar,
+                ),
+                HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
+                SettingsGearButton(
+                  key: const Key("sesori-header-settings"),
+                  size: PregoButtonsIconGlassSize.lg,
+                  onPressed: onSettings,
+                ),
+              ],
             ),
-            PregoButtonsIconGlass(
-              key: const Key("sesori-header-agents"),
-              icon: TablerRegular.users,
-              semanticLabel: loc.sesoriAgents,
-              onPressed: onAgents,
-            ),
-            PregoButtonsIconGlass(
-              key: const Key("sesori-header-calendar"),
-              icon: TablerRegular.calendar,
-              semanticLabel: loc.sesoriCalendar,
-              onPressed: onCalendar,
-            ),
-            HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
-            SettingsGearButton(
-              key: const Key("sesori-header-settings"),
-              size: PregoButtonsIconGlassSize.lg,
-              onPressed: onSettings,
-            ),
+            ?subtitle,
           ],
         ),
       ),
