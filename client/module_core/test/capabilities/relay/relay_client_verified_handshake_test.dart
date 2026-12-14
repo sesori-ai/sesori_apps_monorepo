@@ -288,7 +288,7 @@ void main() {
       expect(await relay.storage.read(bridgeId: _target), isNull);
     });
 
-    test("whose bridge the directory does not list yet is refused when the app holds a record for it", () async {
+    test("whose key the directory does not list yet stays retryable when the app holds a record for it", () async {
       relay.directory.entries[_target] = (identityKey: null, legacyHandshakeAllowed: true);
       final record = await storeRecord(bridgeId: _target, roomKey: _oldRoomKey);
       final client = relay.client(
@@ -300,29 +300,33 @@ void main() {
         ),
       );
 
-      await expectLater(client.connect(), _refused(RelayHandshakeRefusal.secureConnectionRefused));
+      await expectLater(client.connect(), throwsA(isA<BridgeKeyLookupException>()));
+      expect(client.isConnected, isFalse);
       expect(await relay.storage.read(bridgeId: _target), record);
     });
 
-    test("whose bridge the directory lists keyless without legacy is refused", () async {
+    test("whose bridge the directory lists keyless without legacy stays retryable and unused", () async {
       relay.directory.entries[_target] = (identityKey: null, legacyHandshakeAllowed: false);
       final client = relay.client(
         bridgeId: _target,
         respond: _signingBridge(identity: identity, onResume: null, tamper: null),
       );
 
-      await expectLater(client.connect(), _refused(RelayHandshakeRefusal.secureConnectionRefused));
+      await expectLater(client.connect(), throwsA(isA<BridgeKeyLookupException>()));
+      expect(client.isConnected, isFalse);
       expect(await relay.storage.read(bridgeId: _target), isNull);
     });
 
-    test("whose bridge the directory does not list yet is refused on an unpinned connection", () async {
+    test("whose key the directory does not list yet stays retryable and unused on an unpinned connection", () async {
       relay.directory.entries[_target] = (identityKey: null, legacyHandshakeAllowed: true);
       final client = relay.client(
         bridgeId: null,
         respond: _signingBridge(identity: identity, onResume: null, tamper: null),
       );
 
-      await expectLater(client.connect(), _refused(RelayHandshakeRefusal.secureConnectionRefused));
+      await expectLater(client.connect(), throwsA(isA<BridgeKeyLookupException>()));
+      expect(client.isConnected, isFalse);
+      expect(client.verifiedBridgeId, isNull);
     });
 
     test("is not trusted when the directory lookup fails, and the error stays retryable", () async {

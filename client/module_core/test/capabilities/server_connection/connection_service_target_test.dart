@@ -237,6 +237,34 @@ void main() {
     verify(oldClient.disconnect).called(1);
   });
 
+  test("a resume after a retarget fetches the new computer's health, not the previous one's", () async {
+    const healthB = HealthResponse(healthy: true, version: "2.0.0", filesystemAccessDegraded: true);
+    final resumedB = _connectedClient(sse: NeverStream(), verifiedBridgeId: "b");
+    when(() => resumedB.didResume).thenReturn(true);
+    when(
+      () => resumedB.sendRequest(
+        request: any(named: "request"),
+        timeout: any(named: "timeout"),
+      ),
+    ).thenAnswer(
+      (_) async => RelayResponse(id: "h", status: 200, body: jsonEncode(healthB.toJson()), headers: const {}),
+    );
+    final factory = _RecordingRelayClientFactory([
+      _connectedClient(sse: NeverStream(), verifiedBridgeId: "a"),
+      resumedB,
+    ]);
+    final service = buildService(factory: factory);
+    await targetStorage.write(bridgeId: "a");
+    await service.connectWithFreshAuthToken();
+    expect(service.lastHealth.value, _health);
+
+    await service.retarget(bridgeId: "b");
+    await service.status.firstWhere((status) => status is ConnectionConnected);
+
+    expect(service.lastHealth.value, healthB);
+    expect(service.currentStatus, isA<ConnectionConnected>().having((status) => status.health, "health", healthB));
+  });
+
   test("retarget while disconnected only stores the computer", () async {
     final factory = _RecordingRelayClientFactory([]);
     final service = buildService(factory: factory);

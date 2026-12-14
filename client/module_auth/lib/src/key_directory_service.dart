@@ -31,11 +31,35 @@ class KeyDirectoryService({
   /// server treats as a no-op for a known key.
   ({String refreshToken, String publicKey})? _enrolled;
 
+  /// The login being logged out. Enrollment refuses it, so no key can be
+  /// enrolled after its deletion; a new login (or a rotated token) differs.
+  String? _loggingOutRefreshToken;
+
+  /// The latest enrollment request, which logout waits for before deleting.
+  /// Requests run one after another, so the latest ends after all others.
+  Future<void>? _inFlightEnrollment;
+
   @override
   Future<void> enrollDeviceKey({required String publicKey, required bool force}) async {
+    // A previous request's failure is already logged by _enroll.
+    final enrollment = (_inFlightEnrollment ?? Future<void>.value())
+        .catchError((Object _) {})
+        .then((_) => _enroll(publicKey: publicKey, force: force));
+    _inFlightEnrollment = enrollment;
+    try {
+      await enrollment;
+    } finally {
+      if (identical(_inFlightEnrollment, enrollment)) _inFlightEnrollment = null;
+    }
+  }
+
+  Future<void> _enroll({required String publicKey, required bool force}) async {
     try {
       final refreshToken = await _tokenStorage.getRefreshToken();
       if (refreshToken == null) return;
+      if (refreshToken == _loggingOutRefreshToken) {
+        throw StateError("Device key enrollment refused: this login is logging out");
+      }
       final pair = (refreshToken: refreshToken, publicKey: publicKey);
       if (!force && pair == _enrolled) return;
       await _post(
@@ -44,8 +68,9 @@ class KeyDirectoryService({
         timeout: _requestTimeout,
         context: "Device key enrollment",
       );
-      _enrolled = pair;
       await _storage.write(key: AuthSecretKey.enrolledDeviceKey, value: publicKey);
+      // Only after the local record exists, so a failed write is redone.
+      _enrolled = pair;
     } catch (error, stackTrace) {
       _log(message: "Failed to enroll the device key", error: error, stackTrace: stackTrace);
       rethrow;
@@ -53,13 +78,19 @@ class KeyDirectoryService({
   }
 
   /// Removes this device's key from the account's directory. Called at logout
-  /// while the refresh token is still valid. Best effort: a failure is logged
-  /// and never blocks the logout.
+  /// while the refresh token is still valid. It stops admitting enrollments
+  /// for this login and waits for one in flight first, so none can land after
+  /// the deletion. Best effort: a failure is logged and never blocks the
+  /// logout. The stored key is forgotten either way.
   Future<void> deleteDeviceKeyEnrollment() async {
     _enrolled = null;
     try {
-      final publicKey = await _storage.read(key: AuthSecretKey.enrolledDeviceKey);
       final refreshToken = await _tokenStorage.getRefreshToken();
+      _loggingOutRefreshToken = refreshToken;
+      final inFlight = _inFlightEnrollment;
+      // Its failure is already logged by _enroll; only its end matters.
+      if (inFlight != null) await inFlight.catchError((Object _) {});
+      final publicKey = await _storage.read(key: AuthSecretKey.enrolledDeviceKey);
       // Nothing was enrolled, or there is no login to delete it from.
       if (publicKey == null || refreshToken == null) return;
       await _post(
@@ -70,6 +101,16 @@ class KeyDirectoryService({
       );
     } catch (error, stackTrace) {
       _log(message: "Failed to delete the device key enrollment at logout", error: error, stackTrace: stackTrace);
+    } finally {
+      await _forgetEnrolledKey();
+    }
+  }
+
+  Future<void> _forgetEnrolledKey() async {
+    try {
+      await _storage.delete(key: AuthSecretKey.enrolledDeviceKey);
+    } catch (error, stackTrace) {
+      _log(message: "Failed to forget the enrolled device key", error: error, stackTrace: stackTrace);
     }
   }
 

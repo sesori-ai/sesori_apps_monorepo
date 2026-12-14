@@ -18,7 +18,7 @@ Only these types are exported. Everything else is internal (`lib/src/`).
 - `OAuthFlowProvider` — drives OAuth login: PKCE generation, auth URL fetch, code exchange. Injected by `LoginCubit`.
 - `AuthSession` — auth state stream, getCurrentUser, logout. Used by consumers such as `ConnectionService`, `LoginCubit`, `SplashCubit` and `SettingsCubit`.
 - `BridgeIdentityKeyRegistrar` — writes a bridge's identity key to the auth server's key directory with the refresh token (`KeyDirectoryService`). Injected by the desktop app's `HostedBridgeIdentityKeyService`, since its hosted bridge holds only an access token.
-- `DeviceKeyEnrollment` — enrolls the device public key with the current login (refresh token), once per login per process, best effort (`KeyDirectoryService`). module_core's relay signer owns the device key and calls it before signing; logout deletes the enrollment.
+- `DeviceKeyEnrollment` — enrolls the device public key with the current login (refresh token), once per login per process (`KeyDirectoryService`). Throws on failure; the next call retries. module_core's relay signer owns the device key and calls it before signing; logout deletes the enrollment.
 
 ### Classes
 
@@ -67,6 +67,7 @@ lib/src/
 - **No relay knowledge**: Auth package knows nothing about relay, WebSocket, or room keys. Logout emits `AuthState.unauthenticated` — `ConnectionService` reacts by disconnecting.
 - **Singleflight refresh**: Concurrent token refresh requests are coalesced (`_activeRefresh ??= ...`). Only one refresh HTTP call per expiry window.
 - **Proactive refresh**: Tokens refreshed before expiry (30s hard threshold, 90s background soft threshold).
+- **Logout deletes the device key first (exception to interface-only deps)**: `AuthManager` depends on the concrete, internal `KeyDirectoryService` and calls `deleteDeviceKeyEnrollment()` before `/auth/logout` and before clearing tokens, because the deletion needs the still-valid refresh token. Keep that order. `KeyDirectoryService` owns `AuthSecretKey.enrolledDeviceKey` and deletes it itself; `clearTokens()` does not touch it.
 
 ## Conventions
 

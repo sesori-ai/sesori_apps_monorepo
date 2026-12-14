@@ -16,8 +16,8 @@ Central auth coordinator. Implements `AuthTokenProvider`, `OAuthFlowProvider`, a
 - `getAuthorizationUrl(OAuthProvider provider, String redirectUri)` — generates PKCE verifier/challenge, persists them, and returns the provider's authorization URL
 - `exchangeCode({String code, String state, String redirectUri})` — completes the PKCE flow, persists tokens, emits `AuthState.authenticated`
 - `getCurrentUser()` — fetches `/auth/me` with a fresh token
-- `invalidateAllSessions()` — calls `/auth/logout`, clears all stored tokens, emits `AuthState.unauthenticated`
-- `logoutCurrentDevice()` — clears local tokens only, emits `AuthState.unauthenticated`
+- `invalidateAllSessions()` — deletes this device's key enrollment (up to a 5 s timeout), calls `/auth/logout`, clears all stored tokens, emits `AuthState.unauthenticated`
+- `logoutCurrentDevice()` — first deletes this device's key enrollment over the network (up to a 5 s timeout; a failure is logged and does not block), then clears local tokens and emits `AuthState.unauthenticated`
 
 **`AuthenticatedHttpApiClient`**
 

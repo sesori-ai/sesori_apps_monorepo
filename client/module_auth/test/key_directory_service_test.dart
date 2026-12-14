@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:http/http.dart" as http;
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/src/auth_config.dart";
@@ -139,7 +141,17 @@ void main() {
     expect(secrets.values[AuthSecretKey.enrolledDeviceKey], publicKey);
   });
 
-  test("logout deletes the enrollment with the refresh token, and the next call enrolls again", () async {
+  test("a failed local write is redone by the next ordinary call", () async {
+    secrets.failingWrites = 1;
+
+    await expectLater(service.enrollDeviceKey(publicKey: publicKey, force: false), throwsA(isA<StateError>()));
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
+
+    verifyPosts(uri: enrollUri, times: 2);
+    expect(secrets.values[AuthSecretKey.enrolledDeviceKey], publicKey);
+  });
+
+  test("logout deletes the enrollment and forgets the key; only a new login enrolls again", () async {
     await service.enrollDeviceKey(publicKey: publicKey, force: false);
 
     await service.deleteDeviceKeyEnrollment();
@@ -148,8 +160,34 @@ void main() {
       DeviceKeyRequest.fromJson(lastBody(uri: deleteUri)),
       const DeviceKeyRequest(refreshToken: "refresh-1", publicKey: publicKey),
     );
+    expect(secrets.values[AuthSecretKey.enrolledDeviceKey], isNull);
+    await expectLater(service.enrollDeviceKey(publicKey: publicKey, force: false), throwsA(isA<StateError>()));
+    when(() => tokenStorage.getRefreshToken()).thenAnswer((_) async => "refresh-2");
     await service.enrollDeviceKey(publicKey: publicKey, force: false);
     verifyPosts(uri: enrollUri, times: 2);
+  });
+
+  test("logout waits for an in-flight enrollment and deletes what it enrolled", () async {
+    final response = Completer<http.Response>();
+    when(
+      () => client.post(
+        enrollUri,
+        headers: any(named: "headers"),
+        body: any(named: "body"),
+      ),
+    ).thenAnswer((_) => response.future);
+    final enrollment = service.enrollDeviceKey(publicKey: publicKey, force: false);
+    await pumpEventQueue();
+
+    final logout = service.deleteDeviceKeyEnrollment();
+    await pumpEventQueue();
+    verifyPosts(uri: deleteUri, times: 0);
+    response.complete(http.Response("{}", 200));
+    await enrollment;
+    await logout;
+
+    expect(DeviceKeyRequest.fromJson(lastBody(uri: deleteUri)).publicKey, publicKey);
+    expect(secrets.values[AuthSecretKey.enrolledDeviceKey], isNull);
   });
 
   test("a failed deletion at logout is swallowed after logging", () async {
@@ -163,6 +201,7 @@ void main() {
     ).thenThrow(http.ClientException("offline"));
 
     await expectLater(service.deleteDeviceKeyEnrollment(), completes);
+    expect(secrets.values[AuthSecretKey.enrolledDeviceKey], isNull);
   });
 
   test("logout without an enrolled key sends nothing", () async {
@@ -214,12 +253,17 @@ void main() {
 
 class _MemorySecrets() implements SecureStorageRepository {
   final Map<SecretStorageKey, String> values = {};
+  int failingWrites = 0;
 
   @override
   Future<String?> read({required SecretStorageKey key}) async => values[key];
 
   @override
   Future<void> write({required SecretStorageKey key, required String value}) async {
+    if (failingWrites > 0) {
+      failingWrites--;
+      throw StateError("write failed");
+    }
     values[key] = value;
   }
 

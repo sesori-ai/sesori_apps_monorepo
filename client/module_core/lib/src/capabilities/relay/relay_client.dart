@@ -569,11 +569,14 @@ class RelayClient._({
             innerError: null,
           );
         }
-        // Signed, but the directory lists no key for the bridge yet: the same
-        // rule as an unsigned ready.
+        // Signed, but the directory lists no key for the bridge yet. A
+        // legacy-eligible bridge gets the same session-only use as an unsigned
+        // ready. Otherwise it is most likely an updated bridge whose key
+        // registration has not landed yet: nothing is trusted, and a later
+        // attempt may find the key.
         if (!await _isLegacyEligible(directory: directory)) {
-          throw _verificationFailed(
-            message: "Key directory lists no identity key for $readyBridgeId",
+          throw BridgeKeyLookupException(
+            message: "Key directory lists no identity key for $readyBridgeId yet",
             innerError: null,
           );
         }

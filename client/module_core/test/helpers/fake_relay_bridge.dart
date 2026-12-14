@@ -260,7 +260,9 @@ final class FakeBridgeKeyLookup() implements BridgeKeyLookup {
   Future<BridgeDirectoryKey> lookup({required String bridgeId}) async {
     lookups++;
     final entry = entries[bridgeId];
-    if (unavailable || entry == null) throw BridgeKeyLookupException(message: "No directory entry for $bridgeId");
+    if (unavailable || entry == null) {
+      throw BridgeKeyLookupException(message: "No directory entry for $bridgeId", innerError: null);
+    }
     return entry;
   }
 }

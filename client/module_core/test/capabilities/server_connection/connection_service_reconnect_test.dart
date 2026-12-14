@@ -988,6 +988,24 @@ void main() {
       expect(service.activeConfig, isNull);
     });
 
+    test("a first-connect refusal whose socket teardown spans a sign-out keeps the signed-out state", () async {
+      final (:relayClient, :gate, :factory, :service) = gatedRefusal();
+      final teardown = Completer<void>();
+      when(relayClient.disconnect).thenAnswer((_) => teardown.future);
+      gate.complete();
+
+      final connecting = service.connectWithFreshAuthToken();
+      await untilCalled(relayClient.disconnect);
+      when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+      authStateController.add(const AuthState.unauthenticated());
+      await Future<void>.delayed(Duration.zero);
+      teardown.complete();
+
+      expect(await connecting, isFalse);
+      expect(service.currentStatus, isA<ConnectionDisconnected>());
+      expect(service.activeConfig, isNull);
+    });
+
     test("a refusal that finishes while the app is paused stays terminal when it resumes", () async {
       final (:relayClient, :gate, :factory, :service) = gatedRefusal();
       service.emitStatusForTesting(const ConnectionStatus.connectionLost(config: config));

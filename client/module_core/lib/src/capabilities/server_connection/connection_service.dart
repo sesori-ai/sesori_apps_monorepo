@@ -564,6 +564,9 @@ class ConnectionService(
       // Detach the previous computer's socket before announcing the new
       // target, so none of its events can follow the reset they trigger.
       unawaited(_disconnectRelayClient());
+      // The cached health is the previous computer's; a resumed connect must
+      // fetch the new target's own.
+      _lastHealth.add(null);
       _reconnectImmediately(config: config.copyWith(bridgeId: bridgeId));
     }
     try {
