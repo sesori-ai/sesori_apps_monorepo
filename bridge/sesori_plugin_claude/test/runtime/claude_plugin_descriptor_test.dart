@@ -20,14 +20,17 @@ void main() {
 
     ClaudeAccountTokenRepository tokens({required _ProcessService processes, required HostJsonStore store}) =>
         ClaudeAccountTokenRepository(
-          executor: HostProcessCommandExecutor(
-            processes: processes,
-            runInShell: false,
-            includeParentEnvironment: true,
-            maxCapturedOutputCharactersPerStream: null,
+          accountId: accountId,
+          statusApi: ClaudeAuthStatusApi(
+            executor: HostProcessCommandExecutor(
+              processes: processes,
+              runInShell: false,
+              includeParentEnvironment: true,
+              maxCapturedOutputCharactersPerStream: null,
+            ),
+            binaryPath: "claude",
+            environment: const {"HOME": "/Users/test"},
           ),
-          binaryPath: "claude",
-          environment: const {"HOME": "/Users/test"},
           storage: ClaudeAccountTokenStorage(store: store),
         );
 
@@ -37,7 +40,7 @@ void main() {
         _ProbeProcess(stdoutText: '{"loggedIn":true,"authMethod":"oauth_token"}', exitCode: Future.value(0)),
       ]);
 
-      await tokens(processes: processes, store: store).save(accountId: accountId, token: token);
+      await tokens(processes: processes, store: store).save(token: token);
 
       expect(processes.arguments.single, ["auth", "status"]);
       expect(processes.environments.single, containsPair("CLAUDE_CODE_OAUTH_TOKEN", token));
@@ -52,7 +55,7 @@ void main() {
       ]);
 
       await expectLater(
-        tokens(processes: processes, store: store).save(accountId: accountId, token: token),
+        tokens(processes: processes, store: store).save(token: token),
         throwsA(isA<ClaudeAccountOverriddenException>()),
       );
       expect(store.files, isEmpty);

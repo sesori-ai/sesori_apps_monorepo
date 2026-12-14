@@ -63,6 +63,15 @@ void main() {
       expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-b");
     });
 
+    test("restarts a resident process when its account is signed in again", () async {
+      await _ensure(repository, createNew: true, accountId: "account-a");
+      await ClaudeAccountTokenStorage(store: store).write(accountId: "account-a", token: "sk-ant-oat01-a2");
+      await _ensure(repository, createNew: false, accountId: "account-a");
+
+      expect(harness.specs, hasLength(2));
+      expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-a2");
+    });
+
     test("stops only the processes of a removed account", () async {
       await _ensure(repository, createNew: true, accountId: "account-a");
       await repository.ensureResident(

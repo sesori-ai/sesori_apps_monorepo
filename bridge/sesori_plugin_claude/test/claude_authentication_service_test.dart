@@ -3,9 +3,12 @@ import "dart:convert";
 import "dart:io";
 
 import "package:claude_plugin/claude_plugin.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
+
+import "support/memory_host_json_store.dart";
 
 const String _url = "https://claude.com/cai/oauth/authorize?code=true&client_id=client&state=private-state";
 const String _code = "private-code#private-state";
@@ -59,6 +62,9 @@ void main() {
     test("reads a setup-token token through escape sequences and redacts it from logs", () {
       expect(parser.parseOAuthToken(line: "\x1B[32m$_token\x1B[0m"), _token);
       expect(parser.parseOAuthToken(line: "Paste code here if prompted > "), isNull);
+      expect(parser.parseTokenContinuation(line: "\x1B[1m-value-AA\x1B[0m "), "-value-AA");
+      expect(parser.parseTokenContinuation(line: "Store this token securely."), isNull);
+      expect(parser.parseTokenContinuation(line: ""), isNull);
       expect(parser.redactLine(line: "token: $_token"), "token: <token>");
     });
   });
@@ -66,11 +72,11 @@ void main() {
   group("ClaudeAuthenticationService for an added account", testOn: "mac-os || linux", () {
     test("runs setup-token in a terminal, presses Enter apart from the code, and saves the token", () async {
       final processes = _LoginProcesses();
-      final saved = <String>[];
+      final store = MemoryHostJsonStore();
       final operation = _operation(
         processes: processes,
         command: ClaudeLoginCommand.setupToken,
-        saveAccountToken: ({required token}) async => saved.add(token),
+        accountTokens: _accountTokens(authMethod: "oauth_token", store: store),
       );
       final events = <PluginAuthenticationPastedCodeEvent>[];
       final done = operation.events.forEach(events.add);
@@ -83,11 +89,17 @@ void main() {
       await operation.submitCode(code: _code);
       expect(process.stdin.text, "$_code\r");
 
-      // The CLI may keep running after printing the token; the sign-in does not wait for it.
-      process.emitStdout(bytes: utf8.encode("\r\nYour OAuth token:\r\n\x1B[1m$_token\x1B[0m\r\n"));
+      // A narrow terminal wraps the token. The CLI may keep running after
+      // printing it; the sign-in does not wait for it.
+      const wrapAt = _token.length - 8;
+      process.emitStdout(
+        bytes: utf8.encode(
+          "\r\nYour OAuth token:\r\n\x1B[1m${_token.substring(0, wrapAt)}\r\n${_token.substring(wrapAt)}\x1B[0m\r\n\r\n",
+        ),
+      );
       await done;
 
-      expect(saved, [_token]);
+      expect(await ClaudeAccountTokenStorage(store: store).read(accountId: "account-a"), _token);
       expect(events.last, isA<PluginAuthenticationCompleted>());
       expect(processes.gracefulSignals, [process.pid]);
     });
@@ -97,7 +109,7 @@ void main() {
       final operation = _operation(
         processes: processes,
         command: ClaudeLoginCommand.setupToken,
-        saveAccountToken: ({required token}) async => throw const ClaudeAccountOverriddenException(),
+        accountTokens: _accountTokens(authMethod: "api_key", store: MemoryHostJsonStore()),
       );
       late List<PluginAuthenticationPastedCodeEvent> events;
       final logs = await _logsOf(
@@ -107,7 +119,7 @@ void main() {
           process.emitStdout(bytes: utf8.encode("visit: $_url\n"));
           await _pump();
           await operation.submitCode(code: _code);
-          process.emitStdout(bytes: utf8.encode("$_token\n"));
+          process.emitStdout(bytes: utf8.encode("$_token\nStore this token securely.\n"));
           events = await done;
         },
       );
@@ -125,11 +137,11 @@ void main() {
 
     test("fails when the CLI exits before printing a token", () async {
       final processes = _LoginProcesses();
-      final saved = <String>[];
+      final store = MemoryHostJsonStore();
       final operation = _operation(
         processes: processes,
         command: ClaudeLoginCommand.setupToken,
-        saveAccountToken: ({required token}) async => saved.add(token),
+        accountTokens: _accountTokens(authMethod: "oauth_token", store: store),
       );
       final done = operation.events.toList();
       final process = await processes.spawnedProcess();
@@ -138,7 +150,7 @@ void main() {
       process.exit(code: 0);
 
       expect((await done).last, isA<PluginAuthenticationFailed>());
-      expect(saved, isEmpty);
+      expect(store.files, isEmpty);
     });
   });
 
@@ -360,10 +372,32 @@ void main() {
   });
 }
 
+ClaudeAccountTokenRepository _accountTokens({required String authMethod, required HostJsonStore store}) =>
+    ClaudeAccountTokenRepository(
+      accountId: "account-a",
+      statusApi: ClaudeAuthStatusApi(
+        executor: _StatusExecutor(stdout: '{"loggedIn":true,"authMethod":"$authMethod"}'),
+        binaryPath: "claude",
+        environment: const {},
+      ),
+      storage: ClaudeAccountTokenStorage(store: store),
+    );
+
+final class _StatusExecutor({required final String _stdout}) implements CommandExecutor {
+  @override
+  Future<CommandResult> run({
+    required String executable,
+    required List<String> arguments,
+    required String? workingDirectory,
+    required Map<String, String>? environment,
+    required Duration? timeout,
+  }) async => CommandResult(exitCode: 0, stdout: _stdout, stderr: "");
+}
+
 PluginAuthenticationPastedCodeOperation _operation({
   required _LoginProcesses processes,
   ClaudeLoginCommand command = ClaudeLoginCommand.authLogin,
-  Future<void> Function({required String token})? saveAccountToken,
+  ClaudeAccountTokenRepository? accountTokens,
   StartAbortSignal? aborted,
   Duration urlBudget = const Duration(seconds: 30),
   Duration overallBudget = const Duration(seconds: 30),
@@ -378,7 +412,7 @@ PluginAuthenticationPastedCodeOperation _operation({
       environment: ClaudeLoginEnvironment.overrides,
       killGrace: killGrace,
     ),
-    saveAccountToken: saveAccountToken,
+    accountTokens: accountTokens,
     aborted: aborted ?? StartAbortSignal.never,
     urlBudget: urlBudget,
     overallBudget: overallBudget,

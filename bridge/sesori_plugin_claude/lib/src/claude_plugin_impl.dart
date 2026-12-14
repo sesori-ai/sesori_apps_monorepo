@@ -483,11 +483,12 @@ final class ClaudePlugin({
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _sessions.releaseProcess(sessionId: sessionId);
 
-  /// Resumes the session's process with no turn, so its MCP servers can be
-  /// read and signed in to.
+  /// Stops every process running on the removed account [accountId].
   @override
   Future<void> stopAccountProcesses({required String accountId}) => _processes.teardownAccount(accountId: accountId);
 
+  /// Resumes the session's process with no turn, so its MCP servers can be
+  /// read and signed in to.
   @override
   Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {
     // A session created here has no transcript until its first turn starts,

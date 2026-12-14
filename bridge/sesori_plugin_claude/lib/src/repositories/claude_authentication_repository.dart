@@ -7,15 +7,10 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/claude_process_factory.dart";
 import "../api/claude_process_launch.dart";
+import "../models/claude_authentication_exception.dart";
 import "../models/claude_login_command.dart";
 import "../models/claude_pasted_code.dart";
 import "parsers/claude_login_output_parser.dart";
-
-/// A login failure. Its message never carries the sign-in URL or the code.
-final class ClaudeAuthenticationException({required final String message}) implements Exception {
-  @override
-  String toString() => "ClaudeAuthenticationException: $message";
-}
 
 /// Owns the Claude Code login child of one login attempt: `claude auth login
 /// --claudeai` for the computer, or `claude setup-token` in a terminal for an
@@ -40,6 +35,9 @@ final class ClaudeAuthenticationRepository({
   Future<ClaudeProcessHandle>? _spawn;
   Future<void>? _disposal;
   final Completer<String> _oauthToken = Completer<String>();
+
+  /// The token read so far: a narrow terminal wraps it over several lines.
+  String? _partialToken;
 
   /// Completes with the token `claude setup-token` prints after the code is
   /// accepted. Never completes for `auth login`.
@@ -78,7 +76,15 @@ final class ClaudeAuthenticationRepository({
         (line) {
           if (_authorizationUri.isCompleted) {
             if (_oauthToken.isCompleted) return;
-            if (_parser.parseOAuthToken(line: line) case final token?) _oauthToken.complete(token);
+            if (_partialToken case final partial?) {
+              if (_parser.parseTokenContinuation(line: line) case final more?) {
+                _partialToken = partial + more;
+              } else {
+                _oauthToken.complete(partial);
+              }
+              return;
+            }
+            _partialToken = _parser.parseOAuthToken(line: line);
             return;
           }
           switch (_parser.parseLine(line: line)) {
@@ -95,7 +101,10 @@ final class ClaudeAuthenticationRepository({
           }
         },
         onError: (Object error, StackTrace stackTrace) => Log.w("[claude] login stdout failed", error, stackTrace),
-        onDone: stdoutClosed.complete,
+        onDone: () {
+          if (_partialToken case final partial? when !_oauthToken.isCompleted) _oauthToken.complete(partial);
+          stdoutClosed.complete();
+        },
       ),
     );
     _pipes.add(

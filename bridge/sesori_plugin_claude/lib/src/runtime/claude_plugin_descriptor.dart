@@ -7,6 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
 import "../api/claude_account_token_storage.dart";
+import "../api/claude_auth_status_api.dart";
 import "../api/claude_command_files_api.dart";
 import "../api/claude_process_factory.dart";
 import "../api/claude_sesori_mcp_config_api.dart";
@@ -328,15 +329,11 @@ final class const ClaudePluginDescriptor({
     required StartAbortSignal aborted,
   }) {
     final binaryPath = _binary(config);
-    final ClaudeLoginCommand command;
-    final Future<void> Function({required String token})? saveAccountToken;
-    switch (target) {
-      case PluginAuthenticationComputerTarget():
-        command = ClaudeLoginCommand.authLogin;
-        saveAccountToken = null;
-      case PluginAuthenticationAccountTarget(:final accountId):
-        command = ClaudeLoginCommand.setupToken;
-        final tokens = ClaudeAccountTokenRepository(
+    final accountTokens = switch (target) {
+      PluginAuthenticationComputerTarget() => null,
+      PluginAuthenticationAccountTarget(:final accountId) => ClaudeAccountTokenRepository(
+        accountId: accountId,
+        statusApi: ClaudeAuthStatusApi(
           executor: HostProcessCommandExecutor(
             includeParentEnvironment: true,
             processes: processes,
@@ -345,20 +342,22 @@ final class const ClaudePluginDescriptor({
           ),
           binaryPath: binaryPath,
           environment: environment,
-          storage: ClaudeAccountTokenStorage(store: store),
-        );
-        saveAccountToken = ({required token}) => tokens.save(accountId: accountId, token: token);
-    }
+          timeout: _probeTimeout,
+        ),
+        storage: ClaudeAccountTokenStorage(store: store),
+      ),
+    };
     return ClaudeAuthenticationService(
       repository: ClaudeAuthenticationRepository(
-        command: command,
+        // The token is what an account saves, so the command follows from it.
+        command: accountTokens == null ? ClaudeLoginCommand.authLogin : ClaudeLoginCommand.setupToken,
         // A dedicated factory keeps the login spawn out of the session health stream.
         processFactory: HostClaudeProcessFactory(processes: processes, environment: environment),
         binaryPath: binaryPath,
         workingDirectory: stateDirectory,
         environment: ClaudeLoginEnvironment.overrides,
       ),
-      saveAccountToken: saveAccountToken,
+      accountTokens: accountTokens,
       aborted: aborted,
     ).authenticate();
   }

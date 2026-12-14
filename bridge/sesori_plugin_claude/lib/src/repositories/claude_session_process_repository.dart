@@ -123,9 +123,9 @@ final class ClaudeSessionProcessRepository({
   final Map<String, Future<void>> _connecting = {};
   final Map<String, ClaudeStreamClient> _connectingClients = {};
 
-  /// The added account each session's latest launch runs on; null for the
-  /// computer's own login.
-  final Map<String, String?> _sessionAccounts = {};
+  /// The added account and token each session's latest launch runs on;
+  /// absent for the computer's own login.
+  final Map<String, ({String accountId, String token})> _sessionAccounts = {};
   final Map<String, int> _sessionGenerations = {};
   final Set<String> _startedSessions = {};
   final StreamController<ClaudeSessionProcessEvent> _events = StreamController.broadcast();
@@ -142,12 +142,15 @@ final class ClaudeSessionProcessRepository({
   /// The added account [sessionId]'s process runs on, or null for the
   /// computer's own login or no process.
   String? accountOf({required String sessionId}) =>
-      _resident.containsKey(sessionId) ? _sessionAccounts[sessionId] : null;
+      _resident.containsKey(sessionId) ? _sessionAccounts[sessionId]?.accountId : null;
 
   /// Stops every process, running or starting, on the added account
   /// [accountId].
   Future<void> teardownAccount({required String accountId}) async {
-    final sessionIds = {..._resident.keys, ..._connecting.keys}.where((id) => _sessionAccounts[id] == accountId);
+    final sessionIds = {
+      ..._resident.keys,
+      ..._connecting.keys,
+    }.where((id) => _sessionAccounts[id]?.accountId == accountId);
     for (final sessionId in sessionIds.toList(growable: false)) {
       await teardown(sessionId: sessionId);
     }
@@ -305,10 +308,12 @@ final class ClaudeSessionProcessRepository({
     required List<String> allowedTools,
   }) async {
     if (_disposed) throw StateError("Claude process repository is disposed");
+    // A new account or a fresh sign-in needs a new process: the token is in its environment.
+    final token = accountId == null ? null : await _accountTokens.read(accountId: accountId);
     final resident = _resident[sessionId];
     if (resident != null) {
-      // A new account needs a new process: the token is in its environment.
-      if (resident.appliedEffort != effort || _sessionAccounts[sessionId] != accountId) {
+      final launched = _sessionAccounts[sessionId];
+      if (resident.appliedEffort != effort || launched?.accountId != accountId || launched?.token != token) {
         await teardown(sessionId: sessionId);
       } else {
         await _applySelection(
@@ -651,6 +656,7 @@ final class ClaudeSessionProcessRepository({
 
   Future<void> teardown({required String sessionId}) async {
     _sessionGenerations[sessionId] = (_sessionGenerations[sessionId] ?? 0) + 1;
+    _sessionAccounts.remove(sessionId);
     final connection = _connecting[sessionId];
     final connectingClient = _connectingClients[sessionId];
     final process = _resident.remove(sessionId);
@@ -722,10 +728,15 @@ final class ClaudeSessionProcessRepository({
     required int generation,
   }) async {
     // Read before anything is minted, so a missing sign-in leaves nothing behind.
-    final environment = accountId == null
-        ? _environment
-        : {..._environment, "CLAUDE_CODE_OAUTH_TOKEN": await _accountToken(accountId: accountId)};
-    _sessionAccounts[sessionId] = accountId;
+    final Map<String, String> environment;
+    if (accountId == null) {
+      environment = _environment;
+      _sessionAccounts.remove(sessionId);
+    } else {
+      final token = await _accountToken(accountId: accountId);
+      environment = {..._environment, "CLAUDE_CODE_OAUTH_TOKEN": token};
+      _sessionAccounts[sessionId] = (accountId: accountId, token: token);
+    }
     // Every session launch, resume and respawn gets its own token. Claude's
     // session id is known before the launch, so the binding is immediate.
     final sesoriMcpLaunch = purpose == ClaudeProcessPurpose.session ? _sesoriMcp.mint() : null;

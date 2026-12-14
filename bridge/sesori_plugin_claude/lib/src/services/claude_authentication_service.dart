@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../models/claude_authentication_exception.dart";
 import "../models/claude_pasted_code.dart";
 import "../repositories/claude_account_token_repository.dart";
 import "../repositories/claude_authentication_repository.dart";
@@ -12,11 +13,11 @@ import "../repositories/claude_authentication_repository.dart";
 /// must appear within [_urlBudget], and the CLI must exit (or, for an added
 /// account, print its token) within [_overallBudget] of spawning.
 ///
-/// [_saveAccountToken] is set for an added account: the login then runs
+/// [_accountTokens] is set for an added account: [_repository] then runs
 /// `claude setup-token`, and the token it prints is saved through it.
 final class ClaudeAuthenticationService({
   required final ClaudeAuthenticationRepository _repository,
-  required final Future<void> Function({required String token})? _saveAccountToken,
+  required final ClaudeAccountTokenRepository? _accountTokens,
   required final StartAbortSignal _aborted,
   final Duration _urlBudget = const Duration(seconds: 90),
   final Duration _overallBudget = const Duration(minutes: 10),
@@ -40,7 +41,7 @@ final class ClaudeAuthenticationService({
       final rejected = _rejectedCode.future.then<Never>(
         (_) => throw ClaudeAuthenticationException(message: "The pasted code is not a code#state pair"),
       );
-      if (_saveAccountToken case final saveAccountToken?) {
+      if (_accountTokens case final accountTokens?) {
         // The token is all an account needs; the CLI is stopped afterwards
         // whether or not it exits by itself.
         final exitedFirst = _repository.waitForExit().then<String>(
@@ -52,7 +53,7 @@ final class ClaudeAuthenticationService({
           budget: _overallBudget - elapsed.elapsed,
           stage: "print a token",
         );
-        await saveAccountToken(token: token);
+        await accountTokens.save(token: token);
       } else {
         final exitCode = await _within(
           work: Future.any([_repository.waitForExit(), abort, rejected]),

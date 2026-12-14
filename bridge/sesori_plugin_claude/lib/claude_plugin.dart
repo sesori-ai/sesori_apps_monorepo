@@ -10,6 +10,7 @@
 library;
 
 export "src/api/claude_account_token_storage.dart";
+export "src/api/claude_auth_status_api.dart";
 export "src/api/claude_command_files_api.dart";
 export "src/api/claude_launch_spec.dart";
 export "src/api/claude_process_factory.dart";
@@ -31,6 +32,7 @@ export "src/claude_history_mapper.dart";
 export "src/claude_plugin_impl.dart";
 export "src/foundation/claude_login_environment.dart";
 export "src/models/claude_agent_selection.dart";
+export "src/models/claude_authentication_exception.dart";
 export "src/models/claude_compact_metadata.dart";
 export "src/models/claude_effort_level.dart";
 export "src/models/claude_login_command.dart";
