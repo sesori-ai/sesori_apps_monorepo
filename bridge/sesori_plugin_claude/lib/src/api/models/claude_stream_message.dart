@@ -1,5 +1,6 @@
 import "../../models/claude_compact_metadata.dart";
 import "../../models/claude_message_origin_kind.dart";
+import "../../models/claude_rate_limit_type.dart";
 import "../../models/claude_task_notification.dart";
 import "../../models/claude_task_status.dart";
 import "../../models/claude_task_type.dart";
@@ -85,8 +86,18 @@ sealed class const ClaudeStreamMessage({
           "hook_response" => ClaudeIgnoredMessage(sessionId: sessionId, uuid: uuid),
           _ => ClaudeUnknownMessage(type: type, subtype: subtype, sessionId: sessionId, uuid: uuid),
         };
-      case "tool_progress" || "rate_limit_event":
+      case "tool_progress":
         return ClaudeIgnoredMessage(sessionId: sessionId, uuid: uuid);
+      case "rate_limit_event":
+        final info = _mapOrEmpty(json["rate_limit_info"]);
+        final resetsAt = _intOrNull(info["resetsAt"]);
+        return ClaudeRateLimitEventMessage(
+          rateLimitType: ClaudeRateLimitType.parse(info["rateLimitType"]),
+          utilization: _doubleOrNull(info["utilization"]),
+          resetsAt: resetsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(resetsAt * 1000, isUtc: true),
+          sessionId: sessionId,
+          uuid: uuid,
+        );
       case "assistant":
         return ClaudeAssistantMessage.fromJson(json, sessionId: sessionId, uuid: uuid);
       case "user":
@@ -128,6 +139,8 @@ sealed class const ClaudeStreamMessage({
 String? _stringOrNull(Object? value) => value is String ? value : null;
 
 int? _intOrNull(Object? value) => value is num ? value.toInt() : null;
+
+double? _doubleOrNull(Object? value) => value is num ? value.toDouble() : null;
 
 DateTime? _dateTimeOrNull(Object? value) => value is String ? DateTime.tryParse(value) : null;
 
@@ -586,6 +599,22 @@ final class const ClaudeControlResponseMessage({
 /// A known frame nothing surfaces: thinking-token estimates, task and tool
 /// progress, hook activity, and rate-limit state. Kept apart from
 /// [ClaudeUnknownMessage] so these frequent frames are not logged as unknown.
+/// `rate_limit_event`: the CLI's reading of the plan rate limit that its
+/// last request counted against most, sent when that reading changes. Only
+/// claude.ai subscription logins get it.
+final class const ClaudeRateLimitEventMessage({
+  required final ClaudeRateLimitType rateLimitType,
+
+  /// The share of that limit used. The SDK types leave the unit undocumented;
+  /// it mirrors the API's unified rate-limit headers, a fraction from 0 to 1.
+  required final double? utilization,
+
+  /// When that limit's window resets (the frame sends Unix seconds).
+  required final DateTime? resetsAt,
+  required super.sessionId,
+  required super.uuid,
+}) extends ClaudeStreamMessage;
+
 final class const ClaudeIgnoredMessage({
   required super.sessionId,
   required super.uuid,

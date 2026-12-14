@@ -4,6 +4,7 @@ import "models/plugin_pending_question.dart";
 import "models/plugin_queued_prompt.dart";
 import "models/plugin_quota_interruption.dart";
 import "models/plugin_session_status.dart";
+import "models/plugin_weekly_allowance.dart";
 
 sealed class const BridgeSseEvent();
 
@@ -44,6 +45,10 @@ class const BridgeSseSessionQuotaBlocked({
   required final String sessionID,
   required final PluginQuotaInterruption interruption,
 }) extends BridgeSseEvent;
+
+/// The plugin's weekly plan allowance after a turn, for a plugin that
+/// implements `WeeklyAllowancePluginApi`. Not tied to a session.
+class const BridgeSseWeeklyAllowanceChanged({required final PluginWeeklyAllowance allowance}) extends BridgeSseEvent;
 
 /// Signals that a backend changed the effective defaults for future turns.
 class const BridgeSseSessionPromptDefaultsChanged({

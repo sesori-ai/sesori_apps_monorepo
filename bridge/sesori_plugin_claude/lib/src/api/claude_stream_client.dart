@@ -9,6 +9,7 @@ import "claude_process_factory.dart";
 import "models/claude_mcp_status_dto.dart";
 import "models/claude_side_question_response_dto.dart";
 import "models/claude_stream_message.dart";
+import "models/claude_usage_dto.dart";
 
 /// A control request that the CLI answered with a failure, or that could not be
 /// delivered at all.
@@ -246,6 +247,11 @@ class ClaudeStreamClient({
     }
   }
 
+  /// The login's plan usage (`get_usage`, experimental). Skips the scan of
+  /// local transcripts, which only the usage breakdown needs.
+  Future<ClaudeUsageDto> getUsage() async =>
+      ClaudeUsageDto.fromJson(await sendControlRequest(subtype: "get_usage", params: const {"skip_behaviors": true}));
+
   Future<void> reconnectMcpServer({required String serverName}) async {
     await sendControlRequest(subtype: "mcp_reconnect", params: {"serverName": serverName});
   }
@@ -424,6 +430,7 @@ class ClaudeStreamClient({
       case ClaudeResultMessage():
       case ClaudeControlRequestMessage():
       case ClaudeControlCancelRequestMessage():
+      case ClaudeRateLimitEventMessage():
       case ClaudeIgnoredMessage():
         break;
     }

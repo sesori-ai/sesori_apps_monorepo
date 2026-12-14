@@ -184,6 +184,21 @@ const _$PluginInstallPhaseEnumMap = {
   PluginInstallPhase.unknown: 'unknown',
 };
 
+SesoriWeeklyAllowanceChanged _$SesoriWeeklyAllowanceChangedFromJson(Map json) =>
+    SesoriWeeklyAllowanceChanged(
+      allowance: WeeklyAllowance.fromJson(
+        Map<String, dynamic>.from(json['allowance'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriWeeklyAllowanceChangedToJson(
+  SesoriWeeklyAllowanceChanged instance,
+) => <String, dynamic>{
+  'allowance': instance.allowance.toJson(),
+  'type': instance.$type,
+};
+
 SesoriPluginAuthenticationProgress _$SesoriPluginAuthenticationProgressFromJson(
   Map json,
 ) => SesoriPluginAuthenticationProgress(

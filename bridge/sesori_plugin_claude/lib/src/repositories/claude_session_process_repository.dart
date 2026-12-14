@@ -10,6 +10,7 @@ import "../api/claude_sesori_mcp_config_api.dart";
 import "../api/claude_stream_client.dart";
 import "../api/models/claude_sesori_mcp_config_file.dart";
 import "../api/models/claude_stream_message.dart";
+import "../api/models/claude_usage_dto.dart";
 import "../models/claude_effort_level.dart";
 import "../models/claude_message_origin_kind.dart";
 import "../models/claude_permission_mode.dart";
@@ -127,6 +128,10 @@ final class ClaudeSessionProcessRepository({
   Stream<ClaudeSessionProcessEvent> get events => _events.stream;
 
   bool isResident({required String sessionId}) => _resident.containsKey(sessionId);
+
+  /// Any session whose process runs now, to ask about the login rather than
+  /// the session; null when none runs.
+  String? get anyResidentSessionId => _resident.keys.firstOrNull;
 
   /// CLI authentication resolves native configuration in the same project.
   /// Dynamic session overrides cannot be safely addressed by a named CLI login.
@@ -520,6 +525,12 @@ final class ClaudeSessionProcessRepository({
     return process.client.sendControlRequest(subtype: subtype, params: params);
   }
 
+  Future<ClaudeUsageDto> getUsage({required String sessionId}) {
+    final process = _resident[sessionId];
+    if (process == null) throw StateError("Claude session is not resident: $sessionId");
+    return process.client.getUsage();
+  }
+
   /// Stops one of the session's tasks (`stop_task`): null once the CLI
   /// stopped it, else its refusal or the timeout. The CLI also answers success
   /// for a task that is unknown or already ended.
@@ -882,6 +893,7 @@ final class ClaudeSessionProcessRepository({
           ClaudeUserMessage() ||
           ClaudeControlCancelRequestMessage() ||
           ClaudeControlResponseMessage() ||
+          ClaudeRateLimitEventMessage() ||
           ClaudeIgnoredMessage() ||
           ClaudeUnknownMessage():
         break;
@@ -988,6 +1000,7 @@ bool _startsNewTurn(ClaudeStreamMessage message) => switch (message) {
   ClaudeResultMessage() ||
   ClaudeControlCancelRequestMessage() ||
   ClaudeControlResponseMessage() ||
+  ClaudeRateLimitEventMessage() ||
   ClaudeIgnoredMessage() ||
   ClaudeUnknownMessage() => false,
 };

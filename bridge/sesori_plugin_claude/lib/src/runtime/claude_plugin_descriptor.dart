@@ -31,6 +31,7 @@ import "../services/claude_authentication_service.dart";
 import "../services/claude_catalog_service.dart";
 import "../services/claude_mcp_authentication_service.dart";
 import "../services/claude_session_service.dart";
+import "../services/claude_weekly_allowance_service.dart";
 import "claude_bridge_plugin.dart";
 
 const int _setupProbeOutputLimit = 64 * 1024;
@@ -114,6 +115,9 @@ final class const ClaudePluginDescriptor({
 
   @override
   bool get supportsSideQuestions => true;
+
+  @override
+  bool get reportsWeeklyAllowance => true;
 
   @override
   Set<PluginSessionBranching> get sessionBranching => const {
@@ -371,6 +375,11 @@ final class const ClaudePluginDescriptor({
     );
     final plugin = ClaudePlugin(
       processes: processes,
+      weeklyAllowance: ClaudeWeeklyAllowanceService(
+        processes: processes,
+        generateProbeSessionId: _generateUuidV4,
+        probeDirectory: host.stateDirectory,
+      ),
       mcpAuthentication: ClaudeMcpAuthenticationService(
         resolveContext: processes.resolveMcpAuthenticationContext,
         createLogin: ({required context}) {
