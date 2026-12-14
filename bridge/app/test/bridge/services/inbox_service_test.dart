@@ -1561,20 +1561,21 @@ void main() {
   });
 
   test("only the approval route answers an approval To-do, once", () async {
+    const approval = SesoriInboxApproval.secretRun(
+      command: "echo",
+      folder: "/work",
+      secretId: "sec-1",
+      secretTitle: "API key",
+      form: PageSecretForm.key,
+      retention: PageSecretRetention.ephemeral,
+      sessionId: "ses-1",
+      sessionTitle: null,
+    );
     final todo = await service.fileApproval(
       asker: seo,
       title: "Run a command with “API key”",
       details: "Approve or deny it in an updated Sesori app.",
-      approval: const SesoriInboxApproval.secretRun(
-        command: "echo",
-        folder: "/work",
-        secretId: "sec-1",
-        secretTitle: "API key",
-        form: PageSecretForm.key,
-        retention: PageSecretRetention.ephemeral,
-        sessionId: "ses-1",
-        sessionTitle: null,
-      ),
+      approval: approval,
     );
     final refused = throwsA(
       isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.approval),
@@ -1586,6 +1587,18 @@ void main() {
     expect(await service.settleApproval(todoId: todo.id, approved: true), const TodoSettleAccepted());
     expect(await service.settleApproval(todoId: todo.id, approved: false), const TodoSettleAlreadySettled());
     expect(await service.openApprovals(), isEmpty);
+
+    final denied = await service.fileApproval(
+      asker: seo,
+      title: "Run another command",
+      details: "Approve or deny it in an updated Sesori app.",
+      approval: approval,
+    );
+    expect(await service.settleApproval(todoId: denied.id, approved: false), const TodoSettleAccepted());
+    expect(
+      (await todos.find(id: denied.id))?.state,
+      isA<TodoCantDo>().having((state) => state.note, "note", TodoRepository.deniedApprovalNote),
+    );
   });
 
   test("the reject route rejects a whole page once, trimming its note", () async {

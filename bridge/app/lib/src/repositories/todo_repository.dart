@@ -178,14 +178,14 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     return row == null ? null : _fromRow(row: row);
   }
 
-  /// Settles the open approval To-do [id] as approved (done) or denied
-  /// (can't do, with no note). Its outcome goes to the asking session, not
-  /// Sesori, so it is stamped told at once. Null when it is missing or
-  /// already settled.
   /// The note a denied approval settles with: Can't do needs one, and the
   /// user gives none.
-  static const String deniedApprovalNote = "";
+  static const String deniedApprovalNote = "Approval denied.";
 
+  /// Settles the open approval To-do [id] as approved (done) or denied
+  /// (can't do, noted [deniedApprovalNote]). Its outcome goes to the asking
+  /// session, not Sesori, so it is stamped told at once. Null when it is
+  /// missing or already settled.
   Future<Todo?> settleApproval({required String id, required bool approved}) async {
     final now = _clock.now().millisecondsSinceEpoch;
     final row = await _dao.settleOpen(
