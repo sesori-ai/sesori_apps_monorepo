@@ -15,7 +15,8 @@ class const _DeviceKeyDirectory({
 /// key exchange, through a short cache.
 ///
 /// The cache serves for [cacheTtl]. A device key the cache does not list
-/// triggers a refetch, so a phone enrolled a moment ago is accepted at once.
+/// triggers a refetch (at most once per [missRefetchGap]), so a phone enrolled
+/// a moment ago is accepted on its first or next attempt.
 /// Both reads fail closed: a fetch that fails throws, and the caller rejects
 /// the exchange.
 class DeviceKeyDirectoryRepository({
@@ -24,13 +25,20 @@ class DeviceKeyDirectoryRepository({
   required final Clock _clock,
 }) {
   static const cacheTtl = Duration(minutes: 10);
+  static const missRefetchGap = Duration(seconds: 30);
 
   _DeviceKeyDirectory? _cache;
 
   /// Whether [deviceKey] (canonical padded base64, as the directory stores
   /// it) is enrolled on the account.
   Future<bool> isEnrolled({required String deviceKey}) async {
-    if (_freshCache()?.deviceKeys.contains(deviceKey) ?? false) return true;
+    final cache = _freshCache();
+    if (cache != null) {
+      if (cache.deviceKeys.contains(deviceKey)) return true;
+      // Anyone holding a token can mint unenrolled keys; refetch on a miss at
+      // most once per [missRefetchGap] so they cannot stall the relay loop.
+      if (_clock.now().difference(cache.fetchedAt) < missRefetchGap) return false;
+    }
     return (await _fetch()).deviceKeys.contains(deviceKey);
   }
 
