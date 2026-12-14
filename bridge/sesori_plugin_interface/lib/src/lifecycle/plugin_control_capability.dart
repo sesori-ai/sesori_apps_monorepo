@@ -18,4 +18,8 @@ enum PluginControlCapability() {
 
   /// Run the descriptor's optional interactive authentication flow.
   authentication,
+
+  /// Sign in and run sessions on added harness accounts beside the computer's
+  /// own login. The descriptor implements `PluginAccountsDescriptor`.
+  accounts,
 }

@@ -306,6 +306,7 @@ void main() {
       ]);
 
       final session = await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample",
@@ -354,6 +355,7 @@ void main() {
       ]);
 
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: true,
         directory: "/work/sample",
@@ -396,6 +398,7 @@ void main() {
       ]);
 
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample",
@@ -428,6 +431,7 @@ void main() {
           ),
         ]);
         await plugin.createSession(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           directory: "/work/sample",
@@ -456,6 +460,7 @@ void main() {
           ),
         ]);
         await plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -548,6 +553,7 @@ void main() {
           ]);
 
           await plugin.createSession(
+            accountId: null,
             origin: PluginPromptOrigin.user,
             fastMode: false,
             directory: "/work/sample",
@@ -595,6 +601,7 @@ void main() {
       ]);
 
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample",
@@ -663,6 +670,7 @@ void main() {
       for (final part in invalidParts) {
         await expectLater(
           plugin.sendPrompt(
+            accountId: null,
             origin: PluginPromptOrigin.user,
             fastMode: false,
             promptId: "prompt-1",
@@ -736,6 +744,7 @@ void main() {
 
       final commands = await plugin.getCommands(projectId: "/work/sample");
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -748,6 +757,7 @@ void main() {
         model: null,
       );
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -802,6 +812,7 @@ void main() {
           .cast<BridgeSsePromptSettled>()
           .first;
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -844,7 +855,7 @@ void main() {
       ]);
 
       expect(
-        await plugin.compactSession(sessionId: "t-compact", promptId: "prompt-1"),
+        await plugin.compactSession(accountId: null, sessionId: "t-compact", promptId: "prompt-1"),
         PluginCompactionResult.accepted,
       );
       expect(fake.sentMethods.where((method) => method == "thread/compact/start"), hasLength(1));
@@ -859,7 +870,7 @@ void main() {
       await busy.timeout(const Duration(seconds: 1));
 
       expect(
-        await plugin.compactSession(sessionId: "t-compact", promptId: "prompt-2"),
+        await plugin.compactSession(accountId: null, sessionId: "t-compact", promptId: "prompt-2"),
         PluginCompactionResult.sessionBusy,
       );
       expect(fake.sentMethods.where((method) => method == "thread/compact/start"), hasLength(1));
@@ -901,6 +912,7 @@ void main() {
       final subscription = plugin.events.listen(events.add);
 
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/other/proj",
@@ -936,6 +948,7 @@ void main() {
       ]);
 
       final created = await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample/packages/core",
@@ -990,6 +1003,7 @@ void main() {
       ]);
 
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample",
@@ -1093,6 +1107,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1232,6 +1247,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1271,6 +1287,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_1",
@@ -1300,6 +1317,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_joined",
@@ -1387,6 +1405,7 @@ void main() {
       addTearDown(subscription.cancel);
 
       await resolvedPlugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1430,6 +1449,7 @@ void main() {
       ]);
 
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1463,6 +1483,7 @@ void main() {
         const _Response(result: null),
       ]);
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1514,6 +1535,7 @@ void main() {
 
       await expectLater(
         plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -1546,6 +1568,7 @@ void main() {
 
       await expectLater(
         plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -1579,6 +1602,7 @@ void main() {
         ),
       ]);
       Future<void> send() => plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1635,6 +1659,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1680,6 +1705,7 @@ void main() {
       };
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1712,6 +1738,7 @@ void main() {
       };
 
       final send = plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1748,6 +1775,7 @@ void main() {
         ),
       ]);
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample",
@@ -1812,6 +1840,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1871,6 +1900,7 @@ void main() {
       ]);
 
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample",
@@ -1882,6 +1912,7 @@ void main() {
         model: null,
       );
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1923,6 +1954,7 @@ void main() {
 
       // createSession with no parts marks t-dropped as loaded.
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample",
@@ -1934,6 +1966,7 @@ void main() {
         model: null,
       );
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2289,6 +2322,7 @@ void main() {
       await plugin.initialize();
       fake.holdNextResponse("turn/start");
       final send = plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-pending-turn",
@@ -2371,6 +2405,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2435,6 +2470,7 @@ void main() {
         const _Response(result: null),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2522,6 +2558,7 @@ void main() {
         const _Response(result: null),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2574,6 +2611,7 @@ void main() {
         ),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2599,6 +2637,7 @@ void main() {
         const _Response(result: null),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2652,6 +2691,7 @@ void main() {
         ),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2677,6 +2717,7 @@ void main() {
         ),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
@@ -2720,6 +2761,7 @@ void main() {
         ),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2761,6 +2803,7 @@ void main() {
         ),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2784,6 +2827,7 @@ void main() {
         if (method == "turn/start" && !freshTurnRequested.isCompleted) freshTurnRequested.complete();
       };
       final secondPrompt = plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
@@ -2861,6 +2905,7 @@ void main() {
         const _Response(error: {"code": -32600, "message": "no active turn to interrupt"}),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -2959,6 +3004,7 @@ void main() {
         const _Response(error: {"code": -32600, "message": "no active turn to interrupt"}),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -3036,6 +3082,7 @@ void main() {
         const _Response(error: {"code": -32600, "message": "no active turn to interrupt"}),
       ]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -3102,6 +3149,7 @@ void main() {
 
       await expectLater(
         plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -3160,6 +3208,7 @@ void main() {
       final subscription = plugin.events.listen(events.add);
       addTearDown(subscription.cancel);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -3325,6 +3374,7 @@ void main() {
       final subscription = plugin.events.listen(events.add);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -3845,6 +3895,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -3901,6 +3952,7 @@ void main() {
       }
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -3913,6 +3965,7 @@ void main() {
       expect(await liveVariant(itemId: "i-1"), "medium");
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
@@ -3941,6 +3994,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -3970,6 +4024,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: true,
         promptId: "prompt-1",
@@ -3999,6 +4054,7 @@ void main() {
       ]);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -4029,6 +4085,7 @@ void main() {
       ]);
 
       await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/work/sample",

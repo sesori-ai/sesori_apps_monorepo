@@ -135,7 +135,7 @@ void main() {
     test("forks through the turn the message ends, leaving the source alone", () async {
       final server = await _AppServer.start(revertError: null);
 
-      final fork = await server.plugin.forkSession(sessionId: _sourceId, throughMessageId: _replyOne);
+      final fork = await server.plugin.forkSession(accountId: null, sessionId: _sourceId, throughMessageId: _replyOne);
 
       expect(fork.id, _forkId);
       expect(fork.directory, "/workspace/demo");
@@ -157,7 +157,7 @@ void main() {
       final sesoriMcp = FakeSesoriMcpAccess(enabled: true);
       final server = await _AppServer.start(revertError: null, sesoriMcp: sesoriMcp);
 
-      await server.plugin.forkSession(sessionId: _sourceId, throughMessageId: _replyOne);
+      await server.plugin.forkSession(accountId: null, sessionId: _sourceId, throughMessageId: _replyOne);
 
       expect(server.paramsOf("thread/fork")?["config"], {
         "mcp_servers.sesori_bridge.url": "http://127.0.0.1:4100/mcp",
@@ -169,7 +169,7 @@ void main() {
 
     test("deleting the source archives the rollouts its forks keep, which still read", () async {
       final server = await _AppServer.start(revertError: null);
-      await server.plugin.forkSession(sessionId: _sourceId, throughMessageId: _replyOne);
+      await server.plugin.forkSession(accountId: null, sessionId: _sourceId, throughMessageId: _replyOne);
 
       await server.plugin.deleteSession(_sourceId);
 
@@ -189,7 +189,7 @@ void main() {
     test("a user message maps to its own turn", () async {
       final server = await _AppServer.start(revertError: null);
 
-      await server.plugin.forkSession(sessionId: _sourceId, throughMessageId: _userItemTwo);
+      await server.plugin.forkSession(accountId: null, sessionId: _sourceId, throughMessageId: _userItemTwo);
 
       expect(server.paramsOf("thread/fork")?["lastTurnId"], _turnTwo);
     });
@@ -198,11 +198,11 @@ void main() {
       final server = await _AppServer.start(revertError: null);
 
       await expectLater(
-        server.plugin.forkSession(sessionId: _sourceId, throughMessageId: "m-3"),
+        server.plugin.forkSession(accountId: null, sessionId: _sourceId, throughMessageId: "m-3"),
         throwsA(_refusal(reason: "Codex can't find this message to fork from it.")),
       );
       await expectLater(
-        server.plugin.forkSession(sessionId: _steeredId, throughMessageId: "m-3"),
+        server.plugin.forkSession(accountId: null, sessionId: _steeredId, throughMessageId: "m-3"),
         throwsA(_refusal(reason: "Codex no longer has this session.")),
       );
       expect(server.methods, isNot(contains("thread/fork")));
@@ -212,7 +212,7 @@ void main() {
       final server = await _AppServer.start(revertError: null, steeredRollout: true);
 
       await expectLater(
-        server.plugin.forkSession(sessionId: _steeredId, throughMessageId: "msg_reply_user-opening"),
+        server.plugin.forkSession(accountId: null, sessionId: _steeredId, throughMessageId: "msg_reply_user-opening"),
         throwsA(
           _refusal(
             reason: "Codex can only fork at the end of a turn, and this turn went on after a later message.",
@@ -221,7 +221,11 @@ void main() {
       );
       expect(server.methods, isNot(contains("thread/fork")));
 
-      await server.plugin.forkSession(sessionId: _steeredId, throughMessageId: "msg_reply_user-steered");
+      await server.plugin.forkSession(
+        accountId: null,
+        sessionId: _steeredId,
+        throughMessageId: "msg_reply_user-steered",
+      );
       expect(server.paramsOf("thread/fork")?["lastTurnId"], "turn-2");
     });
 
@@ -229,7 +233,7 @@ void main() {
       final server = await _AppServer.start(revertError: null, userAgent: "codex-cli/0.142.0 (Mac OS 15.0; arm64)");
 
       await expectLater(
-        server.plugin.forkSession(sessionId: _sourceId, throughMessageId: _replyOne),
+        server.plugin.forkSession(accountId: null, sessionId: _sourceId, throughMessageId: _replyOne),
         throwsA(_refusal(reason: "Update Codex to fork sessions.")),
       );
       expect(server.methods, isNot(contains("thread/fork")));
@@ -241,7 +245,7 @@ void main() {
       final server = await _AppServer.start(revertError: null, userAgent: "codex-cli/0.139.0 (Mac OS 15.0; arm64)");
 
       await expectLater(
-        server.plugin.forkSession(sessionId: _sourceId, throughMessageId: "m-3"),
+        server.plugin.forkSession(accountId: null, sessionId: _sourceId, throughMessageId: "m-3"),
         throwsA(_refusal(reason: "Update Codex to fork sessions.")),
       );
       expect(server.methods, isNot(contains("thread/fork")));
@@ -259,7 +263,7 @@ void main() {
         final server = await _AppServer.start(revertError: null, forkError: (code: -32600, message: message));
 
         await expectLater(
-          server.plugin.forkSession(sessionId: _sourceId, throughMessageId: _replyOne),
+          server.plugin.forkSession(accountId: null, sessionId: _sourceId, throughMessageId: _replyOne),
           throwsA(_refusal(reason: reason)),
         );
       });
@@ -298,6 +302,7 @@ class _AppServer({
     required String beforeMessageId,
     required List<PluginPromptPart> parts,
   }) => plugin.rewindAndSendPrompt(
+    accountId: null,
     sessionId: sessionId,
     beforeMessageId: beforeMessageId,
     promptId: "prompt-1",

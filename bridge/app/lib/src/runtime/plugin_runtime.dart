@@ -465,7 +465,19 @@ class PluginRuntime({
     return stores;
   }
 
-  PluginRuntimeAuthenticationOperation authenticate({required String pluginId}) {
+  /// Deletes the stored sign-in of the added account [accountId] when the
+  /// plugin keeps one. Works whether or not the plugin is running.
+  Future<void> forgetAccount({required String pluginId, required String accountId}) async {
+    final slot = _requireSlot(pluginId);
+    if (slot.registration.descriptor case final PluginAccountsDescriptor accounts) {
+      await accounts.forgetAccount(accountId: accountId, store: slot.registration.store);
+    }
+  }
+
+  PluginRuntimeAuthenticationOperation authenticate({
+    required String pluginId,
+    required PluginAuthenticationTarget target,
+  }) {
     final slot = _requireSlot(pluginId);
     if (_shuttingDown) throw const PluginStartAbortedException();
     if (slot.authentication != null) {
@@ -477,6 +489,7 @@ class PluginRuntime({
     };
     final abortController = StartAbortController();
     final descriptorOperation = authenticationDescriptor.authenticate(
+      target: target,
       config: slot.registration.config,
       processes: _setupProcesses,
       environment: _environment,

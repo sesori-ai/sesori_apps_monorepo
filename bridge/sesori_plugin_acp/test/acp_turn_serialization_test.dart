@@ -158,6 +158,7 @@ void main() {
 
     Future<String> createSession(String directory, String sessionId) async {
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: directory,
@@ -178,6 +179,7 @@ void main() {
     Future<String> sendPrompt(String sessionId, String text) async {
       final promptId = "prompt-${++promptSequence}";
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: promptId,
@@ -281,6 +283,7 @@ void main() {
       emitted.clear();
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-joined",
@@ -698,6 +701,7 @@ void main() {
       emitted.clear();
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: cwd,
@@ -748,6 +752,7 @@ void main() {
       await connect();
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: cwd,
@@ -781,6 +786,7 @@ void main() {
           emitted.clear();
 
           final creating = plugin.createSession(
+            accountId: null,
             origin: PluginPromptOrigin.user,
             fastMode: false,
             directory: cwd,
@@ -827,6 +833,7 @@ void main() {
       emitted.clear();
 
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1019,6 +1026,7 @@ void main() {
       await sendPrompt(sessionId, "first");
       await waitForFrame("session/prompt");
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-queued-note",
@@ -1319,6 +1327,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = gated.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: cwd,
@@ -1338,6 +1347,7 @@ void main() {
       final gate = Completer<void>();
       gated.selectionGate = gate;
       await gated.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1605,6 +1615,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = respawning.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: cwd,
@@ -1625,6 +1636,7 @@ void main() {
 
       var respawnPromptSequence = 0;
       Future<void> send(String text) => respawning.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "respawn-prompt-${++respawnPromptSequence}",

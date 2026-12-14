@@ -462,6 +462,9 @@ class Orchestrator({
     );
     final harnessAccountService = HarnessAccountService(
       repository: HarnessAccountRepository(dao: HarnessAccountDao(database: _database)),
+      pluginLifecycleService: _pluginLifecycleService,
+      pluginLifecycleRepository: _pluginLifecycleRepository,
+      random: Random.secure(),
     );
     final sessionOptionsRepository = SessionOptionsRepository(
       runtime: _pluginRuntime,
@@ -1380,6 +1383,8 @@ class Orchestrator({
         PostPluginAuthenticationRedirectHandler(lifecycleService: _pluginLifecycleService),
         PostPluginAuthenticationCodeHandler(lifecycleService: _pluginLifecycleService),
         DeletePluginAuthenticationHandler(lifecycleService: _pluginLifecycleService),
+        PostHarnessAccountHandler(harnessAccountService: harnessAccountService),
+        PostHarnessAccountAuthenticationHandler(harnessAccountService: harnessAccountService),
         DeleteHarnessAccountHandler(harnessAccountService: harnessAccountService),
         PatchPluginIdleTimeoutHandler(lifecycleService: _pluginLifecycleService),
         GetBridgeSettingsHandler(

@@ -1,12 +1,25 @@
+import "dart:convert";
+import "dart:math";
+
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/harness_account_repository.dart";
+import "../repositories/plugin_lifecycle_repository.dart";
 import "harness_account_not_found_exception.dart";
+import "plugin_lifecycle_service.dart";
+import "plugin_sign_in_target.dart";
 
 /// Owns the accounts added for a harness beside the computer's own login: a
 /// session may run only on an account of its own harness, and removing an
 /// account returns everything on it to the computer's login.
-class HarnessAccountService({required final HarnessAccountRepository _repository}) {
+class HarnessAccountService({
+  required final HarnessAccountRepository _repository,
+  required final PluginLifecycleService _pluginLifecycleService,
+  required final PluginLifecycleRepository _pluginLifecycleRepository,
+  required final Random _random,
+}) {
+  static const int _idBytes = 16;
+
   /// The added accounts of each harness, oldest first, again after each change.
   Stream<Map<String, List<HarnessAccountSummary>>> watchAccountsByPluginId() => _repository.watchAccountsByPluginId();
 
@@ -17,10 +30,43 @@ class HarnessAccountService({required final HarnessAccountRepository _repository
     throw HarnessAccountNotFoundException(pluginId: pluginId, accountId: accountId);
   }
 
-  /// Removes [accountId] from [pluginId]. Its sessions and the harness's
-  /// remembered pick fall back to the computer's own login on their next turn.
+  /// Starts signing a new account into [pluginId]. The account is added only
+  /// once its sign-in completes, named [label], else the name the harness
+  /// suggests, else "Account N".
+  Future<PluginAuthenticationChallengeResponse> addAccount({required String pluginId, required String? label}) {
+    final accountId = "account-${base64Url.encode(List.generate(_idBytes, (_) => _random.nextInt(256)))}";
+    return _pluginLifecycleService.authenticate(
+      pluginId: pluginId,
+      target: PluginSignInTarget.account(
+        accountId: accountId,
+        onSignedIn: ({required suggestedLabel}) async {
+          final name = label ?? suggestedLabel ?? "Account ${await _repository.count(pluginId: pluginId) + 1}";
+          await _repository.add(accountId: accountId, pluginId: pluginId, label: name);
+        },
+      ),
+    );
+  }
+
+  /// Starts signing [accountId] into [pluginId] again, for a login that
+  /// expired. The account keeps its id and name, so its sessions stay on it.
+  Future<PluginAuthenticationChallengeResponse> signInAgain({
+    required String pluginId,
+    required String accountId,
+  }) async {
+    await requireAccount(pluginId: pluginId, accountId: accountId);
+    return await _pluginLifecycleService.authenticate(
+      pluginId: pluginId,
+      target: PluginSignInTarget.account(accountId: accountId, onSignedIn: ({required suggestedLabel}) async {}),
+    );
+  }
+
+  /// Removes [accountId] from [pluginId]. The plugin forgets its secret
+  /// first, so a failure never leaves a secret without its account. Its
+  /// sessions and the harness's remembered pick fall back to the computer's
+  /// own login on their next turn.
   Future<void> removeAccount({required String pluginId, required String accountId}) async {
     await requireAccount(pluginId: pluginId, accountId: accountId);
+    await _pluginLifecycleRepository.forgetAccount(pluginId: pluginId, accountId: accountId);
     await _repository.delete(accountId: accountId);
   }
 }

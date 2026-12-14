@@ -422,6 +422,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = createdPlugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: cwd,

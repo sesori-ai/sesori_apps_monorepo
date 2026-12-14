@@ -5,6 +5,7 @@ import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/plugin_lifecycle_repository.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/plugin_sign_in_target.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared show PluginRuntimeState;
 import "package:sesori_shared/sesori_shared.dart" hide PluginRuntimeState;
@@ -137,8 +138,8 @@ void main() {
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
 
-    final first = service.authenticate(pluginId: "one");
-    final joined = service.authenticate(pluginId: "one");
+    final first = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final joined = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
     expect(service.managementSnapshot.plugins.single.authenticationState, PluginAuthenticationState.inProgress);
     repository.authenticationEvents.add(
       PluginAuthenticationDeviceCodeChallenge(
@@ -149,7 +150,7 @@ void main() {
 
     expect(await first, await joined);
     expect(repository.authenticationCalls, 1);
-    repository.authenticationEvents.add(const PluginAuthenticationCompleted());
+    repository.authenticationEvents.add(const PluginAuthenticationCompleted(suggestedLabel: null));
     await repository.authenticationEvents.close();
     while (progress.isEmpty) {
       await Future<void>.delayed(Duration.zero);
@@ -177,7 +178,7 @@ void main() {
     );
     addTearDown(service.dispose);
     final terminal = service.authenticationProgress.first;
-    final challenge = service.authenticate(pluginId: "one");
+    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
     repository.authenticationEvents.add(
       PluginAuthenticationBrowserChallenge(
         authorizationUri: Uri.parse("https://auth.example/authorize"),
@@ -185,7 +186,7 @@ void main() {
       ),
     );
     await challenge;
-    repository.authenticationEvents.add(const PluginAuthenticationCompleted());
+    repository.authenticationEvents.add(const PluginAuthenticationCompleted(suggestedLabel: null));
     await Future<void>(() {});
     expect(repository.inspectCalls, 0, reason: "terminal event alone must not race plugin cleanup");
     await repository.authenticationEvents.close();
@@ -209,7 +210,7 @@ void main() {
     );
     addTearDown(service.dispose);
     final terminal = service.authenticationProgress.first;
-    final challenge = service.authenticate(pluginId: "one");
+    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
     repository.authenticationEvents.add(
       PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example/oauth?state=opaque")),
     );
@@ -222,7 +223,7 @@ void main() {
     );
     await service.submitAuthenticationCode(pluginId: "one", code: "opaque#state");
     expect(repository.authenticationCodes, [(pluginId: "one", generation: 1, code: "opaque#state")]);
-    repository.authenticationEvents.add(const PluginAuthenticationCompleted());
+    repository.authenticationEvents.add(const PluginAuthenticationCompleted(suggestedLabel: null));
     await repository.authenticationEvents.close();
     expect((await terminal).progress, const PluginAuthenticationProgress.completed());
     expect(repository.startCalls, 1);
@@ -246,7 +247,7 @@ void main() {
       setupById: const {"one": PluginSetupAuthenticationRequired(actionHint: "Sign in.")},
     );
     addTearDown(service.dispose);
-    final challenge = service.authenticate(pluginId: "one");
+    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
     final redirectUri = Uri.parse("http://127.0.0.1/callback?code=code");
 
     await expectLater(
@@ -330,7 +331,7 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final challenge = service.authenticate(pluginId: "one");
+    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
     repository.authenticationEvents.add(
       PluginAuthenticationDeviceCodeChallenge(
         verificationUri: Uri.parse("https://auth.example/device"),
@@ -376,7 +377,7 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final started = service.authenticate(pluginId: "one");
+    final started = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
 
     final cancelled = service.cancelAuthentication(pluginId: "one");
     await expectLater(started, throwsA(isA<PluginAuthenticationChallengeUnavailableException>()));
@@ -402,7 +403,7 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final started = service.authenticate(pluginId: "one");
+    final started = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
     repository.authenticationEvents
       ..add(
         PluginAuthenticationDeviceCodeChallenge(
@@ -441,7 +442,7 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final challenge = service.authenticate(pluginId: "one");
+    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
     repository.authenticationEvents
       ..add(
         PluginAuthenticationDeviceCodeChallenge(
@@ -449,7 +450,7 @@ void main() {
           userCode: "ABCD-EFGH",
         ),
       )
-      ..add(const PluginAuthenticationCompleted());
+      ..add(const PluginAuthenticationCompleted(suggestedLabel: null));
     await challenge;
     await repository.authenticationEvents.close();
     while (progress.isEmpty) {
@@ -474,7 +475,7 @@ void main() {
     );
     addTearDown(unsupported.dispose);
     expect(
-      () => unsupported.authenticate(pluginId: "one"),
+      () => unsupported.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
       throwsA(
         isA<PluginAuthenticationConflictException>().having(
           (error) => error.conflict.reasons,
@@ -493,7 +494,7 @@ void main() {
     );
     addTearDown(ready.dispose);
     expect(
-      () => ready.authenticate(pluginId: "one"),
+      () => ready.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
       throwsA(
         isA<PluginAuthenticationConflictException>().having(
           (error) => error.conflict.reasons,
@@ -523,7 +524,7 @@ void main() {
     unawaited(commandConflict.command(pluginId: "one", request: const PluginLifecycleCommandRequest.refresh()));
     await Future<void>.delayed(Duration.zero);
     expect(
-      () => commandConflict.authenticate(pluginId: "one"),
+      () => commandConflict.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
       throwsA(
         isA<PluginAuthenticationConflictException>().having(
           (error) => error.conflict.reasons,
@@ -533,6 +534,139 @@ void main() {
       ),
     );
     inspectionGate.complete();
+  });
+
+  group("account sign-in", () {
+    late _CommandLifecycleRepository repository;
+    late PluginLifecycleService service;
+
+    setUp(() {
+      repository = _CommandLifecycleRepository(
+        inspectionResult: const PluginSetupReady(),
+        inspectionGate: null,
+        startFailureMessage: null,
+      );
+      service = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        managementCapabilities: const {PluginControlCapability.authentication, PluginControlCapability.accounts},
+        disabledPluginIds: const {},
+        setupById: const {"one": PluginSetupReady()},
+      );
+      addTearDown(service.dispose);
+    });
+
+    PluginSignInTarget account({
+      required String accountId,
+      required Future<void> Function({required String? suggestedLabel}) onSignedIn,
+    }) => PluginSignInTarget.account(accountId: accountId, onSignedIn: onSignedIn);
+
+    void sendChallenge() => repository.authenticationEvents.add(
+      PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example/oauth")),
+    );
+
+    test("tells the plugin the account, adds it on completion, and leaves setup alone", () async {
+      final names = <String?>[];
+      final terminal = service.authenticationProgress.first;
+      final challenge = service.authenticate(
+        pluginId: "one",
+        target: account(accountId: "a1", onSignedIn: ({required suggestedLabel}) async => names.add(suggestedLabel)),
+      );
+      sendChallenge();
+      await challenge;
+      repository.authenticationEvents.add(const PluginAuthenticationCompleted(suggestedLabel: "me@example.com"));
+      await repository.authenticationEvents.close();
+
+      expect((await terminal).progress, const PluginAuthenticationProgress.completed());
+      expect(names, ["me@example.com"]);
+      expect(repository.authenticationTargets, [
+        isA<PluginAuthenticationAccountTarget>().having((target) => target.accountId, "accountId", "a1"),
+      ]);
+      expect(repository.inspectCalls, 0);
+      expect(repository.startCalls, 0);
+    });
+
+    test("fails when the account can't be added", () async {
+      final terminal = service.authenticationProgress.first;
+      final challenge = service.authenticate(
+        pluginId: "one",
+        target: account(accountId: "a1", onSignedIn: ({required suggestedLabel}) async => throw StateError("disk")),
+      );
+      sendChallenge();
+      await challenge;
+      repository.authenticationEvents.add(const PluginAuthenticationCompleted(suggestedLabel: null));
+      await repository.authenticationEvents.close();
+
+      expect((await terminal).progress, isA<PluginAuthenticationFailedProgress>());
+    });
+
+    test("joins the same account's sign-in and rejects any other login meanwhile", () async {
+      Future<void> noop({required String? suggestedLabel}) async {}
+      final first = service.authenticate(
+        pluginId: "one",
+        target: account(accountId: "a1", onSignedIn: noop),
+      );
+      final joined = service.authenticate(
+        pluginId: "one",
+        target: account(accountId: "a1", onSignedIn: noop),
+      );
+      sendChallenge();
+      expect(await first, await joined);
+      expect(repository.authenticationCalls, 1);
+
+      for (final other in [account(accountId: "a2", onSignedIn: noop), const PluginSignInTarget.computer()]) {
+        expect(
+          () => service.authenticate(pluginId: "one", target: other),
+          throwsA(
+            isA<PluginAuthenticationConflictException>().having(
+              (error) => error.conflict.reasons,
+              "reasons",
+              [PluginAuthenticationConflictReason.inFlight],
+            ),
+          ),
+        );
+      }
+    });
+
+    test("needs the accounts capability and a ready harness", () async {
+      Future<void> noop({required String? suggestedLabel}) async {}
+      final computerOnly = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        managementCapabilities: const {PluginControlCapability.authentication},
+        disabledPluginIds: const {},
+        setupById: const {"one": PluginSetupReady()},
+      );
+      addTearDown(computerOnly.dispose);
+      final signedOut = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        managementCapabilities: const {PluginControlCapability.accounts},
+        disabledPluginIds: const {},
+        setupById: const {"one": PluginSetupAuthenticationRequired(actionHint: "Sign in.")},
+      );
+      addTearDown(signedOut.dispose);
+
+      for (final (candidate, reason) in [
+        (computerOnly, PluginAuthenticationConflictReason.unsupported),
+        (signedOut, PluginAuthenticationConflictReason.setupNotReady),
+      ]) {
+        expect(
+          () => candidate.authenticate(
+            pluginId: "one",
+            target: account(accountId: "a1", onSignedIn: noop),
+          ),
+          throwsA(
+            isA<PluginAuthenticationConflictException>().having(
+              (error) => error.conflict.reasons,
+              "reasons",
+              [reason],
+            ),
+          ),
+        );
+      }
+      expect(repository.authenticationCalls, 0);
+    });
   });
 
   test("rejects duplicate plugin ids during construction", () {
@@ -2385,7 +2519,7 @@ void main() {
       () => service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.refresh()),
       throwsStateError,
     );
-    expect(() => service.authenticate(pluginId: "one"), throwsStateError);
+    expect(() => service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()), throwsStateError);
     await expectLater(
       service.submitAuthenticationRedirect(pluginId: "one", redirectUri: Uri.parse("http://localhost/callback")),
       throwsStateError,
@@ -3999,9 +4133,15 @@ class _CommandLifecycleRepository({
   final List<({String pluginId, int generation, String code})> authenticationCodes = [];
   Object? inspectionError;
 
+  final List<PluginAuthenticationTarget> authenticationTargets = [];
+
   @override
-  PluginRuntimeAuthenticationOperation authenticate({required String pluginId}) {
+  PluginRuntimeAuthenticationOperation authenticate({
+    required String pluginId,
+    required PluginAuthenticationTarget target,
+  }) {
     authenticationCalls++;
+    authenticationTargets.add(target);
     return PluginRuntimeAuthenticationOperation(
       events: authenticationEvents.stream,
       abort: () {

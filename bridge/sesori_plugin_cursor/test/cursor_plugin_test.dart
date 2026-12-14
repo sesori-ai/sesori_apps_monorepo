@@ -178,6 +178,7 @@ void main() {
       });
       expect(await connecting, isTrue);
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -191,6 +192,7 @@ void main() {
       await respond("session/new", {"sessionId": sessionId});
       final session = await creating;
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         sessionId: session.id,
@@ -339,6 +341,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -353,6 +356,7 @@ void main() {
       final session = await creating;
 
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -398,6 +402,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -412,6 +417,7 @@ void main() {
       final session = await creating;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -424,6 +430,7 @@ void main() {
       final firstPrompt = await waitForFrame("session/prompt");
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
@@ -477,6 +484,7 @@ void main() {
 
       Future<String> createSession({required String sessionId}) async {
         final creating = plugin.createSession(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           directory: "/repo",
@@ -494,6 +502,7 @@ void main() {
       final firstSessionId = await createSession(sessionId: "s-first");
       final secondSessionId = await createSession(sessionId: "s-second");
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-first",
@@ -505,6 +514,7 @@ void main() {
       );
       final firstPrompt = await waitForFrame("session/prompt");
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-second",

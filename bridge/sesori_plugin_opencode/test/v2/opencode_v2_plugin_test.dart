@@ -246,6 +246,7 @@ void main() {
     final promptGate = Completer<void>();
     server.promptGate = promptGate;
     final sending = plugin.sendPrompt(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       sessionId: _sessionId,
       promptId: "fixture-prompt",
@@ -301,14 +302,14 @@ void main() {
   test("compactSession compacts a quiet session natively and refuses a running one", () async {
     await plugin.initialize();
     expect(
-      await plugin.compactSession(sessionId: _sessionId, promptId: "compact-1"),
+      await plugin.compactSession(accountId: null, sessionId: _sessionId, promptId: "compact-1"),
       PluginCompactionResult.accepted,
     );
     expect(server.compactBody, isNotNull);
     server.compactBody = null;
     server.active = {_sessionId};
     expect(
-      await plugin.compactSession(sessionId: _sessionId, promptId: "compact-busy"),
+      await plugin.compactSession(accountId: null, sessionId: _sessionId, promptId: "compact-busy"),
       PluginCompactionResult.sessionBusy,
     );
     expect(server.compactBody, isNull);
@@ -328,7 +329,7 @@ void main() {
     server.forms = [_form];
     await plugin.initialize();
     expect(
-      await plugin.compactSession(sessionId: _sessionId, promptId: "compact-1"),
+      await plugin.compactSession(accountId: null, sessionId: _sessionId, promptId: "compact-1"),
       PluginCompactionResult.sessionBusy,
     );
     expect(server.compactBody, isNull);
@@ -387,6 +388,7 @@ void main() {
   test("a folder OpenCode is still loading accepts a model it offers", () async {
     server.folderLoaded = false;
     await plugin.createSession(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       directory: _directory,
       parentSessionId: null,

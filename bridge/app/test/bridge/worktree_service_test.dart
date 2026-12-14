@@ -1015,6 +1015,7 @@ class _FakeProcessRunner() implements ProcessRunner {
 class _FakeBridgePluginApi() extends FakeBridgePlugin {
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,

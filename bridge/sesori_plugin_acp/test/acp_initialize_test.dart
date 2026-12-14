@@ -105,6 +105,7 @@ void main() {
           .having((error) => error.statusCode, "statusCode", 503)
           .having((error) => error.actionHint, "actionHint", isNotEmpty);
       final sending = plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -178,6 +179,7 @@ void main() {
 
     test("a process exit during authentication remains a connection failure", () async {
       final sending = plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",

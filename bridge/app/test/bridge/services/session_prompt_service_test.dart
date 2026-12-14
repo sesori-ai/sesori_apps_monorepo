@@ -3,6 +3,7 @@ import "dart:io";
 
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/foundation/session_archived_read_only_exception.dart";
@@ -596,6 +597,28 @@ void main() {
       expect(change.promptDefaults.model?.providerID, "openai");
       expect(change.promptDefaults.model?.modelID, "gpt-5");
       expect(change.promptDefaults.model?.variant, "high");
+    });
+
+    test("runs prompts and commands on the session's account", () async {
+      await HarnessAccountDao(database: db).insertAccount(
+        account: const HarnessAccountDto(id: "work", pluginId: "fake", label: "Work", createdAt: 1),
+      );
+      await db.sessionDao.setAccount(sessionId: "s1", accountId: "work");
+
+      await service.sendPrompt(
+        commandSource: null,
+        promptId: "prompt-account",
+        sessionId: "s1",
+        parts: const [PromptPart.text(text: "Hello")],
+        variant: null,
+        fastMode: false,
+        agent: null,
+        model: null,
+        command: null,
+        mark: null,
+      );
+
+      expect(plugin.lastSendPromptAccountId, "work");
     });
 
     test("forwards fast mode to the plugin and stores it as the session's choice", () async {

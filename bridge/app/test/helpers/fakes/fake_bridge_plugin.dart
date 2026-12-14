@@ -47,7 +47,11 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   final List<({String sessionId, String promptId})> compactSessionCalls = [];
 
   @override
-  Future<PluginCompactionResult> compactSession({required String sessionId, required String promptId}) async {
+  Future<PluginCompactionResult> compactSession({
+    required String? accountId,
+    required String sessionId,
+    required String promptId,
+  }) async {
     compactSessionCalls.add((sessionId: sessionId, promptId: promptId));
     return compactionResult;
   }
@@ -108,6 +112,8 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   String? lastDeleteWorkspaceWorktreePath;
   String? lastGetChildSessionsSessionId;
   String? lastSendPromptSessionId;
+  String? lastSendPromptAccountId;
+  String? lastCreateSessionAccountId;
   List<PluginPromptPart>? lastSendPromptParts;
   String? lastSendPromptVariant;
   bool? lastSendPromptFastMode;
@@ -197,6 +203,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -208,6 +215,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
     required ({String providerID, String modelID})? model,
   }) async {
     lastCreateSessionDirectory = directory;
+    lastCreateSessionAccountId = accountId;
     lastCreateSessionParentId = parentSessionId;
     lastCreateSessionProjectId = directory;
     lastCreateSessionParts = parts;
@@ -282,6 +290,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required List<PluginPromptPart> parts,
@@ -293,6 +302,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   }) async {
     if (sendPromptError case final error?) throw error;
     lastSendPromptSessionId = sessionId;
+    lastSendPromptAccountId = accountId;
     lastSendPromptParts = parts;
     lastSendPromptOrigin = origin;
     lastSendPromptVariant = variant?.id;
@@ -303,6 +313,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required String command,

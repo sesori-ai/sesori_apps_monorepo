@@ -253,6 +253,7 @@ class _Harness({
   }
 
   Future<PluginSession> create() => plugin.createSession(
+    accountId: null,
     origin: PluginPromptOrigin.user,
     fastMode: false,
     directory: "/new-cwd",
@@ -268,6 +269,7 @@ class _Harness({
     required ({String providerID, String modelID})? model,
     PluginSessionVariant? variant,
   }) => plugin.sendPrompt(
+    accountId: null,
     origin: PluginPromptOrigin.user,
     fastMode: false,
     promptId: "prompt-$session",
@@ -434,6 +436,7 @@ void main() {
     );
     await expectLater(
       h.plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "stale-command",

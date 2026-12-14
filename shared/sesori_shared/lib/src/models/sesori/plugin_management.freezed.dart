@@ -725,6 +725,50 @@ as String,
 
 }
 
+
+/// @nodoc
+mixin _$AddHarnessAccountRequest {
+
+ String? get label;
+
+  /// Serializes this AddHarnessAccountRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _AddHarnessAccountRequest implements AddHarnessAccountRequest {
+  const _AddHarnessAccountRequest({required this.label});
+  factory _AddHarnessAccountRequest.fromJson(Map<String, dynamic> json) => _$AddHarnessAccountRequestFromJson(json);
+
+@override final  String? label;
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AddHarnessAccountRequestToJson(this, );
+}
+
+
+
+
+
+}
+
+
+
+
 PluginAuthenticationChallengeResponse _$PluginAuthenticationChallengeResponseFromJson(
   Map<String, dynamic> json
 ) {

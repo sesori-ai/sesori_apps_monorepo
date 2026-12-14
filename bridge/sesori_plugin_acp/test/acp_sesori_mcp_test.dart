@@ -90,6 +90,7 @@ void main() {
 
     Future<Map<String, dynamic>> create(String sessionId) async {
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -211,6 +212,7 @@ void main() {
       await connect();
 
       final sending = plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -230,6 +232,7 @@ void main() {
     });
 
     Future<void> prompt({required String sessionId, required String promptId}) => plugin.sendPrompt(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       promptId: promptId,

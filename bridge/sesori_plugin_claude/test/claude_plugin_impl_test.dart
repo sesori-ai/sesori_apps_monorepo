@@ -121,6 +121,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/tmp/project",
@@ -160,6 +161,7 @@ void main() {
       final events = <BridgeSseEvent>[];
       final subscription = harness.plugin.events.listen(events.add);
       await harness.plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/tmp/project",
@@ -176,6 +178,7 @@ void main() {
       await pump();
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         sessionId: testSessionId,
         promptId: "prompt-notice",
         parts: const [PluginPromptPart.text(text: "[SESORI NOTICE]\nA page was answered.")],
@@ -206,6 +209,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/tmp/project",
@@ -300,6 +304,7 @@ void main() {
 
       await expectLater(
         harness.plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -323,6 +328,7 @@ void main() {
 
       await expectLater(
         harness.plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -344,6 +350,7 @@ void main() {
     test("rejects unsupported selections on session creation", () async {
       await expectLater(
         harness.plugin.createSession(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           directory: "/tmp/project",
@@ -372,6 +379,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -400,6 +408,7 @@ void main() {
       first.emit(_result());
       await pump();
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
@@ -426,6 +435,7 @@ void main() {
       first.emit(_result());
       await pump();
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -448,7 +458,7 @@ void main() {
       final changesBefore = selectionChanges();
 
       expect(
-        await harness.plugin.compactSession(sessionId: testSessionId, promptId: "prompt-compact"),
+        await harness.plugin.compactSession(accountId: null, sessionId: testSessionId, promptId: "prompt-compact"),
         PluginCompactionResult.accepted,
       );
       await _waitForUserText(first, "/compact");
@@ -456,7 +466,7 @@ void main() {
       expect(harness.processes, hasLength(1));
 
       expect(
-        await harness.plugin.compactSession(sessionId: testSessionId, promptId: "prompt-again"),
+        await harness.plugin.compactSession(accountId: null, sessionId: testSessionId, promptId: "prompt-again"),
         PluginCompactionResult.sessionBusy,
       );
       first.emit(_result());
@@ -470,6 +480,7 @@ void main() {
 
     test("a side question on a session with no turn yet refuses without a process", () async {
       final session = await harness.plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/tmp/project",
@@ -481,7 +492,12 @@ void main() {
         model: (providerID: "anthropic", modelID: "default"),
       );
 
-      final answer = await harness.plugin.askSideQuestion(sessionId: session.id, question: "Why?", history: const []);
+      final answer = await harness.plugin.askSideQuestion(
+        accountId: null,
+        sessionId: session.id,
+        question: "Why?",
+        history: const [],
+      );
 
       expect(answer, isA<PluginSideRefused>().having((r) => r.reason, "reason", PluginSideRefusal.noTurnYet));
       expect(harness.processes, isEmpty);
@@ -489,7 +505,12 @@ void main() {
 
     test("a side question on an unknown session is not found and starts nothing", () async {
       await expectLater(
-        harness.plugin.askSideQuestion(sessionId: otherTestSessionId, question: "Why?", history: const []),
+        harness.plugin.askSideQuestion(
+          accountId: null,
+          sessionId: otherTestSessionId,
+          question: "Why?",
+          history: const [],
+        ),
         throwsA(isA<PluginOperationException>().having((error) => error.isNotFound, "not found", isTrue)),
       );
       expect(harness.processes, isEmpty);
@@ -499,6 +520,7 @@ void main() {
       await harness.close();
       harness = _PluginHarness(failInitialize: true);
       final session = await harness.plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/tmp/project",
@@ -515,6 +537,7 @@ void main() {
       // Accepted at enqueue: the spawn failure surfaces on the event stream
       // (queue removal plus session error), not as a send failure.
       await harness.plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -543,6 +566,7 @@ void main() {
       for (final command in ["model", "effort", "fast"]) {
         await expectLater(
           harness.plugin.sendCommand(
+            accountId: null,
             origin: PluginPromptOrigin.user,
             fastMode: true,
             promptId: "prompt-$command",
@@ -570,6 +594,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -605,6 +630,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -653,6 +679,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_image",
@@ -693,6 +720,7 @@ void main() {
       const note = 'Attached file "notes.txt": `/uploads/notes.txt`';
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_note",
@@ -719,6 +747,7 @@ void main() {
 
       // Accepted instantly while the first turn is still running.
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_steer",
@@ -783,6 +812,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_cmd",
@@ -835,6 +865,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_unmappable",
@@ -874,6 +905,7 @@ void main() {
       await pump();
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_aborted",
@@ -914,6 +946,7 @@ void main() {
       await waitForFrame(first, "user");
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_cancel",
@@ -939,6 +972,7 @@ void main() {
       await waitForFrame(first, "user");
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -966,6 +1000,7 @@ void main() {
     test("throws not found instead of creating a process for an unknown session", () async {
       await expectLater(
         harness.plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -993,7 +1028,11 @@ void main() {
       final events = <BridgeSseEvent>[];
       final subscription = harness.plugin.events.listen(events.add);
 
-      final fork = await harness.plugin.forkSession(sessionId: origin, throughMessageId: "1794774680780");
+      final fork = await harness.plugin.forkSession(
+        accountId: null,
+        sessionId: origin,
+        throughMessageId: "1794774680780",
+      );
       await pump();
 
       expect(fork.id, testSessionId);
@@ -1005,6 +1044,7 @@ void main() {
       expect(File("${harness.temporary.path}/projects/project/$testSessionId.jsonl").existsSync(), isTrue);
 
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1026,7 +1066,7 @@ void main() {
       final subscription = harness.plugin.events.listen(events.add);
 
       await expectLater(
-        harness.plugin.forkSession(sessionId: otherTestSessionId, throughMessageId: "message"),
+        harness.plugin.forkSession(accountId: null, sessionId: otherTestSessionId, throughMessageId: "message"),
         throwsA(isA<PluginBranchPointUnavailableException>()),
       );
       await pump();
@@ -1041,6 +1081,7 @@ void main() {
 
       expect(await harness.plugin.getSessionMessages(otherTestSessionId), isEmpty);
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1164,6 +1205,7 @@ void main() {
       final last = (await harness.plugin.getSessionMessages(testSessionId)).last.info;
       if (last case PluginMessageError(:final agent, :final providerID?, :final modelID?, :final variant)) {
         await harness.plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "continuation",
@@ -1591,6 +1633,7 @@ void main() {
         process,
       ).where((subtype) => subtype == "set_permission_mode").length;
       await harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1650,6 +1693,7 @@ void main() {
       await pump();
 
       Future<void> send({required String text, required String agent}) => harness.plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-$text",
@@ -1777,6 +1821,7 @@ void main() {
       // read before teardown; Turn off lands while teardown holds.
       unawaited(
         harness.plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-deeper",
@@ -2348,6 +2393,7 @@ void main() {
         first.exit(0);
         await pump();
         await harness.plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-resume",
@@ -2522,6 +2568,7 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
 
   Future<PluginSession> createSession() async {
     final session = await plugin.createSession(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       directory: "/tmp/project",

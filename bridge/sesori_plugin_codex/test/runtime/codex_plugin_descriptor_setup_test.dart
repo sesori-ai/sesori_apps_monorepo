@@ -456,6 +456,7 @@ void main() {
       );
 
       final operation = descriptor.authenticate(
+        target: const PluginAuthenticationTarget.computer(),
         config: const PluginConfig(
           values: {"port": null, "bin": "/custom/codex"},
         ),

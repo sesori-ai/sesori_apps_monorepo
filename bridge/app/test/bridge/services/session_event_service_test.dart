@@ -1979,6 +1979,7 @@ class _EventPlugin() implements NativeProjectsPluginApi {
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required String command,

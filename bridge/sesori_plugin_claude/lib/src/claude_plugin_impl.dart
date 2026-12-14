@@ -146,6 +146,7 @@ final class ClaudePlugin({
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -302,6 +303,7 @@ final class ClaudePlugin({
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required List<PluginPromptPart> parts,
@@ -335,6 +337,7 @@ final class ClaudePlugin({
 
   @override
   Future<void> rewindAndSendPrompt({
+    required String? accountId,
     required String sessionId,
     required String beforeMessageId,
     required String promptId,
@@ -379,7 +382,11 @@ final class ClaudePlugin({
   }
 
   @override
-  Future<PluginSession> forkSession({required String sessionId, required String throughMessageId}) async {
+  Future<PluginSession> forkSession({
+    required String? accountId,
+    required String sessionId,
+    required String throughMessageId,
+  }) async {
     const operation = "forkSession";
     final directory = await _directoryForSession(sessionId);
     if (directory == null) {
@@ -416,6 +423,7 @@ final class ClaudePlugin({
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required String command,
@@ -467,7 +475,7 @@ final class ClaudePlugin({
   /// Resumes the session's process with no turn, so its MCP servers can be
   /// read and signed in to.
   @override
-  Future<void> startSessionProcess({required String sessionId}) async {
+  Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {
     // A session created here has no transcript until its first turn starts,
     // so there is nothing to resume; its first prompt starts the process.
     if (_unstartedSessions.contains(sessionId)) return;
@@ -499,7 +507,11 @@ final class ClaudePlugin({
   /// Runs Claude's `/compact` with the session's applied selection, so the
   /// compaction neither switches the model nor restarts the process.
   @override
-  Future<PluginCompactionResult> compactSession({required String sessionId, required String promptId}) async {
+  Future<PluginCompactionResult> compactSession({
+    required String? accountId,
+    required String sessionId,
+    required String promptId,
+  }) async {
     const operation = "compactSession";
     if (ClaudeSubagentSessionId.agentIdOf(sessionId) != null) return PluginCompactionResult.unsupported;
     final directory = await _directoryForSession(sessionId);
@@ -542,6 +554,7 @@ final class ClaudePlugin({
 
   @override
   Future<PluginSideAnswer> askSideQuestion({
+    required String? accountId,
     required String sessionId,
     required String question,
     required List<PluginSideExchange> history,

@@ -12,7 +12,7 @@ void main() {
         authorizationUri: Uri.https("accounts.example", "/authorize"),
         expectedCallbackUri: Uri.http("127.0.0.1", "/callback"),
       ),
-      const PluginAuthenticationCompleted(),
+      const PluginAuthenticationCompleted(suggestedLabel: null),
       const PluginAuthenticationFailed(message: "Sanitized failure"),
     ];
 

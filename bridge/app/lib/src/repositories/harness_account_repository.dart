@@ -1,6 +1,8 @@
+import "package:clock/clock.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/database/daos/harness_account_dao.dart";
+import "../api/database/database.dart";
 
 /// The accounts added for each harness beside the computer's own login. Only
 /// their names live here; each sign-in secret stays with its plugin.
@@ -16,6 +18,21 @@ class HarnessAccountRepository({required final HarnessAccountDao _dao}) {
       return accountsByPluginId;
     });
   }
+
+  /// Adds [accountId] to [pluginId] as the newest account.
+  Future<void> add({required String accountId, required String pluginId, required String label}) async {
+    await _dao.insertAccount(
+      account: HarnessAccountDto(
+        id: accountId,
+        pluginId: pluginId,
+        label: label,
+        createdAt: clock.now().millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  /// How many accounts [pluginId] has.
+  Future<int> count({required String pluginId}) => _dao.countAccounts(pluginId: pluginId);
 
   /// Whether [accountId] is an account added for [pluginId].
   Future<bool> exists({required String pluginId, required String accountId}) async {

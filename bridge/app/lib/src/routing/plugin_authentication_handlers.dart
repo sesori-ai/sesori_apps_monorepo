@@ -2,6 +2,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../services/plugin_lifecycle_service.dart";
+import "../services/plugin_sign_in_target.dart";
 import "request_handler.dart";
 
 class PostPluginAuthenticationHandler({required final PluginLifecycleService _lifecycleService})
@@ -18,7 +19,7 @@ class PostPluginAuthenticationHandler({required final PluginLifecycleService _li
       if (pluginId == null) return buildErrorResponse(request: request, status: 400, message: "plugin id is required");
       return buildOkJsonResponse(
         request: request,
-        body: await _lifecycleService.authenticate(pluginId: pluginId),
+        body: await _lifecycleService.authenticate(pluginId: pluginId, target: const PluginSignInTarget.computer()),
       );
     } on PluginManagementPluginNotFoundException {
       return buildErrorResponse(request: request, status: 404, message: "plugin not found");

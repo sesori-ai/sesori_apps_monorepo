@@ -2,6 +2,7 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/routing/plugin_authentication_handlers.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/plugin_sign_in_target.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -195,7 +196,10 @@ class _FakePluginLifecycleService() implements PluginLifecycleService {
   Object? codeError;
 
   @override
-  Future<PluginAuthenticationChallengeResponse> authenticate({required String pluginId}) async {
+  Future<PluginAuthenticationChallengeResponse> authenticate({
+    required PluginSignInTarget target,
+    required String pluginId,
+  }) async {
     startedPluginId = pluginId;
     final currentError = error;
     if (currentError != null) throw currentError;

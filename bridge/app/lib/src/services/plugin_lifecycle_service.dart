@@ -17,6 +17,7 @@ import "../repositories/mappers/plugin_to_shared_mapping.dart";
 import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/plugin_lifecycle_repository.dart";
 import "../runtime/plugin_runtime.dart";
+import "plugin_sign_in_target.dart";
 
 typedef PluginCompositionView = ({
   Set<String> knownPluginIds,
@@ -456,17 +457,29 @@ class PluginLifecycleService({
 
   Stream<PluginAuthenticationProgressUpdate> get authenticationProgress => _authenticationProgressController.stream;
 
-  Future<PluginAuthenticationChallengeResponse> authenticate({required String pluginId}) {
+  /// Starts a sign-in of [pluginId] for [target]. One sign-in runs per
+  /// harness; starting the same one again returns its challenge.
+  ///
+  /// The computer's login is for a harness that requires it, and its setup is
+  /// inspected again afterwards. An added account's login needs a ready
+  /// harness and leaves its setup alone.
+  Future<PluginAuthenticationChallengeResponse> authenticate({
+    required String pluginId,
+    required PluginSignInTarget target,
+  }) {
     _requireAcceptingRequests();
     if (!_knownPluginIds.contains(pluginId)) {
       throw PluginManagementPluginNotFoundException(pluginId: pluginId);
     }
     _requireBridgeId();
     final active = _activePluginAuthentications[pluginId];
-    if (active != null) return active.challenge.future;
+    if (active != null && active.target.isSameLoginAs(target)) return active.challenge.future;
     if (!_supportsManagementCapability(
       pluginId: pluginId,
-      capability: PluginControlCapability.authentication,
+      capability: switch (target) {
+        PluginComputerSignInTarget() => PluginControlCapability.authentication,
+        PluginAccountSignInTarget() => PluginControlCapability.accounts,
+      },
     )) {
       throw PluginAuthenticationConflictException(
         conflict: PluginAuthenticationConflict(
@@ -476,7 +489,7 @@ class PluginLifecycleService({
         ),
       );
     }
-    if (_activePluginCommands.containsKey(pluginId)) {
+    if (active != null || _activePluginCommands.containsKey(pluginId)) {
       throw PluginAuthenticationConflictException(
         conflict: PluginAuthenticationConflict(
           pluginId: pluginId,
@@ -485,18 +498,25 @@ class PluginLifecycleService({
         ),
       );
     }
-    if (_setupOf(pluginId: pluginId) is! PluginSetupAuthenticationRequired) {
+    final setupConflict = switch (target) {
+      PluginComputerSignInTarget() when _setupOf(pluginId: pluginId) is! PluginSetupAuthenticationRequired =>
+        PluginAuthenticationConflictReason.setupNotRequired,
+      PluginAccountSignInTarget() when _setupOf(pluginId: pluginId) is! PluginSetupReady =>
+        PluginAuthenticationConflictReason.setupNotReady,
+      _ => null,
+    };
+    if (setupConflict != null) {
       throw PluginAuthenticationConflictException(
         conflict: PluginAuthenticationConflict(
           pluginId: pluginId,
-          reasons: const [PluginAuthenticationConflictReason.setupNotRequired],
+          reasons: [setupConflict],
           current: _managementRowForPluginId(pluginId),
         ),
       );
     }
 
-    final operation = _lifecycleRepository.authenticate(pluginId: pluginId);
-    final authentication = _ActivePluginAuthentication(operation: operation);
+    final operation = _lifecycleRepository.authenticate(pluginId: pluginId, target: target.pluginTarget);
+    final authentication = _ActivePluginAuthentication(operation: operation, target: target);
     _activePluginAuthentications[pluginId] = authentication;
     _publishManagementIfChanged();
     unawaited(_executeAuthentication(pluginId: pluginId, authentication: authentication));
@@ -657,7 +677,10 @@ class PluginLifecycleService({
             }
             return terminal;
           }(),
-          PluginAuthenticationCompleted() => const PluginAuthenticationProgress.completed(),
+          PluginAuthenticationCompleted(:final suggestedLabel) => await _completeSignIn(
+            target: authentication.target,
+            suggestedLabel: suggestedLabel,
+          ),
           PluginAuthenticationFailed(:final message) => () {
             Log.w('Plugin "$pluginId" authentication failed: $message');
             return const PluginAuthenticationProgress.failed(
@@ -676,20 +699,9 @@ class PluginLifecycleService({
       );
     }
 
-    try {
-      final setup = await _inspectAfterAuthentication(pluginId: pluginId);
-      if (progress is PluginAuthenticationCompletedProgress && setup is! PluginSetupReady) {
-        progress = const PluginAuthenticationProgress.failed(
-          message: "Authentication finished, but the harness still requires setup.",
-        );
-      }
-    } on Object catch (error, stackTrace) {
-      Log.w('Plugin "$pluginId" setup inspection after authentication failed', error, stackTrace);
-      if (progress is! PluginAuthenticationCancelledProgress) {
-        progress = const PluginAuthenticationProgress.failed(
-          message: "Authentication finished, but setup could not be verified.",
-        );
-      }
+    // An added account's login does not change the harness's own setup.
+    if (authentication.target is PluginComputerSignInTarget) {
+      progress = await _inspectSetupAfterSignIn(pluginId: pluginId, progress: progress);
     }
     if (identical(_activePluginAuthentications[pluginId], authentication)) {
       _activePluginAuthentications.remove(pluginId);
@@ -704,6 +716,40 @@ class PluginLifecycleService({
     }
     _publishManagementIfChanged();
     authentication.settled.complete();
+  }
+
+  /// The computer's login counts as done only once setup is ready again.
+  Future<PluginAuthenticationProgress> _inspectSetupAfterSignIn({
+    required String pluginId,
+    required PluginAuthenticationProgress progress,
+  }) async {
+    try {
+      final setup = await _inspectAfterAuthentication(pluginId: pluginId);
+      if (progress is PluginAuthenticationCompletedProgress && setup is! PluginSetupReady) {
+        return const PluginAuthenticationProgress.failed(
+          message: "Authentication finished, but the harness still requires setup.",
+        );
+      }
+      return progress;
+    } on Object catch (error, stackTrace) {
+      Log.w('Plugin "$pluginId" setup inspection after authentication failed', error, stackTrace);
+      if (progress is PluginAuthenticationCancelledProgress) return progress;
+      return const PluginAuthenticationProgress.failed(
+        message: "Authentication finished, but setup could not be verified.",
+      );
+    }
+  }
+
+  /// Finishes a completed login: an added account's [PluginAccountSignInTarget.onSignedIn]
+  /// runs first, and its failure fails the sign-in.
+  Future<PluginAuthenticationProgress> _completeSignIn({
+    required PluginSignInTarget target,
+    required String? suggestedLabel,
+  }) async {
+    if (target case PluginAccountSignInTarget(:final onSignedIn)) {
+      await onSignedIn(suggestedLabel: suggestedLabel);
+    }
+    return const PluginAuthenticationProgress.completed();
   }
 
   Future<PluginSetupStatus> _inspectAfterAuthentication({required String pluginId}) async {
@@ -1454,6 +1500,7 @@ class PluginLifecycleService({
         PluginControlCapability.idleTimeout => PluginManagementCapability.idleTimeout,
         PluginControlCapability.install => PluginManagementCapability.install,
         PluginControlCapability.authentication => PluginManagementCapability.authentication,
+        PluginControlCapability.accounts => PluginManagementCapability.accounts,
       };
 
   McpScopeKind _mapMcpScope({required PluginMcpScopeKind scope}) => switch (scope) {
@@ -1900,7 +1947,10 @@ final class _ActiveRuntimeProvisionCommand({
   PluginInstallProgress? progress;
 }
 
-class _ActivePluginAuthentication({required final PluginRuntimeAuthenticationOperation operation}) {
+class _ActivePluginAuthentication({
+  required final PluginRuntimeAuthenticationOperation operation,
+  required final PluginSignInTarget target,
+}) {
   final Completer<PluginAuthenticationChallengeResponse> challenge = Completer<PluginAuthenticationChallengeResponse>();
   final Completer<void> settled = Completer<void>();
 }

@@ -449,6 +449,7 @@ class OpenCodePlugin._({
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -552,6 +553,7 @@ class OpenCodePlugin._({
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required List<PluginPromptPart> parts,
@@ -623,7 +625,7 @@ class OpenCodePlugin._({
 
   /// The OpenCode server holds every session, so none needs a start.
   @override
-  Future<void> startSessionProcess({required String sessionId}) async {}
+  Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {}
 
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;
@@ -631,11 +633,15 @@ class OpenCodePlugin._({
   /// OpenCode v1 compaction needs the session's model, which only the client
   /// sends; v1 is being retired, so it does not compact on request.
   @override
-  Future<PluginCompactionResult> compactSession({required String sessionId, required String promptId}) async =>
-      PluginCompactionResult.unsupported;
+  Future<PluginCompactionResult> compactSession({
+    required String? accountId,
+    required String sessionId,
+    required String promptId,
+  }) async => PluginCompactionResult.unsupported;
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required String command,

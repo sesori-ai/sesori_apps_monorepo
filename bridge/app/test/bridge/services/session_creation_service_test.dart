@@ -13,7 +13,6 @@ import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
-import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/models/project_not_found_exception.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/new_session_defaults_repository.dart";
@@ -26,7 +25,6 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
-import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_deletion_service.dart";
@@ -45,6 +43,7 @@ import "package:test/test.dart";
 import "../../helpers/fake_process_runner.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/fakes/deletion_worktree_service_fake.dart";
+import "../../helpers/fakes/fake_account_sign_in.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
@@ -119,9 +118,7 @@ void main() {
       mutations = [];
       mutationDispatcher.mutations.listen(mutations.add);
       service = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
@@ -186,7 +183,7 @@ void main() {
       expect((await defaultsRepository.read(pluginId: "fake")).accountId, isNull);
     });
 
-    test("stores the chosen account on the session and remembers it for the harness", () async {
+    test("runs the session on the chosen account, stores it, and remembers it for the harness", () async {
       await HarnessAccountDao(database: db).insertAccount(
         account: const HarnessAccountDto(id: "work", pluginId: "fake", label: "Work", createdAt: 1),
       );
@@ -194,6 +191,7 @@ void main() {
       final created = await service.createSession(request: _accountRequest(accountId: "work"));
       await service.drain();
 
+      expect(plugin.lastCreateAccountId, "work");
       expect((await db.sessionDao.getSession(sessionId: created.id))?.accountId, "work");
       expect((await defaultsRepository.read(pluginId: "fake")).accountId, "work");
     });
@@ -239,9 +237,7 @@ void main() {
         sessionOperationDispatcher: localOperationDispatcher,
       );
       final localService = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
@@ -410,9 +406,7 @@ void main() {
         sessionOperationDispatcher: localOperationDispatcher,
       );
       final localService = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
@@ -652,9 +646,7 @@ void main() {
     test("returns without waiting for defaults persistence", () async {
       final gatedDefaultsRepository = _GatedNewSessionDefaultsRepository();
       final localService = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: singlePluginSessionRepository(
@@ -704,9 +696,7 @@ void main() {
 
     test("a defaults write failure does not turn a durable creation into a retryable failure", () async {
       final localService = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: singlePluginSessionRepository(
@@ -1271,6 +1261,7 @@ class _FakePlugin() implements NativeProjectsPluginApi {
   int createCalls = 0;
   Future<void> Function()? onCreate;
   String? lastCreateDirectory;
+  String? lastCreateAccountId;
   String? lastCreateUserVisibleText;
   List<PluginPromptPart>? lastCreateParts;
   Object? sendCommandError;
@@ -1287,6 +1278,7 @@ class _FakePlugin() implements NativeProjectsPluginApi {
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -1299,6 +1291,7 @@ class _FakePlugin() implements NativeProjectsPluginApi {
   }) async {
     if (userVisibleText == null && variant != null) throw StateError("command variant applied during creation");
     createCalls++;
+    lastCreateAccountId = accountId;
     await onCreate?.call();
     lastCreateDirectory = directory;
     lastCreateUserVisibleText = userVisibleText;
@@ -1333,6 +1326,7 @@ class _FakePlugin() implements NativeProjectsPluginApi {
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required String command,

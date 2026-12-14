@@ -43,7 +43,7 @@ final class ClaudeAuthenticationService({
       if (exitCode != 0) {
         throw ClaudeAuthenticationException(message: "Claude Code login exited with code $exitCode");
       }
-      yield const PluginAuthenticationCompleted();
+      yield const PluginAuthenticationCompleted(suggestedLabel: null);
     } on PluginStartAbortedException {
       rethrow;
     } on Object catch (error, stackTrace) {

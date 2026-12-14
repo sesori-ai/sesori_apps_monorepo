@@ -15,6 +15,14 @@ class HarnessAccountDao({required AppDatabase database})
     await into(harnessAccountsTable).insert(account);
   }
 
+  Future<int> countAccounts({required String pluginId}) {
+    final count = harnessAccountsTable.id.count();
+    final query = selectOnly(harnessAccountsTable)
+      ..addColumns([count])
+      ..where(harnessAccountsTable.pluginId.equals(pluginId));
+    return query.map((row) => row.read(count) ?? 0).getSingle();
+  }
+
   Future<HarnessAccountDto?> getAccount({required String id}) {
     return (select(harnessAccountsTable)..where((table) => table.id.equals(id))).getSingleOrNull();
   }

@@ -15,5 +15,15 @@ abstract interface class SessionForkPluginApi() {
   /// When [throughMessageId] cannot be mapped to a native boundary, or the
   /// backend no longer has [sessionId]'s conversation, the implementation
   /// throws `PluginBranchPointUnavailableException` before creating anything.
-  Future<PluginSession> forkSession({required String sessionId, required String throughMessageId});
+  ///
+  /// [accountId] is the account of [sessionId], which the fork inherits.
+  Future<PluginSession> forkSession({
+    required String sessionId,
+    required String throughMessageId,
+
+    /// The harness account the session runs on, or null for the computer's own
+    /// login. Only a plugin declaring `PluginControlCapability.accounts` is ever
+    /// sent a non-null id; others ignore it.
+    required String? accountId,
+  });
 }

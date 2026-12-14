@@ -200,6 +200,13 @@ Map<String, dynamic> _$HarnessAccountSummaryToJson(
   _HarnessAccountSummary instance,
 ) => <String, dynamic>{'id': instance.id, 'label': instance.label};
 
+_AddHarnessAccountRequest _$AddHarnessAccountRequestFromJson(Map json) =>
+    _AddHarnessAccountRequest(label: json['label'] as String?);
+
+Map<String, dynamic> _$AddHarnessAccountRequestToJson(
+  _AddHarnessAccountRequest instance,
+) => <String, dynamic>{'label': ?instance.label};
+
 PluginAuthenticationDeviceCodeChallengeResponse
 _$PluginAuthenticationDeviceCodeChallengeResponseFromJson(Map json) =>
     PluginAuthenticationDeviceCodeChallengeResponse(
@@ -503,5 +510,6 @@ const _$PluginAuthenticationConflictReasonEnumMap = {
   PluginAuthenticationConflictReason.noActive: 'noActive',
   PluginAuthenticationConflictReason.wrongKind: 'wrongKind',
   PluginAuthenticationConflictReason.alreadySubmitted: 'alreadySubmitted',
+  PluginAuthenticationConflictReason.setupNotReady: 'setupNotReady',
   PluginAuthenticationConflictReason.unknown: 'unknown',
 };

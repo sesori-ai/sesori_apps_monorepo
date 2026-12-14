@@ -55,6 +55,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: cwd,
@@ -80,6 +81,7 @@ void main() {
       // Dispatch a prompt and withhold the session/prompt response so the turn
       // stays in flight (ACP has no turn-complete event: busy == future pending).
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",

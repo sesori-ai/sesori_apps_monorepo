@@ -574,6 +574,7 @@ class _FakeRewindPlugin() extends FakeBridgePlugin implements SessionRewindPlugi
 
   @override
   Future<void> rewindAndSendPrompt({
+    required String? accountId,
     required String sessionId,
     required String beforeMessageId,
     required String promptId,

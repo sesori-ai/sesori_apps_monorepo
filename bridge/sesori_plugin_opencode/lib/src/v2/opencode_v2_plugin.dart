@@ -251,6 +251,7 @@ class OpenCodeV2Plugin._({
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -281,6 +282,7 @@ class OpenCodeV2Plugin._({
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required List<PluginPromptPart> parts,
@@ -299,6 +301,7 @@ class OpenCodeV2Plugin._({
   );
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required String command,
@@ -323,8 +326,11 @@ class OpenCodeV2Plugin._({
   /// Posts OpenCode's native session compaction, even when a project command
   /// shares the compaction name.
   @override
-  Future<PluginCompactionResult> compactSession({required String sessionId, required String promptId}) async =>
-      await _service.compactIfQuiet(sessionId: sessionId, promptId: promptId)
+  Future<PluginCompactionResult> compactSession({
+    required String? accountId,
+    required String sessionId,
+    required String promptId,
+  }) async => await _service.compactIfQuiet(sessionId: sessionId, promptId: promptId)
       ? PluginCompactionResult.accepted
       : PluginCompactionResult.sessionBusy;
 
@@ -387,7 +393,7 @@ class OpenCodeV2Plugin._({
 
   /// The OpenCode server holds every session, so none needs a start.
   @override
-  Future<void> startSessionProcess({required String sessionId}) async {}
+  Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {}
 
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>

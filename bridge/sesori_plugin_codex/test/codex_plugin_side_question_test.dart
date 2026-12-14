@@ -28,7 +28,12 @@ void main() {
     final server = await _AppServer.start(resumedTurnStatus: "completed");
     await server.startTurn(threadId: "t-1", turnId: "turn-running");
 
-    final answer = await server.plugin.askSideQuestion(sessionId: "t-1", question: "Why?", history: const []);
+    final answer = await server.plugin.askSideQuestion(
+      accountId: null,
+      sessionId: "t-1",
+      question: "Why?",
+      history: const [],
+    );
 
     expect(answer, isA<PluginSideAnswered>().having((answer) => answer.text, "text", "Side answer."));
     expect(server.methods, isNot(contains("thread/turns/list")));
@@ -39,7 +44,7 @@ void main() {
   test("an ask on an idle thread loads it, then samples its latest turn", () async {
     final server = await _AppServer.start(resumedTurnStatus: "completed");
 
-    await server.plugin.askSideQuestion(sessionId: "t-1", question: "Why?", history: const []);
+    await server.plugin.askSideQuestion(accountId: null, sessionId: "t-1", question: "Why?", history: const []);
 
     expect(server.methods, containsAllInOrder(["thread/resume", "thread/turns/list", "thread/sample"]));
     expect(server.sampleParams?["expectedTurnId"], "turn-latest");
@@ -48,7 +53,7 @@ void main() {
   test("a load that finds a turn still running samples that turn and shows the session busy", () async {
     final server = await _AppServer.start(resumedTurnStatus: "inProgress");
 
-    await server.plugin.askSideQuestion(sessionId: "t-1", question: "Why?", history: const []);
+    await server.plugin.askSideQuestion(accountId: null, sessionId: "t-1", question: "Why?", history: const []);
 
     expect(server.methods, isNot(contains("thread/turns/list")));
     expect(server.sampleParams?["expectedTurnId"], "turn-resumed");
@@ -58,8 +63,8 @@ void main() {
   test("starting an idle session's process loads its thread once, without a turn", () async {
     final server = await _AppServer.start(resumedTurnStatus: "completed");
 
-    await server.plugin.startSessionProcess(sessionId: "t-1");
-    await server.plugin.startSessionProcess(sessionId: "t-1");
+    await server.plugin.startSessionProcess(accountId: null, sessionId: "t-1");
+    await server.plugin.startSessionProcess(accountId: null, sessionId: "t-1");
 
     expect(server.methods.where((method) => method == "thread/resume"), hasLength(1));
     expect(server.methods, isNot(contains("turn/start")));

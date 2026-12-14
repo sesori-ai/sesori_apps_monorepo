@@ -142,6 +142,7 @@ void main() {
         await _handshake(fake: fake, load: capabilities.$1, resume: capabilities.$2);
         expect(await connecting, isTrue);
         final sending = plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "p",
@@ -195,6 +196,7 @@ void main() {
     await _handshake(fake: fake, load: true, resume: true);
     await connecting;
     final sending = plugin.sendPrompt(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       promptId: "p",

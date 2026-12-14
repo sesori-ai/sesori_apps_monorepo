@@ -189,6 +189,7 @@ void main() {
       addTearDown(subscription.cancel);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -204,6 +205,7 @@ void main() {
       expect(session.id, "s1");
 
       final prompting = plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -250,6 +252,7 @@ void main() {
       addTearDown(subscription.cancel);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -264,6 +267,7 @@ void main() {
       final session = await creating;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -276,6 +280,7 @@ void main() {
       final firstPrompt = await waitForFrame(method: "session/prompt");
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
@@ -317,6 +322,7 @@ void main() {
     test("a stop reaches Hermes only while a turn runs", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -343,6 +349,7 @@ void main() {
       expect(cancels(), isEmpty);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -361,6 +368,7 @@ void main() {
       await connect();
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -388,6 +396,7 @@ void main() {
       await connect();
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -440,6 +449,7 @@ void main() {
     test("a rejected model switch fails the turn before session/prompt", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -475,6 +485,7 @@ void main() {
       final failedTurn = plugin.events.where((event) => event is BridgeSseSessionError).first;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",

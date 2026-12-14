@@ -262,6 +262,32 @@ void main() {
     expect(events.single, isA<ProvisionFailed>());
   });
 
+  test("authenticate tells the plugin whose login it is, and forgetAccount reaches only an accounts plugin", () async {
+    final targets = <PluginAuthenticationTarget>[];
+    final forgotten = <String>[];
+    final forgetStores = <HostJsonStore>[];
+    final descriptor = _AccountsDescriptor(targets: targets, forgotten: forgotten, forgetStores: forgetStores);
+    final runtime = _runtime(
+      factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+      descriptor: descriptor,
+    );
+    addTearDown(runtime.dispose);
+    final plain = _runtime(factory: _FakeGenerationFactory(startGate: Future<void>.value()));
+    addTearDown(plain.dispose);
+
+    final operation = runtime.authenticate(
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.account(accountId: "a1"),
+    );
+    await operation.events.drain<void>();
+    await runtime.forgetAccount(pluginId: "one", accountId: "a1");
+    await plain.forgetAccount(pluginId: "one", accountId: "a1");
+
+    expect(targets.single, isA<PluginAuthenticationAccountTarget>());
+    expect(forgotten, ["a1"]);
+    expect(identical(forgetStores.single, _testHostJsonStore), isTrue);
+  });
+
   test("authenticate forwards safe events and aborts on shutdown", () async {
     final authenticationGate = Completer<void>();
     final authenticationStores = <HostJsonStore>[];
@@ -272,7 +298,9 @@ void main() {
       );
       await authenticationGate.future;
       if (aborted.isAborted) throw const PluginStartAbortedException();
-      yield const PluginAuthenticationCompleted();
+      yield const PluginAuthenticationCompleted(
+        suggestedLabel: null,
+      );
     }
 
     final descriptor = _AuthenticationDescriptor(
@@ -286,7 +314,7 @@ void main() {
     );
     addTearDown(runtime.dispose);
     final events = <PluginAuthenticationEvent>[];
-    final operation = runtime.authenticate(pluginId: "one");
+    final operation = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
     final done = operation.events.listen(events.add).asFuture<void>();
     await Future<void>.delayed(Duration.zero);
 
@@ -351,8 +379,11 @@ void main() {
     );
     addTearDown(runtime.dispose);
 
-    final first = runtime.authenticate(pluginId: "one");
-    expect(() => runtime.authenticate(pluginId: "one"), throwsStateError);
+    final first = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+    expect(
+      () => runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+      throwsStateError,
+    );
     final firstDone = first.events.drain<void>();
     streams.first.add(
       PluginAuthenticationBrowserChallenge(
@@ -386,7 +417,7 @@ void main() {
     await streams.first.close();
     await firstDone;
 
-    final second = runtime.authenticate(pluginId: "one");
+    final second = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
     final secondDone = second.events.drain<void>();
     final secondRedirect = Uri.parse("http://127.0.0.1/callback?code=second");
     final stale = await runtime.submitAuthenticationRedirect(
@@ -437,7 +468,7 @@ void main() {
     await secondDone;
 
     settleOnSubmit = true;
-    final third = runtime.authenticate(pluginId: "one");
+    final third = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
     final thirdDone = third.events.drain<void>();
     expect(
       await runtime.submitAuthenticationRedirect(
@@ -469,7 +500,7 @@ void main() {
       descriptor: descriptor,
     );
     addTearDown(runtime.dispose);
-    final operation = runtime.authenticate(pluginId: "one");
+    final operation = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
     final done = operation.events.drain<void>();
     Future<PluginRuntimeAuthenticationContinuationResult> submitCode() =>
         runtime.submitAuthenticationCode(pluginId: "one", generation: operation.generation, code: "opaque#state");
@@ -500,7 +531,7 @@ void main() {
     addTearDown(runtime.dispose);
 
     expect(
-      () => runtime.authenticate(pluginId: "one"),
+      () => runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
       throwsA(isA<StateError>()),
     );
   });
@@ -2762,6 +2793,7 @@ class const _AuthenticationDescriptor({
 }) extends _FakeDescriptor implements InteractivePluginAuthenticationDescriptor {
   @override
   PluginAuthenticationOperation authenticate({
+    required PluginAuthenticationTarget target,
     required PluginConfig config,
     required HostProcessService processes,
     required Map<String, String> environment,
@@ -2771,6 +2803,34 @@ class const _AuthenticationDescriptor({
   }) {
     _recordStore(store: store);
     return _authenticate(aborted: aborted);
+  }
+}
+
+class const _AccountsDescriptor({
+  required final List<PluginAuthenticationTarget> targets,
+  required final List<String> forgotten,
+  required final List<HostJsonStore> forgetStores,
+}) extends _FakeDescriptor implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor {
+  @override
+  PluginAuthenticationOperation authenticate({
+    required PluginAuthenticationTarget target,
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+    required HostJsonStore store,
+    required StartAbortSignal aborted,
+  }) {
+    targets.add(target);
+    return PluginAuthenticationOperation.deviceCode(
+      events: Stream.value(const PluginAuthenticationCompleted(suggestedLabel: null)),
+    );
+  }
+
+  @override
+  Future<void> forgetAccount({required String accountId, required HostJsonStore store}) async {
+    forgotten.add(accountId);
+    forgetStores.add(store);
   }
 }
 

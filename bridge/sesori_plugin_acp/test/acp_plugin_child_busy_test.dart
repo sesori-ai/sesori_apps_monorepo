@@ -55,6 +55,7 @@ void main() {
       });
       expect(await connecting, isTrue);
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: cwd,
@@ -71,6 +72,7 @@ void main() {
 
     Future<void> startTurn(String sessionId) async {
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -209,6 +211,7 @@ void main() {
       expect(rootIdles(sessionId), isEmpty);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
@@ -256,6 +259,7 @@ void main() {
       await finishChildAndHoldRoot("c1", holdId: "wake-c1");
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
@@ -292,6 +296,7 @@ void main() {
       await respond("session/prompt", {"stopReason": "end_turn"});
       await finishChildAndHoldRoot("c1", holdId: "wake-c1");
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",
