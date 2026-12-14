@@ -1,3 +1,5 @@
+import "package:sesori_shared/sesori_shared.dart";
+
 import "../repositories/harness_account_repository.dart";
 import "harness_account_not_found_exception.dart";
 
@@ -5,6 +7,9 @@ import "harness_account_not_found_exception.dart";
 /// session may run only on an account of its own harness, and removing an
 /// account returns everything on it to the computer's login.
 class HarnessAccountService({required final HarnessAccountRepository _repository}) {
+  /// The added accounts of each harness, oldest first, again after each change.
+  Stream<Map<String, List<HarnessAccountSummary>>> watchAccountsByPluginId() => _repository.watchAccountsByPluginId();
+
   /// Throws [HarnessAccountNotFoundException] unless [accountId] is an account
   /// added for [pluginId].
   Future<void> requireAccount({required String pluginId, required String accountId}) async {

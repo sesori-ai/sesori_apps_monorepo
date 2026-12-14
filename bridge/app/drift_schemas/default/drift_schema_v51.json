@@ -3647,29 +3647,6 @@
           }
         ]
       }
-    },
-    {
-      "id": 45,
-      "references": [
-        1
-      ],
-      "type": "index",
-      "data": {
-        "on": 1,
-        "name": "idx_harness_accounts_plugin",
-        "sql": null,
-        "unique": false,
-        "columns": [
-          {
-            "column": "plugin_id",
-            "order_by": null
-          },
-          {
-            "column": "created_at",
-            "order_by": null
-          }
-        ]
-      }
     }
   ],
   "fixed_sql": [
@@ -4075,15 +4052,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX idx_sesori_agent_worktrees_agent ON sesori_agent_worktrees (agent_id, created_at)"
-        }
-      ]
-    },
-    {
-      "name": "idx_harness_accounts_plugin",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE INDEX idx_harness_accounts_plugin ON harness_accounts (plugin_id, created_at)"
         }
       ]
     }

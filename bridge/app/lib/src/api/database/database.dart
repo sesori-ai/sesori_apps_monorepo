@@ -577,7 +577,6 @@ class AppDatabase(super.e) extends _$AppDatabase {
         // No account existed before v51, so every session and default stays on
         // the computer's login (null).
         await m.createTable(schema.harnessAccounts);
-        await m.createIndex(schema.idxHarnessAccountsPlugin);
         await m.addColumn(schema.sessionsTable, schema.sessionsTable.accountId);
         await m.addColumn(schema.newSessionDefaultsTable, schema.newSessionDefaultsTable.accountId);
       },

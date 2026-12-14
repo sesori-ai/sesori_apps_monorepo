@@ -5,7 +5,6 @@ import "package:drift/drift.dart";
 /// plugin. Removing a row returns every session and new-session default on it
 /// to the computer's login.
 @DataClassName("HarnessAccountDto")
-@TableIndex(name: "idx_harness_accounts_plugin", columns: {#pluginId, #createdAt})
 class HarnessAccountsTable() extends Table {
   @override
   String get tableName => "harness_accounts";

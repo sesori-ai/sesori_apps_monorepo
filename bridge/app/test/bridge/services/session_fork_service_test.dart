@@ -2,6 +2,7 @@ import "dart:convert";
 import "dart:io" show FileSystemEntityType;
 
 import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
@@ -207,6 +208,17 @@ void main() {
       await fork(const ForkPoint.latest());
 
       expect(plugin.forks, [(sessionId: "backend-s1", throughMessageId: "a2")]);
+    });
+
+    test("a fork keeps its origin's account", () async {
+      await HarnessAccountDao(database: db).insertAccount(
+        account: const HarnessAccountDto(id: "work", pluginId: "fake", label: "Work", createdAt: 1),
+      );
+      await db.sessionDao.setAccount(sessionId: "s1", accountId: "work");
+
+      final forked = await fork(const ForkPoint.latest());
+
+      expect((await db.sessionDao.getSession(sessionId: forked.id))?.accountId, "work");
     });
 
     test("latest skips the running turn", () async {

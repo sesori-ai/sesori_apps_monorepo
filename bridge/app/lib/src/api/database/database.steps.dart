@@ -18288,7 +18288,6 @@ final class Schema51 extends i0.VersionedSchema {
     idxSesoriDutiesProfile,
     idxSesoriAgentWorktreesPath,
     idxSesoriAgentWorktreesAgent,
-    idxHarnessAccountsPlugin,
   ];
   late final Shape11 projectsTable = Shape11(
     source: i0.VersionedTable(
@@ -18853,10 +18852,6 @@ final class Schema51 extends i0.VersionedSchema {
   final i1.Index idxSesoriAgentWorktreesAgent = i1.Index(
     'idx_sesori_agent_worktrees_agent',
     'CREATE INDEX idx_sesori_agent_worktrees_agent ON sesori_agent_worktrees (agent_id, created_at)',
-  );
-  final i1.Index idxHarnessAccountsPlugin = i1.Index(
-    'idx_harness_accounts_plugin',
-    'CREATE INDEX idx_harness_accounts_plugin ON harness_accounts (plugin_id, created_at)',
   );
 }
 

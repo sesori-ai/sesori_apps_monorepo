@@ -459,8 +459,9 @@ class Orchestrator({
     final newSessionDefaultsRepository = NewSessionDefaultsRepository(
       dao: NewSessionDefaultsDao(database: _database),
     );
-    final harnessAccountRepository = HarnessAccountRepository(dao: HarnessAccountDao(database: _database));
-    final harnessAccountService = HarnessAccountService(repository: harnessAccountRepository);
+    final harnessAccountService = HarnessAccountService(
+      repository: HarnessAccountRepository(dao: HarnessAccountDao(database: _database)),
+    );
     final sessionOptionsRepository = SessionOptionsRepository(
       runtime: _pluginRuntime,
       projectsDao: _database.projectsDao,
@@ -1535,7 +1536,7 @@ class Orchestrator({
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router);
 
     final session = OrchestratorSession._(
-      harnessAccounts: harnessAccountRepository.watchAccountsByPluginId(),
+      harnessAccounts: harnessAccountService.watchAccountsByPluginId(),
       pluginLifecycleService: _pluginLifecycleService,
       sessionContinuationService: sessionContinuationService,
       sessionContinuationTimer: sessionContinuationTimer,

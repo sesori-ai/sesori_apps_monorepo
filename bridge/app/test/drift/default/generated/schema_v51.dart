@@ -12034,10 +12034,6 @@ class DatabaseAtV51 extends GeneratedDatabase {
     'idx_sesori_agent_worktrees_agent',
     'CREATE INDEX idx_sesori_agent_worktrees_agent ON sesori_agent_worktrees (agent_id, created_at)',
   );
-  late final Index idxHarnessAccountsPlugin = Index(
-    'idx_harness_accounts_plugin',
-    'CREATE INDEX idx_harness_accounts_plugin ON harness_accounts (plugin_id, created_at)',
-  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -12088,7 +12084,6 @@ class DatabaseAtV51 extends GeneratedDatabase {
     idxSesoriDutiesProfile,
     idxSesoriAgentWorktreesPath,
     idxSesoriAgentWorktreesAgent,
-    idxHarnessAccountsPlugin,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
