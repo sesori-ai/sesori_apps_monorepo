@@ -95,6 +95,7 @@ class CodexPlugin._({
   required final Duration _keepaliveInterval,
   required final CodexIdleThreadReleaseService _idleThreads,
 }) implements
+    AccountProcessesPluginApi,
     BridgeDerivedProjectsPluginApi,
     ManagedRuntimeApi,
     McpManagementPluginApi,
@@ -106,6 +107,31 @@ class CodexPlugin._({
     SessionRewindPluginApi,
     SideQuestionPluginApi,
     WeeklyAllowancePluginApi {
+  /// Moves the account's sessions to the computer's login, then stops its
+  /// app-server, which withdraws its open questions and approvals. A turn
+  /// that was running ends with an error, since its server is gone.
+  @override
+  Future<void> stopAccountProcesses({required String accountId}) async {
+    final threadIds = _sessionService.leaveAccount(accountId: accountId);
+    await _accountServers.stop(accountId: accountId);
+    for (final threadId in threadIds) {
+      final turnId = _activeTurnByThread[threadId];
+      if (turnId == null) continue;
+      _enqueueNotification(
+        CodexServerNotification(
+          method: "error",
+          params: {
+            "threadId": threadId,
+            "turnId": turnId,
+            "willRetry": false,
+            "error": {"message": "The account this session ran on was removed."},
+          },
+        ),
+      );
+    }
+    await _notificationWork;
+  }
+
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
       PluginSessionReadiness.unavailable;

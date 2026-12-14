@@ -11,7 +11,8 @@ account in step 2, re-sign-in keeps the account id) recorded in step 1c.
 | 3 | ⚙️ [harness-accounts] Plugin interface for accounts [step 3/10] | 2 | in review |
 | 4 | 🚧 [harness-accounts] Claude Code accounts through setup-token [step 4/10] | 3 | in review |
 | 5 | ⚙️ [harness-accounts] Codex account homes and sign-in [step 5/10] | 3 | merged (#3336); replaced the `chatgptAuthTokens` design with per-account `CODEX_HOME` (five rules in PLAN.md); `forgetAccount` gained `stateDirectory`; Codex accounts macOS and Linux only; capability declared in step 6 |
-| 6 | 🚧 [harness-accounts] Codex account servers and thread routing [step 6/10] | 5 | merged (#3338); routing map lives in `CodexAccountServerService` (no separate tracker class); account servers stop with the shared connection, not on forget; declares the accounts capability (macOS and Linux) |
+| 6 | 🚧 [harness-accounts] Codex account servers and thread routing [step 6/10] | 5 | merged (#3338); routing map lives in `CodexAccountServerService` (no separate tracker class); account servers stop with the shared connection and, from step 6b, on removal; declares the accounts capability (macOS and Linux) |
+| 6b | 🌿 [harness-accounts] Codex stops an account's server on sign-out or removal [step 6b/10] | 4, 6 | in review; `stopAccountProcesses` moves the account's threads to the shared server, stops its app-server and ends running turns with an error |
 | 7 | ⚙️ [harness-accounts] Accounts in harness settings [step 7/10] | 2 | not started; carries "not available on Windows yet" for Codex accounts (no capability there) |
 | 8 | ⚙️ [harness-accounts] Account picker for sessions, agents and orchestrator [step 8/10] | 3 | not started |
 | 9 | 🌱 [harness-accounts] Reconcile harness and regression docs [step 9/10] | 4–8 | not started |

@@ -1378,6 +1378,123 @@ void main() {
       skip: Platform.isWindows ? "account homes link entries" : null,
     );
 
+    test(
+      "stopping an account's processes ends its turn, withdraws its approvals and moves its session to the shared server",
+      () async {
+        final clients = <FakeCodexAccountClient>[];
+        final accountPlugin = createInjectedCodexPlugin(
+          serverUrl: "ws://127.0.0.1:0",
+          environment: {"CODEX_HOME": codexHome.path},
+          projectCwd: "/work/sample",
+          clientFactory: () => CodexAppServerClient(
+            serverUrl: "ws://127.0.0.1:0",
+            channelFactory: (_) => fake.channel,
+            onDisconnected: null,
+          ),
+          keepaliveInterval: const Duration(seconds: 30),
+          toolOutcomeRepository: toolOutcomeRepository,
+          runtimeExit: runningCodexRuntime,
+          accountServers: fakeAccountServers(
+            stateDirectory: p.join(codexHome.path, "state"),
+            sharedHome: codexHome.path,
+            clients: clients,
+            skillRoots: const [],
+            results: const {
+              "thread/resume": {
+                "model": "gpt-5.4-mini",
+                "modelProvider": "openai",
+                "thread": {"id": "t-account"},
+              },
+              "turn/start": {
+                "turn": {"id": "u-account"},
+              },
+            },
+          ),
+        );
+        addTearDown(accountPlugin.dispose);
+        fake.respondInOrder([const _Response(result: _initOk)]);
+
+        await accountPlugin.sendPrompt(
+          accountId: "account-a",
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          promptId: "prm_1",
+          sessionId: "t-account",
+          parts: const [PluginPromptPart.text(text: "implement it")],
+          variant: null,
+          agent: null,
+          model: null,
+        );
+
+        final client = clients.single;
+        expect(client.requests.map((request) => request.method), containsAllInOrder(["thread/resume", "turn/start"]));
+        expect(fake.sentMethods, isNot(contains("turn/start")));
+
+        final asked = accountPlugin.events
+            .where((event) => event is BridgeSsePermissionAsked)
+            .cast<BridgeSsePermissionAsked>()
+            .first;
+        client.serverRequestController.add(
+          const CodexServerRequest(
+            id: 99,
+            method: "item/commandExecution/requestApproval",
+            params: {"threadId": "t-account", "turnId": "u-account", "itemId": "item-1", "command": "ls"},
+          ),
+        );
+        final permission = await asked.timeout(const Duration(seconds: 1));
+        expect((await accountPlugin.getSessionStatuses())["t-account"], const PluginSessionStatus.busy());
+        final sessionError = accountPlugin.events.where((event) => event is BridgeSseSessionError).first;
+
+        await accountPlugin.stopAccountProcesses(accountId: "account-a");
+        await pumpEventQueue();
+
+        expect(client.disposed, isTrue);
+        expect(
+          ((await sessionError.timeout(const Duration(seconds: 1))) as BridgeSseSessionError).sessionID,
+          "t-account",
+        );
+        expect((await accountPlugin.getSessionStatuses())["t-account"], isNot(const PluginSessionStatus.busy()));
+        expect(await accountPlugin.getPendingPermissions(sessionId: "t-account"), isEmpty);
+        await accountPlugin.replyToPermission(
+          requestId: permission.requestID,
+          sessionId: "t-account",
+          reply: PluginPermissionReply.once,
+        );
+        await pumpEventQueue();
+        expect(client.responses, isEmpty);
+
+        // The session's binding now reads the computer's login.
+        fake.respondInOrder([
+          const _Response(
+            result: {
+              "model": "gpt-5.4-mini",
+              "modelProvider": "openai",
+              "thread": {"id": "t-account"},
+            },
+          ),
+          const _Response(
+            result: {
+              "turn": {"id": "u-shared"},
+            },
+          ),
+        ]);
+        await accountPlugin.sendPrompt(
+          accountId: null,
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          promptId: "prm_2",
+          sessionId: "t-account",
+          parts: const [PluginPromptPart.text(text: "go on")],
+          variant: null,
+          agent: null,
+          model: null,
+        );
+        expect(fake.sentMethods, containsAllInOrder(["thread/resume", "turn/start"]));
+        expect(clients, hasLength(1));
+      },
+      skip: Platform.isWindows ? "account homes link entries" : null,
+    );
+
     test("sendPrompt joins adjacent text parts a blank line apart, in order", () async {
       fake.respondInOrder([
         const _Response(result: _initOk),
