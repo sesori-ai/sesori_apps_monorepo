@@ -14,9 +14,8 @@ import "../repositories/secret_command_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "inbox_service.dart";
-import "scheduled_task_change_description_builder.dart";
 import "secret_output_masker.dart";
-import "secret_run_notice_builder.dart";
+import "secret_run_text_builder.dart";
 import "session_notice_service.dart";
 
 /// Why a run_with_secret or forget_secret call was refused.
@@ -28,6 +27,10 @@ enum SecretRunRefusal() {
   unknownSecret,
   emptyCommand,
   commandTooLong,
+
+  /// The command holds control, bidi or zero-width characters, which could
+  /// hide part of it from the user who approves it.
+  hiddenCharacters,
 
   /// The calling session is no longer stored.
   sessionGone,
@@ -57,37 +60,49 @@ class SecretRunService({
   required final SessionRepository _sessions,
   required final SessionNoticeService _notices,
 }) {
-  static const Duration timeout = Duration(minutes: 2);
+  static const int timeoutMinutes = 2;
+  static const Duration timeout = Duration(minutes: timeoutMinutes);
 
   /// The most characters of each output stream a notice shows.
   static const int outputLimit = 64 * 1024;
   static const int maxCommandLength = 4000;
 
   static const SecretOutputMasker _masker = SecretOutputMasker();
-  static const SecretRunNoticeBuilder _builder = SecretRunNoticeBuilder();
+  static const SecretRunTextBuilder _builder = SecretRunTextBuilder();
 
   /// The runs waiting for the user, by their approval To-do's id. Held only
   /// in memory, like the secrets: [start] withdraws what a restart left.
   final Map<String, _Run> _waiting = <String, _Run>{};
+
+  /// Characters a command may not hold: controls but tab and newline, bidi
+  /// controls and zero-width characters.
+  static final RegExp _hiddenCharacters = RegExp(
+    "[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]",
+  );
   final Completer<void> _stop = Completer<void>();
 
   /// Withdraws the approval To-dos an earlier bridge left open: their
-  /// secrets went with it.
+  /// secrets went with it. Never throws.
   Future<void> start() async {
-    for (final todo in await _inbox.openApprovals()) {
-      await _inbox.withdrawApproval(todoId: todo.id, reason: "The bridge restarted, so the secret is gone.");
-      if (todo.kind case TodoApproval(
-        approval: SesoriApprovalSecretRun(:final sessionId, :final secretTitle, :final command),
-      )) {
-        _notify(
-          sessionId: sessionId,
-          notice: _builder.cancelled(
-            secretTitle: secretTitle,
-            command: command,
-            reason: "the bridge restarted before the user answered, so the secret is gone. Ask the user for it again.",
-          ),
-        );
+    try {
+      for (final todo in await _inbox.openApprovals()) {
+        await _inbox.withdrawApproval(todoId: todo.id, reason: "The bridge restarted, so the secret is gone.");
+        if (todo.kind case TodoApproval(
+          approval: SesoriApprovalSecretRun(:final sessionId, :final secretTitle, :final command),
+        )) {
+          _notify(
+            sessionId: sessionId,
+            notice: _builder.cancelled(
+              secretTitle: secretTitle,
+              command: command,
+              reason:
+                  "the bridge restarted before the user answered, so the secret is gone. Ask the user for it again.",
+            ),
+          );
+        }
       }
+    } on Object catch (error, stackTrace) {
+      Log.w("Withdrawing the approvals a restart left failed", error, stackTrace);
     }
   }
 
@@ -107,6 +122,9 @@ class SecretRunService({
     if (command.length > maxCommandLength) {
       throw const SecretRunRefusedException(reason: SecretRunRefusal.commandTooLong);
     }
+    if (_hiddenCharacters.hasMatch(command)) {
+      throw const SecretRunRefusedException(reason: SecretRunRefusal.hiddenCharacters);
+    }
     final session =
         await _sessions.getStoredSession(sessionId: caller.sessionId) ??
         (throw const SecretRunRefusedException(reason: SecretRunRefusal.sessionGone));
@@ -125,7 +143,7 @@ class SecretRunService({
     final todo = await _inbox.fileApproval(
       asker: asker,
       title: "Run a command with “${secret.title}”",
-      details: _details(run: run),
+      details: _builder.approvalDetails(secretTitle: secret.title, command: command, folder: run.folder),
       approval: SesoriInboxApproval.secretRun(
         command: command,
         folder: run.folder,
@@ -223,6 +241,23 @@ class SecretRunService({
   }
 
   Future<void> _start({required _Run run}) async {
+    try {
+      await _run(run: run);
+    } on Object catch (error, stackTrace) {
+      // Only the error's type: its text could hold the secret.
+      Log.w("A command with secret ${run.secretId} failed: ${error.runtimeType}", null, stackTrace);
+      _notify(
+        sessionId: run.sessionId,
+        notice: _builder.couldNotStart(
+          secretTitle: run.secretTitle,
+          command: run.command,
+          error: "the bridge hit an unexpected error",
+        ),
+      );
+    }
+  }
+
+  Future<void> _run({required _Run run}) async {
     final secret = _secrets.find(id: run.secretId);
     if (secret == null) {
       _notify(
@@ -254,19 +289,15 @@ class SecretRunService({
     );
     Log.i("A command with secret ${run.secretId} for session ${run.sessionId} ended");
     if (_stop.isCompleted) return;
-    String masked({required CapturedOutput output}) => output.cut
-        ? _masker.maskCut(text: output.text, value: secret.value)
-        : _masker.mask(text: output.text, value: secret.value);
     _notify(
       sessionId: run.sessionId,
       notice: switch (result) {
-        SecretCommandEnded(:final ending, :final stdout, :final stderr) => _builder.ran(
+        SecretCommandRan() => _builder.ran(
           secretTitle: run.secretTitle,
           command: run.command,
-          ending: ending,
-          stdout: masked(output: stdout),
-          stderr: masked(output: stderr),
-          cut: stdout.cut || stderr.cut,
+          result: result,
+          stdout: _masked(output: result.stdout, killed: result is! SecretCommandExited, value: secret.value),
+          stderr: _masked(output: result.stderr, killed: result is! SecretCommandExited, value: secret.value),
         ),
         SecretCommandCouldNotStart(:final error) => _builder.couldNotStart(
           secretTitle: run.secretTitle,
@@ -277,15 +308,12 @@ class SecretRunService({
     );
   }
 
-  String _details({required _Run run}) {
-    final fence = ScheduledTaskChangeDescriptionBuilder.fence(text: run.command);
-    return [
-      "An agent asks to run this command with your secret “${run.secretTitle}”:",
-      "$fence\n${run.command}\n$fence",
-      "In ${run.folder}",
-      "Approve or deny it in an updated Sesori app.",
-    ].join("\n\n");
-  }
+  /// [output] masked; one cut short, or from a killed command that may have
+  /// stopped mid-secret, first loses the tail a secret could start in.
+  static String _masked({required CapturedOutput output, required bool killed, required SecretValue value}) =>
+      output.cut || killed
+      ? _masker.maskCut(text: output.text, value: value)
+      : _masker.mask(text: output.text, value: value);
 
   void _notify({required String sessionId, required SessionNotice notice}) {
     unawaited(

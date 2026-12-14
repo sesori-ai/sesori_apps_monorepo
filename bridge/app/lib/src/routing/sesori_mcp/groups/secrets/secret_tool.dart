@@ -1,5 +1,7 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
+import "../../../../services/secret_run_service.dart";
+
 /// The tools agents use the secrets users gave them with.
 enum SecretTool({
   required final String wireName,
@@ -19,7 +21,8 @@ enum SecretTool({
         "id. The command reads it from the environment: SESORI_SECRET for a key, SESORI_USERNAME and "
         "SESORI_PASSWORD for a login. Never print or save it. Returns at once: the user approves the run first "
         "unless they always allow that secret, and Sesori then messages this session with the exit code and output, "
-        "the secret hidden in it, or with their denial. Runs stop after 2 minutes. Sesori and its agents only.",
+        "the secret hidden in it, or with their denial. Runs stop after ${SecretRunService.timeoutMinutes} minutes. "
+        "Sesori and its agents only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -27,7 +30,7 @@ enum SecretTool({
         "command": {
           "type": "string",
           "description":
-              "The command, up to 4,000 characters, for example "
+              "The command, up to ${SecretRunService.maxCommandLength} characters, for example "
               r'curl -u "$SESORI_USERNAME:$SESORI_PASSWORD" https://example.com',
         },
       },

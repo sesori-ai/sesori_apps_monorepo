@@ -182,12 +182,16 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// (can't do, with no note). Its outcome goes to the asking session, not
   /// Sesori, so it is stamped told at once. Null when it is missing or
   /// already settled.
+  /// The note a denied approval settles with: Can't do needs one, and the
+  /// user gives none.
+  static const String deniedApprovalNote = "";
+
   Future<Todo?> settleApproval({required String id, required bool approved}) async {
     final now = _clock.now().millisecondsSinceEpoch;
     final row = await _dao.settleOpen(
       id: id,
       status: approved ? SesoriTodoStatus.done : SesoriTodoStatus.cantDo,
-      note: approved ? null : "",
+      note: approved ? null : deniedApprovalNote,
       withdrawReason: null,
       settledAt: now,
       notifiedAt: now,

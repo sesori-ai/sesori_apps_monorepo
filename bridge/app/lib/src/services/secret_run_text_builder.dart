@@ -1,25 +1,34 @@
-import "../api/shell_command_api.dart";
+import "../repositories/models/secret_command_result.dart";
 import "../repositories/models/session_notice.dart";
-import "scheduled_task_change_description_builder.dart";
+import "markdown_fence.dart";
 import "secret_output_masker.dart";
 
-/// Writes the notices that tell a session how its run_with_secret ended.
-/// The output given here is already masked.
-class const SecretRunNoticeBuilder() {
+/// Writes the approval To-do's details for a run_with_secret run, and the
+/// notices that tell its session how it ended. Output given here is
+/// already masked.
+class const SecretRunTextBuilder() {
+  /// The approval To-do's details, for apps that don't know the approval.
+  String approvalDetails({required String secretTitle, required String command, required String folder}) => [
+    "An agent asks to run this command with your secret “$secretTitle”:",
+    markdownFenced(text: command),
+    "In $folder",
+    "Approve or deny it in an updated Sesori app.",
+  ].join("\n\n");
+
   SessionNotice ran({
     required String secretTitle,
     required String command,
-    required ShellCommandEnding ending,
+    required SecretCommandRan result,
     required String stdout,
     required String stderr,
-    required bool cut,
   }) {
-    final how = switch (ending) {
-      ShellCommandExited(:final exitCode) => "exited $exitCode",
-      ShellCommandTimedOut() => "timed out and was stopped",
-      ShellCommandStopped() => "was stopped by a bridge shutdown",
-      ShellCommandInterruptedBySleep() => "was stopped because the computer slept while it ran",
+    final how = switch (result) {
+      SecretCommandExited(:final exitCode) => "exited $exitCode",
+      SecretCommandTimedOut() => "timed out and was stopped",
+      SecretCommandStopped() => "was stopped by a bridge shutdown",
+      SecretCommandInterruptedBySleep() => "was stopped because the computer slept while it ran",
     };
+    final cut = result.stdout.cut || result.stderr.cut;
     return _notice(
       summary: "Your command with “$secretTitle” $how.",
       guidance:
@@ -52,8 +61,5 @@ class const SecretRunNoticeBuilder() {
   SessionNotice _notice({required String summary, required String guidance}) =>
       SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null);
 
-  static String _fenced({required String text}) {
-    final marker = ScheduledTaskChangeDescriptionBuilder.fence(text: text);
-    return "\n$marker\n${text.trimRight()}\n$marker";
-  }
+  static String _fenced({required String text}) => "\n${markdownFenced(text: text.trimRight())}";
 }

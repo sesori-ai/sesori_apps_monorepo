@@ -33,13 +33,12 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
   @override
   SesoriToolGuide? get guide => null;
 
-  /// Withdraws the approvals an earlier bridge left waiting.
+  /// Nothing to start: the orchestrator starts and stops [SecretRunService].
   @override
-  Future<void> start() => _runs.start();
+  Future<void> start() async {}
 
-  /// Stops the runs still going.
   @override
-  Future<void> dispose() async => _runs.dispose();
+  Future<void> dispose() async {}
 
   @override
   Future<SesoriToolResult> call({
@@ -84,6 +83,9 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
           SecretRunRefusal.commandTooLong =>
             "command is longer than ${SecretRunService.maxCommandLength} characters; put the work in a script "
                 "and run that.",
+          SecretRunRefusal.hiddenCharacters =>
+            "command holds control, bidi or zero-width characters that could hide part of it from the user. "
+                "Use only visible characters, tabs and newlines.",
           SecretRunRefusal.sessionGone => callerGoneText,
         },
       );

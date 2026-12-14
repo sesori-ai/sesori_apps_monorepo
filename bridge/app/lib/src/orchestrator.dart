@@ -546,15 +546,16 @@ class Orchestrator({
       filesystemApi: const FilesystemApi(),
       uploadsRoot: sesoriCommandOutputDirectory(),
     );
+    final shellCommandApi = ShellCommandApi.forPlatform(
+      platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+      runner: const StreamingProcessRunner(),
+      clock: clock,
+      tools: _processRunner,
+      environment: Platform.environment,
+    );
     final scheduledCommandService = ScheduledCommandService(
       commands: ScheduledCommandRepository(
-        shell: ShellCommandApi.forPlatform(
-          platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
-          runner: const StreamingProcessRunner(),
-          clock: clock,
-          tools: _processRunner,
-          environment: Platform.environment,
-        ),
+        shell: shellCommandApi,
         files: const FilesystemApi(),
         network: const NetworkReachabilityApi(),
       ),
@@ -1268,15 +1269,7 @@ class Orchestrator({
     );
     final secretRunService = SecretRunService(
       secrets: ephemeralSecretRepository,
-      commands: SecretCommandRepository(
-        shell: ShellCommandApi.forPlatform(
-          platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
-          runner: const StreamingProcessRunner(),
-          clock: clock,
-          tools: _processRunner,
-          environment: Platform.environment,
-        ),
-      ),
+      commands: SecretCommandRepository(shell: shellCommandApi),
       inbox: inboxService,
       agents: _sesoriAgents,
       sessions: sessionRepository,
@@ -1584,6 +1577,7 @@ class Orchestrator({
         decisions: inboxService.actionDecisions,
         agents: sesoriAgentService,
       ),
+      secretRunService: secretRunService,
       secretExpiryListener: SecretExpiryListener(expired: ephemeralSecretRepository.expired, runs: secretRunService),
       mcpSignInTodoListener: McpSignInTodoListener(
         completed: mcpAuthenticationService.completed,
@@ -1774,6 +1768,7 @@ class OrchestratorSession._({
   required final SesoriSkillBundleListener _skillBundleListener,
   required final InboxActionDecisionListener _inboxActionDecisionListener,
   required final McpSignInTodoListener _mcpSignInTodoListener,
+  required final SecretRunService _secretRunService,
   required final SecretExpiryListener _secretExpiryListener,
   required final WorkLinkPullRequestListener _workLinkPullRequestListener,
   required final ToolGroupApprovalService _toolGroupApprovalService,
@@ -2065,6 +2060,8 @@ class OrchestratorSession._({
     _inboxActionDecisionListener.start();
     _mcpSignInTodoListener.start();
     _secretExpiryListener.start();
+    // Withdraws the approvals an earlier bridge left: their secrets went with it.
+    unawaited(_secretRunService.start());
     unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
@@ -2381,6 +2378,8 @@ class OrchestratorSession._({
       attempt(_dutyScriptService.dispose),
       // Kills running commands so shutdown does not wait out their timeout.
       attempt(_scheduledCommandService.dispose),
+      // Kills running secret commands too.
+      attempt(_secretRunService.dispose),
       attempt(_agentApprovalRepository.dispose),
       attempt(_agentPageRepository.dispose),
       attempt(_ephemeralSecretRepository.dispose),

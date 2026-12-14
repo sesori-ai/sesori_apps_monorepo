@@ -1,14 +1,26 @@
-import "../../api/shell_command_api.dart" show ShellCommandEnding;
-
 /// How a command run with a secret ended. Its output is raw: it may still
 /// hold the secret, so it is never logged or stored as it is.
 sealed class const SecretCommandResult();
 
-final class const SecretCommandEnded({
-  required final ShellCommandEnding ending,
-  required final CapturedOutput stdout,
-  required final CapturedOutput stderr,
-}) extends SecretCommandResult;
+/// A run that started, with the start of each output stream.
+sealed class const SecretCommandRan({required final CapturedOutput stdout, required final CapturedOutput stderr})
+    extends SecretCommandResult;
+
+final class const SecretCommandExited({
+  required final int exitCode,
+  required super.stdout,
+  required super.stderr,
+}) extends SecretCommandRan;
+
+/// Killed at its timeout.
+final class const SecretCommandTimedOut({required super.stdout, required super.stderr}) extends SecretCommandRan;
+
+/// Killed because the bridge shut down.
+final class const SecretCommandStopped({required super.stdout, required super.stderr}) extends SecretCommandRan;
+
+/// Killed because the computer slept while it ran.
+final class const SecretCommandInterruptedBySleep({required super.stdout, required super.stderr})
+    extends SecretCommandRan;
 
 /// The shell could not start, for example because the folder is gone.
 final class const SecretCommandCouldNotStart({required final String error}) extends SecretCommandResult;

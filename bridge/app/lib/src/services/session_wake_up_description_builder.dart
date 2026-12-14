@@ -1,5 +1,6 @@
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_wake_up.dart";
+import "markdown_fence.dart";
 import "scheduled_task_change_description_builder.dart";
 import "scheduled_task_occurrence_calculator.dart";
 
@@ -72,7 +73,7 @@ class const SessionWakeUpDescriptionBuilder() {
   }
 
   String _fenced({required String text}) {
-    final marker = ScheduledTaskChangeDescriptionBuilder.fence(text: text);
+    final marker = markdownFence(text: text);
     return "$marker\n$text\n$marker";
   }
 

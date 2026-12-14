@@ -164,6 +164,10 @@ class InboxService({
   required final InboxRelayRepository _relays,
   required final SecretService _secrets,
 }) {
+  /// What an app that predates approval To-dos is told when it tries to
+  /// settle or refine one.
+  static const String approvalNeedsAppMessage = "Update the Sesori app to approve or deny this.";
+
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
 
   /// The push for an issue report, in place of its draft title.

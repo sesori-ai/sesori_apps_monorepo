@@ -6,6 +6,7 @@ import "../repositories/models/agent_approval_change.dart";
 import "../repositories/models/agent_approval_outcome.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/task_command_edit.dart";
+import "markdown_fence.dart";
 
 /// Writes the Markdown a user reads before allowing an agent's task change,
 /// and the notice its session gets once they answered.
@@ -266,7 +267,7 @@ class const ScheduledTaskChangeDescriptionBuilder() {
 
   List<String> _prompt({required String label, required ScheduledTaskPrompt prompt}) {
     final text = _promptText(prompt: prompt);
-    final marker = fence(text: text);
+    final marker = markdownFence(text: text);
     return ["$label:", "$marker\n$text\n$marker"];
   }
 
@@ -286,7 +287,7 @@ class const ScheduledTaskChangeDescriptionBuilder() {
   /// differently; a note follows when it has any.
   static List<String> commandBlock({required String command}) {
     final shown = _shown(command: command);
-    final marker = fence(text: shown);
+    final marker = markdownFence(text: shown);
     return ["$marker\n$shown\n$marker", if (shown != command) _invisibleNote];
   }
 
@@ -338,7 +339,7 @@ class const ScheduledTaskChangeDescriptionBuilder() {
         if (spans.isNotEmpty) "$index:${spans.map((span) => "${span.start}-${span.end}").join(",")}",
     ];
     final text = out.join("\n");
-    final marker = fence(text: text);
+    final marker = markdownFence(text: text);
     return [label, "${marker}diff${words.isEmpty ? "" : " words=${words.join(";")}"}\n$text\n$marker"];
   }
 
@@ -497,15 +498,6 @@ class const ScheduledTaskChangeDescriptionBuilder() {
       }
     }
     return edits;
-  }
-
-  /// A fence longer than any backtick run in [text], so the text stays verbatim.
-  static String fence({required String text}) {
-    final longestRun = RegExp("`+").allMatches(text).fold(0, (longest, match) {
-      final length = match.end - match.start;
-      return length > longest ? length : longest;
-    });
-    return "`" * (longestRun < 3 ? 3 : longestRun + 1);
   }
 
   /// [text] escaped by [inline], in curly quotes.

@@ -3151,7 +3151,7 @@
           },
           "command": {
             "type": "string",
-            "description": "The command, up to 4,000 characters, for example curl -u \"$SESORI_USERNAME:$SESORI_PASSWORD\" https://example.com"
+            "description": "The command, up to 4000 characters, for example curl -u \"$SESORI_USERNAME:$SESORI_PASSWORD\" https://example.com"
           }
         },
         "required": [

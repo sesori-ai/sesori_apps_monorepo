@@ -48,7 +48,12 @@ class SecretCommandRepository({required final ShellCommandApi _shell}) {
       run.output.stdout.finish(grace: _drainGrace),
       run.output.stderr.finish(grace: _drainGrace),
     ).wait;
-    return SecretCommandEnded(ending: run.ending, stdout: stdout, stderr: stderr);
+    return switch (run.ending) {
+      ShellCommandExited(:final exitCode) => SecretCommandExited(exitCode: exitCode, stdout: stdout, stderr: stderr),
+      ShellCommandTimedOut() => SecretCommandTimedOut(stdout: stdout, stderr: stderr),
+      ShellCommandStopped() => SecretCommandStopped(stdout: stdout, stderr: stderr),
+      ShellCommandInterruptedBySleep() => SecretCommandInterruptedBySleep(stdout: stdout, stderr: stderr),
+    };
   }
 }
 
@@ -73,7 +78,8 @@ final class _MemoryCapture({required Stream<List<int>> stream, required final in
 
   /// Waits up to [grace] for the stream to end, then returns what it kept.
   Future<CapturedOutput> finish({required Duration grace}) async {
-    await _ended.future.timeout(grace, onTimeout: () {});
+    // A stream still open after [grace] is cut short where it stands.
+    await _ended.future.timeout(grace, onTimeout: () => _cut = true);
     await _subscription.cancel();
     return CapturedOutput(text: utf8.decode(_bytes.takeBytes(), allowMalformed: true), cut: _cut);
   }

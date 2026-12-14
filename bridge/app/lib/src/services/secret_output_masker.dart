@@ -41,15 +41,48 @@ class const SecretOutputMasker() {
     return forms.toList()..sort((a, b) => b.length.compareTo(a.length));
   }
 
+  /// The shortest base64 run of part of a value hidden on its own: shorter
+  /// runs would hide unrelated output.
+  static const int _minCoreLength = 8;
+
   static Set<String> _encodings({required String text}) {
     final json = jsonEncode(text);
+    final bytes = utf8.encode(text);
+    final strict = _percent(bytes: bytes);
+    final hex = [for (final byte in bytes) byte.toRadixString(16).padLeft(2, "0")].join();
     return {
       text,
       ..._base64(text: text),
+      ..._base64Cores(bytes: bytes),
       Uri.encodeComponent(text),
+      Uri.encodeComponent(text).replaceAllMapped(_hexEscape, _lowerHex),
       Uri.encodeQueryComponent(text),
+      strict,
+      strict.replaceAllMapped(_hexEscape, _lowerHex),
+      hex,
+      hex.toUpperCase(),
       json.substring(1, json.length - 1),
     };
+  }
+
+  static final RegExp _hexEscape = RegExp("%[0-9A-F]{2}");
+  static final RegExp _unreserved = RegExp("[A-Za-z0-9._~-]");
+
+  /// A percent escape in lowercase hex, as some encoders write them.
+  static String _lowerHex(Match match) => (match.group(0) ?? "").toLowerCase();
+
+  /// RFC 3986 percent-encoding: every byte but `A-Za-z0-9-._~`.
+  static String _percent({required List<int> bytes}) {
+    final buffer = StringBuffer();
+    for (final byte in bytes) {
+      final char = String.fromCharCode(byte);
+      if (byte < 0x80 && _unreserved.hasMatch(char)) {
+        buffer.write(char);
+      } else {
+        buffer.write("%${byte.toRadixString(16).toUpperCase().padLeft(2, "0")}");
+      }
+    }
+    return buffer.toString();
   }
 
   static Set<String> _base64({required String text}) {
@@ -57,5 +90,17 @@ class const SecretOutputMasker() {
     final standard = base64.encode(bytes);
     final url = base64Url.encode(bytes);
     return {standard, standard.replaceAll("=", ""), url, url.replaceAll("=", "")};
+  }
+
+  /// The base64 of the value's whole 3-byte groups from each byte offset:
+  /// what any base64 text holding the value shows of it, whatever comes
+  /// before or after it, as in `echo "$SESORI_SECRET" | base64`.
+  static Set<String> _base64Cores({required List<int> bytes}) {
+    return {
+      for (var offset = 0; offset < 3; offset++)
+        if (bytes.length - offset >= 3)
+          for (final codec in [base64, base64Url])
+            codec.encode(bytes.sublist(offset, offset + (bytes.length - offset) ~/ 3 * 3)),
+    }..removeWhere((core) => core.length < _minCoreLength);
   }
 }

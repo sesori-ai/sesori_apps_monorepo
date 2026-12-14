@@ -1,5 +1,5 @@
 import "../repositories/models/scheduled_command_result.dart";
-import "scheduled_task_change_description_builder.dart";
+import "markdown_fence.dart";
 
 /// Writes the block that reports a command's result to the agent: how it
 /// ended first, then stdout and stderr in their own sections. A short stream
@@ -55,7 +55,7 @@ class const ScheduledCommandResultFormatter() {
   }
 
   String _fenced({required String text}) {
-    final marker = ScheduledTaskChangeDescriptionBuilder.fence(text: text);
+    final marker = markdownFence(text: text);
     return "$marker\n$text\n$marker";
   }
 

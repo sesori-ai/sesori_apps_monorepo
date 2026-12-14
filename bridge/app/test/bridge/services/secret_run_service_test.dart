@@ -1,6 +1,5 @@
 import "dart:async";
 
-import "package:sesori_bridge/src/api/shell_command_api.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -75,6 +74,21 @@ void main() {
     }
     expect(inbox.filed, isEmpty);
     expect(secrets.find(id: "sec-1"), isNotNull);
+  });
+
+  test("a command with characters that could hide part of it is refused", () async {
+    for (final command in ["echo ok\rrm -rf x", "echo \u202Eabc", "echo a\u200Bb"]) {
+      await expectLater(
+        service.run(caller: _receiver, secretId: "sec-1", command: command),
+        throwsA(
+          isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.hiddenCharacters),
+        ),
+      );
+    }
+    expect(
+      await service.run(caller: _receiver, secretId: "sec-1", command: "echo a\n\techo b"),
+      SecretRunStart.waiting,
+    );
   });
 
   test("an approved run gets the secret in its environment and its masked output as a notice", () async {
@@ -240,8 +254,8 @@ class _FakeCommands() implements SecretCommandRepository {
     environments.add(environment);
     folders.add(workingDirectory);
     // The command echoes the secret, as a careless one would.
-    return SecretCommandEnded(
-      ending: const ShellCommandExited(exitCode: 0),
+    return SecretCommandExited(
+      exitCode: 0,
       stdout: CapturedOutput(text: "token=${environment.values.first}", cut: false),
       stderr: const CapturedOutput(text: "", cut: false),
     );
