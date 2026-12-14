@@ -28,6 +28,9 @@ class EphemeralSecretRepository() {
 
   StoredSecret? find({required String id}) => _secrets[id];
 
+  /// Every kept secret, in no particular order.
+  List<StoredSecret> all() => _secrets.values.toList();
+
   int get count => _secrets.length;
 
   /// Replaces the kept secret of [secret]'s id, keeping its expiry. Does

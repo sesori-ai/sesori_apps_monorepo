@@ -507,7 +507,8 @@ String toString() {
 mixin _$PageQuestionArgument {
 
  String get id; String get title; String? get body; List<PageImageArgument>? get images; PageQuestionKindArgument get kind;/// Only for single and multiple; text questions take none.
- List<PageOptionArgument>? get options; bool get required;
+ List<PageOptionArgument>? get options; bool get required;/// Only for secret questions, which need both.
+@JsonKey(name: "secret_form") PageSecretFormArgument? get secretForm;@JsonKey(name: "secret_retention") PageSecretRetentionArgument? get secretRetention;
 
 
 
@@ -516,7 +517,7 @@ mixin _$PageQuestionArgument {
 @override
 String toString() {
   final _this = this as PageQuestionArgument;
-  return 'PageQuestionArgument(id: ${_this.id}, title: ${_this.title}, body: ${_this.body}, images: ${_this.images}, kind: ${_this.kind}, options: ${_this.options}, required: ${_this.required})';
+  return 'PageQuestionArgument(id: ${_this.id}, title: ${_this.title}, body: ${_this.body}, images: ${_this.images}, kind: ${_this.kind}, options: ${_this.options}, required: ${_this.required}, secretForm: ${_this.secretForm}, secretRetention: ${_this.secretRetention})';
 }
 
 
@@ -530,7 +531,7 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _PageQuestionArgument implements PageQuestionArgument {
-  const _PageQuestionArgument({required this.id, required this.title, required this.body, required  List<PageImageArgument>? images, required this.kind, required  List<PageOptionArgument>? options, this.required = false}): _images = images,_options = options;
+  const _PageQuestionArgument({required this.id, required this.title, required this.body, required  List<PageImageArgument>? images, required this.kind, required  List<PageOptionArgument>? options, this.required = false, @JsonKey(name: "secret_form") required this.secretForm, @JsonKey(name: "secret_retention") required this.secretRetention}): _images = images,_options = options;
   factory _PageQuestionArgument.fromJson(Map<String, dynamic> json) => _$PageQuestionArgumentFromJson(json);
 
 @override final  String id;
@@ -558,6 +559,9 @@ class _PageQuestionArgument implements PageQuestionArgument {
 }
 
 @override@JsonKey() final  bool required;
+/// Only for secret questions, which need both.
+@override@JsonKey(name: "secret_form") final  PageSecretFormArgument? secretForm;
+@override@JsonKey(name: "secret_retention") final  PageSecretRetentionArgument? secretRetention;
 
 
 
@@ -566,7 +570,7 @@ class _PageQuestionArgument implements PageQuestionArgument {
 
 @override
 String toString() {
-    return 'PageQuestionArgument(id: $id, title: $title, body: $body, images: $images, kind: $kind, options: $options, required: $required)';
+    return 'PageQuestionArgument(id: $id, title: $title, body: $body, images: $images, kind: $kind, options: $options, required: $required, secretForm: $secretForm, secretRetention: $secretRetention)';
 }
 
 

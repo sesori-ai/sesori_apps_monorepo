@@ -155,6 +155,10 @@ sealed class PageQuestionArgument with _$PageQuestionArgument {
     /// Only for single and multiple; text questions take none.
     required List<PageOptionArgument>? options,
     @Default(false) bool required,
+
+    /// Only for secret questions, which need both.
+    @JsonKey(name: "secret_form") required PageSecretFormArgument? secretForm,
+    @JsonKey(name: "secret_retention") required PageSecretRetentionArgument? secretRetention,
   }) = _PageQuestionArgument;
 
   factory fromJson(Map<String, dynamic> json) => _$PageQuestionArgumentFromJson(json);
@@ -164,6 +168,20 @@ enum PageQuestionKindArgument() {
   single,
   multiple,
   text,
+
+  /// Only on question pages, never on send_page.
+  secret,
+}
+
+enum PageSecretFormArgument() {
+  key,
+  @JsonValue("username_password")
+  usernamePassword,
+}
+
+enum PageSecretRetentionArgument() {
+  ephemeral,
+  persistent,
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)

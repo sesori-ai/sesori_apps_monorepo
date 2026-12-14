@@ -48,6 +48,8 @@ class InboxToolGroup({
       "Sesori asks the user with file_question_page and hands them work only they can do with file_todo. "
       "Neither blocks: answers, outcomes and the user's questions about To-dos come back later as Sesori notices. "
       "Keep waiting pages and To-dos current: update or withdraw one that went stale. "
+      "Ask for an API key, token or login only with a secret question on a question page (kind secret), never in "
+      "chat, a text question or a To-do. "
       "${issueReportsEnabled ? "Sesori and its agents report problems with Sesori itself with report_issue, for the user to review and send. " : ""}"
       "Sesori and its agents notify the user's phone with notify_user only when the user asked to be told or "
       "something critical can't wait.";
@@ -91,7 +93,7 @@ class InboxToolGroup({
         final args = _arguments.parse(json: arguments, fromJson: FileQuestionPageArguments.fromJson);
         final result = await _inbox.filePage(
           caller: caller,
-          draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections),
+          draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections, secrets: true),
           priority: _priority(value: args.priority),
           forAgentId: optionalToolText(value: args.forAgent),
         );
@@ -116,7 +118,7 @@ class InboxToolGroup({
           result: await _inbox.addToPage(
             caller: caller,
             pageId: args.pageId,
-            sections: _drafts.sections(sections: args.sections),
+            sections: _drafts.sections(sections: args.sections, secrets: true),
           ),
           verb: "Added to",
         );
@@ -126,7 +128,7 @@ class InboxToolGroup({
           result: await _inbox.updatePage(
             caller: caller,
             pageId: args.pageId,
-            draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections),
+            draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections, secrets: true),
           ),
           verb: "Updated",
         );

@@ -47,7 +47,7 @@ enum PageTool({
 /// A question page's kinds and limits, for file_question_page, whose
 /// harness may not list send_page.
 const String pageFormatGuide =
-    "Question kinds: single, multiple or text. Every question gets a note field and the page ends with an "
+    "Question kinds: single, multiple, text or secret (an API key or login, see the kind field). Every question gets a note field and the page ends with an "
     '"Anything else?" field, so add no catch-all question. Images are absolute paths to png, jpg, gif or webp files. '
     "Limits: title 200 characters, 20 images (20 MiB each, 50 MiB in all), 50 questions, 12 options per question.";
 
@@ -100,43 +100,94 @@ const Map<String, Object?> _pageOptionSchema = {
   "additionalProperties": false,
 };
 
+const Map<String, Object?> _pageQuestionLeadingProperties = {
+  "id": {"type": "string"},
+  "title": {"type": "string"},
+  "body": {"type": "string", "description": _bodyDescription},
+  "images": _pageImagesSchema,
+};
+
+const Map<String, Object?> _pageQuestionTrailingProperties = {
+  "options": {
+    "type": "array",
+    "items": _pageOptionSchema,
+    "description": "single and multiple only.",
+  },
+  "required": {
+    "type": "boolean",
+    "description": "send_page: must be answered to submit; a question page allows skipping it. false by default.",
+  },
+};
+
 const Map<String, Object?> _pageQuestionSchema = {
   "type": "object",
   "properties": {
-    "id": {"type": "string"},
-    "title": {"type": "string"},
-    "body": {"type": "string", "description": _bodyDescription},
-    "images": _pageImagesSchema,
+    ..._pageQuestionLeadingProperties,
     "kind": {
       "type": "string",
       "enum": ["single", "multiple", "text"],
     },
-    "options": {
-      "type": "array",
-      "items": _pageOptionSchema,
-      "description": "single and multiple only.",
+    ..._pageQuestionTrailingProperties,
+  },
+  "required": ["id", "title", "kind"],
+  "additionalProperties": false,
+};
+
+/// A question on a question page, which may also ask for a secret.
+const Map<String, Object?> _questionPageQuestionSchema = {
+  "type": "object",
+  "properties": {
+    ..._pageQuestionLeadingProperties,
+    "kind": {
+      "type": "string",
+      "enum": ["single", "multiple", "text", "secret"],
+      "description":
+          "secret asks for an API key, token or login in a masked field, the only way to ask for one: never in "
+          "chat, a text question or a To-do. The value never reaches you or any chat: the answer gives a secret id "
+          "to use with run_with_secret, and forget_secret when you are done. A secret question is never required.",
     },
-    "required": {
-      "type": "boolean",
-      "description": "send_page: must be answered to submit; a question page allows skipping it. false by default.",
+    ..._pageQuestionTrailingProperties,
+    "secret_form": {
+      "type": "string",
+      "enum": ["key", "username_password"],
+      "description": "secret only, and required for it: key for one value such as an API key or token, username_password for a login.",
+    },
+    "secret_retention": {
+      "type": "string",
+      "enum": ["ephemeral", "persistent"],
+      "description":
+          "secret only, and required for it. Only ephemeral is available for now: kept 1 day in the bridge's "
+          "memory and lost when it restarts; store the secret yourself if you need it longer. persistent is refused.",
     },
   },
   "required": ["id", "title", "kind"],
   "additionalProperties": false,
 };
 
-/// One page section, for every tool that takes a page.
+const Map<String, Object?> _pageSectionProperties = {
+  "heading": {"type": "string"},
+  "body": {"type": "string", "description": _bodyDescription},
+  "images": _pageImagesSchema,
+};
+
+const String _questionsDescription = 'No catch-all "Anything else?" question: the page already ends with one.';
+
+/// One page section, for send_page.
 const Map<String, Object?> pageSectionSchema = {
   "type": "object",
   "properties": {
-    "heading": {"type": "string"},
-    "body": {"type": "string", "description": _bodyDescription},
-    "images": _pageImagesSchema,
-    "questions": {
-      "type": "array",
-      "items": _pageQuestionSchema,
-      "description": 'No catch-all "Anything else?" question: the page already ends with one.',
-    },
+    ..._pageSectionProperties,
+    "questions": {"type": "array", "items": _pageQuestionSchema, "description": _questionsDescription},
+  },
+  "additionalProperties": false,
+};
+
+/// One section of a question page, whose questions may ask for a secret.
+const Map<String, Object?> questionPageSectionSchema = {
+  "type": "object",
+  "properties": {
+    ..._pageSectionProperties,
+    "questions": {"type": "array", "items": _questionPageQuestionSchema, "description": _questionsDescription},
   },
   "additionalProperties": false,
 };
