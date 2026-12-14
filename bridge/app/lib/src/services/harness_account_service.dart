@@ -22,6 +22,10 @@ class HarnessAccountService({
   /// The added accounts of each harness, oldest first, again after each change.
   Stream<Map<String, List<HarnessAccountSummary>>> watchAccountsByPluginId() => _repository.watchAccountsByPluginId();
 
+  /// The added accounts of [pluginId], oldest first, read once.
+  Future<List<HarnessAccountSummary>> accountsOf({required String pluginId}) =>
+      _repository.accountsOf(pluginId: pluginId);
+
   /// Throws [HarnessAccountNotFoundException] unless [accountId] is an account
   /// added for [pluginId].
   Future<void> requireAccount({required String pluginId, required String accountId}) async {

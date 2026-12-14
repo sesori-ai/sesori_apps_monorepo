@@ -1201,6 +1201,7 @@ class Orchestrator({
       sessionCreation: sessionCreationService,
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
+      accounts: harnessAccountService,
       legacyTasks: legacyTaskAdoptionService,
       work: workListRepository,
     );

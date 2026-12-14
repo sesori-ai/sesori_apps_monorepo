@@ -14,31 +14,30 @@ _ListTasksArguments _$ListTasksArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'projectId': 'project_id'});
 
-Map<String, dynamic> _$ListTasksArgumentsToJson(_ListTasksArguments instance) => <String, dynamic>{
-  'project_id': ?instance.projectId,
-};
+Map<String, dynamic> _$ListTasksArgumentsToJson(_ListTasksArguments instance) =>
+    <String, dynamic>{'project_id': ?instance.projectId};
 
-_GetTaskArguments _$GetTaskArgumentsFromJson(Map json) => $checkedCreate('_GetTaskArguments', json, ($checkedConvert) {
-  final val = _GetTaskArguments(
-    taskId: $checkedConvert('task_id', (v) => v as String?),
-  );
-  return val;
-}, fieldKeyMap: const {'taskId': 'task_id'});
+_GetTaskArguments _$GetTaskArgumentsFromJson(Map json) =>
+    $checkedCreate('_GetTaskArguments', json, ($checkedConvert) {
+      final val = _GetTaskArguments(
+        taskId: $checkedConvert('task_id', (v) => v as String?),
+      );
+      return val;
+    }, fieldKeyMap: const {'taskId': 'task_id'});
 
-Map<String, dynamic> _$GetTaskArgumentsToJson(_GetTaskArguments instance) => <String, dynamic>{
-  'task_id': ?instance.taskId,
-};
+Map<String, dynamic> _$GetTaskArgumentsToJson(_GetTaskArguments instance) =>
+    <String, dynamic>{'task_id': ?instance.taskId};
 
-_TaskIdArguments _$TaskIdArgumentsFromJson(Map json) => $checkedCreate('_TaskIdArguments', json, ($checkedConvert) {
-  final val = _TaskIdArguments(
-    taskId: $checkedConvert('task_id', (v) => v as String),
-  );
-  return val;
-}, fieldKeyMap: const {'taskId': 'task_id'});
+_TaskIdArguments _$TaskIdArgumentsFromJson(Map json) =>
+    $checkedCreate('_TaskIdArguments', json, ($checkedConvert) {
+      final val = _TaskIdArguments(
+        taskId: $checkedConvert('task_id', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'taskId': 'task_id'});
 
-Map<String, dynamic> _$TaskIdArgumentsToJson(_TaskIdArguments instance) => <String, dynamic>{
-  'task_id': instance.taskId,
-};
+Map<String, dynamic> _$TaskIdArgumentsToJson(_TaskIdArguments instance) =>
+    <String, dynamic>{'task_id': instance.taskId};
 
 _GetTaskRunTranscriptArguments _$GetTaskRunTranscriptArgumentsFromJson(
   Map json,
@@ -74,17 +73,23 @@ _CreateTaskArguments _$CreateTaskArgumentsFromJson(Map json) => $checkedCreate(
       projectId: $checkedConvert('project_id', (v) => v as String?),
       missedRunPolicy: $checkedConvert(
         'missed_run_policy',
-        (v) => $enumDecodeNullable(_$TaskMissedRunPolicyEnumMap, v) ?? TaskMissedRunPolicy.runWhenBack,
+        (v) =>
+            $enumDecodeNullable(_$TaskMissedRunPolicyEnumMap, v) ??
+            TaskMissedRunPolicy.runWhenBack,
       ),
       runMode: $checkedConvert(
         'run_mode',
-        (v) => v == null ? const TaskRunMode.newSession() : TaskRunMode.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? const TaskRunMode.newSession()
+            : TaskRunMode.fromJson(Map<String, dynamic>.from(v as Map)),
       ),
       model: $checkedConvert('model', (v) => v as String?),
       effort: $checkedConvert('effort', (v) => v as String?),
       approvalMode: $checkedConvert(
         'approval_mode',
-        (v) => $enumDecodeNullable(_$TaskApprovalModeEnumMap, v) ?? TaskApprovalMode.ask,
+        (v) =>
+            $enumDecodeNullable(_$TaskApprovalModeEnumMap, v) ??
+            TaskApprovalMode.ask,
       ),
       command: $checkedConvert('command', (v) => v as String?),
     );
@@ -141,7 +146,9 @@ _UpdateTaskArguments _$UpdateTaskArgumentsFromJson(Map json) => $checkedCreate(
       ),
       schedule: $checkedConvert(
         'schedule',
-        (v) => v == null ? null : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? null
+            : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
       ),
       timeZone: $checkedConvert('time_zone', (v) => v as String?),
       missedRunPolicy: $checkedConvert(
@@ -150,7 +157,9 @@ _UpdateTaskArguments _$UpdateTaskArgumentsFromJson(Map json) => $checkedCreate(
       ),
       runMode: $checkedConvert(
         'run_mode',
-        (v) => v == null ? null : TaskRunMode.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? null
+            : TaskRunMode.fromJson(Map<String, dynamic>.from(v as Map)),
       ),
       model: $checkedConvert('model', (v) => v as String?),
       effort: $checkedConvert('effort', (v) => v as String?),
@@ -258,69 +267,70 @@ _PageImageArgument _$PageImageArgumentFromJson(Map json) =>
       return val;
     });
 
-_PageQuestionArgument _$PageQuestionArgumentFromJson(Map json) => $checkedCreate(
-  '_PageQuestionArgument',
-  json,
-  ($checkedConvert) {
-    $checkKeys(
+_PageQuestionArgument _$PageQuestionArgumentFromJson(Map json) =>
+    $checkedCreate(
+      '_PageQuestionArgument',
       json,
-      allowedKeys: const [
-        'id',
-        'title',
-        'body',
-        'images',
-        'kind',
-        'options',
-        'required',
-        'secret_form',
-        'secret_retention',
-      ],
+      ($checkedConvert) {
+        $checkKeys(
+          json,
+          allowedKeys: const [
+            'id',
+            'title',
+            'body',
+            'images',
+            'kind',
+            'options',
+            'required',
+            'secret_form',
+            'secret_retention',
+          ],
+        );
+        final val = _PageQuestionArgument(
+          id: $checkedConvert('id', (v) => v as String),
+          title: $checkedConvert('title', (v) => v as String),
+          body: $checkedConvert('body', (v) => v as String?),
+          images: $checkedConvert(
+            'images',
+            (v) => (v as List<dynamic>?)
+                ?.map(
+                  (e) => PageImageArgument.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList(),
+          ),
+          kind: $checkedConvert(
+            'kind',
+            (v) => $enumDecode(_$PageQuestionKindArgumentEnumMap, v),
+          ),
+          options: $checkedConvert(
+            'options',
+            (v) => (v as List<dynamic>?)
+                ?.map(
+                  (e) => PageOptionArgument.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList(),
+          ),
+          required: $checkedConvert('required', (v) => v as bool? ?? false),
+          secretForm: $checkedConvert(
+            'secret_form',
+            (v) => $enumDecodeNullable(_$PageSecretFormArgumentEnumMap, v),
+          ),
+          secretRetention: $checkedConvert(
+            'secret_retention',
+            (v) => $enumDecodeNullable(_$PageSecretRetentionArgumentEnumMap, v),
+          ),
+        );
+        return val;
+      },
+      fieldKeyMap: const {
+        'secretForm': 'secret_form',
+        'secretRetention': 'secret_retention',
+      },
     );
-    final val = _PageQuestionArgument(
-      id: $checkedConvert('id', (v) => v as String),
-      title: $checkedConvert('title', (v) => v as String),
-      body: $checkedConvert('body', (v) => v as String?),
-      images: $checkedConvert(
-        'images',
-        (v) => (v as List<dynamic>?)
-            ?.map(
-              (e) => PageImageArgument.fromJson(
-                Map<String, dynamic>.from(e as Map),
-              ),
-            )
-            .toList(),
-      ),
-      kind: $checkedConvert(
-        'kind',
-        (v) => $enumDecode(_$PageQuestionKindArgumentEnumMap, v),
-      ),
-      options: $checkedConvert(
-        'options',
-        (v) => (v as List<dynamic>?)
-            ?.map(
-              (e) => PageOptionArgument.fromJson(
-                Map<String, dynamic>.from(e as Map),
-              ),
-            )
-            .toList(),
-      ),
-      required: $checkedConvert('required', (v) => v as bool? ?? false),
-      secretForm: $checkedConvert(
-        'secret_form',
-        (v) => $enumDecodeNullable(_$PageSecretFormArgumentEnumMap, v),
-      ),
-      secretRetention: $checkedConvert(
-        'secret_retention',
-        (v) => $enumDecodeNullable(_$PageSecretRetentionArgumentEnumMap, v),
-      ),
-    );
-    return val;
-  },
-  fieldKeyMap: const {
-    'secretForm': 'secret_form',
-    'secretRetention': 'secret_retention',
-  },
-);
 
 const _$PageQuestionKindArgumentEnumMap = {
   PageQuestionKindArgument.single: 'single',
@@ -353,7 +363,9 @@ _PageOptionArgument _$PageOptionArgumentFromJson(Map json) => $checkedCreate(
       description: $checkedConvert('description', (v) => v as String?),
       image: $checkedConvert(
         'image',
-        (v) => v == null ? null : PageImageArgument.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? null
+            : PageImageArgument.fromJson(Map<String, dynamic>.from(v as Map)),
       ),
       recommended: $checkedConvert('recommended', (v) => v as bool? ?? false),
     );
@@ -368,7 +380,8 @@ _ScheduleWakeUpArguments _$ScheduleWakeUpArgumentsFromJson(Map json) =>
         prompt: $checkedConvert('prompt', (v) => v as String),
         when: $checkedConvert(
           'when',
-          (v) => WakeUpWhenArgument.fromJson(Map<String, dynamic>.from(v as Map)),
+          (v) =>
+              WakeUpWhenArgument.fromJson(Map<String, dynamic>.from(v as Map)),
         ),
         timeZone: $checkedConvert('time_zone', (v) => v as String?),
         command: $checkedConvert('command', (v) => v as String?),
@@ -376,31 +389,38 @@ _ScheduleWakeUpArguments _$ScheduleWakeUpArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'timeZone': 'time_zone'});
 
-WakeUpWhenAfterArgument _$WakeUpWhenAfterArgumentFromJson(Map json) => WakeUpWhenAfterArgument(
-  minutes: (json['minutes'] as num).toInt(),
-  $type: json['kind'] as String?,
-);
+WakeUpWhenAfterArgument _$WakeUpWhenAfterArgumentFromJson(Map json) =>
+    WakeUpWhenAfterArgument(
+      minutes: (json['minutes'] as num).toInt(),
+      $type: json['kind'] as String?,
+    );
 
-WakeUpWhenEveryArgument _$WakeUpWhenEveryArgumentFromJson(Map json) => WakeUpWhenEveryArgument(
-  minutes: (json['minutes'] as num).toInt(),
-  $type: json['kind'] as String?,
-);
+WakeUpWhenEveryArgument _$WakeUpWhenEveryArgumentFromJson(Map json) =>
+    WakeUpWhenEveryArgument(
+      minutes: (json['minutes'] as num).toInt(),
+      $type: json['kind'] as String?,
+    );
 
-WakeUpWhenDailyArgument _$WakeUpWhenDailyArgumentFromJson(Map json) => WakeUpWhenDailyArgument(
-  time: json['time'] as String,
-  $type: json['kind'] as String?,
-);
+WakeUpWhenDailyArgument _$WakeUpWhenDailyArgumentFromJson(Map json) =>
+    WakeUpWhenDailyArgument(
+      time: json['time'] as String,
+      $type: json['kind'] as String?,
+    );
 
-WakeUpWhenWeekdaysArgument _$WakeUpWhenWeekdaysArgumentFromJson(Map json) => WakeUpWhenWeekdaysArgument(
-  time: json['time'] as String,
-  $type: json['kind'] as String?,
-);
+WakeUpWhenWeekdaysArgument _$WakeUpWhenWeekdaysArgumentFromJson(Map json) =>
+    WakeUpWhenWeekdaysArgument(
+      time: json['time'] as String,
+      $type: json['kind'] as String?,
+    );
 
-WakeUpWhenWeeklyArgument _$WakeUpWhenWeeklyArgumentFromJson(Map json) => WakeUpWhenWeeklyArgument(
-  days: (json['days'] as List<dynamic>).map((e) => $enumDecode(_$TaskWeekdayEnumMap, e)).toSet(),
-  time: json['time'] as String,
-  $type: json['kind'] as String?,
-);
+WakeUpWhenWeeklyArgument _$WakeUpWhenWeeklyArgumentFromJson(Map json) =>
+    WakeUpWhenWeeklyArgument(
+      days: (json['days'] as List<dynamic>)
+          .map((e) => $enumDecode(_$TaskWeekdayEnumMap, e))
+          .toSet(),
+      time: json['time'] as String,
+      $type: json['kind'] as String?,
+    );
 
 const _$TaskWeekdayEnumMap = {
   TaskWeekday.monday: 'monday',
@@ -435,6 +455,7 @@ _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
           'model',
           'folder',
           'label',
+          'account',
         ],
       );
       final val = _CreateAgentArguments(
@@ -444,6 +465,7 @@ _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
         model: $checkedConvert('model', (v) => v as String?),
         folder: $checkedConvert('folder', (v) => v as String?),
         label: $checkedConvert('label', (v) => v as String?),
+        account: $checkedConvert('account', (v) => v as String?),
       );
       return val;
     });
@@ -491,13 +513,14 @@ _CreateAgentFromSessionArguments _$CreateAgentFromSessionArgumentsFromJson(
   return val;
 }, fieldKeyMap: const {'sessionId': 'session_id'});
 
-_AgentIdArguments _$AgentIdArgumentsFromJson(Map json) => $checkedCreate('_AgentIdArguments', json, ($checkedConvert) {
-  $checkKeys(json, allowedKeys: const ['agent_id']);
-  final val = _AgentIdArguments(
-    agentId: $checkedConvert('agent_id', (v) => v as String),
-  );
-  return val;
-}, fieldKeyMap: const {'agentId': 'agent_id'});
+_AgentIdArguments _$AgentIdArgumentsFromJson(Map json) =>
+    $checkedCreate('_AgentIdArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['agent_id']);
+      final val = _AgentIdArguments(
+        agentId: $checkedConvert('agent_id', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'agentId': 'agent_id'});
 
 _CreateWorktreeArguments _$CreateWorktreeArgumentsFromJson(Map json) =>
     $checkedCreate('_CreateWorktreeArguments', json, ($checkedConvert) {
@@ -647,7 +670,9 @@ _FileQuestionPageArguments _$FileQuestionPageArgumentsFromJson(Map json) =>
         ),
         priority: $checkedConvert(
           'priority',
-          (v) => $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ?? SesoriInboxPriority.normal,
+          (v) =>
+              $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ??
+              SesoriInboxPriority.normal,
         ),
         forAgent: $checkedConvert('for_agent', (v) => v as String?),
       );
@@ -669,7 +694,8 @@ _ListQuestionPagesArguments _$ListQuestionPagesArgumentsFromJson(Map json) =>
         status: $checkedConvert(
           'status',
           (v) =>
-              $enumDecodeNullable(_$QuestionPageListStatusArgumentEnumMap, v) ?? QuestionPageListStatusArgument.waiting,
+              $enumDecodeNullable(_$QuestionPageListStatusArgumentEnumMap, v) ??
+              QuestionPageListStatusArgument.waiting,
         ),
         query: $checkedConvert('query', (v) => v as String?),
       );
@@ -755,7 +781,9 @@ _FileTodoArguments _$FileTodoArgumentsFromJson(Map json) =>
         summary: $checkedConvert('summary', (v) => v as String?),
         priority: $checkedConvert(
           'priority',
-          (v) => $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ?? SesoriInboxPriority.normal,
+          (v) =>
+              $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ??
+              SesoriInboxPriority.normal,
         ),
         forAgent: $checkedConvert('for_agent', (v) => v as String?),
         mcpServer: $checkedConvert('mcp_server', (v) => v as String?),
@@ -775,7 +803,9 @@ _ReportIssueArguments _$ReportIssueArgumentsFromJson(Map json) =>
         excerpt: $checkedConvert('excerpt', (v) => v as String?),
         priority: $checkedConvert(
           'priority',
-          (v) => $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ?? SesoriInboxPriority.normal,
+          (v) =>
+              $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ??
+              SesoriInboxPriority.normal,
         ),
       );
       return val;

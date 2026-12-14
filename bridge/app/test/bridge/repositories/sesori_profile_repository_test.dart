@@ -26,7 +26,11 @@ void main() {
     final profiles = await load();
     expect(profiles.hasProfiles, isFalse);
 
-    final main = await profiles.createProfile(name: "Main", orchestratorPluginId: "claude");
+    final main = await profiles.createProfile(
+      name: "Main",
+      orchestratorPluginId: "claude",
+      orchestratorAccountId: null,
+    );
 
     expect(profiles.hasProfiles, isTrue);
     expect((await load()).hasProfiles, isTrue);
@@ -37,8 +41,12 @@ void main() {
 
   test("lists every profile oldest first with what it was created with", () async {
     final profiles = await load();
-    final main = await profiles.createProfile(name: "Main", orchestratorPluginId: "claude");
-    final work = await profiles.createProfile(name: "Work", orchestratorPluginId: "codex");
+    final main = await profiles.createProfile(
+      name: "Main",
+      orchestratorPluginId: "claude",
+      orchestratorAccountId: null,
+    );
+    final work = await profiles.createProfile(name: "Work", orchestratorPluginId: "codex", orchestratorAccountId: null);
 
     final listed = await (await load()).listProfiles();
 

@@ -8,6 +8,7 @@ import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
 import "../../../../services/agent_worktree_service.dart";
+import "../../../../services/harness_account_not_found_exception.dart";
 import "../../../../services/outside_session_service.dart";
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
@@ -75,6 +76,8 @@ class AgentToolGroup({
       return SesoriToolFailure(text: _moveRefusal(reason: error.reason));
     } on AgentWorktreeRefusedException catch (error) {
       return SesoriToolFailure(text: _worktreeRefusal(reason: error.reason));
+    } on HarnessAccountNotFoundException {
+      return const SesoriToolFailure(text: "That harness has no such account. Find account ids with list_harnesses.");
     }
   }
 
@@ -101,12 +104,13 @@ class AgentToolGroup({
         final harnesses = await _agents.listHarnesses(caller: caller);
         if (harnesses.isEmpty) return "No harness on this computer can run an agent.";
         return [
-          for (final (:harness, :blocker) in harnesses)
-            switch (blocker) {
-              null => "- ${harness.name} (harness: ${harness.pluginId})",
-              final blocker =>
-                "- ${harness.name} (harness: ${harness.pluginId}), cannot start now: ${_blockerText(blocker: blocker)}",
-            },
+          for (final (:harness, :blocker, :accounts) in harnesses)
+            [
+              "- ${harness.name} (harness: ${harness.pluginId})",
+              if (blocker != null) ", cannot start now: ${_blockerText(blocker: blocker)}",
+              if (accounts.isNotEmpty)
+                "; accounts: ${[for (final account in accounts) "${account.label} (account: ${account.id})"].join(", ")}",
+            ].join(),
         ].join("\n");
       case AgentTool.createAgent:
         final args = _arguments.parse(json: arguments, fromJson: CreateAgentArguments.fromJson);
@@ -118,6 +122,7 @@ class AgentToolGroup({
           model: promptModelArgument(text: optionalToolText(value: args.model)),
           folder: optionalToolText(value: args.folder),
           label: optionalToolText(value: args.label),
+          accountId: optionalToolText(value: args.account),
         );
         return "Created ${agent.name} (id: ${agent.id}). Its role is saved as its instructions.";
       case AgentTool.listAgents:

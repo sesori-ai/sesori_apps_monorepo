@@ -246,7 +246,11 @@ void main() {
 
     test("with the master switch off, a pivot session keeps its groups and any other session has none", () async {
       final profiles = await loadTestSesoriProfiles(database: db);
-      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      final profile = await profiles.createProfile(
+        name: "Work",
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       await insertSession(sessionId: "orchestrator", backendSessionId: "backend-orchestrator");
       await agents.addAgent(
         profileId: profile.id,
@@ -267,7 +271,11 @@ void main() {
 
     test("a pivot session never gets tasks or pages; any other session keeps only the groups still on", () async {
       final profiles = await loadTestSesoriProfiles(database: db);
-      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      final profile = await profiles.createProfile(
+        name: "Work",
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       await insertSession(sessionId: "orchestrator", backendSessionId: "backend-orchestrator");
       await agents.addAgent(
         profileId: profile.id,

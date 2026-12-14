@@ -118,7 +118,11 @@ void main() {
       ("A", "sesori-a", "SEO", "seo"),
       ("B", "sesori-b", "Billing", "billing"),
     ]) {
-      final profile = await profiles.createProfile(name: name, orchestratorPluginId: "fake");
+      final profile = await profiles.createProfile(
+        name: name,
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       await addSession(sessionId: orchestratorSessionId);
       await agents.addAgent(
         profileId: profile.id,

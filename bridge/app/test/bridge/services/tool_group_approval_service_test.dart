@@ -103,6 +103,7 @@ void main() {
     final profile = await (await loadTestSesoriProfiles(database: db)).createProfile(
       name: "Work",
       orchestratorPluginId: "fake",
+      orchestratorAccountId: null,
     );
     await agents.addAgent(
       profileId: profile.id,

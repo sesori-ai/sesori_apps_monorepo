@@ -241,7 +241,11 @@ void main() {
       ("Work", "orchestrator-a", "SEO", "seo"),
       ("Home", "orchestrator-b", "Billing", "billing"),
     ]) {
-      final profile = await profiles.createProfile(name: name, orchestratorPluginId: "fake");
+      final profile = await profiles.createProfile(
+        name: name,
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       await addSession(sessionId: sessionId);
       await agents.addAgent(
         profileId: profile.id,

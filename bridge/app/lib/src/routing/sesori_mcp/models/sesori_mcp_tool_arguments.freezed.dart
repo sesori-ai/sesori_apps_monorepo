@@ -948,7 +948,7 @@ String toString() {
 /// @nodoc
 mixin _$CreateAgentArguments {
 
- String get name; String get role; String get harness; String? get model; String? get folder; String? get label;
+ String get name; String get role; String get harness; String? get model; String? get folder; String? get label; String? get account;
 
 
 
@@ -957,7 +957,7 @@ mixin _$CreateAgentArguments {
 @override
 String toString() {
   final _this = this as CreateAgentArguments;
-  return 'CreateAgentArguments(name: ${_this.name}, role: ${_this.role}, harness: ${_this.harness}, model: ${_this.model}, folder: ${_this.folder}, label: ${_this.label})';
+  return 'CreateAgentArguments(name: ${_this.name}, role: ${_this.role}, harness: ${_this.harness}, model: ${_this.model}, folder: ${_this.folder}, label: ${_this.label}, account: ${_this.account})';
 }
 
 
@@ -971,7 +971,7 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _CreateAgentArguments implements CreateAgentArguments {
-  const _CreateAgentArguments({required this.name, required this.role, required this.harness, required this.model, required this.folder, required this.label});
+  const _CreateAgentArguments({required this.name, required this.role, required this.harness, required this.model, required this.folder, required this.label, required this.account});
   factory _CreateAgentArguments.fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
 
 @override final  String name;
@@ -980,6 +980,7 @@ class _CreateAgentArguments implements CreateAgentArguments {
 @override final  String? model;
 @override final  String? folder;
 @override final  String? label;
+@override final  String? account;
 
 
 
@@ -988,7 +989,7 @@ class _CreateAgentArguments implements CreateAgentArguments {
 
 @override
 String toString() {
-    return 'CreateAgentArguments(name: $name, role: $role, harness: $harness, model: $model, folder: $folder, label: $label)';
+    return 'CreateAgentArguments(name: $name, role: $role, harness: $harness, model: $model, folder: $folder, label: $label, account: $account)';
 }
 
 

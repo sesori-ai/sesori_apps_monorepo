@@ -112,7 +112,11 @@ void main() {
     service = serviceWith(profiles: profiles);
 
     await db.projectsDao.insertProjectsIfMissing(projectIds: ["/work/app"]);
-    final profile = await profiles.createProfile(name: "Main", orchestratorPluginId: "fake");
+    final profile = await profiles.createProfile(
+      name: "Main",
+      orchestratorPluginId: "fake",
+      orchestratorAccountId: null,
+    );
     profileId = profile.id;
     setUpAt = profile.createdAt;
     await insertTestSession(
@@ -529,7 +533,11 @@ void main() {
   });
 
   test("tasks go to the next profile when the first is archived", () async {
-    final second = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+    final second = await profiles.createProfile(
+      name: "Work",
+      orchestratorPluginId: "fake",
+      orchestratorAccountId: null,
+    );
     await db.customStatement("UPDATE sesori_profiles SET archived_at = 1 WHERE id = ?", [profileId]);
     await addFixtureTasks();
 

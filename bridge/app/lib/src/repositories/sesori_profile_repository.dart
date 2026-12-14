@@ -26,11 +26,16 @@ class SesoriProfileRepository._({
   /// Whether any profile exists, archived ones included.
   bool get hasProfiles => _hasProfiles;
 
-  Future<SesoriProfile> createProfile({required String name, required String orchestratorPluginId}) async {
+  Future<SesoriProfile> createProfile({
+    required String name,
+    required String orchestratorPluginId,
+    required String? orchestratorAccountId,
+  }) async {
     final profile = SesoriProfile(
       id: generateRandomHexId(secureRandom: _secureRandom, prefix: "profile-", byteLength: 8),
       name: name,
       orchestratorPluginId: orchestratorPluginId,
+      orchestratorAccountId: orchestratorAccountId,
       createdAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
       archivedAt: null,
     );
@@ -39,6 +44,7 @@ class SesoriProfileRepository._({
         id: profile.id,
         name: name,
         orchestratorPluginId: orchestratorPluginId,
+        orchestratorAccountId: orchestratorAccountId,
         createdAt: profile.createdAt.millisecondsSinceEpoch,
         archivedAt: null,
       ),
@@ -62,6 +68,7 @@ class SesoriProfileRepository._({
       id: row.id,
       name: row.name,
       orchestratorPluginId: row.orchestratorPluginId,
+      orchestratorAccountId: row.orchestratorAccountId,
       createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
       archivedAt: switch (row.archivedAt) {
         final archivedAt? => DateTime.fromMillisecondsSinceEpoch(archivedAt, isUtc: true),

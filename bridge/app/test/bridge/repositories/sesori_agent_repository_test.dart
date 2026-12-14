@@ -62,8 +62,16 @@ void main() {
       dao: SesoriProfileDao(database: db),
       clock: Clock.fixed(now),
     );
-    mainId = (await profiles.createProfile(name: "Main", orchestratorPluginId: "claude")).id;
-    workId = (await profiles.createProfile(name: "Work", orchestratorPluginId: "claude")).id;
+    mainId = (await profiles.createProfile(
+      name: "Main",
+      orchestratorPluginId: "claude",
+      orchestratorAccountId: null,
+    )).id;
+    workId = (await profiles.createProfile(
+      name: "Work",
+      orchestratorPluginId: "claude",
+      orchestratorAccountId: null,
+    )).id;
     for (final sessionId in ["s1", "s2", "s3", "s4"]) {
       await insertSession(sessionId: sessionId);
     }

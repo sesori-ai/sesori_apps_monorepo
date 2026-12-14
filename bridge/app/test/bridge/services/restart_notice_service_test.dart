@@ -73,7 +73,7 @@ void main() {
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     notices = _Notices();
     service = RestartNoticeService(profiles: profiles, agents: agents, work: work, notices: notices);
-    profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake")).id;
+    profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null)).id;
     await addMember(sessionId: "sesori", role: SesoriAgentRole.orchestrator);
   });
 

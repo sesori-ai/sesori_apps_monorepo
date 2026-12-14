@@ -24,7 +24,7 @@ void main() {
     final agents = await loadTestSesoriAgents(database: db);
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     linked = BridgePullRequestLinkedWorkRepositoryImpl(work: work, agents: agents);
-    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake");
+    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null);
     await insertTestSession(
       db: db,
       sessionId: "ada-session",

@@ -145,7 +145,7 @@ void main() {
       await storeSession(sessionId: "ses_sesori", taskId: null);
       final profile = await (await loadTestSesoriProfiles(
         database: db,
-      )).createProfile(name: "Work", orchestratorPluginId: "fake");
+      )).createProfile(name: "Work", orchestratorPluginId: "fake", orchestratorAccountId: null);
       await agents.addAgent(
         profileId: profile.id,
         role: SesoriAgentRole.orchestrator,
@@ -163,8 +163,16 @@ void main() {
 
     test("a profile's list holds only the watches of its orchestrator and agents", () async {
       final profiles = await loadTestSesoriProfiles(database: db);
-      final work = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
-      final home = await profiles.createProfile(name: "Home", orchestratorPluginId: "fake");
+      final work = await profiles.createProfile(
+        name: "Work",
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
+      final home = await profiles.createProfile(
+        name: "Home",
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       await storeSession(sessionId: "ses_sesori", taskId: null);
       await agents.addAgent(
         profileId: work.id,

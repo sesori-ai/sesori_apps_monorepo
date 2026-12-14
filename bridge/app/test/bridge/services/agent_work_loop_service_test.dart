@@ -134,7 +134,7 @@ void main() {
       network: NetworkReachabilityRepository(api: network),
       clock: clock,
     );
-    profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake")).id;
+    profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null)).id;
     sesori = await addMember(sessionId: "sesori", role: SesoriAgentRole.orchestrator);
   });
 
@@ -444,7 +444,7 @@ void main() {
       ),
     );
     final other = await loadTestSesoriProfiles(database: db).then(
-      (profiles) => profiles.createProfile(name: "B", orchestratorPluginId: "fake"),
+      (profiles) => profiles.createProfile(name: "B", orchestratorPluginId: "fake", orchestratorAccountId: null),
     );
     await agents.moveToProfile(agentId: billing.id, toProfileId: other.id);
     ready.complete();

@@ -9282,6 +9282,11 @@ mixin $SesoriProfilesTableTableToColumns
   /// can be recreated on the same one.
   String get orchestratorPluginId;
 
+  /// The account of that harness the orchestrator runs on, so a recreated
+  /// one stays on it; null for the computer's own login, as after that
+  /// account is removed.
+  String? get orchestratorAccountId;
+
   /// UTC milliseconds.
   int get createdAt;
 
@@ -9293,6 +9298,9 @@ mixin $SesoriProfilesTableTableToColumns
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
     map['orchestrator_plugin_id'] = Variable<String>(orchestratorPluginId);
+    if (!nullToAbsent || orchestratorAccountId != null) {
+      map['orchestrator_account_id'] = Variable<String>(orchestratorAccountId);
+    }
     map['created_at'] = Variable<int>(createdAt);
     if (!nullToAbsent || archivedAt != null) {
       map['archived_at'] = Variable<int>(archivedAt);
@@ -9336,6 +9344,20 @@ class $SesoriProfilesTableTable extends SesoriProfilesTable
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       );
+  static const VerificationMeta _orchestratorAccountIdMeta =
+      const VerificationMeta('orchestratorAccountId');
+  @override
+  late final GeneratedColumn<String> orchestratorAccountId =
+      GeneratedColumn<String>(
+        'orchestrator_account_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES harness_accounts (id) ON DELETE SET NULL',
+        ),
+      );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -9363,6 +9385,7 @@ class $SesoriProfilesTableTable extends SesoriProfilesTable
     id,
     name,
     orchestratorPluginId,
+    orchestratorAccountId,
     createdAt,
     archivedAt,
   ];
@@ -9402,6 +9425,15 @@ class $SesoriProfilesTableTable extends SesoriProfilesTable
     } else if (isInserting) {
       context.missing(_orchestratorPluginIdMeta);
     }
+    if (data.containsKey('orchestrator_account_id')) {
+      context.handle(
+        _orchestratorAccountIdMeta,
+        orchestratorAccountId.isAcceptableOrUnknown(
+          data['orchestrator_account_id']!,
+          _orchestratorAccountIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -9437,6 +9469,10 @@ class $SesoriProfilesTableTable extends SesoriProfilesTable
         DriftSqlType.string,
         data['${effectivePrefix}orchestrator_plugin_id'],
       )!,
+      orchestratorAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}orchestrator_account_id'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -9469,6 +9505,12 @@ class SesoriProfileDto extends DataClass
   @override
   final String orchestratorPluginId;
 
+  /// The account of that harness the orchestrator runs on, so a recreated
+  /// one stays on it; null for the computer's own login, as after that
+  /// account is removed.
+  @override
+  final String? orchestratorAccountId;
+
   /// UTC milliseconds.
   @override
   final int createdAt;
@@ -9480,6 +9522,7 @@ class SesoriProfileDto extends DataClass
     required this.id,
     required this.name,
     required this.orchestratorPluginId,
+    this.orchestratorAccountId,
     required this.createdAt,
     this.archivedAt,
   });
@@ -9488,6 +9531,9 @@ class SesoriProfileDto extends DataClass
       id: Value(id),
       name: Value(name),
       orchestratorPluginId: Value(orchestratorPluginId),
+      orchestratorAccountId: orchestratorAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(orchestratorAccountId),
       createdAt: Value(createdAt),
       archivedAt: archivedAt == null && nullToAbsent
           ? const Value.absent()
@@ -9506,6 +9552,9 @@ class SesoriProfileDto extends DataClass
       orchestratorPluginId: serializer.fromJson<String>(
         json['orchestratorPluginId'],
       ),
+      orchestratorAccountId: serializer.fromJson<String?>(
+        json['orchestratorAccountId'],
+      ),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       archivedAt: serializer.fromJson<int?>(json['archivedAt']),
     );
@@ -9517,6 +9566,9 @@ class SesoriProfileDto extends DataClass
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
       'orchestratorPluginId': serializer.toJson<String>(orchestratorPluginId),
+      'orchestratorAccountId': serializer.toJson<String?>(
+        orchestratorAccountId,
+      ),
       'createdAt': serializer.toJson<int>(createdAt),
       'archivedAt': serializer.toJson<int?>(archivedAt),
     };
@@ -9526,12 +9578,16 @@ class SesoriProfileDto extends DataClass
     String? id,
     String? name,
     String? orchestratorPluginId,
+    Value<String?> orchestratorAccountId = const Value.absent(),
     int? createdAt,
     Value<int?> archivedAt = const Value.absent(),
   }) => SesoriProfileDto(
     id: id ?? this.id,
     name: name ?? this.name,
     orchestratorPluginId: orchestratorPluginId ?? this.orchestratorPluginId,
+    orchestratorAccountId: orchestratorAccountId.present
+        ? orchestratorAccountId.value
+        : this.orchestratorAccountId,
     createdAt: createdAt ?? this.createdAt,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
   );
@@ -9542,6 +9598,9 @@ class SesoriProfileDto extends DataClass
       orchestratorPluginId: data.orchestratorPluginId.present
           ? data.orchestratorPluginId.value
           : this.orchestratorPluginId,
+      orchestratorAccountId: data.orchestratorAccountId.present
+          ? data.orchestratorAccountId.value
+          : this.orchestratorAccountId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       archivedAt: data.archivedAt.present
           ? data.archivedAt.value
@@ -9555,6 +9614,7 @@ class SesoriProfileDto extends DataClass
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('orchestratorPluginId: $orchestratorPluginId, ')
+          ..write('orchestratorAccountId: $orchestratorAccountId, ')
           ..write('createdAt: $createdAt, ')
           ..write('archivedAt: $archivedAt')
           ..write(')'))
@@ -9562,8 +9622,14 @@ class SesoriProfileDto extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, orchestratorPluginId, createdAt, archivedAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    orchestratorPluginId,
+    orchestratorAccountId,
+    createdAt,
+    archivedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -9571,6 +9637,7 @@ class SesoriProfileDto extends DataClass
           other.id == this.id &&
           other.name == this.name &&
           other.orchestratorPluginId == this.orchestratorPluginId &&
+          other.orchestratorAccountId == this.orchestratorAccountId &&
           other.createdAt == this.createdAt &&
           other.archivedAt == this.archivedAt);
 }
@@ -9579,12 +9646,14 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
   final Value<String> id;
   final Value<String> name;
   final Value<String> orchestratorPluginId;
+  final Value<String?> orchestratorAccountId;
   final Value<int> createdAt;
   final Value<int?> archivedAt;
   const SesoriProfilesTableCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.orchestratorPluginId = const Value.absent(),
+    this.orchestratorAccountId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.archivedAt = const Value.absent(),
   });
@@ -9592,6 +9661,7 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
     required String id,
     required String name,
     required String orchestratorPluginId,
+    this.orchestratorAccountId = const Value.absent(),
     required int createdAt,
     this.archivedAt = const Value.absent(),
   }) : id = Value(id),
@@ -9602,6 +9672,7 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
     Expression<String>? id,
     Expression<String>? name,
     Expression<String>? orchestratorPluginId,
+    Expression<String>? orchestratorAccountId,
     Expression<int>? createdAt,
     Expression<int>? archivedAt,
   }) {
@@ -9610,6 +9681,8 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
       if (name != null) 'name': name,
       if (orchestratorPluginId != null)
         'orchestrator_plugin_id': orchestratorPluginId,
+      if (orchestratorAccountId != null)
+        'orchestrator_account_id': orchestratorAccountId,
       if (createdAt != null) 'created_at': createdAt,
       if (archivedAt != null) 'archived_at': archivedAt,
     });
@@ -9619,6 +9692,7 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
     Value<String>? id,
     Value<String>? name,
     Value<String>? orchestratorPluginId,
+    Value<String?>? orchestratorAccountId,
     Value<int>? createdAt,
     Value<int?>? archivedAt,
   }) {
@@ -9626,6 +9700,8 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
       id: id ?? this.id,
       name: name ?? this.name,
       orchestratorPluginId: orchestratorPluginId ?? this.orchestratorPluginId,
+      orchestratorAccountId:
+          orchestratorAccountId ?? this.orchestratorAccountId,
       createdAt: createdAt ?? this.createdAt,
       archivedAt: archivedAt ?? this.archivedAt,
     );
@@ -9645,6 +9721,11 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
         orchestratorPluginId.value,
       );
     }
+    if (orchestratorAccountId.present) {
+      map['orchestrator_account_id'] = Variable<String>(
+        orchestratorAccountId.value,
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -9660,6 +9741,7 @@ class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('orchestratorPluginId: $orchestratorPluginId, ')
+          ..write('orchestratorAccountId: $orchestratorAccountId, ')
           ..write('createdAt: $createdAt, ')
           ..write('archivedAt: $archivedAt')
           ..write(')'))
@@ -14641,6 +14723,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'harness_accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sesori_profiles', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'sesori_profiles',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -15141,6 +15230,32 @@ final class $$HarnessAccountsTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$SesoriProfilesTableTable, List<SesoriProfileDto>>
+  _sesoriProfilesTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriProfilesTable,
+        aliasName:
+            'harness_accounts__id__sesori_profiles__orchestrator_account_id',
+      );
+
+  $$SesoriProfilesTableTableProcessedTableManager get sesoriProfilesTableRefs {
+    final manager =
+        $$SesoriProfilesTableTableTableManager(
+          $_db,
+          $_db.sesoriProfilesTable,
+        ).filter(
+          (f) =>
+              f.orchestratorAccountId.id.sqlEquals($_itemColumn<String>('id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _sesoriProfilesTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$HarnessAccountsTableTableFilterComposer
@@ -15220,6 +15335,31 @@ class $$HarnessAccountsTableTableFilterComposer
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> sesoriProfilesTableRefs(
+    Expression<bool> Function($$SesoriProfilesTableTableFilterComposer f) f,
+  ) {
+    final $$SesoriProfilesTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sesoriProfilesTable,
+      getReferencedColumn: (t) => t.orchestratorAccountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriProfilesTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriProfilesTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 }
@@ -15326,6 +15466,32 @@ class $$HarnessAccountsTableTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> sesoriProfilesTableRefs<T extends Object>(
+    Expression<T> Function($$SesoriProfilesTableTableAnnotationComposer a) f,
+  ) {
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.orchestratorAccountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$HarnessAccountsTableTableTableManager
@@ -15344,6 +15510,7 @@ class $$HarnessAccountsTableTableTableManager
           PrefetchHooks Function({
             bool sessionTableRefs,
             bool newSessionDefaultsTableRefs,
+            bool sesoriProfilesTableRefs,
           })
         > {
   $$HarnessAccountsTableTableTableManager(
@@ -15403,12 +15570,14 @@ class $$HarnessAccountsTableTableTableManager
               ({
                 sessionTableRefs = false,
                 newSessionDefaultsTableRefs = false,
+                sesoriProfilesTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (sessionTableRefs) db.sessionTable,
                     if (newSessionDefaultsTableRefs) db.newSessionDefaultsTable,
+                    if (sesoriProfilesTableRefs) db.sesoriProfilesTable,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -15453,6 +15622,26 @@ class $$HarnessAccountsTableTableTableManager
                           referencedColumn: 'account_id',
                           typedResults: items,
                         ),
+                      if (sesoriProfilesTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HarnessAccountDto,
+                          $HarnessAccountsTableTable,
+                          SesoriProfileDto,
+                          $SesoriProfilesTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HarnessAccountsTableTableReferences
+                              ._sesoriProfilesTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HarnessAccountsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriProfilesTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'orchestrator_account_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -15476,6 +15665,7 @@ typedef $$HarnessAccountsTableTableProcessedTableManager =
       PrefetchHooks Function({
         bool sessionTableRefs,
         bool newSessionDefaultsTableRefs,
+        bool sesoriProfilesTableRefs,
       })
     >;
 typedef $$ScheduledTasksTableTableCreateCompanionBuilder =
@@ -23081,6 +23271,7 @@ typedef $$SesoriProfilesTableTableCreateCompanionBuilder =
       required String id,
       required String name,
       required String orchestratorPluginId,
+      Value<String?> orchestratorAccountId,
       required int createdAt,
       Value<int?> archivedAt,
     });
@@ -23089,6 +23280,7 @@ typedef $$SesoriProfilesTableTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> name,
       Value<String> orchestratorPluginId,
+      Value<String?> orchestratorAccountId,
       Value<int> createdAt,
       Value<int?> archivedAt,
     });
@@ -23105,6 +23297,28 @@ final class $$SesoriProfilesTableTableReferences
     super.$_table,
     super.$_typedResult,
   );
+
+  static $HarnessAccountsTableTable _orchestratorAccountIdTable(
+    _$AppDatabase db,
+  ) => db.harnessAccountsTable.createAlias(
+    'sesori_profiles__orchestrator_account_id__harness_accounts__id',
+  );
+
+  $$HarnessAccountsTableTableProcessedTableManager? get orchestratorAccountId {
+    final $_column = $_itemColumn<String>('orchestrator_account_id');
+    if ($_column == null) return null;
+    final manager = $$HarnessAccountsTableTableTableManager(
+      $_db,
+      $_db.harnessAccountsTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(
+      _orchestratorAccountIdTable($_db),
+    );
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$SesoriAgentsTableTable, List<SesoriAgentDto>>
   _sesoriAgentsTableRefsTable(_$AppDatabase db) =>
@@ -23227,6 +23441,29 @@ class $$SesoriProfilesTableTableFilterComposer
     column: $table.archivedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$HarnessAccountsTableTableFilterComposer get orchestratorAccountId {
+    final $$HarnessAccountsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.orchestratorAccountId,
+      referencedTable: $db.harnessAccountsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HarnessAccountsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.harnessAccountsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> sesoriAgentsTableRefs(
     Expression<bool> Function($$SesoriAgentsTableTableFilterComposer f) f,
@@ -23364,6 +23601,30 @@ class $$SesoriProfilesTableTableOrderingComposer
     column: $table.archivedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$HarnessAccountsTableTableOrderingComposer get orchestratorAccountId {
+    final $$HarnessAccountsTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.orchestratorAccountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
 }
 
 class $$SesoriProfilesTableTableAnnotationComposer
@@ -23393,6 +23654,30 @@ class $$SesoriProfilesTableTableAnnotationComposer
     column: $table.archivedAt,
     builder: (column) => column,
   );
+
+  $$HarnessAccountsTableTableAnnotationComposer get orchestratorAccountId {
+    final $$HarnessAccountsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.orchestratorAccountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
 
   Expression<T> sesoriAgentsTableRefs<T extends Object>(
     Expression<T> Function($$SesoriAgentsTableTableAnnotationComposer a) f,
@@ -23513,6 +23798,7 @@ class $$SesoriProfilesTableTableTableManager
           (SesoriProfileDto, $$SesoriProfilesTableTableReferences),
           SesoriProfileDto,
           PrefetchHooks Function({
+            bool orchestratorAccountId,
             bool sesoriAgentsTableRefs,
             bool sesoriQuestionPagesTableRefs,
             bool sesoriTodosTableRefs,
@@ -23543,12 +23829,14 @@ class $$SesoriProfilesTableTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> orchestratorPluginId = const Value.absent(),
+                Value<String?> orchestratorAccountId = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int?> archivedAt = const Value.absent(),
               }) => SesoriProfilesTableCompanion(
                 id: id,
                 name: name,
                 orchestratorPluginId: orchestratorPluginId,
+                orchestratorAccountId: orchestratorAccountId,
                 createdAt: createdAt,
                 archivedAt: archivedAt,
               ),
@@ -23557,12 +23845,14 @@ class $$SesoriProfilesTableTableTableManager
                 required String id,
                 required String name,
                 required String orchestratorPluginId,
+                Value<String?> orchestratorAccountId = const Value.absent(),
                 required int createdAt,
                 Value<int?> archivedAt = const Value.absent(),
               }) => SesoriProfilesTableCompanion.insert(
                 id: id,
                 name: name,
                 orchestratorPluginId: orchestratorPluginId,
+                orchestratorAccountId: orchestratorAccountId,
                 createdAt: createdAt,
                 archivedAt: archivedAt,
               ),
@@ -23578,6 +23868,7 @@ class $$SesoriProfilesTableTableTableManager
               .toList(),
           prefetchHooksCallback:
               ({
+                orchestratorAccountId = false,
                 sesoriAgentsTableRefs = false,
                 sesoriQuestionPagesTableRefs = false,
                 sesoriTodosTableRefs = false,
@@ -23592,7 +23883,38 @@ class $$SesoriProfilesTableTableTableManager
                     if (sesoriTodosTableRefs) db.sesoriTodosTable,
                     if (sesoriDutiesTableRefs) db.sesoriDutiesTable,
                   ],
-                  addJoins: null,
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (orchestratorAccountId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.orchestratorAccountId,
+                            referencedTable:
+                                $$SesoriProfilesTableTableReferences
+                                    ._orchestratorAccountIdTable(db),
+                            referencedColumn:
+                                $$SesoriProfilesTableTableReferences
+                                    ._orchestratorAccountIdTable(db)
+                                    .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (sesoriAgentsTableRefs)
@@ -23696,6 +24018,7 @@ typedef $$SesoriProfilesTableTableProcessedTableManager =
       (SesoriProfileDto, $$SesoriProfilesTableTableReferences),
       SesoriProfileDto,
       PrefetchHooks Function({
+        bool orchestratorAccountId,
         bool sesoriAgentsTableRefs,
         bool sesoriQuestionPagesTableRefs,
         bool sesoriTodosTableRefs,

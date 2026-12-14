@@ -18,7 +18,7 @@ class PostSesoriSetupHandler({required final SesoriSetupService _setup})
   @override
   Future<SesoriState> handle({required RelayRequest request, required SesoriSetupRequest body}) async {
     try {
-      await _setup.setUp(profileName: body.profileName, pluginId: body.pluginId);
+      await _setup.setUp(profileName: body.profileName, pluginId: body.pluginId, accountId: body.accountId);
     } on SesoriSetupRefusedException catch (error) {
       throw sesoriSetupRefusalResponse(request: request, reason: error.reason);
     }

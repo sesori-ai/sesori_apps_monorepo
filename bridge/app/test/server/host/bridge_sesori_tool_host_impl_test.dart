@@ -177,7 +177,7 @@ void main() {
     await insertSession(sessionId: "agent", worktreePath: null);
     final profile = await (await loadTestSesoriProfiles(
       database: db,
-    )).createProfile(name: "Work", orchestratorPluginId: "fake");
+    )).createProfile(name: "Work", orchestratorPluginId: "fake", orchestratorAccountId: null);
     final agent = await agents.addAgent(
       profileId: profile.id,
       role: SesoriAgentRole.agent,
@@ -216,7 +216,7 @@ void main() {
     await insertSession(sessionId: "orchestrator", worktreePath: null);
     final profile = await (await loadTestSesoriProfiles(
       database: db,
-    )).createProfile(name: "Work", orchestratorPluginId: "fake");
+    )).createProfile(name: "Work", orchestratorPluginId: "fake", orchestratorAccountId: null);
     await agents.addAgent(
       profileId: profile.id,
       role: SesoriAgentRole.orchestrator,

@@ -25,7 +25,7 @@ class SesoriRepository({required final SesoriApi _api}) {
   /// Sets Sesori up with its first profile [profileName], whose orchestrator
   /// runs on the harness [pluginId], and answers with the new state.
   Future<ApiResponse<SesoriState>> setUp({required String profileName, required String pluginId}) => _api.setUp(
-    request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId),
+    request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId, accountId: null),
   );
 
   /// Undoes Sesori sharing the skill [skillId] of profile [profileId] with
@@ -47,6 +47,6 @@ class SesoriRepository({required final SesoriApi _api}) {
   /// it.
   Future<ApiResponse<SesoriProfileSummary>> addProfile({required String profileName, required String pluginId}) =>
       _api.addProfile(
-        request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId),
+        request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId, accountId: null),
       );
 }

@@ -252,6 +252,7 @@ sealed class CreateAgentArguments with _$CreateAgentArguments {
     required String? model,
     required String? folder,
     required String? label,
+    required String? account,
   }) = _CreateAgentArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
