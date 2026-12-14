@@ -1,9 +1,11 @@
 # harness-accounts: open questions
 
-Isolation is already decided (only the login is swapped). These are the product choices left. Each has a
-recommendation; the plan follows the recommendation until the user answers.
+Isolation is already decided (only the login is swapped). Q3–Q7 were decided by the user on 2026-12-14. Q1 and Q2
+are waiting on the user; the plan follows their recommendation until the user answers.
 
 ## Q1. Codex accounts rely on an OpenAI-internal protocol mode. Ship them?
+
+**Status: waiting on the user.**
 
 Codex can only swap the login per launch through `chatgptAuthTokens`, which the app-server schema marks
 "[UNSTABLE] FOR OPENAI INTERNAL USE ONLY". The bridge also has to refresh tokens with Codex's own client id. It works in
@@ -19,6 +21,8 @@ tried with a real account before more depends on it.
 
 ## Q2. Where does the account picker sit when starting a session?
 
+**Status: waiting on the user.**
+
 - **A. Inside the existing harness/model picker,** as a third row under the harness ("Claude Code · Work account").
 - **B. A separate chip next to the model chip,** shown only when the harness has added accounts.
 - **C. Only in Settings:** a per-harness default account, no picker per session.
@@ -26,6 +30,8 @@ tried with a real account before more depends on it.
 Recommendation: **B**. It stays out of the way for people with one login and makes the choice visible per session.
 
 ## Q3. Does the orchestrator get its own account pick?
+
+**Decided (2026-12-14): A.** The orchestrator gets its own account pick.
 
 - **A. Yes:** profile setup and the orchestrator's settings get an account picker, like its harness.
 - **B. No:** the orchestrator always uses the harness's default pick (Q5); only agents and sessions pick.
@@ -35,6 +41,9 @@ quota; letting it run on a separate account is a main use case.
 
 ## Q4. What happens to sessions when their account is removed?
 
+**Decided (2026-12-14): A.** Removing an account falls back to the computer's login, and the remove dialog shows the
+affected session count.
+
 - **A. Fall back to the computer's login** on their next turn; the remove dialog says how many sessions this affects.
 - **B. Block removal** while any non-archived session or agent uses the account.
 - **C. Fall back, but mark those sessions** with a one-time notice in the chat.
@@ -42,6 +51,9 @@ quota; letting it run on a separate account is a main use case.
 Recommendation: **A**. Simple, never strands a session, and the dialog makes it explicit.
 
 ## Q5. What is the default account for a new session or agent?
+
+**Decided (2026-12-14): B for app-started sessions** (the last pick per harness), and agents use the computer's
+login unless the orchestrator names an account.
 
 - **A. The computer's login, always,** unless the user picks another.
 - **B. The last account picked for that harness** (remembered per harness on the bridge).
@@ -53,6 +65,8 @@ picks something else.
 
 ## Q6. Can an existing session or agent switch accounts?
 
+**Decided (2026-12-14): A.** No switching an existing session's account in phase 1.
+
 - **A. Not in phase 1:** the account is fixed at creation; switching is a later phase.
 - **B. Yes in phase 1, for agents only,** through the existing "change harness" action.
 - **C. Yes for every session,** from the session's options.
@@ -61,6 +75,8 @@ Recommendation: **A**. Switching needs a respawn path for both harnesses (Codex 
 it is clean to add later and keeps phase 1 small.
 
 ## Q7. How is an added account named?
+
+**Decided (2026-12-14): B.** Codex suggests the account email; Claude asks for a name.
 
 - **A. The user types a name** before signing in (required).
 - **B. Suggested automatically:** Codex uses the account email from the token; Claude cannot read an email from a
