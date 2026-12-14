@@ -1,21 +1,28 @@
 import "dart:async";
 
+import "package:sesori_shared/sesori_shared.dart";
+
 import "../services/inbox_service.dart";
 import "../services/tool_group_approval_service.dart";
 
-/// Hands the user's answer to an approval To-do to the tool group waiting
-/// on it.
+/// Hands the user's answer to a reply token command approval To-do to the
+/// tool group waiting on it.
 class ToolApprovalSettlementListener({
   required final InboxService _inbox,
   required final ToolGroupApprovalService _toolApprovals,
 }) {
-  StreamSubscription<InboxApprovalSettled>? _settled;
+  StreamSubscription<InboxApprovalAnswered>? _answers;
 
   void start() {
-    _settled ??= _inbox.settledApprovals.listen(
-      (settled) => _toolApprovals.todoSettled(todoId: settled.todoId, approved: settled.approved),
-    );
+    _answers ??= _inbox.approvalAnswers
+        .where((answer) => answer.approval is SesoriApprovalReplyTokenCommand)
+        .listen(
+          (answer) => _toolApprovals.todoSettled(
+            todoId: answer.todoId,
+            approved: answer.decision != SesoriApprovalDecision.deny,
+          ),
+        );
   }
 
-  Future<void> dispose() async => await _settled?.cancel();
+  Future<void> dispose() async => await _answers?.cancel();
 }

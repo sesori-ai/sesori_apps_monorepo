@@ -145,10 +145,9 @@ class SecretRunService({
       unawaited(_start(run: run));
       return SecretRunStart.started;
     }
-    await _inbox.fileApproval(
+    final todo = await _inbox.fileApproval(
       asker: asker,
       title: "Run a command with “${secret.title}”",
-      pushTitle: approvalPushTitle,
       details: _builder.approvalDetails(secretTitle: secret.title, command: command, folder: run.folder),
       approval: SesoriInboxApproval.secretRun(
         command: command,
@@ -160,41 +159,36 @@ class SecretRunService({
         sessionId: caller.sessionId,
         sessionTitle: await _sessions.getSessionTitle(sessionId: caller.sessionId),
       ),
-      onStored: (todo) => _waiting[todo.id] = run,
     );
+    _waiting[todo.id] = run;
+    await _inbox.announceApproval(todo: todo, pushTitle: approvalPushTitle);
     return SecretRunStart.waiting;
   }
 
-  /// The user answered the approval To-do [todoId], of any kind: it is
-  /// settled here, and a secret run's command runs or its session hears the
-  /// denial. Other kinds hear it from [InboxService.settledApprovals]. Null
-  /// when there is no such approval.
-  Future<TodoSettleResult?> answer({required String todoId, required SesoriApprovalDecision decision}) async {
-    final approved = switch (decision) {
-      SesoriApprovalDecision.approve || SesoriApprovalDecision.alwaysAllow => true,
-      SesoriApprovalDecision.deny => false,
-      SesoriApprovalDecision.unknown => throw ArgumentError.value(decision, "decision"),
-    };
-    final result = await _inbox.settleApproval(todoId: todoId, approved: approved);
-    if (result is! TodoSettleAccepted) return result;
-    // Null for an approval of another kind.
+  /// The user's [decision] on the secret run approval To-do [todoId]: its
+  /// command runs, or its session hears the denial.
+  void approvalAnswered({required String todoId, required SesoriApprovalDecision decision}) {
     final run = _waiting.remove(todoId);
-    if (run == null) return result;
-    if (!approved) {
-      _notify(
-        sessionId: run.sessionId,
-        notice: _builder.denied(secretTitle: run.secretTitle, command: run.command),
-      );
-      return result;
-    }
-    if (decision == SesoriApprovalDecision.alwaysAllow) {
-      if (_secrets.find(id: run.secretId) case final secret?) {
-        _secrets.update(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt));
-        Log.i("The user always allows secret ${run.secretId}");
-      }
+    if (run == null) return;
+    switch (decision) {
+      // The inbox never accepts an unknown decision.
+      case SesoriApprovalDecision.unknown:
+        return;
+      case SesoriApprovalDecision.deny:
+        _notify(
+          sessionId: run.sessionId,
+          notice: _builder.denied(secretTitle: run.secretTitle, command: run.command),
+        );
+        return;
+      case SesoriApprovalDecision.alwaysAllow:
+        if (_secrets.find(id: run.secretId) case final secret?) {
+          _secrets.update(secret: secret.copyWith(alwaysAllowed: true, lastUsedAt: secret.lastUsedAt));
+          Log.i("The user always allows secret ${run.secretId}");
+        }
+      case SesoriApprovalDecision.approve:
+        break;
     }
     unawaited(_start(run: run));
-    return result;
   }
 
   /// Forgets the secret [secretId], which the calling session received, and

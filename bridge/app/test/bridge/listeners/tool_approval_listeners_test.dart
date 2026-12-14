@@ -1,29 +1,44 @@
 import "dart:async";
 
+import "package:sesori_bridge/src/listeners/secret_run_answer_listener.dart";
 import "package:sesori_bridge/src/listeners/tool_approval_filing_listener.dart";
 import "package:sesori_bridge/src/listeners/tool_approval_settlement_listener.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/tool_group_approval_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 const _approval = SesoriInboxApproval.replyTokenCommand(command: "mint-token", sessionId: "ses-a", sessionTitle: null);
+const _secretRun = SesoriInboxApproval.secretRun(
+  command: "echo",
+  folder: "/work",
+  secretId: "sec-1",
+  secretTitle: "API key",
+  form: PageSecretForm.key,
+  retention: PageSecretRetention.ephemeral,
+  sessionId: "ses-a",
+  sessionTitle: null,
+);
 
 void main() {
   late _FakeToolApprovals toolApprovals;
   late _FakeInbox inbox;
 
+  late List<String> events;
+
   setUp(() {
-    toolApprovals = _FakeToolApprovals();
-    inbox = _FakeInbox();
+    events = [];
+    toolApprovals = _FakeToolApprovals(events: events);
+    inbox = _FakeInbox(events: events);
   });
 
   tearDown(() async {
     // Not awaited: it completes only once a listener drains it.
     unawaited(toolApprovals.requests.close());
-    await inbox.settled.close();
+    await inbox.answers.close();
   });
 
   group("filing", () {
@@ -37,29 +52,22 @@ void main() {
     test("withdraws the reply token approvals a restart left before it files new ones", () async {
       inbox.open = [
         _todo(id: "token-old", approval: _approval),
-        _todo(
-          id: "secret-old",
-          approval: const SesoriInboxApproval.secretRun(
-            command: "echo",
-            folder: "/work",
-            secretId: "sec-1",
-            secretTitle: "API key",
-            form: PageSecretForm.key,
-            retention: PageSecretRetention.ephemeral,
-            sessionId: "ses-a",
-            sessionTitle: null,
-          ),
-        ),
+        _todo(id: "secret-old", approval: _secretRun),
       ];
       final request = _request();
       toolApprovals.requests.add(request);
       await pumpEventQueue();
-      expect(inbox.events, isEmpty, reason: "nothing filed before start");
+      expect(events, isEmpty, reason: "nothing filed before start");
 
       await listener.start();
       await pumpEventQueue();
 
-      expect(inbox.events, ["withdrew token-old", "filed todo-1"], reason: "secret runs are SecretRunService's");
+      expect(events, [
+        "withdrew token-old",
+        "filed todo-1",
+        "stored todo-1",
+        "announced todo-1",
+      ], reason: "secret runs are SecretRunService's, and the group waits before the user is told");
       expect(toolApprovals.stored, [(request, "todo-1")]);
     });
 
@@ -69,7 +77,7 @@ void main() {
       toolApprovals.requests.add(_request());
       await pumpEventQueue();
 
-      expect(inbox.events, ["filed todo-1"]);
+      expect(events, ["filed todo-1", "stored todo-1", "announced todo-1"]);
     });
 
     test("a request whose To-do can't be stored is reported as not stored", () async {
@@ -84,13 +92,38 @@ void main() {
     });
   });
 
-  test("settlement hands each answer to the waiting group", () async {
+  test("settlement hands each reply token answer, and only those, to the waiting group", () async {
     final listener = ToolApprovalSettlementListener(inbox: inbox, toolApprovals: toolApprovals)..start();
     addTearDown(listener.dispose);
 
-    inbox.settled.add(const InboxApprovalSettled(todoId: "todo-1", approved: true));
+    inbox.answers
+      ..add(
+        const InboxApprovalAnswered(todoId: "todo-1", approval: _approval, decision: SesoriApprovalDecision.approve),
+      )
+      ..add(const InboxApprovalAnswered(todoId: "todo-2", approval: _approval, decision: SesoriApprovalDecision.deny))
+      ..add(
+        const InboxApprovalAnswered(todoId: "todo-3", approval: _secretRun, decision: SesoriApprovalDecision.approve),
+      );
     await pumpEventQueue();
-    expect(toolApprovals.settled, [("todo-1", true)]);
+    expect(toolApprovals.settled, [("todo-1", true), ("todo-2", false)]);
+  });
+
+  test("secret run answers, and only those, go to the waiting run", () async {
+    final runs = _FakeSecretRuns();
+    final listener = SecretRunAnswerListener(inbox: inbox, runs: runs)..start();
+    addTearDown(listener.dispose);
+
+    inbox.answers
+      ..add(
+        const InboxApprovalAnswered(
+          todoId: "todo-1",
+          approval: _secretRun,
+          decision: SesoriApprovalDecision.alwaysAllow,
+        ),
+      )
+      ..add(const InboxApprovalAnswered(todoId: "todo-2", approval: _approval, decision: SesoriApprovalDecision.deny));
+    await pumpEventQueue();
+    expect(runs.answered, [("todo-1", SesoriApprovalDecision.alwaysAllow)]);
   });
 }
 
@@ -127,7 +160,7 @@ Todo _todo({required String id, required SesoriInboxApproval approval}) => Todo(
   kind: TodoApproval(approval: approval),
 );
 
-class _FakeToolApprovals() implements ToolGroupApprovalService {
+class _FakeToolApprovals({required final List<String> _events}) implements ToolGroupApprovalService {
   final StreamController<ToolApprovalTodoRequest> requests = StreamController();
   final List<(ToolApprovalTodoRequest, String)> stored = [];
   final List<ToolApprovalTodoRequest> notStored = [];
@@ -137,7 +170,10 @@ class _FakeToolApprovals() implements ToolGroupApprovalService {
   Stream<ToolApprovalTodoRequest> get todoRequests => requests.stream;
 
   @override
-  void todoStored({required ToolApprovalTodoRequest request, required String todoId}) => stored.add((request, todoId));
+  void todoStored({required ToolApprovalTodoRequest request, required String todoId}) {
+    _events.add("stored $todoId");
+    stored.add((request, todoId));
+  }
 
   @override
   void todoNotStored({required ToolApprovalTodoRequest request}) => notStored.add(request);
@@ -149,38 +185,52 @@ class _FakeToolApprovals() implements ToolGroupApprovalService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeInbox() implements InboxService {
-  final StreamController<InboxApprovalSettled> settled = StreamController.broadcast();
-  final List<String> events = [];
+class _FakeSecretRuns() implements SecretRunService {
+  final List<(String, SesoriApprovalDecision)> answered = [];
+
+  @override
+  void approvalAnswered({required String todoId, required SesoriApprovalDecision decision}) =>
+      answered.add((todoId, decision));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeInbox({required final List<String> _events}) implements InboxService {
+  final StreamController<InboxApprovalAnswered> answers = StreamController.broadcast();
   List<Todo> open = [];
   bool failsOpen = false;
   bool failsFiling = false;
 
   @override
-  Stream<InboxApprovalSettled> get settledApprovals => settled.stream;
+  Stream<InboxApprovalAnswered> get approvalAnswers => answers.stream;
 
   @override
   Future<List<Todo>> openApprovals() async => failsOpen ? throw StateError("database closed") : open;
 
   @override
   Future<void> withdrawApproval({required String todoId, required String reason}) async =>
-      events.add("withdrew $todoId");
+      _events.add("withdrew $todoId");
 
   @override
   Future<Todo> fileApproval({
     required SesoriAgent asker,
     required String title,
-    required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
-    required void Function(Todo todo) onStored,
   }) async {
     if (failsFiling) throw StateError("database closed");
-    final todo = _todo(id: "todo-${events.where((event) => event.startsWith("filed")).length + 1}", approval: approval);
-    events.add("filed ${todo.id}");
-    onStored(todo);
+    final todo = _todo(
+      id: "todo-${_events.where((event) => event.startsWith("filed")).length + 1}",
+      approval: approval,
+    );
+    _events.add("filed ${todo.id}");
     return todo;
   }
+
+  @override
+  Future<void> announceApproval({required Todo todo, required String pushTitle}) async =>
+      _events.add("announced ${todo.id}");
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

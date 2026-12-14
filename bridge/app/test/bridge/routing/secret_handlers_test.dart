@@ -202,10 +202,8 @@ class _FakeInbox() implements InboxService {
   Future<Todo> fileApproval({
     required SesoriAgent asker,
     required String title,
-    required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
-    required void Function(Todo todo) onStored,
   }) async {
     final todo = Todo(
       id: "todo-${filed.length + 1}",
@@ -222,9 +220,11 @@ class _FakeInbox() implements InboxService {
       kind: TodoApproval(approval: approval),
     );
     filed.add(todo);
-    onStored(todo);
     return todo;
   }
+
+  @override
+  Future<void> announceApproval({required Todo todo, required String pushTitle}) async {}
 
   @override
   Future<void> withdrawApproval({required String todoId, required String reason}) async => withdrawn.add(todoId);

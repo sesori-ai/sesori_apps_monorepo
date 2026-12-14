@@ -39,20 +39,22 @@ class ToolApprovalFilingListener({
   }
 
   Future<void> _file({required ToolApprovalTodoRequest request}) async {
+    final Todo todo;
     try {
-      await _inbox.fileApproval(
+      todo = await _inbox.fileApproval(
         asker: request.asker,
         title: request.title,
-        // The title names no secret, so the push can say it too.
-        pushTitle: request.title,
         details: request.details,
         approval: request.approval,
-        onStored: (todo) => _toolApprovals.todoStored(request: request, todoId: todo.id),
       );
     } on Object catch (error, stackTrace) {
       Log.w("Filing a tool group's approval To-do failed", error, stackTrace);
       _toolApprovals.todoNotStored(request: request);
+      return;
     }
+    _toolApprovals.todoStored(request: request, todoId: todo.id);
+    // The title names no secret, so the push can say it too.
+    await _inbox.announceApproval(todo: todo, pushTitle: request.title);
   }
 
   Future<void> dispose() async {

@@ -1608,7 +1608,6 @@ void main() {
     final todo = await service.fileApproval(
       asker: seo,
       title: "Run a command with “API key”",
-      pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: const SesoriInboxApproval.secretRun(
         command: "echo",
@@ -1620,59 +1619,55 @@ void main() {
         sessionId: "ses-1",
         sessionTitle: null,
       ),
-      onStored: (_) {},
     );
+    await pumpEventQueue();
+    expect(pushes, isEmpty, reason: "filing announces nothing");
+
+    await service.announceApproval(todo: todo, pushTitle: "An agent wants to run a command with a secret");
     await pumpEventQueue();
 
     expect(todo.title, "Run a command with “API key”");
     expect(pushes.single.title, "An agent wants to run a command with a secret");
   });
 
-  test("an approval answered while it is announced is heard, and a failed announcement still files it", () async {
+  test("a Deny during the announcement is published, and a failed announcement doesn't throw", () async {
     const approval = SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null);
-    final events = <String>[];
-    final subscription = service.settledApprovals.listen((settled) => events.add("settled ${settled.todoId}"));
+    final heard = <InboxApprovalAnswered>[];
+    final subscription = service.approvalAnswers.listen(heard.add);
     addTearDown(subscription.cancel);
-    String? storedId;
-    pages.countRace = () async {
-      final id = storedId ?? fail("announced before it was stored");
-      expect(await service.settleApproval(todoId: id, approved: false), const TodoSettleAccepted());
-      throw StateError("count failed");
-    };
-
     final todo = await service.fileApproval(
       asker: seo,
       title: "Use a new reply token command",
-      pushTitle: "Use a new reply token command",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
-      onStored: (todo) {
-        storedId = todo.id;
-        events.add("stored ${todo.id}");
-      },
     );
+    pages.countRace = () async {
+      final result = await service.answerApproval(todoId: todo.id, decision: SesoriApprovalDecision.deny);
+      expect(result, const TodoSettleAccepted());
+      throw StateError("count failed");
+    };
+
+    await service.announceApproval(todo: todo, pushTitle: "Use a new reply token command");
     await pumpEventQueue();
 
-    expect(events, ["stored ${todo.id}", "settled ${todo.id}"]);
+    expect(heard.single.todoId, todo.id);
+    expect(heard.single.approval, approval);
+    expect(heard.single.decision, SesoriApprovalDecision.deny);
     expect(pushes, isEmpty, reason: "the failed announcement pushed nothing");
     expect(await service.openApprovals(), isEmpty);
   });
 
-  test("a To-do that can't be stored throws, and onStored never runs", () async {
+  test("a To-do that can't be stored throws", () async {
     await db.close();
-    var stored = false;
     await expectLater(
       service.fileApproval(
         asker: seo,
         title: "Use a new reply token command",
-        pushTitle: "Use a new reply token command",
         details: "",
         approval: const SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null),
-        onStored: (_) => stored = true,
       ),
       throwsA(anything),
     );
-    expect(stored, isFalse);
   });
 
   test("only the approval route answers an approval To-do, once", () async {
@@ -1689,10 +1684,8 @@ void main() {
     final todo = await service.fileApproval(
       asker: seo,
       title: "Run a command with “API key”",
-      pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
-      onStored: (_) {},
     );
     final refused = throwsA(
       isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.approval),
@@ -1700,25 +1693,35 @@ void main() {
     await expectLater(service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null)), refused);
     await expectLater(service.askTodo(todoId: todo.id, question: "Why?"), refused);
 
-    final heard = <(String, bool)>[];
-    final subscription = service.settledApprovals.listen((settled) => heard.add((settled.todoId, settled.approved)));
+    final heard = <(String, SesoriInboxApproval, SesoriApprovalDecision)>[];
+    final subscription = service.approvalAnswers.listen(
+      (answer) => heard.add((answer.todoId, answer.approval, answer.decision)),
+    );
     addTearDown(subscription.cancel);
-    expect(await service.settleApproval(todoId: "todo-missing", approved: true), isNull);
-    expect(await service.settleApproval(todoId: todo.id, approved: true), const TodoSettleAccepted());
-    expect(await service.settleApproval(todoId: todo.id, approved: false), const TodoSettleAlreadySettled());
+    const always = SesoriApprovalDecision.alwaysAllow;
+    expect(await service.answerApproval(todoId: "todo-missing", decision: always), isNull);
+    expect(await service.answerApproval(todoId: todo.id, decision: always), const TodoSettleAccepted());
+    expect(
+      await service.answerApproval(todoId: todo.id, decision: SesoriApprovalDecision.deny),
+      const TodoSettleAlreadySettled(),
+    );
     expect(await service.openApprovals(), isEmpty);
 
     final denied = await service.fileApproval(
       asker: seo,
       title: "Run another command",
-      pushTitle: "An agent wants to run a command with a secret",
       details: "Approve or deny it in an updated Sesori app.",
       approval: approval,
-      onStored: (_) {},
     );
-    expect(await service.settleApproval(todoId: denied.id, approved: false), const TodoSettleAccepted());
+    expect(
+      await service.answerApproval(todoId: denied.id, decision: SesoriApprovalDecision.deny),
+      const TodoSettleAccepted(),
+    );
     await pumpEventQueue();
-    expect(heard, [(todo.id, true), (denied.id, false)], reason: "once each");
+    expect(heard, [
+      (todo.id, approval, always),
+      (denied.id, approval, SesoriApprovalDecision.deny),
+    ], reason: "once each");
     expect(
       (await todos.find(id: denied.id))?.state,
       isA<TodoCantDo>().having((state) => state.note, "note", TodoRepository.deniedApprovalNote),
@@ -2488,7 +2491,6 @@ void main() {
       final approval = await service.fileApproval(
         asker: seo,
         title: "Run a command with “API key”",
-        pushTitle: "An agent wants to run a command with a secret",
         details: "Approve or deny it in an updated Sesori app.",
         approval: const SesoriInboxApproval.secretRun(
           command: "echo",
@@ -2500,14 +2502,13 @@ void main() {
           sessionId: "seo",
           sessionTitle: null,
         ),
-        onStored: (_) {},
       );
       final itemId = await seoWaits(
         name: "Deploy",
         waitingOn: [WorkLinkRequestTodo(todoId: approval.id)],
       );
 
-      await service.settleApproval(todoId: approval.id, approved: true);
+      await service.answerApproval(todoId: approval.id, decision: SesoriApprovalDecision.approve);
       await pumpEventQueue();
 
       expect((await seoItem(itemId: itemId)).state, isA<WorkItemOpen>());

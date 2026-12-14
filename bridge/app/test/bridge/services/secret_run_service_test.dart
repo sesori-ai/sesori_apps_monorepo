@@ -97,7 +97,7 @@ void main() {
     expect(inbox.filedText, isNot(contains(_key)));
     expect(commands.environments, isEmpty);
 
-    expect(await service.answer(todoId: todoId, decision: SesoriApprovalDecision.approve), isA<TodoSettleAccepted>());
+    service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);
     await pumpEventQueue();
 
     expect(commands.environments.single, {"SESORI_SECRET": _key});
@@ -112,7 +112,8 @@ void main() {
   test("the approval To-do names the secret but its push does not", () async {
     await service.run(caller: _receiver, secretId: "sec-1", command: "deploy");
 
-    final (:title, :pushTitle) = inbox.filedTitles.single;
+    final title = inbox.titles.single;
+    final pushTitle = inbox.pushTitles.single;
     expect(title, contains("API key"));
     expect(pushTitle, SecretRunService.approvalPushTitle);
     expect(pushTitle, isNot(contains("API key")));
@@ -120,17 +121,16 @@ void main() {
 
   test("a denied run does not run and the session is told", () async {
     await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
-    await service.answer(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.deny);
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.deny);
     await pumpEventQueue();
 
     expect(commands.environments, isEmpty);
-    expect(inbox.settled.single, (id: inbox.filed.single.id, approved: false));
     expect(notices.sent.single.notice.summary, contains("denied"));
   });
 
   test("always allowing a secret skips approval for it only", () async {
     await service.run(caller: _receiver, secretId: "sec-1", command: "first");
-    await service.answer(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
     await pumpEventQueue();
     expect(secrets.find(id: "sec-1")?.alwaysAllowed, isTrue);
 
@@ -144,14 +144,10 @@ void main() {
     expect(secrets.find(id: "sec-2")?.alwaysAllowed, isFalse);
   });
 
-  test("a second answer is already settled and runs nothing", () async {
+  test("a run waits for its answer before it is announced, and runs once", () async {
+    inbox.announced = (todoId) => service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);
     await service.run(caller: _receiver, secretId: "sec-1", command: "once");
-    final todoId = inbox.filed.single.id;
-    await service.answer(todoId: todoId, decision: SesoriApprovalDecision.approve);
-    expect(
-      await service.answer(todoId: todoId, decision: SesoriApprovalDecision.approve),
-      isA<TodoSettleAlreadySettled>(),
-    );
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
     await pumpEventQueue();
     expect(commands.environments, hasLength(1));
   });
@@ -245,34 +241,33 @@ Todo _todo({required String id, required String sessionId, required SesoriInboxA
 
 class _FakeInbox() implements InboxService {
   final List<Todo> filed = [];
-  final List<({String id, bool approved})> settled = [];
   final List<String> withdrawn = [];
   List<Todo> open = [];
   String filedText = "";
-  final List<({String title, String pushTitle})> filedTitles = [];
+  final List<String> titles = [];
+  final List<String> pushTitles = [];
+
+  /// Runs as an approval is announced, as the user can answer it then.
+  void Function(String todoId) announced = (_) {};
 
   @override
   Future<Todo> fileApproval({
     required SesoriAgent asker,
     required String title,
-    required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
-    required void Function(Todo todo) onStored,
   }) async {
     final todo = _todo(id: "todo-${filed.length + 1}", sessionId: asker.sessionId, approval: null);
     filed.add(todo);
-    filedTitles.add((title: title, pushTitle: pushTitle));
-    onStored(todo);
+    titles.add(title);
     filedText += "$title $details ${approval.toJson()}";
     return todo;
   }
 
   @override
-  Future<TodoSettleResult?> settleApproval({required String todoId, required bool approved}) async {
-    if (settled.any((entry) => entry.id == todoId)) return const TodoSettleAlreadySettled();
-    settled.add((id: todoId, approved: approved));
-    return const TodoSettleAccepted();
+  Future<void> announceApproval({required Todo todo, required String pushTitle}) async {
+    pushTitles.add(pushTitle);
+    announced(todo.id);
   }
 
   @override
