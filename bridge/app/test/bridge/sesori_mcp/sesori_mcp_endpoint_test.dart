@@ -257,6 +257,7 @@ void main() {
         MessageToolGroup(messages: _UnusedSesoriMessageService()),
         WorkToolGroup(work: _UnusedWorkListService()),
         InboxToolGroup(
+          canPersistSecrets: false,
           inbox: _UnusedInboxService(),
           reports: UnusedIssueReportService(),
           notifications: UnusedUserNotificationService(),

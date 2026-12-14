@@ -14412,6 +14412,527 @@ class SesoriAgentWorktreesTableCompanion
   }
 }
 
+mixin $PersistentSecretsTableTableToColumns
+    implements Insertable<PersistentSecretDto> {
+  String get id;
+
+  /// The title of the question that asked for it.
+  String get title;
+
+  /// The [PageSecretForm] name.
+  String get form;
+
+  /// The sessions its answer notice went to, the only ones that may use it.
+  Set<String> get receiverSessionIds;
+
+  /// UTC milliseconds.
+  int get receivedAt;
+  bool get alwaysAllowed;
+
+  /// UTC milliseconds; null before its first run.
+  int? get lastUsedAt;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['form'] = Variable<String>(form);
+    {
+      map['receiver_session_ids'] = Variable<String>(
+        $PersistentSecretsTableTable.$converterreceiverSessionIds.toSql(
+          receiverSessionIds,
+        ),
+      );
+    }
+    map['received_at'] = Variable<int>(receivedAt);
+    map['always_allowed'] = Variable<bool>(alwaysAllowed);
+    if (!nullToAbsent || lastUsedAt != null) {
+      map['last_used_at'] = Variable<int>(lastUsedAt);
+    }
+    return map;
+  }
+}
+
+class $PersistentSecretsTableTable extends PersistentSecretsTable
+    with TableInfo<$PersistentSecretsTableTable, PersistentSecretDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PersistentSecretsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _formMeta = const VerificationMeta('form');
+  @override
+  late final GeneratedColumn<String> form = GeneratedColumn<String>(
+    'form',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Set<String>, String>
+  receiverSessionIds =
+      GeneratedColumn<String>(
+        'receiver_session_ids',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Set<String>>(
+        $PersistentSecretsTableTable.$converterreceiverSessionIds,
+      );
+  static const VerificationMeta _receivedAtMeta = const VerificationMeta(
+    'receivedAt',
+  );
+  @override
+  late final GeneratedColumn<int> receivedAt = GeneratedColumn<int>(
+    'received_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _alwaysAllowedMeta = const VerificationMeta(
+    'alwaysAllowed',
+  );
+  @override
+  late final GeneratedColumn<bool> alwaysAllowed = GeneratedColumn<bool>(
+    'always_allowed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("always_allowed" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _lastUsedAtMeta = const VerificationMeta(
+    'lastUsedAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastUsedAt = GeneratedColumn<int>(
+    'last_used_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    form,
+    receiverSessionIds,
+    receivedAt,
+    alwaysAllowed,
+    lastUsedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'persistent_secrets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PersistentSecretDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('form')) {
+      context.handle(
+        _formMeta,
+        form.isAcceptableOrUnknown(data['form']!, _formMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_formMeta);
+    }
+    if (data.containsKey('received_at')) {
+      context.handle(
+        _receivedAtMeta,
+        receivedAt.isAcceptableOrUnknown(data['received_at']!, _receivedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_receivedAtMeta);
+    }
+    if (data.containsKey('always_allowed')) {
+      context.handle(
+        _alwaysAllowedMeta,
+        alwaysAllowed.isAcceptableOrUnknown(
+          data['always_allowed']!,
+          _alwaysAllowedMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_alwaysAllowedMeta);
+    }
+    if (data.containsKey('last_used_at')) {
+      context.handle(
+        _lastUsedAtMeta,
+        lastUsedAt.isAcceptableOrUnknown(
+          data['last_used_at']!,
+          _lastUsedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PersistentSecretDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PersistentSecretDto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      form: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}form'],
+      )!,
+      receiverSessionIds: $PersistentSecretsTableTable
+          .$converterreceiverSessionIds
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}receiver_session_ids'],
+            )!,
+          ),
+      receivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}received_at'],
+      )!,
+      alwaysAllowed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}always_allowed'],
+      )!,
+      lastUsedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_used_at'],
+      ),
+    );
+  }
+
+  @override
+  $PersistentSecretsTableTable createAlias(String alias) {
+    return $PersistentSecretsTableTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Set<String>, String> $converterreceiverSessionIds =
+      const SessionIdsConverter();
+  @override
+  bool get withoutRowId => true;
+}
+
+class PersistentSecretDto extends DataClass
+    with $PersistentSecretsTableTableToColumns {
+  @override
+  final String id;
+
+  /// The title of the question that asked for it.
+  @override
+  final String title;
+
+  /// The [PageSecretForm] name.
+  @override
+  final String form;
+
+  /// The sessions its answer notice went to, the only ones that may use it.
+  @override
+  final Set<String> receiverSessionIds;
+
+  /// UTC milliseconds.
+  @override
+  final int receivedAt;
+  @override
+  final bool alwaysAllowed;
+
+  /// UTC milliseconds; null before its first run.
+  @override
+  final int? lastUsedAt;
+  const PersistentSecretDto({
+    required this.id,
+    required this.title,
+    required this.form,
+    required this.receiverSessionIds,
+    required this.receivedAt,
+    required this.alwaysAllowed,
+    this.lastUsedAt,
+  });
+  PersistentSecretsTableCompanion toCompanion(bool nullToAbsent) {
+    return PersistentSecretsTableCompanion(
+      id: Value(id),
+      title: Value(title),
+      form: Value(form),
+      receiverSessionIds: Value(receiverSessionIds),
+      receivedAt: Value(receivedAt),
+      alwaysAllowed: Value(alwaysAllowed),
+      lastUsedAt: lastUsedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastUsedAt),
+    );
+  }
+
+  factory PersistentSecretDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PersistentSecretDto(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      form: serializer.fromJson<String>(json['form']),
+      receiverSessionIds: serializer.fromJson<Set<String>>(
+        json['receiverSessionIds'],
+      ),
+      receivedAt: serializer.fromJson<int>(json['receivedAt']),
+      alwaysAllowed: serializer.fromJson<bool>(json['alwaysAllowed']),
+      lastUsedAt: serializer.fromJson<int?>(json['lastUsedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'form': serializer.toJson<String>(form),
+      'receiverSessionIds': serializer.toJson<Set<String>>(receiverSessionIds),
+      'receivedAt': serializer.toJson<int>(receivedAt),
+      'alwaysAllowed': serializer.toJson<bool>(alwaysAllowed),
+      'lastUsedAt': serializer.toJson<int?>(lastUsedAt),
+    };
+  }
+
+  PersistentSecretDto copyWith({
+    String? id,
+    String? title,
+    String? form,
+    Set<String>? receiverSessionIds,
+    int? receivedAt,
+    bool? alwaysAllowed,
+    Value<int?> lastUsedAt = const Value.absent(),
+  }) => PersistentSecretDto(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    form: form ?? this.form,
+    receiverSessionIds: receiverSessionIds ?? this.receiverSessionIds,
+    receivedAt: receivedAt ?? this.receivedAt,
+    alwaysAllowed: alwaysAllowed ?? this.alwaysAllowed,
+    lastUsedAt: lastUsedAt.present ? lastUsedAt.value : this.lastUsedAt,
+  );
+  PersistentSecretDto copyWithCompanion(PersistentSecretsTableCompanion data) {
+    return PersistentSecretDto(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      form: data.form.present ? data.form.value : this.form,
+      receiverSessionIds: data.receiverSessionIds.present
+          ? data.receiverSessionIds.value
+          : this.receiverSessionIds,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
+      alwaysAllowed: data.alwaysAllowed.present
+          ? data.alwaysAllowed.value
+          : this.alwaysAllowed,
+      lastUsedAt: data.lastUsedAt.present
+          ? data.lastUsedAt.value
+          : this.lastUsedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersistentSecretDto(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('form: $form, ')
+          ..write('receiverSessionIds: $receiverSessionIds, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('alwaysAllowed: $alwaysAllowed, ')
+          ..write('lastUsedAt: $lastUsedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    form,
+    receiverSessionIds,
+    receivedAt,
+    alwaysAllowed,
+    lastUsedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PersistentSecretDto &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.form == this.form &&
+          other.receiverSessionIds == this.receiverSessionIds &&
+          other.receivedAt == this.receivedAt &&
+          other.alwaysAllowed == this.alwaysAllowed &&
+          other.lastUsedAt == this.lastUsedAt);
+}
+
+class PersistentSecretsTableCompanion
+    extends UpdateCompanion<PersistentSecretDto> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String> form;
+  final Value<Set<String>> receiverSessionIds;
+  final Value<int> receivedAt;
+  final Value<bool> alwaysAllowed;
+  final Value<int?> lastUsedAt;
+  const PersistentSecretsTableCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.form = const Value.absent(),
+    this.receiverSessionIds = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.alwaysAllowed = const Value.absent(),
+    this.lastUsedAt = const Value.absent(),
+  });
+  PersistentSecretsTableCompanion.insert({
+    required String id,
+    required String title,
+    required String form,
+    required Set<String> receiverSessionIds,
+    required int receivedAt,
+    required bool alwaysAllowed,
+    this.lastUsedAt = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       form = Value(form),
+       receiverSessionIds = Value(receiverSessionIds),
+       receivedAt = Value(receivedAt),
+       alwaysAllowed = Value(alwaysAllowed);
+  static Insertable<PersistentSecretDto> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? form,
+    Expression<String>? receiverSessionIds,
+    Expression<int>? receivedAt,
+    Expression<bool>? alwaysAllowed,
+    Expression<int>? lastUsedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (form != null) 'form': form,
+      if (receiverSessionIds != null)
+        'receiver_session_ids': receiverSessionIds,
+      if (receivedAt != null) 'received_at': receivedAt,
+      if (alwaysAllowed != null) 'always_allowed': alwaysAllowed,
+      if (lastUsedAt != null) 'last_used_at': lastUsedAt,
+    });
+  }
+
+  PersistentSecretsTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String>? form,
+    Value<Set<String>>? receiverSessionIds,
+    Value<int>? receivedAt,
+    Value<bool>? alwaysAllowed,
+    Value<int?>? lastUsedAt,
+  }) {
+    return PersistentSecretsTableCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      form: form ?? this.form,
+      receiverSessionIds: receiverSessionIds ?? this.receiverSessionIds,
+      receivedAt: receivedAt ?? this.receivedAt,
+      alwaysAllowed: alwaysAllowed ?? this.alwaysAllowed,
+      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (form.present) {
+      map['form'] = Variable<String>(form.value);
+    }
+    if (receiverSessionIds.present) {
+      map['receiver_session_ids'] = Variable<String>(
+        $PersistentSecretsTableTable.$converterreceiverSessionIds.toSql(
+          receiverSessionIds.value,
+        ),
+      );
+    }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<int>(receivedAt.value);
+    }
+    if (alwaysAllowed.present) {
+      map['always_allowed'] = Variable<bool>(alwaysAllowed.value);
+    }
+    if (lastUsedAt.present) {
+      map['last_used_at'] = Variable<int>(lastUsedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersistentSecretsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('form: $form, ')
+          ..write('receiverSessionIds: $receiverSessionIds, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('alwaysAllowed: $alwaysAllowed, ')
+          ..write('lastUsedAt: $lastUsedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -14463,6 +14984,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $SesoriDutiesTableTable(this);
   late final $SesoriAgentWorktreesTableTable sesoriAgentWorktreesTable =
       $SesoriAgentWorktreesTableTable(this);
+  late final $PersistentSecretsTableTable persistentSecretsTable =
+      $PersistentSecretsTableTable(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -14581,6 +15104,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sesoriTodosTable,
     sesoriDutiesTable,
     sesoriAgentWorktreesTable,
+    persistentSecretsTable,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -27379,6 +27903,279 @@ typedef $$SesoriAgentWorktreesTableTableProcessedTableManager =
       SesoriAgentWorktreeDto,
       PrefetchHooks Function({bool agentId})
     >;
+typedef $$PersistentSecretsTableTableCreateCompanionBuilder =
+    PersistentSecretsTableCompanion Function({
+      required String id,
+      required String title,
+      required String form,
+      required Set<String> receiverSessionIds,
+      required int receivedAt,
+      required bool alwaysAllowed,
+      Value<int?> lastUsedAt,
+    });
+typedef $$PersistentSecretsTableTableUpdateCompanionBuilder =
+    PersistentSecretsTableCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String> form,
+      Value<Set<String>> receiverSessionIds,
+      Value<int> receivedAt,
+      Value<bool> alwaysAllowed,
+      Value<int?> lastUsedAt,
+    });
+
+class $$PersistentSecretsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
+  $$PersistentSecretsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get form => $composableBuilder(
+    column: $table.form,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Set<String>, Set<String>, String>
+  get receiverSessionIds => $composableBuilder(
+    column: $table.receiverSessionIds,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get alwaysAllowed => $composableBuilder(
+    column: $table.alwaysAllowed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PersistentSecretsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
+  $$PersistentSecretsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get form => $composableBuilder(
+    column: $table.form,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get receiverSessionIds => $composableBuilder(
+    column: $table.receiverSessionIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get alwaysAllowed => $composableBuilder(
+    column: $table.alwaysAllowed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PersistentSecretsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PersistentSecretsTableTable> {
+  $$PersistentSecretsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get form =>
+      $composableBuilder(column: $table.form, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Set<String>, String>
+  get receiverSessionIds => $composableBuilder(
+    column: $table.receiverSessionIds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get alwaysAllowed => $composableBuilder(
+    column: $table.alwaysAllowed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$PersistentSecretsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PersistentSecretsTableTable,
+          PersistentSecretDto,
+          $$PersistentSecretsTableTableFilterComposer,
+          $$PersistentSecretsTableTableOrderingComposer,
+          $$PersistentSecretsTableTableAnnotationComposer,
+          $$PersistentSecretsTableTableCreateCompanionBuilder,
+          $$PersistentSecretsTableTableUpdateCompanionBuilder,
+          (
+            PersistentSecretDto,
+            BaseReferences<
+              _$AppDatabase,
+              $PersistentSecretsTableTable,
+              PersistentSecretDto
+            >,
+          ),
+          PersistentSecretDto,
+          PrefetchHooks Function()
+        > {
+  $$PersistentSecretsTableTableTableManager(
+    _$AppDatabase db,
+    $PersistentSecretsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PersistentSecretsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$PersistentSecretsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$PersistentSecretsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> form = const Value.absent(),
+                Value<Set<String>> receiverSessionIds = const Value.absent(),
+                Value<int> receivedAt = const Value.absent(),
+                Value<bool> alwaysAllowed = const Value.absent(),
+                Value<int?> lastUsedAt = const Value.absent(),
+              }) => PersistentSecretsTableCompanion(
+                id: id,
+                title: title,
+                form: form,
+                receiverSessionIds: receiverSessionIds,
+                receivedAt: receivedAt,
+                alwaysAllowed: alwaysAllowed,
+                lastUsedAt: lastUsedAt,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                required String form,
+                required Set<String> receiverSessionIds,
+                required int receivedAt,
+                required bool alwaysAllowed,
+                Value<int?> lastUsedAt = const Value.absent(),
+              }) => PersistentSecretsTableCompanion.insert(
+                id: id,
+                title: title,
+                form: form,
+                receiverSessionIds: receiverSessionIds,
+                receivedAt: receivedAt,
+                alwaysAllowed: alwaysAllowed,
+                lastUsedAt: lastUsedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $PersistentSecretsTableTable,
+                    PersistentSecretDto
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PersistentSecretsTableTable,
+                    PersistentSecretDto
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PersistentSecretsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PersistentSecretsTableTable,
+      PersistentSecretDto,
+      $$PersistentSecretsTableTableFilterComposer,
+      $$PersistentSecretsTableTableOrderingComposer,
+      $$PersistentSecretsTableTableAnnotationComposer,
+      $$PersistentSecretsTableTableCreateCompanionBuilder,
+      $$PersistentSecretsTableTableUpdateCompanionBuilder,
+      (
+        PersistentSecretDto,
+        BaseReferences<
+          _$AppDatabase,
+          $PersistentSecretsTableTable,
+          PersistentSecretDto
+        >,
+      ),
+      PersistentSecretDto,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -27467,5 +28264,10 @@ class $AppDatabaseManager {
       $$SesoriAgentWorktreesTableTableTableManager(
         _db,
         _db.sesoriAgentWorktreesTable,
+      );
+  $$PersistentSecretsTableTableTableManager get persistentSecretsTable =>
+      $$PersistentSecretsTableTableTableManager(
+        _db,
+        _db.persistentSecretsTable,
       );
 }

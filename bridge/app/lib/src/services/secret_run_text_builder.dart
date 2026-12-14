@@ -15,6 +15,12 @@ class const SecretRunTextBuilder() {
     "Approve or deny it in an updated Sesori app.",
   ].join("\n\n");
 
+  /// The answer to an agent that uses, or asks again for, the persistent
+  /// secret [secretTitle] while this computer's secret store is locked.
+  String locked({required String secretTitle}) =>
+      "“$secretTitle” is saved but this computer's secret store is locked right now; try after the next normal "
+      "login.";
+
   SessionNotice ran({
     required String secretTitle,
     required String command,

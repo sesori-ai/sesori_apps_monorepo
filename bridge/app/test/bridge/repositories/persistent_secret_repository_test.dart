@@ -1,0 +1,175 @@
+import "dart:typed_data";
+
+import "package:sesori_bridge/src/api/database/daos/persistent_secret_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
+import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../../helpers/secret_test_support.dart";
+import "../../helpers/test_database.dart";
+
+StoredSecret _secret({required String id, required SecretValue value}) => StoredSecret(
+  id: id,
+  value: value,
+  title: "Secret $id",
+  retention: PageSecretRetention.persistent,
+  receiverSessionIds: {"ses-a", "ses-b"},
+  receivedAt: DateTime.utc(2026, 12, 1),
+  alwaysAllowed: false,
+  lastUsedAt: null,
+);
+
+/// Every field of [secret], its value included, to compare two secrets.
+List<Object?> _fields(StoredSecret? secret) => switch (secret) {
+  null => [null],
+  StoredSecret(:final value) => [
+    secret.id,
+    switch (value) {
+      SecretKeyValue(:final key) => [key],
+      SecretLoginValue(:final username, :final password) => [username, password],
+    },
+    secret.title,
+    secret.retention,
+    secret.receiverSessionIds,
+    secret.receivedAt,
+    secret.alwaysAllowed,
+    secret.lastUsedAt,
+  ],
+};
+
+void main() {
+  late AppDatabase database;
+  late PersistentSecretDao dao;
+  late FakeOsSecretStorageApi storage;
+
+  Future<PersistentSecretRepository> load() => PersistentSecretRepository.load(storage: storage, dao: dao);
+
+  setUp(() {
+    database = createTestDatabase();
+    addTearDown(database.close);
+    dao = PersistentSecretDao(database: database);
+    storage = FakeOsSecretStorageApi(available: true);
+  });
+
+  test("a saved key and login come back on the next start", () async {
+    final first = await load();
+    final key = _secret(
+      id: "key",
+      value: const SecretKeyValue(key: "sk-live-1"),
+    );
+    final login = _secret(
+      id: "login",
+      value: const SecretLoginValue(username: "ana", password: "p\u0000ss"),
+    );
+    await first.save(secret: key);
+    await first.save(secret: login);
+    await first.update(secret: key.copyWith(alwaysAllowed: true, lastUsedAt: DateTime.utc(2026, 12, 2)));
+
+    final next = await load();
+
+    expect(next.available, isTrue);
+    expect(
+      _fields(next.find(id: "key")),
+      _fields(key.copyWith(alwaysAllowed: true, lastUsedAt: DateTime.utc(2026, 12, 2))),
+    );
+    expect(_fields(next.find(id: "login")), _fields(login));
+    expect(next.locked(), isEmpty);
+  });
+
+  test("a store that doesn't open locks every secret and deletes nothing", () async {
+    await (await load()).save(
+      secret: _secret(
+        id: "key",
+        value: const SecretKeyValue(key: "sk"),
+      ),
+    );
+    storage.available = false;
+
+    final next = await load();
+
+    expect(next.available, isFalse);
+    expect(next.all(), isEmpty);
+    expect(next.findLocked(id: "key")?.title, "Secret key");
+    expect(storage.values.keys, ["key"]);
+    expect(await dao.getSecrets(), hasLength(1));
+    await expectLater(
+      next.save(
+        secret: _secret(
+          id: "other",
+          value: const SecretKeyValue(key: "sk"),
+        ),
+      ),
+      throwsStateError,
+    );
+  });
+
+  test("a value the store refuses to read stays locked, and its row stays", () async {
+    await (await load()).save(
+      secret: _secret(
+        id: "key",
+        value: const SecretKeyValue(key: "sk"),
+      ),
+    );
+    storage.failing.add("key");
+
+    final next = await load();
+
+    expect(next.find(id: "key"), isNull);
+    expect(next.findLocked(id: "key"), isNotNull);
+    expect(await dao.getSecrets(), hasLength(1));
+  });
+
+  test("a row whose value is gone is forgotten, and a value no row names is deleted", () async {
+    await (await load()).save(
+      secret: _secret(
+        id: "key",
+        value: const SecretKeyValue(key: "sk"),
+      ),
+    );
+    storage.values.remove("key");
+    await storage.write(id: "orphan", value: Uint8List.fromList([120]));
+
+    final next = await load();
+
+    expect(next.all(), isEmpty);
+    expect(next.locked(), isEmpty);
+    expect(await dao.getSecrets(), isEmpty);
+    expect(storage.values, isEmpty);
+  });
+
+  test("a value the store refuses to write keeps nothing", () async {
+    final repository = await load();
+    storage.failing.add("key");
+
+    await expectLater(
+      repository.save(
+        secret: _secret(
+          id: "key",
+          value: const SecretKeyValue(key: "sk"),
+        ),
+      ),
+      throwsA(anything),
+    );
+
+    expect(repository.find(id: "key"), isNull);
+    expect(await dao.getSecrets(), isEmpty);
+  });
+
+  test("delete drops the row and the value", () async {
+    final repository = await load();
+    await repository.save(
+      secret: _secret(
+        id: "key",
+        value: const SecretKeyValue(key: "sk"),
+      ),
+    );
+
+    await repository.delete(id: "key");
+
+    expect(repository.find(id: "key"), isNull);
+    expect(await dao.getSecrets(), isEmpty);
+    expect(storage.values, isEmpty);
+  });
+}

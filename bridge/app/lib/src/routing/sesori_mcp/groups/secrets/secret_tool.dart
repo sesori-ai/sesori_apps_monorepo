@@ -43,8 +43,10 @@ enum SecretTool({
     wireName: "forget_secret",
     readOnly: false,
     description:
-        "Forget a secret you no longer need, so nothing can use it again, and cancel its runs still waiting for the "
-        "user. Secrets are also forgotten a day after the user gave them, and when the bridge restarts.",
+        "Forget an ephemeral secret you no longer need, so nothing can use it again, and cancel its runs still "
+        "waiting for the user. Ephemeral secrets are also forgotten a day after the user gave them, and when the "
+        "bridge restarts. Persistent secrets stay until the user removes them in Settings › Secrets; you can't "
+        "forget them.",
     inputSchema: {
       "type": "object",
       "properties": {

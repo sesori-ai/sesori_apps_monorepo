@@ -20,6 +20,7 @@ import "package:test/test.dart";
 import "../helpers/fakes/fake_bridge_plugin.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
+import "../helpers/secret_test_support.dart";
 import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/skill_bundle_test_support.dart";
 import "../helpers/sleep_prevention_test_support.dart";
@@ -113,6 +114,7 @@ void main() {
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
+      persistentSecrets: unavailableTestPersistentSecrets(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create();
@@ -208,6 +210,7 @@ void main() {
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
+      persistentSecrets: unavailableTestPersistentSecrets(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create().session;
@@ -282,6 +285,7 @@ void main() {
         skillBundles: temporarySkillBundles(),
         sesoriProfiles: await loadTestSesoriProfiles(database: database),
         sesoriAgents: await loadTestSesoriAgents(database: database),
+        persistentSecrets: unavailableTestPersistentSecrets(database: database),
         reconnectBackoff: ReconnectBackoffPolicy.standard,
         permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
       );
@@ -421,6 +425,7 @@ class _TestHarness._({
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
+      persistentSecrets: unavailableTestPersistentSecrets(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     );

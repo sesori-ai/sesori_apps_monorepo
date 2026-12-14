@@ -21,6 +21,7 @@ import "package:test/test.dart";
 import "../helpers/fake_process_runner.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
+import "../helpers/secret_test_support.dart";
 import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/skill_bundle_test_support.dart";
 import "../helpers/sleep_prevention_test_support.dart";
@@ -419,6 +420,7 @@ class _LiveAttachmentHarness({
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
+      persistentSecrets: unavailableTestPersistentSecrets(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create();

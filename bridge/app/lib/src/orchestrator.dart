@@ -123,6 +123,7 @@ import "repositories/network_reachability_repository.dart";
 import "repositories/new_session_defaults_repository.dart";
 import "repositories/pending_interaction_support.dart";
 import "repositories/permission_repository.dart";
+import "repositories/persistent_secret_repository.dart";
 import "repositories/plugin_lifecycle_repository.dart";
 import "repositories/project_activity_repository.dart";
 import "repositories/project_catalog_identity_calculator.dart";
@@ -138,6 +139,7 @@ import "repositories/scheduled_command_repository.dart";
 import "repositories/scheduled_task_repository.dart";
 import "repositories/scratch_repository.dart";
 import "repositories/secret_command_repository.dart";
+import "repositories/secret_repository.dart";
 import "repositories/sesori_agent_repository.dart";
 import "repositories/sesori_mcp_grant_repository.dart";
 import "repositories/sesori_message_repository.dart";
@@ -445,6 +447,7 @@ class Orchestrator({
   required final SesoriSkillBundleRepository _skillBundles,
   required final SesoriProfileRepository _sesoriProfiles,
   required final SesoriAgentRepository _sesoriAgents,
+  required final PersistentSecretRepository _persistentSecrets,
 }) {
   /// Creates a new session with a fresh room key and SSE manager.
   OrchestratorComposition create() {
@@ -1025,12 +1028,13 @@ class Orchestrator({
       notices: sessionNoticeService,
     );
     final agentPageRepository = AgentPageRepository(dao: AgentPagesDao(database: _database));
-    final ephemeralSecretRepository = EphemeralSecretRepository();
-    final secretService = SecretService(secrets: ephemeralSecretRepository, random: Random.secure());
+    final secretRepository = SecretRepository(ephemeral: EphemeralSecretRepository(), persistent: _persistentSecrets);
+    final secretService = SecretService(secrets: secretRepository, random: Random.secure());
     final pageDraftService = PageDraftService(
       filesystem: filesystemRepository,
       images: pageImageRepository,
       imageReader: const AttachmentThumbnailBuilder(),
+      secrets: secretRepository,
     );
     final agentPageService = AgentPageService(
       pages: agentPageRepository,
@@ -1281,7 +1285,7 @@ class Orchestrator({
       mcp: mcpRepository,
     );
     final secretRunService = SecretRunService(
-      secrets: ephemeralSecretRepository,
+      secrets: secretRepository,
       commands: SecretCommandRepository(shell: shellCommandApi),
       inbox: inboxService,
       agents: _sesoriAgents,
@@ -1360,7 +1364,12 @@ class Orchestrator({
       ),
       MessageToolGroup(messages: sesoriMessageService),
       WorkToolGroup(work: workListService),
-      InboxToolGroup(inbox: inboxService, reports: issueReportService, notifications: userNotificationService),
+      InboxToolGroup(
+        inbox: inboxService,
+        reports: issueReportService,
+        notifications: userNotificationService,
+        canPersistSecrets: secretRepository.canPersist,
+      ),
       DutyToolGroup(duties: dutyService),
       LearningToolGroup(learning: learningService),
       SecretToolGroup(runs: secretRunService),
@@ -1598,7 +1607,7 @@ class Orchestrator({
         agents: sesoriAgentService,
       ),
       secretRunService: secretRunService,
-      secretExpiryListener: SecretExpiryListener(expired: ephemeralSecretRepository.expired, runs: secretRunService),
+      secretExpiryListener: SecretExpiryListener(expired: secretRepository.expired, runs: secretRunService),
       secretRunAnswerListener: SecretRunAnswerListener(inbox: inboxService, runs: secretRunService),
       toolApprovalFilingListener: ToolApprovalFilingListener(
         toolApprovals: toolGroupApprovalService,
@@ -1672,7 +1681,7 @@ class Orchestrator({
       scheduledTaskTimer: scheduledTaskTimer,
       scheduledTaskFailurePushListener: scheduledTaskFailurePushListener,
       inboxService: inboxService,
-      ephemeralSecretRepository: ephemeralSecretRepository,
+      secretRepository: secretRepository,
       inboxPushListener: inboxPushListener,
       localWireEventsController: localWireEventsController,
       bytesSentController: bytesSentController,
@@ -1850,7 +1859,7 @@ class OrchestratorSession._({
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
   required final ScheduledTaskFailurePushListener _scheduledTaskFailurePushListener,
   required final InboxService _inboxService,
-  required final EphemeralSecretRepository _ephemeralSecretRepository,
+  required final SecretRepository _secretRepository,
   required final InboxPushListener _inboxPushListener,
   required Stream<CatalogImportProgress> catalogImportProgress,
   required Stream<SessionOptionsCacheUpdate> sessionOptionsCacheUpdates,
@@ -2420,7 +2429,7 @@ class OrchestratorSession._({
       attempt(_secretRunService.dispose),
       attempt(_agentApprovalRepository.dispose),
       attempt(_agentPageRepository.dispose),
-      attempt(_ephemeralSecretRepository.dispose),
+      attempt(_secretRepository.dispose),
     ]);
     Log.v(
       "[shutdown] routed requests and relay completions drained "

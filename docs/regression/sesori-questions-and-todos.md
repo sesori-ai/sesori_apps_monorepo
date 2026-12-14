@@ -158,12 +158,18 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   or deny this.", so an app without the Approval card can't settle it by Done. Its outcome reaches Sesori and the
   agent in no notice or message: the bridge tells the asking session how the run went. A bridge restart, an expired
   secret, the user removing the secret or the agent's `forget_secret` withdraws it. Its details never hold the secret.
-- Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`
-  only for now), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),
-  received, expiry (received + 1 day) and last-used times, and whether it is always allowed. The response never holds
+- Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`,
+  or `persistent` on a macOS signed release), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),
+  received, expiry (received + 1 day; none for a persistent one) and last-used times, and whether it is always allowed. The response never holds
   a value. `POST /secrets/remove` deletes a secret, withdraws its waiting approval To-dos and tells each asking session
   its run was cancelled because the user removed the secret; `POST /secrets/always-allow` sets or clears always
   allow, so the next run asks again. Both succeed when the secret is already gone.
+- A persistent secret (macOS signed releases only) keeps its value in the login keychain (generic password, service
+  `sesori-secrets`, label "Sesori secret") and the rest in the bridge database; it survives restarts and updates
+  until the user removes it in Settings › Secrets, which deletes both. Agents can't `forget_secret` it. The bridge
+  never shows a keychain prompt: when the keychain doesn't open on a start (locked, or a build that isn't a signed
+  release), those secrets are missing from Settings but kept, nothing is deleted, and an agent using or asking again
+  for one gets "is saved but this computer's secret store is locked right now; try after the next normal login".
 - A notification To-do's agent tag reads "from <agent>" (the sender), not "for <agent>", in the list and the detail.
   Its detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
   To-do without settling it and opens the sender: the agent's page (pushed on the phone, the Agents tab or a page over

@@ -3,6 +3,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart"
     show InvalidToolArguments, optionalToolText, requiredToolText;
 
 import "../../../../services/page_draft_service.dart";
+import "../../../../services/secret_run_text_builder.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 
 /// Page tool arguments as [PageDraftService] takes them, and its problems
@@ -71,6 +72,9 @@ class const PageDraftArgumentsMapper() {
         "Question $questionId asks for a persistent secret, but this computer can't keep secrets past a day. "
             "Ask with retention ephemeral (kept 1 day in memory, lost when the bridge restarts) and store the secret "
             "yourself if you need it longer.",
+      PageSecretSavedButLocked(:final questionId, :final secretTitle) =>
+        "Question $questionId asks again for a saved secret: "
+            "${const SecretRunTextBuilder().locked(secretTitle: secretTitle)}",
       PageDuplicateOptionId(:final questionId, :final optionId) =>
         "Question $questionId has two options with the id $optionId.",
       PageImageRejected(:final path, :final problem) => switch (problem) {

@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show PageSecretForm;
+import "package:sesori_shared/sesori_shared.dart" show PageSecretForm, PageSecretRetention;
 
 /// What the user typed on a secret question. Never serialized, logged or
 /// printed: it has no `toJson`, and its `toString` is [Object]'s.
@@ -19,12 +19,15 @@ final class const SecretLoginValue({required final String username, required fin
   PageSecretForm get form => PageSecretForm.usernamePassword;
 }
 
-/// An ephemeral secret the user gave on question [title], and the sessions
-/// its id was told to: only they may use or forget it.
+/// A secret the user gave on question [title], and the sessions its id was
+/// told to: only they may use it.
 final class const StoredSecret({
   required final String id,
   required final SecretValue value,
   required final String title,
+
+  /// [PageSecretRetention.ephemeral] or [PageSecretRetention.persistent].
+  required final PageSecretRetention retention,
   required final Set<String> receiverSessionIds,
   required final DateTime receivedAt,
 
@@ -39,9 +42,19 @@ final class const StoredSecret({
     id: id,
     value: value,
     title: title,
+    retention: retention,
     receiverSessionIds: receiverSessionIds,
     receivedAt: receivedAt,
     alwaysAllowed: alwaysAllowed,
     lastUsedAt: lastUsedAt,
   );
 }
+
+/// A persistent secret this computer's secret store could not give back on
+/// this start, as when the keychain is locked: kept, but unusable until a
+/// start where the store opens.
+final class const LockedSecret({
+  required final String id,
+  required final String title,
+  required final Set<String> receiverSessionIds,
+});

@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:sesori_bridge/src/api/database/daos/persistent_secret_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -7,7 +9,9 @@ import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
+import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/secret_command_repository.dart";
+import "package:sesori_bridge/src/repositories/secret_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
@@ -17,44 +21,64 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 import "package:test/test.dart";
 
+import "../../helpers/secret_test_support.dart";
+import "../../helpers/test_database.dart";
+
 const _key = "sk-FAKE-7f3a9c-DO-NOT-LEAK";
 const _receiver = SesoriToolCaller(sessionId: "ses-a");
 const _stranger = SesoriToolCaller(sessionId: "ses-b");
 
 void main() {
-  late EphemeralSecretRepository secrets;
+  late AppDatabase database;
+  late FakeOsSecretStorageApi storage;
+  late SecretRepository secrets;
   late _FakeInbox inbox;
   late _FakeCommands commands;
   late _FakeNotices notices;
   late SecretRunService service;
 
-  void save({required String id}) => secrets.save(
-    secret: StoredSecret(
-      id: id,
-      value: const SecretKeyValue(key: _key),
-      title: "API key",
-      receiverSessionIds: {"ses-a"},
-      receivedAt: DateTime.utc(2026),
-      alwaysAllowed: false,
-      lastUsedAt: null,
+  Future<SecretRepository> loadSecrets() async => SecretRepository(
+    ephemeral: EphemeralSecretRepository(),
+    persistent: await PersistentSecretRepository.load(
+      storage: storage,
+      dao: PersistentSecretDao(database: database),
     ),
   );
 
-  setUp(() {
-    secrets = EphemeralSecretRepository();
+  SecretRunService buildService() => SecretRunService(
+    secrets: secrets,
+    commands: commands,
+    inbox: inbox,
+    agents: _FakeAgents(),
+    sessions: _FakeSessions(),
+    notices: notices,
+  );
+
+  Future<void> save({required String id, PageSecretRetention retention = PageSecretRetention.ephemeral}) =>
+      secrets.save(
+        secret: StoredSecret(
+          id: id,
+          value: const SecretKeyValue(key: _key),
+          title: "API key",
+          retention: retention,
+          receiverSessionIds: {"ses-a"},
+          receivedAt: DateTime.utc(2026),
+          alwaysAllowed: false,
+          lastUsedAt: null,
+        ),
+      );
+
+  setUp(() async {
+    database = createTestDatabase();
+    addTearDown(database.close);
+    storage = FakeOsSecretStorageApi(available: true);
+    secrets = await loadSecrets();
     inbox = _FakeInbox();
     commands = _FakeCommands();
     notices = _FakeNotices();
-    service = SecretRunService(
-      secrets: secrets,
-      commands: commands,
-      inbox: inbox,
-      agents: _FakeAgents(),
-      sessions: _FakeSessions(),
-      notices: notices,
-    );
-    save(id: "sec-1");
-    save(id: "sec-2");
+    service = buildService();
+    await save(id: "sec-1");
+    await save(id: "sec-2");
   });
 
   tearDown(() {
@@ -154,12 +178,46 @@ void main() {
 
   test("an expired secret withdraws its waiting runs and tells their sessions", () async {
     await service.run(caller: _receiver, secretId: "sec-1", command: "late");
-    secrets.delete(id: "sec-1");
+    await secrets.delete(id: "sec-1");
     await service.secretExpired(secretId: "sec-1");
     await pumpEventQueue();
 
     expect(inbox.withdrawn, [inbox.filed.single.id]);
     expect(notices.sent.single.notice.summary, contains("cancelled"));
+  });
+
+  test("a persistent secret can't be forgotten by an agent", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+
+    await expectLater(
+      service.forget(caller: _receiver, secretId: "sec-p"),
+      throwsA(isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.persistentSecret)),
+    );
+    expect(secrets.find(id: "sec-p"), isNotNull);
+  });
+
+  test("a persistent secret whose store is locked on this start is saved but locked, never unknown", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    storage.available = false;
+    secrets = await loadSecrets();
+    service.dispose();
+    service = buildService();
+
+    for (final call in [
+      () => service.run(caller: _receiver, secretId: "sec-p", command: "echo"),
+      () => service.forget(caller: _receiver, secretId: "sec-p"),
+    ]) {
+      await expectLater(
+        call(),
+        throwsA(isA<SecretStoreLockedException>().having((e) => e.secretTitle, "secretTitle", "API key")),
+      );
+    }
+    await expectLater(
+      service.run(caller: _stranger, secretId: "sec-p", command: "echo"),
+      throwsA(isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.unknownSecret)),
+    );
+    expect(inbox.filed, isEmpty);
+    expect(storage.values.keys, ["sec-p"]);
   });
 
   test("forgetting a secret drops it and withdraws its waiting runs", () async {
@@ -171,11 +229,12 @@ void main() {
   });
 
   test("forgetting a shared secret tells the other session its waiting run was cancelled", () async {
-    secrets.save(
+    await secrets.save(
       secret: StoredSecret(
         id: "sec-3",
         value: const SecretKeyValue(key: _key),
         title: "API key",
+        retention: PageSecretRetention.ephemeral,
         receiverSessionIds: {"ses-a", "ses-b"},
         receivedAt: DateTime.utc(2026),
         alwaysAllowed: false,

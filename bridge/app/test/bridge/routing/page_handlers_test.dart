@@ -2,9 +2,9 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/agent_page_repository.dart";
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/agent_page.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
+import "package:sesori_bridge/src/repositories/secret_repository.dart";
 import "package:sesori_bridge/src/routing/lookup_page_handler.dart";
 import "package:sesori_bridge/src/routing/submit_page_handler.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
@@ -116,7 +116,7 @@ void main() {
   late RecordingSessionNotices notices;
   late LookupPageHandler lookup;
   late SubmitPageHandler submit;
-  late EphemeralSecretRepository secrets;
+  late SecretRepository secrets;
 
   setUp(() async {
     plugin = FakeBridgePlugin();
@@ -438,7 +438,7 @@ void main() {
 
       await expectLater(send(submission(requestId: page.id, answers: _secretAnswers)), throwsA(anything));
 
-      expect(secrets.count, 0);
+      expect(secrets.all().length, 0);
       expect(await look(sessionId: "ses-1", requestId: page.id), isA<PageLookupPending>());
     });
 

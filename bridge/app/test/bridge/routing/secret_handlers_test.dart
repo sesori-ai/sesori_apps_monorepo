@@ -1,13 +1,13 @@
 import "dart:async";
 import "dart:convert";
 
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/secret_command_repository.dart";
+import "package:sesori_bridge/src/repositories/secret_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/get_secrets_handler.dart";
@@ -20,19 +20,21 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 import "package:test/test.dart";
 
+import "../../helpers/secret_test_support.dart";
+import "../../helpers/test_database.dart";
 import "routing_test_helpers.dart";
 
 const _key = "sk-FAKE-51c2e8-DO-NOT-LEAK";
 const _password = "hunter2-FAKE-DO-NOT-LEAK";
 
 void main() {
-  late EphemeralSecretRepository secrets;
+  late SecretRepository secrets;
   late _FakeInbox inbox;
   late _FakeNotices notices;
   late _FakeAgents agents;
   late SecretRunService runs;
 
-  void save({
+  Future<void> save({
     required String id,
     required SecretValue value,
     required Set<String> receivers,
@@ -42,6 +44,7 @@ void main() {
       id: id,
       value: value,
       title: "Title $id",
+      retention: PageSecretRetention.ephemeral,
       receiverSessionIds: receivers,
       receivedAt: receivedAt,
       alwaysAllowed: false,
@@ -49,8 +52,10 @@ void main() {
     ),
   );
 
-  setUp(() {
-    secrets = EphemeralSecretRepository();
+  setUp(() async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    secrets = buildTestSecretRepository(database: database);
     inbox = _FakeInbox();
     notices = _FakeNotices();
     agents = _FakeAgents();
@@ -65,13 +70,13 @@ void main() {
     agents.bySession
       ..["ses-sesori"] = _agent(sessionId: "ses-sesori", role: SesoriAgentRole.orchestrator, name: "Sesori")
       ..["ses-builder"] = _agent(sessionId: "ses-builder", role: SesoriAgentRole.agent, name: "Builder");
-    save(
+    await save(
       id: "sec-old",
       value: const SecretKeyValue(key: _key),
       receivers: {"ses-sesori", "ses-builder"},
       receivedAt: DateTime.utc(2026, 1, 1, 10),
     );
-    save(
+    await save(
       id: "sec-new",
       value: const SecretLoginValue(username: "alex", password: _password),
       receivers: {"ses-sesori"},

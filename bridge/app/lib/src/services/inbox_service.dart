@@ -863,18 +863,18 @@ class InboxService({
     // Secrets leave the answers before they are stored or told: only
     // Sesori and the agent the page was filed for learn their ids.
     final receivers = await _secretReceivers(page: page);
-    final kept = _secrets.intake(page: page.page, answers: answers, receiverSessionIds: receivers);
+    final kept = await _secrets.intake(page: page.page, answers: answers, receiverSessionIds: receivers);
     // Settles only at the revision validated above, so a concurrent update
     // or settle makes this write miss instead of mixing two revisions.
-    final answered = await _pages.answer(id: pageId, revision: revision, answers: kept, note: note).onError<Object>((
-      error,
-      stack,
-    ) {
-      _secrets.discard(answers: kept);
-      Error.throwWithStackTrace(error, stack);
-    });
+    final QuestionPage? answered;
+    try {
+      answered = await _pages.answer(id: pageId, revision: revision, answers: kept, note: note);
+    } on Object {
+      await _secrets.discard(answers: kept);
+      rethrow;
+    }
     if (answered == null) {
-      _secrets.discard(answers: kept);
+      await _secrets.discard(answers: kept);
       return switch (await _pages.find(id: pageId)) {
         QuestionPage(state: QuestionPagePending()) => const PageSubmitChanged(),
         _ => const PageSubmitAlreadySettled(),

@@ -19,7 +19,6 @@ import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dar
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
@@ -92,6 +91,7 @@ import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
@@ -276,18 +276,19 @@ void main() {
     wakeUps = _WakeUps();
     continuations = _Continuations();
     sends = _Sends();
+    final secretRepository = buildTestSecretRepository(database: db);
     inbox = InboxService(
       agents: agents,
       profiles: profiles,
       pages: pages,
       todos: todos,
-      pageDrafts: buildTestPageDraftService(imagesRoot: p.join(learningRoot.path, "images")),
+      pageDrafts: buildTestPageDraftService(imagesRoot: p.join(learningRoot.path, "images"), secrets: secretRepository),
       validator: const PageSubmissionValidator(),
       notices: notices,
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: messages,
-      secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
+      secrets: SecretService(secrets: secretRepository, random: Random(0)),
       mcp: FakeMcpRepository(),
       relays: InboxRelayRepository(
         dao: SesoriToolRecordDao(database: db),
@@ -2454,6 +2455,7 @@ void main() {
       expect((await agents.agentById(agentId: seo.id))?.profileId, profileA);
 
       final inboxTools = InboxToolGroup(
+        canPersistSecrets: false,
         inbox: inbox,
         reports: UnusedIssueReportService(),
         notifications: UnusedUserNotificationService(),
@@ -2634,6 +2636,7 @@ void main() {
       final page = await requestMove(agent: seo);
       // As if the bridge stopped before acting on the answer.
       await inbox.dispose();
+      final secretRepository = buildTestSecretRepository(database: db);
       final restarted = InboxService(
         agents: agents,
         profiles: profiles,
@@ -2642,13 +2645,13 @@ void main() {
           dao: SesoriTodoDao(database: db),
           clock: clock,
         ),
-        pageDrafts: buildTestPageDraftService(imagesRoot: Directory.systemTemp.path),
+        pageDrafts: buildTestPageDraftService(imagesRoot: Directory.systemTemp.path, secrets: secretRepository),
         validator: const PageSubmissionValidator(),
         notices: notices,
         answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
         work: work,
         messages: messages,
-        secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
+        secrets: SecretService(secrets: secretRepository, random: Random(0)),
         mcp: FakeMcpRepository(),
         relays: InboxRelayRepository(
           dao: SesoriToolRecordDao(database: db),
