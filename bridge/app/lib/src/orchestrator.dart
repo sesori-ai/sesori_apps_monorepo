@@ -94,6 +94,7 @@ import "repositories/catalog_import_repository.dart";
 import "repositories/chat_history_repository.dart";
 import "repositories/duty_repository.dart";
 import "repositories/duty_state_repository.dart";
+import "repositories/ephemeral_secret_repository.dart";
 import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
@@ -128,7 +129,6 @@ import "repositories/question_repository.dart";
 import "repositories/scheduled_command_repository.dart";
 import "repositories/scheduled_task_repository.dart";
 import "repositories/scratch_repository.dart";
-import "repositories/secret_store.dart";
 import "repositories/sesori_agent_repository.dart";
 import "repositories/sesori_mcp_grant_repository.dart";
 import "repositories/sesori_message_repository.dart";
@@ -992,18 +992,12 @@ class Orchestrator({
       notices: sessionNoticeService,
     );
     final agentPageRepository = AgentPageRepository(dao: AgentPagesDao(database: _database));
-    // No OS store yet, so nothing can persist: pages ask only for ephemeral
-    // secrets, which never outlive the bridge.
-    final secretService = SecretService(
-      persistent: MemorySecretStore(),
-      ephemeral: MemorySecretStore(),
-      random: Random.secure(),
-    );
+    final ephemeralSecretRepository = EphemeralSecretRepository();
+    final secretService = SecretService(secrets: ephemeralSecretRepository, random: Random.secure());
     final pageDraftService = PageDraftService(
       filesystem: filesystemRepository,
       images: pageImageRepository,
       imageReader: const AttachmentThumbnailBuilder(),
-      secrets: secretService,
     );
     final agentPageService = AgentPageService(
       pages: agentPageRepository,
@@ -1608,7 +1602,7 @@ class Orchestrator({
       scheduledTaskTimer: scheduledTaskTimer,
       scheduledTaskFailurePushListener: scheduledTaskFailurePushListener,
       inboxService: inboxService,
-      secretService: secretService,
+      ephemeralSecretRepository: ephemeralSecretRepository,
       inboxPushListener: inboxPushListener,
       localWireEventsController: localWireEventsController,
       bytesSentController: bytesSentController,
@@ -1779,7 +1773,7 @@ class OrchestratorSession._({
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
   required final ScheduledTaskFailurePushListener _scheduledTaskFailurePushListener,
   required final InboxService _inboxService,
-  required final SecretService _secretService,
+  required final EphemeralSecretRepository _ephemeralSecretRepository,
   required final InboxPushListener _inboxPushListener,
   required Stream<CatalogImportProgress> catalogImportProgress,
   required Stream<SessionOptionsCacheUpdate> sessionOptionsCacheUpdates,
@@ -2336,7 +2330,7 @@ class OrchestratorSession._({
       attempt(_scheduledCommandService.dispose),
       attempt(_agentApprovalRepository.dispose),
       attempt(_agentPageRepository.dispose),
-      attempt(_secretService.dispose),
+      attempt(_ephemeralSecretRepository.dispose),
     ]);
     Log.v(
       "[shutdown] routed requests and relay completions drained "

@@ -2,11 +2,11 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/agent_page_repository.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/agent_page.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/routing/lookup_page_handler.dart";
 import "package:sesori_bridge/src/routing/submit_page_handler.dart";
-import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -83,7 +83,7 @@ const _secretSections = [
         title: "Registry login",
         body: null,
         images: [],
-        kind: PageQuestionKind.secret(form: PageSecretForm.usernamePassword, retention: PageSecretRetention.persistent),
+        kind: PageQuestionKind.secret(form: PageSecretForm.usernamePassword, retention: PageSecretRetention.ephemeral),
         isRequired: false,
       ),
     ],
@@ -116,7 +116,7 @@ void main() {
   late RecordingSessionNotices notices;
   late LookupPageHandler lookup;
   late SubmitPageHandler submit;
-  late SecretService secrets;
+  late EphemeralSecretRepository secrets;
 
   setUp(() async {
     plugin = FakeBridgePlugin();
@@ -416,15 +416,18 @@ void main() {
         notice,
         contains(
           "- login “Registry login”: secret provided as secret_id $loginId: a username and password, "
-          "kept until the user deletes it",
+          "kept for a day at most",
         ),
       );
 
-      final token = await secrets.find(id: tokenId);
+      final token = secrets.find(id: tokenId);
       expect(token?.value, isA<SecretKeyValue>().having((value) => value.key, "key", _fakeSecret));
       // Only the session the notice went to holds the id.
       expect(token?.receiverSessionIds, {"ses-1"});
-      expect((await secrets.find(id: loginId))?.retention, PageSecretRetention.persistent);
+      expect(
+        secrets.find(id: loginId)?.value,
+        isA<SecretLoginValue>().having((value) => value.password, "password", _fakeSecret),
+      );
     });
 
     group("refuse", () {

@@ -6,7 +6,6 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../repositories/attachment_thumbnail_builder.dart";
 import "../repositories/filesystem_repository.dart";
 import "../repositories/prompt_upload_repository.dart";
-import "secret_service.dart";
 
 /// Turns a page an agent composed into the page the user sees: it enforces
 /// the page limits and copies the page's images, so the page keeps them
@@ -16,7 +15,6 @@ class PageDraftService({
   required final FilesystemRepository _filesystem,
   required final PromptUploadRepository _images,
   required final AttachmentThumbnailBuilder _imageReader,
-  required final SecretService _secrets,
 }) {
   static const int maxTitleLength = 200;
   static const int maxImages = 20;
@@ -140,11 +138,10 @@ class PageDraftService({
     );
   }
 
-  /// A persistent secret question on a computer that can only keep secrets
-  /// for a day: the agent must ask for an ephemeral one instead, never get a
-  /// silent downgrade.
+  /// A persistent secret question: the bridge keeps secrets only in memory,
+  /// for a day, so the agent must ask for an ephemeral one instead, never get
+  /// a silent downgrade.
   PageDraftProblem? _secretProblem({required List<PageSectionDraft> sections}) {
-    if (_secrets.canPersist) return null;
     for (final section in sections) {
       for (final question in section.questions) {
         if (question.kind case PageSecretDraft(retention: PageSecretRetention.persistent)) {

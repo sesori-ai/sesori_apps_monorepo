@@ -9,12 +9,12 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_message.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
-import "package:sesori_bridge/src/repositories/secret_store.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
@@ -147,7 +147,7 @@ void main() {
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
-      secrets: SecretService(persistent: MemorySecretStore(), ephemeral: MemorySecretStore(), random: Random(0)),
+      secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
       relays: InboxRelayRepository(dao: records, clock: testClock),
     );
     addTearDown(inbox.dispose);

@@ -119,7 +119,7 @@ class AgentPageService({
 
     // Secrets leave the answers before they are stored or told: only the
     // session the notice goes to learns their ids.
-    final answers = await _secrets.intake(
+    final answers = _secrets.intake(
       page: stored.page,
       answers: request.answers,
       receiverSessionIds: {stored.page.displaySessionId ?? stored.page.sessionId},
@@ -129,7 +129,7 @@ class AgentPageService({
       outcome: AgentPageAnswered(answers: answers, note: request.note),
     );
     if (settled == null) {
-      await _secrets.discard(answers: answers);
+      _secrets.discard(answers: answers);
       return const PageSubmitAlreadySettled();
     }
     Log.i("Page ${request.requestId} was answered");

@@ -18,6 +18,7 @@ import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dar
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
@@ -30,7 +31,6 @@ import "package:sesori_bridge/src/repositories/project_catalog_identity_calculat
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
-import "package:sesori_bridge/src/repositories/secret_store.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
@@ -280,7 +280,7 @@ void main() {
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: messages,
-      secrets: SecretService(persistent: MemorySecretStore(), ephemeral: MemorySecretStore(), random: Random(0)),
+      secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
       relays: InboxRelayRepository(
         dao: SesoriToolRecordDao(database: db),
         clock: clock,
@@ -2609,7 +2609,7 @@ void main() {
         answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
         work: work,
         messages: messages,
-        secrets: SecretService(persistent: MemorySecretStore(), ephemeral: MemorySecretStore(), random: Random(0)),
+        secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
         relays: InboxRelayRepository(
           dao: SesoriToolRecordDao(database: db),
           clock: clock,

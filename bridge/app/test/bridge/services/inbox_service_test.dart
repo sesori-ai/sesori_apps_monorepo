@@ -10,6 +10,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/models/inbox_settled_cursor.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
@@ -18,7 +19,6 @@ import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
-import "package:sesori_bridge/src/repositories/secret_store.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
@@ -123,7 +123,7 @@ void main() {
   late SesoriMessageRepository messages;
   late List<InboxCounts> counts;
   late List<InboxItemPush> pushes;
-  late SecretService secrets;
+  late EphemeralSecretRepository secrets;
 
   Future<void> addSession({required String sessionId}) => insertTestSession(
     db: db,
@@ -200,7 +200,7 @@ void main() {
       clock: ticking,
     );
     messages = SesoriMessageRepository(dao: records, clock: ticking);
-    secrets = SecretService(persistent: MemorySecretStore(), ephemeral: MemorySecretStore(), random: Random(0));
+    secrets = EphemeralSecretRepository();
     service = InboxService(
       agents: agents,
       profiles: profiles,
@@ -212,7 +212,7 @@ void main() {
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
-      secrets: secrets,
+      secrets: SecretService(secrets: secrets, random: Random(0)),
       relays: InboxRelayRepository(dao: records, clock: ticking),
     );
     addTearDown(service.dispose);
@@ -915,7 +915,7 @@ void main() {
     );
   });
 
-  test("a persistent secret question is refused with how to ask instead when this computer can't keep one", () async {
+  test("a persistent secret question is refused with how to ask instead", () async {
     PageQuestionDraft secret({required String id, required PageSecretRetention retention}) => PageQuestionDraft(
       id: id,
       title: "Token $id",
@@ -1063,7 +1063,7 @@ void main() {
       contains("secret provided as secret_id $secretId"),
     );
 
-    final stored = await secrets.find(id: secretId);
+    final stored = secrets.find(id: secretId);
     expect(stored?.value, isA<SecretKeyValue>().having((value) => value.key, "key", fakeSecret));
     expect(stored?.receiverSessionIds, {_orchestrator.sessionId, "seo"});
   });
