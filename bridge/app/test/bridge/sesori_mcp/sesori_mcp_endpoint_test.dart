@@ -217,10 +217,10 @@ void main() {
       groups: [
         ScheduledTaskToolGroup(agent: agent, formatter: const ScheduledTaskToolResultFormatter()),
         PageToolGroup(
-          pages: () {
+          pages: await () async {
             final imagesRoot = Directory.systemTemp.createTempSync("page_images_test_");
             addTearDown(() => imagesRoot.deleteSync(recursive: true));
-            final built = buildTestAgentPageService(
+            final built = await buildTestAgentPageService(
               database: db,
               sessions: sessions,
               notices: notices,

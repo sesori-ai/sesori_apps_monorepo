@@ -1111,6 +1111,10 @@ PageSubmitResult _$PageSubmitResultFromJson(
           return PageSubmitChanged.fromJson(
             json
           );
+                case 'secretNotKept':
+          return PageSubmitSecretNotKept.fromJson(
+            json
+          );
         
           default:
             return PageSubmitUnknown.fromJson(
@@ -1316,6 +1320,41 @@ Map<String, dynamic> toJson() {
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSubmitChanged);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSubmitSecretNotKept implements PageSubmitResult {
+  const PageSubmitSecretNotKept({ String? $type}): $type = $type ?? 'secretNotKept';
+  factory PageSubmitSecretNotKept.fromJson(Map<String, dynamic> json) => _$PageSubmitSecretNotKeptFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSubmitSecretNotKeptToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSubmitSecretNotKept);
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)

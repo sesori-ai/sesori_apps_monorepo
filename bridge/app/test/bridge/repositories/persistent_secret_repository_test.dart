@@ -101,7 +101,7 @@ void main() {
           value: const SecretKeyValue(key: "sk"),
         ),
       ),
-      throwsStateError,
+      throwsA(isA<SecretNotKeptException>()),
     );
   });
 
@@ -119,6 +119,40 @@ void main() {
     expect(next.find(id: "key"), isNull);
     expect(next.findLocked(id: "key"), isNotNull);
     expect(await dao.getSecrets(), hasLength(1));
+  });
+
+  test("a malformed value is skipped and kept, and the start goes on", () async {
+    final first = await load();
+    await first.save(
+      secret: _secret(
+        id: "key",
+        value: const SecretKeyValue(key: "sk"),
+      ),
+    );
+    await first.save(
+      secret: _secret(
+        id: "login",
+        value: const SecretLoginValue(username: "ana", password: "pw"),
+      ),
+    );
+    await first.save(
+      secret: _secret(
+        id: "bad-key",
+        value: const SecretKeyValue(key: "sk"),
+      ),
+    );
+    storage.values["login"] = Uint8List.fromList([97, 110, 97]);
+    storage.values["bad-key"] = Uint8List.fromList([0xff, 0xfe]);
+
+    final next = await load();
+
+    expect(next.available, isTrue);
+    expect(next.find(id: "key"), isNotNull);
+    expect(next.find(id: "login"), isNull);
+    expect(next.find(id: "bad-key"), isNull);
+    expect(next.locked(), isEmpty);
+    expect(await dao.getSecrets(), hasLength(3));
+    expect(storage.values.keys, containsAll(["login", "bad-key"]));
   });
 
   test("a row whose value is gone is forgotten, and a value no row names is deleted", () async {
@@ -150,7 +184,7 @@ void main() {
           value: const SecretKeyValue(key: "sk"),
         ),
       ),
-      throwsA(anything),
+      throwsA(isA<SecretNotKeptException>()),
     );
 
     expect(repository.find(id: "key"), isNull);

@@ -7,7 +7,6 @@ import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/secret_command_repository.dart";
-import "package:sesori_bridge/src/repositories/secret_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/get_secrets_handler.dart";
@@ -28,7 +27,7 @@ const _key = "sk-FAKE-51c2e8-DO-NOT-LEAK";
 const _password = "hunter2-FAKE-DO-NOT-LEAK";
 
 void main() {
-  late SecretRepository secrets;
+  late TestSecrets secrets;
   late _FakeInbox inbox;
   late _FakeNotices notices;
   late _FakeAgents agents;
@@ -55,12 +54,12 @@ void main() {
   setUp(() async {
     final database = createTestDatabase();
     addTearDown(database.close);
-    secrets = buildTestSecretRepository(database: database);
+    secrets = await loadTestSecrets(database: database);
     inbox = _FakeInbox();
     notices = _FakeNotices();
     agents = _FakeAgents();
     runs = SecretRunService(
-      secrets: secrets,
+      secrets: secrets.service,
       commands: _NoCommands(),
       inbox: inbox,
       agents: agents,
@@ -86,7 +85,7 @@ void main() {
 
   tearDown(() {
     runs.dispose();
-    secrets.dispose();
+    secrets.service.dispose();
   });
 
   group("GET /secrets", () {
@@ -140,12 +139,12 @@ void main() {
       await pumpEventQueue();
 
       expect(response.status, 200);
-      expect(secrets.find(id: "sec-old"), isNull);
+      expect(secrets.service.find(id: "sec-old"), isNull);
       expect(inbox.withdrawn, [inbox.filed.single.id]);
       final sent = notices.sent.single;
       expect(sent.sessionId, "ses-builder");
       expect(sent.notice.guidance, contains("the user removed the secret"));
-      expect(secrets.find(id: "sec-new"), isNotNull);
+      expect(secrets.service.find(id: "sec-new"), isNotNull);
     });
 
     test("succeeds when the secret is already gone", () async {
@@ -173,15 +172,15 @@ void main() {
 
     test("sets and clears always allow", () async {
       expect((await set(secretId: "sec-old", alwaysAllowed: true)).status, 200);
-      expect(secrets.find(id: "sec-old")?.alwaysAllowed, isTrue);
+      expect(secrets.service.find(id: "sec-old")?.alwaysAllowed, isTrue);
 
       expect((await set(secretId: "sec-old", alwaysAllowed: false)).status, 200);
-      expect(secrets.find(id: "sec-old")?.alwaysAllowed, isFalse);
+      expect(secrets.service.find(id: "sec-old")?.alwaysAllowed, isFalse);
     });
 
     test("succeeds when the secret is already gone", () async {
       expect((await set(secretId: "sec-missing", alwaysAllowed: false)).status, 200);
-      expect(secrets.find(id: "sec-missing"), isNull);
+      expect(secrets.service.find(id: "sec-missing"), isNull);
     });
   });
 }

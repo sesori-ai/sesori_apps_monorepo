@@ -16,10 +16,11 @@ class const SecretRunTextBuilder() {
   ].join("\n\n");
 
   /// The answer to an agent that uses, or asks again for, the persistent
-  /// secret [secretTitle] while this computer's secret store is locked.
+  /// secret [secretTitle] while this computer's secret store did not open on
+  /// this start.
   String locked({required String secretTitle}) =>
-      "“$secretTitle” is saved but this computer's secret store is locked right now; try after the next normal "
-      "login.";
+      "“$secretTitle” is saved, but this computer's secret store wasn't available when Sesori started; it becomes "
+      "usable after Sesori restarts with the store unlocked (normally after logging in to this computer).";
 
   SessionNotice ran({
     required String secretTitle,

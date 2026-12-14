@@ -91,6 +91,10 @@ final class const PageFeedbackFailed({
 /// The bridge answered the submit in a shape this app doesn't know.
 final class const PageFeedbackUnknownResult() extends PageFeedback;
 
+/// This computer's secret store couldn't keep a persistent secret answer,
+/// so nothing was sent; the page stays editable with the answers.
+final class const PageFeedbackSecretNotKept() extends PageFeedback;
+
 /// Sesori changed the page after it was shown, so the answers were not
 /// sent; the page now shows the new version.
 final class const PageFeedbackChanged() extends PageFeedback;

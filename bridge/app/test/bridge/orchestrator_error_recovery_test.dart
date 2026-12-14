@@ -114,7 +114,7 @@ void main() {
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
-      persistentSecrets: unavailableTestPersistentSecrets(database: database),
+      persistentSecrets: await loadTestPersistentSecrets(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create();
@@ -210,7 +210,7 @@ void main() {
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
-      persistentSecrets: unavailableTestPersistentSecrets(database: database),
+      persistentSecrets: await loadTestPersistentSecrets(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create().session;
@@ -285,7 +285,7 @@ void main() {
         skillBundles: temporarySkillBundles(),
         sesoriProfiles: await loadTestSesoriProfiles(database: database),
         sesoriAgents: await loadTestSesoriAgents(database: database),
-        persistentSecrets: unavailableTestPersistentSecrets(database: database),
+        persistentSecrets: await loadTestPersistentSecrets(database: database),
         reconnectBackoff: ReconnectBackoffPolicy.standard,
         permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
       );
@@ -425,7 +425,7 @@ class _TestHarness._({
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
-      persistentSecrets: unavailableTestPersistentSecrets(database: database),
+      persistentSecrets: await loadTestPersistentSecrets(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     );

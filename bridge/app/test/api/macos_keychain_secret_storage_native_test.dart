@@ -9,6 +9,9 @@ import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:test/test.dart";
 
+import "../helpers/secret_test_support.dart";
+import "../helpers/test_database.dart";
+
 // Every call here goes to a throwaway keychain file in a temp directory,
 // never the login keychain, and the file is deleted afterwards.
 void main() {
@@ -28,7 +31,7 @@ void main() {
       await Process.run("security", ["delete-keychain", keychainPath]);
       await directory.delete(recursive: true);
     });
-    storage = OsSecretStorageApi.macosKeychainFile(keychainPath: keychainPath);
+    storage = OsSecretStorageApi.macosKeychainFile(keychainPath: keychainPath, scope: "a");
   });
 
   Uint8List bytes(String text) => Uint8List.fromList(utf8.encode(text));
@@ -45,11 +48,28 @@ void main() {
     expect(utf8.decode(await storage.read(id: "sec-2") ?? []), "ana\u0000hunter2");
     expect(await storage.read(id: "sec-missing"), isNull);
     // The items are in the throwaway file. Metadata only: no -w, no value.
-    await security(["find-generic-password", "-s", "sesori-secrets", "-a", "sec-1", keychainPath]);
+    await security(["find-generic-password", "-s", "sesori-secrets:a", "-a", "sec-1", keychainPath]);
 
     await storage.delete(id: "sec-1");
     await storage.delete(id: "sec-missing");
     expect(await storage.ids(), {"sec-2"});
+  });
+
+  test("loading one data dir's secrets never touches another data dir's", () async {
+    final other = OsSecretStorageApi.macosKeychainFile(keychainPath: keychainPath, scope: "b");
+    expect(await other.check(), isA<OsSecretStorageAvailable>());
+    await other.write(id: "sec-b", value: bytes("kept by b"));
+    await storage.write(id: "sec-a", value: bytes("unnamed in a"));
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    // A's database names no secret, so loading A sweeps A's unnamed values.
+    final loaded = await loadTestPersistentSecrets(database: database, storage: storage);
+
+    expect(loaded.available, isTrue);
+    expect(await storage.ids(), isEmpty);
+    expect(await other.ids(), {"sec-b"});
+    expect(utf8.decode(await other.read(id: "sec-b") ?? []), "kept by b");
   });
 
   test("a locked keychain fails instead of asking", () async {
@@ -62,7 +82,7 @@ void main() {
   });
 
   test("a build that isn't a signed Sesori release never opens the keychain", () async {
-    final release = OsSecretStorageApi.forPlatform(platform: PlatformOs.macos);
+    final release = OsSecretStorageApi.forPlatform(platform: PlatformOs.macos, scope: "a");
 
     expect(
       await release.check(),

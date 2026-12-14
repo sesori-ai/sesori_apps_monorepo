@@ -1,7 +1,6 @@
 import "dart:async";
 import "dart:convert";
 import "dart:io";
-import "dart:math";
 
 import "package:clock/clock.dart";
 import "package:image/image.dart" as img;
@@ -18,7 +17,6 @@ import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
-import "package:sesori_bridge/src/repositories/secret_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
@@ -138,7 +136,7 @@ void main() {
   late SesoriMessageRepository messages;
   late List<InboxCounts> counts;
   late List<InboxItemPush> pushes;
-  late SecretRepository secrets;
+  late SecretService secrets;
 
   Future<void> addSession({required String sessionId}) => insertTestSession(
     db: db,
@@ -215,7 +213,7 @@ void main() {
       clock: ticking,
     );
     messages = SesoriMessageRepository(dao: records, clock: ticking);
-    secrets = buildTestSecretRepository(database: db);
+    secrets = await loadTestSecretService(database: db);
     mcp = FakeMcpRepository();
     service = InboxService(
       agents: agents,
@@ -228,7 +226,7 @@ void main() {
       answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
-      secrets: SecretService(secrets: secrets, random: Random(0)),
+      secrets: secrets,
       mcp: mcp,
       relays: InboxRelayRepository(dao: records, clock: ticking),
     );

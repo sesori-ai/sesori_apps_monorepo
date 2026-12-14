@@ -85,7 +85,7 @@ Future<_DebugServerHarness> _createDebugServerHarness({
     skillBundles: temporarySkillBundles(),
     sesoriProfiles: await loadTestSesoriProfiles(database: db),
     sesoriAgents: await loadTestSesoriAgents(database: db),
-    persistentSecrets: unavailableTestPersistentSecrets(database: db),
+    persistentSecrets: await loadTestPersistentSecrets(database: db),
     reconnectBackoff: ReconnectBackoffPolicy.standard,
     permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
   ).create();

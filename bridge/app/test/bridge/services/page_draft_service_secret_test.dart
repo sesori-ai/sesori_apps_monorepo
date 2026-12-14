@@ -1,11 +1,7 @@
 import "dart:io";
 
-import "package:sesori_bridge/src/api/database/daos/persistent_secret_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
-import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
-import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
-import "package:sesori_bridge/src/repositories/secret_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_draft_arguments_mapper.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -43,13 +39,7 @@ void main() {
 
   Future<PageDraftService> load() async => buildTestPageDraftService(
     imagesRoot: Directory.systemTemp.path,
-    secrets: SecretRepository(
-      ephemeral: EphemeralSecretRepository(),
-      persistent: await PersistentSecretRepository.load(
-        storage: storage,
-        dao: PersistentSecretDao(database: database),
-      ),
-    ),
+    secrets: await loadTestSecretService(database: database, storage: storage),
   );
 
   setUp(() {
@@ -70,10 +60,7 @@ void main() {
   });
 
   test("asking again for a saved secret whose store is locked is refused, never filed", () async {
-    final saved = await PersistentSecretRepository.load(
-      storage: storage,
-      dao: PersistentSecretDao(database: database),
-    );
+    final saved = await loadTestSecrets(database: database, storage: storage);
     await saved.save(
       secret: StoredSecret(
         id: "sec-1",
@@ -103,8 +90,9 @@ void main() {
       );
       expect(
         const PageDraftArgumentsMapper().problemText(problem: problem),
-        "Question token asks again for a saved secret: “GitHub token” is saved but this computer's secret store "
-        "is locked right now; try after the next normal login.",
+        "Question token asks again for a saved secret: “GitHub token” is saved, but this computer's secret store "
+        "wasn't available when Sesori started; it becomes usable after Sesori restarts with the store unlocked "
+        "(normally after logging in to this computer).",
       );
     }
     // Another session never received it, so it may ask, for an ephemeral one.

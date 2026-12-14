@@ -236,7 +236,7 @@ class InboxCubit({
           pageId: pageId,
           send: InboxSendChanged(choice: optionId),
         );
-      case SuccessResponse(data: PageSubmitInvalid() || PageSubmitUnknown()):
+      case SuccessResponse(data: PageSubmitInvalid() || PageSubmitUnknown() || PageSubmitSecretNotKept()):
         logw("Sesori's page $pageId refused the one-tap answer: ${response.data}");
         _mark(
           pageId: pageId,

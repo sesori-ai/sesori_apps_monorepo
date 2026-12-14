@@ -32,13 +32,11 @@ import "../api/archived_session_storage.dart";
 import "../api/attachment_spill_storage.dart";
 import "../api/bridge_settings_api.dart";
 import "../api/control_secret_api.dart";
-import "../api/database/daos/persistent_secret_dao.dart";
 import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/daos/sesori_profile_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/history/chat_history_database.dart";
 import "../api/macos_system_power_observer_api.dart";
-import "../api/os_secret_storage_api.dart";
 import "../api/sesori_server_api.dart";
 import "../api/sesori_skill_bundle_storage.dart";
 import "../api/wake_lock_client.dart";
@@ -80,7 +78,6 @@ import "../repositories/app_client_status_repository.dart";
 import "../repositories/app_onboarding_state_repository.dart";
 import "../repositories/bridge_settings.dart";
 import "../repositories/bridge_settings_repository.dart";
-import "../repositories/persistent_secret_repository.dart";
 import "../repositories/plugin_lifecycle_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_mcp_grant_repository.dart";
@@ -871,11 +868,10 @@ class const BridgeRuntimeRunner._() {
         dao: SesoriAgentDao(database: database),
         clock: clock,
       );
-      final persistentSecrets = await PersistentSecretRepository.load(
-        storage: OsSecretStorageApi.forPlatform(
-          platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
-        ),
-        dao: PersistentSecretDao(database: database),
+      final persistentSecrets = await Orchestrator.loadPersistentSecrets(
+        database: database,
+        platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
+        dataDirectory: options.dataDirectory,
       );
       final chatHistoryDatabase = ChatHistoryDatabase.create(
         dataDirectory: options.dataDirectory,

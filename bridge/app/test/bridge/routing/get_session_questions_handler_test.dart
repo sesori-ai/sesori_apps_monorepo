@@ -33,8 +33,8 @@ void main() {
           plugin: plugin,
           sessionDao: db.sessionDao,
         ),
-        agentPageService: () {
-          final agentPages = buildTestAgentPages(database: db, plugin: plugin);
+        agentPageService: await () async {
+          final agentPages = await buildTestAgentPages(database: db, plugin: plugin);
           pages = agentPages.pages;
           addTearDown(pages.dispose);
           return agentPages.service;

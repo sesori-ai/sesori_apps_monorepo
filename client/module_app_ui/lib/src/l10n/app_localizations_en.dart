@@ -4333,6 +4333,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';
 
   @override
+  String get questionPageSecretNotKept =>
+      'Your computer\'s secret store couldn\'t save this secret, so your answers weren\'t sent. Unlock your computer, restart Sesori on it, and try again.';
+
+  @override
   String get questionPageChanged => 'This page was updated. Your answers are kept; check them before you send.';
 
   @override

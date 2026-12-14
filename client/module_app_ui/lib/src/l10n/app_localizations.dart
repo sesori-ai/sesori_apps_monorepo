@@ -7438,6 +7438,12 @@ abstract class AppLocalizations {
   /// **'Sesori didn\'t understand the reply. Update the app and try again.'**
   String get questionPageUnknownResult;
 
+  /// No description provided for @questionPageSecretNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer\'s secret store couldn\'t save this secret, so your answers weren\'t sent. Unlock your computer, restart Sesori on it, and try again.'**
+  String get questionPageSecretNotKept;
+
   /// No description provided for @questionPageChanged.
   ///
   /// In en, this message translates to:

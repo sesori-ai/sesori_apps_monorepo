@@ -194,6 +194,12 @@ sealed class PageSubmitResult with _$PageSubmitResult {
   /// were not applied: load the page again and resubmit.
   const factory changed() = PageSubmitChanged;
 
+  /// A persistent secret answer could not be kept: this computer's secret
+  /// store did not open on this start or refused the value. Nothing was
+  /// stored or sent, and the page stays waiting. Older apps read it as
+  /// unknown.
+  const factory secretNotKept() = PageSubmitSecretNotKept;
+
   factory fromJson(Map<String, dynamic> json) => _$PageSubmitResultFromJson(json);
 }
 

@@ -1,7 +1,6 @@
 import "dart:convert";
 import "dart:typed_data";
 
-import "package:meta/meta.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show PageSecretForm, PageSecretRetention;
 
@@ -9,7 +8,6 @@ import "../api/database/daos/persistent_secret_dao.dart";
 import "../api/database/database.dart";
 import "../api/os_secret_storage_api.dart";
 import "models/stored_secret.dart";
-import "secret_store.dart";
 
 /// The persistent secrets users gave on secret questions: each value in the
 /// operating system's secret store, the rest in the database, both by id.
@@ -26,15 +24,9 @@ class PersistentSecretRepository._({
   required final bool available,
   required final Map<String, StoredSecret> _secrets,
   required final Map<String, LockedSecret> _locked,
-}) implements SecretStore {
+}) {
   /// The values written as a username, this separator and a password.
   static const int _loginSeparator = 0;
-
-  /// A repository whose store did not open and that keeps nothing, for
-  /// tests that never persist a secret.
-  @visibleForTesting
-  factory unavailable({required OsSecretStorageApi storage, required PersistentSecretDao dao}) =>
-      PersistentSecretRepository._(storage: storage, dao: dao, available: false, secrets: {}, locked: {});
 
   static Future<PersistentSecretRepository> load({
     required OsSecretStorageApi storage,
@@ -65,7 +57,15 @@ class PersistentSecretRepository._({
         locked[row.id] = _lockedOf(row: row);
         continue;
       }
-      switch (_value(form: row.form, bytes: bytes)) {
+      final SecretValue? value;
+      try {
+        value = _value(form: row.form, bytes: bytes);
+      } on FormatException catch (error, stackTrace) {
+        // Skipped, not deleted: the value stays for a build that reads it.
+        Log.e("Persistent secret ${row.id} has a malformed value; skipping it", error, stackTrace);
+        continue;
+      }
+      switch (value) {
         case final SecretValue value:
           secrets[row.id] = _secret(row: row, value: value);
         case null when bytes == null:
@@ -92,15 +92,18 @@ class PersistentSecretRepository._({
   /// Every persistent secret kept but unusable on this start.
   List<LockedSecret> locked() => _locked.values.toList();
 
-  /// Throws [StateError] when the store did not open on this start, and
-  /// [OsSecretStorageException] when it refuses the value.
-  @override
+  /// Throws [SecretNotKeptException] when the store did not open on this
+  /// start or refuses the value.
   Future<void> save({required StoredSecret secret}) async {
-    if (!available) throw StateError("The secret store did not open on this start");
-    await _storage.write(
-      id: secret.id,
-      value: _bytes(value: secret.value),
-    );
+    if (!available) throw const SecretNotKeptException(reason: "the secret store did not open on this start");
+    try {
+      await _storage.write(
+        id: secret.id,
+        value: _bytes(value: secret.value),
+      );
+    } on OsSecretStorageException catch (error) {
+      throw SecretNotKeptException(reason: "the secret store refused the value (${error.status})");
+    }
     try {
       await _dao.upsertSecret(secret: _row(secret: secret));
     } on Object {
@@ -110,26 +113,26 @@ class PersistentSecretRepository._({
     _secrets[secret.id] = secret;
   }
 
-  @override
   StoredSecret? find({required String id}) => _secrets[id];
 
-  @override
   List<StoredSecret> all() => _secrets.values.toList();
 
-  @override
+  /// Does nothing once that secret is gone.
   Future<void> update({required StoredSecret secret}) async {
     if (!_secrets.containsKey(secret.id)) return;
-    _secrets[secret.id] = secret;
     await _dao.upsertSecret(secret: _row(secret: secret));
+    _secrets[secret.id] = secret;
   }
 
   /// Only a secret usable on this start: a locked one stays until the store
-  /// opens again.
-  @override
+  /// opens again. The secret stays kept until both durable deletes finish,
+  /// so a failed delete can be retried and a finished one never comes back.
   Future<void> delete({required String id}) async {
-    if (_secrets.remove(id) == null) return;
-    await _dao.deleteSecret(id: id);
+    if (!_secrets.containsKey(id)) return;
+    // The value first: a row left without one is forgotten at the next start.
     await _storage.delete(id: id);
+    await _dao.deleteSecret(id: id);
+    _secrets.remove(id);
   }
 
   /// Deletes the values that no row names, as a crash between writing a
@@ -181,7 +184,8 @@ class PersistentSecretRepository._({
     ]),
   };
 
-  /// Null when there are no [bytes] or the [form] is unknown.
+  /// Null when there is no value or this build doesn't know [form]. Throws
+  /// [FormatException] for bytes no value of [form] writes.
   static SecretValue? _value({required String form, required Uint8List? bytes}) {
     if (bytes == null) return null;
     switch (PageSecretForm.values.asNameMap()[form]) {
@@ -190,7 +194,7 @@ class PersistentSecretRepository._({
       case PageSecretForm.usernamePassword:
         // A username never holds the separator; a password may.
         final separator = bytes.indexOf(_loginSeparator);
-        if (separator < 0) return null;
+        if (separator < 0) throw const FormatException("A login value has no separator");
         return SecretLoginValue(
           username: utf8.decode(bytes.sublist(0, separator)),
           password: utf8.decode(bytes.sublist(separator + 1)),
@@ -199,4 +203,11 @@ class PersistentSecretRepository._({
         return null;
     }
   }
+}
+
+/// A persistent secret could not be kept, for [reason], and nothing of it
+/// was stored.
+final class const SecretNotKeptException({required final String reason}) implements Exception {
+  @override
+  String toString() => "SecretNotKeptException: $reason";
 }

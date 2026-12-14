@@ -4,9 +4,9 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/agent_page_repository.dart";
 import "package:sesori_bridge/src/repositories/models/agent_page.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
-import "package:sesori_bridge/src/repositories/secret_repository.dart";
 import "package:sesori_bridge/src/routing/lookup_page_handler.dart";
 import "package:sesori_bridge/src/routing/submit_page_handler.dart";
+import "package:sesori_bridge/src/services/secret_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -116,7 +116,7 @@ void main() {
   late RecordingSessionNotices notices;
   late LookupPageHandler lookup;
   late SubmitPageHandler submit;
-  late SecretRepository secrets;
+  late SecretService secrets;
 
   setUp(() async {
     plugin = FakeBridgePlugin();
@@ -132,7 +132,7 @@ void main() {
         parentSessionId: parent,
       );
     }
-    final agentPages = buildTestAgentPages(database: db, plugin: plugin);
+    final agentPages = await buildTestAgentPages(database: db, plugin: plugin);
     pages = agentPages.pages;
     notices = agentPages.notices;
     secrets = agentPages.secrets;
@@ -440,6 +440,45 @@ void main() {
 
       expect(secrets.all().length, 0);
       expect(await look(sessionId: "ses-1", requestId: page.id), isA<PageLookupPending>());
+    });
+
+    test("a persistent secret the secret store can't keep is refused with a reason, and the page stays", () async {
+      final page = await pages.add(
+        sessionId: "ses-1",
+        displaySessionId: null,
+        title: "Credentials",
+        intro: null,
+        sections: const [
+          PageSection(
+            heading: null,
+            body: null,
+            images: [],
+            questions: [
+              PageQuestion(
+                id: "login",
+                title: "Registry login",
+                body: null,
+                images: [],
+                kind: PageQuestionKind.secret(
+                  form: PageSecretForm.usernamePassword,
+                  retention: PageSecretRetention.persistent,
+                ),
+                isRequired: true,
+              ),
+            ],
+          ),
+        ],
+      );
+
+      // The test store never opens, as on a computer whose store was locked at start.
+      expect(
+        await send(submission(requestId: page.id, answers: _secretAnswers.skip(1).toList())),
+        const PageSubmitSecretNotKept(),
+      );
+
+      expect(secrets.all(), isEmpty);
+      expect(await look(sessionId: "ses-1", requestId: page.id), isA<PageLookupPending>());
+      expect(notices.delivered, isEmpty);
     });
 
     group("refuse", () {

@@ -3,6 +3,7 @@ import "dart:ffi";
 import "dart:typed_data";
 
 import "package:ffi/ffi.dart";
+import "package:meta/meta.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 
 /// Whether this computer's secret store can keep the bridge's persistent
@@ -26,15 +27,26 @@ final class const OsSecretStorageException({required final int status}) implemen
 /// secrets by id. It never asks the user for anything: a call that would
 /// need a dialog fails instead.
 abstract interface class OsSecretStorageApi() {
-  factory forPlatform({required PlatformOs platform}) => switch (platform) {
-    PlatformOs.macos => const _MacosKeychainApi(keychainPath: null, requirement: _MacosKeychainApi.releaseRequirement),
+  /// The store for the bridge's data directory [scope]: each data directory
+  /// keeps, lists and sweeps only its own values, so two bridges with
+  /// different data directories never touch each other's secrets.
+  factory forPlatform({required PlatformOs platform, required String scope}) => switch (platform) {
+    PlatformOs.macos => _MacosKeychainApi(
+      keychainPath: null,
+      service: "${_MacosKeychainApi.servicePrefix}:$scope",
+      requirement: _MacosKeychainApi.releaseRequirement,
+    ),
     PlatformOs.windows || PlatformOs.linux => const _NoSecretStorageApi(),
   };
 
   /// The keychain file at [keychainPath] alone, open to any build. Only for
   /// tests against a throwaway keychain.
-  factory macosKeychainFile({required String keychainPath}) =>
-      _MacosKeychainApi(keychainPath: keychainPath, requirement: null);
+  @visibleForTesting
+  factory macosKeychainFile({required String keychainPath, required String scope}) => _MacosKeychainApi(
+    keychainPath: keychainPath,
+    service: "${_MacosKeychainApi.servicePrefix}:$scope",
+    requirement: null,
+  );
 
   /// Whether the store works on this start. Call it before any other call.
   Future<OsSecretStorageCheck> check();
@@ -49,7 +61,8 @@ abstract interface class OsSecretStorageApi() {
   /// [OsSecretStorageException].
   Future<void> delete({required String id});
 
-  /// The id of every stored value, read without decrypting any of them.
+  /// The id of every value this scope stores, read without decrypting any of
+  /// them.
   /// Throws [OsSecretStorageException].
   Future<Set<String>> ids();
 }
@@ -130,6 +143,9 @@ external void _free(Pointer<Void> pointer);
 final class const _MacosKeychainApi({
   required final String? _keychainPath,
 
+  /// The generic-password service of this data directory's items.
+  required final String _service,
+
   /// Null only for a throwaway keychain in tests.
   required final String? _requirement,
 }) implements OsSecretStorageApi {
@@ -139,7 +155,7 @@ final class const _MacosKeychainApi({
   static const String releaseRequirement =
       'identifier "sesori-bridge" and anchor apple generic and certificate leaf[subject.OU] = "AQNCF7663C"';
 
-  static const String _service = "sesori-secrets";
+  static const String servicePrefix = "sesori-secrets";
   static const String _label = "Sesori secret";
 
   /// Read back on every start, so a store an update or a lock made

@@ -11,12 +11,12 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/models/stored_secret.dart";
 import "../repositories/models/todo.dart";
 import "../repositories/secret_command_repository.dart";
-import "../repositories/secret_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "inbox_service.dart";
 import "secret_output_masker.dart";
 import "secret_run_text_builder.dart";
+import "secret_service.dart";
 import "session_notice_service.dart";
 
 /// Why a run_with_secret or forget_secret call was refused.
@@ -62,7 +62,7 @@ enum SecretRunStart() {
 /// asking session as a notice. The secret reaches only the command's
 /// environment: never a log, the database, a To-do or a notice.
 class SecretRunService({
-  required final SecretRepository _secrets,
+  required final SecretService _secrets,
   required final SecretCommandRepository _commands,
   required final InboxService _inbox,
   required final SesoriAgentRepository _agents,

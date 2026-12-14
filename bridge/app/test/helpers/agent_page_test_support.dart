@@ -1,7 +1,6 @@
 import "dart:async";
 import "dart:convert";
 import "dart:io";
-import "dart:math";
 
 import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
@@ -13,7 +12,6 @@ import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
-import "package:sesori_bridge/src/repositories/secret_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/agent_page_answer_notice_builder.dart";
@@ -116,7 +114,7 @@ class RecordingSessionNotices() implements SessionNoticeService {
 }
 
 /// A real [PageDraftService], copying page images under [imagesRoot].
-PageDraftService buildTestPageDraftService({required String imagesRoot, required SecretRepository secrets}) =>
+PageDraftService buildTestPageDraftService({required String imagesRoot, required SecretService secrets}) =>
     PageDraftService(
       filesystem: FilesystemRepository(
         filesystemApi: const FilesystemApi(),
@@ -130,14 +128,14 @@ PageDraftService buildTestPageDraftService({required String imagesRoot, required
 
 /// A real [AgentPageService] on [database], copying page images under
 /// [imagesRoot].
-({AgentPageService service, AgentPageRepository pages, SecretRepository secrets}) buildTestAgentPageService({
+Future<({AgentPageService service, AgentPageRepository pages, SecretService secrets})> buildTestAgentPageService({
   required AppDatabase database,
   required SessionRepository sessions,
   required SessionNoticeService notices,
   required String imagesRoot,
-}) {
+}) async {
   final pages = AgentPageRepository(dao: AgentPagesDao(database: database));
-  final secrets = buildTestSecretRepository(database: database);
+  final secrets = await loadTestSecretService(database: database);
   return (
     pages: pages,
     secrets: secrets,
@@ -148,25 +146,27 @@ PageDraftService buildTestPageDraftService({required String imagesRoot, required
       validator: const PageSubmissionValidator(),
       archive: ArchivedSessionValidator(sessionRepository: sessions),
       notices: notices,
-      secrets: SecretService(secrets: secrets, random: Random(0)),
+      secrets: secrets,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     ),
   );
 }
 
 /// [buildTestAgentPageService] for handler tests that never send images.
-({
-  AgentPageService service,
-  AgentPageRepository pages,
-  RecordingSessionNotices notices,
-  SecretRepository secrets,
-})
+Future<
+  ({
+    AgentPageService service,
+    AgentPageRepository pages,
+    RecordingSessionNotices notices,
+    SecretService secrets,
+  })
+>
 buildTestAgentPages({
   required AppDatabase database,
   required BridgePluginApi plugin,
-}) {
+}) async {
   final notices = RecordingSessionNotices();
-  final built = buildTestAgentPageService(
+  final built = await buildTestAgentPageService(
     database: database,
     sessions: singlePluginSessionRepository(
       plugin: plugin,

@@ -289,7 +289,7 @@ class _ConcurrencyHarness._({
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
-      persistentSecrets: unavailableTestPersistentSecrets(database: database),
+      persistentSecrets: await loadTestPersistentSecrets(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
       permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create();

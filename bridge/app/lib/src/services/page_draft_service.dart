@@ -6,7 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../repositories/attachment_thumbnail_builder.dart";
 import "../repositories/filesystem_repository.dart";
 import "../repositories/prompt_upload_repository.dart";
-import "../repositories/secret_repository.dart";
+import "secret_service.dart";
 
 /// Turns a page an agent composed into the page the user sees: it enforces
 /// the page limits and copies the page's images, so the page keeps them
@@ -16,7 +16,7 @@ class PageDraftService({
   required final FilesystemRepository _filesystem,
   required final PromptUploadRepository _images,
   required final AttachmentThumbnailBuilder _imageReader,
-  required final SecretRepository _secrets,
+  required final SecretService _secrets,
 }) {
   static const int maxTitleLength = 200;
   static const int maxImages = 20;
