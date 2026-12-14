@@ -332,7 +332,8 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    capability waits for step 6, so no account is offered before sessions can run on it.
 6. **Codex account servers and routing** (~500): `CodexAccountServerService` (plain stdio servers, home prepared
    before each start, skill roots, merged notifications and server requests, thread routing, stop rules), the
-   one-server-per-thread invariant in `CodexSessionService`, tests with a fake app-server.
+   one-server-per-thread invariant in `CodexSessionService`, accounts capability on macOS and Linux, tests with a fake
+   app-server.
 7. **App: accounts in harness settings** (~600): `PluginApi` → `PluginManagementCubit` calls, accounts section, add
    and remove flows reusing the authentication sheet, and a wire source for the remove dialog's session count (Q4).
 8. **App and MCP: account picker for sessions, agents and orchestrator** (~600): new-session picker and remembered

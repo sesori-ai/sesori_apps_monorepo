@@ -96,6 +96,7 @@ void main() {
           PluginControlCapability.idleTimeout,
           PluginControlCapability.authentication,
           PluginControlCapability.install,
+          if (!Platform.isWindows) PluginControlCapability.accounts,
         },
       );
     });
@@ -110,6 +111,7 @@ void main() {
           PluginControlCapability.setupRefresh,
           PluginControlCapability.idleTimeout,
           PluginControlCapability.authentication,
+          if (!Platform.isWindows) PluginControlCapability.accounts,
         },
       );
     });
