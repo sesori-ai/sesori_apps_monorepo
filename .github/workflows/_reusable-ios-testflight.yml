@@ -41,7 +41,8 @@ jobs:
   deploy:
     name: Build and Deploy to TestFlight
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 30
+    # App Store processing alone can take 20+ min after upload; 30 cancelled two deploys on 2026-12-14.
+    timeout-minutes: 45
 
     env:
       APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
