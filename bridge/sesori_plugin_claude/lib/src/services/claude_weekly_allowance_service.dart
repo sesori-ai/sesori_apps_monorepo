@@ -125,6 +125,8 @@ final class ClaudeWeeklyAllowanceService({
     final probeSessionId = _generateProbeSessionId();
     try {
       await _processes.ensureResident(
+        // The allowance is the computer login's.
+        accountId: null,
         sessionId: probeSessionId,
         directory: _probeDirectory,
         createNew: true,

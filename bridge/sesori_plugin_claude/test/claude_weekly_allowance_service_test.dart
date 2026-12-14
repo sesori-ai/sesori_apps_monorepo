@@ -7,6 +7,7 @@ import "package:test/test.dart";
 import "support/claude_stream_client_test_factory.dart";
 import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
+import "support/memory_host_json_store.dart";
 
 void main() {
   late List<FakeClaudeProcess> spawned;
@@ -14,12 +15,16 @@ void main() {
   late _FakeClock clock;
   late ClaudeSessionProcessRepository processes;
   late ClaudeWeeklyAllowanceService service;
+  late ClaudeAccountTokenStorage accountTokens;
 
   setUp(() {
     spawned = [];
     usageRequests = [];
     clock = _FakeClock(DateTime.utc(2026, 12, 14, 12));
+    accountTokens = ClaudeAccountTokenStorage(store: MemoryHostJsonStore());
     processes = ClaudeSessionProcessRepository(
+      accountTokens: accountTokens,
+      projectSettings: const ClaudeProjectSettingsApi(),
       supportsMcpAuthentication: true,
       processFactory: (spec) async {
         final process = FakeClaudeProcess();
@@ -68,7 +73,8 @@ void main() {
     answer(request: usageRequests.last, utilization: utilization);
   }
 
-  Future<void> startSession({required String sessionId}) => processes.ensureResident(
+  Future<void> startSession({required String sessionId, String? accountId}) => processes.ensureResident(
+    accountId: accountId,
     sessionId: sessionId,
     directory: "/tmp/project",
     createNew: true,
@@ -79,6 +85,22 @@ void main() {
     fastMode: false,
     allowedTools: const [],
   );
+
+  test("an added account's process is never asked about the computer's allowance", () async {
+    await accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
+    await startSession(sessionId: "11111111-1111-4111-8111-111111111111", accountId: "account-a");
+    expect(spawned, hasLength(1));
+
+    final reading = service.read();
+    while (usageRequests.isEmpty) {
+      await pump();
+    }
+    answer(request: usageRequests.single, utilization: 10);
+    await reading;
+
+    expect(spawned, hasLength(2), reason: "a probe on the computer's login answers instead");
+    expect(usageRequests.single.process, same(spawned.last));
+  });
 
   test("a read that starts while a probe is running joins it", () async {
     final first = service.read();

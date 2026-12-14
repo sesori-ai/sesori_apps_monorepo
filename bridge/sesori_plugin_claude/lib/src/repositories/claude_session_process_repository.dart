@@ -138,9 +138,10 @@ final class ClaudeSessionProcessRepository({
 
   bool isResident({required String sessionId}) => _resident.containsKey(sessionId);
 
-  /// Any session whose process runs now, to ask about the login rather than
-  /// the session; null when none runs.
-  String? get anyResidentSessionId => _resident.keys.firstOrNull;
+  /// Any session whose process runs now on the computer's own login, to ask
+  /// about that login rather than the session; null when none runs. An added
+  /// account's process would answer for that account instead.
+  String? get anyResidentSessionId => _resident.keys.where((id) => !_sessionAccounts.containsKey(id)).firstOrNull;
 
   /// The added account [sessionId]'s process runs on, or null for the
   /// computer's own login or no process.

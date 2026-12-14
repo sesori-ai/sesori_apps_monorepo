@@ -69,6 +69,8 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
   - A session on an account launches with the token in its environment. If the token is missing, the launch fails
     with a hint to sign the account in again. An idle process whose account was signed in again, or switched, is
     replaced on its next prompt, side question or start. A process with a turn in progress is kept.
+  - The weekly allowance is the computer login's: an added account's rate-limit events and turns never update it,
+    and its processes are never asked for usage.
   - A turn rejected with 401 on an added account fails only that turn. Its failed row asks to sign the account in
     again; the harness keeps running for the computer's login and other accounts.
   - Removing an account deletes its token first, then stops its processes. A running turn ends as failed, with a row

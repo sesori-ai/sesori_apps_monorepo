@@ -1348,6 +1348,36 @@ void main() {
       expect(failures, [ClaudePlugin.accountRejectedMessage]);
     });
 
+    test("keeps an added account's rate limits out of the computer's weekly allowance", () async {
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      await harness.createSession(accountId: "account-a");
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+
+      harness.processes.single.emit({
+        "type": "rate_limit_event",
+        "session_id": testSessionId,
+        "uuid": "rate-1",
+        "rate_limit_info": <String, Object?>{
+          "status": "allowed_warning",
+          "rateLimitType": "seven_day",
+          "utilization": 0.62,
+          "resetsAt": 4102444800,
+        },
+      });
+      harness.processes.single.emit(_result());
+      await pump();
+      await subscription.cancel();
+
+      expect(events.whereType<BridgeSseWeeklyAllowanceChanged>(), isEmpty);
+      final usageAsks = harness.processes.single.written.where(
+        (frame) => frame["type"] == "control_request" && frame.toString().contains("get_usage"),
+      );
+      expect(usageAsks, isEmpty, reason: "the account's process is not asked about the computer's allowance");
+    });
+
     test("launches nothing on an added account when the project sets its own Claude key", () async {
       await ClaudeAccountTokenStorage(
         store: harness.accountTokenStore,
