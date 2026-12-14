@@ -52,6 +52,7 @@ enum AppRouteDef(final String path) {
   settingsComputers("/settings/computers"),
   settingsCheckIns("/settings/check-ins"),
   settingsSkills("/settings/skills"),
+  settingsSecrets("/settings/secrets"),
   settingsHarnesses("/settings/harnesses"),
   settingsHarnessDetail("/settings/harnesses/:$pluginIdPathParam"),
   settingsProfile("/settings/profile"),
@@ -98,6 +99,7 @@ sealed class const AppRoute() {
   const factory settingsComputers() = AppRouteSettingsComputers;
   const factory settingsCheckIns() = AppRouteSettingsCheckIns;
   const factory settingsSkills() = AppRouteSettingsSkills;
+  const factory settingsSecrets() = AppRouteSettingsSecrets;
   const factory settingsHarnesses({
     required HarnessSettingsPresentation presentation,
   }) = AppRouteSettingsHarnesses;
@@ -137,6 +139,7 @@ sealed class const AppRoute() {
       AppRouteDef.settingsComputers => const AppRoute.settingsComputers(),
       AppRouteDef.settingsCheckIns => const AppRoute.settingsCheckIns(),
       AppRouteDef.settingsSkills => const AppRoute.settingsSkills(),
+      AppRouteDef.settingsSecrets => const AppRoute.settingsSecrets(),
       AppRouteDef.settingsHarnesses => AppRouteSettingsHarnesses.fromParams(queryParams: queryParams),
       AppRouteDef.settingsHarnessDetail => AppRouteSettingsHarnessDetail.fromParams(
         pathParams: pathParams,
@@ -274,6 +277,14 @@ class const AppRouteSettingsCheckIns() extends AppRoute {
 class const AppRouteSettingsSkills() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.settingsSkills;
+
+  @override
+  String buildPath() => def.path;
+}
+
+class const AppRouteSettingsSecrets() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.settingsSecrets;
 
   @override
   String buildPath() => def.path;

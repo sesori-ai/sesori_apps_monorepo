@@ -31,6 +31,9 @@ class const BridgeSettingsSection({
   /// place of their own.
   required final VoidCallback? onOpenHarnesses,
 
+  /// Opens Settings › Secrets, the secrets the computer keeps for agents.
+  required final VoidCallback onOpenSecrets,
+
   /// Switches to a computer picked from the computer entry's menu.
   required final ComputerSwitchCallback onSwitchComputer,
 
@@ -73,6 +76,16 @@ class const BridgeSettingsSection({
             onTap: offline ? null : onOpenHarnesses,
           ),
         ),
+      (
+        "secrets",
+        PregoGroupedRow(
+          key: const Key("bridge-settings-secrets"),
+          icon: TablerRegular.key,
+          title: Text(context.loc.settingsSecretsTitle),
+          trailing: const Icon(TablerRegular.chevron_right),
+          onTap: offline ? null : onOpenSecrets,
+        ),
+      ),
       ("yolo", const _YoloSettingsRow()),
       if (showPreventSleep) ("prevent_sleep", const _PreventSleepSettingsRow()),
       if (showReleaseTrack) ("release_track", const _ReleaseTrackSettingsRow()),

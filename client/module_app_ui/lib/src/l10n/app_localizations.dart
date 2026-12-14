@@ -9250,6 +9250,138 @@ abstract class AppLocalizations {
   /// **'Skills'**
   String get settingsSkillsTitle;
 
+  /// Settings page and row listing the secrets the computer keeps for agents.
+  ///
+  /// In en, this message translates to:
+  /// **'Secrets'**
+  String get settingsSecretsTitle;
+
+  /// No description provided for @settingsSecretsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys and logins your agents asked for on this computer. Values are never shown here or sent to your phone again.'**
+  String get settingsSecretsIntro;
+
+  /// Settings › Secrets section of secrets the computer keeps in memory for a day at most.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted after a day'**
+  String get settingsSecretsEphemeralSection;
+
+  /// No description provided for @settingsSecretsPersistentSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept until you remove them'**
+  String get settingsSecretsPersistentSection;
+
+  /// No description provided for @settingsSecretsAskedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked by {agent}'**
+  String settingsSecretsAskedBy(String agent);
+
+  /// How long until the computer deletes a secret.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h left'**
+  String settingsSecretsHoursLeft(int hours);
+
+  /// No description provided for @settingsSecretsMinutesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m left'**
+  String settingsSecretsMinutesLeft(int minutes);
+
+  /// When a command last ran with the secret, e.g. 'Last used 3h ago'.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used {when}'**
+  String settingsSecretsLastUsed(String when);
+
+  /// No description provided for @settingsSecretsNeverUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Never used'**
+  String get settingsSecretsNeverUsed;
+
+  /// Tag on a secret whose runs go ahead without asking for approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allowed'**
+  String get settingsSecretsAlwaysAllowed;
+
+  /// No description provided for @settingsSecretsActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for {title}'**
+  String settingsSecretsActions(String title);
+
+  /// No description provided for @settingsSecretsStopAlwaysAllowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop always allowing'**
+  String get settingsSecretsStopAlwaysAllowing;
+
+  /// No description provided for @settingsSecretsRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get settingsSecretsRemove;
+
+  /// No description provided for @settingsSecretsRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{title}”?'**
+  String settingsSecretsRemoveTitle(String title);
+
+  /// No description provided for @settingsSecretsRemoveMessageKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer deletes it now. {agent} has to ask you again the next time it needs this key.'**
+  String settingsSecretsRemoveMessageKey(String agent);
+
+  /// No description provided for @settingsSecretsRemoveMessageLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer deletes it now. {agent} has to ask you again the next time it needs this login.'**
+  String settingsSecretsRemoveMessageLogin(String agent);
+
+  /// No description provided for @settingsSecretsRemoveMessageNoAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer deletes it now. The agent has to ask you again the next time it needs it.'**
+  String get settingsSecretsRemoveMessageNoAgent;
+
+  /// No description provided for @settingsSecretsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No secrets yet'**
+  String get settingsSecretsEmptyTitle;
+
+  /// No description provided for @settingsSecretsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When an agent asks you for a key or a login, it shows up here. You can remove it at any time.'**
+  String get settingsSecretsEmptyBody;
+
+  /// No description provided for @settingsSecretsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the secrets'**
+  String get settingsSecretsLoadFailed;
+
+  /// No description provided for @settingsSecretsNeedBridgeUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Sesori on your computer to manage secrets.'**
+  String get settingsSecretsNeedBridgeUpdate;
+
+  /// No description provided for @settingsSecretsChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your computer. Try again.'**
+  String get settingsSecretsChangeFailed;
+
   /// Section title on Settings › Skills for skills every agent and Sesori load.
   ///
   /// In en, this message translates to:

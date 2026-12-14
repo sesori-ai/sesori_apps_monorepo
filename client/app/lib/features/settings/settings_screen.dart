@@ -69,6 +69,7 @@ class const _MobileSettingsView() extends StatelessWidget {
       onOpenHarnesses: () => context.pushRoute(
         const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.pushed),
       ),
+      onOpenSecrets: () => context.pushRoute(const AppRoute.settingsSecrets()),
       onOpenDefaultInput: () => context.pushRoute(const AppRoute.settingsDefaultInput()),
       onReportIssue: () => context.pushRoute(const AppRoute.settingsReportIssue()),
       onOpenRateSesori: () => unawaited(_openRateSesori(context: context)),

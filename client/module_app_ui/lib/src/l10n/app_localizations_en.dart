@@ -5442,6 +5442,91 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSkillsTitle => 'Skills';
 
   @override
+  String get settingsSecretsTitle => 'Secrets';
+
+  @override
+  String get settingsSecretsIntro =>
+      'Keys and logins your agents asked for on this computer. Values are never shown here or sent to your phone again.';
+
+  @override
+  String get settingsSecretsEphemeralSection => 'Deleted after a day';
+
+  @override
+  String get settingsSecretsPersistentSection => 'Kept until you remove them';
+
+  @override
+  String settingsSecretsAskedBy(String agent) {
+    return 'Asked by $agent';
+  }
+
+  @override
+  String settingsSecretsHoursLeft(int hours) {
+    return '${hours}h left';
+  }
+
+  @override
+  String settingsSecretsMinutesLeft(int minutes) {
+    return '${minutes}m left';
+  }
+
+  @override
+  String settingsSecretsLastUsed(String when) {
+    return 'Last used $when';
+  }
+
+  @override
+  String get settingsSecretsNeverUsed => 'Never used';
+
+  @override
+  String get settingsSecretsAlwaysAllowed => 'Always allowed';
+
+  @override
+  String settingsSecretsActions(String title) {
+    return 'Actions for $title';
+  }
+
+  @override
+  String get settingsSecretsStopAlwaysAllowing => 'Stop always allowing';
+
+  @override
+  String get settingsSecretsRemove => 'Remove';
+
+  @override
+  String settingsSecretsRemoveTitle(String title) {
+    return 'Remove “$title”?';
+  }
+
+  @override
+  String settingsSecretsRemoveMessageKey(String agent) {
+    return 'Your computer deletes it now. $agent has to ask you again the next time it needs this key.';
+  }
+
+  @override
+  String settingsSecretsRemoveMessageLogin(String agent) {
+    return 'Your computer deletes it now. $agent has to ask you again the next time it needs this login.';
+  }
+
+  @override
+  String get settingsSecretsRemoveMessageNoAgent =>
+      'Your computer deletes it now. The agent has to ask you again the next time it needs it.';
+
+  @override
+  String get settingsSecretsEmptyTitle => 'No secrets yet';
+
+  @override
+  String get settingsSecretsEmptyBody =>
+      'When an agent asks you for a key or a login, it shows up here. You can remove it at any time.';
+
+  @override
+  String get settingsSecretsLoadFailed => 'Couldn\'t load the secrets';
+
+  @override
+  String get settingsSecretsNeedBridgeUpdate => 'Update Sesori on your computer to manage secrets.';
+
+  @override
+  String get settingsSecretsChangeFailed => 'Couldn\'t reach your computer. Try again.';
+
+  @override
   String get settingsSkillsEveryone => 'Everyone · Sesori and all agents';
 
   @override

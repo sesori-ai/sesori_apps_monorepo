@@ -30,6 +30,7 @@ enum DesktopSettingsTab() {
 enum _BridgeSubpage() {
   harnesses,
   computers,
+  secrets,
 }
 
 /// Root presentation, not a product route: the underlying session stays mounted.
@@ -534,6 +535,7 @@ class const _DesktopBridgeSettingsTab({
         MaterialPage<void>(
           child: _DesktopBridgeSettingsPage(
             onOpenHarnesses: () => onShowSubpage(subpage: _BridgeSubpage.harnesses),
+            onOpenSecrets: () => onShowSubpage(subpage: _BridgeSubpage.secrets),
             onSwitchComputer: _switchComputer,
             onManageComputers: () => onShowSubpage(subpage: _BridgeSubpage.computers),
           ),
@@ -547,6 +549,12 @@ class const _DesktopBridgeSettingsTab({
                 chrome: SettingsPageInWindowSubpage(title: context.loc.computersTitle, onBack: _back),
                 onSwitchComputer: _switchComputer,
                 localBridgeTurnOffActionBuilder: (_) => const _TurnOffLocalBridgeAction(),
+              ),
+              _BridgeSubpage.secrets => BlocProvider(
+                create: (_) => SecretsCubit(repository: getIt<SecretsRepository>()),
+                child: SecretsSettingsView(
+                  chrome: SettingsPageInWindowSubpage(title: context.loc.settingsSecretsTitle, onBack: _back),
+                ),
               ),
             },
           ),
@@ -582,6 +590,7 @@ class const _TurnOffLocalBridgeAction() extends StatelessWidget {
 
 class const _DesktopBridgeSettingsPage({
   required final VoidCallback onOpenHarnesses,
+  required final VoidCallback onOpenSecrets,
   required final ComputerSwitchCallback onSwitchComputer,
   required final VoidCallback onManageComputers,
 }) extends StatelessWidget {
@@ -610,6 +619,7 @@ class const _DesktopBridgeSettingsPage({
                   title: loc.desktopSettingsConnectedBridge,
                   description: loc.desktopSettingsConnectedBridgeDescription,
                   onOpenHarnesses: onOpenHarnesses,
+                  onOpenSecrets: onOpenSecrets,
                   onSwitchComputer: onSwitchComputer,
                   onManageComputers: onManageComputers,
                 ),
