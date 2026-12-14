@@ -466,6 +466,83 @@ void main() {
       expect(aResponse.id, "a-request");
     });
 
+    test("a phone rejected as unknown can retry on the same connection once enrolled", () async {
+      final phone = await _SigningPhone.create(crypto: crypto);
+      final directory = FakeDeviceKeyDirectoryRepository();
+      final relay = await connect(directory: directory);
+
+      final rejected = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 7,
+        message: await phone.signedKeyExchange(),
+      );
+      expect(
+        RelayMessage.fromJson(jsonDecodeMap(utf8.decode(rejected))),
+        const RelayMessage.keyExchangeRejected(reason: KeyExchangeRejectedReason.unknownDeviceKey),
+      );
+
+      directory.enrolledDeviceKeys.add(phone.encodedDeviceKey);
+      final reply = await exchange(
+        socket: relay.socket,
+        messages: relay.messages,
+        connId: 7,
+        message: await phone.signedKeyExchange(),
+      );
+      final ready = await _decryptReady(response: reply, phoneKeyPair: phone.ephemeralKeyPair);
+      expect(ready.bridgeId, "br_first001");
+      await relay.harness.session.firstPhoneConnected.timeout(const Duration(seconds: 2));
+    });
+
+    test("a ready that fails to send ends the relay connection, as before", () async {
+      final phone = await _SigningPhone.create(crypto: crypto);
+      final relay = await connect(
+        directory: FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey}),
+      );
+      relay.harness.relayClient.failNextSend = true;
+
+      relay.socket.add(<int>[0, 7, ...utf8.encode(jsonEncode((await phone.signedKeyExchange()).toJson()))]);
+
+      final reconnected = await relay.harness.relayServer.nextClient();
+      expect(jsonDecodeMap(await reconnected.firstWhere((data) => data is String) as String)["type"], "auth");
+    });
+
+    test("a handshake still resolving when the relay reconnects is dropped with its parked frames", () async {
+      final phone = await _SigningPhone.create(crypto: crypto);
+      final directory = FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey});
+      final relay = await connect(directory: directory);
+      final directoryRead = Completer<void>();
+      directory.delay = directoryRead.future;
+
+      relay.socket.add(<int>[0, 7, ...utf8.encode(jsonEncode((await phone.signedKeyExchange()).toJson()))]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await relay.socket.close();
+
+      final socket = await relay.harness.relayServer.nextClient();
+      final messages = StreamIterator<dynamic>(socket);
+      addTearDown(messages.cancel);
+      expect(await messages.moveNext(), isTrue, reason: "auth");
+      directoryRead.complete();
+      directory.delay = null;
+
+      // The old handshake must not answer on the new relay connection.
+      final next = messages.moveNext();
+      final stray = await Future.any<bool>([
+        next.then((_) => true),
+        Future<bool>.delayed(const Duration(milliseconds: 200), () => false),
+      ]);
+      expect(stray, isFalse, reason: "no ready from the old relay connection's handshake");
+
+      // The same connection id starts cleanly on the new relay connection.
+      final newPhone = await _SigningPhone.create(crypto: crypto);
+      directory.enrolledDeviceKeys.add(newPhone.encodedDeviceKey);
+      socket.add(<int>[0, 7, ...utf8.encode(jsonEncode((await newPhone.signedKeyExchange()).toJson()))]);
+      expect(await next, isTrue);
+      final reply = messages.current as List<int>;
+      expect(reply.sublist(0, 2), [0, 7]);
+      await _decryptReady(response: reply.sublist(2), phoneKeyPair: newPhone.ephemeralKeyPair);
+    });
+
     test("a directory fetch failure rejects legacy and signed exchanges alike", () async {
       final phone = await _SigningPhone.create(crypto: crypto);
       final directory = FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey})

@@ -5,24 +5,27 @@ import "package:http/http.dart" as http;
 import "package:http/testing.dart";
 import "package:sesori_bridge/src/auth/auth_api.dart";
 import "package:sesori_bridge/src/auth/device_key_directory_repository.dart";
+import "package:sesori_bridge/src/auth/token_refresher.dart";
 import "package:sesori_bridge/src/foundation/abortable_request.dart";
 import "package:test/test.dart";
 
-import "../helpers/test_helpers.dart";
+import "../helpers/first_session_milestone_test_support.dart" show unsignedJwt;
 
 const _phoneKey = "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
 const _newPhoneKey = "2bk9+6Y2yfvFyNmXmmWhTcoBEXgJOR09cHjyF00fVKU=";
+final _staleToken = unsignedJwt(userId: "user-a");
+final _freshToken = "${unsignedJwt(userId: "user-a")}-fresh";
 
 void main() {
   late _DirectoryServer server;
   late DateTime now;
-  late FakeTokenRefresher tokenRefresher;
+  late _Tokens tokenRefresher;
   late DeviceKeyDirectoryRepository repository;
 
   setUp(() {
     server = _DirectoryServer();
     now = DateTime.utc(2026, 12, 14, 12);
-    tokenRefresher = FakeTokenRefresher(token: "stale", refreshedToken: "fresh");
+    tokenRefresher = _Tokens(token: _staleToken, refreshedToken: _freshToken);
     repository = DeviceKeyDirectoryRepository(
       api: AuthApi(
         authBackendUrl: "http://auth.test",
@@ -83,11 +86,39 @@ void main() {
   });
 
   test("a 401 retries once with a refreshed token", () async {
-    server.acceptedToken = "fresh";
+    server.acceptedToken = _freshToken;
     server.deviceKeys = [_phoneKey];
 
     expect(await repository.isEnrolled(deviceKey: _phoneKey), isTrue);
     expect(tokenRefresher.forceRefreshValues, [false, true]);
+  });
+
+  test("another account never reads the previous account's cache", () async {
+    server.deviceKeys = [_phoneKey];
+    expect(await repository.isEnrolled(deviceKey: _phoneKey), isTrue);
+    expect(await repository.legacyClientsRefused(), isFalse);
+
+    final otherAccount = unsignedJwt(userId: "user-b");
+    tokenRefresher.token = otherAccount;
+    server
+      ..acceptedToken = otherAccount
+      ..deviceKeys = []
+      ..legacyClientsRefused = true;
+
+    expect(await repository.isEnrolled(deviceKey: _phoneKey), isFalse);
+    expect(await repository.legacyClientsRefused(), isTrue);
+    expect(server.fetches, 2);
+  });
+
+  test("a token without a readable account is never served from the cache", () async {
+    tokenRefresher.token = "opaque";
+    server
+      ..acceptedToken = "opaque"
+      ..deviceKeys = [_phoneKey];
+
+    await repository.isEnrolled(deviceKey: _phoneKey);
+    await repository.isEnrolled(deviceKey: _phoneKey);
+    expect(server.fetches, 2);
   });
 
   test("a failed fetch throws (fail closed)", () async {
@@ -102,7 +133,7 @@ class _DirectoryServer() {
   List<String> deviceKeys = [];
   bool legacyClientsRefused = false;
   int statusCode = 200;
-  String acceptedToken = "stale";
+  String acceptedToken = _staleToken;
   int fetches = 0;
 
   Future<http.Response> handle(http.Request request) async {
@@ -118,5 +149,15 @@ class _DirectoryServer() {
       }),
       200,
     );
+  }
+}
+
+class _Tokens({required var String token, required final String refreshedToken}) implements TokenRefresher {
+  final List<bool> forceRefreshValues = [];
+
+  @override
+  Future<String> getAccessToken({bool forceRefresh = false}) async {
+    forceRefreshValues.add(forceRefresh);
+    return forceRefresh ? refreshedToken : token;
   }
 }

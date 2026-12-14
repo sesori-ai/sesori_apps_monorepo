@@ -3550,98 +3550,108 @@ class OrchestratorSession._({
     required RelayConnection connection,
     required Map<int, Object> activePhoneIncarnations,
   }) async {
-    // Frames parked behind a handshake still resolving, per connection.
+    // Frames parked behind a handshake still resolving, per connection. Owned
+    // by this relay connection: cleared when the loop ends, so no handshake
+    // or parked frame outlives a relay reconnect.
     final pendingHandshakes = <int, List<Uint8List>>{};
     // A handshake reply that fails to send ends this loop, as it did when the
-    // handshake ran inline.
-    final handshakeFailure = Completer<bool>();
-    handshakeFailure.future.ignore();
-    var hasMessage = await Future.any([firstRead, handshakeFailure.future]);
-    while (hasMessage) {
-      processMessage:
-      {
-        final msg = iterator.current;
-        if (_cancelled) {
-          return;
-        }
+    // handshake ran inline: the failure is kept and the read is cancelled.
+    (Object, StackTrace)? handshakeFailure;
+    try {
+      var hasMessage = await firstRead;
+      while (hasMessage) {
+        processMessage:
+        {
+          final msg = iterator.current;
+          if (_cancelled) {
+            return;
+          }
 
-        Log.v("relay msg: isText=${msg.isText} len=${msg.data.length}");
+          Log.v("relay msg: isText=${msg.isText} len=${msg.data.length}");
 
-        if (msg.isText) {
-          final Map<String, dynamic> controlJson;
-          final RelayControlMessage control;
-          try {
-            controlJson = jsonDecodeMap(utf8.decode(msg.data));
-            control = RelayControlMessage.fromJson(controlJson);
-          } on Object catch (error, stackTrace) {
-            Log.w("failed to parse relay control message", error, stackTrace);
+          if (msg.isText) {
+            final Map<String, dynamic> controlJson;
+            final RelayControlMessage control;
+            try {
+              controlJson = jsonDecodeMap(utf8.decode(msg.data));
+              control = RelayControlMessage.fromJson(controlJson);
+            } on Object catch (error, stackTrace) {
+              Log.w("failed to parse relay control message", error, stackTrace);
+              break processMessage;
+            }
+
+            switch (control) {
+              case PhoneConnectedMessage(:final connId):
+                Log.v("phone_connected connID=$connId");
+              case PhoneDisconnectedMessage(:final connId):
+                Log.v("phone_disconnected connID=$connId");
+                activePhoneIncarnations.remove(connId);
+                pendingHandshakes.remove(connId);
+                _sseManager.unsubscribe(connID: connId);
+                _sessionViewTracker.releaseConnection(connID: connId);
+              case UnknownRelayControlMessage():
+                // The relay deploys on its own schedule, so a newer relay can
+                // send control types this bridge does not know yet.
+                Log.d("ignoring relay control message of unknown type ${controlJson["type"]}");
+            }
             break processMessage;
           }
 
-          switch (control) {
-            case PhoneConnectedMessage(:final connId):
-              Log.v("phone_connected connID=$connId");
-            case PhoneDisconnectedMessage(:final connId):
-              Log.v("phone_disconnected connID=$connId");
-              activePhoneIncarnations.remove(connId);
-              pendingHandshakes.remove(connId);
-              _sseManager.unsubscribe(connID: connId);
-              _sessionViewTracker.releaseConnection(connID: connId);
-            case UnknownRelayControlMessage():
-              // The relay deploys on its own schedule, so a newer relay can
-              // send control types this bridge does not know yet.
-              Log.d("ignoring relay control message of unknown type ${controlJson["type"]}");
+          if (msg.data.length < 2) {
+            Log.v("binary too short: ${msg.data.length}");
+            break processMessage;
           }
-          break processMessage;
-        }
 
-        if (msg.data.length < 2) {
-          Log.v("binary too short: ${msg.data.length}");
-          break processMessage;
-        }
+          final connID = ByteData.sublistView(msg.data).getUint16(0, Endian.big);
+          final payload = Uint8List.sublistView(msg.data, 2);
+          if (payload.isEmpty) {
+            Log.v("empty payload for connID=$connID");
+            break processMessage;
+          }
 
-        final connID = ByteData.sublistView(msg.data).getUint16(0, Endian.big);
-        final payload = Uint8List.sublistView(msg.data, 2);
-        if (payload.isEmpty) {
-          Log.v("empty payload for connID=$connID");
-          break processMessage;
-        }
+          Log.v("binary: connID=$connID payloadLen=${payload.length} firstByte=0x${payload[0].toRadixString(16)}");
 
-        Log.v("binary: connID=$connID payloadLen=${payload.length} firstByte=0x${payload[0].toRadixString(16)}");
+          // Frames of a connection whose handshake is still resolving wait
+          // behind it, in order.
+          if (pendingHandshakes[connID] case final parked?) {
+            parked.add(payload);
+            break processMessage;
+          }
+          if (payload[0] == RelayProtocol.jsonStartByte) {
+            // A key exchange can wait on the device-key directory, so it
+            // resolves off this loop and other connections keep flowing.
+            final parked = <Uint8List>[payload];
+            pendingHandshakes[connID] = parked;
+            unawaited(
+              _drainHandshake(
+                connection: connection,
+                connID: connID,
+                parked: parked,
+                pendingHandshakes: pendingHandshakes,
+                activePhoneIncarnations: activePhoneIncarnations,
+              ).onError<Object>((error, stackTrace) {
+                handshakeFailure ??= (error, stackTrace);
+                unawaited(iterator.cancel());
+              }),
+            );
+            break processMessage;
+          }
 
-        // Frames of a connection whose handshake is still resolving wait
-        // behind it, in order.
-        if (pendingHandshakes[connID] case final parked?) {
-          parked.add(payload);
-          break processMessage;
-        }
-        if (payload[0] == RelayProtocol.jsonStartByte) {
-          // A key exchange can wait on the device-key directory, so it
-          // resolves off this loop and other connections keep flowing.
-          final parked = <Uint8List>[payload];
-          pendingHandshakes[connID] = parked;
-          unawaited(
-            _drainHandshake(
-              connection: connection,
-              connID: connID,
-              parked: parked,
-              pendingHandshakes: pendingHandshakes,
-              activePhoneIncarnations: activePhoneIncarnations,
-            ).onError<Object>((error, stackTrace) {
-              if (!handshakeFailure.isCompleted) handshakeFailure.completeError(error, stackTrace);
-            }),
+          await _processEncryptedFrame(
+            connection: connection,
+            connID: connID,
+            payload: payload,
+            activePhoneIncarnations: activePhoneIncarnations,
+            isCurrent: () => !_cancelled,
           );
-          break processMessage;
         }
-
-        await _processEncryptedFrame(
-          connection: connection,
-          connID: connID,
-          payload: payload,
-          activePhoneIncarnations: activePhoneIncarnations,
-        );
+        hasMessage = await iterator.moveNext();
       }
-      hasMessage = await Future.any([iterator.moveNext(), handshakeFailure.future]);
+      if (handshakeFailure case (final error, final stackTrace)) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+    } finally {
+      pendingHandshakes.clear();
     }
   }
 
@@ -3665,6 +3675,7 @@ class OrchestratorSession._({
             connID: connID,
             payload: payload,
             activePhoneIncarnations: activePhoneIncarnations,
+            isCurrent: isCurrent,
           );
           continue;
         }
@@ -3765,6 +3776,7 @@ class OrchestratorSession._({
     required int connID,
     required Uint8List payload,
     required Map<int, Object> activePhoneIncarnations,
+    required bool Function() isCurrent,
   }) async {
     Log.v(
       "checking protocolVersion: payload[0]=0x${payload[0].toRadixString(16)} expected=0x${protocolVersion.toRadixString(16)}",
@@ -3777,6 +3789,9 @@ class OrchestratorSession._({
       } on Object catch (error, stackTrace) {
         decryptFailure = (error, stackTrace);
       }
+      // A parked frame can outlive its relay connection or phone while it
+      // decrypts; it must not touch the next connection's state.
+      if (!isCurrent()) return;
 
       final phoneIncarnation = activePhoneIncarnations[connID];
       if (phoneIncarnation != null) {
@@ -3842,6 +3857,7 @@ class OrchestratorSession._({
         Log.w("failed to encrypt resume ack for connID=$connID", error, stackTrace);
         return;
       }
+      if (!isCurrent()) return;
 
       try {
         final outcome = _sendIfCurrent(
