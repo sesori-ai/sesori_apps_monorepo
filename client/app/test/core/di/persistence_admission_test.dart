@@ -106,7 +106,11 @@ void main() {
         );
         expect(await getIt<AuthSession>().restoreLocalSession(), isTrue);
         expect((getIt<AuthSession>().currentState as AuthAuthenticated).user.id, "fixture-user");
-        expect(await getIt<RoomKeyStorage>().getRoomKey(), List<int>.filled(32, 7));
+        // Imported, then deleted by RoomKeyRecordStorage on its first read.
+        expect(
+          await getIt<SecureStorageRepository>().read(key: CoreSecretKey.relayRoomKey),
+          base64Url.encode(List<int>.filled(32, 7)),
+        );
         return _disabledBootstrap();
       },
     );

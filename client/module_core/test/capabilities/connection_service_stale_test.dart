@@ -4,8 +4,10 @@ import "dart:convert";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
-import "package:sesori_dart_core/src/capabilities/relay/room_key_storage.dart";
+import "package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart";
+import "package:sesori_dart_core/src/capabilities/relay/room_key_record_storage.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
@@ -28,7 +30,9 @@ class _TestRelayClientFactory({required final RelayClient _client}) extends Rela
   RelayClient call({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
   }) => _client;
@@ -49,7 +53,7 @@ void main() {
 
   group("ConnectionService stale reconnect", () {
     late MockRelayCryptoService cryptoService;
-    late MockRoomKeyStorage roomKeyStorage;
+    late MockRoomKeyRecordStorage roomKeyStorage;
     late MockAuthTokenProvider authTokenProvider;
     late MockAuthSession authSession;
     late MockLifecycleSource lifecycleSource;
@@ -71,7 +75,7 @@ void main() {
 
     setUp(() {
       cryptoService = MockRelayCryptoService();
-      roomKeyStorage = MockRoomKeyStorage();
+      roomKeyStorage = MockRoomKeyRecordStorage();
       authTokenProvider = MockAuthTokenProvider();
       authSession = MockAuthSession();
       lifecycleSource = MockLifecycleSource();
@@ -93,6 +97,8 @@ void main() {
       service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -297,6 +303,8 @@ void main() {
       final staleService = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,

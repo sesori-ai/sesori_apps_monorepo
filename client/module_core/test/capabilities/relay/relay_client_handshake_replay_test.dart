@@ -8,32 +8,42 @@ import "package:cryptography/cryptography.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/utils/bounded_json_encoder.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 import "package:web_socket_channel/web_socket_channel.dart";
 
-class _MockRoomKeyStorage() extends Mock implements RoomKeyStorage;
+class MockRoomKeyRecordStorage() extends Mock implements RoomKeyRecordStorage;
 
 Uint8List _currentFrame({required StreamIterator<Object?> outgoing}) => switch (outgoing.current) {
   final List<int> bytes => Uint8List.fromList(bytes),
   final other => fail("expected a binary frame, got ${other.runtimeType.toString()}"),
 };
 
+const _bridgeId = "br_test1234";
+
+RoomKeyRecord _record({required List<int> roomKey}) =>
+    RoomKeyRecord(bridgeId: _bridgeId, identityKey: "fixture-identity-key", roomKey: base64Url.encode(roomKey));
+
 void main() {
+  setUpAll(() => registerFallbackValue(_record(roomKey: List<int>.filled(32, 0))));
+
   test("disconnect closes an active SSE stream without encryption errors", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
+    final roomKeyStorage = MockRoomKeyRecordStorage();
+    when(() => roomKeyStorage.read(bridgeId: _bridgeId)).thenAnswer((_) async => _record(roomKey: roomKey));
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
       relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       channelConnector: (_) => socket.channel,
       boundedJsonEncoder: null,
       maxPlaintextMessageBytes: RelayProtocol.maxPlaintextMessageBytes,
-      bridgeId: null,
+      bridgeId: _bridgeId,
     );
     final outgoing = StreamIterator<Object?>(socket.outgoing);
     addTearDown(() async {
@@ -66,18 +76,20 @@ void main() {
 
   test("replays resume when the bridge reconnects during handshake", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
+    final roomKeyStorage = MockRoomKeyRecordStorage();
+    when(() => roomKeyStorage.read(bridgeId: _bridgeId)).thenAnswer((_) async => _record(roomKey: roomKey));
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
       relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       channelConnector: (_) => socket.channel,
       boundedJsonEncoder: null,
       maxPlaintextMessageBytes: RelayProtocol.maxPlaintextMessageBytes,
-      bridgeId: null,
+      bridgeId: _bridgeId,
     );
     final outgoing = StreamIterator<Object?>(socket.outgoing);
     addTearDown(() async {
@@ -111,23 +123,25 @@ void main() {
     await connectFuture.timeout(const Duration(seconds: 1));
     expect(client.isConnected, isTrue);
     expect(client.didResume, isTrue);
-    verifyNever(roomKeyStorage.clearRoomKey);
+    verifyNever(() => roomKeyStorage.write(record: any(named: "record")));
   });
 
   test("surfaces presence notices for any of the account's bridges", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
+    final roomKeyStorage = MockRoomKeyRecordStorage();
+    when(() => roomKeyStorage.read(bridgeId: _bridgeId)).thenAnswer((_) async => _record(roomKey: roomKey));
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
       relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       channelConnector: (_) => socket.channel,
       boundedJsonEncoder: null,
       maxPlaintextMessageBytes: RelayProtocol.maxPlaintextMessageBytes,
-      bridgeId: "br_test1234",
+      bridgeId: _bridgeId,
     );
     final outgoing = StreamIterator<Object?>(socket.outgoing);
     addTearDown(() async {
@@ -155,8 +169,8 @@ void main() {
 
   test("request envelope bounded encoding preserves exact bytes and yields", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
+    final roomKeyStorage = MockRoomKeyRecordStorage();
+    when(() => roomKeyStorage.read(bridgeId: _bridgeId)).thenAnswer((_) async => _record(roomKey: roomKey));
     final socket = _FakeWebSocket();
     var yields = 0;
     final serializationStarted = Completer<void>();
@@ -165,6 +179,8 @@ void main() {
       relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       channelConnector: (_) => socket.channel,
       boundedJsonEncoder: BoundedJsonEncoder(
@@ -178,7 +194,7 @@ void main() {
         },
       ),
       maxPlaintextMessageBytes: RelayProtocol.maxPlaintextMessageBytes,
-      bridgeId: null,
+      bridgeId: _bridgeId,
     );
     final outgoing = StreamIterator<Object?>(socket.outgoing);
     addTearDown(() async {
@@ -232,18 +248,20 @@ void main() {
 
   test("decodes deflated and plain responses, small inline and large in the background", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
+    final roomKeyStorage = MockRoomKeyRecordStorage();
+    when(() => roomKeyStorage.read(bridgeId: _bridgeId)).thenAnswer((_) async => _record(roomKey: roomKey));
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
       relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       channelConnector: (_) => socket.channel,
       boundedJsonEncoder: null,
       maxPlaintextMessageBytes: RelayProtocol.maxPlaintextMessageBytes,
-      bridgeId: null,
+      bridgeId: _bridgeId,
     );
     final outgoing = StreamIterator<Object?>(socket.outgoing);
     addTearDown(() async {
@@ -302,8 +320,8 @@ void main() {
 
   test("request prepared before socket disconnect is not dispatched", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
+    final roomKeyStorage = MockRoomKeyRecordStorage();
+    when(() => roomKeyStorage.read(bridgeId: _bridgeId)).thenAnswer((_) async => _record(roomKey: roomKey));
     final socket = _FakeWebSocket();
     final serializationStarted = Completer<void>();
     final serializationGate = Completer<void>();
@@ -311,6 +329,8 @@ void main() {
       relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       channelConnector: (_) => socket.channel,
       boundedJsonEncoder: BoundedJsonEncoder(
@@ -323,7 +343,7 @@ void main() {
         },
       ),
       maxPlaintextMessageBytes: RelayProtocol.maxPlaintextMessageBytes,
-      bridgeId: null,
+      bridgeId: _bridgeId,
     );
     final outgoing = StreamIterator<Object?>(socket.outgoing);
     addTearDown(() async {
@@ -363,8 +383,8 @@ void main() {
 
   test("request envelope reports exact bytes through reduced max seam", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
+    final roomKeyStorage = MockRoomKeyRecordStorage();
+    when(() => roomKeyStorage.read(bridgeId: _bridgeId)).thenAnswer((_) async => _record(roomKey: roomKey));
     final socket = _FakeWebSocket();
     const request = RelayRequest(
       id: "max-request",
@@ -378,11 +398,13 @@ void main() {
       relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       channelConnector: (_) => socket.channel,
       boundedJsonEncoder: BoundedJsonEncoder(chunkSize: 8, yieldTurn: () async {}),
       maxPlaintextMessageBytes: expectedBytes.length - 1,
-      bridgeId: null,
+      bridgeId: _bridgeId,
     );
     final outgoing = StreamIterator<Object?>(socket.outgoing);
     addTearDown(() async {
@@ -411,18 +433,20 @@ void main() {
 
   test("SSE subscription asks for stored attachment references and deflated events", () async {
     final roomKey = Uint8List.fromList(List<int>.generate(32, (index) => index));
-    final roomKeyStorage = _MockRoomKeyStorage();
-    when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
+    final roomKeyStorage = MockRoomKeyRecordStorage();
+    when(() => roomKeyStorage.read(bridgeId: _bridgeId)).thenAnswer((_) async => _record(roomKey: roomKey));
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
       relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
+      deviceSigner: MockRelayDeviceSigner(),
+      bridgeKeyLookup: MockBridgeKeyLookup(),
       authToken: null,
       channelConnector: (_) => socket.channel,
       boundedJsonEncoder: null,
       maxPlaintextMessageBytes: RelayProtocol.maxPlaintextMessageBytes,
-      bridgeId: null,
+      bridgeId: _bridgeId,
     );
     final outgoing = StreamIterator<Object?>(socket.outgoing);
     addTearDown(() async {

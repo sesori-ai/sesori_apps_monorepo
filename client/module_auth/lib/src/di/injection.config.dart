@@ -22,6 +22,7 @@ import 'package:sesori_auth/src/interfaces/auth_session.dart' as _i279;
 import 'package:sesori_auth/src/interfaces/auth_token_provider.dart' as _i264;
 import 'package:sesori_auth/src/interfaces/bridge_identity_key_registrar.dart'
     as _i369;
+import 'package:sesori_auth/src/interfaces/device_key_enrollment.dart' as _i951;
 import 'package:sesori_auth/src/interfaces/oauth_flow_provider.dart' as _i798;
 import 'package:sesori_auth/src/key_directory_service.dart' as _i992;
 import 'package:sesori_auth/src/platform/oauth_device_descriptor_provider.dart'
@@ -56,10 +57,19 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i542.HttpApiClient>(
       () => _i542.HttpApiClient(gh<_i519.Client>()),
     );
-    gh.lazySingleton<_i369.BridgeIdentityKeyRegistrar>(
+    gh.lazySingleton<_i992.KeyDirectoryService>(
       () => _i992.KeyDirectoryService(
         client: gh<_i519.Client>(),
         tokenStorage: gh<_i164.TokenStorageService>(),
+        storage: gh<_i903.SecureStorageRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i951.DeviceKeyEnrollment>(
+      () => authModule.deviceKeyEnrollment(gh<_i992.KeyDirectoryService>()),
+    );
+    gh.lazySingleton<_i369.BridgeIdentityKeyRegistrar>(
+      () => authModule.bridgeIdentityKeyRegistrar(
+        gh<_i992.KeyDirectoryService>(),
       ),
     );
     gh.lazySingleton<_i655.AuthManager>(
@@ -69,12 +79,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i765.OAuthStorageService>(),
         gh<_i63.OAuthDeviceDescriptorProvider>(),
         lastSignInStorage: gh<_i661.LastSignInStorage>(),
-      ),
-    );
-    gh.lazySingleton<_i463.AuthenticatedHttpApiClient>(
-      () => _i463.AuthenticatedHttpApiClient(
-        gh<_i542.HttpApiClient>(),
-        gh<_i655.AuthManager>(),
+        keyDirectory: gh<_i992.KeyDirectoryService>(),
       ),
     );
     gh.lazySingleton<_i264.AuthTokenProvider>(
@@ -85,6 +90,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i279.AuthSession>(
       () => authModule.authSession(gh<_i655.AuthManager>()),
+    );
+    gh.lazySingleton<_i463.AuthenticatedHttpApiClient>(
+      () => _i463.AuthenticatedHttpApiClient(
+        gh<_i542.HttpApiClient>(),
+        gh<_i655.AuthManager>(),
+      ),
     );
     return this;
   }

@@ -1,8 +1,12 @@
+import "dart:async";
+
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
-import "package:sesori_dart_core/src/capabilities/relay/room_key_storage.dart";
+import "package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart";
+import "package:sesori_dart_core/src/capabilities/relay/room_key_record_storage.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
@@ -13,7 +17,7 @@ import "package:test/test.dart";
 
 class _MockRelayCryptoService() extends Mock implements RelayCryptoService;
 
-class _MockRoomKeyStorage() extends Mock implements RoomKeyStorage;
+class MockRoomKeyRecordStorage() extends Mock implements RoomKeyRecordStorage;
 
 class _MockAuthTokenProvider() extends Mock implements AuthTokenProvider;
 
@@ -33,7 +37,9 @@ class _RecordingRelayClientFactory(final _MockRelayClient Function() _produce) e
   RelayClient call({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
   }) {
@@ -53,7 +59,7 @@ void main() {
 
   group("ConnectionService auth state handling", () {
     late _MockRelayCryptoService cryptoService;
-    late _MockRoomKeyStorage roomKeyStorage;
+    late MockRoomKeyRecordStorage roomKeyStorage;
     late _MockAuthTokenProvider authTokenProvider;
     late _MockAuthSession authSession;
     late _MockLifecycleSource lifecycleSource;
@@ -63,7 +69,7 @@ void main() {
 
     setUp(() {
       cryptoService = _MockRelayCryptoService();
-      roomKeyStorage = _MockRoomKeyStorage();
+      roomKeyStorage = MockRoomKeyRecordStorage();
       authTokenProvider = _MockAuthTokenProvider();
       authSession = _MockAuthSession();
       lifecycleSource = _MockLifecycleSource();
@@ -75,7 +81,7 @@ void main() {
       when(() => lifecycleSource.lifecycleStateStream).thenAnswer((_) => lifecycleController.stream);
       when(() => authSession.authStateStream).thenAnswer((_) => authStateController.stream);
       when(() => authSession.currentState).thenReturn(const AuthState.initial());
-      when(roomKeyStorage.clearRoomKey).thenAnswer((_) async {});
+      when(roomKeyStorage.clear).thenAnswer((_) async {});
     });
 
     tearDown(() async {
@@ -108,6 +114,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -139,6 +147,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -168,6 +178,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -192,6 +204,8 @@ void main() {
       final service = ConnectionService(
         cryptoService,
         roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
         FakeTargetBridgeStorage(),
         authTokenProvider,
         authSession,
@@ -211,7 +225,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(service.currentStatus, isA<ConnectionDisconnected>());
-      verify(roomKeyStorage.clearRoomKey).called(1);
+      verify(roomKeyStorage.clear).called(1);
     });
 
     group("first connect failure", () {
@@ -229,7 +243,7 @@ void main() {
         when(() => client.isConnected).thenReturn(true);
         when(() => client.connectionState).thenReturn(RelayClientConnectionState.connected);
         when(() => client.didResume).thenReturn(false);
-        when(() => client.reportedBridgeId).thenReturn(null);
+        when(() => client.verifiedBridgeId).thenReturn(null);
         when(() => client.lastCloseCode).thenReturn(null);
         when(
           () => client.sendRequest(
@@ -256,6 +270,8 @@ void main() {
         final service = ConnectionService(
           cryptoService,
           roomKeyStorage,
+          MockRelayDeviceSigner(),
+          MockBridgeKeyLookup(),
           FakeTargetBridgeStorage(),
           authTokenProvider,
           authSession,
@@ -314,6 +330,29 @@ void main() {
         expect(await service.connectWithFreshAuthToken(), isFalse);
 
         expect(service.currentStatus, isA<ConnectionDisconnected>());
+      });
+
+      test("a sign-out clears the room-key records only after the joining socket is torn down", () async {
+        final client = workingClient();
+        final joined = Completer<void>();
+        final tornDown = Completer<void>();
+        when(client.connect).thenAnswer((_) => joined.future);
+        when(client.disconnect).thenAnswer((_) => tornDown.future);
+        final service = serviceWith(clients: [client]);
+        final connecting = service.connectWithFreshAuthToken();
+        await untilCalled(client.connect);
+
+        when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+        authStateController.add(const AuthState.unauthenticated());
+        await untilCalled(client.disconnect);
+        await pumpEventQueue();
+        verifyNever(roomKeyStorage.clear);
+
+        tornDown.complete();
+        await pumpEventQueue();
+        verify(roomKeyStorage.clear).called(1);
+        joined.complete();
+        await connecting;
       });
 
       test("a sign-out during the handshake tears the socket down instead of connecting", () async {

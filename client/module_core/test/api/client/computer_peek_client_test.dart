@@ -1,10 +1,11 @@
-import "dart:typed_data";
-
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/client/computer_peek_client.dart";
+import "package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart";
+import "package:sesori_dart_core/src/capabilities/relay/in_memory_room_key_record_storage.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
-import "package:sesori_dart_core/src/capabilities/relay/room_key_storage.dart";
+import "package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart";
+import "package:sesori_dart_core/src/capabilities/relay/room_key_record_storage.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/connection_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -15,14 +16,20 @@ class _MockAuthTokenProvider() extends Mock implements AuthTokenProvider;
 
 class _MockRelayClient() extends Mock implements RelayClient;
 
+class _MockRelayDeviceSigner() extends Mock implements RelayDeviceSigner;
+
+class _MockBridgeKeyLookup() extends Mock implements BridgeKeyLookup;
+
 class _RecordingRelayClientFactory({required final RelayClient _client}) extends RelayClientFactory {
-  final List<({String? bridgeId, String? authToken, RoomKeyStorage roomKeyStorage})> calls = [];
+  final List<({String? bridgeId, String? authToken, RoomKeyRecordStorage roomKeyStorage})> calls = [];
 
   @override
   RelayClient call({
     required String relayUrl,
     required RelayCryptoService cryptoService,
-    required RoomKeyStorage roomKeyStorage,
+    required RoomKeyRecordStorage roomKeyStorage,
+    required RelayDeviceSigner deviceSigner,
+    required BridgeKeyLookup bridgeKeyLookup,
     required String? authToken,
     required String? bridgeId,
   }) {
@@ -50,6 +57,8 @@ void main() {
       cryptoService: _MockRelayCryptoService(),
       authTokenProvider: tokens,
       relayClientFactory: factory,
+      deviceSigner: _MockRelayDeviceSigner(),
+      bridgeKeyLookup: _MockBridgeKeyLookup(),
     );
     when(() => tokens.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) async => "token");
     when(relay.connect).thenAnswer((_) async {});
@@ -82,8 +91,7 @@ void main() {
     expect(call.bridgeId, "br_studio");
     expect(call.authToken, "token");
     // The peek's room key stays in memory, away from the app's stored one.
-    await call.roomKeyStorage.saveRoomKey(Uint8List.fromList([1, 2, 3]));
-    expect(await call.roomKeyStorage.getRoomKey(), [1, 2, 3]);
+    expect(call.roomKeyStorage, isA<InMemoryRoomKeyRecordStorage>());
     final request =
         verify(
               () => relay.sendRequest(

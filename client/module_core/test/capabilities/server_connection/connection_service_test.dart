@@ -11,7 +11,7 @@ void main() {
   setUpAll(registerCoreFallbackValues);
 
   late MockRelayCryptoService cryptoService;
-  late MockRoomKeyStorage roomKeyStorage;
+  late MockRoomKeyRecordStorage roomKeyStorage;
   late MockAuthTokenProvider authTokenProvider;
   late MockAuthSession authSession;
   late MockLifecycleSource lifecycleSource;
@@ -21,7 +21,7 @@ void main() {
 
   setUp(() {
     cryptoService = MockRelayCryptoService();
-    roomKeyStorage = MockRoomKeyStorage();
+    roomKeyStorage = MockRoomKeyRecordStorage();
     authTokenProvider = MockAuthTokenProvider();
     authSession = MockAuthSession();
     lifecycleSource = MockLifecycleSource();
@@ -30,11 +30,13 @@ void main() {
 
     when(() => authSession.authStateStream).thenAnswer((_) => authStateController.stream);
     when(() => authTokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) async => null);
-    when(roomKeyStorage.clearRoomKey).thenAnswer((_) async {});
+    when(roomKeyStorage.clear).thenAnswer((_) async {});
 
     service = ConnectionService(
       cryptoService,
       roomKeyStorage,
+      MockRelayDeviceSigner(),
+      MockBridgeKeyLookup(),
       FakeTargetBridgeStorage(),
       authTokenProvider,
       authSession,
@@ -142,7 +144,7 @@ void main() {
       final disconnectedStatuses = statuses.whereType<ConnectionDisconnected>().length;
       expect(disconnectedStatuses, greaterThanOrEqualTo(2));
       expect(service.currentStatus, isA<ConnectionDisconnected>());
-      verify(roomKeyStorage.clearRoomKey).called(1);
+      verify(roomKeyStorage.clear).called(1);
 
       await subscription.cancel();
     });

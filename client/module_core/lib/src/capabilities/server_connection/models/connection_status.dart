@@ -26,8 +26,11 @@ sealed class ConnectionStatus with _$ConnectionStatus {
   /// Automatic reconnect is paused or stopped (for example, while the app is
   /// backgrounded, authentication is missing, or the relay close is terminal).
   /// Overlay shows with Reconnect / Disconnect actions.
+  /// [reason] tells a dropped connection from a refused handshake, which the
+  /// app does not retry on its own.
   const factory connectionLost({
     required ServerConnectionConfig config,
+    @Default(ConnectionLostReason.dropped) ConnectionLostReason reason,
   }) = ConnectionLost;
 
   /// Relay connection is active but the bridge (desktop process) is offline.
@@ -38,6 +41,18 @@ sealed class ConnectionStatus with _$ConnectionStatus {
   const factory bridgeOffline({
     required ServerConnectionConfig config,
   }) = ConnectionBridgeOffline;
+}
+
+/// Why automatic reconnecting stopped.
+enum ConnectionLostReason() {
+  /// The relay connection dropped or can't be reached right now.
+  dropped,
+
+  /// The computer rejected this device, or its answer failed verification.
+  secureConnectionRefused,
+
+  /// The computer answered without the signed handshake and needs an update.
+  computerNeedsUpdate,
 }
 
 extension ConnectionStatusTarget on ConnectionStatus {

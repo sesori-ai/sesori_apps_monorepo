@@ -147,6 +147,16 @@ Each entry: what it is, where it lives, and why it is still needed.
   Check each marker then rather than removing them wholesale. Defaults that let
   a *newer bridge* read requests from v1.16 apps stay until those apps are
   gone.
+- The relay handshake's legacy path (relay-key-pinning step 5b): `RelayClient`
+  accepts an unsigned `ready` (v1.16 bridge) for one session, never stored,
+  only when the connection is pinned, the app holds no room-key record for the
+  bridge and a fresh key-directory lookup lists it keyless with
+  `legacyHandshakeAllowed`. A signed `ready` whose key the directory does not
+  list yet follows the same rule. Remove `_isLegacyEligible`, the `_SessionOnly`
+  branch and the unsigned-`ready` case once v1.16 bridges are gone, and refuse
+  both outright. The old single `relay_room_key` secret, deleted once per launch
+  by `RoomKeyRecordStorage` and still listed in `CoreSecretKey` for the native
+  importer, goes at the same time.
 - `HealthResponse.bridgeKind`'s `@Default(BridgeKind.cli)` (bridges before
   v1.9.1): the gate reads health from every bridge, however old, to say how to
   update it, so the default stays while pre-1.9.1 bridges still need that.
