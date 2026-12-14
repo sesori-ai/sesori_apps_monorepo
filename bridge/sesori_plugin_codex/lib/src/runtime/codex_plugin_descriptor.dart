@@ -150,6 +150,9 @@ class const CodexPluginDescriptor({
   @override
   bool get supportsSideQuestions => true;
 
+  @override
+  bool get reportsWeeklyAllowance => true;
+
   /// Each thread gets the server through its `thread/start`, `thread/resume`
   /// or `thread/fork` config, so threads started outside Sesori never see it.
   @override

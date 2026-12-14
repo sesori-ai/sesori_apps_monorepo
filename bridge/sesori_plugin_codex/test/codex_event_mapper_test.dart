@@ -1935,7 +1935,6 @@ void main() {
 
     test("notifications with no bridge analog are dropped", () {
       for (final method in const [
-        "account/rateLimits/updated",
         "thread/closed",
         "thread/tokenUsage/updated",
         "item/commandExecution/outputDelta",
@@ -1956,6 +1955,43 @@ void main() {
       );
 
       expect(events, const [BridgeSseCommandCatalogUpdated()]);
+    });
+
+    test("account/rateLimits/updated forwards the codex bucket's weekly window", () {
+      // Shape of AccountRateLimitsUpdatedNotification in Codex rust-v0.177.3.
+      final events = mapper.mapParsed(
+        notification: const CodexServerNotification(
+          method: "account/rateLimits/updated",
+          params: {
+            "rateLimits": {
+              "limitId": "codex",
+              "primary": {"usedPercent": 40, "windowDurationMins": 300, "resetsAt": 1765720800},
+              "secondary": {"usedPercent": 22, "windowDurationMins": 10080, "resetsAt": 1766048400},
+              "planType": "plus",
+            },
+          },
+        ),
+      );
+
+      final event = events.single as BridgeSseWeeklyAllowanceChanged;
+      expect(event.allowance.usedPercent, 22);
+      expect(event.allowance.resetsAt, DateTime.fromMillisecondsSinceEpoch(1766048400 * 1000, isUtc: true));
+    });
+
+    test("account/rateLimits/updated for a model-specific bucket is not forwarded", () {
+      final events = mapper.mapParsed(
+        notification: const CodexServerNotification(
+          method: "account/rateLimits/updated",
+          params: {
+            "rateLimits": {
+              "limitId": "codex_bengalfox",
+              "primary": {"usedPercent": 5, "windowDurationMins": 10080, "resetsAt": 1766048400},
+            },
+          },
+        ),
+      );
+
+      expect(events, isEmpty);
     });
 
     test("MCP startup changes are not forwarded", () {
