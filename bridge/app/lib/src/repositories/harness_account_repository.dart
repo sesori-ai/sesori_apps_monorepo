@@ -7,8 +7,6 @@ import "../api/database/database.dart";
 /// The accounts added for each harness beside the computer's own login. Only
 /// their names live here; each sign-in secret stays with its plugin.
 class HarnessAccountRepository({required final HarnessAccountDao _dao}) {
-  static final RegExp _defaultLabel = RegExp(r"^Account (\d{1,9})$");
-
   /// The added accounts of each harness, oldest first, again after each
   /// change. A harness with none has no entry.
   Stream<Map<String, List<HarnessAccountSummary>>> watchAccountsByPluginId() {
@@ -33,16 +31,8 @@ class HarnessAccountRepository({required final HarnessAccountDao _dao}) {
     );
   }
 
-  /// The next free "Account N" name of [pluginId]: one past the highest N in
-  /// use, so a removal never brings a name back.
-  Future<String> nextDefaultLabel({required String pluginId}) async {
-    var highest = 0;
-    for (final label in await _dao.getLabels(pluginId: pluginId)) {
-      final number = int.tryParse(_defaultLabel.firstMatch(label)?.group(1) ?? "");
-      if (number != null && number > highest) highest = number;
-    }
-    return "Account ${highest + 1}";
-  }
+  /// The names of [pluginId]'s added accounts.
+  Future<List<String>> labels({required String pluginId}) => _dao.getLabels(pluginId: pluginId);
 
   /// Whether [accountId] is an account added for [pluginId].
   Future<bool> exists({required String pluginId, required String accountId}) async {

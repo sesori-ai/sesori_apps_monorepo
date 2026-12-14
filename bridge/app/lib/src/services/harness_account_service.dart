@@ -17,6 +17,7 @@ class HarnessAccountService({
   required final Random _random,
 }) {
   static const int _idBytes = 16;
+  static final RegExp _defaultLabel = RegExp(r"^Account (\d{1,9})$");
 
   /// The added accounts of each harness, oldest first, again after each change.
   Stream<Map<String, List<HarnessAccountSummary>>> watchAccountsByPluginId() => _repository.watchAccountsByPluginId();
@@ -39,7 +40,9 @@ class HarnessAccountService({
         accountId: accountId,
         onSignedIn: ({required suggestedLabel}) async {
           final name =
-              label ?? _usableLabel(label: suggestedLabel) ?? await _repository.nextDefaultLabel(pluginId: pluginId);
+              label ??
+              _usableLabel(label: suggestedLabel) ??
+              _nextDefaultLabel(labels: await _repository.labels(pluginId: pluginId));
           await _repository.add(accountId: accountId, pluginId: pluginId, label: name);
         },
       ),
@@ -84,5 +87,16 @@ class HarnessAccountService({
     final trimmed = label?.trim();
     if (trimmed == null || trimmed.isEmpty || trimmed.length > AddHarnessAccountRequest.maxLabelLength) return null;
     return trimmed;
+  }
+
+  /// The next free "Account N" name among [labels]: one past the highest N in
+  /// use, so a removal never brings a name back.
+  static String _nextDefaultLabel({required List<String> labels}) {
+    var highest = 0;
+    for (final label in labels) {
+      final number = int.tryParse(_defaultLabel.firstMatch(label)?.group(1) ?? "");
+      if (number != null && number > highest) highest = number;
+    }
+    return "Account ${highest + 1}";
   }
 }
