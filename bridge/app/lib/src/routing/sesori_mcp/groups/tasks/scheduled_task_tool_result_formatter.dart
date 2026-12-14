@@ -1,5 +1,6 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../../../services/markdown_fence.dart";
 import "../../../../services/scheduled_task_agent_service.dart";
 import "../../../../services/scheduled_task_change_description_builder.dart";
 
@@ -216,7 +217,7 @@ class const ScheduledTaskToolResultFormatter() {
       "${year.toString().padLeft(4, "0")}-${_two(value: month)}-${_two(value: day)}";
 
   String _fenced({required String text}) {
-    final fence = ScheduledTaskChangeDescriptionBuilder.fence(text: text);
+    final fence = markdownFence(text: text);
     return "$fence\n$text\n$fence";
   }
 

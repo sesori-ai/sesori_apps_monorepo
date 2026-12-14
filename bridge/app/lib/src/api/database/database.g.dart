@@ -11537,6 +11537,12 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   /// reason; its title and body are [title] and [details]. Null for any other
   /// To-do.
   SesoriInboxTodoNotification? get notification;
+
+  /// For an approval the bridge needs before it acts, such as a run with a
+  /// secret: what it would do, never a secret's value. Its outcome goes to
+  /// the asking session, never to Sesori, so it is stamped told as it
+  /// settles. Null for any other To-do.
+  SesoriInboxApproval? get approval;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -11605,6 +11611,11 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
     if (!nullToAbsent || notification != null) {
       map['notification'] = Variable<String>(
         $SesoriTodosTableTable.$converternotificationn.toSql(notification),
+      );
+    }
+    if (!nullToAbsent || approval != null) {
+      map['approval'] = Variable<String>(
+        $SesoriTodosTableTable.$converterapprovaln.toSql(approval),
       );
     }
     return map;
@@ -11874,6 +11885,18 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         $SesoriTodosTableTable.$converternotificationn,
       );
   @override
+  late final GeneratedColumnWithTypeConverter<SesoriInboxApproval?, String>
+  approval =
+      GeneratedColumn<String>(
+        'approval',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<SesoriInboxApproval?>(
+        $SesoriTodosTableTable.$converterapprovaln,
+      );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     profileId,
@@ -11898,6 +11921,7 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     mcpServerKey,
     issueReport,
     notification,
+    approval,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -12156,6 +12180,12 @@ class $SesoriTodosTableTable extends SesoriTodosTable
           data['${effectivePrefix}notification'],
         ),
       ),
+      approval: $SesoriTodosTableTable.$converterapprovaln.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}approval'],
+        ),
+      ),
     );
   }
 
@@ -12178,6 +12208,10 @@ class $SesoriTodosTableTable extends SesoriTodosTable
   $converternotification = const TodoNotificationConverter();
   static TypeConverter<SesoriInboxTodoNotification?, String?>
   $converternotificationn = NullAwareTypeConverter.wrap($converternotification);
+  static TypeConverter<SesoriInboxApproval, String> $converterapproval =
+      const TodoApprovalConverter();
+  static TypeConverter<SesoriInboxApproval?, String?> $converterapprovaln =
+      NullAwareTypeConverter.wrap($converterapproval);
   @override
   bool get withoutRowId => true;
 }
@@ -12277,6 +12311,13 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   /// To-do.
   @override
   final SesoriInboxTodoNotification? notification;
+
+  /// For an approval the bridge needs before it acts, such as a run with a
+  /// secret: what it would do, never a secret's value. Its outcome goes to
+  /// the asking session, never to Sesori, so it is stamped told as it
+  /// settles. Null for any other To-do.
+  @override
+  final SesoriInboxApproval? approval;
   const SesoriTodoDto({
     required this.id,
     required this.profileId,
@@ -12301,6 +12342,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     this.mcpServerKey,
     this.issueReport,
     this.notification,
+    this.approval,
   });
   SesoriTodosTableCompanion toCompanion(bool nullToAbsent) {
     return SesoriTodosTableCompanion(
@@ -12357,6 +12399,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       notification: notification == null && nullToAbsent
           ? const Value.absent()
           : Value(notification),
+      approval: approval == null && nullToAbsent
+          ? const Value.absent()
+          : Value(approval),
     );
   }
 
@@ -12397,6 +12442,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       notification: serializer.fromJson<SesoriInboxTodoNotification?>(
         json['notification'],
       ),
+      approval: serializer.fromJson<SesoriInboxApproval?>(json['approval']),
     );
   }
   @override
@@ -12432,6 +12478,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       'notification': serializer.toJson<SesoriInboxTodoNotification?>(
         notification,
       ),
+      'approval': serializer.toJson<SesoriInboxApproval?>(approval),
     };
   }
 
@@ -12459,6 +12506,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     Value<String?> mcpServerKey = const Value.absent(),
     Value<SesoriInboxIssueReport?> issueReport = const Value.absent(),
     Value<SesoriInboxTodoNotification?> notification = const Value.absent(),
+    Value<SesoriInboxApproval?> approval = const Value.absent(),
   }) => SesoriTodoDto(
     id: id ?? this.id,
     profileId: profileId ?? this.profileId,
@@ -12489,6 +12537,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     mcpServerKey: mcpServerKey.present ? mcpServerKey.value : this.mcpServerKey,
     issueReport: issueReport.present ? issueReport.value : this.issueReport,
     notification: notification.present ? notification.value : this.notification,
+    approval: approval.present ? approval.value : this.approval,
   );
   SesoriTodoDto copyWithCompanion(SesoriTodosTableCompanion data) {
     return SesoriTodoDto(
@@ -12533,6 +12582,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       notification: data.notification.present
           ? data.notification.value
           : this.notification,
+      approval: data.approval.present ? data.approval.value : this.approval,
     );
   }
 
@@ -12561,7 +12611,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           ..write('withdrawReason: $withdrawReason, ')
           ..write('mcpServerKey: $mcpServerKey, ')
           ..write('issueReport: $issueReport, ')
-          ..write('notification: $notification')
+          ..write('notification: $notification, ')
+          ..write('approval: $approval')
           ..write(')'))
         .toString();
   }
@@ -12591,6 +12642,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     mcpServerKey,
     issueReport,
     notification,
+    approval,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -12618,7 +12670,8 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           other.withdrawReason == this.withdrawReason &&
           other.mcpServerKey == this.mcpServerKey &&
           other.issueReport == this.issueReport &&
-          other.notification == this.notification);
+          other.notification == this.notification &&
+          other.approval == this.approval);
 }
 
 class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
@@ -12645,6 +12698,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
   final Value<String?> mcpServerKey;
   final Value<SesoriInboxIssueReport?> issueReport;
   final Value<SesoriInboxTodoNotification?> notification;
+  final Value<SesoriInboxApproval?> approval;
   const SesoriTodosTableCompanion({
     this.id = const Value.absent(),
     this.profileId = const Value.absent(),
@@ -12669,6 +12723,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.mcpServerKey = const Value.absent(),
     this.issueReport = const Value.absent(),
     this.notification = const Value.absent(),
+    this.approval = const Value.absent(),
   });
   SesoriTodosTableCompanion.insert({
     required String id,
@@ -12694,6 +12749,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.mcpServerKey = const Value.absent(),
     this.issueReport = const Value.absent(),
     this.notification = const Value.absent(),
+    this.approval = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
        title = Value(title),
@@ -12725,6 +12781,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Expression<String>? mcpServerKey,
     Expression<String>? issueReport,
     Expression<String>? notification,
+    Expression<String>? approval,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -12751,6 +12808,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       if (mcpServerKey != null) 'mcp_server_key': mcpServerKey,
       if (issueReport != null) 'issue_report': issueReport,
       if (notification != null) 'notification': notification,
+      if (approval != null) 'approval': approval,
     });
   }
 
@@ -12778,6 +12836,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Value<String?>? mcpServerKey,
     Value<SesoriInboxIssueReport?>? issueReport,
     Value<SesoriInboxTodoNotification?>? notification,
+    Value<SesoriInboxApproval?>? approval,
   }) {
     return SesoriTodosTableCompanion(
       id: id ?? this.id,
@@ -12803,6 +12862,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       mcpServerKey: mcpServerKey ?? this.mcpServerKey,
       issueReport: issueReport ?? this.issueReport,
       notification: notification ?? this.notification,
+      approval: approval ?? this.approval,
     );
   }
 
@@ -12888,6 +12948,11 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
         ),
       );
     }
+    if (approval.present) {
+      map['approval'] = Variable<String>(
+        $SesoriTodosTableTable.$converterapprovaln.toSql(approval.value),
+      );
+    }
     return map;
   }
 
@@ -12916,7 +12981,8 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
           ..write('withdrawReason: $withdrawReason, ')
           ..write('mcpServerKey: $mcpServerKey, ')
           ..write('issueReport: $issueReport, ')
-          ..write('notification: $notification')
+          ..write('notification: $notification, ')
+          ..write('approval: $approval')
           ..write(')'))
         .toString();
   }
@@ -25196,6 +25262,7 @@ typedef $$SesoriTodosTableTableCreateCompanionBuilder =
       Value<String?> mcpServerKey,
       Value<SesoriInboxIssueReport?> issueReport,
       Value<SesoriInboxTodoNotification?> notification,
+      Value<SesoriInboxApproval?> approval,
     });
 typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
     SesoriTodosTableCompanion Function({
@@ -25222,6 +25289,7 @@ typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
       Value<String?> mcpServerKey,
       Value<SesoriInboxIssueReport?> issueReport,
       Value<SesoriInboxTodoNotification?> notification,
+      Value<SesoriInboxApproval?> approval,
     });
 
 final class $$SesoriTodosTableTableReferences
@@ -25400,6 +25468,16 @@ class $$SesoriTodosTableTableFilterComposer
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
+  ColumnWithTypeConverterFilters<
+    SesoriInboxApproval?,
+    SesoriInboxApproval,
+    String
+  >
+  get approval => $composableBuilder(
+    column: $table.approval,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
   $$SesoriProfilesTableTableFilterComposer get profileId {
     final $$SesoriProfilesTableTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -25561,6 +25639,11 @@ class $$SesoriTodosTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get approval => $composableBuilder(
+    column: $table.approval,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SesoriProfilesTableTableOrderingComposer get profileId {
     final $$SesoriProfilesTableTableOrderingComposer composer =
         $composerBuilder(
@@ -25699,6 +25782,9 @@ class $$SesoriTodosTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<SesoriInboxApproval?, String> get approval =>
+      $composableBuilder(column: $table.approval, builder: (column) => column);
+
   $$SesoriProfilesTableTableAnnotationComposer get profileId {
     final $$SesoriProfilesTableTableAnnotationComposer composer =
         $composerBuilder(
@@ -25803,6 +25889,7 @@ class $$SesoriTodosTableTableTableManager
                     const Value.absent(),
                 Value<SesoriInboxTodoNotification?> notification =
                     const Value.absent(),
+                Value<SesoriInboxApproval?> approval = const Value.absent(),
               }) => SesoriTodosTableCompanion(
                 id: id,
                 profileId: profileId,
@@ -25827,6 +25914,7 @@ class $$SesoriTodosTableTableTableManager
                 mcpServerKey: mcpServerKey,
                 issueReport: issueReport,
                 notification: notification,
+                approval: approval,
               ),
           createCompanionCallback:
               ({
@@ -25855,6 +25943,7 @@ class $$SesoriTodosTableTableTableManager
                     const Value.absent(),
                 Value<SesoriInboxTodoNotification?> notification =
                     const Value.absent(),
+                Value<SesoriInboxApproval?> approval = const Value.absent(),
               }) => SesoriTodosTableCompanion.insert(
                 id: id,
                 profileId: profileId,
@@ -25879,6 +25968,7 @@ class $$SesoriTodosTableTableTableManager
                 mcpServerKey: mcpServerKey,
                 issueReport: issueReport,
                 notification: notification,
+                approval: approval,
               ),
           withReferenceMapper: (p0) => p0
               .map(

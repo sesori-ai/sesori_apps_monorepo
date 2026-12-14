@@ -1,0 +1,59 @@
+import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
+
+import "../../../../services/secret_run_service.dart";
+
+/// The tools agents use the secrets users gave them with.
+enum SecretTool({
+  required final String wireName,
+  required final String description,
+
+  /// Advertised as MCP's `readOnlyHint`.
+  required final bool readOnly,
+
+  /// The JSON Schema of the tool's arguments, as MCP's `inputSchema`.
+  required final Map<String, Object?> inputSchema,
+}) {
+  runWithSecret(
+    wireName: "run_with_secret",
+    readOnly: false,
+    description:
+        "Run a shell command in your session's folder with a secret the user gave you on a secret question, by its "
+        "id. The command reads it from the environment: SESORI_SECRET for a key, SESORI_USERNAME and "
+        "SESORI_PASSWORD for a login. Never print or save it. Returns at once: the user approves the run first "
+        "unless they always allow that secret, and Sesori then messages this session with the exit code and output, "
+        "the secret hidden in it, or with their denial. Runs stop after ${SecretRunService.timeoutMinutes} minutes. "
+        "Sesori and its agents only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "secret_id": {"type": "string", "description": "The id the answer gave for the secret."},
+        "command": {
+          "type": "string",
+          "description":
+              "The command, up to ${SecretRunService.maxCommandLength} characters, for example "
+              r'curl -u "$SESORI_USERNAME:$SESORI_PASSWORD" https://example.com',
+        },
+      },
+      "required": ["secret_id", "command"],
+      "additionalProperties": false,
+    },
+  ),
+  forgetSecret(
+    wireName: "forget_secret",
+    readOnly: false,
+    description:
+        "Forget a secret you no longer need, so nothing can use it again, and cancel its runs still waiting for the "
+        "user. Secrets are also forgotten a day after the user gave them, and when the bridge restarts.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "secret_id": {"type": "string"},
+      },
+      "required": ["secret_id"],
+      "additionalProperties": false,
+    },
+  );
+
+  SesoriToolDefinition get definition =>
+      SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
+}

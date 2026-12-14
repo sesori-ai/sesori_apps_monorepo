@@ -31,6 +31,11 @@ class AskTodoHandler({required final InboxService _inbox})
           status: 400,
           message: "question is longer than ${InboxService.maxTodoQuestionLength} characters.",
         ),
+        InboxRefusal.approval => buildErrorResponse(
+          request: request,
+          status: 409,
+          message: InboxService.approvalNeedsAppMessage,
+        ),
         InboxRefusal.issueReport => buildErrorResponse(
           request: request,
           status: 409,

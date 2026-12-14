@@ -68,6 +68,7 @@ import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
 import "listeners/running_turn_listener.dart";
 import "listeners/scheduled_task_timer_listener.dart";
+import "listeners/secret_expiry_listener.dart";
 import "listeners/sesori_skill_bundle_listener.dart";
 import "listeners/session_binding_commit_listener.dart";
 import "listeners/session_continuation_timer_listener.dart";
@@ -133,6 +134,7 @@ import "repositories/question_repository.dart";
 import "repositories/scheduled_command_repository.dart";
 import "repositories/scheduled_task_repository.dart";
 import "repositories/scratch_repository.dart";
+import "repositories/secret_command_repository.dart";
 import "repositories/sesori_agent_repository.dart";
 import "repositories/sesori_mcp_grant_repository.dart";
 import "repositories/sesori_message_repository.dart";
@@ -154,6 +156,7 @@ import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
 import "routing/abort_session_handler.dart";
 import "routing/agent_worktree_handlers.dart";
+import "routing/answer_approval_handler.dart";
 import "routing/ask_side_question_handler.dart";
 import "routing/ask_todo_handler.dart";
 import "routing/cancel_catalog_import_handler.dart";
@@ -255,6 +258,7 @@ import "routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "routing/sesori_mcp/groups/learning/learning_tool_group.dart";
 import "routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "routing/sesori_mcp/groups/pages/page_tool_group.dart";
+import "routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
 import "routing/sesori_mcp/groups/wake_ups/wake_up_tool_group.dart";
@@ -336,6 +340,7 @@ import "services/scheduled_task_compaction_service.dart";
 import "services/scheduled_task_occurrence_calculator.dart";
 import "services/scheduled_task_run_service.dart";
 import "services/scheduled_task_service.dart";
+import "services/secret_run_service.dart";
 import "services/secret_service.dart";
 import "services/sesori_agent_service.dart";
 import "services/sesori_guard_service.dart";
@@ -541,15 +546,16 @@ class Orchestrator({
       filesystemApi: const FilesystemApi(),
       uploadsRoot: sesoriCommandOutputDirectory(),
     );
+    final shellCommandApi = ShellCommandApi.forPlatform(
+      platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+      runner: const StreamingProcessRunner(),
+      clock: clock,
+      tools: _processRunner,
+      environment: Platform.environment,
+    );
     final scheduledCommandService = ScheduledCommandService(
       commands: ScheduledCommandRepository(
-        shell: ShellCommandApi.forPlatform(
-          platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
-          runner: const StreamingProcessRunner(),
-          clock: clock,
-          tools: _processRunner,
-          environment: Platform.environment,
-        ),
+        shell: shellCommandApi,
         files: const FilesystemApi(),
         network: const NetworkReachabilityApi(),
       ),
@@ -1261,6 +1267,14 @@ class Orchestrator({
       relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
       secrets: secretService,
     );
+    final secretRunService = SecretRunService(
+      secrets: ephemeralSecretRepository,
+      commands: SecretCommandRepository(shell: shellCommandApi),
+      inbox: inboxService,
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      notices: sessionNoticeService,
+    );
     final issueReportService = IssueReportService(
       agents: _sesoriAgents,
       todos: todoRepository,
@@ -1336,6 +1350,7 @@ class Orchestrator({
       InboxToolGroup(inbox: inboxService, reports: issueReportService, notifications: userNotificationService),
       DutyToolGroup(duties: dutyService),
       LearningToolGroup(learning: learningService),
+      SecretToolGroup(runs: secretRunService),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(
@@ -1518,6 +1533,7 @@ class Orchestrator({
         RejectInboxPageHandler(inbox: inboxService),
         SettleTodoHandler(inbox: inboxService),
         AskTodoHandler(inbox: inboxService),
+        AnswerApprovalHandler(runs: secretRunService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),
@@ -1561,6 +1577,8 @@ class Orchestrator({
         decisions: inboxService.actionDecisions,
         agents: sesoriAgentService,
       ),
+      secretRunService: secretRunService,
+      secretExpiryListener: SecretExpiryListener(expired: ephemeralSecretRepository.expired, runs: secretRunService),
       mcpSignInTodoListener: McpSignInTodoListener(
         completed: mcpAuthenticationService.completed,
         inbox: inboxService,
@@ -1750,6 +1768,8 @@ class OrchestratorSession._({
   required final SesoriSkillBundleListener _skillBundleListener,
   required final InboxActionDecisionListener _inboxActionDecisionListener,
   required final McpSignInTodoListener _mcpSignInTodoListener,
+  required final SecretRunService _secretRunService,
+  required final SecretExpiryListener _secretExpiryListener,
   required final WorkLinkPullRequestListener _workLinkPullRequestListener,
   required final ToolGroupApprovalService _toolGroupApprovalService,
   required final AgentApprovalRepository _agentApprovalRepository,
@@ -2039,6 +2059,9 @@ class OrchestratorSession._({
     // restart left unclaimed.
     _inboxActionDecisionListener.start();
     _mcpSignInTodoListener.start();
+    _secretExpiryListener.start();
+    // Withdraws the approvals an earlier bridge left: their secrets went with it.
+    unawaited(_secretRunService.start());
     unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
@@ -2355,6 +2378,8 @@ class OrchestratorSession._({
       attempt(_dutyScriptService.dispose),
       // Kills running commands so shutdown does not wait out their timeout.
       attempt(_scheduledCommandService.dispose),
+      // Kills running secret commands too.
+      attempt(_secretRunService.dispose),
       attempt(_agentApprovalRepository.dispose),
       attempt(_agentPageRepository.dispose),
       attempt(_ephemeralSecretRepository.dispose),
@@ -2400,6 +2425,7 @@ class OrchestratorSession._({
     await attempt(_inboxPushListener.dispose);
     await attempt(_inboxActionDecisionListener.dispose);
     await attempt(_mcpSignInTodoListener.dispose);
+    await attempt(_secretExpiryListener.dispose);
     await attempt(_workLinkPullRequestListener.dispose);
     // After its push and decision listeners; the SSE subscription goes with
     // the session's.

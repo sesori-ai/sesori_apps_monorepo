@@ -2,6 +2,7 @@ import "package:drift/drift.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../converters/issue_report_converter.dart";
+import "../converters/todo_approval_converter.dart";
 import "../converters/todo_notification_converter.dart";
 import "sesori_agents_table.dart";
 import "sesori_profiles_table.dart";
@@ -94,6 +95,12 @@ class SesoriTodosTable() extends Table {
   /// reason; its title and body are [title] and [details]. Null for any other
   /// To-do.
   TextColumn get notification => text().nullable().map(const TodoNotificationConverter())();
+
+  /// For an approval the bridge needs before it acts, such as a run with a
+  /// secret: what it would do, never a secret's value. Its outcome goes to
+  /// the asking session, never to Sesori, so it is stamped told as it
+  /// settles. Null for any other To-do.
+  TextColumn get approval => text().nullable().map(const TodoApprovalConverter())();
 
   @override
   Set<Column> get primaryKey => {id};

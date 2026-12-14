@@ -1,0 +1,94 @@
+import "package:sesori_tool_interface/sesori_tool_interface.dart";
+
+import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../services/secret_run_service.dart";
+import "../../models/sesori_mcp_tool_arguments.dart";
+import "../in_app_tool_texts.dart";
+import "secret_tool.dart";
+
+/// `run_with_secret` and `forget_secret`: agents run commands with the
+/// secrets users gave them, after the user approves.
+class SecretToolGroup({required final SecretRunService _runs}) implements SesoriToolGroup {
+  static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
+
+  @override
+  SesoriToolGroupId get id => SesoriToolGroupIds.secrets;
+
+  @override
+  String get title => "Secrets";
+
+  @override
+  String get summary => "Agents run commands with keys and logins you gave them, once you approve.";
+
+  @override
+  String get instructions =>
+      "run_with_secret runs a command with a secret the user gave you on a secret question; the command reads it "
+      "from its environment, so you never see it. It returns at once and Sesori messages this session with the "
+      "result, so don't poll for it.";
+
+  @override
+  List<SesoriToolDefinition> get tools => [for (final tool in SecretTool.values) tool.definition];
+
+  /// None: the tool descriptions say enough.
+  @override
+  SesoriToolGuide? get guide => null;
+
+  /// Nothing to start: the orchestrator starts and stops [SecretRunService].
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Future<SesoriToolResult> call({
+    required String tool,
+    required SesoriToolCaller caller,
+    required Map<String, Object?> arguments,
+  }) async {
+    try {
+      switch (SecretTool.values.firstWhere((candidate) => candidate.wireName == tool)) {
+        case SecretTool.runWithSecret:
+          final args = _arguments.parse(json: arguments, fromJson: RunWithSecretArguments.fromJson);
+          final start = await _runs.run(caller: caller, secretId: args.secretId, command: args.command);
+          return SesoriToolSuccess(
+            text: switch (start) {
+              SecretRunStart.started =>
+                "The user always allows this secret, so the command is running. Sesori will message this session "
+                    "with its result.",
+              SecretRunStart.waiting =>
+                "The user was asked to approve the run. Sesori will message this session with its result, or "
+                    "with their denial.",
+            },
+          );
+        case SecretTool.forgetSecret:
+          final args = _arguments.parse(json: arguments, fromJson: ForgetSecretArguments.fromJson);
+          final cancelled = await _runs.forget(caller: caller, secretId: args.secretId);
+          return SesoriToolSuccess(
+            text: switch (cancelled) {
+              0 => "Forgot the secret.",
+              1 => "Forgot the secret and cancelled its run waiting for the user.",
+              _ => "Forgot the secret and cancelled its $cancelled runs waiting for the user.",
+            },
+          );
+      }
+    } on SecretRunRefusedException catch (error) {
+      return SesoriToolFailure(
+        text: switch (error.reason) {
+          SecretRunRefusal.notSesori => "Only Sesori and its agents use secrets.",
+          SecretRunRefusal.unknownSecret =>
+            "No secret of that id is available to this session. It may have expired, been forgotten, or been "
+                "given to another session; ask the user again on a secret question if you need it.",
+          SecretRunRefusal.emptyCommand => "command is empty.",
+          SecretRunRefusal.commandTooLong =>
+            "command is longer than ${SecretRunService.maxCommandLength} characters; put the work in a script "
+                "and run that.",
+          SecretRunRefusal.hiddenCharacters =>
+            "command holds control, bidi or zero-width characters that could hide part of it from the user. "
+                "Use only visible characters, tabs and newlines.",
+          SecretRunRefusal.sessionGone => callerGoneText,
+        },
+      );
+    }
+  }
+}

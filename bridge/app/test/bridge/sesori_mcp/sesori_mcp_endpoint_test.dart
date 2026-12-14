@@ -31,6 +31,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_gro
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/learning/learning_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_tool_group.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/wake_ups/wake_up_tool_group.dart";
@@ -48,6 +49,7 @@ import "package:sesori_bridge/src/services/scheduled_task_change_description_bui
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/scheduled_task_run_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_service.dart";
+import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_mcp_access_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
@@ -260,6 +262,7 @@ void main() {
         ),
         DutyToolGroup(duties: _UnusedDutyService()),
         LearningToolGroup(learning: _UnusedLearningService()),
+        SecretToolGroup(runs: _UnusedSecretRunService()),
       ],
     );
     // As the Orchestrator wires it.
@@ -554,6 +557,8 @@ void main() {
           "save_skill",
           "attach_skill",
           "share_skill",
+          "run_with_secret",
+          "forget_secret",
           "get_guide",
         ],
       );
@@ -2131,6 +2136,11 @@ class _UnusedWorkListService() implements WorkListService {
 }
 
 class _UnusedDutyService() implements DutyService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedSecretRunService() implements SecretRunService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

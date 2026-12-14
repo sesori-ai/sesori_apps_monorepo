@@ -2217,4 +2217,101 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$RunWithSecretArguments {
+
+@JsonKey(name: "secret_id") String get secretId; String get command;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as RunWithSecretArguments;
+  return 'RunWithSecretArguments(secretId: ${_this.secretId}, command: ${_this.command})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _RunWithSecretArguments implements RunWithSecretArguments {
+  const _RunWithSecretArguments({@JsonKey(name: "secret_id") required this.secretId, required this.command});
+  factory _RunWithSecretArguments.fromJson(Map<String, dynamic> json) => _$RunWithSecretArgumentsFromJson(json);
+
+@override@JsonKey(name: "secret_id") final  String secretId;
+@override final  String command;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'RunWithSecretArguments(secretId: $secretId, command: $command)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$ForgetSecretArguments {
+
+@JsonKey(name: "secret_id") String get secretId;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as ForgetSecretArguments;
+  return 'ForgetSecretArguments(secretId: ${_this.secretId})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _ForgetSecretArguments implements ForgetSecretArguments {
+  const _ForgetSecretArguments({@JsonKey(name: "secret_id") required this.secretId});
+  factory _ForgetSecretArguments.fromJson(Map<String, dynamic> json) => _$ForgetSecretArgumentsFromJson(json);
+
+@override@JsonKey(name: "secret_id") final  String secretId;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'ForgetSecretArguments(secretId: $secretId)';
+}
+
+
+}
+
+
+
+
 // dart format on

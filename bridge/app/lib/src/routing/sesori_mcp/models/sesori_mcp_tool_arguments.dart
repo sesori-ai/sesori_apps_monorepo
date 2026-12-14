@@ -523,6 +523,25 @@ sealed class WithdrawTodoArguments with _$WithdrawTodoArguments {
   factory fromJson(Map<String, dynamic> json) => _$WithdrawTodoArgumentsFromJson(json);
 }
 
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class RunWithSecretArguments with _$RunWithSecretArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "secret_id") required String secretId,
+    required String command,
+  }) = _RunWithSecretArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$RunWithSecretArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class ForgetSecretArguments with _$ForgetSecretArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({@JsonKey(name: "secret_id") required String secretId}) = _ForgetSecretArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$ForgetSecretArgumentsFromJson(json);
+}
+
 /// A `model` argument, `provider/model`; the model id may itself contain
 /// slashes. Null when it is left out.
 PromptModel? promptModelArgument({required String? text}) =>

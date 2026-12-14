@@ -1,5 +1,5 @@
 import "package:sesori_shared/sesori_shared.dart"
-    show SesoriInboxIssueReport, SesoriInboxPriority, SesoriInboxTodoNotification;
+    show SesoriInboxApproval, SesoriInboxIssueReport, SesoriInboxPriority, SesoriInboxTodoNotification;
 
 /// A To-do Sesori filed for the user in one profile: something only the
 /// user can do.
@@ -51,6 +51,11 @@ final class const TodoIssueReport({required final SesoriInboxIssueReport report}
 /// and body, and its agent is the sender, none for Sesori. Settling it tells
 /// no one.
 final class const TodoNotification({required final SesoriInboxTodoNotification notification}) extends TodoKind;
+
+/// Something the bridge does only once the user approves it, such as a run
+/// with a secret. Only the bridge files, settles or withdraws it; its outcome
+/// goes to the session that asked, never to Sesori.
+final class const TodoApproval({required final SesoriInboxApproval approval}) extends TodoKind;
 
 sealed class const TodoState();
 

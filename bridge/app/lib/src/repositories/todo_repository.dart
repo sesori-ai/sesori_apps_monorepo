@@ -45,15 +45,19 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       withdrawReason: null,
       mcpServerKey: switch (kind) {
         TodoMcpSignIn(:final serverKey) => serverKey,
-        TodoOrdinary() || TodoIssueReport() || TodoNotification() => null,
+        TodoOrdinary() || TodoIssueReport() || TodoNotification() || TodoApproval() => null,
       },
       issueReport: switch (kind) {
         TodoIssueReport(:final report) => report,
-        TodoOrdinary() || TodoMcpSignIn() || TodoNotification() => null,
+        TodoOrdinary() || TodoMcpSignIn() || TodoNotification() || TodoApproval() => null,
       },
       notification: switch (kind) {
         TodoNotification(:final notification) => notification,
-        TodoOrdinary() || TodoMcpSignIn() || TodoIssueReport() => null,
+        TodoOrdinary() || TodoMcpSignIn() || TodoIssueReport() || TodoApproval() => null,
+      },
+      approval: switch (kind) {
+        TodoApproval(:final approval) => approval,
+        TodoOrdinary() || TodoMcpSignIn() || TodoIssueReport() || TodoNotification() => null,
       },
     );
     await _dao.insertTodo(row: row);
@@ -68,6 +72,11 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// Every open To-do asking the user to sign in to the MCP server [serverKey].
   Future<List<Todo>> openMcpSignIns({required String serverKey}) async {
     return [for (final row in await _dao.listOpenMcpSignIns(serverKey: serverKey)) _fromRow(row: row)];
+  }
+
+  /// Every open approval To-do, in every profile.
+  Future<List<Todo>> openApprovals() async {
+    return [for (final row in await _dao.listOpenApprovals()) _fromRow(row: row)];
   }
 
   /// How many of [profileId]'s issue reports wait for the user.
@@ -165,6 +174,27 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       withdrawReason: null,
       settledAt: _clock.now().millisecondsSinceEpoch,
       notifiedAt: null,
+    );
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// The note a denied approval settles with: Can't do needs one, and the
+  /// user gives none.
+  static const String deniedApprovalNote = "Approval denied.";
+
+  /// Settles the open approval To-do [id] as approved (done) or denied
+  /// (can't do, noted [deniedApprovalNote]). Its outcome goes to the asking
+  /// session, not Sesori, so it is stamped told at once. Null when it is
+  /// missing or already settled.
+  Future<Todo?> settleApproval({required String id, required bool approved}) async {
+    final now = _clock.now().millisecondsSinceEpoch;
+    final row = await _dao.settleOpen(
+      id: id,
+      status: approved ? SesoriTodoStatus.done : SesoriTodoStatus.cantDo,
+      note: approved ? null : deniedApprovalNote,
+      withdrawReason: null,
+      settledAt: now,
+      notifiedAt: now,
     );
     return row == null ? null : _fromRow(row: row);
   }
@@ -327,11 +357,12 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         // the repository always withdraws with a reason.
         _ => const TodoOpen(),
       },
-      kind: switch ((row.mcpServerKey, row.issueReport, row.notification)) {
-        (final serverKey?, _, _) => TodoMcpSignIn(serverKey: serverKey),
-        (null, final report?, _) => TodoIssueReport(report: report),
-        (null, null, final notification?) => TodoNotification(notification: notification),
-        (null, null, null) => const TodoOrdinary(),
+      kind: switch ((row.mcpServerKey, row.issueReport, row.notification, row.approval)) {
+        (final serverKey?, _, _, _) => TodoMcpSignIn(serverKey: serverKey),
+        (null, final report?, _, _) => TodoIssueReport(report: report),
+        (null, null, final notification?, _) => TodoNotification(notification: notification),
+        (null, null, null, final approval?) => TodoApproval(approval: approval),
+        (null, null, null, null) => const TodoOrdinary(),
       },
     );
   }

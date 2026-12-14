@@ -971,7 +971,10 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     final question = todo.question;
     final notification = switch (todo.kind) {
       final SesoriInboxTodoNotification notification => notification,
-      SesoriInboxTodoOrdinary() || SesoriInboxTodoMcpSignIn() || SesoriInboxIssueReport() => null,
+      SesoriInboxTodoOrdinary() ||
+      SesoriInboxTodoMcpSignIn() ||
+      SesoriInboxIssueReport() ||
+      SesoriInboxApproval() => null,
     };
     final sending = switch (send) {
       InboxSending(:final choice) => choice,

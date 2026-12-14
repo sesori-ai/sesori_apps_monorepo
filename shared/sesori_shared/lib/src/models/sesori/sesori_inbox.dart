@@ -181,8 +181,9 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
 
     /// What the To-do asks of the user besides Done or Can't do. On the wire an
     /// ordinary To-do has none of the kind keys, an MCP sign-in has
-    /// `mcpSignIn`, an issue report `issueReport` and a notification
-    /// `notification`, so apps that only know `mcpSignIn` keep reading it.
+    /// `mcpSignIn`, an issue report `issueReport`, a notification
+    /// `notification` and an approval `approval`, so apps that only know
+    /// `mcpSignIn` keep reading it.
     // COMPATIBILITY 2026-12-11 (v2.0.0): bridges before MCP sign-in or
     // issue-report To-dos omit every kind key, which reads as ordinary.
     @JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false)
@@ -199,6 +200,7 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
         final SesoriInboxTodoMcpSignIn signIn => {_mcpSignInKey: signIn.toJson()},
         final SesoriInboxIssueReport report => {_issueReportKey: report.toJson()},
         final SesoriInboxTodoNotification notification => {_notificationKey: notification.toJson()},
+        final SesoriInboxApproval approval => {_approvalKey: approval.toJson()},
       },
     },
   };
@@ -207,6 +209,7 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
 const String _mcpSignInKey = "mcpSignIn";
 const String _issueReportKey = "issueReport";
 const String _notificationKey = "notification";
+const String _approvalKey = "approval";
 
 /// The whole To-do object: [SesoriInboxTodo.kind] reads its kind keys.
 Object? _readTodoKindKeys(Map<dynamic, dynamic> json, String key) => json;
@@ -220,6 +223,9 @@ SesoriInboxTodoKind _todoKindFromJson(Map<dynamic, dynamic> json) => switch (jso
   ),
   {_notificationKey: final Map<dynamic, dynamic> notification} => SesoriInboxTodoNotification.fromJson(
     Map<String, dynamic>.from(notification),
+  ),
+  {_approvalKey: final Map<dynamic, dynamic> approval} => SesoriInboxApproval.fromJson(
+    Map<String, dynamic>.from(approval),
   ),
   _ => const SesoriInboxTodoOrdinary(),
 };
@@ -295,6 +301,55 @@ enum SesoriNotificationKind() {
   urgent,
 
   // Forward-compatible fallback for kinds added by newer bridges.
+  @JsonValue("unknown")
+  unknown,
+}
+
+/// Something the bridge does only once the user approves it in the To-dos:
+/// Approve, Deny, or Always allow where the action offers it. The To-do's
+/// [SesoriInboxTodo.details] describe it for an app that does not know the
+/// action. Its outcome goes to the session that asked, never to Sesori.
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class SesoriInboxApproval with _$SesoriInboxApproval implements SesoriInboxTodoKind {
+  /// An action this build does not know: the app can't answer it.
+  const factory unknown() = SesoriApprovalUnknown;
+
+  /// Run [command] in [folder] with the secret [secretId], titled
+  /// [secretTitle], in its environment: `SESORI_SECRET` for a key,
+  /// `SESORI_USERNAME` and `SESORI_PASSWORD` for a login. The run's result
+  /// goes back to the asking session with the secret masked.
+  const factory secretRun({
+    required String command,
+
+    /// The absolute folder it runs in.
+    required String folder,
+    required String secretId,
+    required String secretTitle,
+    @JsonKey(unknownEnumValue: PageSecretForm.unknown) required PageSecretForm form,
+    @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required PageSecretRetention retention,
+
+    /// The asking session, and its title; null when it has none.
+    required String sessionId,
+    required String? sessionTitle,
+  }) = SesoriApprovalSecretRun;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxApprovalFromJson(json);
+}
+
+/// How the user answers an approval To-do.
+enum SesoriApprovalDecision() {
+  @JsonValue("approve")
+  approve,
+  @JsonValue("deny")
+  deny,
+
+  /// Approve this one and every later one of the same kind without asking,
+  /// until the user revokes it: for a secret run, every run with that secret
+  /// by the sessions that received it.
+  @JsonValue("alwaysAllow")
+  alwaysAllow,
+
+  // Forward-compatible fallback for decisions added by newer apps.
   @JsonValue("unknown")
   unknown,
 }
@@ -422,6 +477,19 @@ sealed class AskTodoRequest with _$AskTodoRequest {
   const factory({required String todoId, required String question}) = _AskTodoRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$AskTodoRequestFromJson(json);
+}
+
+/// `POST /todo/approval`: the user answered the open approval To-do
+/// [todoId]. Answered with a [TodoSettleResult]: accepted, or already
+/// settled.
+@Freezed(fromJson: true, toJson: true)
+sealed class AnswerApprovalRequest with _$AnswerApprovalRequest {
+  const factory({
+    required String todoId,
+    @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required SesoriApprovalDecision decision,
+  }) = _AnswerApprovalRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$AnswerApprovalRequestFromJson(json);
 }
 
 @Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)

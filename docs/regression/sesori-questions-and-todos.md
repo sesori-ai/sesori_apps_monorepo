@@ -152,6 +152,12 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   bridge starts again.
 - A notification To-do (an agent's or Sesori's notification to the user, kept in the To-dos) reaches no one when the
   user settles it: no `pagesAnswered` line for Sesori and no message to the sending agent.
+- An approval To-do (the bridge asks before it runs an agent's `run_with_secret` command) is high priority and
+  answered only through `POST /todo/approval` with `approve`, `deny` or `alwaysAllow`; the first answer wins and a
+  later one is "already settled". `/todo/settle` and `/todo/ask` refuse it with 409 "Update the Sesori app to approve
+  or deny this.", so an app without the Approval card can't settle it by Done. Its outcome reaches Sesori and the
+  agent in no notice or message: the bridge tells the asking session how the run went. A bridge restart, an expired
+  secret or the agent's `forget_secret` withdraws it. Its details never hold the secret.
 - A notification To-do's agent tag reads "from <agent>" (the sender), not "for <agent>", in the list and the detail.
   Its detail shows its title and body, then "Why: <reason>" and **Open chat**, which closes the
   To-do without settling it and opens the sender: the agent's page (pushed on the phone, the Agents tab or a page over

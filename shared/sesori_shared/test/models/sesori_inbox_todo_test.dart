@@ -22,6 +22,16 @@ void main() {
     kind: SesoriNotificationKind.requested,
     reason: "You asked to hear when a flight to Lisbon is under €500.",
   );
+  const approval = SesoriInboxApproval.secretRun(
+    command: "uv run python scripts/embed.py",
+    folder: "~/code/embeddings",
+    secretId: "sec_1",
+    secretTitle: "OpenAI API key",
+    form: PageSecretForm.key,
+    retention: PageSecretRetention.ephemeral,
+    sessionId: "session-1",
+    sessionTitle: "Nightly embeddings",
+  );
   const todo = SesoriInboxTodo(
     id: "todo-1",
     title: "Sign in to Linear",
@@ -42,11 +52,12 @@ void main() {
       ("MCP sign-in", signIn, {"mcpSignIn"}),
       ("issue report", report, {"issueReport"}),
       ("notification", notification, {"notification"}),
+      ("approval", approval, {"approval"}),
     ];
     for (final (name, kind, keys) in cases) {
       test("$name round-trips under its own key only", () {
         final json = todo.copyWith(kind: kind).toJson();
-        expect(json.keys.where({"mcpSignIn", "issueReport", "notification"}.contains).toSet(), keys);
+        expect(json.keys.where({"mcpSignIn", "issueReport", "notification", "approval"}.contains).toSet(), keys);
         expect(SesoriInboxTodo.fromJson(json), todo.copyWith(kind: kind));
       });
     }
@@ -70,6 +81,18 @@ void main() {
         olderTodos: null,
       );
       expect(SesoriInbox.fromJson(inbox.toJson()).todos.single.kind, report);
+    });
+  });
+
+  group("approval", () {
+    test("an action a newer bridge added reads as unknown", () {
+      final json = todo.toJson()..["approval"] = {"type": "deploy", "target": "prod"};
+      expect(SesoriInboxTodo.fromJson(json).kind, const SesoriApprovalUnknown());
+    });
+
+    test("a decision a newer app added reads as unknown", () {
+      final request = AnswerApprovalRequest.fromJson({"todoId": "todo-1", "decision": "later"});
+      expect(request.decision, SesoriApprovalDecision.unknown);
     });
   });
 

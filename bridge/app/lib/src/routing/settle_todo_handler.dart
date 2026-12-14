@@ -28,12 +28,19 @@ class SettleTodoHandler({required final InboxService _inbox})
     try {
       result = await _inbox.settleTodo(todoId: body.todoId, outcome: outcome);
     } on InboxRefusedException catch (error) {
-      if (error.reason != InboxRefusal.noteTooLong) rethrow;
-      throw buildErrorResponse(
-        request: request,
-        status: 400,
-        message: "note is longer than ${InboxService.maxTodoNoteLength} characters.",
-      );
+      throw switch (error.reason) {
+        InboxRefusal.noteTooLong => buildErrorResponse(
+          request: request,
+          status: 400,
+          message: "note is longer than ${InboxService.maxTodoNoteLength} characters.",
+        ),
+        InboxRefusal.approval => buildErrorResponse(
+          request: request,
+          status: 409,
+          message: InboxService.approvalNeedsAppMessage,
+        ),
+        _ => error,
+      };
     }
     return switch (result) {
       final result? => result,
