@@ -283,7 +283,7 @@ void main() {
       expect(result, isNull);
     });
 
-    test("clearTokens deletes access, refresh, and user keys", () async {
+    test("clearTokens deletes access, refresh, user and enrolled device keys", () async {
       // given
       when(() => mockStorage.delete(key: AuthSecretKey.accessToken)).thenAnswer((_) async {
         return;
@@ -294,6 +294,7 @@ void main() {
       when(() => mockStorage.delete(key: AuthSecretKey.user)).thenAnswer((_) async {
         return;
       });
+      when(() => mockStorage.delete(key: AuthSecretKey.enrolledDeviceKey)).thenAnswer((_) async {});
 
       // when
       await tokenStorageService.clearTokens();
@@ -302,6 +303,7 @@ void main() {
       verify(() => mockStorage.delete(key: AuthSecretKey.accessToken)).called(1);
       verify(() => mockStorage.delete(key: AuthSecretKey.refreshToken)).called(1);
       verify(() => mockStorage.delete(key: AuthSecretKey.user)).called(1);
+      verify(() => mockStorage.delete(key: AuthSecretKey.enrolledDeviceKey)).called(1);
     });
 
     group("parseJwtExpiry", () {

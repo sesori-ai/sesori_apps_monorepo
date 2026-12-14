@@ -115,6 +115,7 @@ class TokenStorageService({required final SecureStorageRepository _storage}) {
         _storage.delete(key: AuthSecretKey.accessToken),
         _storage.delete(key: AuthSecretKey.refreshToken),
         _storage.delete(key: AuthSecretKey.user),
+        _storage.delete(key: AuthSecretKey.enrolledDeviceKey),
       ]);
     } catch (error, stackTrace) {
       developer.log(

@@ -410,12 +410,6 @@ extension GetItInjectableX on _i174.GetIt {
         source: gh<_i294.FeedbackPromptConfigSource>(),
       ),
     );
-    gh.lazySingleton<_i862.RelayDeviceSigner>(
-      () => _i862.DeviceKeyRelaySigner(
-        deviceKeyProvider: gh<_i442.DeviceKeyProvider>(),
-        cryptoService: gh<_i553.RelayCryptoService>(),
-      ),
-    );
     gh.lazySingleton<_i727.AnalyticsApi>(
       () => _i727.AnalyticsApi(client: gh<_i791.AnalyticsClient>()),
     );
@@ -551,6 +545,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i205.BridgeRepository>(
       () => _i205.BridgeRepository(api: gh<_i385.BridgeApi>()),
+    );
+    gh.lazySingleton<_i862.RelayDeviceSigner>(
+      () => _i862.DeviceKeyRelaySigner(
+        storage: gh<_i903.SecureStorageRepository>(),
+        enrollment: gh<_i442.DeviceKeyEnrollment>(),
+        cryptoService: gh<_i553.RelayCryptoService>(),
+      ),
     );
     gh.lazySingleton<_i843.LegacyNativeStorageMigrationService>(
       () => _i843.LegacyNativeStorageMigrationService(

@@ -1,23 +1,76 @@
 import "dart:convert";
+import "dart:developer" as developer;
 
 import "package:http/http.dart" as http;
 import "package:injectable/injectable.dart";
+import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "auth_config.dart";
 import "interfaces/bridge_identity_key_registrar.dart";
+import "interfaces/device_key_enrollment.dart";
+import "models/auth_secret_key.dart";
 import "storage/token_storage_service.dart";
 
-/// This app's writer to the auth server's key directory. It registers the
-/// identity key of a bridge the desktop app hosts. Every write carries the
-/// refresh token, which the relay never sees, so an access-token holder
-/// cannot forge one.
-@LazySingleton(as: BridgeIdentityKeyRegistrar)
+/// This app's writer to the auth server's key directory. It enrolls the
+/// device key the relay handshake signs with (and deletes that enrollment at
+/// logout), and registers the identity key of a bridge the desktop app hosts.
+/// Every write carries the refresh token, which the relay never sees, so an
+/// access-token holder cannot forge one.
+@lazySingleton
 class KeyDirectoryService({
   required final http.Client _client,
   required final TokenStorageService _tokenStorage,
-}) implements BridgeIdentityKeyRegistrar {
+  required final SecureStorageRepository _storage,
+}) implements DeviceKeyEnrollment, BridgeIdentityKeyRegistrar {
   static const _requestTimeout = Duration(seconds: 15);
+  static const _logoutRequestTimeout = Duration(seconds: 5);
+
+  /// The (refresh token, public key) pair enrolled in this process. Kept in
+  /// memory only: a new login (or a rotated token) enrolls again, which the
+  /// server treats as a no-op for a known key.
+  ({String refreshToken, String publicKey})? _enrolled;
+
+  @override
+  Future<void> enrollDeviceKey({required String publicKey}) async {
+    try {
+      final refreshToken = await _tokenStorage.getRefreshToken();
+      if (refreshToken == null) return;
+      final pair = (refreshToken: refreshToken, publicKey: publicKey);
+      if (pair == _enrolled) return;
+      await _post(
+        path: "/auth/device-keys",
+        body: DeviceKeyRequest(refreshToken: refreshToken, publicKey: publicKey).toJson(),
+        timeout: _requestTimeout,
+        context: "Device key enrollment",
+      );
+      _enrolled = pair;
+      await _storage.write(key: AuthSecretKey.enrolledDeviceKey, value: publicKey);
+    } catch (error, stackTrace) {
+      _log(message: "Failed to enroll the device key", error: error, stackTrace: stackTrace);
+    }
+  }
+
+  /// Removes this device's key from the account's directory. Called at logout
+  /// while the refresh token is still valid. Best effort: a failure is logged
+  /// and never blocks the logout.
+  Future<void> deleteDeviceKeyEnrollment() async {
+    _enrolled = null;
+    try {
+      final publicKey = await _storage.read(key: AuthSecretKey.enrolledDeviceKey);
+      final refreshToken = await _tokenStorage.getRefreshToken();
+      // Nothing was enrolled, or there is no login to delete it from.
+      if (publicKey == null || refreshToken == null) return;
+      await _post(
+        path: "/auth/device-keys/delete",
+        body: DeviceKeyRequest(refreshToken: refreshToken, publicKey: publicKey).toJson(),
+        timeout: _logoutRequestTimeout,
+        context: "Device key deletion",
+      );
+    } catch (error, stackTrace) {
+      _log(message: "Failed to delete the device key enrollment at logout", error: error, stackTrace: stackTrace);
+    }
+  }
 
   @override
   Future<void> registerBridgeIdentityKey({required String bridgeId, required String identityKey}) async {
@@ -28,12 +81,34 @@ class KeyDirectoryService({
     final response = await _client
         .put(
           Uri.parse("$authBaseUrl/auth/bridges/${Uri.encodeComponent(bridgeId)}/identity-key"),
-          headers: const {"Accept": "application/json", "Content-Type": "application/json"},
+          headers: _jsonHeaders,
           body: jsonEncode(BridgeIdentityKeyRequest(refreshToken: refreshToken, identityKey: identityKey).toJson()),
         )
         .timeout(_requestTimeout);
+    _ensureSuccess(response: response, context: "Bridge identity key registration");
+  }
+
+  Future<void> _post({
+    required String path,
+    required Map<String, dynamic> body,
+    required Duration timeout,
+    required String context,
+  }) async {
+    final response = await _client
+        .post(Uri.parse("$authBaseUrl$path"), headers: _jsonHeaders, body: jsonEncode(body))
+        .timeout(timeout);
+    _ensureSuccess(response: response, context: context);
+  }
+
+  static const _jsonHeaders = {"Accept": "application/json", "Content-Type": "application/json"};
+
+  static void _ensureSuccess({required http.Response response, required String context}) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError("Bridge identity key registration failed (HTTP ${response.statusCode})");
+      throw StateError("$context failed (HTTP ${response.statusCode})");
     }
+  }
+
+  static void _log({required String message, required Object error, required StackTrace stackTrace}) {
+    developer.log(message, error: error, stackTrace: stackTrace, name: "sesori_auth");
   }
 }

@@ -14,4 +14,7 @@ enum AuthSecretKey({@override required final String storageKey}) implements Secr
   oauthSessionToken(storageKey: "oauth_session_token"),
   oauthSessionExpiry(storageKey: "oauth_session_expiry"),
   lastSignInProvider(storageKey: "last_sign_in_provider"),
+
+  /// The device public key this install enrolled, so logout can delete it.
+  enrolledDeviceKey(storageKey: "enrolled_device_key_v1"),
 }

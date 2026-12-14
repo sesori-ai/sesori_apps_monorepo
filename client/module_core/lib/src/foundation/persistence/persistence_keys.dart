@@ -13,6 +13,10 @@ enum CoreSecretKey({@override required final String storageKey}) implements Secr
 
   /// The per-bridge room-key records written after verified v2 handshakes.
   relayRoomKeyRecords(storageKey: "relay_room_key_records_v1"),
+
+  /// The Ed25519 seed of this install's device key I_p. It survives logout:
+  /// the next login enrolls the same key.
+  deviceKeySeed(storageKey: "device_key_seed_v1"),
 }
 
 enum StringPreferenceKey({@override required final String storageKey}) implements StringPersistenceKey {
