@@ -1,6 +1,6 @@
 import "dart:async";
 import "dart:convert";
-import "dart:io" show FileSystemEntity, FileSystemEntityType, Platform;
+import "dart:io" show Directory, FileSystemEntity, FileSystemEntityType, Platform;
 import "dart:math";
 import "dart:typed_data";
 
@@ -9,6 +9,7 @@ import "package:collection/collection.dart" show ListEquality, SetEquality;
 import "package:crypto/crypto.dart" show sha256;
 import "package:cryptography/cryptography.dart";
 import "package:http/http.dart" as http;
+import "package:meta/meta.dart" show visibleForTesting;
 import "package:path/path.dart" as p;
 import "package:rxdart/rxdart.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
@@ -451,6 +452,12 @@ class Orchestrator({
   required final SesoriAgentRepository _sesoriAgents,
   required final PersistentSecretRepository _persistentSecrets,
 }) {
+  /// The secret store scope of the existing [dataDirectory]: the same for
+  /// every path to it, symlinks included, and different for each directory.
+  @visibleForTesting
+  static String secretScope({required String dataDirectory}) =>
+      sha256.convert(utf8.encode(Directory(dataDirectory).resolveSymbolicLinksSync())).toString().substring(0, 16);
+
   /// The persistent secrets of [database], from this computer's secret store.
   /// Their store items are scoped to [dataDirectory], so a bridge with
   /// another data directory never lists or sweeps them.
@@ -459,9 +466,11 @@ class Orchestrator({
     required PlatformOs platform,
     required String dataDirectory,
   }) {
-    final scope = sha256.convert(utf8.encode(p.canonicalize(dataDirectory))).toString().substring(0, 16);
     return PersistentSecretRepository.load(
-      storage: OsSecretStorageApi.forPlatform(platform: platform, scope: scope),
+      storage: OsSecretStorageApi.forPlatform(
+        platform: platform,
+        scope: secretScope(dataDirectory: dataDirectory),
+      ),
       dao: PersistentSecretDao(database: database),
     );
   }

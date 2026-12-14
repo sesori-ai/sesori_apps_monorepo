@@ -5,6 +5,7 @@ import "package:clock/clock.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/ephemeral_secret_repository.dart";
+import "../repositories/mappers/stored_secret_mapper.dart";
 import "../repositories/models/stored_secret.dart";
 import "../repositories/persistent_secret_repository.dart";
 
@@ -134,21 +135,7 @@ class SecretService({
   /// name of each secret's asker by secret id.
   List<SesoriSecretSummary> summaries({required Map<String, String?> askedBy}) => [
     for (final secret in all()..sort((a, b) => b.receivedAt.compareTo(a.receivedAt)))
-      SesoriSecretSummary(
-        id: secret.id,
-        title: secret.title,
-        form: secret.value.form,
-        retention: secret.retention,
-        askedBy: askedBy[secret.id],
-        receivedAt: secret.receivedAt.millisecondsSinceEpoch,
-        expiresAt: switch (secret.retention) {
-          PageSecretRetention.persistent => null,
-          PageSecretRetention.ephemeral || PageSecretRetention.unknown =>
-            secret.receivedAt.add(EphemeralSecretRepository.lifetime).millisecondsSinceEpoch,
-        },
-        lastUsedAt: secret.lastUsedAt?.millisecondsSinceEpoch,
-        alwaysAllowed: secret.alwaysAllowed,
-      ),
+      secret.toSummary(askedBy: askedBy[secret.id]),
   ];
 
   /// Drops the ephemeral secrets; persistent ones stay in their store.
