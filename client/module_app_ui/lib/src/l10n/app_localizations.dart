@@ -9927,6 +9927,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{harness}: {percent}% of the weekly allowance left'**
   String weeklyAllowanceDetailNoReset(String harness, int percent);
+
+  /// No description provided for @harnessAccountsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts'**
+  String get harnessAccountsTitle;
+
+  /// No description provided for @harnessAccountsComputerLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer\'s login'**
+  String get harnessAccountsComputerLogin;
+
+  /// No description provided for @harnessAccountsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get harnessAccountsAdd;
+
+  /// No description provided for @harnessAccountsSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get harnessAccountsSignInAgain;
+
+  /// No description provided for @harnessAccountsRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get harnessAccountsRemove;
+
+  /// Screen reader label of an added account's actions button.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions for {label}'**
+  String harnessAccountsActions(String label);
+
+  /// No description provided for @harnessAccountsWindowsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts aren\'t available on Windows yet.'**
+  String get harnessAccountsWindowsUnavailable;
+
+  /// No description provided for @harnessAccountsNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get harnessAccountsNameLabel;
+
+  /// No description provided for @harnessAccountsNameHintEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use the account\'s email'**
+  String get harnessAccountsNameHintEmail;
+
+  /// No description provided for @harnessAccountsNameHintNumbered.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to name it Account N'**
+  String get harnessAccountsNameHintNumbered;
+
+  /// Button of the add account sheet that starts the new account's sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get harnessAccountsAddSignIn;
+
+  /// No description provided for @harnessAccountsRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove \"{label}\"?'**
+  String harnessAccountsRemoveTitle(String label);
+
+  /// No description provided for @harnessAccountsRemoveSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No sessions use this account.} =1{1 session uses this account. It\'ll use this computer\'s login from its next turn.} other{{count} sessions use this account. They\'ll use this computer\'s login from their next turn.}}'**
+  String harnessAccountsRemoveSessions(int count);
+
+  /// No description provided for @harnessAccountsRemoveCountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check how many sessions use this account.'**
+  String get harnessAccountsRemoveCountFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -316,6 +316,10 @@ class const CodexPluginDescriptor({
     };
   }
 
+  // A finished Codex sign-in reports the account's email.
+  @override
+  PluginAccountDefaultName get accountDefaultName => PluginAccountDefaultName.accountEmail;
+
   @override
   Future<void> forgetAccount({
     required String accountId,

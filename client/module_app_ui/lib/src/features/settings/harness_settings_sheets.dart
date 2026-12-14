@@ -747,7 +747,7 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
             onPressed: () {
               // A new login needs a new code.
               _codeController.clear();
-              unawaited(context.read<PluginManagementCubit>().startAuthentication(pluginId: pluginId));
+              unawaited(context.read<PluginManagementCubit>().retryAuthentication(pluginId: pluginId));
             },
           ),
         ],
@@ -830,3 +830,151 @@ String _workStatus({required BuildContext context, required PluginManagementWork
   PluginManagementWorkState.busy => context.loc.harnessesWorkBusy,
   PluginManagementWorkState.unknown => context.loc.harnessesStatusUnknown,
 };
+
+/// Asks for the new account's optional name, then starts its sign-in, which
+/// opens the usual authentication sheet.
+Future<void> _addAccount({
+  required BuildContext context,
+  required PluginManagementCubit cubit,
+  required String pluginId,
+  required HarnessAccountDefaultName? defaultName,
+}) async {
+  final label = await showPregoModal<String>(
+    context: _flowPresentationContext(context: context),
+    title: context.loc.harnessAccountsAdd,
+    builder: (_) => _AddAccountSheet(defaultName: defaultName),
+  );
+  if (label == null) return;
+  final trimmed = label.trim();
+  await cubit.startAuthentication(
+    pluginId: pluginId,
+    target: PluginAuthenticationTarget.newAccount(label: trimmed.isEmpty ? null : trimmed),
+  );
+}
+
+class const _AddAccountSheet({required final HarnessAccountDefaultName? defaultName}) extends StatefulWidget {
+  @override
+  State<_AddAccountSheet> createState() => _AddAccountSheetState();
+}
+
+class _AddAccountSheetState() extends State<_AddAccountSheet> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PregoInputField(
+            key: const Key("harness_account_name_field"),
+            controller: _controller,
+            label: loc.harnessAccountsNameLabel,
+            // The hint names what the bridge calls an unnamed account.
+            hintText: switch (widget.defaultName) {
+              HarnessAccountDefaultName.accountEmail => loc.harnessAccountsNameHintEmail,
+              HarnessAccountDefaultName.numbered => loc.harnessAccountsNameHintNumbered,
+              HarnessAccountDefaultName.unknown || null => null,
+            },
+            autofocus: true,
+            autocorrect: false,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [LengthLimitingTextInputFormatter(AddHarnessAccountRequest.maxLabelLength)],
+            onSubmitted: (value) => context.pop(value),
+          ),
+          const SizedBox(height: PregoSpacing.x2l),
+          PregoButtonsSolid(
+            key: const Key("harness_account_add_sign_in"),
+            label: loc.harnessAccountsAddSignIn,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.lg,
+            fullWidth: true,
+            onPressed: () => context.pop(_controller.text),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _confirmRemoveAccount({
+  required BuildContext context,
+  required PluginManagementCubit cubit,
+  required String pluginId,
+  required HarnessAccountSummary account,
+}) async {
+  final confirmed = await showPregoModal<bool>(
+    context: _flowPresentationContext(context: context),
+    title: context.loc.harnessAccountsRemoveTitle(account.label),
+    builder: (_) => _RemoveAccountConfirmation(
+      sessionCount: cubit.countAccountSessions(pluginId: pluginId, accountId: account.id),
+    ),
+  );
+  if (confirmed ?? false) await cubit.removeAccount(pluginId: pluginId, accountId: account.id);
+}
+
+/// How many sessions removing the account moves to the computer's login,
+/// then Cancel and a destructive Remove that answers `true`. Remove stays
+/// offered while the count loads and when it could not be read.
+class const _RemoveAccountConfirmation({required final Future<int?> sessionCount}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FutureBuilder<int?>(
+            future: sessionCount,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: PregoActivityIndicator(color: null),
+                );
+              }
+              final count = snapshot.data;
+              return Text(
+                key: const Key("harness_account_remove_message"),
+                count == null ? loc.harnessAccountsRemoveCountFailed : loc.harnessAccountsRemoveSessions(count),
+                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+              );
+            },
+          ),
+          const SizedBox(height: PregoSpacing.x2l),
+          PregoSheetActions(
+            secondary: PregoButtonsSolid(
+              key: const Key("harness_account_remove_cancel"),
+              label: loc.harnessManagementCancel,
+              hierarchy: PregoButtonsSolidHierarchy.secondary,
+              size: PregoButtonsSolidSize.lg,
+              fullWidth: true,
+              onPressed: () => context.pop(false),
+            ),
+            primary: PregoButtonsSolid(
+              key: const Key("harness_account_remove_confirm"),
+              label: loc.harnessAccountsRemove,
+              hierarchy: PregoButtonsSolidHierarchy.primary,
+              type: PregoButtonsSolidType.destructive,
+              size: PregoButtonsSolidSize.lg,
+              fullWidth: true,
+              onPressed: () => context.pop(true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -129,6 +129,8 @@ const _unsupportedPlugin = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _unsupportedConflict = PluginLifecycleConflict(

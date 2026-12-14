@@ -152,7 +152,7 @@ void main() {
         activeBridgeLocality: const _RemoteBridgeLocality(),
       );
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       connection.emitAuthenticationProgress(pluginId: "one", progress: const PluginAuthenticationProgress.completed());
       await _pump();
       var disposed = false;
@@ -215,8 +215,8 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
-      await service.startAuthentication(pluginId: "two");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      await service.startAuthentication(pluginId: "two", target: const PluginAuthenticationTarget.computer());
       await _waitFor(() => service.authenticationBrowserStates.value["two"] is PluginAuthenticationBrowserBlocked);
       expect(service.authenticationChallenges.value["two"], same(challenge));
       expect(service.authenticationBrowserStates.value["one"], isA<PluginAuthenticationBrowserOpening>());
@@ -276,7 +276,7 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
 
       connection.emitAuthenticationProgress(
         pluginId: "two",
@@ -333,7 +333,7 @@ void main() {
       });
       await _waitFor(() => cubit.state is PluginManagementReady);
 
-      final start = cubit.startAuthentication(pluginId: "one");
+      final start = cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       await cubit.close();
       startResult.complete(PluginAuthenticationStartResult.challenge(challenge: challenge));
       await start;
@@ -392,7 +392,7 @@ void main() {
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
 
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       await _waitFor(
         () => service.authenticationBrowserStates.value["one"] is PluginAuthenticationBrowserRetryableFailure,
       );
@@ -467,7 +467,7 @@ void main() {
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
 
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       await _waitFor(() => repository.authenticationCancelCalls == 1);
 
       final browserState = service.authenticationBrowserStates.value["one"];
@@ -475,7 +475,10 @@ void main() {
       if (browserState case PluginAuthenticationBrowserFatalFailure(failure: final retainedFailure)) {
         expect(retainedFailure, same(failure));
       }
-      expect(await service.startAuthentication(pluginId: "one"), isA<PluginAuthenticationStartFailed>());
+      expect(
+        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+        isA<PluginAuthenticationStartFailed>(),
+      );
       await service.retryBrowserAuthentication(pluginId: "one");
       verify(
         () => browserService.authenticate(
@@ -564,7 +567,7 @@ void main() {
         await runZoned(
           () async {
             await _waitFor(() => service.snapshots.hasValue);
-            await service.startAuthentication(pluginId: "one");
+            await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
             await _waitFor(() => repository.authenticationCancelCalls == 1);
           },
           zoneSpecification: ZoneSpecification(print: (_, _, _, line) => logs.add(line)),
@@ -620,7 +623,7 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -631,7 +634,10 @@ void main() {
       connection.emitStatus(_connected);
       await _waitFor(() => service.authenticationChallenges.value.isEmpty);
       expect(terminals.single.progress, isA<PluginAuthenticationUnknownProgress>());
-      expect(await service.startAuthentication(pluginId: "one"), isA<PluginAuthenticationStartChallenge>());
+      expect(
+        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
       expect(service.authenticationChallenges.value["one"], same(replacementChallenge));
       cleanup.complete(null);
 
@@ -661,7 +667,7 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -672,7 +678,7 @@ void main() {
       connection.emitStatus(_connected);
       await _waitFor(() => service.authenticationChallenges.value.isEmpty);
       expect(terminals.single.progress, isA<PluginAuthenticationUnknownProgress>());
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       expect(service.authenticationChallenges.value["one"], same(replacementChallenge));
 
       cancellationResponse.complete(const PluginAuthenticationCancelResult.success());
@@ -727,7 +733,7 @@ void main() {
         );
         addTearDown(service.onDispose);
         await _waitFor(() => service.snapshots.hasValue);
-        await service.startAuthentication(pluginId: "one");
+        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
 
         connection.emitStatus(const ConnectionDisconnected());
         browser.complete(browserResult);
@@ -801,7 +807,7 @@ void main() {
         final terminals = <PluginAuthenticationTerminalUpdate>[];
         service.authenticationTerminal.listen(terminals.add);
 
-        await service.startAuthentication(pluginId: "one");
+        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
         await _waitFor(() => repository.authenticationCancelCalls == 1);
         await _pump();
 
@@ -842,7 +848,10 @@ void main() {
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
 
-      final result = await service.startAuthentication(pluginId: "codex");
+      final result = await service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+      );
       expect(result, isA<PluginAuthenticationStartChallenge>());
       expect(service.authenticationChallenges.value["codex"], isA<PluginAuthenticationBrowserChallenge>());
       expect(
@@ -899,7 +908,10 @@ void main() {
         await service.submitAuthenticationCode(pluginId: "claude", code: "opaque#state"),
         isA<PluginAuthenticationContinuationUncertain>(),
       );
-      expect(await service.startAuthentication(pluginId: "claude"), isA<PluginAuthenticationStartChallenge>());
+      expect(
+        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
       expect(service.authenticationChallenges.value["claude"], same(challenge));
       expect(
         await service.submitAuthenticationRedirect(
@@ -966,8 +978,14 @@ void main() {
         isA<PluginAuthenticationFailureRequest>(),
       );
 
-      final uncertain = service.startAuthentication(pluginId: "claude");
-      expect(await service.startAuthentication(pluginId: "claude"), refused);
+      final uncertain = service.startAuthentication(
+        pluginId: "claude",
+        target: const PluginAuthenticationTarget.computer(),
+      );
+      expect(
+        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        refused,
+      );
       firstStart.complete(
         const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.uncertain()),
       );
@@ -980,9 +998,15 @@ void main() {
         ),
       );
 
-      expect(await service.startAuthentication(pluginId: "claude"), isA<PluginAuthenticationStartChallenge>());
+      expect(
+        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
       expect(service.authenticationChallenges.value["claude"], same(challenge));
-      expect(await service.startAuthentication(pluginId: "claude"), refused);
+      expect(
+        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        refused,
+      );
       expect(repository.authenticationStartCalls, 2);
 
       final terminals = <PluginAuthenticationTerminalUpdate>[];
@@ -994,7 +1018,10 @@ void main() {
       expect(service.authenticationChallenges.value, isEmpty);
       expect(terminals.single.progress, const PluginAuthenticationProgress.unknown());
       await _waitFor(() => repository.loadCalls == 2);
-      expect(await service.startAuthentication(pluginId: "claude"), isA<PluginAuthenticationStartChallenge>());
+      expect(
+        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
 
       expect(
         await service.submitAuthenticationCode(pluginId: "claude", code: "opaque#state"),
@@ -1003,7 +1030,10 @@ void main() {
       expect(service.authenticationChallenges.value, isEmpty);
       expect(terminals.last.progress, const PluginAuthenticationProgress.unknown());
       await _waitFor(() => repository.loadCalls == 3);
-      expect(await service.startAuthentication(pluginId: "claude"), isA<PluginAuthenticationStartChallenge>());
+      expect(
+        await service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
     });
 
     test("long-background same-bridge reconnect holds and forwards one captured callback", () async {
@@ -1043,7 +1073,7 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -1120,7 +1150,7 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -1169,7 +1199,7 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
@@ -1208,7 +1238,10 @@ void main() {
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
 
-      expect(await service.startAuthentication(pluginId: "codex"), isA<PluginAuthenticationStartChallenge>());
+      expect(
+        await service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
       expect(service.authenticationChallenges.value["codex"], isA<PluginAuthenticationUnsupportedChallenge>());
       expect(await service.cancelAuthentication(pluginId: "codex"), isA<PluginAuthenticationCancelSuccess>());
       connection.emitStatus(const ConnectionDisconnected());
@@ -1241,13 +1274,19 @@ void main() {
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
-      final oldResult = service.startAuthentication(pluginId: "one");
+      final oldResult = service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+      );
       connection.emitStatus(const ConnectionDisconnected());
       repository.queueLoad(_supported(_response(token: "replacement", bridgeId: "br_b")));
       connection.emitStatus(_connected);
       await _waitFor(() => terminals.isNotEmpty);
       expect(terminals.single.progress, isA<PluginAuthenticationUnknownProgress>());
-      expect(await service.startAuthentication(pluginId: "one"), isA<PluginAuthenticationStartChallenge>());
+      expect(
+        await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
       expect(service.authenticationChallenges.value["one"], same(replacementChallenge));
 
       oldStart.complete(
@@ -1290,12 +1329,18 @@ void main() {
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
 
-      final oldResult = service.startAuthentication(pluginId: "one");
+      final oldResult = service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+      );
       connection.emitStatus(const ConnectionDisconnected());
       repository.queueLoad(_supported(_response(token: "replacement", bridgeId: "br_b")));
       connection.emitStatus(_connected);
       await _waitFor(() => terminals.isNotEmpty);
-      final replacementResult = service.startAuthentication(pluginId: "one");
+      final replacementResult = service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+      );
 
       oldStart.complete(
         PluginAuthenticationStartResult.failed(
@@ -1343,7 +1388,7 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "one");
+      await service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
 
       connection.emitStatus(const ConnectionDisconnected());
       repository.queueLoad(refresh.future);
@@ -1393,7 +1438,10 @@ void main() {
       await _waitFor(() => service.snapshots.hasValue);
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
-      final result = service.startAuthentication(pluginId: "codex");
+      final result = service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+      );
       connection.emitAuthenticationProgress(
         pluginId: "codex",
         progress: const PluginAuthenticationProgress.cancelled(),
@@ -1428,7 +1476,10 @@ void main() {
       await _waitFor(() => service.snapshots.hasValue);
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
-      final result = service.startAuthentication(pluginId: "codex");
+      final result = service.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+      );
       connection.emitAuthenticationProgress(
         pluginId: "codex",
         progress: const PluginAuthenticationProgress.completed(),
@@ -1468,7 +1519,7 @@ void main() {
       );
       addTearDown(service.onDispose);
       await _waitFor(() => service.snapshots.hasValue);
-      await service.startAuthentication(pluginId: "codex");
+      await service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
       final terminals = <PluginAuthenticationTerminalUpdate>[];
       service.authenticationTerminal.listen(terminals.add);
       final result = service.cancelAuthentication(pluginId: "codex");
@@ -3130,6 +3181,8 @@ PluginLifecycleConflict _conflict(List<PluginLifecycleConflictReason> reasons) {
       mcpScopes: null,
       actionHint: null,
       failureReason: null,
+      accountsSupport: null,
+      accountDefaultName: null,
     ),
   );
 }
@@ -3200,7 +3253,10 @@ class _FakePluginRepository() implements PluginRepository {
   }
 
   @override
-  Future<PluginAuthenticationStartResult> startAuthentication({required String pluginId}) {
+  Future<PluginAuthenticationStartResult> startAuthentication({
+    required String pluginId,
+    required PluginAuthenticationTarget target,
+  }) {
     authenticationStartCalls++;
     return _authenticationStarts.removeFirst();
   }

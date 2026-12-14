@@ -24,10 +24,13 @@ class PluginManagementCubit({
 
   final CompositeSubscription _subscriptions = CompositeSubscription();
   int _authenticationGeneration = 0;
+  ({String pluginId, PluginAuthenticationTarget target})? _lastAuthenticationStart;
 
   Future<void> refresh() => _service.refresh();
 
-  Future<void> startAuthentication({required String pluginId}) async {
+  /// Signs the harness in to [target]: the computer's login, a new account or
+  /// an added one again. All three run the same sign-in challenge.
+  Future<void> startAuthentication({required String pluginId, required PluginAuthenticationTarget target}) async {
     final current = state;
     if (isClosed || current is! PluginManagementReady) return;
     if (current.authentication is! PluginAuthenticationPresentationIdle &&
@@ -38,12 +41,13 @@ class PluginManagementCubit({
     }
     if (current.harnessControlsBlocked(pluginId: pluginId)) return;
     final generation = ++_authenticationGeneration;
+    _lastAuthenticationStart = (pluginId: pluginId, target: target);
     emit(
       current.copyWith(
         authentication: PluginAuthenticationPresentationState.starting(pluginId: pluginId),
       ),
     );
-    final result = await _service.startAuthentication(pluginId: pluginId);
+    final result = await _service.startAuthentication(pluginId: pluginId, target: target);
     if (isClosed) return;
     final latest = state;
     if (latest is! PluginManagementReady) return;
@@ -79,6 +83,15 @@ class PluginManagementCubit({
           error: _presentationErrorFor(failure: failure),
         );
     }
+  }
+
+  /// Starts [pluginId]'s sign-in again for the login its last start targeted.
+  Future<void> retryAuthentication({required String pluginId}) {
+    final last = _lastAuthenticationStart;
+    return startAuthentication(
+      pluginId: pluginId,
+      target: last != null && last.pluginId == pluginId ? last.target : const PluginAuthenticationTarget.computer(),
+    );
   }
 
   Future<void> launchAuthenticationBrowser() async {
@@ -276,6 +289,34 @@ class PluginManagementCubit({
     forceAction: null,
     replacePendingConfirmation: false,
   );
+
+  /// Removes an added account. Its new list arrives with the next management
+  /// snapshot; only a failure is kept on the harness' action.
+  Future<void> removeAccount({required String pluginId, required String accountId}) async {
+    final target = PluginManagementActionTarget.harness(pluginId: pluginId);
+    final pending = _beginAction(target: target, replacePendingConfirmation: false);
+    if (pending == null) return;
+    final result = await _service.removeAccount(pluginId: pluginId, accountId: accountId);
+    if (!_ownsAction(target: target, action: pending)) return;
+    _setAction(
+      target: target,
+      action: switch (result) {
+        HarnessAccountRemoveResultRemoved() => const PluginManagementActionState.idle(),
+        HarnessAccountRemoveResultUncertain() => PluginManagementActionState.failed(
+          target: target,
+          error: const PluginManagementActionError.uncertain(),
+        ),
+        HarnessAccountRemoveResultFailure(:final error) => PluginManagementActionState.failed(
+          target: target,
+          error: PluginManagementActionError.request(error: error),
+        ),
+      },
+    );
+  }
+
+  /// How many unarchived sessions use the account, or null when unknown.
+  Future<int?> countAccountSessions({required String pluginId, required String accountId}) =>
+      _service.countAccountSessions(pluginId: pluginId, accountId: accountId);
 
   Future<void> applyIdleTimeoutToAll({required PluginManagementIdleTimeoutInput input}) => _runTimeoutPlan(
     target: const PluginManagementActionTarget.allHarnesses(),

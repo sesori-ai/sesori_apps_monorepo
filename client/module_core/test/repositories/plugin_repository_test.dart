@@ -22,6 +22,7 @@ void main() {
     registerFallbackValue(const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 0));
     registerFallbackValue(const PluginAuthenticationRedirectRequest(redirectUrl: "http://127.0.0.1"));
     registerFallbackValue(const PluginAuthenticationCodeRequest(code: "fallback"));
+    registerFallbackValue(const AddHarnessAccountRequest(label: null));
   });
 
   setUp(() {
@@ -385,6 +386,87 @@ void main() {
     });
   });
 
+  group("accounts", () {
+    const challenge = PluginAuthenticationChallengeResponse.deviceCode(
+      verificationUrl: "https://auth.example/device",
+      userCode: "ABCD-1234",
+    );
+
+    test("a new account and a signed-in-again one start on their own routes", () async {
+      when(
+        () => api.addAccount(
+          pluginId: "codex",
+          request: any(named: "request"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(challenge));
+      when(
+        () => api.signInAccountAgain(pluginId: "codex", accountId: "work"),
+      ).thenAnswer((_) async => ApiResponse.success(challenge));
+
+      expect(
+        await repository.startAuthentication(
+          pluginId: "codex",
+          target: const PluginAuthenticationTarget.newAccount(label: "Side"),
+        ),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
+      expect(
+        await repository.startAuthentication(
+          pluginId: "codex",
+          target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+        ),
+        isA<PluginAuthenticationStartChallenge>(),
+      );
+
+      expect(
+        verify(
+          () => api.addAccount(
+            pluginId: "codex",
+            request: captureAny(named: "request"),
+          ),
+        ).captured.single,
+        isA<AddHarnessAccountRequest>().having((request) => request.label, "label", "Side"),
+      );
+      verify(() => api.signInAccountAgain(pluginId: "codex", accountId: "work")).called(1);
+      verifyNever(() => api.startAuthentication(pluginId: any(named: "pluginId")));
+    });
+
+    test("reads the session count, and an older bridge's 404 as unknown", () async {
+      when(
+        () => api.countAccountSessions(pluginId: "codex", accountId: "work"),
+      ).thenAnswer((_) async => ApiResponse.success(const HarnessAccountSessionCountResponse(count: 3)));
+      expect(await repository.countAccountSessions(pluginId: "codex", accountId: "work"), 3);
+
+      when(
+        () => api.countAccountSessions(pluginId: "codex", accountId: "work"),
+      ).thenAnswer(
+        (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "not found")),
+      );
+      expect(await repository.countAccountSessions(pluginId: "codex", accountId: "work"), isNull);
+    });
+
+    test("maps a removal's outcome", () async {
+      Future<HarnessAccountRemoveResult> remove(ApiResponse<SuccessEmptyResponse> response) {
+        when(() => api.removeAccount(pluginId: "codex", accountId: "work")).thenAnswer((_) async => response);
+        return repository.removeAccount(pluginId: "codex", accountId: "work");
+      }
+
+      expect(await remove(ApiResponse.success(const SuccessEmptyResponse())), isA<HarnessAccountRemoveResultRemoved>());
+      expect(
+        await remove(ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null))),
+        isA<HarnessAccountRemoveResultRemoved>(),
+      );
+      expect(
+        await remove(ApiResponse.error(ApiError.dartHttpClient(TimeoutException("lost")))),
+        isA<HarnessAccountRemoveResultUncertain>(),
+      );
+      expect(
+        await remove(ApiResponse.error(ApiError.nonSuccessCode(errorCode: 409, rawErrorString: null))),
+        isA<HarnessAccountRemoveResultFailure>(),
+      );
+    });
+  });
+
   group("authentication", () {
     test("maps challenge, unsupported conflict, and response loss", () async {
       when(
@@ -397,7 +479,10 @@ void main() {
           ),
         ),
       );
-      final result = await repository.startAuthentication(pluginId: "codex") as PluginAuthenticationStartChallenge;
+      final result = await repository.startAuthentication(
+        pluginId: "codex",
+        target: const PluginAuthenticationTarget.computer(),
+      ) as PluginAuthenticationStartChallenge;
       expect(result.challenge, isA<PluginAuthenticationBrowserChallenge>());
 
       const conflict = PluginAuthenticationConflict(
@@ -413,7 +498,7 @@ void main() {
         ),
       );
       expect(
-        await repository.startAuthentication(pluginId: "codex"),
+        await repository.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
         isA<PluginAuthenticationStartFailed>().having(
           (result) => result.failure,
           "failure",
@@ -429,7 +514,7 @@ void main() {
         ),
       );
       expect(
-        await repository.startAuthentication(pluginId: "codex"),
+        await repository.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
         isA<PluginAuthenticationStartFailed>().having(
           (result) => result.failure,
           "failure",
@@ -447,7 +532,7 @@ void main() {
         ),
       );
       expect(
-        await repository.startAuthentication(pluginId: "claude"),
+        await repository.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
         isA<PluginAuthenticationStartChallenge>().having(
           (result) => result.challenge,
           "challenge",
@@ -467,7 +552,7 @@ void main() {
         ),
       );
       expect(
-        await repository.startAuthentication(pluginId: "claude"),
+        await repository.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
         isA<PluginAuthenticationStartFailed>().having(
           (result) => result.failure,
           "failure",
@@ -596,7 +681,7 @@ void main() {
         (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 409, rawErrorString: "not-json")),
       );
       expect(
-        await repository.startAuthentication(pluginId: "codex"),
+        await repository.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
         isA<PluginAuthenticationStartFailed>().having(
           (result) => result.failure,
           "failure",
@@ -633,6 +718,8 @@ const _managementPlugin = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _managementResponse = PluginManagementResponse(

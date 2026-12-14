@@ -25,9 +25,22 @@ abstract interface class InteractivePluginAuthenticationDescriptor() {
   });
 }
 
-/// Descriptor capability of a plugin declaring
-/// `PluginControlCapability.accounts`.
+/// What an added account is called when the user gives it no name.
+enum PluginAccountDefaultName() {
+  /// The email its sign-in reports.
+  accountEmail,
+
+  /// "Account N", numbered in the order accounts were added.
+  numbered,
+}
+
+/// Descriptor capability of a plugin that offers added accounts. It declares
+/// `PluginControlCapability.accounts` on the platforms where they work; on the
+/// others, Sesori reports accounts as unavailable on this platform.
 abstract interface class PluginAccountsDescriptor() {
+  /// What the bridge names an account the user added without a name.
+  PluginAccountDefaultName get accountDefaultName;
+
   /// Deletes the stored sign-in of [accountId], kept in [store] or under
   /// [stateDirectory]. Runs whether or not the harness is running; a no-op
   /// when nothing is stored.

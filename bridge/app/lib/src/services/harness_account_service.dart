@@ -71,6 +71,13 @@ class HarnessAccountService({
     );
   }
 
+  /// How many sessions that are not archived run on [pluginId]'s account
+  /// [accountId]: the ones its removal moves to the computer's own login.
+  Future<int> countUnarchivedSessions({required String pluginId, required String accountId}) async {
+    await requireAccount(pluginId: pluginId, accountId: accountId);
+    return await _repository.countUnarchivedSessions(accountId: accountId);
+  }
+
   /// Removes [accountId] from [pluginId]. The plugin forgets its secret
   /// first, so a failure never leaves a secret without its account; this is
   /// refused while the account is signing in. Its

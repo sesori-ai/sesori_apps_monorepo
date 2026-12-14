@@ -118,6 +118,16 @@ _PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) =>
               )
               .toList() ??
           const <HarnessAccountSummary>[],
+      accountsSupport: $enumDecodeNullable(
+        _$HarnessAccountsSupportEnumMap,
+        json['accountsSupport'],
+        unknownValue: HarnessAccountsSupport.unknown,
+      ),
+      accountDefaultName: $enumDecodeNullable(
+        _$HarnessAccountDefaultNameEnumMap,
+        json['accountDefaultName'],
+        unknownValue: HarnessAccountDefaultName.unknown,
+      ),
     );
 
 Map<String, dynamic> _$PluginManagementMetadataToJson(
@@ -141,6 +151,9 @@ Map<String, dynamic> _$PluginManagementMetadataToJson(
   'actionHint': ?instance.actionHint,
   'failureReason': ?instance.failureReason,
   'accounts': instance.accounts.map((e) => e.toJson()).toList(),
+  'accountsSupport': ?_$HarnessAccountsSupportEnumMap[instance.accountsSupport],
+  'accountDefaultName':
+      ?_$HarnessAccountDefaultNameEnumMap[instance.accountDefaultName],
 };
 
 const _$PluginRuntimeStateEnumMap = {
@@ -190,6 +203,18 @@ const _$McpScopeKindEnumMap = {
   McpScopeKind.unknown: 'unknown',
 };
 
+const _$HarnessAccountsSupportEnumMap = {
+  HarnessAccountsSupport.supported: 'supported',
+  HarnessAccountsSupport.unavailableOnThisPlatform: 'unavailableOnThisPlatform',
+  HarnessAccountsSupport.unknown: 'unknown',
+};
+
+const _$HarnessAccountDefaultNameEnumMap = {
+  HarnessAccountDefaultName.accountEmail: 'accountEmail',
+  HarnessAccountDefaultName.numbered: 'numbered',
+  HarnessAccountDefaultName.unknown: 'unknown',
+};
+
 _HarnessAccountSummary _$HarnessAccountSummaryFromJson(Map json) =>
     _HarnessAccountSummary(
       id: json['id'] as String,
@@ -199,6 +224,14 @@ _HarnessAccountSummary _$HarnessAccountSummaryFromJson(Map json) =>
 Map<String, dynamic> _$HarnessAccountSummaryToJson(
   _HarnessAccountSummary instance,
 ) => <String, dynamic>{'id': instance.id, 'label': instance.label};
+
+_HarnessAccountSessionCountResponse
+_$HarnessAccountSessionCountResponseFromJson(Map json) =>
+    _HarnessAccountSessionCountResponse(count: (json['count'] as num).toInt());
+
+Map<String, dynamic> _$HarnessAccountSessionCountResponseToJson(
+  _HarnessAccountSessionCountResponse instance,
+) => <String, dynamic>{'count': instance.count};
 
 _AddHarnessAccountRequest _$AddHarnessAccountRequestFromJson(Map json) =>
     _AddHarnessAccountRequest(label: json['label'] as String?);

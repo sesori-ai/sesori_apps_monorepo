@@ -6,6 +6,10 @@ part of 'harness_account_dao.dart';
 mixin _$HarnessAccountDaoMixin on DatabaseAccessor<AppDatabase> {
   $HarnessAccountsTableTable get harnessAccountsTable =>
       attachedDatabase.harnessAccountsTable;
+  $ProjectsTableTable get projectsTable => attachedDatabase.projectsTable;
+  $ScheduledTasksTableTable get scheduledTasksTable =>
+      attachedDatabase.scheduledTasksTable;
+  $SessionTableTable get sessionTable => attachedDatabase.sessionTable;
   HarnessAccountDaoManager get managers => HarnessAccountDaoManager(this);
 }
 
@@ -17,4 +21,13 @@ class HarnessAccountDaoManager {
         _db.attachedDatabase,
         _db.harnessAccountsTable,
       );
+  $$ProjectsTableTableTableManager get projectsTable =>
+      $$ProjectsTableTableTableManager(_db.attachedDatabase, _db.projectsTable);
+  $$ScheduledTasksTableTableTableManager get scheduledTasksTable =>
+      $$ScheduledTasksTableTableTableManager(
+        _db.attachedDatabase,
+        _db.scheduledTasksTable,
+      );
+  $$SessionTableTableTableManager get sessionTable =>
+      $$SessionTableTableTableManager(_db.attachedDatabase, _db.sessionTable);
 }

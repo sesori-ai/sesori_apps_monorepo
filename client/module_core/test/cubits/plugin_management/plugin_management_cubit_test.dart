@@ -44,6 +44,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const PluginLifecycleCommandRequest.enable());
+    registerFallbackValue(const PluginAuthenticationTarget.computer());
     registerFallbackValue(const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 1));
     registerFallbackValue(Uri.parse("https://example.com"));
     registerFallbackValue(UrlLaunchMode.externalApp);
@@ -73,7 +74,10 @@ void main() {
       () => service.updateIdleTimeout(request: any(named: "request")),
     ).thenAnswer((_) async => const PluginManagementMutationResult.success(response: _response));
     when(
-      () => service.startAuthentication(pluginId: any(named: "pluginId")),
+      () => service.startAuthentication(
+        pluginId: any(named: "pluginId"),
+        target: any(named: "target"),
+      ),
     ).thenAnswer(
       (_) async => PluginAuthenticationStartResult.challenge(
         challenge: PluginAuthenticationDeviceCodeChallenge(
@@ -150,14 +154,14 @@ void main() {
       expectedCallbackUri: Uri.parse("http://127.0.0.1/callback"),
     );
     when(
-      () => service.startAuthentication(pluginId: "codex"),
+      () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
     ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: browserChallenge));
     snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
     await _settle();
     authenticationChallenges.add({"codex": browserChallenge});
     authenticationBrowserStates.add({"codex": const PluginAuthenticationBrowserOpening()});
 
-    await cubit.startAuthentication(pluginId: "codex");
+    await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
     verifyNever(() => service.retryBrowserAuthentication(pluginId: "codex"));
     expect(
       (cubit.state as PluginManagementReady).authentication,
@@ -226,13 +230,13 @@ void main() {
         expectedCallbackUri: Uri.parse("http://127.0.0.1/callback"),
       );
       when(
-        () => service.startAuthentication(pluginId: "codex"),
+        () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
       ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: browserChallenge));
       snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
       await _settle();
       authenticationChallenges.add({"codex": browserChallenge});
       authenticationBrowserStates.add({"codex": const PluginAuthenticationBrowserWaiting()});
-      await cubit.startAuthentication(pluginId: "codex");
+      await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
 
       final refreshError = ApiError.nonSuccessCode(errorCode: 503, rawErrorString: null);
       snapshots.add(PluginManagementLoadResult.failure(error: refreshError));
@@ -279,14 +283,65 @@ void main() {
         ),
       });
 
-      await cubit.startAuthentication(pluginId: "one");
+      await cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       authenticationTerminal.add((pluginId: "one", progress: progress));
       await _settle();
-      await cubit.startAuthentication(pluginId: "one");
+      await cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
 
-      verify(() => service.startAuthentication(pluginId: "one")).called(2);
+      verify(() => service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()))
+          .called(2);
     });
   }
+
+  test("a retry signs in the same account its failed start targeted", () async {
+    snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+    await _settle();
+    when(
+      () => service.startAuthentication(
+        pluginId: any(named: "pluginId"),
+        target: any(named: "target"),
+      ),
+    ).thenAnswer(
+      (_) async => const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.notFound()),
+    );
+
+    await cubit.startAuthentication(
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.existingAccount(accountId: "work"),
+    );
+    await cubit.retryAuthentication(pluginId: "one");
+
+    final targets = verify(
+      () => service.startAuthentication(
+        pluginId: "one",
+        target: captureAny(named: "target"),
+      ),
+    ).captured;
+    expect(targets, [
+      isA<PluginAuthenticationTargetExistingAccount>().having((target) => target.accountId, "accountId", "work"),
+      isA<PluginAuthenticationTargetExistingAccount>().having((target) => target.accountId, "accountId", "work"),
+    ]);
+  });
+
+  test("a failed account removal stays on the harness' action", () async {
+    snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+    await _settle();
+    when(
+      () => service.removeAccount(pluginId: "one", accountId: "work"),
+    ).thenAnswer((_) async => const HarnessAccountRemoveResult.uncertain());
+
+    await cubit.removeAccount(pluginId: "one", accountId: "work");
+
+    final ready = cubit.state;
+    expect(
+      ready is PluginManagementReady ? ready.harnessActions["one"] : null,
+      isA<PluginManagementActionFailed>().having(
+        (failure) => failure.error,
+        "error",
+        const PluginManagementActionError.uncertain(),
+      ),
+    );
+  });
 
   test("terminal success after sheet dismissal leaves the next login available", () async {
     snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
@@ -298,12 +353,13 @@ void main() {
       ),
     });
 
-    await cubit.startAuthentication(pluginId: "one");
+    await cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
     cubit.dismissAuthentication();
     authenticationTerminal.add((pluginId: "one", progress: const PluginAuthenticationProgress.completed()));
-    await cubit.startAuthentication(pluginId: "one");
+    await cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
 
-    verify(() => service.startAuthentication(pluginId: "one")).called(2);
+    verify(() => service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()))
+        .called(2);
   });
 
   for (final progress in [
@@ -322,7 +378,7 @@ void main() {
           userCode: "ABCD-EFGH",
         ),
       });
-      await cubit.startAuthentication(pluginId: "one");
+      await cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       final stale = initial.copyWith(
         plugins: [plugin.copyWith(authenticationState: PluginAuthenticationState.inProgress)],
       );
@@ -351,13 +407,15 @@ void main() {
         reasons: const [PluginAuthenticationConflictReason.inFlight],
         current: stale.plugins.single,
       );
-      when(() => service.startAuthentication(pluginId: "one")).thenAnswer(
-        (_) async => PluginAuthenticationStartResult.failed(
-          failure: PluginAuthenticationFailure.conflict(conflict: conflict),
-        ),
-      );
-      await cubit.startAuthentication(pluginId: "one");
-      verify(() => service.startAuthentication(pluginId: "one")).called(2);
+      when(() => service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()))
+          .thenAnswer(
+            (_) async => PluginAuthenticationStartResult.failed(
+              failure: PluginAuthenticationFailure.conflict(conflict: conflict),
+            ),
+          );
+      await cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+      verify(() => service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()))
+          .called(2);
       expect(
         (cubit.state as PluginManagementReady).authentication,
         PluginAuthenticationPresentationState.failed(
@@ -365,10 +423,11 @@ void main() {
           error: PluginAuthenticationPresentationError.conflict(conflict: conflict),
         ),
       );
-      when(() => service.startAuthentication(pluginId: "one")).thenAnswer(
-        (_) async => const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.uncertain()),
-      );
-      await cubit.startAuthentication(pluginId: "one");
+      when(() => service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()))
+          .thenAnswer(
+            (_) async => const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.uncertain()),
+          );
+      await cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       expect(
         (cubit.state as PluginManagementReady).authentication,
         const PluginAuthenticationPresentationState.failed(
@@ -391,7 +450,7 @@ void main() {
       () => urlLauncher.launch(any(), mode: any(named: "mode")),
     ).thenThrow(StateError("launcher unavailable"));
     await _settle();
-    await cubit.startAuthentication(pluginId: "codex");
+    await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
 
     await cubit.launchAuthenticationBrowser();
 
@@ -409,12 +468,12 @@ void main() {
 
     setUp(() async {
       when(
-        () => service.startAuthentication(pluginId: "codex"),
+        () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
       ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
       snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
       authenticationChallenges.add({"codex": challenge});
       await _settle();
-      await cubit.startAuthentication(pluginId: "codex");
+      await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
     });
 
     test("opens the sign-in page and waits for terminal progress after the bridge accepts a code", () async {
@@ -561,7 +620,7 @@ void main() {
       ),
     });
     await _settle();
-    await cubit.startAuthentication(pluginId: "codex");
+    await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
     final launching = cubit.launchAuthenticationBrowser();
     authenticationTerminal.add((pluginId: "codex", progress: const PluginAuthenticationProgress.completed()));
     await _settle();
@@ -587,7 +646,7 @@ void main() {
       ),
     });
     await _settle();
-    await cubit.startAuthentication(pluginId: "codex");
+    await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
     final launching = cubit.launchAuthenticationBrowser();
     final cancelling = cubit.cancelAuthentication();
     launch.complete(false);
@@ -605,7 +664,7 @@ void main() {
     final first = Completer<PluginAuthenticationStartResult>();
     var call = 0;
     when(
-      () => service.startAuthentication(pluginId: "codex"),
+      () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
     ).thenAnswer((_) {
       call++;
       return call == 1
@@ -618,13 +677,16 @@ void main() {
     });
     snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
     await _settle();
-    final firstStart = cubit.startAuthentication(pluginId: "codex");
+    final firstStart = cubit.startAuthentication(
+      pluginId: "codex",
+      target: const PluginAuthenticationTarget.computer(),
+    );
     authenticationTerminal.add((
       pluginId: "codex",
       progress: const PluginAuthenticationProgress.failed(message: "First attempt failed."),
     ));
     await _settle();
-    await cubit.startAuthentication(pluginId: "codex");
+    await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
     first.complete(
       PluginAuthenticationStartResult.challenge(
         challenge: PluginAuthenticationDeviceCodeChallenge(
@@ -650,7 +712,7 @@ void main() {
       ),
     });
     await _settle();
-    await cubit.startAuthentication(pluginId: "codex");
+    await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
 
     await cubit.cancelAuthentication();
     final cancelling = (cubit.state as PluginManagementReady).authentication;
@@ -679,7 +741,7 @@ void main() {
       ),
     });
     await _settle();
-    await cubit.startAuthentication(pluginId: "codex");
+    await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
     final firstCancel = cubit.cancelAuthentication();
     await cubit.cancelAuthentication();
     verify(() => service.cancelAuthentication(pluginId: "codex")).called(1);
@@ -707,7 +769,7 @@ void main() {
       ),
     });
     await _settle();
-    await cubit.startAuthentication(pluginId: "codex");
+    await cubit.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer());
     final cancelling = cubit.cancelAuthentication();
     snapshots.add(const PluginManagementLoadResult.loading());
     await _settle();
@@ -1310,7 +1372,7 @@ void main() {
           cubit.refreshSetup(pluginId: "one"),
           cubit.clearIdleTimeoutOverride(pluginId: "one"),
           cubit.applyIdleTimeoutToAll(input: input),
-          cubit.startAuthentication(pluginId: "one"),
+          cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
         ]) {
           await duplicate;
         }
@@ -1327,7 +1389,9 @@ void main() {
           ),
         ).called(1);
         verifyNever(() => service.updateIdleTimeout(request: any(named: "request")));
-        verifyNever(() => service.startAuthentication(pluginId: "one"));
+        verifyNever(
+          () => service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+        );
         final error = ApiError.generic();
         if (reverse) {
           two.complete(PluginManagementMutationResult.failure(error: error));
@@ -1485,8 +1549,9 @@ void main() {
 
     test("active authentication and install reserve only their named harness", () async {
       final auth = Completer<PluginAuthenticationStartResult>();
-      when(() => service.startAuthentication(pluginId: "one")).thenAnswer((_) => auth.future);
-      final starting = cubit.startAuthentication(pluginId: "one");
+      when(() => service.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer()))
+          .thenAnswer((_) => auth.future);
+      final starting = cubit.startAuthentication(pluginId: "one", target: const PluginAuthenticationTarget.computer());
       await cubit.enable(pluginId: "one");
       await cubit.enable(pluginId: "two");
       verifyNever(
@@ -1570,6 +1635,8 @@ PluginLifecycleConflict _conflict(List<PluginLifecycleConflictReason> reasons) {
       mcpScopes: null,
       actionHint: null,
       failureReason: null,
+      accountsSupport: null,
+      accountDefaultName: null,
     ),
   );
 }

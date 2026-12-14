@@ -753,6 +753,7 @@ void main() {
       busyPromptHandling: PluginBusyPromptHandling.steer,
       mcpScopes: noMcpScopes,
       sessionBranching: noSessionBranching,
+      accountDefaultName: null,
     );
 
     expect(
@@ -787,6 +788,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "beta",
@@ -803,6 +805,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "alpha",
@@ -819,6 +822,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {"beta", "future-plugin"},
@@ -872,6 +876,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "yeti",
@@ -888,6 +893,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "xenon",
@@ -904,6 +910,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "wombat",
@@ -920,6 +927,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {"yeti"},
@@ -960,6 +968,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "opencode",
@@ -976,6 +985,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1016,6 +1026,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "alpha",
@@ -1032,6 +1043,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1066,6 +1078,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "cursor",
@@ -1082,6 +1095,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {"cursor"},
@@ -1152,6 +1166,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "alpha",
@@ -1168,6 +1183,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "beta",
@@ -1184,6 +1200,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {"beta"},
@@ -1281,6 +1298,48 @@ void main() {
     expect(service.managementSnapshot.plugins.single.mcpScopes, const {McpScopeKind.project, McpScopeKind.session});
   });
 
+  for (final (name, capabilities, defaultName, support, wireName) in [
+    (
+      "supported where it declares accounts",
+      {...defaultManagementCapabilities, PluginControlCapability.accounts},
+      PluginAccountDefaultName.accountEmail,
+      HarnessAccountsSupport.supported,
+      HarnessAccountDefaultName.accountEmail,
+    ),
+    (
+      "unavailable on a platform without the accounts capability",
+      defaultManagementCapabilities,
+      PluginAccountDefaultName.numbered,
+      HarnessAccountsSupport.unavailableOnThisPlatform,
+      HarnessAccountDefaultName.numbered,
+    ),
+    ("absent for a plugin without accounts", defaultManagementCapabilities, null, null, null),
+  ]) {
+    test("management snapshot reports account support $name", () {
+      final repository = _CommandLifecycleRepository(
+        inspectionResult: const PluginSetupReady(),
+        inspectionGate: null,
+        startFailureMessage: null,
+      );
+      final service = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        managementCapabilities: capabilities,
+        accountDefaultName: defaultName,
+        disabledPluginIds: const {},
+        setupById: const {"one": PluginSetupReady()},
+      );
+      addTearDown(() async {
+        await service.dispose();
+        await repository.dispose();
+      });
+
+      final plugin = service.managementSnapshot.plugins.single;
+      expect(plugin.accountsSupport, support);
+      expect(plugin.accountDefaultName, wireName);
+    });
+  }
+
   test("management snapshot reports no MCP scopes for a harness without MCP", () {
     final repository = _CommandLifecycleRepository(
       inspectionResult: const PluginSetupReady(),
@@ -1349,6 +1408,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "managed",
@@ -1365,6 +1425,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {"external", "managed", "future-plugin"},
@@ -1393,6 +1454,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1462,6 +1524,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "beta",
@@ -1478,6 +1541,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1601,6 +1665,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "external",
@@ -1617,6 +1682,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1674,6 +1740,7 @@ void main() {
             busyPromptHandling: PluginBusyPromptHandling.steer,
             mcpScopes: noMcpScopes,
             sessionBranching: noSessionBranching,
+            accountDefaultName: null,
           ),
       ],
       disabledPluginIds: const {},
@@ -1803,6 +1870,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -2059,6 +2127,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -2117,6 +2186,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -2177,6 +2247,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -2224,6 +2295,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3281,6 +3353,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
         (
           id: "alpha",
@@ -3297,6 +3370,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.stopTurn,
           mcpScopes: {PluginMcpScopeKind.project, PluginMcpScopeKind.session},
           sessionBranching: {PluginSessionBranching.rewind},
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3392,6 +3466,7 @@ void main() {
             busyPromptHandling: PluginBusyPromptHandling.steer,
             mcpScopes: noMcpScopes,
             sessionBranching: noSessionBranching,
+            accountDefaultName: null,
           ),
         ],
         disabledPluginIds: const {},
@@ -3426,6 +3501,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3462,6 +3538,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3564,6 +3641,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3614,6 +3692,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3670,6 +3749,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3731,6 +3811,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3781,6 +3862,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3839,6 +3921,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3888,6 +3971,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3968,6 +4052,7 @@ PluginLifecycleService _singleIdleService({
         busyPromptHandling: PluginBusyPromptHandling.steer,
         mcpScopes: noMcpScopes,
         sessionBranching: noSessionBranching,
+        accountDefaultName: null,
       ),
     ],
     disabledPluginIds: const {},
@@ -3982,6 +4067,7 @@ PluginLifecycleService _commandService({
   required Map<String, PluginSetupStatus> setupById,
   Set<PluginControlCapability> managementCapabilities = defaultManagementCapabilities,
   Set<PluginMcpScopeKind> mcpScopes = noMcpScopes,
+  PluginAccountDefaultName? accountDefaultName,
 }) {
   return PluginLifecycleService(
     lifecycleRepository: repository,
@@ -4005,6 +4091,7 @@ PluginLifecycleService _commandService({
         busyPromptHandling: PluginBusyPromptHandling.steer,
         mcpScopes: mcpScopes,
         sessionBranching: noSessionBranching,
+        accountDefaultName: accountDefaultName,
       ),
     ],
     disabledPluginIds: disabledPluginIds,

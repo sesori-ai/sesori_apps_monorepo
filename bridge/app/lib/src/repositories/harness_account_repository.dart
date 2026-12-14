@@ -45,6 +45,10 @@ class HarnessAccountRepository({required final HarnessAccountDao _dao}) {
     return row?.pluginId == pluginId;
   }
 
+  /// How many sessions that are not archived run on [accountId].
+  Future<int> countUnarchivedSessions({required String accountId}) =>
+      _dao.countUnarchivedSessions(accountId: accountId);
+
   /// Deletes [accountId]. The sessions, new-session defaults and Sesori
   /// orchestrators on it return to the computer's own login.
   Future<void> delete({required String accountId}) async {

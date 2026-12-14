@@ -86,7 +86,12 @@ class _FixtureState() extends State<_Fixture> {
                 label: "Launch failure",
                 onPressed: () {
                   _service.blocked = false;
-                  unawaited(_cubit.startAuthentication(pluginId: "fixture"));
+                  unawaited(
+                    _cubit.startAuthentication(
+                      pluginId: "fixture",
+                      target: const PluginAuthenticationTarget.computer(),
+                    ),
+                  );
                 },
               ),
               const SizedBox(height: PregoSpacing.lg),
@@ -96,7 +101,12 @@ class _FixtureState() extends State<_Fixture> {
                 label: "Busy browser",
                 onPressed: () {
                   _service.blocked = true;
-                  unawaited(_cubit.startAuthentication(pluginId: "fixture"));
+                  unawaited(
+                    _cubit.startAuthentication(
+                      pluginId: "fixture",
+                      target: const PluginAuthenticationTarget.computer(),
+                    ),
+                  );
                 },
               ),
               const SizedBox(height: PregoSpacing.lg),
@@ -142,6 +152,8 @@ class _FixtureService() implements PluginManagementService {
             mcpScopes: null,
             actionHint: null,
             failureReason: null,
+            accountsSupport: null,
+            accountDefaultName: null,
           ),
         ],
       ),
@@ -163,7 +175,10 @@ class _FixtureService() implements PluginManagementService {
   @override
   ValueStream<Map<String, PluginAuthenticationBrowserState>> get authenticationBrowserStates => _browserStates.stream;
   @override
-  Future<PluginAuthenticationStartResult> startAuthentication({required String pluginId}) async {
+  Future<PluginAuthenticationStartResult> startAuthentication({
+    required String pluginId,
+    required PluginAuthenticationTarget target,
+  }) async {
     _browserStates.add({
       pluginId: blocked
           ? const PluginAuthenticationBrowserBlocked()

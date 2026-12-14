@@ -5862,4 +5862,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String weeklyAllowanceDetailNoReset(String harness, int percent) {
     return '$harness: $percent% of the weekly allowance left';
   }
+
+  @override
+  String get harnessAccountsTitle => 'Accounts';
+
+  @override
+  String get harnessAccountsComputerLogin => 'This computer\'s login';
+
+  @override
+  String get harnessAccountsAdd => 'Add account';
+
+  @override
+  String get harnessAccountsSignInAgain => 'Sign in again';
+
+  @override
+  String get harnessAccountsRemove => 'Remove';
+
+  @override
+  String harnessAccountsActions(String label) {
+    return 'Actions for $label';
+  }
+
+  @override
+  String get harnessAccountsWindowsUnavailable => 'Accounts aren\'t available on Windows yet.';
+
+  @override
+  String get harnessAccountsNameLabel => 'Name';
+
+  @override
+  String get harnessAccountsNameHintEmail => 'Leave empty to use the account\'s email';
+
+  @override
+  String get harnessAccountsNameHintNumbered => 'Leave empty to name it Account N';
+
+  @override
+  String get harnessAccountsAddSignIn => 'Sign in';
+
+  @override
+  String harnessAccountsRemoveTitle(String label) {
+    return 'Remove \"$label\"?';
+  }
+
+  @override
+  String harnessAccountsRemoveSessions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sessions use this account. They\'ll use this computer\'s login from their next turn.',
+      one: '1 session uses this account. It\'ll use this computer\'s login from its next turn.',
+      zero: 'No sessions use this account.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get harnessAccountsRemoveCountFailed => 'Couldn\'t check how many sessions use this account.';
 }

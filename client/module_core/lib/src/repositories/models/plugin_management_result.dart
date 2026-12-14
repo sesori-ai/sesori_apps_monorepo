@@ -178,3 +178,39 @@ final class const PluginAuthenticationContinuationUncertain() extends PluginAuth
 
 final class const PluginAuthenticationContinuationRequestFailure({required final ApiError error})
     extends PluginAuthenticationContinuationResult;
+
+/// Which login an authentication start signs in.
+sealed class const PluginAuthenticationTarget() {
+  /// The harness' own login on the computer.
+  const factory computer() = PluginAuthenticationTargetComputer;
+
+  /// A new account; a null [label] lets the bridge name it.
+  const factory newAccount({required String? label}) = PluginAuthenticationTargetNewAccount;
+
+  /// An account already added, signed in again.
+  const factory existingAccount({required String accountId}) = PluginAuthenticationTargetExistingAccount;
+}
+
+final class const PluginAuthenticationTargetComputer() extends PluginAuthenticationTarget;
+
+final class const PluginAuthenticationTargetNewAccount({required final String? label})
+    extends PluginAuthenticationTarget;
+
+final class const PluginAuthenticationTargetExistingAccount({required final String accountId})
+    extends PluginAuthenticationTarget;
+
+sealed class const HarnessAccountRemoveResult() {
+  /// Also returned when the bridge no longer has the account: it is gone either way.
+  const factory removed() = HarnessAccountRemoveResultRemoved;
+
+  /// The request was sent but its outcome is unknown.
+  const factory uncertain() = HarnessAccountRemoveResultUncertain;
+
+  const factory failure({required ApiError error}) = HarnessAccountRemoveResultFailure;
+}
+
+final class const HarnessAccountRemoveResultRemoved() extends HarnessAccountRemoveResult;
+
+final class const HarnessAccountRemoveResultUncertain() extends HarnessAccountRemoveResult;
+
+final class const HarnessAccountRemoveResultFailure({required final ApiError error}) extends HarnessAccountRemoveResult;

@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/plugin_api.dart";
 import "../capabilities/relay/relay_client.dart";
+import "../logging/logging.dart";
 import "models/catalog_import_result.dart";
 import "models/plugin_discovery_snapshot.dart";
 import "models/plugin_management_result.dart";
@@ -33,13 +34,53 @@ class PluginRepository({required final PluginApi _api}) {
     return _mapMutation(future: _api.updateIdleTimeout(request: request));
   }
 
-  Future<PluginAuthenticationStartResult> startAuthentication({required String pluginId}) async {
-    return switch (await _api.startAuthentication(pluginId: pluginId)) {
+  Future<PluginAuthenticationStartResult> startAuthentication({
+    required String pluginId,
+    required PluginAuthenticationTarget target,
+  }) async {
+    final response = switch (target) {
+      PluginAuthenticationTargetComputer() => _api.startAuthentication(pluginId: pluginId),
+      PluginAuthenticationTargetNewAccount(:final label) => _api.addAccount(
+        pluginId: pluginId,
+        request: AddHarnessAccountRequest(label: label),
+      ),
+      PluginAuthenticationTargetExistingAccount(:final accountId) => _api.signInAccountAgain(
+        pluginId: pluginId,
+        accountId: accountId,
+      ),
+    };
+    return switch (await response) {
       SuccessResponse(:final data) => _mapAuthenticationChallenge(response: data),
       ErrorResponse(:final error) => PluginAuthenticationStartResult.failed(
         failure: _mapAuthenticationFailure(error: error),
       ),
     };
+  }
+
+  Future<HarnessAccountRemoveResult> removeAccount({required String pluginId, required String accountId}) async {
+    return switch (await _api.removeAccount(pluginId: pluginId, accountId: accountId)) {
+      SuccessResponse() ||
+      ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => const HarnessAccountRemoveResult.removed(),
+      ErrorResponse(
+        error: JsonParsingError() ||
+            EmptyResponseError() ||
+            DartHttpClientError(innerError: TimeoutException() || RelayResponseLostException()),
+      ) =>
+        const HarnessAccountRemoveResult.uncertain(),
+      ErrorResponse(:final error) => HarnessAccountRemoveResult.failure(error: error),
+    };
+  }
+
+  /// How many unarchived sessions use the account, or null when that is
+  /// unknown, including on bridges older than the count route (404).
+  Future<int?> countAccountSessions({required String pluginId, required String accountId}) async {
+    switch (await _api.countAccountSessions(pluginId: pluginId, accountId: accountId)) {
+      case SuccessResponse(:final data):
+        return data.count;
+      case ErrorResponse(:final error):
+        logw("Couldn't count the sessions on a harness account", error);
+        return null;
+    }
   }
 
   Future<PluginAuthenticationContinuationResult> submitAuthenticationRedirect({

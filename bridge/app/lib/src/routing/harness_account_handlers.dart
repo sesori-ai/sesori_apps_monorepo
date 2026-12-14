@@ -77,3 +77,27 @@ class DeleteHarnessAccountHandler({required final HarnessAccountService _harness
     return buildOkJsonResponse(request: request, body: const SuccessEmptyResponse());
   }
 }
+
+/// Handles `GET /plugin/:id/accounts/:accountId/sessions/count`: how many
+/// sessions that are not archived run on an added harness account.
+class GetHarnessAccountSessionCountHandler({required final HarnessAccountService _harnessAccountService})
+    extends RequestHandlerBase {
+  this : super(method: HttpMethod.get, path: "/plugin/:id/accounts/:accountId/sessions/count");
+
+  @override
+  Future<RelayResponse> handleInternal({
+    required RelayRequest request,
+    required RequestTargetParams targetParams,
+  }) async {
+    final pluginId = targetParams.pathParams["id"];
+    final accountId = targetParams.pathParams["accountId"];
+    if (pluginId == null || accountId == null) {
+      return buildErrorResponse(request: request, status: 400, message: "plugin id and account id are required");
+    }
+    final count = await _harnessAccountService.countUnarchivedSessions(pluginId: pluginId, accountId: accountId);
+    return buildOkJsonResponse(
+      request: request,
+      body: HarnessAccountSessionCountResponse(count: count),
+    );
+  }
+}

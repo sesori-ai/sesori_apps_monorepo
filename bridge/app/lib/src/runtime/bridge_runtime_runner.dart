@@ -15,6 +15,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         Console,
         HostJsonStore,
         Log,
+        PluginAccountsDescriptor,
         PluginConfig,
         PluginStartAbortedException,
         ProcessIdentity,
@@ -736,6 +737,10 @@ class const BridgeRuntimeRunner._() {
             busyPromptHandling: descriptor.busyPromptHandling,
             mcpScopes: descriptor.mcpScopes,
             sessionBranching: descriptor.sessionBranching,
+            accountDefaultName: switch (descriptor) {
+              PluginAccountsDescriptor(:final accountDefaultName) => accountDefaultName,
+              _ => null,
+            },
           ),
       ];
       final uncontrollableDisabledPluginIds = PluginLifecycleService.uncontrollableDisabledPluginIds(

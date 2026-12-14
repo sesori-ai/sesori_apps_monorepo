@@ -171,6 +171,8 @@ const _metadata = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: "Sign in.",
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _conflict = PluginAuthenticationConflict(

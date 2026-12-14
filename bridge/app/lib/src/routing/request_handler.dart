@@ -320,7 +320,8 @@ abstract class const RequestHandlerBase({
       final pSeg = patternSegs[i];
       final rSeg = requestSegs[i];
       if (pSeg.startsWith(":")) {
-        params[pSeg.substring(1)] = rSeg;
+        // Clients percent-encode ids (e.g. the "==" of an account id); Uri.path keeps that encoding.
+        params[pSeg.substring(1)] = Uri.decodeComponent(rSeg);
       } else if (pSeg != rSeg) {
         return null;
       }

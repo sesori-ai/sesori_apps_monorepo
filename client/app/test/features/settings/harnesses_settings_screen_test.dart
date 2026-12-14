@@ -45,6 +45,8 @@ const _managed = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _externalOpenCode = PluginManagementMetadata(
@@ -65,6 +67,8 @@ const _externalOpenCode = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _authenticationRequired = PluginManagementMetadata(
@@ -86,6 +90,8 @@ const _authenticationRequired = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: "Log in to continue.",
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _response = PluginManagementResponse(
@@ -257,6 +263,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const PluginLifecycleCommandRequest.enable());
+    registerFallbackValue(const PluginAuthenticationTarget.computer());
     registerFallbackValue(const PluginIdleTimeoutUpdateRequest.applyAll(idleTimeoutMins: 10));
     registerFallbackValue(const PluginManagementIdleTimeoutInput.noTimeout());
     registerFallbackValue(_conflict);
@@ -291,7 +298,10 @@ void main() {
       () => service.updateIdleTimeout(request: any(named: "request")),
     ).thenAnswer((_) async => const PluginManagementMutationResult.success(response: _response));
     when(
-      () => service.startAuthentication(pluginId: any(named: "pluginId")),
+      () => service.startAuthentication(
+        pluginId: any(named: "pluginId"),
+        target: any(named: "target"),
+      ),
     ).thenAnswer(
       (_) async => PluginAuthenticationStartResult.challenge(
         challenge: PluginAuthenticationDeviceCodeChallenge(
@@ -429,7 +439,7 @@ void main() {
     _useTallSurface(tester);
     final startResult = Completer<PluginAuthenticationStartResult>();
     when(
-      () => service.startAuthentication(pluginId: "codex"),
+      () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
     ).thenAnswer((_) => startResult.future);
     final secondAuthentication = _authenticationRequired.copyWith(
       setup: _authenticationRequired.setup.copyWith(id: "claude", displayName: "Claude"),
@@ -456,7 +466,9 @@ void main() {
       tester.widget<PregoGroupedRow>(find.byKey(const Key("harness_authentication_claude"))).onTap,
       isNull,
     );
-    verifyNever(() => service.startAuthentication(pluginId: "claude"));
+    verifyNever(
+      () => service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
+    );
     await _showDetail(tester, "codex");
 
     authenticationChallenges.add({
@@ -522,7 +534,8 @@ void main() {
     await tester.tap(find.byKey(const Key("harness_authentication_codex")));
     await tester.pumpAndSettle();
     expect(find.text("ABCD-EFGH"), findsOneWidget);
-    verify(() => service.startAuthentication(pluginId: "codex")).called(1);
+    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+        .called(1);
   });
 
   testWidgets("device-code sheet copies only the presented one-time code", (tester) async {
@@ -593,7 +606,7 @@ void main() {
       expectedCallbackUri: Uri.parse("http://127.0.0.1/callback"),
     );
     when(
-      () => service.startAuthentication(pluginId: "codex"),
+      () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
     ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: browserChallenge));
     await tester.pumpWidget(_app());
     snapshots.add(
@@ -644,7 +657,7 @@ void main() {
       authorizationUri: Uri.parse("https://auth.example/authorize"),
     );
     when(
-      () => service.startAuthentication(pluginId: "codex"),
+      () => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()),
     ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
     await tester.pumpWidget(_app());
     snapshots.add(
@@ -749,7 +762,8 @@ void main() {
   testWidgets("shows preparing sheet before authentication start completes", (tester) async {
     _useTallSurface(tester);
     final start = Completer<PluginAuthenticationStartResult>();
-    when(() => service.startAuthentication(pluginId: "codex")).thenAnswer((_) => start.future);
+    when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+        .thenAnswer((_) => start.future);
     await tester.pumpWidget(_app());
     snapshots.add(
       PluginManagementLoadResult.supported(
@@ -774,14 +788,16 @@ void main() {
     );
     expect(find.byKey(const Key("harness_authentication_retry")), findsNothing);
     expect(find.byKey(const Key("harness_authentication_close")), findsOneWidget);
-    verify(() => service.startAuthentication(pluginId: "codex")).called(1);
+    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+        .called(1);
   });
 
   testWidgets("an old bridge's login failure closes the login sheet and shows the update steps", (tester) async {
     _useTallSurface(tester);
-    when(() => service.startAuthentication(pluginId: "codex")).thenAnswer(
-      (_) async => const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.unsupported()),
-    );
+    when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+        .thenAnswer(
+          (_) async => const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.unsupported()),
+        );
     await tester.pumpWidget(_app());
     snapshots.add(
       PluginManagementLoadResult.supported(
@@ -902,7 +918,8 @@ void main() {
       await tester.tap(find.byKey(const Key("harness_authentication_codex")));
       await tester.pumpAndSettle();
 
-      verify(() => service.startAuthentication(pluginId: "codex")).called(2);
+      verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+          .called(2);
       expect(find.text("ABCD-EFGH"), findsOneWidget);
     });
   }
@@ -947,7 +964,8 @@ void main() {
     startAnotherLogin?.call();
     await tester.pumpAndSettle();
 
-    verify(() => service.startAuthentication(pluginId: "codex")).called(2);
+    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+        .called(2);
     expect(find.text("ABCD-EFGH"), findsOneWidget);
   });
 
@@ -955,19 +973,20 @@ void main() {
     _useTallSurface(tester);
     final retryStart = Completer<PluginAuthenticationStartResult>();
     var starts = 0;
-    when(() => service.startAuthentication(pluginId: "codex")).thenAnswer((_) {
-      if (starts++ == 0) {
-        return Future.value(
-          PluginAuthenticationStartResult.challenge(
-            challenge: PluginAuthenticationDeviceCodeChallenge(
-              verificationUri: Uri.parse("https://auth.example/device"),
-              userCode: "ABCD-EFGH",
-            ),
-          ),
-        );
-      }
-      return retryStart.future;
-    });
+    when(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+        .thenAnswer((_) {
+          if (starts++ == 0) {
+            return Future.value(
+              PluginAuthenticationStartResult.challenge(
+                challenge: PluginAuthenticationDeviceCodeChallenge(
+                  verificationUri: Uri.parse("https://auth.example/device"),
+                  userCode: "ABCD-EFGH",
+                ),
+              ),
+            );
+          }
+          return retryStart.future;
+        });
     await tester.pumpWidget(_app());
     snapshots.add(
       PluginManagementLoadResult.supported(
@@ -992,7 +1011,8 @@ void main() {
     await tester.pump();
 
     expect(find.text("Preparing sign-in…"), findsOneWidget);
-    verify(() => service.startAuthentication(pluginId: "codex")).called(2);
+    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+        .called(2);
     retryStart.complete(const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.uncertain()));
     await tester.pumpAndSettle();
   });
@@ -1117,7 +1137,8 @@ void main() {
     await tester.tap(find.byKey(const Key("harness_authentication_codex")));
     await tester.pumpAndSettle();
     expect(find.text("ABCD-EFGH"), findsOneWidget);
-    verify(() => service.startAuthentication(pluginId: "codex")).called(1);
+    verify(() => service.startAuthentication(pluginId: "codex", target: const PluginAuthenticationTarget.computer()))
+        .called(1);
   });
 
   testWidgets("dismissing during cancellation preserves terminal settlement", (tester) async {
