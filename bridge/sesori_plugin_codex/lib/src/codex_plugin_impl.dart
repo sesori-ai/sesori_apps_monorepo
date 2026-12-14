@@ -115,9 +115,14 @@ class CodexPlugin._({
   Future<void> stopAccountProcesses({required String accountId}) async {
     final threadIds = _sessionService.leaveAccount(accountId: accountId);
     await _accountServers.stop(accountId: accountId);
-    // What the stopped server already sent lands first.
+    // What the stopped server already sent lands first, and may announce
+    // more sub-agents of the moved threads, which close with them.
     await _notificationWork;
-    for (final threadId in threadIds) {
+    final closing = {
+      ...threadIds,
+      for (final threadId in threadIds) ..._sessionService.scopedDescendantSessionIds(sessionId: threadId),
+    };
+    for (final threadId in closing) {
       final turnId = _activeTurnByThread[threadId];
       if (turnId != null) {
         _eventMapper.snapshotStreamedReplies(threadId: threadId).forEach(_eventBuffer.add);

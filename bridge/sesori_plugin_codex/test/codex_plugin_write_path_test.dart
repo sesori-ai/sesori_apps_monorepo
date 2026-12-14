@@ -1609,9 +1609,14 @@ void main() {
       skip: Platform.isWindows ? "account homes link entries" : null,
     );
 
-    for (final statusFirst in [false, true]) {
+    for (final (:statusFirst, :spawnQueued) in [
+      (statusFirst: false, spawnQueued: false),
+      (statusFirst: true, spawnQueued: false),
+      (statusFirst: false, spawnQueued: true),
+    ]) {
       test(
-        "removing an account idles a busy sub-agent with no turn yet (status first: $statusFirst)",
+        "removing an account idles a busy sub-agent with no turn yet "
+        "(status first: $statusFirst, spawn still queued: $spawnQueued)",
         () async {
           final (accountPlugin, client) = await turnOnAccount();
           const childId = "019a0000-1111-2222-3333-aaaaaaaaaaab";
@@ -1640,8 +1645,11 @@ void main() {
           );
           if (statusFirst) client.notificationController.add(status);
           client.notificationController.add(spawn);
-          await pumpEventQueue();
-          expect(accountPlugin.currentWorkState, PluginWorkState.busy);
+          // A queued spawn registers its child only after the removal began.
+          if (!spawnQueued) {
+            await pumpEventQueue();
+            expect(accountPlugin.currentWorkState, PluginWorkState.busy);
+          }
 
           await accountPlugin.stopAccountProcesses(accountId: "account-a");
           await pumpEventQueue();
