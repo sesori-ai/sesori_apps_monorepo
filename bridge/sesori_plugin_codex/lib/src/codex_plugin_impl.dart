@@ -95,6 +95,7 @@ class CodexPlugin._({
   required final Duration _keepaliveInterval,
   required final CodexIdleThreadReleaseService _idleThreads,
 }) implements
+    AccountProcessesPluginApi,
     BridgeDerivedProjectsPluginApi,
     ManagedRuntimeApi,
     McpManagementPluginApi,
@@ -106,6 +107,43 @@ class CodexPlugin._({
     SessionRewindPluginApi,
     SideQuestionPluginApi,
     WeeklyAllowancePluginApi {
+  /// Moves the account's sessions to the computer's login, then stops its
+  /// app-server, which withdraws its open questions and approvals. A turn
+  /// that was running ends with the account-removed row, since its server is
+  /// gone.
+  @override
+  Future<void> stopAccountProcesses({required String accountId}) async {
+    final threadIds = _sessionService.leaveAccount(accountId: accountId);
+    await _accountServers.stop(accountId: accountId);
+    // What the stopped server already sent lands first, and may announce
+    // more sub-agents of the moved threads, which close with them.
+    await _notificationWork;
+    final closing = {
+      ...threadIds,
+      for (final threadId in threadIds) ..._sessionService.scopedDescendantSessionIds(sessionId: threadId),
+    };
+    for (final threadId in closing) {
+      final turnId = _activeTurnByThread[threadId];
+      if (turnId != null) {
+        _eventMapper.snapshotStreamedReplies(threadId: threadId).forEach(_eventBuffer.add);
+        _eventBuffer.add(_eventMapper.accountRemoved(threadId: threadId, turnId: turnId));
+        _enqueueNotification(
+          CodexServerNotification(
+            method: "turn/completed",
+            params: {
+              "threadId": threadId,
+              "turn": {"id": turnId, "status": "failed"},
+            },
+          ),
+        );
+      }
+      // The server is gone, so each thread is closed. This also retires a busy
+      // sub-agent that has no turn id yet, releasing its parent's idle.
+      _enqueueNotification(CodexServerNotification(method: "thread/closed", params: {"threadId": threadId}));
+    }
+    await _notificationWork;
+  }
+
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
       PluginSessionReadiness.unavailable;

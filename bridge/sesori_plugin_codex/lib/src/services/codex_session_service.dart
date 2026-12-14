@@ -640,6 +640,25 @@ class CodexSessionService({
     unawaited(_stopUnusedAccountServer(accountId: previous));
   }
 
+  /// Moves every thread of the removed [accountId] to the shared server
+  /// before its server stops, so no request naming one starts that server
+  /// again; each resumes there with its next turn. Returns the moved threads,
+  /// with the sub-agents they spawned that the server never reported.
+  List<String> leaveAccount({required String accountId}) {
+    final onAccount = _accountServers.threadsOn(accountId: accountId);
+    final threadIds = {
+      ...onAccount,
+      for (final threadId in onAccount)
+        for (final child in _subAgentTracker.descendantsOf(parentId: threadId)) child.id,
+    }.toList();
+    for (final threadId in threadIds) {
+      _accountServers.assign(threadId: threadId, accountId: null);
+      _loadedThreads.remove(threadId);
+      _unconfirmedUnsubscribes.remove(threadId);
+    }
+    return threadIds;
+  }
+
   /// The one lookup from a session to its account. A session's binding is
   /// fixed when it is created and reads null once that account is removed,
   /// which puts it on the computer's login. A sub-agent's own binding is

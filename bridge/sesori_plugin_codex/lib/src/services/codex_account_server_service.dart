@@ -76,6 +76,11 @@ class CodexAccountServerService({
 
   void assign({required String threadId, required String? accountId}) => _threadAccounts[threadId] = accountId;
 
+  List<String> threadsOn({required String accountId}) => [
+    for (final MapEntry(key: threadId, value: account) in _threadAccounts.entries)
+      if (account == accountId) threadId,
+  ];
+
   /// A transport that sends every request to [accountId]'s server.
   CodexAppServerTransport forAccount({required String accountId}) =>
       _AccountTransport(service: this, accountId: accountId);
