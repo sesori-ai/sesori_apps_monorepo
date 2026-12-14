@@ -23,7 +23,8 @@ import "pending_page_state.dart";
 /// One open question page, from its [QuestionPageSource]. The lookup decides
 /// whether it opens for editing or read-only; unsent picks live in
 /// [PageDraftRepository] until the page settles, so closing and reopening
-/// keeps them.
+/// keeps them. Secrets the user typed stay only in this cubit's state while
+/// the page is open, and leave it once the page settles.
 class PendingPageCubit({
   required final QuestionPageSource _source,
   required final PageDraftRepository _drafts,
@@ -71,6 +72,16 @@ class PendingPageCubit({
   void setText({required String questionId, required String? text}) => _edit(
     questionId: questionId,
     change: (draft) => draft.withText(questionId: questionId, text: text),
+  );
+
+  void setSecretKey({required String questionId, required String key}) => _edit(
+    questionId: questionId,
+    change: (draft) => draft.withSecretKey(questionId: questionId, key: key),
+  );
+
+  void setSecretLogin({required String questionId, required String username, required String password}) => _edit(
+    questionId: questionId,
+    change: (draft) => draft.withSecretLogin(questionId: questionId, username: username, password: password),
   );
 
   void setQuestionNote({required String questionId, required String? note}) => _edit(
@@ -315,7 +326,11 @@ class PendingPageCubit({
       case QuestionPageLookupAnswered(:final page, :final answers, :final note):
         _drafts.remove(requestId: _source.pageId);
         if (editing != null) {
-          return PageReadOnly(page: page, draft: editing.draft, reason: const PageAnsweredElsewhere());
+          return PageReadOnly(
+            page: page,
+            draft: editing.draft.withoutSecretValues(),
+            reason: const PageAnsweredElsewhere(),
+          );
         }
         return PageReadOnly(
           page: page,
@@ -373,7 +388,7 @@ class PendingPageCubit({
     required PageReadOnlyReason reason,
   }) {
     _drafts.remove(requestId: _source.pageId);
-    return PageReadOnly(page: page, draft: editing?.draft ?? PageDraft.empty, reason: reason);
+    return PageReadOnly(page: page, draft: editing?.draft.withoutSecretValues() ?? PageDraft.empty, reason: reason);
   }
 
   void _onSettledElsewhere(PageSettledElsewhere settlement) {
@@ -390,7 +405,7 @@ class PendingPageCubit({
         PageSettledElsewhere.answered => const PageAnsweredElsewhere(),
         PageSettledElsewhere.dismissed => const PageRejected(note: null),
       };
-      emit(PageReadOnly(page: page, draft: draft, reason: reason));
+      emit(PageReadOnly(page: page, draft: draft.withoutSecretValues(), reason: reason));
     }
   }
 
@@ -398,7 +413,7 @@ class PendingPageCubit({
     final current = state;
     if (current is! PageEditing) return;
     final draft = change(current.draft);
-    _drafts.save(requestId: _source.pageId, draft: draft);
+    _drafts.save(requestId: _source.pageId, draft: draft.withoutSecretValues());
     final feedback = switch (current.feedback) {
       PageFeedbackInvalid(:final questionIds) when questionIds.any((id) => id != questionId) => PageFeedbackInvalid(
         questionIds: [
@@ -417,12 +432,12 @@ class PendingPageCubit({
 
   void _settleHere({required PageEditing from, required PageAction action}) {
     _drafts.remove(requestId: _source.pageId);
-    emit(PageSettledHere(page: from.page, draft: from.draft, action: action));
+    emit(PageSettledHere(page: from.page, draft: from.draft.withoutSecretValues(), action: action));
   }
 
   void _settle({required PendingPage page, required PageDraft draft, required PageReadOnlyReason reason}) {
     _drafts.remove(requestId: _source.pageId);
-    emit(PageReadOnly(page: page, draft: draft, reason: reason));
+    emit(PageReadOnly(page: page, draft: draft.withoutSecretValues(), reason: reason));
   }
 
   @override

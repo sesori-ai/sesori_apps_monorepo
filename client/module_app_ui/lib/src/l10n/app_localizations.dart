@@ -7270,6 +7270,90 @@ abstract class AppLocalizations {
   /// **'This question needs an updated Sesori app. You can submit without it.'**
   String get questionPageUnsupportedQuestion;
 
+  /// No description provided for @questionPageSecretEphemeralTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted after a day'**
+  String get questionPageSecretEphemeralTag;
+
+  /// No description provided for @questionPageSecretPersistentTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept until you remove it'**
+  String get questionPageSecretPersistentTag;
+
+  /// No description provided for @questionPageSecretKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the key'**
+  String get questionPageSecretKeyHint;
+
+  /// No description provided for @questionPageSecretUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get questionPageSecretUsername;
+
+  /// No description provided for @questionPageSecretUsernameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Username or email'**
+  String get questionPageSecretUsernameHint;
+
+  /// No description provided for @questionPageSecretPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get questionPageSecretPassword;
+
+  /// No description provided for @questionPageSecretShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get questionPageSecretShow;
+
+  /// No description provided for @questionPageSecretHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get questionPageSecretHide;
+
+  /// No description provided for @questionPageSecretEphemeralHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes only to your computer and is kept in its memory for a day at most. Never saved or shown in the chat.'**
+  String get questionPageSecretEphemeralHelper;
+
+  /// No description provided for @questionPageSecretPersistentHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes only to your computer and is stored encrypted there. Never shown in the chat.'**
+  String get questionPageSecretPersistentHelper;
+
+  /// No description provided for @questionPageSecretHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes only to your computer. Never shown in the chat.'**
+  String get questionPageSecretHelper;
+
+  /// No description provided for @questionPageSecretProvided.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret provided'**
+  String get questionPageSecretProvided;
+
+  /// No description provided for @questionPageSecretProvidedEphemeral.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept for a day at most, or less once the agent is done with it.'**
+  String get questionPageSecretProvidedEphemeral;
+
+  /// No description provided for @questionPageSecretProvidedPersistent.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored on your computer until you remove it in Settings › Secrets.'**
+  String get questionPageSecretProvidedPersistent;
+
   /// No description provided for @questionPageAnswerHint.
   ///
   /// In en, this message translates to:

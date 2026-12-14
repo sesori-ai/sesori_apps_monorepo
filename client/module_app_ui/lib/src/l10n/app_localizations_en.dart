@@ -4244,6 +4244,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageUnsupportedQuestion => 'This question needs an updated Sesori app. You can submit without it.';
 
   @override
+  String get questionPageSecretEphemeralTag => 'Deleted after a day';
+
+  @override
+  String get questionPageSecretPersistentTag => 'Kept until you remove it';
+
+  @override
+  String get questionPageSecretKeyHint => 'Paste the key';
+
+  @override
+  String get questionPageSecretUsername => 'Username';
+
+  @override
+  String get questionPageSecretUsernameHint => 'Username or email';
+
+  @override
+  String get questionPageSecretPassword => 'Password';
+
+  @override
+  String get questionPageSecretShow => 'Show';
+
+  @override
+  String get questionPageSecretHide => 'Hide';
+
+  @override
+  String get questionPageSecretEphemeralHelper =>
+      'Goes only to your computer and is kept in its memory for a day at most. Never saved or shown in the chat.';
+
+  @override
+  String get questionPageSecretPersistentHelper =>
+      'Goes only to your computer and is stored encrypted there. Never shown in the chat.';
+
+  @override
+  String get questionPageSecretHelper => 'Goes only to your computer. Never shown in the chat.';
+
+  @override
+  String get questionPageSecretProvided => 'Secret provided';
+
+  @override
+  String get questionPageSecretProvidedEphemeral => 'Kept for a day at most, or less once the agent is done with it.';
+
+  @override
+  String get questionPageSecretProvidedPersistent =>
+      'Stored on your computer until you remove it in Settings › Secrets.';
+
+  @override
   String get questionPageAnswerHint => 'Type your answer';
 
   @override

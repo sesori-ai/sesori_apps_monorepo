@@ -3,6 +3,8 @@ import "package:sesori_shared/sesori_shared.dart";
 /// What the user has picked and written on one question page, and the page's
 /// closing note. A question the user hasn't touched has no entry in [answers].
 /// Blank text counts as no text, so the draft never holds an empty string.
+/// A secret answer lives only in the draft the open page shows: see
+/// [withoutSecretValues].
 final class PageDraft({required Map<String, PageAnswer> answers, required final String? note}) {
   final Map<String, PageAnswer> answers = Map.unmodifiable(answers);
 
@@ -16,9 +18,14 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
   /// be answered here, so it never counts.
   List<PageQuestion> unansweredIn({required PendingPage page}) => [
     for (final question in page.sections.expand((section) => section.questions))
-      if (question.kind is! PageQuestionKindUnknown && !_isAnswered(question: question, answer: answers[question.id]))
-        question,
+      if (isAnswerable(kind: question.kind) && !_isAnswered(question: question, answer: answers[question.id])) question,
   ];
+
+  /// Whether this app can answer a question of [kind].
+  static bool isAnswerable({required PageQuestionKind kind}) => switch (kind) {
+    PageQuestionKindUnknown() || PageSecretInput(form: PageSecretForm.unknown) => false,
+    PageSingleChoice() || PageMultipleChoice() || PageTextInput() || PageSecretInput() => true,
+  };
 
   /// The answers to send for [page], in page order.
   List<PageAnswer> answersIn({required PendingPage page}) => [
@@ -48,6 +55,40 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
     );
   }
 
+  /// A blank [key] clears the answer. The key is trimmed, as a pasted one
+  /// often ends in a line break.
+  PageDraft withSecretKey({required String questionId, required String key}) {
+    final present = _present(text: key)?.trim();
+    return _withAnswer(
+      questionId: questionId,
+      value: present == null ? null : PageSecretKeyAnswer(key: present),
+      note: null,
+    );
+  }
+
+  /// Answered only once both are filled in. The password is kept as typed.
+  PageDraft withSecretLogin({required String questionId, required String username, required String password}) {
+    final presentUsername = _present(text: username)?.trim();
+    final presentPassword = _present(text: password);
+    return _withAnswer(
+      questionId: questionId,
+      value: presentUsername == null || presentPassword == null
+          ? null
+          : PageSecretLoginAnswer(username: presentUsername, password: presentPassword),
+      note: null,
+    );
+  }
+
+  /// This draft without the secrets the user typed, for anything that keeps
+  /// or shows it beyond the open page: they go only to the bridge, once.
+  PageDraft withoutSecretValues() => PageDraft(
+    answers: {
+      for (final MapEntry(:key, :value) in answers.entries)
+        if (value.value is! PageSecretKeyAnswer && value.value is! PageSecretLoginAnswer) key: value,
+    },
+    note: note,
+  );
+
   PageDraft withQuestionNote({required String questionId, required String? note}) =>
       _withAnswer(questionId: questionId, value: answers[questionId]?.value, note: note);
 
@@ -69,7 +110,10 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
 
   static bool _isAnswered({required PageQuestion question, required PageAnswer? answer}) =>
       switch ((question.kind, answer?.value)) {
-        (PageSingleChoice(), PageChoiceAnswer()) || (PageTextInput(), PageTextAnswer()) => true,
+        (PageSingleChoice(), PageChoiceAnswer()) ||
+        (PageTextInput(), PageTextAnswer()) ||
+        (PageSecretInput(form: PageSecretForm.key), PageSecretKeyAnswer()) ||
+        (PageSecretInput(form: PageSecretForm.usernamePassword), PageSecretLoginAnswer()) => true,
         (PageMultipleChoice(), PageChoicesAnswer(:final optionIds)) => optionIds.isNotEmpty,
         _ => false,
       };
