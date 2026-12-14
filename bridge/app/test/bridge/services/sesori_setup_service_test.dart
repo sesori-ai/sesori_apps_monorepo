@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:io";
+import "dart:math";
 
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
@@ -28,6 +29,7 @@ import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
+import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/pr_format_skill.dart";
@@ -114,7 +116,7 @@ void main() {
       sessionCreation: creation,
       notices: notices,
       plugins: lifecycle,
-      accounts: accounts,
+      accounts: HarnessAccountService(repository: accounts, pluginLifecycleService: lifecycle, random: Random(0)),
       legacyTasks: legacyTasks,
       work: work,
     );

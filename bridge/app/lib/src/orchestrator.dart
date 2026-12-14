@@ -473,9 +473,8 @@ class Orchestrator({
     final newSessionDefaultsRepository = NewSessionDefaultsRepository(
       dao: NewSessionDefaultsDao(database: _database),
     );
-    final harnessAccountRepository = HarnessAccountRepository(dao: HarnessAccountDao(database: _database));
     final harnessAccountService = HarnessAccountService(
-      repository: harnessAccountRepository,
+      repository: HarnessAccountRepository(dao: HarnessAccountDao(database: _database)),
       pluginLifecycleService: _pluginLifecycleService,
       random: Random.secure(),
     );
@@ -1202,7 +1201,7 @@ class Orchestrator({
       sessionCreation: sessionCreationService,
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
-      accounts: harnessAccountRepository,
+      accounts: harnessAccountService,
       legacyTasks: legacyTaskAdoptionService,
       work: workListRepository,
     );

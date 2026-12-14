@@ -51,6 +51,7 @@ import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
+import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
@@ -323,7 +324,7 @@ void main() {
         sessionCreation: creation,
         notices: _UnusedNotices(),
         plugins: lifecycle,
-        accounts: accounts,
+        accounts: HarnessAccountService(repository: accounts, pluginLifecycleService: lifecycle, random: Random(0)),
         legacyTasks: _UnusedLegacyTasks(),
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
       ),
