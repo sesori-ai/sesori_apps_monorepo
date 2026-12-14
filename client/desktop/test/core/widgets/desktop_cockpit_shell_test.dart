@@ -839,7 +839,7 @@ void main() {
     );
     await tester.pumpWidget(app(state: running));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text("Update Sesori on your computer to connect securely."), findsOneWidget);
+    expect(find.text("Sesori couldn't connect securely to your computer."), findsOneWidget);
     expect(find.text("Connection lost"), findsNothing);
     await tester.tap(find.text("Reconnect"));
     verify(overlay.reconnect).called(1);

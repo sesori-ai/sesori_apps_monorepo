@@ -345,7 +345,7 @@ void main() {
     // The banner grows in over the frames after it starts.
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
-    expect(find.text("Sesori couldn't verify your computer's identity, so it didn't connect."), findsOneWidget);
+    expect(find.text("Sesori couldn't connect securely to your computer."), findsOneWidget);
     await tester.tap(find.text("Reconnect"));
     expect(overlay.reconnectCalls, 1);
   });

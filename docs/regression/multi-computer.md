@@ -185,8 +185,9 @@ and another while a phone works on the local bridge.
 - A computer's key change is silent, and any signed-in device of the account can replace any computer's key. All apps
   connected to one computer share that run's room key, so one of them could pose as the computer to another
   ([security](../SECURITY.md#what-stays-open)).
-- If a reinstalled bridge's key registration fails, the directory still lists the old key, so apps refuse it as
-  unverified until the minute-spaced retry lands and the user taps Reconnect.
+- If a reinstalled bridge's key registration fails, the directory still lists the old key, so apps refuse it with
+  "Sesori couldn't connect securely to your computer." until the minute-spaced retry lands and the user taps
+  Reconnect.
 - Two CLI bridges on one machine share its machine id, so a two-computer run on one host needs the bridge's hidden
   test-only `--host-key-override` and a separate `--data-dir` for the second bridge.
 - Connect and disconnect notices for two bridges changing at the same instant can reorder; a renamed computer keeps

@@ -63,18 +63,11 @@ void main() {
     expect(find.text("Reconnect"), findsOneWidget);
     await tester.tap(find.text("Reconnect"));
     expect(cubit.reconnectCalls, 1);
-    expect(find.textContaining("verify"), findsNothing);
-    expect(find.textContaining("Update Sesori"), findsNothing);
+    expect(find.text("Sesori couldn't connect securely to your computer."), findsNothing);
   });
 
-  for (final (reason, sentence) in [
-    (
-      ConnectionLostReason.secureConnectionRefused,
-      "Sesori couldn't verify your computer's identity, so it didn't connect.",
-    ),
-    (ConnectionLostReason.computerNeedsUpdate, "Update Sesori on your computer to connect securely."),
-  ]) {
-    testWidgets("renders the ${reason.name} sentence and a working Reconnect", (WidgetTester tester) async {
+  for (final reason in [ConnectionLostReason.secureConnectionRefused, ConnectionLostReason.computerNeedsUpdate]) {
+    testWidgets("renders the refusal line for ${reason.name} and a working Reconnect", (WidgetTester tester) async {
       final _MockConnectionOverlayCubit cubit = _MockConnectionOverlayCubit();
       addTearDown(cubit.close);
       whenListen(
@@ -86,7 +79,7 @@ void main() {
       await pumpBanner(tester: tester, cubit: cubit);
 
       expect(find.text("Connection lost"), findsOneWidget);
-      expect(find.text(sentence), findsOneWidget);
+      expect(find.text("Sesori couldn't connect securely to your computer."), findsOneWidget);
       await tester.tap(find.text("Reconnect"));
       expect(cubit.reconnectCalls, 1);
     });

@@ -94,11 +94,7 @@ class ConnectionBanner extends StatelessWidget {
         _Lost(:final onRetry, :final reason) => PregoInlineAlertsNotifications(
           type: PregoInlineAlertsNotificationsType.error,
           title: context.loc.connectionLostTitle,
-          supportingText: switch (reason) {
-            ConnectionLostReason.dropped => null,
-            ConnectionLostReason.secureConnectionRefused => context.loc.connectionRefusedUnverified,
-            ConnectionLostReason.computerNeedsUpdate => context.loc.connectionRefusedComputerNeedsUpdate,
-          },
+          supportingText: reason == ConnectionLostReason.dropped ? null : context.loc.connectionRefused,
           icon: TablerRegular.cloud_off,
           primaryAction: PregoInlineAlertsNotificationsAction(
             label: context.loc.connectionLostReconnect,

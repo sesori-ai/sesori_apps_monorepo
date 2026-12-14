@@ -952,17 +952,11 @@ abstract class AppLocalizations {
   /// **'Reconnect'**
   String get connectionLostReconnect;
 
-  /// Shown when the computer's relay handshake fails identity verification and the app refuses to connect.
+  /// Shown under Connection lost when the app refuses the computer's relay handshake, for every refusal reason.
   ///
   /// In en, this message translates to:
-  /// **'Sesori couldn\'t verify your computer\'s identity, so it didn\'t connect.'**
-  String get connectionRefusedUnverified;
-
-  /// Shown when the computer runs a Sesori bridge too old for the verified handshake.
-  ///
-  /// In en, this message translates to:
-  /// **'Update Sesori on your computer to connect securely.'**
-  String get connectionRefusedComputerNeedsUpdate;
+  /// **'Sesori couldn\'t connect securely to your computer.'**
+  String get connectionRefused;
 
   /// No description provided for @connectionReconnectingTitle.
   ///
