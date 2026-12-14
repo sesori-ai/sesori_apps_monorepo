@@ -94,6 +94,8 @@ class MacPackagingTests(unittest.TestCase):
             self.assertEqual("--options" in command, target in (self.app, self.helper, *self.sparkle_helpers))
             self.assertEqual("--preserve-metadata=entitlements" in command, target == self.sparkle_helpers[1])
             self.assertEqual("--entitlements" in command, target in (self.app, self.helper))
+            identifier = command[command.index("--identifier") + 1] if "--identifier" in command else None
+            self.assertEqual(identifier, "sesori-bridge" if target == self.helper else None)
             if target in (self.app, self.helper):
                 entitlements = packaging.ENTITLEMENTS if target == self.app else packaging.BRIDGE_ENTITLEMENTS
                 self.assertEqual(command[command.index("--entitlements") + 1], str(entitlements))
@@ -105,6 +107,11 @@ class MacPackagingTests(unittest.TestCase):
             info = plistlib.load(stream)
         dart = (packaging.ROOT / "client/module_desktop_core/lib/src/foundation/desktop_update_public_key.dart").read_text()
         self.assertEqual(info["SUPublicEDKey"], re.search(r'desktopUpdatePublicKey = "([^"]+)"', dart).group(1))
+
+    def test_helper_requirement_matches_the_bridge_keychain_check(self):
+        dart = (packaging.ROOT / "bridge/app/lib/src/api/os_secret_storage_api.dart").read_text()
+        requirement = re.search(r"releaseRequirement =\s*'([^']+)'", dart).group(1)
+        self.assertEqual(packaging.BRIDGE_RELEASE_REQUIREMENT, requirement)
 
     def test_bridge_entitlements_allow_aot_memory_without_disabling_library_validation(self):
         with packaging.BRIDGE_ENTITLEMENTS.open("rb") as stream:
@@ -121,6 +128,8 @@ class MacPackagingTests(unittest.TestCase):
         self.assertEqual(len(verified), 12)
         self.assertTrue(set(self.libraries).issubset(verified))
         self.assertIn(["codesign", "--verify", "--deep", "--strict", str(self.app)], commands)
+        self.assertIn(["codesign", "--verify", "-R", f"={packaging.BRIDGE_RELEASE_REQUIREMENT}", str(self.helper)],
+                      commands)
         self.assertIn(["xcrun", "stapler", "validate", str(self.app)], commands)
         self.assertIn(["spctl", "--assess", "--type", "execute", "--verbose=2", str(self.app)], commands)
         self.assertEqual(evidence["helperVersion"], "1.8.4")

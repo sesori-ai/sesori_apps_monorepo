@@ -50,6 +50,28 @@ class BridgeBuildWorkflowTest(unittest.TestCase):
         self.assertIn("-C build/cli/bundle .", self.workflow)
         self.assertIn('Compress-Archive -Path "bridge/app/build/cli/bundle/*"', self.workflow)
 
+    def test_macos_cli_is_signed_for_the_keychain_and_probed_before_upload(self):
+        signing = next(step for step in self.steps if "name: Sign macOS bundle" in step)
+        self.assertIn("--identifier sesori-bridge --options runtime", signing)
+        self.assertIn("--entitlements ../../client/desktop/macos/Bridge.entitlements", signing)
+        smoke = next(step for step in self.steps if "name: Smoke-test archived binary (Unix)" in step)
+        self.assertLess(self.steps.index(signing), self.steps.index(smoke))  # A hardened-runtime kill fails the build.
+        verification = next(step for step in self.steps if "name: Verify signed macOS archive" in step)
+        self.assertIn('[ -z "$updated_cdhash" ] || [ "$shipped_cdhash" = "$updated_cdhash" ]', verification)
+        self.assertIn("--identifier sesori-bridge --options runtime", verification)
+        self.assertIn("--identifier bridge --options runtime", verification)
+        gate = verification.index("""if ! grep -q "'secret-store-probe'" bin/bridge.dart; then""")
+        self.assertIn("final name = 'secret-store-probe';", (WORKFLOW.parents[2] / "bridge/app/bin/bridge.dart").read_text())
+        self.assertLess(verification.index('codesign --verify --strict --verbose=2 "$verification_dir/bin/sesori-bridge"'),
+                        gate)  # Older sources keep the archive checks.
+        probes = [verification.index(f"secret-store-probe --step {step}") for step in ("write", "refused", "read")]
+        self.assertEqual([gate, *probes], sorted([gate, *probes]))  # Older rebuilt tags skip the probe.
+        self.assertIn("::warning::This source has no secret-store-probe", verification)
+        self.assertIn('keychain="$HOME/Library/Keychains/build.keychain-db"', verification)
+        for binary, step in (("$shipped", "write"), ("$foreign", "refused"), ("$updated", "read")):
+            self.assertIn(f'"{binary}" secret-store-probe --step {step} --keychain "$keychain"', verification)
+        self.assertLess(self.steps.index(verification), self.steps.index(self.step_using("actions/upload-artifact@")))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:sesori_bridge/src/api/app_onboarding_state_storage.dart';
 import 'package:sesori_bridge/src/api/bridge_settings_api.dart';
 import 'package:sesori_bridge/src/api/default_editor_api.dart';
+import 'package:sesori_bridge/src/api/os_secret_storage_api.dart';
 import 'package:sesori_bridge/src/auth/auth_api.dart';
 import 'package:sesori_bridge/src/auth/auth_repository.dart';
 import 'package:sesori_bridge/src/auth/bridge_id_storage.dart';
@@ -26,6 +27,7 @@ import 'package:sesori_bridge/src/repositories/app_onboarding_state_repository.d
 import 'package:sesori_bridge/src/repositories/bridge_settings.dart';
 import 'package:sesori_bridge/src/repositories/bridge_settings_repository.dart';
 import 'package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart';
+import 'package:sesori_bridge/src/repositories/secret_store_probe_repository.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_dispatch.dart';
 import 'package:sesori_bridge/src/runtime/bridge_cli_options.dart';
 import 'package:sesori_bridge/src/runtime/bridge_logout_runner.dart';
@@ -41,6 +43,7 @@ import 'package:sesori_bridge/src/server/repositories/process_repository.dart';
 import 'package:sesori_bridge/src/server/repositories/terminal_prompt_repository.dart';
 import 'package:sesori_bridge/src/server/services/bridge_instance_service.dart';
 import 'package:sesori_bridge/src/services/bridge_config_service.dart';
+import 'package:sesori_bridge/src/services/secret_store_probe_service.dart';
 import 'package:sesori_bridge/src/updater/formatters/terminal_download_progress_listener.dart';
 import 'package:sesori_bridge/src/updater/formatters/update_command_formatter.dart';
 import 'package:sesori_bridge/src/updater/formatters/update_output_formatter.dart';
@@ -726,6 +729,56 @@ class UpdateCommand() extends cli.Command<void> {
   }
 }
 
+/// Run by the release build only, on its throwaway keychain, so a release
+/// whose updates couldn't read persistent secrets without a prompt fails
+/// before it ships. Every keychain call targets `--keychain` alone, never the
+/// user's keychains.
+class SecretStoreProbeCommand() extends cli.Command<void> {
+  @override
+  final name = 'secret-store-probe';
+
+  @override
+  final description = 'Internal: check that updated builds read persistent secrets without a prompt';
+
+  @override
+  bool get hidden => true;
+
+  this {
+    argParser
+      ..addOption(
+        'step',
+        allowed: [for (final step in SecretStoreProbeStep.values) step.name],
+        mandatory: true,
+      )
+      ..addOption('keychain', valueHelp: 'path', mandatory: true, help: 'The throwaway keychain file to probe');
+  }
+
+  @override
+  Future<void> run() async {
+    if (!Platform.isMacOS) {
+      stderr.writeln('The secret store probe runs only on macOS.');
+      exit(1);
+    }
+    final results = argResults ?? usageException('Unable to read command arguments.');
+    final step = SecretStoreProbeStep.values.byName(results.option('step') ?? usageException('Missing --step.'));
+    final keychainPath = results.option('keychain') ?? usageException('Missing --keychain.');
+    final ReleaseProbeKeychainApi api;
+    try {
+      api = ReleaseProbeKeychainApi(keychainPath: keychainPath);
+    } on FormatException catch (error) {
+      usageException('Invalid --keychain: ${error.message}');
+    }
+    final service = SecretStoreProbeService(repository: SecretStoreProbeRepository(api: api));
+    switch (await service.run(step: step)) {
+      case SecretStoreProbePassed(:final detail):
+        stdout.writeln('Secret store probe ${step.name}: $detail');
+      case SecretStoreProbeFailed(:final reason):
+        stderr.writeln('Secret store probe ${step.name} failed: $reason');
+        exit(1);
+    }
+  }
+}
+
 Future<void> main(List<String> args) async {
   // A browser command must succeed silently, even after its parent cancels.
   if (BrowserNoop.matches(arguments: args)) return;
@@ -739,7 +792,8 @@ Future<void> main(List<String> args) async {
     ..addCommand(RunCommand())
     ..addCommand(LogoutCommand())
     ..addCommand(ConfigCommand())
-    ..addCommand(UpdateCommand());
+    ..addCommand(UpdateCommand())
+    ..addCommand(SecretStoreProbeCommand());
 
   try {
     await runner.run(effectiveCliArgs(args: args));

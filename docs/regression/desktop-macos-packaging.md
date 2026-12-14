@@ -46,7 +46,9 @@ packaging capability does not imply public downloads or an updater have shipped.
   its mapped snapshot pages; keep library validation enabled and do not apply
   this exception to the GUI or helper dylibs. On macOS 27, verify the helper
   starts without a `CODESIGNING / Invalid Page` crash or exit 137, including
-  `--version` and the installed GUI's supervised bridge startup.
+  `--version` and the installed GUI's supervised bridge startup. The helper is
+  signed with the CLI's identifier, `sesori-bridge`, so it passes the bridge's
+  keychain release check for persistent secrets.
 - Notarize/staple the app before creating the final ZIP. Sign/notarize/staple the
   DMG too. Both extracted payloads must retain valid signatures and tickets, pass
   Gatekeeper assessment and execute the native helper. Their extracted native

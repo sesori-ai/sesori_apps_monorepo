@@ -32,6 +32,18 @@ client's update steps shown wherever a feature needs a newer bridge.
   in `.tool-versions`; bridge builds do not bootstrap Flutter or asdf. Workflow
   helper actions come from the workflow revision, including when production
   submissions rebuild an older source commit.
+- The macOS CLI binary is signed as `sesori-bridge` with the hardened runtime and the
+  helper's executable-memory entitlement; the desktop helper uses the same identifier,
+  so both pass the keychain's release check and read each other's persistent secrets.
+  The build then runs the hidden `secret-store-probe`, which targets only the keychain
+  file passed as `--keychain` (CI's throwaway `build.keychain-db`), with prompts off:
+  the archived binary writes an item, a copy signed as `bridge` must be refused
+  (errSecInteractionNotAllowed or errSecAuthFailed) without writing anything, and a
+  re-signed copy with the same identity and a different cdhash (asserted in the step)
+  must read and delete it. Any failure fails the release. Older tags rebuilt for
+  submission whose source has no probe command skip it with a warning. The first internal
+  release after this change confirms it on users' keychains by keeping secrets saved by the
+  release before it.
 - Both Linux CLI archives get detached OpenPGP signatures through the main-only
   `linux-signing` environment after the native builds. Secrets are scoped to the signing
   step's runner environment and passed into its network-disabled container, with a pinned

@@ -69,6 +69,11 @@ def signing_order(*, app: Path, arch: str) -> list[Path]:
     return sorted(leaves, key=lambda p: len(p.parts), reverse=True) + sparkle_helpers + frameworks + [app]
 
 
+# The bridge's keychain release check (`releaseRequirement` in os_secret_storage_api.dart).
+BRIDGE_RELEASE_REQUIREMENT = ('identifier "sesori-bridge" and anchor apple generic and '
+                              'certificate leaf[subject.OU] = "AQNCF7663C"')
+
+
 def sign_app(*, app: Path, arch: str, identity: str, keychain: Path, log: Path) -> None:
     helper = app / "Contents/Helpers/bridge/bin/bridge"
     sparkle_helpers = {app / path for path in SPARKLE_HELPERS}
@@ -81,7 +86,8 @@ def sign_app(*, app: Path, arch: str, identity: str, keychain: Path, log: Path) 
         elif target == app:
             command += ["--entitlements", str(ENTITLEMENTS)]
         elif target == helper:
-            command += ["--entitlements", str(BRIDGE_ENTITLEMENTS)]
+            # The CLI's identity, so the helper passes the bridge's keychain check.
+            command += ["--identifier", "sesori-bridge", "--entitlements", str(BRIDGE_ENTITLEMENTS)]
         execute(command=command + [str(target)], log=log)
 
 
@@ -108,6 +114,9 @@ def verify_app(*, app: Path, arch: str, log: Path) -> dict:
     for row in entries:
         execute(command=["codesign", "--verify", "--strict", str(app / row["path"])], log=log)
     execute(command=["codesign", "--verify", "--deep", "--strict", str(app)], log=log)
+    # Without it the helper's bridge can't keep persistent secrets in the keychain.
+    execute(command=["codesign", "--verify", "-R", f"={BRIDGE_RELEASE_REQUIREMENT}",
+                     str(app / "Contents/Helpers/bridge/bin/bridge")], log=log)
     execute(command=["xcrun", "stapler", "validate", str(app)], log=log)
     execute(command=["spctl", "--assess", "--type", "execute", "--verbose=2", str(app)], log=log)
     version = execute(command=[str(app / "Contents/Helpers/bridge/bin/bridge"), "--version"], log=log).strip()

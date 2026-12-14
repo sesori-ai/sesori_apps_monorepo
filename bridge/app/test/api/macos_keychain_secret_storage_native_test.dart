@@ -6,7 +6,6 @@ import "dart:io";
 import "dart:typed_data";
 
 import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:test/test.dart";
 
 import "../helpers/secret_test_support.dart";
@@ -31,7 +30,7 @@ void main() {
       await Process.run("security", ["delete-keychain", keychainPath]);
       await directory.delete(recursive: true);
     });
-    storage = OsSecretStorageApi.macosKeychainFile(keychainPath: keychainPath, scope: "a");
+    storage = OsSecretStorageApi.macosKeychainFile(keychainPath: keychainPath, scope: "a", releaseCheck: false);
   });
 
   Uint8List bytes(String text) => Uint8List.fromList(utf8.encode(text));
@@ -56,7 +55,7 @@ void main() {
   });
 
   test("loading one data dir's secrets never touches another data dir's", () async {
-    final other = OsSecretStorageApi.macosKeychainFile(keychainPath: keychainPath, scope: "b");
+    final other = OsSecretStorageApi.macosKeychainFile(keychainPath: keychainPath, scope: "b", releaseCheck: false);
     expect(await other.check(), isA<OsSecretStorageAvailable>());
     await other.write(id: "sec-b", value: bytes("kept by b"));
     await storage.write(id: "sec-a", value: bytes("unnamed in a"));
@@ -82,7 +81,7 @@ void main() {
   });
 
   test("a build that isn't a signed Sesori release never opens the keychain", () async {
-    final release = OsSecretStorageApi.forPlatform(platform: PlatformOs.macos, scope: "a");
+    final release = OsSecretStorageApi.macosKeychainFile(keychainPath: keychainPath, scope: "a", releaseCheck: true);
 
     expect(
       await release.check(),
