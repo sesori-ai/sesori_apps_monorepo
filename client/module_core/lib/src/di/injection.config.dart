@@ -71,6 +71,7 @@ import 'package:sesori_dart_core/src/api/storage/session_launch_storage.dart'
     as _i384;
 import 'package:sesori_dart_core/src/api/view_declaration_api.dart' as _i37;
 import 'package:sesori_dart_core/src/api/voice_mode_config_api.dart' as _i276;
+import 'package:sesori_dart_core/src/api/weekly_allowance_api.dart' as _i809;
 import 'package:sesori_dart_core/src/capabilities/relay/bridge_key_lookup.dart'
     as _i476;
 import 'package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart'
@@ -233,6 +234,8 @@ import 'package:sesori_dart_core/src/repositories/voice_mode_repository.dart'
     as _i509;
 import 'package:sesori_dart_core/src/repositories/voice_repository.dart'
     as _i107;
+import 'package:sesori_dart_core/src/repositories/weekly_allowance_repository.dart'
+    as _i815;
 import 'package:sesori_dart_core/src/routing/analytics_route_listener.dart'
     as _i888;
 import 'package:sesori_dart_core/src/routing/computer_switch_dispatcher.dart'
@@ -792,6 +795,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i617.SideChatApi>(
       () => _i617.SideChatApi(client: gh<_i857.RelayHttpApiClient>()),
     );
+    gh.lazySingleton<_i809.WeeklyAllowanceApi>(
+      () => _i809.WeeklyAllowanceApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i143.ViewDeclarationRepository>(
       () => _i143.ViewDeclarationRepository(api: gh<_i37.ViewDeclarationApi>()),
     );
@@ -890,6 +896,13 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i403.PullRequestWatchRepository>(
       () => _i403.PullRequestWatchRepository(
         api: gh<_i675.PullRequestWatchApi>(),
+      ),
+    );
+    gh.lazySingleton<_i815.WeeklyAllowanceRepository>(
+      () => _i815.WeeklyAllowanceRepository(
+        pluginRepository: gh<_i337.PluginRepository>(),
+        api: gh<_i809.WeeklyAllowanceApi>(),
+        connectionService: gh<_i369.ConnectionService>(),
       ),
     );
     gh.lazySingleton<_i578.PendingPageService>(

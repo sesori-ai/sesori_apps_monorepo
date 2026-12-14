@@ -188,6 +188,7 @@ void main() {
               BlocProvider<SesoriHomeCubit>.value(value: home),
               BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
               BlocProvider<InboxCubit>.value(value: inbox),
+              BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
               BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
               BlocProvider<ProjectListCubit>.value(value: projectList),
               BlocProvider<FileAccessCubit>.value(value: fileAccess),
@@ -1161,3 +1162,11 @@ Finder _loadingTodos({required Finder panel}) => find.descendant(
   of: find.descendant(of: panel, matching: find.byType(SesoriTodosView)),
   matching: find.byType(PregoActivityIndicator),
 );
+
+class _MockWeeklyAllowanceCubit() extends MockCubit<List<HarnessWeeklyAllowance>> implements WeeklyAllowanceCubit;
+
+WeeklyAllowanceCubit _noWeeklyAllowance() {
+  final cubit = _MockWeeklyAllowanceCubit();
+  whenListen(cubit, const Stream<List<HarnessWeeklyAllowance>>.empty(), initialState: const <HarnessWeeklyAllowance>[]);
+  return cubit;
+}

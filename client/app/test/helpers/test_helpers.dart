@@ -160,6 +160,7 @@ Widget testHome() {
     child: MultiBlocProvider(
       providers: [
         BlocProvider<SesoriHomeCubit>.value(value: home),
+        BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
         BlocProvider(
           create: (_) => BridgeIdentityCubit(
             registeredBridgesService: getIt<RegisteredBridgesService>(),
@@ -220,3 +221,11 @@ Finder findBrandLogo(String pluginId) => find.byWidgetPredicate((widget) {
   return loader is SvgAssetLoader &&
       RegExp("/${RegExp.escape(pluginId)}(_light|_dark)?\\.svg\$").hasMatch(loader.assetName);
 }, description: "brand artwork for $pluginId");
+
+class _MockWeeklyAllowanceCubit() extends MockCubit<List<HarnessWeeklyAllowance>> implements WeeklyAllowanceCubit;
+
+WeeklyAllowanceCubit _noWeeklyAllowance() {
+  final cubit = _MockWeeklyAllowanceCubit();
+  whenListen(cubit, const Stream<List<HarnessWeeklyAllowance>>.empty(), initialState: const <HarnessWeeklyAllowance>[]);
+  return cubit;
+}

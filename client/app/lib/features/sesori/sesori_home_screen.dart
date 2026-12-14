@@ -69,6 +69,13 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
           ),
         ),
+        // The weekly allowance line under the header.
+        BlocProvider(
+          create: (_) => WeeklyAllowanceCubit(
+            repository: getIt<WeeklyAllowanceRepository>(),
+            connectionService: getIt<ConnectionService>(),
+          ),
+        ),
       ],
       child: SesoriHomeView(
         chatBuilder: chatBuilder,
@@ -501,6 +508,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
               onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
               onSwitchComputer: widget.onSwitchComputer,
               onManageComputers: widget.onManageComputers,
+              subtitle: const WeeklyAllowanceLine(),
               onSettings: () => unawaited(_openSettings()),
             ),
             const _AnimatedBanner(show: true),

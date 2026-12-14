@@ -101,6 +101,13 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
         ),
       ),
+      // The weekly allowance line under the header.
+      BlocProvider(
+        create: (_) => WeeklyAllowanceCubit(
+          repository: getIt<WeeklyAllowanceRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+      ),
     ],
     child: DesktopSesoriView(
       chatBuilder: chatBuilder,
@@ -869,6 +876,7 @@ class const _SesoriToolbar({required final Widget title, required final Widget t
         Expanded(
           child: Align(alignment: AlignmentDirectional.centerStart, child: title),
         ),
+        const Flexible(child: WeeklyAllowanceLine()),
         trailing,
       ],
     ),

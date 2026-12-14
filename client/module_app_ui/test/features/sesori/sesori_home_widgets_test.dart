@@ -36,7 +36,7 @@ class _MockSesoriNewProfileCubit() extends MockCubit<SesoriNewProfileState> impl
 
 /// The header with the cubits its computer and Settings buttons read, the
 /// computer still being looked up.
-Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
+Widget _header({VoidCallback? onProfiles, bool othersWaiting = false, Widget? subtitle}) {
   final projects = _MockProjectListCubit();
   when(() => projects.state).thenReturn(const ProjectListState.loading());
   final overlay = _MockConnectionOverlayCubit();
@@ -65,6 +65,7 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
       onSwitchComputer: ({required bridgeId, required source}) {},
       onManageComputers: ({required context}) {},
       onSettings: () {},
+      subtitle: subtitle,
     ),
   );
 }
@@ -79,6 +80,42 @@ const _claude = SesoriEligibleHarness(
 const _hermes = SesoriEligibleHarness(pluginId: "hermes", name: "Hermes", available: false, unavailableReason: null);
 
 void main() {
+  testWidgets("the weekly allowance line spans the header under its title and buttons", (tester) async {
+    final allowances = _MockWeeklyAllowanceCubit();
+    when(() => allowances.state).thenReturn([
+      HarnessWeeklyAllowance(
+        pluginId: "claude-code",
+        displayName: "Claude Code",
+        percentLeft: 62,
+        resetsAt: DateTime(2026, 12, 17, 9),
+      ),
+      const HarnessWeeklyAllowance(pluginId: "codex", displayName: "Codex", percentLeft: 80, resetsAt: null),
+    ]);
+    await tester.pumpWidget(
+      _app(
+        child: BlocProvider<WeeklyAllowanceCubit>.value(
+          value: allowances,
+          child: _header(subtitle: const WeeklyAllowanceLine()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Claude Code 62% · Codex 80% left this week"), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        // intl puts a narrow no-break space before AM.
+        RegExp(
+          r"^Claude Code: 62% of the weekly allowance left, resets Thu 9:00.AM\nCodex: 80% of the weekly allowance left$",
+        ),
+      ),
+      findsOneWidget,
+    );
+    // Below the buttons, so it gets the header's full width.
+    final line = tester.getRect(find.byKey(const Key("weekly-allowance-line")));
+    expect(line.top, greaterThanOrEqualTo(tester.getRect(find.byKey(const Key("sesori-header-settings"))).bottom));
+  });
+
   group("SesoriTabBar", () {
     Widget bar({required InboxCounts? counts}) => _app(
       child: Align(
@@ -546,3 +583,5 @@ void main() {
     });
   });
 }
+
+class _MockWeeklyAllowanceCubit() extends MockCubit<List<HarnessWeeklyAllowance>> implements WeeklyAllowanceCubit;
