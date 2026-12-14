@@ -1328,19 +1328,24 @@ void main() {
       ]);
     });
 
-    test("asks to sign an added account in again when its token is rejected", () async {
+    test("asks to sign an added account in again on its session only when its token is rejected", () async {
       await ClaudeAccountTokenStorage(
         store: harness.accountTokenStore,
       ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add, onError: (Object _) {});
 
       final errors = await failTurnAuthentication(accountId: "account-a");
+      await subscription.cancel();
 
       expect(harness.specs.single.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-a");
-      expect(errors, [
-        isA<PluginAuthenticationRequiredException>()
-            .having((e) => e.actionHint, "actionHint", contains("Sign the account in again"))
-            .having((e) => e.recovery, "recovery", PluginAuthenticationRecovery.login),
-      ]);
+      // The whole plugin keeps running for the computer's login and other accounts.
+      expect(errors, isEmpty);
+      final failures = [
+        for (final event in events)
+          if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error.errorMessage,
+      ];
+      expect(failures, [ClaudePlugin.accountRejectedMessage]);
     });
 
     test("stops the processes of a removed account and says why its turn failed", () async {

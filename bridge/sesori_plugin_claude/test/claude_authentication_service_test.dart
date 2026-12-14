@@ -82,7 +82,8 @@ void main() {
       final done = operation.events.forEach(events.add);
       final process = await processes.spawnedProcess();
       expect(processes.executables.single, "/usr/bin/script");
-      expect(processes.arguments.single, contains("setup-token"));
+      // macOS passes the command as separate arguments, Linux as one `-c` string.
+      expect(processes.arguments.single.join(" "), contains("setup-token"));
 
       process.emitStdout(bytes: utf8.encode("\x1B]8;;$_url\x07$_url\x1B]8;;\x07\r\nPaste code here if prompted > "));
       await _until(condition: () => events.isNotEmpty);
@@ -124,14 +125,7 @@ void main() {
         },
       );
 
-      expect(
-        events.last,
-        isA<PluginAuthenticationFailed>().having(
-          (failed) => failed.message,
-          "message",
-          ClaudeAccountOverriddenException.userMessage,
-        ),
-      );
+      expect(events.last, isA<PluginAuthenticationAccountOverridden>());
       expect(logs, isNot(contains("sk-ant-")));
     });
 

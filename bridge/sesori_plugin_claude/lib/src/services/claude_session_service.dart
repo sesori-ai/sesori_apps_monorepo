@@ -821,7 +821,8 @@ final class ClaudeSessionService({
     final state = _turns.putIfAbsent(sessionId, _SessionTurnState.new);
     state.idleGeneration++;
     try {
-      if (!_processes.isResident(sessionId: sessionId)) {
+      // An account session is checked in the dispatch chain, where a replaced sign-in is resumed afresh.
+      if (!_processes.isResident(sessionId: sessionId) || accountId != null) {
         await _resumeWithoutTurn(accountId: accountId, sessionId: sessionId, directory: directory, state: state);
       }
       return await _processes.sendSideQuestion(sessionId: sessionId, question: question, history: history);
@@ -844,7 +845,8 @@ final class ClaudeSessionService({
     if (_disposed) throw StateError("Claude session service is disposed");
     final state = _turns.putIfAbsent(sessionId, _SessionTurnState.new);
     try {
-      if (!_processes.isResident(sessionId: sessionId)) {
+      // An account session is checked in the dispatch chain, where a replaced sign-in is resumed afresh.
+      if (!_processes.isResident(sessionId: sessionId) || accountId != null) {
         await _resumeWithoutTurn(accountId: accountId, sessionId: sessionId, directory: directory, state: state);
       }
     } finally {
@@ -853,6 +855,12 @@ final class ClaudeSessionService({
       }
     }
   }
+
+  /// A missing process, or an idle one on a replaced sign-in, is resumed;
+  /// [ClaudeSessionProcessRepository.ensureResident] then replaces the latter.
+  Future<bool> _needsResume({required String sessionId, required String? accountId}) async =>
+      !_processes.isResident(sessionId: sessionId) ||
+      await _processes.runsOnStaleSignIn(sessionId: sessionId, accountId: accountId);
 
   Future<void> _resumeWithoutTurn({
     required String? accountId,
@@ -868,7 +876,7 @@ final class ClaudeSessionService({
       if (_disposed || !identical(_turns[sessionId], state)) {
         throw StateError("Claude session $sessionId closed before it could be resumed");
       }
-      if (_processes.isResident(sessionId: sessionId)) return;
+      if (!await _needsResume(sessionId: sessionId, accountId: accountId)) return;
       await _processes.ensureResident(
         accountId: accountId,
         sessionId: sessionId,

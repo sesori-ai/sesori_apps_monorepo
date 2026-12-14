@@ -1134,6 +1134,17 @@ final class ClaudePlugin({
   /// Forwards the dispatcher's [events]. A status among them, a sub-agent's or
   /// a retry, changes the activity summary session lists read, which only a
   /// republication refreshes.
+  static const String accountRejectedMessage =
+      "This Claude Code account's sign-in was rejected. Sign the account in again from Sesori.";
+
+  /// [event] with a failed row's text replaced by [accountRejectedMessage].
+  static BridgeSseEvent _withAccountRejectedMessage({required BridgeSseEvent event}) => switch (event) {
+    BridgeSseMessageUpdated(info: final PluginMessageError error) => BridgeSseMessageUpdated(
+      info: error.copyWith(errorMessage: accountRejectedMessage),
+    ),
+    _ => event,
+  };
+
   void _addMapped(List<BridgeSseEvent> events) {
     events.forEach(_eventBuffer.add);
     if (events.any((event) => event is BridgeSseSessionStatus)) _eventBuffer.add(const BridgeSseProjectUpdated());
@@ -1238,11 +1249,22 @@ final class ClaudePlugin({
         _sessions.consumeQueuedPrompt(sessionId: event.sessionId, promptId: promptId);
         return;
       }
-      if (message is ClaudeRateLimitEventMessage) _weeklyAllowance.observeRateLimit(message: message);
-      _addMapped(_eventDispatcher.map(message: message, now: null));
+      // The weekly allowance is the computer login's; an added account's limits are its own.
+      final onAccount = _processes.accountOf(sessionId: event.sessionId) != null;
+      if (message is ClaudeRateLimitEventMessage && !onAccount) _weeklyAllowance.observeRateLimit(message: message);
+      // An added account's rejected token concerns only its sessions, so the
+      // failed row says what to do instead of failing the whole plugin.
+      final accountRejected =
+          message is ClaudeAssistantMessage && message.error == ClaudeAssistantError.authenticationFailed && onAccount;
+      final mapped = _eventDispatcher.map(message: message, now: null);
+      _addMapped(
+        accountRejected
+            ? mapped.map((event) => _withAccountRejectedMessage(event: event)).toList(growable: false)
+            : mapped,
+      );
       if (message is ClaudeResultMessage) {
         _eventDispatcher.completeTurn(sessionId: event.sessionId);
-        unawaited(_weeklyAllowance.refreshAfterTurn(sessionId: event.sessionId));
+        if (!onAccount) unawaited(_weeklyAllowance.refreshAfterTurn(sessionId: event.sessionId));
       }
       // A known launch's tile absorbs its outcome; any other outcome is an
       // Automation row the stream never delivers as a user frame.
@@ -1252,21 +1274,16 @@ final class ClaudePlugin({
       }
       // `claude auth status` still reports logged in when the stored OAuth
       // session can no longer refresh; only the turn reveals it.
-      if (message case ClaudeAssistantMessage(error: ClaudeAssistantError.authenticationFailed)) {
+      if (message
+          case ClaudeAssistantMessage(
+            error: ClaudeAssistantError.authenticationFailed,
+          )
+          when !accountRejected) {
         _eventBuffer.addError(
           // A gateway behind a custom base URL owns authentication, so a
           // Claude login would not help. The URL stays out of the hint because
           // it can carry credentials.
-          _processes.accountOf(sessionId: event.sessionId) != null
-              // Its token is in the environment and the CLI keeps it on a
-              // 401, so only signing that account in again helps.
-              ? const PluginAuthenticationRequiredException(
-                  operation: "claude session",
-                  actionHint: "This Claude Code account's sign-in was rejected. Sign the account in again from Sesori.",
-                  recovery: PluginAuthenticationRecovery.login,
-                  message: "Claude Code account authentication failed",
-                )
-              : _usesCustomBaseUrl()
+          _usesCustomBaseUrl()
               ? const PluginAuthenticationRequiredException(
                   operation: "claude session",
                   actionHint:

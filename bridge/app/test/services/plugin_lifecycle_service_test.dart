@@ -428,6 +428,38 @@ void main() {
     );
   });
 
+  test("an overridden account sign-in tells the user which setting to remove", () async {
+    final repository = _CommandLifecycleRepository(
+      inspectionResult: const PluginSetupAuthenticationRequired(actionHint: "Sign in."),
+      inspectionGate: null,
+      startFailureMessage: null,
+    );
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: const {PluginControlCapability.authentication},
+      disabledPluginIds: const {},
+      setupById: const {"one": PluginSetupAuthenticationRequired(actionHint: "Sign in.")},
+    );
+    addTearDown(service.dispose);
+    final progress = <PluginAuthenticationProgressUpdate>[];
+    service.authenticationProgress.listen(progress.add);
+    final started = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    repository.authenticationEvents
+      ..add(PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example/sign-in")))
+      ..add(const PluginAuthenticationAccountOverridden());
+    await started;
+    await repository.authenticationEvents.close();
+    while (progress.isEmpty) {
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    expect(
+      progress.single.progress,
+      const PluginAuthenticationProgress.failed(message: PluginLifecycleService.accountOverriddenMessage),
+    );
+  });
+
   test("authentication completion fails when authoritative setup stays blocked", () async {
     final repository = _CommandLifecycleRepository(
       inspectionResult: const PluginSetupAuthenticationRequired(actionHint: "Sign in."),

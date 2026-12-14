@@ -1589,6 +1589,21 @@ void main() {
         expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
       });
 
+      test("replaces an idle process once its account is signed in again", () async {
+        await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-old");
+        await harness.start(accountId: "account-a");
+        final old = await harness.firstProcess;
+        await harness.start(accountId: "account-a");
+        expect(harness.processes, hasLength(1), reason: "the same sign-in keeps the process");
+
+        await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-new");
+        await harness.start(accountId: "account-a");
+
+        await _waitForStdinClose(old);
+        expect(harness.specs, hasLength(2));
+        expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-new");
+      });
+
       test("keeps a resident process and rearms its idle reap", () async {
         unawaited(harness.enqueue("first"));
         final process = await harness.firstProcess;
@@ -1818,11 +1833,12 @@ final class _ServiceHarness({
 }) {
   /// Mutable so tests can exercise runtime settings changes.
   Duration? idleTimeout = const Duration(minutes: 5);
+  final ClaudeAccountTokenStorage accountTokens = ClaudeAccountTokenStorage(store: MemoryHostJsonStore());
   final StreamController<Duration?> idleTimeoutChanges = StreamController<Duration?>.broadcast(sync: true);
 
   this {
     repository = ClaudeSessionProcessRepository(
-      accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
+      accountTokens: accountTokens,
       supportsMcpAuthentication: true,
       processFactory: _spawn,
       binaryPath: "claude",
@@ -1961,15 +1977,16 @@ final class _ServiceHarness({
         attachmentCount: 0,
       );
 
-  Future<PluginSideAnswer> ask() => service.askSideQuestion(
-    accountId: null,
+  Future<PluginSideAnswer> ask({String? accountId}) => service.askSideQuestion(
+    accountId: accountId,
     sessionId: testSessionId,
     directory: "/tmp/project",
     question: "Why?",
     history: const [],
   );
 
-  Future<void> start() => service.startProcess(accountId: null, sessionId: testSessionId, directory: "/tmp/project");
+  Future<void> start({String? accountId}) =>
+      service.startProcess(accountId: accountId, sessionId: testSessionId, directory: "/tmp/project");
 
   Future<FakeClaudeProcess> processAt(int index) async {
     for (var attempt = 0; attempt < 100; attempt++) {

@@ -144,6 +144,18 @@ final class ClaudeSessionProcessRepository({
   String? accountOf({required String sessionId}) =>
       _resident.containsKey(sessionId) ? _sessionAccounts[sessionId]?.accountId : null;
 
+  /// Whether [sessionId]'s idle process runs on another account than
+  /// [accountId], or on an older sign-in of it, so a resume must replace it.
+  /// A process with a turn in progress is kept for that turn.
+  Future<bool> runsOnStaleSignIn({required String sessionId, required String? accountId}) async {
+    final process = _resident[sessionId];
+    if (process == null || process.turnActive || process.pendingTurns.isNotEmpty) return false;
+    final launched = _sessionAccounts[sessionId];
+    if (launched?.accountId != accountId) return true;
+    if (launched == null) return false;
+    return await _accountTokens.read(accountId: launched.accountId) != launched.token;
+  }
+
   /// Stops every process, running or starting, on the added account
   /// [accountId], and returns the sessions whose running turn it stopped.
   Future<List<String>> teardownAccount({required String accountId}) async {

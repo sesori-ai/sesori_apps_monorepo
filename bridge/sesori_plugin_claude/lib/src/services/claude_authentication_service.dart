@@ -69,7 +69,7 @@ final class ClaudeAuthenticationService({
       rethrow;
     } on ClaudeAccountOverriddenException catch (error, stackTrace) {
       Log.w("[claude] account sign-in would be overridden", error, stackTrace);
-      yield const PluginAuthenticationFailed(message: ClaudeAccountOverriddenException.userMessage);
+      yield const PluginAuthenticationAccountOverridden();
     } on Object catch (error, stackTrace) {
       Log.w("[claude] login failed; stderr tail:\n${_repository.stderrTail}", error, stackTrace);
       yield const PluginAuthenticationFailed(message: "Claude Code login could not be completed.");

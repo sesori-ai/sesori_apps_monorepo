@@ -5,10 +5,6 @@ import "../api/models/claude_auth_method.dart";
 /// Claude Code on this computer would not use an added account's token: an
 /// API key, gateway token, `apiKeyHelper` or cloud provider takes precedence.
 final class const ClaudeAccountOverriddenException() implements Exception {
-  static const String userMessage =
-      "Claude Code on this computer is set up with an API key, gateway token or cloud provider, "
-      "which takes precedence over added accounts. Remove that setting to use accounts.";
-
   @override
   String toString() => "ClaudeAccountOverriddenException";
 }
