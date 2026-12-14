@@ -12,11 +12,12 @@ import "transcript_disclosure.dart";
 import "transcript_live_row.dart";
 
 /// The transcript's folded line for a run of messages between Sesori and its
-/// agents: "Sesori talked with SEO and Billing · 5 messages", a step row like
-/// a tool's. In Sesori's chat, a talk one message sheet shows whole, a single
-/// message or one with its reply, opens that sheet. Otherwise a tap eases the
-/// messages open in place below it, one line each, led by who said it, and in
-/// Sesori's chat each line opens its message's sheet.
+/// agents, named for who sent the first of them: "Sesori messaged SEO and
+/// Billing · 5 messages" or "SEO messaged Sesori · 1 message", a step row like
+/// a tool's. In Sesori's chat, a talk one message sheet shows
+/// whole, a single message or one with its reply, opens that sheet. Otherwise
+/// a tap eases the messages open in place below it, one line each, led by who
+/// said it, and in Sesori's chat each line opens its message's sheet.
 class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock talk}) extends StatefulWidget {
   /// Finds the line that folds the talk open and shut in widget tests.
   static const toggleKey = ValueKey("agentTalk.toggle");
@@ -38,13 +39,10 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
     final prego = context.prego;
     final loc = context.loc;
     final talk = widget.talk;
-    final agents = talk.agents;
     final links = SesoriAgentLinks.maybeOf(context);
     final header = TranscriptStepRow(
       leading: Icon(TablerRegular.messages, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-      label: agents.isEmpty
-          ? loc.sesoriTalkWithAgent
-          : loc.sesoriTalkWith(_joined(loc: loc, names: [for (final agent in agents) agent.name])),
+      label: _label(loc: loc, lines: talk.lines),
       detail: TextSpan(text: "· ${loc.sesoriTalkMessages(talk.lines.length)}"),
       live: talk.lines.any((line) => line is AgentTalkFromSesori && line.status == TranscriptStepStatus.running),
       color: null,
@@ -128,6 +126,35 @@ class _AgentTalkRowState() extends State<AgentTalkRow> {
         openAgent: links.openAgent,
       ),
     );
+  }
+
+  /// Named for who sent the talk's first message, joining only the agents on
+  /// that side: the ones who messaged Sesori, or the ones Sesori messaged. A
+  /// first message Sesori failed to send says so rather than read as sent.
+  static String _label({required AppLocalizations loc, required List<AgentTalkLine> lines}) {
+    switch (lines.firstOrNull) {
+      case AgentTalkFromSesori(status: TranscriptStepStatus.failed):
+        return loc.sesoriTalkNotSent;
+      case AgentTalkFromAgent():
+        final senders = {
+          for (final line in lines)
+            if (line case AgentTalkFromAgent(:final agentName)) agentName,
+        };
+        return loc.sesoriTalkToSesori(_joined(loc: loc, names: senders.toList()));
+      case AgentTalkFromSesori() || null:
+        final recipients = {
+          for (final line in lines)
+            if (line case AgentTalkFromSesori(
+              message: (agentId: _, :final agentName, text: _)?,
+              status: != TranscriptStepStatus.failed,
+            ))
+              agentName,
+        };
+        // Only a message Sesori is still sending, or whose recipient the
+        // bridge didn't name, leaves the talk without a name.
+        if (recipients.isEmpty) return loc.sesoriTalkFromSesoriToAgent;
+        return loc.sesoriTalkFromSesori(_joined(loc: loc, names: recipients.toList()));
+    }
   }
 
   /// "SEO", "SEO and Billing", "SEO, Dev and Billing".

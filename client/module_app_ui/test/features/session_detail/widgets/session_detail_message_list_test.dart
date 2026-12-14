@@ -1955,7 +1955,7 @@ void main() {
       expect(find.byType(SystemMessageCard), findsNothing);
       expect(find.byType(AgentTalkRow), findsOneWidget);
       expect(
-        find.textContaining("Sesori talked with SEO and Billing · 4 messages", findRichText: true),
+        find.textContaining("Sesori messaged SEO · 4 messages", findRichText: true),
         findsOneWidget,
       );
       expect(find.textContaining("Needs a tax ID.", findRichText: true), findsNothing);
@@ -1966,6 +1966,40 @@ void main() {
       expect(find.textContaining("Sesori · Check /pricing.", findRichText: true), findsOneWidget);
       expect(find.textContaining("SEO · Reverted.", findRichText: true), findsOneWidget);
       expect(find.textContaining("Billing · Needs a tax ID.", findRichText: true), findsOneWidget);
+    });
+
+    testWidgets("the folded line names only the agents on the first message's side", (tester) async {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: [
+            sesoriRow("billing", notice: fromAgent("Billing", count: 1), parts: [text("billing", "Needs a tax ID.")]),
+            sesoriRow(
+              "turn",
+              notice: null,
+              parts: [
+                sesoriTool(
+                  "ask",
+                  name: "message_agent",
+                  detail: const SesoriToolDetail.messageAgent(
+                    truncated: false,
+                    agentId: "seo",
+                    agentName: "SEO",
+                    preview: "Check /pricing.",
+                    workItem: null,
+                    messageId: "msg-1",
+                    text: null,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          initialStreamingText: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AgentTalkRow), findsOneWidget);
+      expect(find.textContaining("Billing messaged Sesori · 2 messages", findRichText: true), findsOneWidget);
     });
 
     testWidgets("in Sesori's chat, a message and its reply open in one sheet, whose menu opens the agent", (
@@ -2277,6 +2311,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.textContaining("SEO messaged Sesori · 1 message", findRichText: true), findsOneWidget);
       await tester.tap(find.byKey(AgentTalkRow.openKey));
       await tester.pumpAndSettle();
 
@@ -2321,9 +2356,44 @@ void main() {
       );
       await tester.pump();
 
+      expect(find.textContaining("SEO messaged Sesori · 2 messages", findRichText: true), findsOneWidget);
       expect(find.byKey(AgentTalkRow.openKey), findsNothing);
       expect(find.byKey(AgentTalkRow.toggleKey), findsOneWidget);
       expect(opened, isEmpty);
+    });
+
+    testWidgets("Sesori's message to an agent not yet named says Sesori messaged an agent", (tester) async {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: [
+            sesoriRow(
+              "turn",
+              notice: null,
+              parts: const [
+                MessagePart.tool(
+                  id: "ask",
+                  sessionID: "session-1",
+                  messageID: "turn",
+                  tool: "mcp__sesori_bridge__message_agent",
+                  state: ToolState(
+                    status: ToolStatus.running,
+                    title: null,
+                    shellCommand: null,
+                    output: null,
+                    error: null,
+                  ),
+                  sesoriTool: "message_agent",
+                  sesoriDetail: null,
+                ),
+              ],
+            ),
+          ],
+          initialStreamingText: const {},
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining("Sesori messaged an agent · 1 message", findRichText: true), findsOneWidget);
     });
 
     testWidgets("in Sesori's chat, an open talk stays open when its recipient becomes known", (tester) async {
@@ -2473,6 +2543,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.textContaining("Couldn't send a message · 1 message", findRichText: true), findsOneWidget);
+      expect(find.textContaining("messaged", findRichText: true), findsNothing);
       await tester.tap(find.byKey(AgentTalkRow.toggleKey));
       await tester.pumpAndSettle();
 

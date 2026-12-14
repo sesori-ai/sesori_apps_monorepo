@@ -2590,31 +2590,37 @@ abstract class AppLocalizations {
   /// **'Sesori Automation'**
   String get sessionDetailSesoriAutomation;
 
-  /// Label of the folded transcript line for a run of messages between Sesori and its agents. names is the agents' names, already joined, such as 'SEO and Billing'.
+  /// Label of the folded transcript line for a run of messages between Sesori and its agents that an agent started by messaging Sesori. names is the agents' names, already joined, such as 'SEO and Billing'.
   ///
   /// In en, this message translates to:
-  /// **'Sesori talked with {names}'**
-  String sesoriTalkWith(String names);
+  /// **'{names} messaged Sesori'**
+  String sesoriTalkToSesori(String names);
 
-  /// Label of the folded line for messages between Sesori and its agents when no agent's name is known.
+  /// Label of the folded transcript line for a run of messages between Sesori and its agents that Sesori started by messaging an agent. names is the agents' names, already joined, such as 'SEO and Billing'.
   ///
   /// In en, this message translates to:
-  /// **'Sesori talked with an agent'**
-  String get sesoriTalkWithAgent;
+  /// **'Sesori messaged {names}'**
+  String sesoriTalkFromSesori(String names);
 
-  /// Joins the last two agent names in 'Sesori talked with …', such as 'SEO and Billing'.
+  /// Label of the folded line for messages Sesori started sending to its agents when no agent's name is known yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori messaged an agent'**
+  String get sesoriTalkFromSesoriToAgent;
+
+  /// Joins the last two names on the folded agent-message line, such as 'SEO and Billing'.
   ///
   /// In en, this message translates to:
   /// **'{first} and {second}'**
   String sesoriTalkNamesPair(String first, String second);
 
-  /// Joins an agent name to the rest of the list in 'Sesori talked with …', such as 'SEO, Dev and Billing'.
+  /// Joins a name to the rest of the list on the folded agent-message line, such as 'SEO, Dev and Billing'.
   ///
   /// In en, this message translates to:
   /// **'{first}, {rest}'**
   String sesoriTalkNamesList(String first, String rest);
 
-  /// After 'Sesori talked with …·' on the folded line: how many messages it holds.
+  /// After the folded agent-message line's label and '·': how many messages it holds.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 message} other{{count} messages}}'**

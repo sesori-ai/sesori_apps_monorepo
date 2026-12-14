@@ -1385,12 +1385,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailSesoriAutomation => 'Sesori Automation';
 
   @override
-  String sesoriTalkWith(String names) {
-    return 'Sesori talked with $names';
+  String sesoriTalkToSesori(String names) {
+    return '$names messaged Sesori';
   }
 
   @override
-  String get sesoriTalkWithAgent => 'Sesori talked with an agent';
+  String sesoriTalkFromSesori(String names) {
+    return 'Sesori messaged $names';
+  }
+
+  @override
+  String get sesoriTalkFromSesoriToAgent => 'Sesori messaged an agent';
 
   @override
   String sesoriTalkNamesPair(String first, String second) {
