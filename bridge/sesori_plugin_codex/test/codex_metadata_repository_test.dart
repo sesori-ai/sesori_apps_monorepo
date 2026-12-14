@@ -12,6 +12,7 @@ import "package:codex_plugin/src/services/codex_session_service.dart";
 import "package:path/path.dart" as p;
 import "package:test/test.dart";
 
+import "support/codex_account_server_test_support.dart";
 import "support/codex_plugin_test_factory.dart";
 import "support/fake_sesori_mcp_access.dart";
 
@@ -48,6 +49,7 @@ void main() {
       return (
         metadata: metadata,
         sessions: CodexSessionService(
+          accountServers: unusedAccountServers(),
           catalogRepository: CodexCatalogRepository(rolloutApi: rolloutApi),
           messageRepository: CodexMessageRepository(
             rolloutApi: rolloutApi,

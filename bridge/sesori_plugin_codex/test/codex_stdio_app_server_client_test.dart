@@ -64,6 +64,7 @@ void main() {
             "title": "Sesori Bridge",
             "version": bridgeVersion,
           },
+          "capabilities": codexClientCapabilities,
         },
       });
 

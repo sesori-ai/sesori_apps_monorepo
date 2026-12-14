@@ -26,6 +26,7 @@ import "../repositories/models/codex_session_deletion.dart";
 import "../repositories/models/codex_session_record.dart";
 import "../repositories/models/codex_sub_agent_rollout_fact.dart";
 import "../repositories/models/codex_thread_record.dart";
+import "codex_account_server_service.dart";
 import "codex_side_question_prompt_builder.dart";
 
 final class const CodexSessionMessageRead._({
@@ -51,6 +52,7 @@ class CodexSessionService({
   required final CodexSubAgentTracker _subAgentTracker,
   required final CodexSessionMapper _sessionMapper,
   required final SesoriMcpAccess _sesoriMcp,
+  required final CodexAccountServerService _accountServers,
   required final String _launchDirectory,
 }) {
   static const String compactionCommandName = "compact";
@@ -60,6 +62,7 @@ class CodexSessionService({
   static const _sideQuestionPromptBuilder = CodexSideQuestionPromptBuilder();
 
   CodexThreadRepository? _threadRepository;
+  CodexThreadRepository Function({required String accountId})? _accountThreadRepository;
   CodexModelRepository? _modelRepository;
   CodexSkillRepository? _skillRepository;
   final Set<String> _loadedThreads = {};
@@ -82,18 +85,24 @@ class CodexSessionService({
   final Set<String> _announcedSubAgentThreadIds = {};
   final Set<String> _deletedSubAgentThreadIds = {};
 
+  /// [threadRepository] routes each thread's requests to the server the
+  /// thread lives on; [accountThreadRepository] starts threads on an
+  /// account's server.
   void attachAppServerRepositories({
     required CodexThreadRepository threadRepository,
+    required CodexThreadRepository Function({required String accountId}) accountThreadRepository,
     required CodexModelRepository modelRepository,
     required CodexSkillRepository skillRepository,
   }) {
     _threadRepository = threadRepository;
+    _accountThreadRepository = accountThreadRepository;
     _modelRepository = modelRepository;
     _skillRepository = skillRepository;
   }
 
   void detachAppServerRepositories() {
     _threadRepository = null;
+    _accountThreadRepository = null;
     _modelRepository = null;
     _skillRepository = null;
     _loadedThreads.clear();
@@ -591,14 +600,19 @@ class CodexSessionService({
     );
   }
 
+  /// Starts the thread on [accountId]'s server, or on the shared one.
   Future<CodexThreadRecord> startThread({
+    required String? accountId,
     required String cwd,
     required String? model,
     required bool fastMode,
   }) async {
+    final accountThreadRepository = _accountThreadRepository;
+    if (accountThreadRepository == null) throw StateError("codex app-server API is not connected");
+    final repository = accountId == null ? _connectedThreadRepository : accountThreadRepository(accountId: accountId);
     final sesoriMcp = _sesoriMcp.mint();
     await _loadSesoriSkills();
-    final thread = await _connectedThreadRepository.startThread(
+    final thread = await repository.startThread(
       cwd: cwd,
       model: model,
       fastMode: fastMode,
@@ -606,9 +620,21 @@ class CodexSessionService({
       sesoriMcp: sesoriMcp,
     );
     if (sesoriMcp != null) _sesoriMcp.bind(launch: sesoriMcp, backendSessionId: thread.id);
+    _accountServers.assign(threadId: thread.id, accountId: accountId);
     _loadedThreads.add(thread.id);
     _rememberThreadModel(threadId: thread.id, model: thread.model ?? model);
     return thread;
+  }
+
+  /// Moves [threadId] to [accountId]'s server (null: the shared one) for its
+  /// next resume. A thread lives on one server at a time, so the server it is
+  /// on lets it go first.
+  Future<void> useAccount({required String threadId, required String? accountId}) async {
+    if (_accountServers.accountOf(threadId: threadId) == accountId) return;
+    if (await releaseThread(threadId: threadId) == PluginSessionRelease.kept) {
+      throw StateError("codex thread $threadId is still in use on its previous account");
+    }
+    _accountServers.assign(threadId: threadId, accountId: accountId);
   }
 
   Future<CodexResumedThread?> resumeThreadIfNeeded({
@@ -742,6 +768,11 @@ class CodexSessionService({
       sesoriMcp: sesoriMcp,
     );
     if (sesoriMcp != null) _sesoriMcp.bind(launch: sesoriMcp, backendSessionId: fork.id);
+    // The fork is loaded on the source's server.
+    _accountServers.assign(
+      threadId: fork.id,
+      accountId: _accountServers.accountOf(threadId: threadId),
+    );
     _loadedThreads.add(fork.id);
     _rememberThreadModel(threadId: fork.id, model: fork.model);
     // The fork wrote its rollout; history reads must find it before the next
@@ -1047,7 +1078,18 @@ class CodexSessionService({
     _releasingThreads[threadId] = tracked;
     final refused = await release;
     _releasingThreads.removeWhere((id, pending) => id == threadId && identical(pending, tracked));
-    return refused ? PluginSessionRelease.kept : PluginSessionRelease.released;
+    if (refused) return PluginSessionRelease.kept;
+    await _stopUnusedAccountServer(accountId: _accountServers.accountOf(threadId: threadId));
+    return PluginSessionRelease.released;
+  }
+
+  /// Stops [accountId]'s server once none of its threads is loaded, being
+  /// resumed or awaiting an unsubscribe answer.
+  Future<void> _stopUnusedAccountServer({required String? accountId}) async {
+    if (accountId == null) return;
+    final resident = {..._loadedThreads, ..._pendingResumes.keys, ..._unconfirmedUnsubscribes};
+    if (resident.any((threadId) => _accountServers.accountOf(threadId: threadId) == accountId)) return;
+    await _accountServers.stop(accountId: accountId);
   }
 
   /// [wasLoaded] tells whether the thread was confirmed loaded before this

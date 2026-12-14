@@ -20,6 +20,7 @@ import "package:sesori_shared/sesori_shared.dart" as shared;
 import "package:test/test.dart";
 import "package:web_socket_channel/web_socket_channel.dart";
 
+import "support/codex_account_server_test_support.dart";
 import "support/codex_plugin_test_factory.dart";
 import "support/fake_sesori_mcp_access.dart";
 import "support/stub_web_socket_channel.dart";
@@ -1300,6 +1301,82 @@ void main() {
 
       expect(fake.sentParamsFor("turn/start")["clientUserMessageId"], equals("prm_1"));
     });
+
+    test(
+      "sendPrompt on an account runs the turn on its server and answers its approvals there",
+      () async {
+        final clients = <FakeCodexAccountClient>[];
+        final accountPlugin = createInjectedCodexPlugin(
+          serverUrl: "ws://127.0.0.1:0",
+          environment: {"CODEX_HOME": codexHome.path},
+          projectCwd: "/work/sample",
+          clientFactory: () => CodexAppServerClient(
+            serverUrl: "ws://127.0.0.1:0",
+            channelFactory: (_) => fake.channel,
+            onDisconnected: null,
+          ),
+          keepaliveInterval: const Duration(seconds: 30),
+          toolOutcomeRepository: toolOutcomeRepository,
+          runtimeExit: runningCodexRuntime,
+          accountServers: fakeAccountServers(
+            stateDirectory: p.join(codexHome.path, "state"),
+            sharedHome: codexHome.path,
+            clients: clients,
+            skillRoots: const [],
+            results: const {
+              "thread/resume": {
+                "model": "gpt-5.4-mini",
+                "modelProvider": "openai",
+                "thread": {"id": "t-account"},
+              },
+              "turn/start": {
+                "turn": {"id": "u-account"},
+              },
+            },
+          ),
+        );
+        addTearDown(accountPlugin.dispose);
+        fake.respondInOrder([const _Response(result: _initOk)]);
+
+        await accountPlugin.sendPrompt(
+          accountId: "account-a",
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          promptId: "prm_1",
+          sessionId: "t-account",
+          parts: const [PluginPromptPart.text(text: "implement it")],
+          variant: null,
+          agent: null,
+          model: null,
+        );
+
+        final client = clients.single;
+        expect(client.requests.map((request) => request.method), containsAllInOrder(["thread/resume", "turn/start"]));
+        expect(fake.sentMethods, isNot(contains("turn/start")));
+
+        final asked = accountPlugin.events
+            .where((event) => event is BridgeSsePermissionAsked)
+            .cast<BridgeSsePermissionAsked>()
+            .first;
+        client.serverRequestController.add(
+          const CodexServerRequest(
+            id: 99,
+            method: "item/commandExecution/requestApproval",
+            params: {"threadId": "t-account", "turnId": "u-account", "itemId": "item-1", "command": "ls"},
+          ),
+        );
+        final permission = await asked.timeout(const Duration(seconds: 1));
+        expect(permission.sessionID, "t-account");
+        await accountPlugin.replyToPermission(
+          requestId: permission.requestID,
+          sessionId: "t-account",
+          reply: PluginPermissionReply.once,
+        );
+        await pumpEventQueue();
+        expect(client.responses.single.id, 99);
+      },
+      skip: Platform.isWindows ? "account homes link entries" : null,
+    );
 
     test("sendPrompt joins adjacent text parts a blank line apart, in order", () async {
       fake.respondInOrder([

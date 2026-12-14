@@ -24,6 +24,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show Session;
 import "package:test/test.dart";
 
+import "support/codex_account_server_test_support.dart";
 import "support/codex_plugin_test_factory.dart";
 import "support/fake_sesori_mcp_access.dart";
 
@@ -812,6 +813,7 @@ CodexSessionService _newService({
 }) {
   final rolloutApi = CodexRolloutApi(environment: const {});
   final service = CodexSessionService(
+    accountServers: unusedAccountServers(),
     catalogRepository: catalogRepository ?? CodexCatalogRepository(rolloutApi: rolloutApi),
     messageRepository: CodexMessageRepository(
       rolloutApi: rolloutApi,
@@ -829,6 +831,7 @@ CodexSessionService _newService({
     client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
   );
   service.attachAppServerRepositories(
+    accountThreadRepository: unusedAccountThreadRepository,
     threadRepository: threadRepository,
     modelRepository: CodexModelRepository(appServerApi: api),
     skillRepository: CodexSkillRepository(appServerApi: api),

@@ -27,19 +27,107 @@ import "package:codex_plugin/src/repositories/models/codex_resumed_thread.dart";
 import "package:codex_plugin/src/repositories/models/codex_session_deletion.dart";
 import "package:codex_plugin/src/repositories/models/codex_session_record.dart";
 import "package:codex_plugin/src/repositories/models/codex_thread_record.dart";
+import "package:codex_plugin/src/services/codex_account_server_service.dart";
 import "package:codex_plugin/src/services/codex_idle_thread_release_service.dart";
 import "package:codex_plugin/src/services/codex_session_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+import "support/codex_account_server_test_support.dart";
 import "support/codex_plugin_test_factory.dart";
 import "support/fake_sesori_mcp_access.dart";
 
 void main() {
+  group("account routing", () {
+    late Directory root;
+    late List<FakeCodexAccountClient> clients;
+    late CodexAccountServerService accountServers;
+    late _StubThreadRepository shared;
+    late _StubThreadRepository account;
+    late CodexSessionService service;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync("codex-session-accounts-");
+      Directory("${root.path}/shared").createSync();
+      clients = [];
+      accountServers = fakeAccountServers(
+        stateDirectory: "${root.path}/state",
+        sharedHome: "${root.path}/shared",
+        clients: clients,
+        skillRoots: const [],
+        results: const {},
+      );
+      shared = _StubThreadRepository();
+      account = _StubThreadRepository();
+      service = _newService(accountServers: accountServers);
+      service.attachAppServerRepositories(
+        threadRepository: shared,
+        accountThreadRepository: ({required accountId}) => account,
+        modelRepository: _StubModelRepository(),
+        skillRepository: _StubSkillRepository(),
+      );
+    });
+
+    tearDown(() async {
+      await accountServers.stopAll();
+      root.deleteSync(recursive: true);
+    });
+
+    test("a thread started on an account lives on its server", () async {
+      final thread = await service.startThread(accountId: "account-a", cwd: "/repo", model: null, fastMode: false);
+
+      expect(account.startCount, 1);
+      expect(shared.startCount, 0);
+      expect(accountServers.accountOf(threadId: thread.id), "account-a");
+    });
+
+    test("moving a loaded thread to an account releases it on its server first", () async {
+      await service.resumeThreadIfNeeded(threadId: "t-1", force: false);
+
+      await service.useAccount(threadId: "t-1", accountId: "account-a");
+
+      expect(shared.unsubscribeCount, 1);
+      expect(accountServers.accountOf(threadId: "t-1"), "account-a");
+      await service.useAccount(threadId: "t-1", accountId: "account-a");
+      expect(shared.unsubscribeCount, 1);
+    });
+
+    test("a thread still being resumed keeps its server", () async {
+      final gate = Completer<void>();
+      shared.resumeGate = gate.future;
+      final resume = service.resumeThreadIfNeeded(threadId: "t-1", force: false);
+
+      await expectLater(service.useAccount(threadId: "t-1", accountId: "account-a"), throwsStateError);
+      expect(accountServers.accountOf(threadId: "t-1"), isNull);
+      gate.complete();
+      await resume;
+    });
+
+    test("releasing an account's last thread stops its server", () async {
+      await accountServers
+          .forAccount(accountId: "account-a")
+          .request(
+            method: "thread/start",
+            params: null,
+            timeout: const Duration(seconds: 1),
+          );
+      for (final threadId in ["t-1", "t-2"]) {
+        accountServers.assign(threadId: threadId, accountId: "account-a");
+        await service.resumeThreadIfNeeded(threadId: threadId, force: false);
+      }
+
+      await service.releaseThread(threadId: "t-1");
+      expect(clients.single.disposed, isFalse);
+      await service.releaseThread(threadId: "t-2");
+      expect(clients.single.disposed, isTrue);
+    });
+  }, skip: Platform.isWindows ? "account homes link entries" : null);
+
   test("detaching clears app-server loaded-thread state", () async {
     final service = _newService();
     final firstRepository = _StubThreadRepository();
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: firstRepository,
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(),
@@ -49,6 +137,7 @@ void main() {
     service.detachAppServerRepositories();
     final secondRepository = _StubThreadRepository();
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: secondRepository,
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(),
@@ -63,6 +152,7 @@ void main() {
     final lookupGate = Completer<void>();
     final service = _newService(catalogRepository: _HeldLookupCatalogRepository(lookupGate: lookupGate.future));
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: _StubThreadRepository(),
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(),
@@ -72,6 +162,7 @@ void main() {
     service.detachAppServerRepositories();
     final newRepository = _StubThreadRepository();
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: newRepository,
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(),
@@ -91,6 +182,7 @@ void main() {
       service = _newService();
       threadRepository = _StubThreadRepository();
       service.attachAppServerRepositories(
+        accountThreadRepository: unusedAccountThreadRepository,
         threadRepository: threadRepository,
         modelRepository: _StubModelRepository(),
         skillRepository: _StubSkillRepository(),
@@ -232,6 +324,7 @@ void main() {
       service = _newService();
       threadRepository = _StubThreadRepository();
       service.attachAppServerRepositories(
+        accountThreadRepository: unusedAccountThreadRepository,
         threadRepository: threadRepository,
         modelRepository: _StubModelRepository(),
         skillRepository: _StubSkillRepository(),
@@ -324,6 +417,7 @@ void main() {
       ],
     );
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: threadRepository,
       modelRepository: _StubModelRepository(),
       skillRepository: skillRepository,
@@ -346,6 +440,7 @@ void main() {
   test("getCommands still exposes compact when skill discovery fails", () async {
     final service = _newService();
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: _StubThreadRepository(),
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(error: StateError("skills unavailable")),
@@ -360,6 +455,7 @@ void main() {
     final service = _newService();
     final threadRepository = _StubThreadRepository();
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: threadRepository,
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(),
@@ -408,6 +504,7 @@ void main() {
       skillPaths: const {"fixture-greeter": "/repo/.agents/skills/fixture-greeter/SKILL.md"},
     );
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: threadRepository,
       modelRepository: _StubModelRepository(),
       skillRepository: skillRepository,
@@ -438,6 +535,7 @@ void main() {
     final service = _newService();
     final threadRepository = _StubThreadRepository();
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: threadRepository,
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(error: StateError("skills unavailable")),
@@ -481,6 +579,7 @@ void main() {
     );
     final threadRepository = _StubThreadRepository();
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: threadRepository,
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(),
@@ -536,6 +635,7 @@ void main() {
       ),
     );
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: _StubThreadRepository(),
       modelRepository: modelRepository,
       skillRepository: _StubSkillRepository(
@@ -584,6 +684,7 @@ void main() {
       ),
     );
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: _StubThreadRepository(),
       modelRepository: _StubModelRepository(
         error: StateError("models unavailable"),
@@ -610,6 +711,7 @@ void main() {
     );
     final modelRepository = _StubModelRepository(error: StateError("models unavailable"));
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: _StubThreadRepository(),
       modelRepository: modelRepository,
       skillRepository: _StubSkillRepository(),
@@ -627,6 +729,7 @@ void main() {
   test("aggregate marks the deliberate skill fallback partial", () async {
     final service = _newService();
     service.attachAppServerRepositories(
+      accountThreadRepository: unusedAccountThreadRepository,
       threadRepository: _StubThreadRepository(),
       modelRepository: _StubModelRepository(),
       skillRepository: _StubSkillRepository(error: StateError("skills unavailable")),
@@ -793,9 +896,11 @@ CodexSessionService _newService({
   CodexMetadataRepository? metadataRepository,
   CodexToolOutcomeRepository? toolOutcomeRepository,
   CodexSubAgentTracker? subAgentTracker,
+  CodexAccountServerService? accountServers,
 }) {
   final rolloutApi = CodexRolloutApi(environment: const {});
   return CodexSessionService(
+    accountServers: accountServers ?? unusedAccountServers(),
     catalogRepository: catalogRepository ?? CodexCatalogRepository(rolloutApi: rolloutApi),
     messageRepository:
         messageRepository ??
@@ -986,6 +1091,7 @@ class _StubThreadRepository() extends CodexThreadRepository {
       );
 
   int resumeCount = 0;
+  int startCount = 0;
   int compactCount = 0;
   int unsubscribeCount = 0;
   CodexUnsubscribeResult unsubscribeResult = CodexUnsubscribeResult.unsubscribed;
@@ -1039,6 +1145,30 @@ class _StubThreadRepository() extends CodexThreadRepository {
         agentPath: null,
       ),
       runningTurnId: null,
+    );
+  }
+
+  @override
+  Future<CodexThreadRecord> startThread({
+    required String cwd,
+    required String? model,
+    required bool fastMode,
+    required String developerInstructions,
+    required SesoriMcpLaunch? sesoriMcp,
+  }) async {
+    startCount += 1;
+    return const CodexThreadRecord(
+      id: "t-new",
+      name: null,
+      directory: "/repo",
+      createdAt: null,
+      updatedAt: null,
+      model: null,
+      reasoningEffort: null,
+      modelProvider: null,
+      parentId: null,
+      agentNickname: null,
+      agentPath: null,
     );
   }
 

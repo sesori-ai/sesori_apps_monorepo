@@ -58,6 +58,20 @@ class const CodexServerRequest({
   required final Map<String, dynamic> params,
 });
 
+/// The `initialize` capabilities of every app-server connection that runs
+/// threads.
+const Map<String, Object?> codexClientCapabilities = {
+  // Codex gates turn/start.collaborationMode and thread/sample (side
+  // questions) behind this capability.
+  "experimentalApi": true,
+  // codex 0.139.0 added this capability: opting in makes codex send
+  // `attestation/generate` server-requests (for upstream
+  // `x-oai-attestation`) which the bridge does not handle. Stay opted
+  // out so codex never blocks a turn waiting on an attestation reply.
+  "requestAttestation": false,
+  "optOutNotificationMethods": null,
+};
+
 /// Deadline for one app-server request when the caller needs no other.
 const codexRequestTimeout = Duration(seconds: 30);
 
@@ -162,17 +176,7 @@ class CodexAppServerClient({
             "title": null,
             "version": bridgeVersion,
           },
-          "capabilities": {
-            // Codex gates turn/start.collaborationMode and thread/sample (side
-            // questions) behind this capability.
-            "experimentalApi": true,
-            // codex 0.139.0 added this capability: opting in makes codex send
-            // `attestation/generate` server-requests (for upstream
-            // `x-oai-attestation`) which the bridge does not handle. Stay opted
-            // out so codex never blocks a turn waiting on an attestation reply.
-            "requestAttestation": false,
-            "optOutNotificationMethods": null,
-          },
+          "capabilities": codexClientCapabilities,
         },
         timeout: codexRequestTimeout,
       );
