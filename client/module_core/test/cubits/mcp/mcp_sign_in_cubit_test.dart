@@ -1,0 +1,172 @@
+import "dart:async";
+
+import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+class _MockAuthentication() extends Mock implements McpAuthenticationService;
+
+class _MockSessions() extends Mock implements SessionRepository;
+
+const _scope = McpSessionScope(sessionId: "session-1");
+const _inventory = McpInventoryRequest(pluginId: "claude", scope: _scope);
+const _target = McpServerTarget(scope: _scope, serverKey: "acme-issues");
+
+McpAuthenticationAttempt _attempt({String id = "attempt-1", McpServerTarget target = _target}) =>
+    McpAuthenticationAttempt(
+      attemptId: id,
+      pluginId: "claude",
+      target: target,
+      cancellation: McpAuthenticationCancellation.cancelable,
+    );
+
+McpAuthenticationClientState _client({
+  required McpAuthenticationObservation observation,
+  McpAuthenticationRequestState request = const McpAuthenticationRequestIdle(),
+  McpAuthenticationBrowserState browser = const McpAuthenticationBrowserIdle(),
+}) => McpAuthenticationClientState(observation: observation, request: request, browser: browser);
+
+McpAuthenticationClientState _observed(McpAuthenticationState state, {McpAuthenticationBrowserState? browser}) =>
+    _client(
+      observation: McpAuthenticationObserved(state: state, refreshFailure: null),
+      browser: browser ?? const McpAuthenticationBrowserIdle(),
+    );
+
+McpAuthenticationState _challenge({McpAuthenticationAttempt? attempt}) => McpAuthenticationCallbackChallenge(
+  attempt: attempt ?? _attempt(),
+  authorizationUrl: "https://auth.example.test/authorize",
+  expectedCallbackUrl: "http://localhost/callback",
+);
+
+Future<void> _pump() => Future<void>.delayed(Duration.zero);
+
+void main() {
+  late _MockAuthentication authentication;
+  late _MockSessions sessions;
+  late BehaviorSubject<McpAuthenticationClientState> states;
+  late SessionProcessStartResult sessionResult;
+  late McpAuthenticationClientState Function() afterStart;
+  late List<McpSignInCubit> cubits;
+
+  setUpAll(() {
+    registerFallbackValue(const McpAuthenticationStartRequest(pluginId: "claude", target: _target));
+  });
+
+  setUp(() {
+    authentication = _MockAuthentication();
+    sessions = _MockSessions();
+    states = BehaviorSubject.seeded(_observed(const McpAuthenticationIdle()));
+    sessionResult = const SessionProcessStartReady();
+    afterStart = () => _observed(McpAuthenticationStarting(attempt: _attempt()));
+    cubits = [];
+    when(() => authentication.states).thenAnswer((_) => states.stream);
+    when(() => authentication.currentState).thenAnswer((_) => states.value);
+    when(() => authentication.start(request: any(named: "request"))).thenAnswer((_) async {
+      states.add(afterStart());
+    });
+    when(() => authentication.openBrowser()).thenAnswer((_) async {});
+    when(() => authentication.cancel()).thenAnswer((_) async {});
+    when(() => sessions.startSessionProcess(sessionId: any(named: "sessionId"))).thenAnswer((_) async => sessionResult);
+  });
+
+  tearDown(() async {
+    for (final cubit in cubits) {
+      await cubit.close();
+    }
+    await states.close();
+  });
+
+  Future<McpSignInCubit> build() async {
+    final cubit = McpSignInCubit(
+      authentication: authentication,
+      sessions: sessions,
+      inventory: _inventory,
+      serverKey: "acme-issues",
+    );
+    cubits.add(cubit);
+    await _pump();
+    return cubit;
+  }
+
+  test("starts the session, then the sign-in of this server", () async {
+    final cubit = await build();
+    verify(() => sessions.startSessionProcess(sessionId: "session-1")).called(1);
+    final request =
+        verify(() => authentication.start(request: captureAny(named: "request"))).captured.single
+            as McpAuthenticationStartRequest;
+    expect(request.target, _target);
+    expect(cubit.state, isA<McpSignInPreparing>());
+  });
+
+  test("opens the sign-in page by itself once, at the first challenge", () async {
+    final cubit = await build();
+    states.add(_observed(_challenge()));
+    await _pump();
+    expect(cubit.state, isA<McpSignInApproving>().having((s) => s.browser, "browser", McpSignInBrowser.closed));
+    states.add(_observed(_challenge(), browser: const McpAuthenticationBrowserWaiting()));
+    states.add(_observed(_challenge()));
+    await _pump();
+    verify(() => authentication.openBrowser()).called(1);
+  });
+
+  test("follows settling to connected", () async {
+    final cubit = await build();
+    states.add(_observed(McpAuthenticationSettling(attempt: _attempt())));
+    await _pump();
+    expect(cubit.state, isA<McpSignInFinishing>());
+    states.add(_observed(McpAuthenticationCompleted(attempt: _attempt())));
+    await _pump();
+    expect(cubit.state, isA<McpSignInConnected>());
+  });
+
+  test("ignores an attempt on this server that ended before", () async {
+    states.add(_observed(McpAuthenticationCompleted(attempt: _attempt(id: "old"))));
+    afterStart = () => _observed(McpAuthenticationCompleted(attempt: _attempt(id: "old")));
+    final cubit = await build();
+    expect(cubit.state, isA<McpSignInPreparing>());
+  });
+
+  test("takes over a running sign-in of this server without starting another", () async {
+    states.add(_observed(_challenge(), browser: const McpAuthenticationBrowserWaiting()));
+    final cubit = await build();
+    verifyNever(() => sessions.startSessionProcess(sessionId: any(named: "sessionId")));
+    verifyNever(() => authentication.start(request: any(named: "request")));
+    expect(cubit.state, isA<McpSignInApproving>().having((s) => s.browser, "browser", McpSignInBrowser.open));
+  });
+
+  test("a session start refused with a reason shows it and starts no sign-in", () async {
+    sessionResult = const SessionProcessStartRefused(message: " The agent is paused. ");
+    final cubit = await build();
+    expect(cubit.state, isA<McpSignInSessionRefused>().having((s) => s.message, "message", "The agent is paused."));
+    verifyNever(() => authentication.start(request: any(named: "request")));
+  });
+
+  test("a busy answer names another sign-in running", () async {
+    afterStart = () => _client(
+      observation: const McpAuthenticationObserved(state: McpAuthenticationIdle(), refreshFailure: null),
+      request: const McpAuthenticationRequestRejected(
+        response: McpAuthenticationReceived(result: McpAuthenticationBusy()),
+      ),
+    );
+    final cubit = await build();
+    expect(
+      cubit.state,
+      isA<McpSignInFailed>().having((s) => s.problem, "problem", McpSignInProblem.otherSignInRunning),
+    );
+  });
+
+  test("a declined sign-in stops, and trying again starts a new one", () async {
+    final cubit = await build();
+    states.add(
+      _observed(McpAuthenticationFailed(attempt: _attempt(), reason: McpAuthenticationFailureReason.declined)),
+    );
+    await _pump();
+    expect(cubit.state, isA<McpSignInStopped>().having((s) => s.reason, "reason", McpSignInStopReason.declined));
+    afterStart = () => _observed(McpAuthenticationStarting(attempt: _attempt(id: "attempt-2")));
+    await cubit.retry();
+    verify(() => authentication.start(request: any(named: "request"))).called(2);
+    expect(cubit.state, isA<McpSignInPreparing>());
+  });
+}

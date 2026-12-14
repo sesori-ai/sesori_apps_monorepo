@@ -5,15 +5,13 @@ import "package:sesori_shared/sesori_shared.dart" show McpInventoryRequest;
 
 import "../../core/di/injection.dart";
 
-/// The desktop shell's [McpInventoryOpener], letting the user change the
-/// inventory, such as signing in to one of its servers.
-Future<void> openDesktopMcpInventory({required BuildContext context, required McpInventoryRequest request}) =>
-    showMcpInventory(
-      context: context,
-      request: request,
-      createService: getIt.call<McpService>,
-      authenticationService: getIt.call<McpAuthenticationService>,
-      mutationsAllowed: true,
+/// The desktop shell's [McpSignInCubitFactory], for an MCP sign-in To-do.
+McpSignInCubit createDesktopMcpSignInCubit({required McpInventoryRequest inventory, required String serverKey}) =>
+    McpSignInCubit(
+      authentication: getIt<McpAuthenticationService>(),
+      sessions: getIt<SessionRepository>(),
+      inventory: inventory,
+      serverKey: serverKey,
     );
 
 /// The desktop shell's [IssueReportEditorOpener], for an agent's report To-do.

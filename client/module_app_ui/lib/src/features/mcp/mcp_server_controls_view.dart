@@ -317,28 +317,27 @@ class const _AuthenticationStatus({required final McpServerTarget target, requir
             spacing: PregoSpacing.sm,
             runSpacing: PregoSpacing.sm,
             children: [
-              PregoButtonsSolid(
+              _ExplainedButton(
                 label: loc.mcpOpenBrowser,
-                hierarchy: PregoButtonsSolidHierarchy.secondary,
-                size: PregoButtonsSolidSize.sm,
-                onPressed:
-                    !challenge ||
-                        pending ||
-                        state.browser is McpAuthenticationBrowserOpening ||
-                        state.browser is McpAuthenticationBrowserWaiting
-                    ? null
-                    : cubit.openBrowser,
+                onPressed: cubit.openBrowser,
+                blockedReason: !challenge
+                    ? loc.mcpOpenBrowserNoChallenge
+                    : pending
+                    ? loc.mcpRequestInProgress
+                    : state.browser is McpAuthenticationBrowserOpening ||
+                          state.browser is McpAuthenticationBrowserWaiting
+                    ? loc.mcpSignInAlreadyOpen
+                    : null,
               ),
-              PregoButtonsSolid(
+              _ExplainedButton(
                 label: loc.mcpCancelSignIn,
-                hierarchy: PregoButtonsSolidHierarchy.secondary,
-                size: PregoButtonsSolidSize.sm,
-                onPressed:
-                    matches &&
-                        active &&
-                        attempt?.cancellation != McpAuthenticationCancellation.nativeSettlement &&
-                        !cancelling
-                    ? cubit.cancel
+                onPressed: cubit.cancel,
+                blockedReason: !matches || !active
+                    ? loc.mcpCancelNothingRunning
+                    : attempt?.cancellation == McpAuthenticationCancellation.nativeSettlement
+                    ? loc.mcpAuthNativeSettlement
+                    : cancelling
+                    ? loc.mcpCancelInProgress
                     : null,
               ),
               PregoButtonsSolid(
@@ -350,6 +349,34 @@ class const _AuthenticationStatus({required final McpServerTarget target, requir
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A small button that stays dimmed while [blockedReason] says why it can't
+/// act, and tells the user that reason when tapped.
+class const _ExplainedButton({
+  required final String label,
+  required final VoidCallback onPressed,
+  required final String? blockedReason,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final button = PregoButtonsSolid(
+      label: label,
+      hierarchy: PregoButtonsSolidHierarchy.secondary,
+      size: PregoButtonsSolidSize.sm,
+      onPressed: blockedReason == null ? onPressed : null,
+    );
+    final reason = blockedReason;
+    if (reason == null) return button;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => PregoPopupAlertPresenter.of(context).show(title: reason),
+        child: button,
       ),
     );
   }

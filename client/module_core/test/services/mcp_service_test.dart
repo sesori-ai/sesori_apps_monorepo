@@ -517,6 +517,14 @@ void main() {
     );
   });
 
+  test("a sign-in change re-reads the selected inventory", () async {
+    await load();
+    expect(repository.requests, hasLength(1));
+    connection.eventController.add(SseEvent(data: const SesoriMcpAuthenticationChanged()));
+    await _pump();
+    expect(repository.requests, hasLength(2));
+  });
+
   test("a stopped integration retains last details with an unavailable refresh state", () async {
     final original = await load();
     final refresh = service.refresh();
