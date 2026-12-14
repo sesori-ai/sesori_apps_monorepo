@@ -938,6 +938,7 @@ class CodexEventMapper({
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
   }
 
@@ -992,6 +993,7 @@ class CodexEventMapper({
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
   }
 

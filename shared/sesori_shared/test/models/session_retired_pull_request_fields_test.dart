@@ -53,6 +53,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
 
       final json = session.toJson();

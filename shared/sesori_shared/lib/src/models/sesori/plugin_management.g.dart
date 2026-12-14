@@ -109,6 +109,15 @@ _PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) =>
           .toSet(),
       actionHint: json['actionHint'] as String?,
       failureReason: json['failureReason'] as String?,
+      accounts:
+          (json['accounts'] as List<dynamic>?)
+              ?.map(
+                (e) => HarnessAccountSummary.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList() ??
+          const <HarnessAccountSummary>[],
     );
 
 Map<String, dynamic> _$PluginManagementMetadataToJson(
@@ -131,6 +140,7 @@ Map<String, dynamic> _$PluginManagementMetadataToJson(
       .toList(),
   'actionHint': ?instance.actionHint,
   'failureReason': ?instance.failureReason,
+  'accounts': instance.accounts.map((e) => e.toJson()).toList(),
 };
 
 const _$PluginRuntimeStateEnumMap = {
@@ -169,6 +179,7 @@ const _$PluginManagementCapabilityEnumMap = {
   PluginManagementCapability.idleTimeout: 'idleTimeout',
   PluginManagementCapability.install: 'install',
   PluginManagementCapability.authentication: 'authentication',
+  PluginManagementCapability.accounts: 'accounts',
   PluginManagementCapability.unknown: 'unknown',
 };
 
@@ -178,6 +189,16 @@ const _$McpScopeKindEnumMap = {
   McpScopeKind.session: 'session',
   McpScopeKind.unknown: 'unknown',
 };
+
+_HarnessAccountSummary _$HarnessAccountSummaryFromJson(Map json) =>
+    _HarnessAccountSummary(
+      id: json['id'] as String,
+      label: json['label'] as String,
+    );
+
+Map<String, dynamic> _$HarnessAccountSummaryToJson(
+  _HarnessAccountSummary instance,
+) => <String, dynamic>{'id': instance.id, 'label': instance.label};
 
 PluginAuthenticationDeviceCodeChallengeResponse
 _$PluginAuthenticationDeviceCodeChallengeResponseFromJson(Map json) =>

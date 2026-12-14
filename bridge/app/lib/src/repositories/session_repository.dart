@@ -363,6 +363,10 @@ class SessionRepository({
     required AgentModel? lastAgentModel,
     required bool fastMode,
 
+    /// The added harness account the session runs on, or null for the
+    /// computer's own login.
+    required String? accountId,
+
     /// Written in the insert transaction, so a permission the first prompt
     /// asks is held until the binding commits and then sees the override.
     required ScheduledRunSessionLink? scheduledRun,
@@ -419,6 +423,9 @@ class SessionRepository({
           lastAgentModel: lastAgentModel,
           fastMode: fastMode,
           completeRow: ({required sessionId}) async {
+            if (accountId != null) {
+              await _sessionDao.setAccount(sessionId: sessionId, accountId: accountId);
+            }
             if (scheduledRun != null) {
               await _sessionDao.setScheduledRun(
                 sessionId: sessionId,
@@ -525,6 +532,7 @@ class SessionRepository({
             forkedFromTitle: forkedFromTitle,
             title: title,
             branchName: origin.branchName,
+            accountId: origin.accountId,
           ),
         );
         return (row: committedRow, backendSessionId: created.id, generation: generation);

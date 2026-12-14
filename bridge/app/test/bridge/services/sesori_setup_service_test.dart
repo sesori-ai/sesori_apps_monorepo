@@ -837,6 +837,7 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
   }
 

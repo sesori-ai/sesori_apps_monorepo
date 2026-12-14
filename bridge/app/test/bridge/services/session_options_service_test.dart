@@ -53,7 +53,8 @@ void main() {
         ..defaultsByPlugin["plugin-1"] = const SessionPromptDefaults(
           agent: "build",
           model: AgentModel(providerID: "provider", modelID: "model", variant: "high"),
-        );
+        )
+        ..accountIdByPlugin["plugin-1"] = "work";
       final service = SessionOptionsService(
         repository: repository,
         newSessionDefaultsRepository: defaultsRepository,
@@ -68,6 +69,7 @@ void main() {
         (outcome as SessionOptionsAvailable).response.lastUsedPromptDefaults,
         defaultsRepository.defaultsByPlugin["plugin-1"],
       );
+      expect(outcome.response.lastUsedAccountId, "work");
       expect(defaultsRepository.readCalls, 1);
     });
 
@@ -1852,6 +1854,7 @@ SessionOptionsResponse _response({required String marker}) {
     providers: const ProviderListResponse(items: [], connectedOnly: true),
     commands: const CommandListResponse(items: []),
     lastUsedPromptDefaults: null,
+    lastUsedAccountId: null,
   );
 }
 
@@ -1922,6 +1925,7 @@ class const _ConditionalDeleteCall({required final SessionOptionsCacheKey key, r
 
 class _FakeNewSessionDefaultsRepository() implements NewSessionDefaultsRepository {
   final Map<String, SessionPromptDefaults> defaultsByPlugin = {};
+  final Map<String, String> accountIdByPlugin = {};
   Object? readError;
   int readCalls = 0;
 
@@ -1932,6 +1936,9 @@ class _FakeNewSessionDefaultsRepository() implements NewSessionDefaultsRepositor
     if (error != null) throw error;
     return defaultsByPlugin[pluginId];
   }
+
+  @override
+  Future<String?> readAccountId({required String pluginId}) async => accountIdByPlugin[pluginId];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -109,6 +109,7 @@ Session _childSession({required String id, String? title}) {
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 }
 

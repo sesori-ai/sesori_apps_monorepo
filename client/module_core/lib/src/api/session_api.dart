@@ -114,6 +114,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
           fastMode: fastMode,
           command: command,
           dedicatedWorktree: dedicatedWorktree,
+          accountId: null,
         ),
         timeout: _createTimeout,
       );
@@ -159,6 +160,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       fastMode: fastMode,
       command: command,
       dedicatedWorktree: dedicatedWorktree,
+      accountId: null,
     );
     return await _client.post(
       "/session/create",

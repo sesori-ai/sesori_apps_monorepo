@@ -424,6 +424,7 @@ SessionOptionsResponse _response({required String marker}) {
       ],
     ),
     lastUsedPromptDefaults: null,
+    lastUsedAccountId: null,
   );
 }
 

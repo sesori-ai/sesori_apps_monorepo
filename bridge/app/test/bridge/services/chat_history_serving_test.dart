@@ -922,6 +922,7 @@ SessionOptionsResponse _catalogOffering({required List<AgentModel> models}) => S
   ),
   commands: const CommandListResponse(items: []),
   lastUsedPromptDefaults: null,
+  lastUsedAccountId: null,
 );
 
 Message _message({required String id}) => Message.user(
@@ -1041,6 +1042,7 @@ class _FakeSessionRepository({required var List<MessageWithParts> transcript, va
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 
   @override

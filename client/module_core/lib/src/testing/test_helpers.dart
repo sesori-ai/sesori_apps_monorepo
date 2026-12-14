@@ -569,6 +569,7 @@ const Session testConstSession = Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 Session testSession({
@@ -607,6 +608,7 @@ Session testSession({
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 }
 

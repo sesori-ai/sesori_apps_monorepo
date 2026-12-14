@@ -568,6 +568,7 @@ class AcpEventMapper({
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       ).toJson(),
     );
   }
@@ -1448,6 +1449,7 @@ class AcpEventMapper({
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
   }
 

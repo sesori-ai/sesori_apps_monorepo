@@ -197,6 +197,7 @@ const _optionsResponse = SessionOptionsResponse(
   providers: ProviderListResponse(items: [], connectedOnly: true),
   commands: CommandListResponse(items: []),
   lastUsedPromptDefaults: null,
+  lastUsedAccountId: null,
 );
 
 final _requestBody = jsonEncode(const PluginProjectIdRequest(projectId: "project", pluginId: "plugin").toJson());

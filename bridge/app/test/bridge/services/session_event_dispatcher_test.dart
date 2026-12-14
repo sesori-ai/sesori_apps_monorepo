@@ -55,6 +55,7 @@ void main() {
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
     final deletedDispatch = dispatcher.dispatchLocalEvent(
       source: (
@@ -92,6 +93,7 @@ void main() {
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
 
     await dispatcher.dispatchLocalEvent(

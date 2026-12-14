@@ -21,6 +21,13 @@ sealed class SessionOptionsResponse with _$SessionOptionsResponse {
     // valid when the bridge has no stored selection.
     required SessionPromptDefaults? lastUsedPromptDefaults,
 
+    /// The harness account last picked for a session started from the app, or
+    /// null for the computer's own login, which is also the pick before any.
+    // COMPATIBILITY 2026-12-14 (v2.0.0): Bridges before harness accounts omit
+    // lastUsedAccountId, which reads as null: they run every session on the
+    // computer's own login. Nothing to remove, since null keeps that meaning.
+    required String? lastUsedAccountId,
+
     /// Whether the bridge served a cached snapshot older than its freshness
     /// window, making it worth a background refresh. Freshly discovered options
     /// are never stale.

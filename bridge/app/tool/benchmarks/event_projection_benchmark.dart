@@ -340,6 +340,7 @@ class const _EventProjectionBenchmark({required final _BenchmarkConfiguration _c
             scheduledTask: null,
             interruption: null,
             forkedFrom: null,
+            accountId: null,
           ).toJson(),
           titleChanged: false,
         ),

@@ -20,6 +20,7 @@ import "api/archived_session_storage.dart";
 import "api/attachment_spill_storage.dart";
 import "api/database/daos/accepted_prompts_dao.dart";
 import "api/database/daos/agent_pages_dao.dart";
+import "api/database/daos/harness_account_dao.dart";
 import "api/database/daos/new_session_defaults_dao.dart";
 import "api/database/daos/scheduled_task_dao.dart";
 import "api/database/daos/sesori_agent_worktree_dao.dart";
@@ -99,6 +100,7 @@ import "repositories/ephemeral_secret_repository.dart";
 import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
+import "repositories/harness_account_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/inbox_relay_repository.dart";
 import "repositories/learning_repository.dart";
@@ -204,6 +206,7 @@ import "routing/get_session_tool_output_handler.dart";
 import "routing/get_sessions_handler.dart";
 import "routing/get_side_chats_handler.dart";
 import "routing/get_skills_handler.dart";
+import "routing/harness_account_handlers.dart";
 import "routing/health_check_handler.dart";
 import "routing/hide_project_handler.dart";
 import "routing/lookup_page_handler.dart";
@@ -294,6 +297,7 @@ import "services/desktop_update_restart_service.dart";
 import "services/duty_script_service.dart";
 import "services/duty_service.dart";
 import "services/first_session_milestone_service.dart";
+import "services/harness_account_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
@@ -455,6 +459,8 @@ class Orchestrator({
     final newSessionDefaultsRepository = NewSessionDefaultsRepository(
       dao: NewSessionDefaultsDao(database: _database),
     );
+    final harnessAccountRepository = HarnessAccountRepository(dao: HarnessAccountDao(database: _database));
+    final harnessAccountService = HarnessAccountService(repository: harnessAccountRepository);
     final sessionOptionsRepository = SessionOptionsRepository(
       runtime: _pluginRuntime,
       projectsDao: _database.projectsDao,
@@ -866,6 +872,7 @@ class Orchestrator({
       projectCatalogIdentityCalculator: projectCatalogIdentityCalculator,
       promptPartDelivery: promptPartDeliveryService,
       sessionDeletionService: sessionDeletionService,
+      harnessAccountService: harnessAccountService,
     );
     final sessionEventService = SessionEventService(
       sessionViews: sessionViews,
@@ -1371,6 +1378,7 @@ class Orchestrator({
         PostPluginAuthenticationRedirectHandler(lifecycleService: _pluginLifecycleService),
         PostPluginAuthenticationCodeHandler(lifecycleService: _pluginLifecycleService),
         DeletePluginAuthenticationHandler(lifecycleService: _pluginLifecycleService),
+        DeleteHarnessAccountHandler(harnessAccountService: harnessAccountService),
         PatchPluginIdleTimeoutHandler(lifecycleService: _pluginLifecycleService),
         GetBridgeSettingsHandler(
           settingsRepository: _bridgeSettingsRepository,
@@ -1527,6 +1535,8 @@ class Orchestrator({
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router);
 
     final session = OrchestratorSession._(
+      harnessAccounts: harnessAccountRepository.watchAccountsByPluginId(),
+      pluginLifecycleService: _pluginLifecycleService,
       sessionContinuationService: sessionContinuationService,
       sessionContinuationTimer: sessionContinuationTimer,
       sessionWakeUpTimer: sessionWakeUpTimer,
@@ -1721,6 +1731,8 @@ enum OrchestratorSessionStartResult() {
 /// [waitUntilStopped] immediately, and use [cancel] to shut down gracefully.
 class OrchestratorSession._({
   required Stream<BridgeConnectionNotificationPolicy> connectionNotificationPolicies,
+  required Stream<Map<String, List<HarnessAccountSummary>>> harnessAccounts,
+  required PluginLifecycleService pluginLifecycleService,
   required final BridgeConfig config,
   required final RelayClient _client,
   required final Stream<NormalizedSourcedBridgeEvent> _pluginEvents,
@@ -1844,6 +1856,9 @@ class OrchestratorSession._({
   this {
     connectionNotificationPolicies
         .listen((policy) => _client.updateConnectionNotificationPolicy(policy: policy))
+        .addTo(_subscriptions);
+    harnessAccounts
+        .listen((accounts) => pluginLifecycleService.replaceAccounts(accountsByPluginId: accounts))
         .addTo(_subscriptions);
     // The dispatcher turns every failure into a reply, and respond logs its own.
     sesoriMcpRequests

@@ -96,6 +96,7 @@ const _child = Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 /// A child session, which the page holds.
@@ -118,6 +119,7 @@ const _session = Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 const _message = MessageWithParts(

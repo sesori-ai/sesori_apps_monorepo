@@ -21,6 +21,7 @@ import "tables/accepted_prompts_table.dart";
 import "tables/agent_pages_table.dart";
 import "tables/catalog_hydrations_table.dart";
 import "tables/deleted_sessions_table.dart";
+import "tables/harness_accounts_table.dart";
 import "tables/new_session_defaults_table.dart";
 import "tables/projects_table.dart";
 import "tables/scheduled_task_runs_table.dart";
@@ -71,6 +72,7 @@ part "database.g.dart";
     SesoriTodosTable,
     SesoriDutiesTable,
     SesoriAgentWorktreesTable,
+    HarnessAccountsTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -78,7 +80,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 50;
+  int get schemaVersion => 51;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -570,6 +572,14 @@ class AppDatabase(super.e) extends _$AppDatabase {
       },
       from49To50: (m, schema) async {
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.notification);
+      },
+      from50To51: (m, schema) async {
+        // No account existed before v51, so every session and default stays on
+        // the computer's login (null).
+        await m.createTable(schema.harnessAccounts);
+        await m.createIndex(schema.idxHarnessAccountsPlugin);
+        await m.addColumn(schema.sessionsTable, schema.sessionsTable.accountId);
+        await m.addColumn(schema.newSessionDefaultsTable, schema.newSessionDefaultsTable.accountId);
       },
     ),
     beforeOpen: (details) async {

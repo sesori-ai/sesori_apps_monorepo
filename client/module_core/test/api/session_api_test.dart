@@ -39,6 +39,7 @@ void main() {
       providers: ProviderListResponse(items: <ProviderInfo>[], connectedOnly: false),
       commands: CommandListResponse(items: <CommandInfo>[]),
       lastUsedPromptDefaults: null,
+      lastUsedAccountId: null,
     );
 
     test("loadSessionOptions omits the query for dynamic loading", () async {
@@ -149,6 +150,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
 
       when(
@@ -207,6 +209,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
       var priorEventLoopTurnRan = false;
       unawaited(
@@ -247,6 +250,7 @@ void main() {
         variant: null,
         command: null,
         dedicatedWorktree: true,
+        accountId: null,
       );
 
       await api.createSessionWithMessage(
@@ -293,6 +297,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
       when(
         () => client.post<Session>(
@@ -323,6 +328,7 @@ void main() {
         variant: null,
         command: null,
         dedicatedWorktree: false,
+        accountId: null,
       );
 
       await api.createSessionWithMessage(
@@ -588,6 +594,7 @@ void main() {
             scheduledTask: null,
             interruption: null,
             forkedFrom: null,
+            accountId: null,
           ),
         ),
       );

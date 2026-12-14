@@ -13,6 +13,7 @@ import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/scratch_repository.dart";
 import "../repositories/session_metadata_repository.dart";
 import "../repositories/session_repository.dart";
+import "harness_account_service.dart";
 import "prompt_part_delivery_service.dart";
 import "session_deletion_service.dart";
 import "session_mutation_dispatcher.dart";
@@ -32,6 +33,7 @@ class SessionCreationService({
   required final ProjectCatalogIdentityCalculator _projectCatalogIdentityCalculator,
   required final PromptPartDeliveryService _promptPartDelivery,
   required final SessionDeletionService _sessionDeletionService,
+  required final HarnessAccountService _harnessAccountService,
 }) {
   final PendingOperations _lateMetadataWork = PendingOperations();
   bool _acceptingLateMetadata = true;
@@ -65,6 +67,8 @@ class SessionCreationService({
       commandSource: null,
       variant: null,
       dedicatedWorktree: false,
+      // Sesori's own sessions run on the computer's own login.
+      accountId: null,
     ),
     scheduledRun: null,
     runContext: null,
@@ -129,6 +133,10 @@ class SessionCreationService({
     // Validate the opaque project handle before any plugin/git side effect.
     // The stored path is authoritative; unknown ids are not directories.
     final projectDirectory = await _sessionRepository.resolveProjectDirectory(projectId: request.projectId);
+    final accountId = request.accountId;
+    if (accountId != null) {
+      await _harnessAccountService.requireAccount(pluginId: request.pluginId, accountId: accountId);
+    }
     final normalizedCommand = request.command?.normalize();
     final requestedModel = request.model;
     final promptDefaults = SessionPromptDefaults(
@@ -222,6 +230,7 @@ class SessionCreationService({
       baseCommit: worktreeState.baseCommit,
       lastAgent: promptDefaults.agent,
       lastAgentModel: promptDefaults.model,
+      accountId: accountId,
       scheduledRun: scheduledRun,
       completeInTransaction: register,
     );
@@ -259,6 +268,7 @@ class SessionCreationService({
           sessionId: created.id,
           pluginId: request.pluginId,
           defaults: promptDefaults,
+          accountId: accountId,
         ),
       );
     }
@@ -359,9 +369,10 @@ class SessionCreationService({
     required String sessionId,
     required String pluginId,
     required SessionPromptDefaults defaults,
+    required String? accountId,
   }) async {
     try {
-      await _newSessionDefaultsRepository.write(pluginId: pluginId, defaults: defaults);
+      await _newSessionDefaultsRepository.write(pluginId: pluginId, defaults: defaults, accountId: accountId);
     } on Object catch (error, stackTrace) {
       // The backend session is already durable. Failing the request here would
       // invite a duplicate retry for a preference write that can safely degrade.

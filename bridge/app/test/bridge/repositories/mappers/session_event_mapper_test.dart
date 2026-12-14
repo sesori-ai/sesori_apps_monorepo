@@ -358,5 +358,6 @@ Map<String, dynamic> _sessionInfo({required String sessionId, required String? p
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   ).toJson();
 }

@@ -400,6 +400,322 @@ class ProjectsTableCompanion extends UpdateCompanion<ProjectDto> {
   }
 }
 
+mixin $HarnessAccountsTableTableToColumns
+    implements Insertable<HarnessAccountDto> {
+  String get id;
+  String get pluginId;
+  String get label;
+
+  /// UTC milliseconds.
+  int get createdAt;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['plugin_id'] = Variable<String>(pluginId);
+    map['label'] = Variable<String>(label);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+}
+
+class $HarnessAccountsTableTable extends HarnessAccountsTable
+    with TableInfo<$HarnessAccountsTableTable, HarnessAccountDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HarnessAccountsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pluginIdMeta = const VerificationMeta(
+    'pluginId',
+  );
+  @override
+  late final GeneratedColumn<String> pluginId = GeneratedColumn<String>(
+    'plugin_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, pluginId, label, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'harness_accounts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HarnessAccountDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('plugin_id')) {
+      context.handle(
+        _pluginIdMeta,
+        pluginId.isAcceptableOrUnknown(data['plugin_id']!, _pluginIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pluginIdMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HarnessAccountDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HarnessAccountDto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      pluginId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plugin_id'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HarnessAccountsTableTable createAlias(String alias) {
+    return $HarnessAccountsTableTable(attachedDatabase, alias);
+  }
+
+  @override
+  bool get withoutRowId => true;
+}
+
+class HarnessAccountDto extends DataClass
+    with $HarnessAccountsTableTableToColumns {
+  @override
+  final String id;
+  @override
+  final String pluginId;
+  @override
+  final String label;
+
+  /// UTC milliseconds.
+  @override
+  final int createdAt;
+  const HarnessAccountDto({
+    required this.id,
+    required this.pluginId,
+    required this.label,
+    required this.createdAt,
+  });
+  HarnessAccountsTableCompanion toCompanion(bool nullToAbsent) {
+    return HarnessAccountsTableCompanion(
+      id: Value(id),
+      pluginId: Value(pluginId),
+      label: Value(label),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory HarnessAccountDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HarnessAccountDto(
+      id: serializer.fromJson<String>(json['id']),
+      pluginId: serializer.fromJson<String>(json['pluginId']),
+      label: serializer.fromJson<String>(json['label']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'pluginId': serializer.toJson<String>(pluginId),
+      'label': serializer.toJson<String>(label),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  HarnessAccountDto copyWith({
+    String? id,
+    String? pluginId,
+    String? label,
+    int? createdAt,
+  }) => HarnessAccountDto(
+    id: id ?? this.id,
+    pluginId: pluginId ?? this.pluginId,
+    label: label ?? this.label,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  HarnessAccountDto copyWithCompanion(HarnessAccountsTableCompanion data) {
+    return HarnessAccountDto(
+      id: data.id.present ? data.id.value : this.id,
+      pluginId: data.pluginId.present ? data.pluginId.value : this.pluginId,
+      label: data.label.present ? data.label.value : this.label,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HarnessAccountDto(')
+          ..write('id: $id, ')
+          ..write('pluginId: $pluginId, ')
+          ..write('label: $label, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, pluginId, label, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HarnessAccountDto &&
+          other.id == this.id &&
+          other.pluginId == this.pluginId &&
+          other.label == this.label &&
+          other.createdAt == this.createdAt);
+}
+
+class HarnessAccountsTableCompanion extends UpdateCompanion<HarnessAccountDto> {
+  final Value<String> id;
+  final Value<String> pluginId;
+  final Value<String> label;
+  final Value<int> createdAt;
+  const HarnessAccountsTableCompanion({
+    this.id = const Value.absent(),
+    this.pluginId = const Value.absent(),
+    this.label = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  HarnessAccountsTableCompanion.insert({
+    required String id,
+    required String pluginId,
+    required String label,
+    required int createdAt,
+  }) : id = Value(id),
+       pluginId = Value(pluginId),
+       label = Value(label),
+       createdAt = Value(createdAt);
+  static Insertable<HarnessAccountDto> custom({
+    Expression<String>? id,
+    Expression<String>? pluginId,
+    Expression<String>? label,
+    Expression<int>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (pluginId != null) 'plugin_id': pluginId,
+      if (label != null) 'label': label,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  HarnessAccountsTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? pluginId,
+    Value<String>? label,
+    Value<int>? createdAt,
+  }) {
+    return HarnessAccountsTableCompanion(
+      id: id ?? this.id,
+      pluginId: pluginId ?? this.pluginId,
+      label: label ?? this.label,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (pluginId.present) {
+      map['plugin_id'] = Variable<String>(pluginId.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HarnessAccountsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('pluginId: $pluginId, ')
+          ..write('label: $label, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 mixin $ScheduledTasksTableTableToColumns
     implements Insertable<ScheduledTaskDto> {
   String get id;
@@ -1840,6 +2156,10 @@ mixin $SessionTableTableToColumns implements Insertable<SessionDto> {
   /// The task whose run started this session. Null for every other session,
   /// and once that task is deleted, leaving an ordinary session.
   String? get scheduledTaskId;
+
+  /// The added harness account this session runs on. Null for the computer's
+  /// own login, which is also where removing the account returns it.
+  String? get accountId;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1910,6 +2230,9 @@ mixin $SessionTableTableToColumns implements Insertable<SessionDto> {
     }
     if (!nullToAbsent || scheduledTaskId != null) {
       map['scheduled_task_id'] = Variable<String>(scheduledTaskId);
+    }
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<String>(accountId);
     }
     return map;
   }
@@ -2244,6 +2567,20 @@ class $SessionTableTable extends SessionTable
       'REFERENCES scheduled_tasks (id) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES harness_accounts (id) ON DELETE SET NULL',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     sessionId,
@@ -2274,6 +2611,7 @@ class $SessionTableTable extends SessionTable
     forkedFromSessionId,
     forkedFromTitle,
     scheduledTaskId,
+    accountId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2497,6 +2835,12 @@ class $SessionTableTable extends SessionTable
         ),
       );
     }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
     return context;
   }
 
@@ -2622,6 +2966,10 @@ class $SessionTableTable extends SessionTable
         DriftSqlType.string,
         data['${effectivePrefix}scheduled_task_id'],
       ),
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      ),
     );
   }
 
@@ -2675,6 +3023,7 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
   final Value<String?> forkedFromSessionId;
   final Value<String?> forkedFromTitle;
   final Value<String?> scheduledTaskId;
+  final Value<String?> accountId;
   const SessionTableCompanion({
     this.sessionId = const Value.absent(),
     this.backendSessionId = const Value.absent(),
@@ -2704,6 +3053,7 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
     this.forkedFromSessionId = const Value.absent(),
     this.forkedFromTitle = const Value.absent(),
     this.scheduledTaskId = const Value.absent(),
+    this.accountId = const Value.absent(),
   });
   SessionTableCompanion.insert({
     required String sessionId,
@@ -2734,6 +3084,7 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
     this.forkedFromSessionId = const Value.absent(),
     this.forkedFromTitle = const Value.absent(),
     this.scheduledTaskId = const Value.absent(),
+    this.accountId = const Value.absent(),
   }) : sessionId = Value(sessionId),
        backendSessionId = Value(backendSessionId),
        projectId = Value(projectId),
@@ -2772,6 +3123,7 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
     Expression<String>? forkedFromSessionId,
     Expression<String>? forkedFromTitle,
     Expression<String>? scheduledTaskId,
+    Expression<String>? accountId,
   }) {
     return RawValuesInsertable({
       if (sessionId != null) 'session_id': sessionId,
@@ -2804,6 +3156,7 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
         'forked_from_session_id': forkedFromSessionId,
       if (forkedFromTitle != null) 'forked_from_title': forkedFromTitle,
       if (scheduledTaskId != null) 'scheduled_task_id': scheduledTaskId,
+      if (accountId != null) 'account_id': accountId,
     });
   }
 
@@ -2836,6 +3189,7 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
     Value<String?>? forkedFromSessionId,
     Value<String?>? forkedFromTitle,
     Value<String?>? scheduledTaskId,
+    Value<String?>? accountId,
   }) {
     return SessionTableCompanion(
       sessionId: sessionId ?? this.sessionId,
@@ -2866,6 +3220,7 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
       forkedFromSessionId: forkedFromSessionId ?? this.forkedFromSessionId,
       forkedFromTitle: forkedFromTitle ?? this.forkedFromTitle,
       scheduledTaskId: scheduledTaskId ?? this.scheduledTaskId,
+      accountId: accountId ?? this.accountId,
     );
   }
 
@@ -2966,6 +3321,9 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
     if (scheduledTaskId.present) {
       map['scheduled_task_id'] = Variable<String>(scheduledTaskId.value);
     }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
     return map;
   }
 
@@ -2999,7 +3357,8 @@ class SessionTableCompanion extends UpdateCompanion<SessionDto> {
           ..write('pinOrder: $pinOrder, ')
           ..write('forkedFromSessionId: $forkedFromSessionId, ')
           ..write('forkedFromTitle: $forkedFromTitle, ')
-          ..write('scheduledTaskId: $scheduledTaskId')
+          ..write('scheduledTaskId: $scheduledTaskId, ')
+          ..write('accountId: $accountId')
           ..write(')'))
         .toString();
   }
@@ -4137,6 +4496,10 @@ mixin $NewSessionDefaultsTableTableToColumns
   String? get agent;
   AgentModel? get agentModel;
   bool get fastMode;
+
+  /// The account last picked for a session started from the app. Null for the
+  /// computer's own login, which is also where removing the account returns it.
+  String? get accountId;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -4150,6 +4513,9 @@ mixin $NewSessionDefaultsTableTableToColumns
       );
     }
     map['fast_mode'] = Variable<bool>(fastMode);
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<String>(accountId);
+    }
     return map;
   }
 }
@@ -4206,8 +4572,28 @@ class $NewSessionDefaultsTableTable extends NewSessionDefaultsTable
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
   @override
-  List<GeneratedColumn> get $columns => [pluginId, agent, agentModel, fastMode];
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES harness_accounts (id) ON DELETE SET NULL',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    pluginId,
+    agent,
+    agentModel,
+    fastMode,
+    accountId,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4240,6 +4626,12 @@ class $NewSessionDefaultsTableTable extends NewSessionDefaultsTable
         fastMode.isAcceptableOrUnknown(data['fast_mode']!, _fastModeMeta),
       );
     }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
     return context;
   }
 
@@ -4270,6 +4662,10 @@ class $NewSessionDefaultsTableTable extends NewSessionDefaultsTable
         DriftSqlType.bool,
         data['${effectivePrefix}fast_mode'],
       )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      ),
     );
   }
 
@@ -4296,11 +4692,17 @@ class NewSessionDefaultsTableData extends DataClass
   final AgentModel? agentModel;
   @override
   final bool fastMode;
+
+  /// The account last picked for a session started from the app. Null for the
+  /// computer's own login, which is also where removing the account returns it.
+  @override
+  final String? accountId;
   const NewSessionDefaultsTableData({
     required this.pluginId,
     this.agent,
     this.agentModel,
     required this.fastMode,
+    this.accountId,
   });
   NewSessionDefaultsTableCompanion toCompanion(bool nullToAbsent) {
     return NewSessionDefaultsTableCompanion(
@@ -4312,6 +4714,9 @@ class NewSessionDefaultsTableData extends DataClass
           ? const Value.absent()
           : Value(agentModel),
       fastMode: Value(fastMode),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
     );
   }
 
@@ -4325,6 +4730,7 @@ class NewSessionDefaultsTableData extends DataClass
       agent: serializer.fromJson<String?>(json['agent']),
       agentModel: serializer.fromJson<AgentModel?>(json['agentModel']),
       fastMode: serializer.fromJson<bool>(json['fastMode']),
+      accountId: serializer.fromJson<String?>(json['accountId']),
     );
   }
   @override
@@ -4335,6 +4741,7 @@ class NewSessionDefaultsTableData extends DataClass
       'agent': serializer.toJson<String?>(agent),
       'agentModel': serializer.toJson<AgentModel?>(agentModel),
       'fastMode': serializer.toJson<bool>(fastMode),
+      'accountId': serializer.toJson<String?>(accountId),
     };
   }
 
@@ -4343,11 +4750,13 @@ class NewSessionDefaultsTableData extends DataClass
     Value<String?> agent = const Value.absent(),
     Value<AgentModel?> agentModel = const Value.absent(),
     bool? fastMode,
+    Value<String?> accountId = const Value.absent(),
   }) => NewSessionDefaultsTableData(
     pluginId: pluginId ?? this.pluginId,
     agent: agent.present ? agent.value : this.agent,
     agentModel: agentModel.present ? agentModel.value : this.agentModel,
     fastMode: fastMode ?? this.fastMode,
+    accountId: accountId.present ? accountId.value : this.accountId,
   );
   NewSessionDefaultsTableData copyWithCompanion(
     NewSessionDefaultsTableCompanion data,
@@ -4359,6 +4768,7 @@ class NewSessionDefaultsTableData extends DataClass
           ? data.agentModel.value
           : this.agentModel,
       fastMode: data.fastMode.present ? data.fastMode.value : this.fastMode,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
     );
   }
 
@@ -4368,13 +4778,15 @@ class NewSessionDefaultsTableData extends DataClass
           ..write('pluginId: $pluginId, ')
           ..write('agent: $agent, ')
           ..write('agentModel: $agentModel, ')
-          ..write('fastMode: $fastMode')
+          ..write('fastMode: $fastMode, ')
+          ..write('accountId: $accountId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(pluginId, agent, agentModel, fastMode);
+  int get hashCode =>
+      Object.hash(pluginId, agent, agentModel, fastMode, accountId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4382,7 +4794,8 @@ class NewSessionDefaultsTableData extends DataClass
           other.pluginId == this.pluginId &&
           other.agent == this.agent &&
           other.agentModel == this.agentModel &&
-          other.fastMode == this.fastMode);
+          other.fastMode == this.fastMode &&
+          other.accountId == this.accountId);
 }
 
 class NewSessionDefaultsTableCompanion
@@ -4391,29 +4804,34 @@ class NewSessionDefaultsTableCompanion
   final Value<String?> agent;
   final Value<AgentModel?> agentModel;
   final Value<bool> fastMode;
+  final Value<String?> accountId;
   const NewSessionDefaultsTableCompanion({
     this.pluginId = const Value.absent(),
     this.agent = const Value.absent(),
     this.agentModel = const Value.absent(),
     this.fastMode = const Value.absent(),
+    this.accountId = const Value.absent(),
   });
   NewSessionDefaultsTableCompanion.insert({
     required String pluginId,
     this.agent = const Value.absent(),
     this.agentModel = const Value.absent(),
     this.fastMode = const Value.absent(),
+    this.accountId = const Value.absent(),
   }) : pluginId = Value(pluginId);
   static Insertable<NewSessionDefaultsTableData> custom({
     Expression<String>? pluginId,
     Expression<String>? agent,
     Expression<String>? agentModel,
     Expression<bool>? fastMode,
+    Expression<String>? accountId,
   }) {
     return RawValuesInsertable({
       if (pluginId != null) 'plugin_id': pluginId,
       if (agent != null) 'agent': agent,
       if (agentModel != null) 'agent_model': agentModel,
       if (fastMode != null) 'fast_mode': fastMode,
+      if (accountId != null) 'account_id': accountId,
     });
   }
 
@@ -4422,12 +4840,14 @@ class NewSessionDefaultsTableCompanion
     Value<String?>? agent,
     Value<AgentModel?>? agentModel,
     Value<bool>? fastMode,
+    Value<String?>? accountId,
   }) {
     return NewSessionDefaultsTableCompanion(
       pluginId: pluginId ?? this.pluginId,
       agent: agent ?? this.agent,
       agentModel: agentModel ?? this.agentModel,
       fastMode: fastMode ?? this.fastMode,
+      accountId: accountId ?? this.accountId,
     );
   }
 
@@ -4450,6 +4870,9 @@ class NewSessionDefaultsTableCompanion
     if (fastMode.present) {
       map['fast_mode'] = Variable<bool>(fastMode.value);
     }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
     return map;
   }
 
@@ -4459,7 +4882,8 @@ class NewSessionDefaultsTableCompanion
           ..write('pluginId: $pluginId, ')
           ..write('agent: $agent, ')
           ..write('agentModel: $agentModel, ')
-          ..write('fastMode: $fastMode')
+          ..write('fastMode: $fastMode, ')
+          ..write('accountId: $accountId')
           ..write(')'))
         .toString();
   }
@@ -13778,6 +14202,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ProjectsTableTable projectsTable = $ProjectsTableTable(this);
+  late final $HarnessAccountsTableTable harnessAccountsTable =
+      $HarnessAccountsTableTable(this);
   late final $ScheduledTasksTableTable scheduledTasksTable =
       $ScheduledTasksTableTable(this);
   late final $SessionTableTable sessionTable = $SessionTableTable(this);
@@ -13907,6 +14333,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_sesori_agent_worktrees_agent',
     'CREATE INDEX idx_sesori_agent_worktrees_agent ON sesori_agent_worktrees (agent_id, created_at)',
   );
+  late final Index idxHarnessAccountsPlugin = Index(
+    'idx_harness_accounts_plugin',
+    'CREATE INDEX idx_harness_accounts_plugin ON harness_accounts (plugin_id, created_at)',
+  );
   late final ProjectsDao projectsDao = ProjectsDao(this as AppDatabase);
   late final SessionDao sessionDao = SessionDao(this as AppDatabase);
   late final CatalogHydrationsDao catalogHydrationsDao = CatalogHydrationsDao(
@@ -13918,6 +14348,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     projectsTable,
+    harnessAccountsTable,
     scheduledTasksTable,
     sessionTable,
     deletedSessionsTable,
@@ -13961,6 +14392,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxSesoriDutiesProfile,
     idxSesoriAgentWorktreesPath,
     idxSesoriAgentWorktreesAgent,
+    idxHarnessAccountsPlugin,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -13998,6 +14430,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('sessions_table', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'harness_accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sessions_table', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'harness_accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('new_session_defaults_table', kind: UpdateKind.update),
+      ],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -14494,6 +14942,414 @@ typedef $$ProjectsTableTableProcessedTableManager =
       (ProjectDto, $$ProjectsTableTableReferences),
       ProjectDto,
       PrefetchHooks Function({bool sessionTableRefs})
+    >;
+typedef $$HarnessAccountsTableTableCreateCompanionBuilder =
+    HarnessAccountsTableCompanion Function({
+      required String id,
+      required String pluginId,
+      required String label,
+      required int createdAt,
+    });
+typedef $$HarnessAccountsTableTableUpdateCompanionBuilder =
+    HarnessAccountsTableCompanion Function({
+      Value<String> id,
+      Value<String> pluginId,
+      Value<String> label,
+      Value<int> createdAt,
+    });
+
+final class $$HarnessAccountsTableTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HarnessAccountsTableTable,
+          HarnessAccountDto
+        > {
+  $$HarnessAccountsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$SessionTableTable, List<SessionDto>>
+  _sessionTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionTable,
+    aliasName: 'harness_accounts__id__sessions_table__account_id',
+  );
+
+  $$SessionTableTableProcessedTableManager get sessionTableRefs {
+    final manager = $$SessionTableTableTableManager(
+      $_db,
+      $_db.sessionTable,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_sessionTableRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $NewSessionDefaultsTableTable,
+    List<NewSessionDefaultsTableData>
+  >
+  _newSessionDefaultsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.newSessionDefaultsTable,
+        aliasName:
+            'harness_accounts__id__new_session_defaults_table__account_id',
+      );
+
+  $$NewSessionDefaultsTableTableProcessedTableManager
+  get newSessionDefaultsTableRefs {
+    final manager = $$NewSessionDefaultsTableTableTableManager(
+      $_db,
+      $_db.newSessionDefaultsTable,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _newSessionDefaultsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$HarnessAccountsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
+  $$HarnessAccountsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pluginId => $composableBuilder(
+    column: $table.pluginId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> sessionTableRefs(
+    Expression<bool> Function($$SessionTableTableFilterComposer f) f,
+  ) {
+    final $$SessionTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> newSessionDefaultsTableRefs(
+    Expression<bool> Function($$NewSessionDefaultsTableTableFilterComposer f) f,
+  ) {
+    final $$NewSessionDefaultsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.newSessionDefaultsTable,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$NewSessionDefaultsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.newSessionDefaultsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$HarnessAccountsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
+  $$HarnessAccountsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pluginId => $composableBuilder(
+    column: $table.pluginId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HarnessAccountsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HarnessAccountsTableTable> {
+  $$HarnessAccountsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> sessionTableRefs<T extends Object>(
+    Expression<T> Function($$SessionTableTableAnnotationComposer a) f,
+  ) {
+    final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> newSessionDefaultsTableRefs<T extends Object>(
+    Expression<T> Function($$NewSessionDefaultsTableTableAnnotationComposer a)
+    f,
+  ) {
+    final $$NewSessionDefaultsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.newSessionDefaultsTable,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$NewSessionDefaultsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.newSessionDefaultsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$HarnessAccountsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HarnessAccountsTableTable,
+          HarnessAccountDto,
+          $$HarnessAccountsTableTableFilterComposer,
+          $$HarnessAccountsTableTableOrderingComposer,
+          $$HarnessAccountsTableTableAnnotationComposer,
+          $$HarnessAccountsTableTableCreateCompanionBuilder,
+          $$HarnessAccountsTableTableUpdateCompanionBuilder,
+          (HarnessAccountDto, $$HarnessAccountsTableTableReferences),
+          HarnessAccountDto,
+          PrefetchHooks Function({
+            bool sessionTableRefs,
+            bool newSessionDefaultsTableRefs,
+          })
+        > {
+  $$HarnessAccountsTableTableTableManager(
+    _$AppDatabase db,
+    $HarnessAccountsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HarnessAccountsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HarnessAccountsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$HarnessAccountsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> pluginId = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+              }) => HarnessAccountsTableCompanion(
+                id: id,
+                pluginId: pluginId,
+                label: label,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String pluginId,
+                required String label,
+                required int createdAt,
+              }) => HarnessAccountsTableCompanion.insert(
+                id: id,
+                pluginId: pluginId,
+                label: label,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HarnessAccountsTableTable, HarnessAccountDto>(
+                    table,
+                  ),
+                  $$HarnessAccountsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                sessionTableRefs = false,
+                newSessionDefaultsTableRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (sessionTableRefs) db.sessionTable,
+                    if (newSessionDefaultsTableRefs) db.newSessionDefaultsTable,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (sessionTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HarnessAccountDto,
+                          $HarnessAccountsTableTable,
+                          SessionDto,
+                          $SessionTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HarnessAccountsTableTableReferences
+                              ._sessionTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HarnessAccountsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
+                      if (newSessionDefaultsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HarnessAccountDto,
+                          $HarnessAccountsTableTable,
+                          NewSessionDefaultsTableData,
+                          $NewSessionDefaultsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HarnessAccountsTableTableReferences
+                              ._newSessionDefaultsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HarnessAccountsTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).newSessionDefaultsTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$HarnessAccountsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HarnessAccountsTableTable,
+      HarnessAccountDto,
+      $$HarnessAccountsTableTableFilterComposer,
+      $$HarnessAccountsTableTableOrderingComposer,
+      $$HarnessAccountsTableTableAnnotationComposer,
+      $$HarnessAccountsTableTableCreateCompanionBuilder,
+      $$HarnessAccountsTableTableUpdateCompanionBuilder,
+      (HarnessAccountDto, $$HarnessAccountsTableTableReferences),
+      HarnessAccountDto,
+      PrefetchHooks Function({
+        bool sessionTableRefs,
+        bool newSessionDefaultsTableRefs,
+      })
     >;
 typedef $$ScheduledTasksTableTableCreateCompanionBuilder =
     ScheduledTasksTableCompanion Function({
@@ -15430,6 +16286,7 @@ typedef $$SessionTableTableCreateCompanionBuilder =
       Value<String?> forkedFromSessionId,
       Value<String?> forkedFromTitle,
       Value<String?> scheduledTaskId,
+      Value<String?> accountId,
     });
 typedef $$SessionTableTableUpdateCompanionBuilder =
     SessionTableCompanion Function({
@@ -15461,6 +16318,7 @@ typedef $$SessionTableTableUpdateCompanionBuilder =
       Value<String?> forkedFromSessionId,
       Value<String?> forkedFromTitle,
       Value<String?> scheduledTaskId,
+      Value<String?> accountId,
     });
 
 final class $$SessionTableTableReferences
@@ -15535,6 +16393,24 @@ final class $$SessionTableTableReferences
       $_db.scheduledTasksTable,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_scheduledTaskIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $HarnessAccountsTableTable _accountIdTable(_$AppDatabase db) => db
+      .harnessAccountsTable
+      .createAlias('sessions_table__account_id__harness_accounts__id');
+
+  $$HarnessAccountsTableTableProcessedTableManager? get accountId {
+    final $_column = $_itemColumn<String>('account_id');
+    if ($_column == null) return null;
+    final manager = $$HarnessAccountsTableTableTableManager(
+      $_db,
+      $_db.harnessAccountsTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -16057,6 +16933,29 @@ class $$SessionTableTableFilterComposer
     return composer;
   }
 
+  $$HarnessAccountsTableTableFilterComposer get accountId {
+    final $$HarnessAccountsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.harnessAccountsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HarnessAccountsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.harnessAccountsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   Expression<bool> scheduledTasksTableRefs(
     Expression<bool> Function($$ScheduledTasksTableTableFilterComposer f) f,
   ) {
@@ -16541,6 +17440,30 @@ class $$SessionTableTableOrderingComposer
         );
     return composer;
   }
+
+  $$HarnessAccountsTableTableOrderingComposer get accountId {
+    final $$HarnessAccountsTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.accountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
 }
 
 class $$SessionTableTableAnnotationComposer
@@ -16740,6 +17663,30 @@ class $$SessionTableTableAnnotationComposer
               }) => $$ScheduledTasksTableTableAnnotationComposer(
                 $db: $db,
                 $table: $db.scheduledTasksTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$HarnessAccountsTableTableAnnotationComposer get accountId {
+    final $$HarnessAccountsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.accountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
                 $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
                 joinBuilder: joinBuilder,
                 $removeJoinBuilderFromRootComposer:
@@ -17033,6 +17980,7 @@ class $$SessionTableTableTableManager
             bool parentSessionId,
             bool forkedFromSessionId,
             bool scheduledTaskId,
+            bool accountId,
             bool scheduledTasksTableRefs,
             bool sessionContinuationTableRefs,
             bool sideChatExchangesTableRefs,
@@ -17087,6 +18035,7 @@ class $$SessionTableTableTableManager
                 Value<String?> forkedFromSessionId = const Value.absent(),
                 Value<String?> forkedFromTitle = const Value.absent(),
                 Value<String?> scheduledTaskId = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
               }) => SessionTableCompanion(
                 sessionId: sessionId,
                 backendSessionId: backendSessionId,
@@ -17116,6 +18065,7 @@ class $$SessionTableTableTableManager
                 forkedFromSessionId: forkedFromSessionId,
                 forkedFromTitle: forkedFromTitle,
                 scheduledTaskId: scheduledTaskId,
+                accountId: accountId,
               ),
           createCompanionCallback:
               ({
@@ -17148,6 +18098,7 @@ class $$SessionTableTableTableManager
                 Value<String?> forkedFromSessionId = const Value.absent(),
                 Value<String?> forkedFromTitle = const Value.absent(),
                 Value<String?> scheduledTaskId = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
               }) => SessionTableCompanion.insert(
                 sessionId: sessionId,
                 backendSessionId: backendSessionId,
@@ -17177,6 +18128,7 @@ class $$SessionTableTableTableManager
                 forkedFromSessionId: forkedFromSessionId,
                 forkedFromTitle: forkedFromTitle,
                 scheduledTaskId: scheduledTaskId,
+                accountId: accountId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -17192,6 +18144,7 @@ class $$SessionTableTableTableManager
                 parentSessionId = false,
                 forkedFromSessionId = false,
                 scheduledTaskId = false,
+                accountId = false,
                 scheduledTasksTableRefs = false,
                 sessionContinuationTableRefs = false,
                 sideChatExchangesTableRefs = false,
@@ -17278,6 +18231,17 @@ class $$SessionTableTableTableManager
                                 ._scheduledTaskIdTable(db),
                             referencedColumn: $$SessionTableTableReferences
                                 ._scheduledTaskIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (accountId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.accountId,
+                            referencedTable: $$SessionTableTableReferences
+                                ._accountIdTable(db),
+                            referencedColumn: $$SessionTableTableReferences
+                                ._accountIdTable(db)
                                 .id,
                           ) as T;
                         }
@@ -17511,6 +18475,7 @@ typedef $$SessionTableTableProcessedTableManager =
         bool parentSessionId,
         bool forkedFromSessionId,
         bool scheduledTaskId,
+        bool accountId,
         bool scheduledTasksTableRefs,
         bool sessionContinuationTableRefs,
         bool sideChatExchangesTableRefs,
@@ -18262,6 +19227,7 @@ typedef $$NewSessionDefaultsTableTableCreateCompanionBuilder =
       Value<String?> agent,
       Value<AgentModel?> agentModel,
       Value<bool> fastMode,
+      Value<String?> accountId,
     });
 typedef $$NewSessionDefaultsTableTableUpdateCompanionBuilder =
     NewSessionDefaultsTableCompanion Function({
@@ -18269,7 +19235,41 @@ typedef $$NewSessionDefaultsTableTableUpdateCompanionBuilder =
       Value<String?> agent,
       Value<AgentModel?> agentModel,
       Value<bool> fastMode,
+      Value<String?> accountId,
     });
+
+final class $$NewSessionDefaultsTableTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $NewSessionDefaultsTableTable,
+          NewSessionDefaultsTableData
+        > {
+  $$NewSessionDefaultsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $HarnessAccountsTableTable _accountIdTable(_$AppDatabase db) =>
+      db.harnessAccountsTable.createAlias(
+        'new_session_defaults_table__account_id__harness_accounts__id',
+      );
+
+  $$HarnessAccountsTableTableProcessedTableManager? get accountId {
+    final $_column = $_itemColumn<String>('account_id');
+    if ($_column == null) return null;
+    final manager = $$HarnessAccountsTableTableTableManager(
+      $_db,
+      $_db.harnessAccountsTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
 
 class $$NewSessionDefaultsTableTableFilterComposer
     extends Composer<_$AppDatabase, $NewSessionDefaultsTableTable> {
@@ -18300,6 +19300,29 @@ class $$NewSessionDefaultsTableTableFilterComposer
     column: $table.fastMode,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$HarnessAccountsTableTableFilterComposer get accountId {
+    final $$HarnessAccountsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.harnessAccountsTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HarnessAccountsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.harnessAccountsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$NewSessionDefaultsTableTableOrderingComposer
@@ -18330,6 +19353,30 @@ class $$NewSessionDefaultsTableTableOrderingComposer
     column: $table.fastMode,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$HarnessAccountsTableTableOrderingComposer get accountId {
+    final $$HarnessAccountsTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.accountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
 }
 
 class $$NewSessionDefaultsTableTableAnnotationComposer
@@ -18355,6 +19402,30 @@ class $$NewSessionDefaultsTableTableAnnotationComposer
 
   GeneratedColumn<bool> get fastMode =>
       $composableBuilder(column: $table.fastMode, builder: (column) => column);
+
+  $$HarnessAccountsTableTableAnnotationComposer get accountId {
+    final $$HarnessAccountsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.accountId,
+          referencedTable: $db.harnessAccountsTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$HarnessAccountsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.harnessAccountsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
 }
 
 class $$NewSessionDefaultsTableTableTableManager
@@ -18370,14 +19441,10 @@ class $$NewSessionDefaultsTableTableTableManager
           $$NewSessionDefaultsTableTableUpdateCompanionBuilder,
           (
             NewSessionDefaultsTableData,
-            BaseReferences<
-              _$AppDatabase,
-              $NewSessionDefaultsTableTable,
-              NewSessionDefaultsTableData
-            >,
+            $$NewSessionDefaultsTableTableReferences,
           ),
           NewSessionDefaultsTableData,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool accountId})
         > {
   $$NewSessionDefaultsTableTableTableManager(
     _$AppDatabase db,
@@ -18407,11 +19474,13 @@ class $$NewSessionDefaultsTableTableTableManager
                 Value<String?> agent = const Value.absent(),
                 Value<AgentModel?> agentModel = const Value.absent(),
                 Value<bool> fastMode = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
               }) => NewSessionDefaultsTableCompanion(
                 pluginId: pluginId,
                 agent: agent,
                 agentModel: agentModel,
                 fastMode: fastMode,
+                accountId: accountId,
               ),
           createCompanionCallback:
               ({
@@ -18419,11 +19488,13 @@ class $$NewSessionDefaultsTableTableTableManager
                 Value<String?> agent = const Value.absent(),
                 Value<AgentModel?> agentModel = const Value.absent(),
                 Value<bool> fastMode = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
               }) => NewSessionDefaultsTableCompanion.insert(
                 pluginId: pluginId,
                 agent: agent,
                 agentModel: agentModel,
                 fastMode: fastMode,
+                accountId: accountId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -18432,15 +19503,51 @@ class $$NewSessionDefaultsTableTableTableManager
                     $NewSessionDefaultsTableTable,
                     NewSessionDefaultsTableData
                   >(table),
-                  BaseReferences<
-                    _$AppDatabase,
-                    $NewSessionDefaultsTableTable,
-                    NewSessionDefaultsTableData
-                  >(db, table, e),
+                  $$NewSessionDefaultsTableTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({accountId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (accountId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.accountId,
+                        referencedTable:
+                            $$NewSessionDefaultsTableTableReferences
+                                ._accountIdTable(db),
+                        referencedColumn:
+                            $$NewSessionDefaultsTableTableReferences
+                                ._accountIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ),
       );
 }
@@ -18455,16 +19562,9 @@ typedef $$NewSessionDefaultsTableTableProcessedTableManager =
       $$NewSessionDefaultsTableTableAnnotationComposer,
       $$NewSessionDefaultsTableTableCreateCompanionBuilder,
       $$NewSessionDefaultsTableTableUpdateCompanionBuilder,
-      (
-        NewSessionDefaultsTableData,
-        BaseReferences<
-          _$AppDatabase,
-          $NewSessionDefaultsTableTable,
-          NewSessionDefaultsTableData
-        >,
-      ),
+      (NewSessionDefaultsTableData, $$NewSessionDefaultsTableTableReferences),
       NewSessionDefaultsTableData,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool accountId})
     >;
 typedef $$AcceptedPromptsTableTableCreateCompanionBuilder =
     AcceptedPromptsTableCompanion Function({
@@ -25790,6 +26890,8 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$ProjectsTableTableTableManager get projectsTable =>
       $$ProjectsTableTableTableManager(_db, _db.projectsTable);
+  $$HarnessAccountsTableTableTableManager get harnessAccountsTable =>
+      $$HarnessAccountsTableTableTableManager(_db, _db.harnessAccountsTable);
   $$ScheduledTasksTableTableTableManager get scheduledTasksTable =>
       $$ScheduledTasksTableTableTableManager(_db, _db.scheduledTasksTable);
   $$SessionTableTableTableManager get sessionTable =>

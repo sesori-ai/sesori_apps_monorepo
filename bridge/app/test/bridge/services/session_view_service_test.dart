@@ -418,6 +418,7 @@ Session _session({required String id, int? archivedAt}) => Session(
   pinOrder: null,
   scheduledTask: null,
   interruption: null,
+  accountId: null,
 );
 
 class const _Watches({required final Map<String, List<SessionPullRequestWatch>> _bySession})

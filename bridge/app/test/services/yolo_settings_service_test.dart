@@ -146,6 +146,7 @@ class _FakeSessionMutationDispatcher() implements SessionMutationDispatcher {
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
   }
 

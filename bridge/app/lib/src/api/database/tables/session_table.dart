@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../converters/agent_model_converter.dart";
 import "../database.dart";
+import "harness_accounts_table.dart";
 import "projects_table.dart";
 import "scheduled_tasks_table.dart";
 
@@ -102,6 +103,10 @@ class SessionTable() extends Table {
   TextColumn get scheduledTaskId =>
       text().nullable().references(ScheduledTasksTable, #id, onDelete: KeyAction.setNull)();
 
+  /// The added harness account this session runs on. Null for the computer's
+  /// own login, which is also where removing the account returns it.
+  TextColumn get accountId => text().nullable().references(HarnessAccountsTable, #id, onDelete: KeyAction.setNull)();
+
   @override
   bool get withoutRowId => true;
 
@@ -140,5 +145,6 @@ sealed class const SessionDto._() with _$SessionDto, $SessionTableTableToColumns
     required String? forkedFromSessionId,
     required String? forkedFromTitle,
     required String? scheduledTaskId,
+    required String? accountId,
   }) = _SessionDto;
 }

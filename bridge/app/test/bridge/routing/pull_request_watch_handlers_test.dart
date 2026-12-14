@@ -154,6 +154,7 @@ class const _Views() implements SessionViewService {
     pinOrder: null,
     scheduledTask: null,
     interruption: null,
+    accountId: null,
   );
 
   @override

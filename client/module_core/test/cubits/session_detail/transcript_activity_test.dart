@@ -53,6 +53,7 @@ Session _child({required String id, required int? createdAt}) => Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 MessagePart _tool({required ToolStatus status}) => MessagePart.tool(

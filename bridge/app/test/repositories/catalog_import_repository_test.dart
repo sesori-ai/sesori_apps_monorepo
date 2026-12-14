@@ -3016,6 +3016,7 @@ SessionDto _sessionRow({
   int? pinOrder,
 }) {
   return SessionDto(
+    accountId: null,
     fastMode: false,
     sessionId: sessionId,
     backendSessionId: backendSessionId,

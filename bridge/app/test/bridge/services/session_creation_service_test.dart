@@ -4,6 +4,7 @@ import "dart:io";
 
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/new_session_defaults_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
@@ -12,6 +13,7 @@ import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
+import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/models/project_not_found_exception.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/new_session_defaults_repository.dart";
@@ -23,6 +25,8 @@ import "package:sesori_bridge/src/repositories/session_metadata_repository.dart"
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
+import "package:sesori_bridge/src/services/harness_account_not_found_exception.dart";
+import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_deletion_service.dart";
@@ -115,6 +119,9 @@ void main() {
       mutations = [];
       mutationDispatcher.mutations.listen(mutations.add);
       service = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
@@ -155,6 +162,7 @@ void main() {
             agent: null,
             model: null,
             command: null,
+            accountId: null,
           ),
         ),
         throwsA(
@@ -166,6 +174,28 @@ void main() {
       expect(worktreeService.prepareCalls, isZero);
       expect(plugin.createCalls, isZero);
       expect(await db.sessionDao.getSession(sessionId: "backend-session"), isNull);
+    });
+
+    test("rejects an unknown account before plugin and creation side effects", () async {
+      await expectLater(
+        service.createSession(request: _accountRequest(accountId: "missing")),
+        throwsA(isA<HarnessAccountNotFoundException>()),
+      );
+
+      expect(plugin.createCalls, isZero);
+      expect(await defaultsRepository.readAccountId(pluginId: "fake"), isNull);
+    });
+
+    test("stores the chosen account on the session and remembers it for the harness", () async {
+      await HarnessAccountDao(database: db).insertAccount(
+        account: const HarnessAccountDto(id: "work", pluginId: "fake", label: "Work", createdAt: 1),
+      );
+
+      final created = await service.createSession(request: _accountRequest(accountId: "work"));
+      await service.drain();
+
+      expect((await db.sessionDao.getSession(sessionId: created.id))?.accountId, "work");
+      expect(await defaultsRepository.readAccountId(pluginId: "fake"), "work");
     });
 
     test("starts metadata only after backend creation is accepted", () async {
@@ -193,6 +223,9 @@ void main() {
         sessionOperationDispatcher: localOperationDispatcher,
       );
       final localService = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
@@ -216,6 +249,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -248,6 +282,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -272,6 +307,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
       await service.drain();
@@ -298,6 +334,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
       await generateStarted.future;
@@ -331,6 +368,7 @@ void main() {
             agent: null,
             model: null,
             command: null,
+            accountId: null,
           ),
         );
         await service.drain();
@@ -356,6 +394,9 @@ void main() {
         sessionOperationDispatcher: localOperationDispatcher,
       );
       final localService = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: repository,
@@ -379,6 +420,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -412,6 +454,7 @@ void main() {
             agent: null,
             model: PromptModel(providerID: "provider", modelID: "withdrawn"),
             command: "review",
+            accountId: null,
           ),
         ),
         throwsA(
@@ -449,6 +492,7 @@ void main() {
             agent: null,
             model: PromptModel(providerID: "provider", modelID: "withdrawn"),
             command: "review",
+            accountId: null,
           ),
           scheduledRun: (taskId: "stk_nightly", approvalOverride: SessionApprovalMode.yolo),
           runContext: null,
@@ -479,6 +523,7 @@ void main() {
           agent: "build",
           model: PromptModel(providerID: "provider", modelID: "model"),
           command: null,
+          accountId: null,
         ),
       );
 
@@ -543,6 +588,7 @@ void main() {
           agent: "build",
           model: null,
           command: null,
+          accountId: null,
         ),
         scheduledRun: (taskId: task.id, approvalOverride: SessionApprovalMode.yolo),
         runContext: runNote,
@@ -576,6 +622,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
         scheduledRun: (taskId: "stk_deleted", approvalOverride: SessionApprovalMode.yolo),
         runContext: null,
@@ -589,6 +636,9 @@ void main() {
     test("returns without waiting for defaults persistence", () async {
       final gatedDefaultsRepository = _GatedNewSessionDefaultsRepository();
       final localService = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: singlePluginSessionRepository(
@@ -617,6 +667,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
       unawaited(creation.then((_) => creationCompleted = true));
@@ -637,6 +688,9 @@ void main() {
 
     test("a defaults write failure does not turn a durable creation into a retryable failure", () async {
       final localService = SessionCreationService(
+        harnessAccountService: HarnessAccountService(
+          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
+        ),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: singlePluginSessionRepository(
@@ -667,6 +721,7 @@ void main() {
             agent: null,
             model: null,
             command: null,
+            accountId: null,
           ),
         );
         await Future<void>.delayed(Duration.zero);
@@ -696,6 +751,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
       await service.drain();
@@ -744,6 +800,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -776,6 +833,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
       await service.drain();
@@ -819,6 +877,7 @@ void main() {
           agent: null,
           model: null,
           command: "review",
+          accountId: null,
         ),
       );
       await service.drain();
@@ -838,6 +897,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -862,6 +922,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -998,6 +1059,7 @@ void main() {
             agent: null,
             model: null,
             command: null,
+            accountId: null,
           ),
         ),
       );
@@ -1054,6 +1116,7 @@ void main() {
           agent: null,
           model: null,
           command: null,
+          accountId: null,
         ),
       );
 
@@ -1132,12 +1195,29 @@ class _FakeWorktreeService({required super.worktreeRepository}) extends Worktree
   }
 }
 
+CreateSessionRequest _accountRequest({required String accountId}) => CreateSessionRequest(
+  commandSource: null,
+  projectId: "/repo",
+  pluginId: "fake",
+  dedicatedWorktree: false,
+  parts: const [PromptPart.text(text: "Build it")],
+  variant: null,
+  agent: null,
+  model: null,
+  command: null,
+  accountId: accountId,
+);
+
 class _GatedNewSessionDefaultsRepository() implements NewSessionDefaultsRepository {
   final Completer<void> writeStarted = Completer<void>();
   final Completer<void> writeGate = Completer<void>();
 
   @override
-  Future<void> write({required String pluginId, required SessionPromptDefaults defaults}) async {
+  Future<void> write({
+    required String pluginId,
+    required SessionPromptDefaults defaults,
+    required String? accountId,
+  }) async {
     writeStarted.complete();
     await writeGate.future;
   }
@@ -1148,7 +1228,7 @@ class _GatedNewSessionDefaultsRepository() implements NewSessionDefaultsReposito
 
 class _ThrowingNewSessionDefaultsRepository() implements NewSessionDefaultsRepository {
   @override
-  Future<void> write({required String pluginId, required SessionPromptDefaults defaults}) {
+  Future<void> write({required String pluginId, required SessionPromptDefaults defaults, required String? accountId}) {
     return Future.error(StateError("defaults write failed"));
   }
 
@@ -1166,6 +1246,7 @@ const _imageOnlyRequest = CreateSessionRequest(
   agent: null,
   model: null,
   command: null,
+  accountId: null,
 );
 
 Matcher _pluginText(Object? text) => isA<PluginPromptPartText>().having((part) => part.text, "text", text);

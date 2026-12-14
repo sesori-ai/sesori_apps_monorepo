@@ -411,6 +411,7 @@ Session _session({required String? title}) => Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 MessageWithParts _user({required String text}) => MessageWithParts(

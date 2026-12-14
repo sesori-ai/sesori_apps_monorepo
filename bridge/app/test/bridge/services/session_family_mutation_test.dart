@@ -546,6 +546,7 @@ class _SessionRecord({
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 }
 

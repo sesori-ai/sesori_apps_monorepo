@@ -7,7 +7,7 @@ account in step 2, re-sign-in keeps the account id) recorded in step 1c.
 | Step | Title | Depends on | Status |
 |---|---|---|---|
 | 1 | 🌿 [harness-accounts] Plan multiple harness accounts [step 1/10] | — | merged (#3325), decisions recorded in step 1b |
-| 2 | 🚧 [harness-accounts] Account storage, wire fields and routes [step 2/10] | 1 | not started |
+| 2 | 🚧 [harness-accounts] Account storage, wire fields and routes [step 2/10] | 1 | in review |
 | 3 | ⚙️ [harness-accounts] Plugin interface and sign-in target for accounts [step 3/10] | 2 | not started |
 | 4 | 🚧 [harness-accounts] Claude Code accounts through setup-token [step 4/10] | 3 | not started |
 | 5 | ⚙️ [harness-accounts] Codex account sign-in and token store [step 5/10] | 3 | not started |

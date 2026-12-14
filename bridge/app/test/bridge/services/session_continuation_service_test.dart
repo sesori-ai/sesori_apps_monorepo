@@ -478,6 +478,7 @@ class _Sessions() implements SessionRepository {
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
   @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {

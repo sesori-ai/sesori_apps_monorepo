@@ -5,6 +5,8 @@ part of 'session_wake_up_dao.dart';
 // ignore_for_file: type=lint
 mixin _$SessionWakeUpDaoMixin on DatabaseAccessor<AppDatabase> {
   $ProjectsTableTable get projectsTable => attachedDatabase.projectsTable;
+  $HarnessAccountsTableTable get harnessAccountsTable =>
+      attachedDatabase.harnessAccountsTable;
   $ScheduledTasksTableTable get scheduledTasksTable =>
       attachedDatabase.scheduledTasksTable;
   $SessionTableTable get sessionTable => attachedDatabase.sessionTable;
@@ -18,6 +20,11 @@ class SessionWakeUpDaoManager {
   SessionWakeUpDaoManager(this._db);
   $$ProjectsTableTableTableManager get projectsTable =>
       $$ProjectsTableTableTableManager(_db.attachedDatabase, _db.projectsTable);
+  $$HarnessAccountsTableTableTableManager get harnessAccountsTable =>
+      $$HarnessAccountsTableTableTableManager(
+        _db.attachedDatabase,
+        _db.harnessAccountsTable,
+      );
   $$ScheduledTasksTableTableTableManager get scheduledTasksTable =>
       $$ScheduledTasksTableTableTableManager(
         _db.attachedDatabase,

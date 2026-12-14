@@ -166,6 +166,7 @@ class FakeSessionDao() {
     required String pluginId,
   }) async {
     _sessions[sessionId] = SessionDto(
+      accountId: null,
       fastMode: false,
       sessionId: sessionId,
       backendSessionId: backendSessionId,
@@ -235,6 +236,7 @@ Session _deletedSessionInfo(String sessionId) => Session(
   scheduledTask: null,
   interruption: null,
   forkedFrom: null,
+  accountId: null,
 );
 
 Future<void> recordSessionBinding({
@@ -303,6 +305,7 @@ Session _sharedSessionFromPlugin(PluginSession session, String pluginId) {
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 }
 
@@ -486,6 +489,7 @@ class FakeSessionRepository({
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
   }
 
@@ -587,6 +591,7 @@ class FakeSessionRepository({
     required String? lastAgent,
     required AgentModel? lastAgentModel,
     required ScheduledRunSessionLink? scheduledRun,
+    required String? accountId,
     required Future<void> Function({required String sessionId})? completeInTransaction,
     required PluginPromptOrigin origin,
   }) async => const Session(
@@ -606,6 +611,7 @@ class FakeSessionRepository({
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 
   SessionPage sessionPage = (

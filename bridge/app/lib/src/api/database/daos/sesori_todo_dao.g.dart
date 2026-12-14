@@ -7,6 +7,8 @@ mixin _$SesoriTodoDaoMixin on DatabaseAccessor<AppDatabase> {
   $SesoriProfilesTableTable get sesoriProfilesTable =>
       attachedDatabase.sesoriProfilesTable;
   $ProjectsTableTable get projectsTable => attachedDatabase.projectsTable;
+  $HarnessAccountsTableTable get harnessAccountsTable =>
+      attachedDatabase.harnessAccountsTable;
   $ScheduledTasksTableTable get scheduledTasksTable =>
       attachedDatabase.scheduledTasksTable;
   $SessionTableTable get sessionTable => attachedDatabase.sessionTable;
@@ -27,6 +29,11 @@ class SesoriTodoDaoManager {
       );
   $$ProjectsTableTableTableManager get projectsTable =>
       $$ProjectsTableTableTableManager(_db.attachedDatabase, _db.projectsTable);
+  $$HarnessAccountsTableTableTableManager get harnessAccountsTable =>
+      $$HarnessAccountsTableTableTableManager(
+        _db.attachedDatabase,
+        _db.harnessAccountsTable,
+      );
   $$ScheduledTasksTableTableTableManager get scheduledTasksTable =>
       $$ScheduledTasksTableTableTableManager(
         _db.attachedDatabase,

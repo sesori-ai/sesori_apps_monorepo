@@ -20,6 +20,7 @@ _SessionOptionsResponse _$SessionOptionsResponseFromJson(Map json) =>
           : SessionPromptDefaults.fromJson(
               Map<String, dynamic>.from(json['lastUsedPromptDefaults'] as Map),
             ),
+      lastUsedAccountId: json['lastUsedAccountId'] as String?,
       stale: json['stale'] as bool? ?? false,
     );
 
@@ -30,5 +31,6 @@ Map<String, dynamic> _$SessionOptionsResponseToJson(
   'providers': instance.providers.toJson(),
   'commands': instance.commands.toJson(),
   'lastUsedPromptDefaults': ?instance.lastUsedPromptDefaults?.toJson(),
+  'lastUsedAccountId': ?instance.lastUsedAccountId,
   'stale': instance.stale,
 };

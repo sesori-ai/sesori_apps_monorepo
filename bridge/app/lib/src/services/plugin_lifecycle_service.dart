@@ -140,6 +140,7 @@ class PluginLifecycleService({
   final Set<String> _deferredReadyPluginIds = {};
   final Map<String, ({Duration duration, Timer timer})> _idleTimers = {};
   _PluginManagementSnapshot? _lastPublishedManagementSnapshot;
+  Map<String, List<HarnessAccountSummary>> _accountsByPluginId = const {};
   final Random _random = Random.secure();
   bool _disposing = false;
 
@@ -289,6 +290,13 @@ class PluginLifecycleService({
   }
 
   Stream<List<PluginMetadata>> get metadataSnapshots => _metadataSubject.stream;
+
+  /// Takes the accounts added for each harness, as the management snapshot
+  /// lists them, and republishes the snapshot when they changed.
+  void replaceAccounts({required Map<String, List<HarnessAccountSummary>> accountsByPluginId}) {
+    _accountsByPluginId = accountsByPluginId;
+    _publishManagementIfChanged();
+  }
 
   Stream<List<String>> get readyPluginIds => _readyPluginIdsSubject.stream;
 
@@ -1435,6 +1443,7 @@ class PluginLifecycleService({
       mcpScopes: {for (final scope in plugin.mcpScopes) _mapMcpScope(scope: scope)},
       actionHint: setup.actionHint ?? _managementActionHint(snapshot.state),
       failureReason: _failureReason(snapshot: snapshot),
+      accounts: _accountsByPluginId[plugin.id] ?? const [],
     );
   }
 

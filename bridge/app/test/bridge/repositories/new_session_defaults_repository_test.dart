@@ -14,6 +14,7 @@ void main() {
     );
 
     await repository.write(
+      accountId: null,
       pluginId: "plugin-a",
       defaults: const SessionPromptDefaults(
         agent: "build",
@@ -21,6 +22,7 @@ void main() {
       ),
     );
     await repository.write(
+      accountId: null,
       pluginId: "plugin-b",
       defaults: const SessionPromptDefaults(
         agent: "review",
@@ -28,6 +30,7 @@ void main() {
       ),
     );
     await repository.write(
+      accountId: null,
       pluginId: "plugin-a",
       defaults: const SessionPromptDefaults(
         agent: "plan",
@@ -61,6 +64,7 @@ void main() {
     );
 
     await repository.write(
+      accountId: null,
       pluginId: "plugin-a",
       defaults: const SessionPromptDefaults(
         agent: "build",
@@ -68,6 +72,7 @@ void main() {
       ),
     );
     await repository.write(
+      accountId: null,
       pluginId: "plugin-a",
       defaults: const SessionPromptDefaults(agent: null, model: null),
     );

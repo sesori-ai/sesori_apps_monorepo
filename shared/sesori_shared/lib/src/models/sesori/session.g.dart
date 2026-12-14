@@ -97,6 +97,7 @@ _Session _$SessionFromJson(Map json) => _Session(
           )
           .toList() ??
       const <SessionPullRequestWatch>[],
+  accountId: json['accountId'] as String?,
 );
 
 Map<String, dynamic> _$SessionToJson(_Session instance) => <String, dynamic>{
@@ -123,6 +124,7 @@ Map<String, dynamic> _$SessionToJson(_Session instance) => <String, dynamic>{
   'pullRequestWatches': instance.pullRequestWatches
       .map((e) => e.toJson())
       .toList(),
+  'accountId': ?instance.accountId,
 };
 
 const _$SessionApprovalModeEnumMap = {

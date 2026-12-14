@@ -1214,4 +1214,5 @@ SessionOptionsResponse _catalog({required bool modelAvailable}) => SessionOption
   ),
   commands: const CommandListResponse(items: []),
   lastUsedPromptDefaults: null,
+  lastUsedAccountId: null,
 );

@@ -185,6 +185,7 @@ void main() {
         scheduledTask: null,
         interruption: null,
         forkedFrom: null,
+        accountId: null,
       );
 
       tracker.addChild(
@@ -260,6 +261,7 @@ PendingSessionEvent _pending({
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
   return PendingSessionEvent(
     pluginId: pluginId,

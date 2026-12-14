@@ -23,6 +23,7 @@ class NewSessionDefaultsDao({required AppDatabase database})
           agent: Value(row.agent),
           agentModel: Value(row.agentModel),
           fastMode: Value(row.fastMode),
+          accountId: Value(row.accountId),
         ),
         target: [newSessionDefaultsTable.pluginId],
       ),

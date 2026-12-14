@@ -108,6 +108,7 @@ class _FakeYoloSettingsService() implements YoloSettingsService {
       scheduledTask: null,
       interruption: null,
       forkedFrom: null,
+      accountId: null,
     );
   }
 

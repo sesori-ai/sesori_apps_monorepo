@@ -274,14 +274,16 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
   }
 
   /// Writes what a fork takes beyond [insertSession]: its origin, its own
-  /// [title], and the origin's [branchName]. A fork never inherits the
-  /// origin's approval override, so the row follows the bridge setting.
+  /// [title], and the origin's [branchName] and [accountId]. A fork never
+  /// inherits the origin's approval override, so the row follows the bridge
+  /// setting.
   Future<void> setForkOrigin({
     required String sessionId,
     required String forkedFromSessionId,
     required String? forkedFromTitle,
     required String? title,
     required String? branchName,
+    required String? accountId,
   }) async {
     await (update(sessionTable)..where((t) => t.sessionId.equals(sessionId))).write(
       SessionTableCompanion(
@@ -290,7 +292,15 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
         title: Value(title),
         branchName: Value(branchName),
         approvalOverride: const Value(null),
+        accountId: Value(accountId),
       ),
+    );
+  }
+
+  /// Puts [sessionId] on the added harness account [accountId].
+  Future<void> setAccount({required String sessionId, required String accountId}) async {
+    await (update(sessionTable)..where((t) => t.sessionId.equals(sessionId))).write(
+      SessionTableCompanion(accountId: Value(accountId)),
     );
   }
 

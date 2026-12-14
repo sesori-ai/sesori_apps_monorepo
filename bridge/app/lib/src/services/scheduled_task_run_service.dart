@@ -457,6 +457,8 @@ class ScheduledTaskRunService({
           variant: settings.variant,
           fastMode: settings.fastMode,
           dedicatedWorktree: definition.dedicatedWorktree,
+          // Scheduled runs use the computer's own login.
+          accountId: null,
         ),
         scheduledRun: (taskId: task.id, approvalOverride: _approvalOverride(mode: definition.approvalMode)),
         runContext: _runContextOf(task: task, commandNote: commandNote),

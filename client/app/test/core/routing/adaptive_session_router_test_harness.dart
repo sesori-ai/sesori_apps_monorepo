@@ -336,6 +336,7 @@ Session adaptiveTestSession({
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
+    accountId: null,
   );
 }
 

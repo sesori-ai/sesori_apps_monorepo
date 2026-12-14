@@ -170,7 +170,7 @@ inline or through a bash script, never a zsh variable.
   sessions, so their account rides on their session row.
 - **Remembered account (Q5 B):** `new_session_defaults_table.accountId` holds the last account picked per harness for
   an app-started session (null = the computer's login). The bridge writes it when the app creates a session and returns
-  it with the other remembered new-session choices (`SessionPromptDefaults.accountId` in the session options response),
+  it in the session options response (`SessionOptionsResponse.lastUsedAccountId`, beside `lastUsedPromptDefaults`),
   so the picker preselects it. Agents and the orchestrator neither read nor write it.
 - **Scheduled tasks:** deferred; phase 1 scheduled runs use the computer's login.
 - **Harness change of an agent** (`SesoriAgentService._moveAgent`, which creates a new session): the new session uses
@@ -181,8 +181,9 @@ inline or through a bash script, never a zsh variable.
   `writeRestrictedFile`, 0600 in a 0700 dir). Claude stores `{token}`; Codex stores
   `{accessToken, refreshToken, idToken, chatgptAccountId, expiresAt}`. The bridge app never sees a secret; the plugins
   never see the label list.
-- **Removal (Q4 A):** sessions on a removed account fall back to the computer's login; the remove dialog shows the
-  affected session count.
+- **Removal (Q4 A):** sessions on a removed account fall back to the computer's login (foreign keys with
+  `ON DELETE SET NULL` null `accountId` on sessions and defaults); the remove dialog shows the affected session count,
+  whose wire source comes with step 7.
 
 ### Plugin interface (narrow, concrete)
 
@@ -257,7 +258,8 @@ inline or through a bash script, never a zsh variable.
   response. The account keeps its id and label, so sessions on it stay valid; on completion only its token is replaced.
 - `DELETE /plugin/:id/accounts/:accountId`.
 - `CreateSessionRequest.accountId: String?` (null = computer login). `Session.accountId: String?` so the app can show
-  it. `SessionPromptDefaults.accountId: String?` returns the remembered pick (Q5 B).
+  it. `SessionOptionsResponse.lastUsedAccountId: String?` returns the remembered pick (Q5 B); `SessionPromptDefaults`
+  stays unchanged because it also describes a session's own prompt choices.
 - Agents and orchestrator: the `create_agent` and `list_harnesses` MCP tools gain an optional `account` (id; the list
   shows labels); `SesoriSetupRequest.accountId: String?` (Q3 A: the orchestrator gets its own pick). An agent created without
   `account` uses the computer's login (Q5).
@@ -290,11 +292,13 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    migration, `accountId` on `sessions_table`, `new_session_defaults_table`; `HarnessAccountDao`,
    `HarnessAccountRepository`, `HarnessAccountService`; `HarnessAccountSummary`, `PluginManagementCapability.accounts`,
    `PluginManagementMetadata.accounts`, `CreateSessionRequest.accountId`, `Session.accountId`, the remembered
-   account per harness (`SessionPromptDefaults.accountId`); account routes (add, sign in again, remove) returning "not
-   supported" until a harness declares the capability.
+   account per harness (`SessionOptionsResponse.lastUsedAccountId`); `DELETE /plugin/:id/accounts/:accountId`.
+   Session create rejects an unknown account with 404. The add and sign-in-again routes move to step 3, where a
+   sign-in target exists to back them.
 3. **Plugin interface for accounts** (~500, mostly mechanical): `PluginAuthenticationTarget`, `suggestedLabel`,
    descriptor `forgetAccount`, `accountId` on every resident-making call in all plugins (others ignore it),
-   `HostJsonStore.updateRestricted`, `PluginLifecycleService` account sign-in target, bridge passes the row's
+   `HostJsonStore.updateRestricted`, `PluginLifecycleService` account sign-in target, `POST /plugin/:id/accounts` and
+   `POST /plugin/:id/accounts/:accountId/authentication`, removal deletes the secret before the row, bridge passes the row's
    `accountId` on each call and on agent harness change.
 4. **Claude Code accounts** (~600): `ClaudeAccountAuthenticationRepository` (setup-token over `spawnTerminal`, auth
    status check), `ClaudeAccountTokenStorage`, launch env on every spawn path, resident restart on account change,
@@ -305,7 +309,7 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    `chatgptAuthTokens`, refresh request handler, proactive refresh, skill roots, merged notifications, stop rules),
    `CodexThreadRoutingTracker` and the one-server-per-thread invariant, tests with a fake app-server.
 7. **App: accounts in harness settings** (~600): `PluginApi` → `PluginManagementCubit` calls, accounts section, add
-   and remove flows reusing the authentication sheet.
+   and remove flows reusing the authentication sheet, and a wire source for the remove dialog's session count (Q4).
 8. **App and MCP: account picker for sessions, agents and orchestrator** (~600): new-session picker and remembered
    default, session label, `create_agent` / `list_harnesses` account, orchestrator pick (Q3 A).
 9. **Reconcile docs:** `docs/HARNESS_CAPABILITIES.md` (Login initiation, new accounts row), new

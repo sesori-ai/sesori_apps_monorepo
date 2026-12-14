@@ -28,6 +28,7 @@ class const SessionCatalogMapper() {
       scheduledTask: null,
       interruption: null,
       forkedFrom: _forkOrigin(row),
+      accountId: row.accountId,
     );
   }
 
