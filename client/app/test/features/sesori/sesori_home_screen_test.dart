@@ -35,7 +35,12 @@ class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> impl
 class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;
 
 class _MutableConnectionOverlayCubit() extends StubConnectionOverlayCubit {
+  int reconnectCalls = 0;
+
   void show(ConnectionOverlayState next) => emit(next);
+
+  @override
+  void reconnect() => reconnectCalls++;
 }
 
 const _profile = SesoriProfileSummary(
@@ -323,6 +328,24 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
     expect(find.byType(ConnectionBanner), findsNothing);
+  });
+
+  testWidgets("a refusal after the disconnected page shows its sentence and a working Reconnect", (tester) async {
+    await tester.pumpWidget(app);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ConnectionBanner), findsNothing);
+
+    // The reconnect to the same computer is refused; the project list stays disconnected.
+    overlay.show(const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.secureConnectionRefused));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
+    expect(find.text("Sesori couldn't verify your computer's identity, so it didn't connect."), findsOneWidget);
+    await tester.tap(find.text("Reconnect"));
+    expect(overlay.reconnectCalls, 1);
   });
 
   testWidgets("with reduced motion, the connection banner comes and goes at once without a layout error", (

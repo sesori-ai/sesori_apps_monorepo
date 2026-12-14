@@ -100,6 +100,14 @@ class const SesoriHomeView({
         _ => null,
       },
     );
+    // A refused handshake is not the offline case the disconnected page
+    // explains, so its banner shows over that page too.
+    final refused = context.select(
+      (ConnectionOverlayCubit cubit) => switch (cubit.state) {
+        ConnectionOverlayConnectionLost(:final reason) => reason != ConnectionLostReason.dropped,
+        _ => false,
+      },
+    );
     void onOpenSettings() => unawaited(context.pushRoute(const AppRoute.settings()));
     // While Sesori can't load, the computer switcher and Settings stay one tap
     // away, as they do with no computer connected, so a phone paired to
@@ -192,11 +200,12 @@ class const SesoriHomeView({
         children: [
           // The chat shows the banner under its header. The disconnected page,
           // over any state, already says the computer is offline, so it keeps
-          // only the status bar's inset, which its header sits below.
+          // only the status bar's inset, which its header sits below, unless
+          // the computer was refused.
           if (state is! SesoriHomeChat || disconnected != null)
             SafeArea(
               bottom: false,
-              child: disconnected == null ? const _AnimatedBanner() : const SizedBox(width: double.infinity),
+              child: disconnected == null || refused ? const _AnimatedBanner() : const SizedBox(width: double.infinity),
             ),
           Expanded(
             child: AnimatedSwitcher(
