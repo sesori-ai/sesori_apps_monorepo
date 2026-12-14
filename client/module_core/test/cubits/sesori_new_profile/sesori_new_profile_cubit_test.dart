@@ -226,7 +226,7 @@ void main() {
   });
 }
 
-const _config = ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a");
+const _config = ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a");
 
 const _connected = ConnectionStatus.connected(
   config: _config,

@@ -16,6 +16,8 @@ class _MockAuthSession() extends Mock implements AuthSession;
 
 class _MockDesktopUpdateService() extends Mock implements DesktopUpdateService;
 
+class _MockHostedBridgeIdentityKeyService() extends Mock implements HostedBridgeIdentityKeyService;
+
 const AuthUser _user = AuthUser(
   id: "account-a",
   provider: AuthProvider.github,
@@ -31,6 +33,7 @@ void main() {
   late BridgeStatusTracker statusTracker;
   late BridgePromptTracker promptTracker;
   late _MockDesktopUpdateService updateService;
+  late _MockHostedBridgeIdentityKeyService identityKeyService;
   late ControlMessageDispatcher dispatcher;
 
   setUp(() async {
@@ -43,6 +46,13 @@ void main() {
     statusTracker = BridgeStatusTracker(bridgeIdStorage: bridgeIdStorage);
     promptTracker = BridgePromptTracker();
     updateService = _MockDesktopUpdateService();
+    identityKeyService = _MockHostedBridgeIdentityKeyService();
+    when(
+      () => identityKeyService.syncIdentityKey(
+        bridgeId: any(named: "bridgeId"),
+        identityKey: any(named: "identityKey"),
+      ),
+    ).thenAnswer((_) async {});
     dispatcher = ControlMessageDispatcher(
       server: server,
       tokenProvider: tokenProvider,
@@ -50,6 +60,7 @@ void main() {
       statusTracker: statusTracker,
       promptTracker: promptTracker,
       updateService: updateService,
+      identityKeyService: identityKeyService,
     );
     await dispatcher.start();
     addTearDown(() async {
@@ -160,17 +171,39 @@ void main() {
     expect(bridgeIdStorage.registration?.bridgeId, "bridge-9");
     expect(bridgeIdStorage.registration?.accountId, "account-a");
     expect(statusTracker.registeredBridge?.accountId, "account-a");
+    verifyNever(
+      () => identityKeyService.syncIdentityKey(
+        bridgeId: any(named: "bridgeId"),
+        identityKey: any(named: "identityKey"),
+      ),
+    );
+  });
+
+  test("a registered identity key goes to the key directory", () async {
+    final WebSocket helper = await connectHelper();
+
+    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "bridge-9", identityKey: "key-9"));
+    await statusTracker.statusStream.firstWhere((status) => status.bridgeId != null);
+    await pumpEventQueue();
+
+    verify(() => identityKeyService.syncIdentityKey(bridgeId: "bridge-9", identityKey: "key-9")).called(1);
   });
 
   test("does not persist a registration when no account is authenticated", () async {
     when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
     final WebSocket helper = await connectHelper();
 
-    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "unowned-bridge", identityKey: null));
+    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "unowned-bridge", identityKey: "key-x"));
     await pumpEventQueue(times: 2);
 
     expect(statusTracker.status.bridgeId, isNull);
     expect(bridgeIdStorage.registration, isNull);
+    verifyNever(
+      () => identityKeyService.syncIdentityKey(
+        bridgeId: any(named: "bridgeId"),
+        identityKey: any(named: "identityKey"),
+      ),
+    );
   });
 
   test("prompt requests land in the prompt tracker", () async {

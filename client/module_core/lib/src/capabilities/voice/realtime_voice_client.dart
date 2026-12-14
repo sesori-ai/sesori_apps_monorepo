@@ -70,8 +70,10 @@ class RealtimeVoiceClient._({
       throw const RealtimeVoiceNotAuthenticatedException();
     }
 
+    final authBase = Uri.parse(authBaseUrl);
     final channel = _channelConnector(
-      uri: Uri.parse(authBaseUrl).replace(scheme: "wss", path: "/voice/realtime"),
+      // A local test build's plain-http auth server takes plain ws.
+      uri: authBase.replace(scheme: authBase.scheme == "http" ? "ws" : "wss", path: "/voice/realtime"),
       headers: {"Authorization": "Bearer $token"},
     );
     // Upgrade failures reach both the stream and `ready`, so the session

@@ -17,10 +17,13 @@ import 'package:sesori_auth/src/auth_manager.dart' as _i655;
 import 'package:sesori_auth/src/client/authenticated_http_api_client.dart'
     as _i463;
 import 'package:sesori_auth/src/client/http_api_client.dart' as _i542;
-import 'package:sesori_auth/src/di/auth_module.dart' as _i992;
+import 'package:sesori_auth/src/di/auth_module.dart' as _i993;
 import 'package:sesori_auth/src/interfaces/auth_session.dart' as _i279;
 import 'package:sesori_auth/src/interfaces/auth_token_provider.dart' as _i264;
+import 'package:sesori_auth/src/interfaces/bridge_identity_key_registrar.dart'
+    as _i369;
 import 'package:sesori_auth/src/interfaces/oauth_flow_provider.dart' as _i798;
+import 'package:sesori_auth/src/key_directory_service.dart' as _i992;
 import 'package:sesori_auth/src/platform/oauth_device_descriptor_provider.dart'
     as _i63;
 import 'package:sesori_auth/src/storage/last_sign_in_storage.dart' as _i661;
@@ -53,6 +56,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i542.HttpApiClient>(
       () => _i542.HttpApiClient(gh<_i519.Client>()),
     );
+    gh.lazySingleton<_i369.BridgeIdentityKeyRegistrar>(
+      () => _i992.KeyDirectoryService(
+        client: gh<_i519.Client>(),
+        tokenStorage: gh<_i164.TokenStorageService>(),
+      ),
+    );
     gh.lazySingleton<_i655.AuthManager>(
       () => _i655.AuthManager.create(
         gh<_i519.Client>(),
@@ -81,4 +90,4 @@ extension GetItInjectableX on _i174.GetIt {
   }
 }
 
-class _$AuthModule extends _i992.AuthModule {}
+class _$AuthModule extends _i993.AuthModule {}

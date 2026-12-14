@@ -30,7 +30,7 @@ class _RecordingRelayClientFactory(final List<RelayClient> _clients) extends Rel
 
   @override
   RelayClient call({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,

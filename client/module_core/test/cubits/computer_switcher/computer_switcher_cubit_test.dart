@@ -24,7 +24,7 @@ class _Locality({required final BehaviorSubject<String?> _localId}) implements A
 }
 
 ConnectionStatus _reconnectingTo({required String? bridgeId}) => ConnectionStatus.reconnecting(
-  config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "t", bridgeId: bridgeId),
+  config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "t", bridgeId: bridgeId),
 );
 
 void main() {

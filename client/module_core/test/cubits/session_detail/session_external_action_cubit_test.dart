@@ -10,11 +10,11 @@ import "package:test/test.dart";
 import "../../services/session_external_action_service_test.dart" show action;
 
 const connected = ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: "first"),
+  config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "first"),
   health: HealthResponse(healthy: true, version: "1.9.2", filesystemAccessDegraded: false),
 );
 const replaced = ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: "second"),
+  config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "second"),
   health: HealthResponse(healthy: true, version: "1.9.2", filesystemAccessDegraded: false),
 );
 

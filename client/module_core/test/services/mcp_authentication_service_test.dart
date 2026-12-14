@@ -36,7 +36,7 @@ class _Locality({required bool local}) implements ActiveBridgeLocality {
   Stream<String?> get localBridgeIdStream => const Stream.empty();
 }
 
-const _config = ServerConnectionConfig(relayHost: "wss://fixture.test", authToken: "fixture", bridgeId: null);
+const _config = ServerConnectionConfig(relayUrl: "wss://fixture.test", authToken: "fixture", bridgeId: null);
 const _connected = ConnectionConnected(
   config: _config,
   health: HealthResponse(healthy: true, version: "1.9.1", filesystemAccessDegraded: false),

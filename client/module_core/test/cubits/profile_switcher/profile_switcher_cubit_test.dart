@@ -33,7 +33,7 @@ const _game = SesoriProfileSummary(
 const _sesori = SesoriState(profiles: [_main, _game], eligibleHarnesses: [_harness]);
 
 ConnectionStatus _connected() => const ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+  config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a"),
   health: HealthResponse(healthy: true, version: "2.0.0", filesystemAccessDegraded: false, bridgeKind: BridgeKind.cli),
 );
 
@@ -145,7 +145,7 @@ void main() {
     status
       ..add(
         const ConnectionStatus.reconnecting(
-          config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+          config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a"),
         ),
       )
       ..add(_connected());

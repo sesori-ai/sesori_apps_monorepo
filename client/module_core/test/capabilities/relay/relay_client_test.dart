@@ -49,7 +49,7 @@ void main() {
   group("RelayClient initial state", () {
     test("starts in disconnected state", () {
       final client = RelayClient(
-        relayHost: "relay.example.com",
+        relayUrl: "relay.example.com",
         cryptoService: RelayCryptoService(),
         roomKeyStorage: MockRoomKeyStorage(),
         authToken: null,
@@ -61,7 +61,7 @@ void main() {
 
     test("isConnected is false before connect() is called", () {
       final client = RelayClient(
-        relayHost: "relay.example.com",
+        relayUrl: "relay.example.com",
         cryptoService: RelayCryptoService(),
         roomKeyStorage: MockRoomKeyStorage(),
         authToken: null,
@@ -73,7 +73,7 @@ void main() {
 
     test("lastCloseCode is null before any connection", () {
       final client = RelayClient(
-        relayHost: "relay.example.com",
+        relayUrl: "relay.example.com",
         cryptoService: RelayCryptoService(),
         roomKeyStorage: MockRoomKeyStorage(),
         authToken: null,

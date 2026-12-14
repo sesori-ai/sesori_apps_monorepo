@@ -26,7 +26,7 @@ void main() {
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -70,7 +70,7 @@ void main() {
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -120,7 +120,7 @@ void main() {
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -162,7 +162,7 @@ void main() {
     final serializationStarted = Completer<void>();
     final serializationGate = Completer<void>();
     final client = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -236,7 +236,7 @@ void main() {
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -308,7 +308,7 @@ void main() {
     final serializationStarted = Completer<void>();
     final serializationGate = Completer<void>();
     final client = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -375,7 +375,7 @@ void main() {
     );
     final expectedBytes = utf8.encode(jsonEncode(request.toJson()));
     final client = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,
@@ -415,7 +415,7 @@ void main() {
     when(roomKeyStorage.getRoomKey).thenAnswer((_) async => roomKey);
     final socket = _FakeWebSocket();
     final client = RelayClient.withChannelConnector(
-      relayHost: "relay.example.com",
+      relayUrl: "relay.example.com",
       cryptoService: RelayCryptoService(),
       roomKeyStorage: roomKeyStorage,
       authToken: null,

@@ -19,7 +19,7 @@ void main() {
     late BehaviorSubject<ConnectionStatus> statusStream;
     late BehaviorSubject<bool> registeredStream;
 
-    const config = ServerConnectionConfig(relayHost: "relay.example.com", authToken: "test-token", bridgeId: null);
+    const config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: null);
     const health = HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false);
     const connected = ConnectionStatus.connected(config: config, health: health);
     const reconnecting = ConnectionStatus.reconnecting(config: config);
@@ -195,12 +195,12 @@ void main() {
 
     test("switching computers stops reading connected at once, and the banner still waits for the grace", () {
       const otherConfig = ServerConnectionConfig(
-        relayHost: "relay.example.com",
+        relayUrl: "relay.example.com",
         authToken: "test-token",
         bridgeId: "br_other",
       );
       const pinnedConfig = ServerConnectionConfig(
-        relayHost: "relay.example.com",
+        relayUrl: "relay.example.com",
         authToken: "test-token",
         bridgeId: "br_pinned",
       );
@@ -223,12 +223,12 @@ void main() {
 
     test("switching computers mid-grace gives the new computer a full grace of its own", () {
       const otherConfig = ServerConnectionConfig(
-        relayHost: "relay.example.com",
+        relayUrl: "relay.example.com",
         authToken: "test-token",
         bridgeId: "br_other",
       );
       const pinnedConfig = ServerConnectionConfig(
-        relayHost: "relay.example.com",
+        relayUrl: "relay.example.com",
         authToken: "test-token",
         bridgeId: "br_pinned",
       );

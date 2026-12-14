@@ -410,7 +410,7 @@ void main() {
       if (targetId != null) {
         statuses.add(
           ConnectionStatus.reconnecting(
-            config: ServerConnectionConfig(relayHost: "relay", authToken: "token", bridgeId: targetId),
+            config: ServerConnectionConfig(relayUrl: "relay", authToken: "token", bridgeId: targetId),
           ),
         );
       }

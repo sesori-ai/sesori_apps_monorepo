@@ -3265,7 +3265,7 @@ void main() {
         choices: [ExternalActionChoice.decline, ExternalActionChoice.cancel],
       );
       const connected = ConnectionStatus.connected(
-        config: ServerConnectionConfig(relayHost: "fixture", authToken: "fixture", bridgeId: "fixture"),
+        config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: "fixture"),
         health: HealthResponse(healthy: true, version: "1.9.2", filesystemAccessDegraded: false),
       );
       final connection = core_testing.MockConnectionService();
@@ -3939,7 +3939,7 @@ void main() {
     await tester.enterText(find.byType(EditableText), "before reconnect");
     final composer = tester.state(find.byType(PromptInput));
 
-    const config = ServerConnectionConfig(relayHost: "relay.example", authToken: null, bridgeId: null);
+    const config = ServerConnectionConfig(relayUrl: "relay.example", authToken: null, bridgeId: null);
     for (final status in [
       const ConnectionStatus.connectionLost(config: config),
       const ConnectionStatus.reconnecting(config: config),

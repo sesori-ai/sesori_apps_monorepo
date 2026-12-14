@@ -183,7 +183,7 @@ const _remoteId = "bridge-remote";
 const _health = HealthResponse(healthy: true, version: "1.9.2", filesystemAccessDegraded: false);
 
 ServerConnectionConfig _config({required String? targetId}) =>
-    ServerConnectionConfig(relayHost: "relay", authToken: "token", bridgeId: targetId);
+    ServerConnectionConfig(relayUrl: "relay", authToken: "token", bridgeId: targetId);
 
 ConnectionStatus _connected({required String targetId}) => ConnectionStatus.connected(
   config: _config(targetId: targetId),

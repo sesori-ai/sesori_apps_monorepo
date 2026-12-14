@@ -17,6 +17,7 @@ Only these types are exported. Everything else is internal (`lib/src/`).
 - `AuthTokenProvider` — read-only access to a fresh token (`getFreshAccessToken()`). Injected by consumers that need a raw token string (e.g. relay WebSocket auth).
 - `OAuthFlowProvider` — drives OAuth login: PKCE generation, auth URL fetch, code exchange. Injected by `LoginCubit`.
 - `AuthSession` — auth state stream, getCurrentUser, logout. Used by consumers such as `ConnectionService`, `LoginCubit`, `SplashCubit` and `SettingsCubit`.
+- `BridgeIdentityKeyRegistrar` — writes a bridge's identity key to the auth server's key directory with the refresh token (`KeyDirectoryService`). Injected by the desktop app's `HostedBridgeIdentityKeyService`, since its hosted bridge holds only an access token.
 
 ### Classes
 
@@ -41,9 +42,11 @@ lib/src/
 │   ├── auth_module.dart    Interface bindings (AuthManager → 3 interfaces)
 │   ├── injection.dart      configureAuthDependencies()
 │   └── injection.config.dart (generated)
+├── key_directory_service.dart  BridgeIdentityKeyRegistrar (refresh-token key directory writes)
 ├── interfaces/
 │   ├── auth_session.dart
 │   ├── auth_token_provider.dart
+│   ├── bridge_identity_key_registrar.dart
 │   └── oauth_flow_provider.dart
 ├── models/
 │   └── auth_state.dart     (+ .freezed.dart)

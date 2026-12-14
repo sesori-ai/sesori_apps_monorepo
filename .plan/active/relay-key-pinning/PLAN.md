@@ -304,8 +304,9 @@ Steps 4 and 5 both stack on step 3 and run in parallel.
     cell.
 - **Fixtures for the matrix.** The standard slots point at the hosted API and relay, so step 7 sets up:
   - **Local services:** the relay from `sesori_relay_server` (`make run`) and the auth server from `sesori_auth_server`
-    at the step-2 head (`npm run start:local`) on a local MongoDB. Bridges use `--relay` and `--auth-backend`. The new
-    app is built with the step-5 `--dart-define` overrides. The v1.16 app is built from a throwaway checkout of the
+    at the step-2 head (`npm start` with a local env; there is no `start:local`) on a local MongoDB. Bridges use `--relay` and `--auth-backend`. The new
+    app is built with the step-5a `--dart-define` overrides `SESORI_AUTH_BASE_URL` and `SESORI_RELAY_URL` (full URLs,
+    scheme included). The v1.16 app is built from a throwaway checkout of the
     `v1.16.0` tag with `authBaseUrl` and `relayHost` edited to the local services, never committed. The simulator
     reaches the host's `localhost` directly. If the local auth server needs decrypted SOPS secrets to start, the
     step stops and asks.

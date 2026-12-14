@@ -26,7 +26,7 @@ class MockRelayClient() extends Mock implements RelayClient;
 
 class _TestRelayClientFactory(
   final RelayClient Function({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,
@@ -37,7 +37,7 @@ class _TestRelayClientFactory(
 
   @override
   RelayClient call({
-    required String relayHost,
+    required String relayUrl,
     required RelayCryptoService cryptoService,
     required RoomKeyStorage roomKeyStorage,
     required String? authToken,
@@ -45,7 +45,7 @@ class _TestRelayClientFactory(
   }) {
     callCount++;
     return _factory(
-      relayHost: relayHost,
+      relayUrl: relayUrl,
       cryptoService: cryptoService,
       roomKeyStorage: roomKeyStorage,
       authToken: authToken,
@@ -84,7 +84,7 @@ void main() {
 
     // The config connectWithFreshAuthToken builds from the stubbed token.
     const config = ServerConnectionConfig(
-      relayHost: relayHost,
+      relayUrl: relayUrl,
       authToken: "fresh-token",
       bridgeId: null,
     );
@@ -186,7 +186,7 @@ void main() {
       final relayClient = MockRelayClient();
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -226,7 +226,7 @@ void main() {
       final relayClient = MockRelayClient();
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -287,7 +287,7 @@ void main() {
 
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -341,7 +341,7 @@ void main() {
 
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -405,7 +405,7 @@ void main() {
       var nextClient = 0;
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -491,7 +491,7 @@ void main() {
         var nextClient = 0;
         final factory = _TestRelayClientFactory(
           ({
-            required String relayHost,
+            required String relayUrl,
             required RelayCryptoService cryptoService,
             required RoomKeyStorage roomKeyStorage,
             required String? authToken,
@@ -573,7 +573,7 @@ void main() {
       var nextClient = 0;
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -631,7 +631,7 @@ void main() {
 
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -689,7 +689,7 @@ void main() {
         var now = DateTime(2025, 1, 1, 12, 0, 0);
         final factory = _TestRelayClientFactory(
           ({
-            required String relayHost,
+            required String relayUrl,
             required RelayCryptoService cryptoService,
             required RoomKeyStorage roomKeyStorage,
             required String? authToken,
@@ -771,7 +771,7 @@ void main() {
       var nextClient = 0;
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -824,7 +824,7 @@ void main() {
 
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -887,7 +887,7 @@ void main() {
       var now = DateTime(2025, 1, 1, 12, 0, 0);
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -973,7 +973,7 @@ void main() {
       var nextClient = 0;
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -1061,7 +1061,7 @@ void main() {
       var nextClient = 0;
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -1122,7 +1122,7 @@ void main() {
 
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -1191,7 +1191,7 @@ void main() {
       var nextClient = 0;
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -1263,7 +1263,7 @@ void main() {
       var nextClient = 0;
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,
@@ -1335,7 +1335,7 @@ void main() {
       var nextClient = 0;
       final factory = _TestRelayClientFactory(
         ({
-          required String relayHost,
+          required String relayUrl,
           required RelayCryptoService cryptoService,
           required RoomKeyStorage roomKeyStorage,
           required String? authToken,

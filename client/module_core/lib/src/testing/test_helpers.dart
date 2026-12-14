@@ -519,7 +519,7 @@ void stubSessionRepositoryGetSession({
 }
 
 void registerCoreFallbackValues() {
-  registerFallbackValue(const ServerConnectionConfig(relayHost: "fake.example.com", authToken: null, bridgeId: null));
+  registerFallbackValue(const ServerConnectionConfig(relayUrl: "fake.example.com", authToken: null, bridgeId: null));
   registerFallbackValue(FakeUri());
   registerFallbackValue(StackTrace.empty);
   registerFallbackValue(testSession());

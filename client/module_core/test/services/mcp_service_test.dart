@@ -21,7 +21,7 @@ const _request = McpInventoryRequest(
   pluginId: "fixture",
   scope: McpSessionScope(sessionId: "session-a"),
 );
-const _config = ServerConnectionConfig(relayHost: "wss://fixture.test/a", authToken: "fixture-a", bridgeId: null);
+const _config = ServerConnectionConfig(relayUrl: "wss://fixture.test/a", authToken: "fixture-a", bridgeId: null);
 const _health = HealthResponse(healthy: true, version: "1.9.1", filesystemAccessDegraded: false);
 
 void main() {
@@ -364,7 +364,7 @@ void main() {
     connection.statuses.add(
       const ConnectionConnected(
         config: ServerConnectionConfig(
-          relayHost: "wss://fixture.test/b",
+          relayUrl: "wss://fixture.test/b",
           authToken: "fixture-b",
           bridgeId: "fixture-b",
         ),
@@ -638,7 +638,7 @@ void main() {
     await load();
     final refresh = service.refresh();
     const next = ServerConnectionConfig(
-      relayHost: "wss://fixture.test/b",
+      relayUrl: "wss://fixture.test/b",
       authToken: "fixture-b",
       bridgeId: null,
     );

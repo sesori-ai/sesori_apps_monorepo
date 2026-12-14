@@ -19,7 +19,7 @@ class MockVoiceCaptureSession() extends Mock implements VoiceCaptureSession;
 class MockConnectionService() extends Mock implements ConnectionService;
 
 ConnectionStatus _connectedTo({required String bridgeId}) => ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "test-token", bridgeId: bridgeId),
+  config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: bridgeId),
   health: const HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
 );
 

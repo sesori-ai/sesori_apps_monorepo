@@ -15,6 +15,7 @@ export "src/client/safe_api_client.dart";
 export "src/di/injection.dart";
 export "src/interfaces/auth_session.dart";
 export "src/interfaces/auth_token_provider.dart";
+export "src/interfaces/bridge_identity_key_registrar.dart";
 export "src/interfaces/oauth_flow_provider.dart";
 export "src/models/auth_login_result.dart";
 export "src/models/auth_secret_key.dart";

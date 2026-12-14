@@ -38,7 +38,7 @@ const FounderCallConfigValues _unset = (
 );
 
 const _connected = ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: "token", bridgeId: null),
+  config: ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "token", bridgeId: null),
   health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
 );
 

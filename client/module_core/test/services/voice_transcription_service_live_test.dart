@@ -136,7 +136,7 @@ void main() {
     when(() => connectionService.currentStatus).thenReturn(
       const ConnectionStatus.connected(
         config: ServerConnectionConfig(
-          relayHost: "relay.example.com",
+          relayUrl: "relay.example.com",
           authToken: "test-token",
           bridgeId: "computer",
         ),

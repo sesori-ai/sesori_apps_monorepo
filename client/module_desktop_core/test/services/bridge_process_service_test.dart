@@ -729,6 +729,7 @@ void main() {
       statusTracker: statusTracker,
       promptTracker: promptTracker,
       updateService: _MockDesktopUpdateService(),
+      identityKeyService: _MockHostedBridgeIdentityKeyService(),
     );
     final BridgeProcessService service = BridgeProcessService.forTesting(
       repository: repository,
@@ -814,6 +815,8 @@ class _ProcessStreamsFixture({required int pid}) {
 class _MockIOSink() extends Mock implements IOSink;
 
 class _MockDesktopUpdateService() extends Mock implements DesktopUpdateService;
+
+class _MockHostedBridgeIdentityKeyService() extends Mock implements HostedBridgeIdentityKeyService;
 
 class _FakeBridgeProcessRepository({required final BridgeProcessStreams streams}) implements BridgeProcessRepository {
   final StreamController<BridgeProcessExit> _exits = StreamController<BridgeProcessExit>.broadcast(sync: true);

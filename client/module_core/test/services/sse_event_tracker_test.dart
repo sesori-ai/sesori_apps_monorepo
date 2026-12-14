@@ -715,7 +715,7 @@ void main() {
     test("switching to another computer clears what the previous one reported", () async {
       const health = HealthResponse(healthy: true, version: "1", filesystemAccessDegraded: false);
       ServerConnectionConfig config({required String bridgeId}) =>
-          ServerConnectionConfig(relayHost: "relay", authToken: "t", bridgeId: bridgeId);
+          ServerConnectionConfig(relayUrl: "relay", authToken: "t", bridgeId: bridgeId);
       statusController.add(
         ConnectionStatus.connected(
           config: config(bridgeId: "a"),

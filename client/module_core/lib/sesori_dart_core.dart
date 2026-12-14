@@ -13,6 +13,7 @@ export "package:sesori_auth/sesori_auth.dart"
         AuthState,
         AuthTokenProvider,
         AuthUnauthenticated,
+        BridgeIdentityKeyRegistrar,
         OAuthDeviceDescriptor,
         OAuthDeviceDescriptorProvider,
         OAuthFlowProvider,

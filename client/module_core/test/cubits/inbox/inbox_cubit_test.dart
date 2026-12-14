@@ -43,7 +43,7 @@ SesoriComputerState _ready({required SesoriProfileSummary profile}) => SesoriCom
 );
 
 ConnectionStatus _connected() => const ConnectionStatus.connected(
-  config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+  config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a"),
   health: HealthResponse(healthy: true, version: "2.0.0", filesystemAccessDegraded: false, bridgeKind: BridgeKind.cli),
 );
 

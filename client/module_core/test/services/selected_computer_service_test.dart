@@ -213,7 +213,7 @@ void main() {
 
     when(() => connection.currentStatus).thenReturn(
       const ConnectionStatus.reconnecting(
-        config: ServerConnectionConfig(relayHost: "relay", authToken: "t", bridgeId: "live"),
+        config: ServerConnectionConfig(relayUrl: "relay", authToken: "t", bridgeId: "live"),
       ),
     );
     expect(await service.targetBridgeId(), "live");
