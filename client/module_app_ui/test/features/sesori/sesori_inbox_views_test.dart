@@ -895,6 +895,7 @@ void main() {
         scope: McpSessionScope(sessionId: "seo"),
       ),
       serverKey: "linear",
+      serverName: null,
     );
     final mcp = _dns.copyWith(kind: signIn);
     when(() => cubit.state).thenReturn(loaded(open: [mcp], settled: const []));
@@ -939,6 +940,38 @@ void main() {
     await pumpDetail(tester, todo: mcp, knownClosed: true);
     expect(find.byKey(const Key("sesori-todo-mcp-sign-in")), findsNothing);
     expect(find.byKey(const Key("sesori-todo-not-now-dns")), findsNothing);
+  });
+
+  testWidgets("an MCP sign-in To-do names the server by its display name and signs in by its key", (tester) async {
+    const signIn = SesoriInboxTodoMcpSignIn(
+      inventory: McpInventoryRequest(
+        pluginId: "claude",
+        scope: McpSessionScope(sessionId: "seo"),
+      ),
+      serverKey: "plugin_acme_issues",
+      serverName: "Acme Issues",
+    );
+    final mcp = _dns.copyWith(kind: signIn);
+    when(() => cubit.state).thenReturn(loaded(open: [mcp], settled: const []));
+    final signInCubit = _MockMcpSignInCubit();
+    when(() => signInCubit.state).thenReturn(const McpSignInPreparing());
+    when(() => signInCubit.canCancel).thenReturn(true);
+    final created = <String>[];
+    await pumpDetail(
+      tester,
+      todo: mcp,
+      createMcpSignInCubit: ({required inventory, required serverKey}) {
+        created.add(serverKey);
+        return signInCubit;
+      },
+    );
+
+    expect(find.textContaining("plugin_acme_issues"), findsNothing);
+    await tester.tap(find.text("Sign in to Acme Issues"));
+    await tester.pumpAndSettle();
+    expect(created, ["plugin_acme_issues"]);
+    expect(find.textContaining("Acme Issues"), findsWidgets);
+    expect(find.textContaining("plugin_acme_issues"), findsNothing);
   });
 
   testWidgets("an agent's issue report offers Review and send, which opens its draft in the editor, and Discard", (

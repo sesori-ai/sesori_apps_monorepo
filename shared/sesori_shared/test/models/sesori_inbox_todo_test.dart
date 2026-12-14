@@ -8,6 +8,7 @@ void main() {
       scope: McpSessionScope(sessionId: "session-1"),
     ),
     serverKey: "linear",
+    serverName: "Linear",
   );
   const report = SesoriInboxIssueReport(
     excerpt: "Unhandled exception at <project-1>/lib/main.dart:12",
@@ -45,6 +46,11 @@ void main() {
     state: SesoriInboxTodoOpen(),
     kind: SesoriInboxTodoOrdinary(),
   );
+
+  test("an MCP sign-in from a bridge without display names reads without one", () {
+    final json = signIn.toJson()..remove("serverName");
+    expect(SesoriInboxTodoMcpSignIn.fromJson(json).serverName, isNull);
+  });
 
   group("kind", () {
     final cases = <(String, SesoriInboxTodoKind, Set<String>)>[

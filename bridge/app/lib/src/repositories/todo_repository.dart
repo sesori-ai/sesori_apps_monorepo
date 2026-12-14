@@ -47,6 +47,10 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         TodoMcpSignIn(:final serverKey) => serverKey,
         TodoOrdinary() || TodoIssueReport() || TodoNotification() || TodoApproval() => null,
       },
+      mcpServerName: switch (kind) {
+        TodoMcpSignIn(:final serverName) => serverName,
+        TodoOrdinary() || TodoIssueReport() || TodoNotification() || TodoApproval() => null,
+      },
       issueReport: switch (kind) {
         TodoIssueReport(:final report) => report,
         TodoOrdinary() || TodoMcpSignIn() || TodoNotification() || TodoApproval() => null,
@@ -358,7 +362,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         _ => const TodoOpen(),
       },
       kind: switch ((row.mcpServerKey, row.issueReport, row.notification, row.approval)) {
-        (final serverKey?, _, _, _) => TodoMcpSignIn(serverKey: serverKey),
+        (final serverKey?, _, _, _) => TodoMcpSignIn(serverKey: serverKey, serverName: row.mcpServerName),
         (null, final report?, _, _) => TodoIssueReport(report: report),
         (null, null, final notification?, _) => TodoNotification(notification: notification),
         (null, null, null, final approval?) => TodoApproval(approval: approval),

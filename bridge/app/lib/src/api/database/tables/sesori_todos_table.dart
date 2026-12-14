@@ -86,6 +86,11 @@ class SesoriTodosTable() extends Table {
   /// once a sign-in to it succeeds. Null for any other To-do.
   TextColumn get mcpServerKey => text().nullable()();
 
+  /// For a To-do asking the user to sign in to an MCP server: the server's
+  /// display name in that inventory when the To-do was filed. Null when none
+  /// was known, and for any other To-do.
+  TextColumn get mcpServerName => text().nullable()();
+
   /// For an issue report an agent drafted: its excerpt and versions, already
   /// redacted; its title and description are [title] and [details]. Null for
   /// any other To-do.

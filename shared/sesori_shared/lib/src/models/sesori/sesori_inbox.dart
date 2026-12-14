@@ -357,9 +357,18 @@ enum SesoriApprovalDecision() {
 /// The MCP server an MCP sign-in To-do asks the user to sign in to: [serverKey]
 /// in the inventory [inventory] answers, which is the agent's own session.
 /// The bridge sends an ordinary To-do instead once the agent is gone.
+/// [serverName] is the server's display name from the harness's MCP server
+/// list, or null when the bridge didn't know one; the app then shows
+/// [serverKey] as it is.
 @Freezed(fromJson: true, toJson: true)
 sealed class SesoriInboxTodoMcpSignIn with _$SesoriInboxTodoMcpSignIn implements SesoriInboxTodoKind {
-  const factory({required McpInventoryRequest inventory, required String serverKey}) = _SesoriInboxTodoMcpSignIn;
+  const factory({
+    required McpInventoryRequest inventory,
+    required String serverKey,
+    // COMPATIBILITY 2026-12-14 (v1.16.0): v1.16.0 bridges omit the display name, which reads as null.
+    // Keep it nullable: a bridge without the harness's server list still sends none.
+    required String? serverName,
+  }) = _SesoriInboxTodoMcpSignIn;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoMcpSignInFromJson(json);
 }

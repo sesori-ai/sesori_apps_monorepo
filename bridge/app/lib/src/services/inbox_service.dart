@@ -6,6 +6,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../repositories/inbox_relay_repository.dart";
 import "../repositories/mappers/inbox_mapper.dart";
+import "../repositories/mcp_repository.dart";
 import "../repositories/models/inbox_settled_cursor.dart";
 import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -163,6 +164,7 @@ class InboxService({
   required final SesoriMessageService _messages,
   required final InboxRelayRepository _relays,
   required final SecretService _secrets,
+  required final McpRepository _mcp,
 }) {
   /// What an app that predates approval To-dos is told when it tries to
   /// settle or refine one.
@@ -189,6 +191,10 @@ class InboxService({
 
   /// The note an MCP sign-in To-do settles with once the sign-in succeeds.
   static const String mcpSignedInNote = "Signed in from the app.";
+
+  /// How long filing an MCP sign-in To-do waits for the harness's server list
+  /// to name the server; past it, the To-do shows the server's key.
+  static const Duration mcpServerNameTimeout = Duration(seconds: 5);
 
   /// The id of an action page's one question.
   static const String actionQuestionId = "decision";
@@ -472,7 +478,10 @@ class InboxService({
       priority: priority,
       forAgentId: forAgentId,
       kind: switch (mcpServerKey) {
-        final serverKey? => TodoMcpSignIn(serverKey: serverKey),
+        final serverKey? => TodoMcpSignIn(
+          serverKey: serverKey,
+          serverName: await _mcpServerName(orchestrator: orchestrator, forAgentId: forAgentId, serverKey: serverKey),
+        ),
         null => const TodoOrdinary(),
       },
     );
@@ -1235,6 +1244,37 @@ class InboxService({
     if (draft.sections.every((section) => section.questions.isEmpty)) {
       throw const InboxRefusedException(reason: InboxRefusal.noQuestions);
     }
+  }
+
+  /// [serverKey]'s display name in the MCP server list of the session an MCP
+  /// sign-in To-do for [forAgentId] signs in from, or null when the harness
+  /// names none or the list can't be read in time.
+  Future<String?> _mcpServerName({
+    required SesoriAgent orchestrator,
+    required String? forAgentId,
+    required String serverKey,
+  }) async {
+    final session = forAgentId == null ? orchestrator : await _agents.agentById(agentId: forAgentId);
+    if (session == null) return null;
+    try {
+      final inventory = await _mcp
+          .getInventory(
+            pluginId: session.pluginId,
+            scope: McpSessionScope(sessionId: session.sessionId),
+          )
+          .timeout(mcpServerNameTimeout);
+      if (inventory case McpInventorySnapshot(:final entries)) {
+        for (final entry in entries) {
+          if (entry case McpServerSnapshot(:final serverTarget, :final name) when serverTarget.serverKey == serverKey) {
+            final trimmed = name.trim();
+            return trimmed.isEmpty ? null : trimmed;
+          }
+        }
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not read the display name of MCP server $serverKey", error, stackTrace);
+    }
+    return null;
   }
 
   Future<void> _requireAgent({required SesoriAgent orchestrator, required String? agentId}) async {

@@ -94,12 +94,13 @@ extension TodoMapper on Todo {
       ),
     },
     kind: switch ((kind, mcpSession)) {
-      (TodoMcpSignIn(:final serverKey), final session?) => SesoriInboxTodoMcpSignIn(
+      (TodoMcpSignIn(:final serverKey, :final serverName), final session?) => SesoriInboxTodoMcpSignIn(
         inventory: McpInventoryRequest(
           pluginId: session.pluginId,
           scope: McpSessionScope(sessionId: session.sessionId),
         ),
         serverKey: serverKey,
+        serverName: serverName,
       ),
       (TodoIssueReport(:final report), _) => report,
       (TodoNotification(:final notification), _) => notification,

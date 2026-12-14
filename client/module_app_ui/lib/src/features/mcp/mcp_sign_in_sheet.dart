@@ -36,9 +36,11 @@ Future<bool> showMcpSignIn({
 }) async {
   // The provider owns the cubit, so it starts with the sheet and closes after its last frame.
   var connected = false;
+  // Keys are shown as they are when the harness named no display name.
+  final serverName = signIn.serverName ?? signIn.serverKey;
   await showPregoModal<void>(
     context: context,
-    title: context.loc.mcpSignInTitle(signIn.serverKey),
+    title: context.loc.mcpSignInTitle(serverName),
     width: PregoModalWidth.regular,
     bodySize: PregoBottomSheetBodySize.natural,
     builder: (_) => BlocProvider(
@@ -46,7 +48,7 @@ Future<bool> showMcpSignIn({
       child: BlocListener<McpSignInCubit, McpSignInState>(
         listener: (_, state) => connected = state is McpSignInConnected,
         child: McpSignInView(
-          serverKey: signIn.serverKey,
+          serverName: serverName,
           pluginId: signIn.inventory.pluginId,
           agentName: agentName ?? sesoriName,
           askForHelp: askForHelp,
@@ -62,7 +64,7 @@ Future<bool> showMcpSignIn({
 /// or says why it can't.
 class const McpSignInView({
   super.key,
-  required final String serverKey,
+  required final String serverName,
   required final String pluginId,
   required final String agentName,
   required final McpSignInHelpRequester askForHelp,
@@ -70,7 +72,7 @@ class const McpSignInView({
   @override
   Widget build(BuildContext context) {
     final state = context.watch<McpSignInCubit>().state;
-    final names = _Names(server: serverKey, agent: agentName, harness: PregoBrandLogo.displayNameFor(pluginId));
+    final names = _Names(server: serverName, agent: agentName, harness: PregoBrandLogo.displayNameFor(pluginId));
     final loc = context.loc;
     final body = switch (state) {
       McpSignInPreparing() || McpSignInApproving() || McpSignInFinishing() => _Progress(

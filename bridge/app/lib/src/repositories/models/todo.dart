@@ -38,8 +38,9 @@ final class const TodoOrdinary() extends TodoKind;
 
 /// Asks the user to sign in to the MCP server [serverKey]: its key in the MCP
 /// inventory of the To-do's agent's session, or of Sesori's own session when
-/// it is for no agent.
-final class const TodoMcpSignIn({required final String serverKey}) extends TodoKind;
+/// it is for no agent. [serverName] is its display name in that inventory
+/// when filed, or null when none was known.
+final class const TodoMcpSignIn({required final String serverKey, required final String? serverName}) extends TodoKind;
 
 /// An issue report an agent drafted, for the user to review and send or
 /// discard. The To-do's title and details are the report's title and

@@ -11528,6 +11528,11 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   /// once a sign-in to it succeeds. Null for any other To-do.
   String? get mcpServerKey;
 
+  /// For a To-do asking the user to sign in to an MCP server: the server's
+  /// display name in that inventory when the To-do was filed. Null when none
+  /// was known, and for any other To-do.
+  String? get mcpServerName;
+
   /// For an issue report an agent drafted: its excerpt and versions, already
   /// redacted; its title and description are [title] and [details]. Null for
   /// any other To-do.
@@ -11602,6 +11607,9 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
     }
     if (!nullToAbsent || mcpServerKey != null) {
       map['mcp_server_key'] = Variable<String>(mcpServerKey);
+    }
+    if (!nullToAbsent || mcpServerName != null) {
+      map['mcp_server_name'] = Variable<String>(mcpServerName);
     }
     if (!nullToAbsent || issueReport != null) {
       map['issue_report'] = Variable<String>(
@@ -11857,6 +11865,17 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _mcpServerNameMeta = const VerificationMeta(
+    'mcpServerName',
+  );
+  @override
+  late final GeneratedColumn<String> mcpServerName = GeneratedColumn<String>(
+    'mcp_server_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<SesoriInboxIssueReport?, String>
   issueReport =
@@ -11919,6 +11938,7 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     reply,
     withdrawReason,
     mcpServerKey,
+    mcpServerName,
     issueReport,
     notification,
     approval,
@@ -12071,6 +12091,15 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         ),
       );
     }
+    if (data.containsKey('mcp_server_name')) {
+      context.handle(
+        _mcpServerNameMeta,
+        mcpServerName.isAcceptableOrUnknown(
+          data['mcp_server_name']!,
+          _mcpServerNameMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -12167,6 +12196,10 @@ class $SesoriTodosTableTable extends SesoriTodosTable
       mcpServerKey: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}mcp_server_key'],
+      ),
+      mcpServerName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mcp_server_name'],
       ),
       issueReport: $SesoriTodosTableTable.$converterissueReportn.fromSql(
         attachedDatabase.typeMapping.read(
@@ -12300,6 +12333,12 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   @override
   final String? mcpServerKey;
 
+  /// For a To-do asking the user to sign in to an MCP server: the server's
+  /// display name in that inventory when the To-do was filed. Null when none
+  /// was known, and for any other To-do.
+  @override
+  final String? mcpServerName;
+
   /// For an issue report an agent drafted: its excerpt and versions, already
   /// redacted; its title and description are [title] and [details]. Null for
   /// any other To-do.
@@ -12340,6 +12379,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     this.reply,
     this.withdrawReason,
     this.mcpServerKey,
+    this.mcpServerName,
     this.issueReport,
     this.notification,
     this.approval,
@@ -12393,6 +12433,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       mcpServerKey: mcpServerKey == null && nullToAbsent
           ? const Value.absent()
           : Value(mcpServerKey),
+      mcpServerName: mcpServerName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mcpServerName),
       issueReport: issueReport == null && nullToAbsent
           ? const Value.absent()
           : Value(issueReport),
@@ -12436,6 +12479,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       reply: serializer.fromJson<String?>(json['reply']),
       withdrawReason: serializer.fromJson<String?>(json['withdrawReason']),
       mcpServerKey: serializer.fromJson<String?>(json['mcpServerKey']),
+      mcpServerName: serializer.fromJson<String?>(json['mcpServerName']),
       issueReport: serializer.fromJson<SesoriInboxIssueReport?>(
         json['issueReport'],
       ),
@@ -12474,6 +12518,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       'reply': serializer.toJson<String?>(reply),
       'withdrawReason': serializer.toJson<String?>(withdrawReason),
       'mcpServerKey': serializer.toJson<String?>(mcpServerKey),
+      'mcpServerName': serializer.toJson<String?>(mcpServerName),
       'issueReport': serializer.toJson<SesoriInboxIssueReport?>(issueReport),
       'notification': serializer.toJson<SesoriInboxTodoNotification?>(
         notification,
@@ -12504,6 +12549,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     Value<String?> reply = const Value.absent(),
     Value<String?> withdrawReason = const Value.absent(),
     Value<String?> mcpServerKey = const Value.absent(),
+    Value<String?> mcpServerName = const Value.absent(),
     Value<SesoriInboxIssueReport?> issueReport = const Value.absent(),
     Value<SesoriInboxTodoNotification?> notification = const Value.absent(),
     Value<SesoriInboxApproval?> approval = const Value.absent(),
@@ -12535,6 +12581,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
         ? withdrawReason.value
         : this.withdrawReason,
     mcpServerKey: mcpServerKey.present ? mcpServerKey.value : this.mcpServerKey,
+    mcpServerName: mcpServerName.present
+        ? mcpServerName.value
+        : this.mcpServerName,
     issueReport: issueReport.present ? issueReport.value : this.issueReport,
     notification: notification.present ? notification.value : this.notification,
     approval: approval.present ? approval.value : this.approval,
@@ -12576,6 +12625,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       mcpServerKey: data.mcpServerKey.present
           ? data.mcpServerKey.value
           : this.mcpServerKey,
+      mcpServerName: data.mcpServerName.present
+          ? data.mcpServerName.value
+          : this.mcpServerName,
       issueReport: data.issueReport.present
           ? data.issueReport.value
           : this.issueReport,
@@ -12610,6 +12662,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           ..write('reply: $reply, ')
           ..write('withdrawReason: $withdrawReason, ')
           ..write('mcpServerKey: $mcpServerKey, ')
+          ..write('mcpServerName: $mcpServerName, ')
           ..write('issueReport: $issueReport, ')
           ..write('notification: $notification, ')
           ..write('approval: $approval')
@@ -12640,6 +12693,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     reply,
     withdrawReason,
     mcpServerKey,
+    mcpServerName,
     issueReport,
     notification,
     approval,
@@ -12669,6 +12723,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           other.reply == this.reply &&
           other.withdrawReason == this.withdrawReason &&
           other.mcpServerKey == this.mcpServerKey &&
+          other.mcpServerName == this.mcpServerName &&
           other.issueReport == this.issueReport &&
           other.notification == this.notification &&
           other.approval == this.approval);
@@ -12696,6 +12751,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
   final Value<String?> reply;
   final Value<String?> withdrawReason;
   final Value<String?> mcpServerKey;
+  final Value<String?> mcpServerName;
   final Value<SesoriInboxIssueReport?> issueReport;
   final Value<SesoriInboxTodoNotification?> notification;
   final Value<SesoriInboxApproval?> approval;
@@ -12721,6 +12777,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.reply = const Value.absent(),
     this.withdrawReason = const Value.absent(),
     this.mcpServerKey = const Value.absent(),
+    this.mcpServerName = const Value.absent(),
     this.issueReport = const Value.absent(),
     this.notification = const Value.absent(),
     this.approval = const Value.absent(),
@@ -12747,6 +12804,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.reply = const Value.absent(),
     this.withdrawReason = const Value.absent(),
     this.mcpServerKey = const Value.absent(),
+    this.mcpServerName = const Value.absent(),
     this.issueReport = const Value.absent(),
     this.notification = const Value.absent(),
     this.approval = const Value.absent(),
@@ -12779,6 +12837,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Expression<String>? reply,
     Expression<String>? withdrawReason,
     Expression<String>? mcpServerKey,
+    Expression<String>? mcpServerName,
     Expression<String>? issueReport,
     Expression<String>? notification,
     Expression<String>? approval,
@@ -12806,6 +12865,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       if (reply != null) 'reply': reply,
       if (withdrawReason != null) 'withdraw_reason': withdrawReason,
       if (mcpServerKey != null) 'mcp_server_key': mcpServerKey,
+      if (mcpServerName != null) 'mcp_server_name': mcpServerName,
       if (issueReport != null) 'issue_report': issueReport,
       if (notification != null) 'notification': notification,
       if (approval != null) 'approval': approval,
@@ -12834,6 +12894,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Value<String?>? reply,
     Value<String?>? withdrawReason,
     Value<String?>? mcpServerKey,
+    Value<String?>? mcpServerName,
     Value<SesoriInboxIssueReport?>? issueReport,
     Value<SesoriInboxTodoNotification?>? notification,
     Value<SesoriInboxApproval?>? approval,
@@ -12860,6 +12921,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       reply: reply ?? this.reply,
       withdrawReason: withdrawReason ?? this.withdrawReason,
       mcpServerKey: mcpServerKey ?? this.mcpServerKey,
+      mcpServerName: mcpServerName ?? this.mcpServerName,
       issueReport: issueReport ?? this.issueReport,
       notification: notification ?? this.notification,
       approval: approval ?? this.approval,
@@ -12936,6 +12998,9 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     if (mcpServerKey.present) {
       map['mcp_server_key'] = Variable<String>(mcpServerKey.value);
     }
+    if (mcpServerName.present) {
+      map['mcp_server_name'] = Variable<String>(mcpServerName.value);
+    }
     if (issueReport.present) {
       map['issue_report'] = Variable<String>(
         $SesoriTodosTableTable.$converterissueReportn.toSql(issueReport.value),
@@ -12980,6 +13045,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
           ..write('reply: $reply, ')
           ..write('withdrawReason: $withdrawReason, ')
           ..write('mcpServerKey: $mcpServerKey, ')
+          ..write('mcpServerName: $mcpServerName, ')
           ..write('issueReport: $issueReport, ')
           ..write('notification: $notification, ')
           ..write('approval: $approval')
@@ -25260,6 +25326,7 @@ typedef $$SesoriTodosTableTableCreateCompanionBuilder =
       Value<String?> reply,
       Value<String?> withdrawReason,
       Value<String?> mcpServerKey,
+      Value<String?> mcpServerName,
       Value<SesoriInboxIssueReport?> issueReport,
       Value<SesoriInboxTodoNotification?> notification,
       Value<SesoriInboxApproval?> approval,
@@ -25287,6 +25354,7 @@ typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
       Value<String?> reply,
       Value<String?> withdrawReason,
       Value<String?> mcpServerKey,
+      Value<String?> mcpServerName,
       Value<SesoriInboxIssueReport?> issueReport,
       Value<SesoriInboxTodoNotification?> notification,
       Value<SesoriInboxApproval?> approval,
@@ -25445,6 +25513,11 @@ class $$SesoriTodosTableTableFilterComposer
 
   ColumnFilters<String> get mcpServerKey => $composableBuilder(
     column: $table.mcpServerKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mcpServerName => $composableBuilder(
+    column: $table.mcpServerName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -25629,6 +25702,11 @@ class $$SesoriTodosTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get mcpServerName => $composableBuilder(
+    column: $table.mcpServerName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get issueReport => $composableBuilder(
     column: $table.issueReport,
     builder: (column) => ColumnOrderings(column),
@@ -25770,6 +25848,11 @@ class $$SesoriTodosTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get mcpServerName => $composableBuilder(
+    column: $table.mcpServerName,
+    builder: (column) => column,
+  );
+
   GeneratedColumnWithTypeConverter<SesoriInboxIssueReport?, String>
   get issueReport => $composableBuilder(
     column: $table.issueReport,
@@ -25885,6 +25968,7 @@ class $$SesoriTodosTableTableTableManager
                 Value<String?> reply = const Value.absent(),
                 Value<String?> withdrawReason = const Value.absent(),
                 Value<String?> mcpServerKey = const Value.absent(),
+                Value<String?> mcpServerName = const Value.absent(),
                 Value<SesoriInboxIssueReport?> issueReport =
                     const Value.absent(),
                 Value<SesoriInboxTodoNotification?> notification =
@@ -25912,6 +25996,7 @@ class $$SesoriTodosTableTableTableManager
                 reply: reply,
                 withdrawReason: withdrawReason,
                 mcpServerKey: mcpServerKey,
+                mcpServerName: mcpServerName,
                 issueReport: issueReport,
                 notification: notification,
                 approval: approval,
@@ -25939,6 +26024,7 @@ class $$SesoriTodosTableTableTableManager
                 Value<String?> reply = const Value.absent(),
                 Value<String?> withdrawReason = const Value.absent(),
                 Value<String?> mcpServerKey = const Value.absent(),
+                Value<String?> mcpServerName = const Value.absent(),
                 Value<SesoriInboxIssueReport?> issueReport =
                     const Value.absent(),
                 Value<SesoriInboxTodoNotification?> notification =
@@ -25966,6 +26052,7 @@ class $$SesoriTodosTableTableTableManager
                 reply: reply,
                 withdrawReason: withdrawReason,
                 mcpServerKey: mcpServerKey,
+                mcpServerName: mcpServerName,
                 issueReport: issueReport,
                 notification: notification,
                 approval: approval,
