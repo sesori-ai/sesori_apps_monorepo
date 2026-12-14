@@ -106,6 +106,42 @@ void main() {
     expect((await third)?.usedPercent, 50);
     expect(spawned, hasLength(2));
   });
+
+  test("a slow read does not replace a newer turn's reading in the cache", () async {
+    await processes.ensureResident(
+      sessionId: "11111111-1111-4111-8111-111111111111",
+      directory: "/tmp/project",
+      createNew: true,
+      purpose: ClaudeProcessPurpose.session,
+      model: null,
+      effort: null,
+      permissionMode: null,
+      fastMode: false,
+      allowedTools: const [],
+    );
+    Map<String, Object?> used(double utilization) => {
+      "rate_limits_available": true,
+      "rate_limits": {
+        "seven_day": {"utilization": utilization, "resets_at": "2026-12-18T09:00:00Z"},
+      },
+    };
+
+    final slowRead = service.read();
+    while (usageRequests.isEmpty) {
+      await pump();
+    }
+    final turn = service.refreshAfterTurn(sessionId: "11111111-1111-4111-8111-111111111111");
+    while (usageRequests.length < 2) {
+      await pump();
+    }
+    spawned.single.emitControlResponse(requestId: usageRequests[1], payload: used(50));
+    await turn;
+    spawned.single.emitControlResponse(requestId: usageRequests[0], payload: used(42));
+    expect((await slowRead)?.usedPercent, 42);
+
+    expect((await service.read())?.usedPercent, 50);
+    expect(usageRequests, hasLength(2));
+  });
 }
 
 final class _FakeClock(var DateTime current) implements ServerClock {

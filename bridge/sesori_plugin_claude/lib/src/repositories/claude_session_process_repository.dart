@@ -533,7 +533,8 @@ final class ClaudeSessionProcessRepository({
     if (process == null) return null;
     try {
       return const ClaudeWeeklyAllowanceMapper().fromUsage(usage: await process.client.getUsage());
-    } on ClaudeControlException catch (error) {
+    } on ClaudeControlUnsupportedSubtypeException catch (error) {
+      // A CLI before get_usage. Other failures reach the caller.
       Log.d("[claude] get_usage unavailable: $error");
       return null;
     }

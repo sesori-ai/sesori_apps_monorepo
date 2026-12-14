@@ -10,13 +10,14 @@ class CodexRateLimitRepository({
   required final CodexWeeklyAllowanceMapper _mapper,
 }) {
   /// Null when the login has no weekly window, including logins without a
-  /// ChatGPT plan, for which Codex answers with an error. Other failures
-  /// reach the caller.
+  /// ChatGPT plan, for which Codex answers with an error. Its errors carry no
+  /// code that tells that apart from a real failure, so each one is logged in
+  /// full; other failures reach the caller.
   Future<PluginWeeklyAllowance?> readWeeklyAllowance() async {
     try {
       return _mapper.fromReadResponse(response: await _appServerApi.readRateLimits());
-    } on CodexRpcException catch (error) {
-      Log.d("[codex] rate limits unavailable: $error");
+    } on CodexRpcException catch (error, stackTrace) {
+      Log.w("[codex] rate limits unavailable", error, stackTrace);
       return null;
     }
   }

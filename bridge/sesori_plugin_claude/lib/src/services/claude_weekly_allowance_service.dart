@@ -28,6 +28,11 @@ final class ClaudeWeeklyAllowanceService({
   /// The last read's answer and when it came.
   ({PluginWeeklyAllowance? reading, DateTime at})? _last;
 
+  /// Bumped as each read starts, so a slow older read never replaces the
+  /// answer of a newer one in [_last].
+  int _reads = 0;
+  int _lastRead = 0;
+
   final StreamController<PluginWeeklyAllowance> _readings = StreamController.broadcast();
 
   /// The last weekly `rate_limit_event` of the turn in progress.
@@ -46,11 +51,12 @@ final class ClaudeWeeklyAllowanceService({
     final probe = _probe;
     if (probe != null) return await probe;
     final sessionId = _processes.anyResidentSessionId;
+    final read = ++_reads;
     final reading = await switch (sessionId) {
       final sessionId? => _readUsage(sessionId: sessionId),
       null => _probe = _readWithProbe().whenComplete(() => _probe = null),
     };
-    _remember(reading: reading);
+    _remember(reading: reading, read: read);
     return reading;
   }
 
@@ -62,13 +68,18 @@ final class ClaudeWeeklyAllowanceService({
   Future<void> refreshAfterTurn({required String sessionId}) async {
     final fallback = _turnRateLimit;
     _turnRateLimit = null;
+    final read = ++_reads;
     final reading = await _readUsage(sessionId: sessionId) ?? fallback;
     if (reading == null) return;
-    _remember(reading: reading);
+    _remember(reading: reading, read: read);
     if (!_readings.isClosed) _readings.add(reading);
   }
 
-  void _remember({required PluginWeeklyAllowance? reading}) => _last = (reading: reading, at: _clock.now());
+  void _remember({required PluginWeeklyAllowance? reading, required int read}) {
+    if (read < _lastRead) return;
+    _lastRead = read;
+    _last = (reading: reading, at: _clock.now());
+  }
 
   Future<void> dispose() => _readings.close();
 

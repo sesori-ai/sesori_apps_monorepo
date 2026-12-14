@@ -249,8 +249,24 @@ class ClaudeStreamClient({
 
   /// The login's plan usage (`get_usage`, experimental). Skips the scan of
   /// local transcripts, which only the usage breakdown needs.
-  Future<ClaudeUsageDto> getUsage() async =>
-      ClaudeUsageDto.fromJson(await sendControlRequest(subtype: "get_usage", params: const {"skip_behaviors": true}));
+  /// Throws [ClaudeControlUnsupportedSubtypeException] when the CLI has no
+  /// `get_usage` handler.
+  Future<ClaudeUsageDto> getUsage() async {
+    const subtype = "get_usage";
+    try {
+      return ClaudeUsageDto.fromJson(
+        await sendControlRequest(subtype: subtype, params: const {"skip_behaviors": true}),
+      );
+    } on ClaudeControlException catch (error, stackTrace) {
+      if (error.message.startsWith("Unsupported control request subtype")) {
+        Error.throwWithStackTrace(
+          ClaudeControlUnsupportedSubtypeException(subtype: subtype, innerError: error),
+          stackTrace,
+        );
+      }
+      rethrow;
+    }
+  }
 
   Future<void> reconnectMcpServer({required String serverName}) async {
     await sendControlRequest(subtype: "mcp_reconnect", params: {"serverName": serverName});
