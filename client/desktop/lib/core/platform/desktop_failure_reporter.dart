@@ -1,7 +1,11 @@
+import "dart:async";
+
 import "package:flutter/foundation.dart" show visibleForTesting;
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
+
+import "desktop_crashlytics_sdk.dart";
 
 /// Test seam for the desktop application's log-backed failure reporter.
 @visibleForTesting
@@ -11,21 +15,43 @@ typedef DesktopFailureLogSink = void Function({
   required StackTrace? stackTrace,
 });
 
-/// Keeps shared handled failures observable in the local desktop log.
+/// The desktop [FailureReporter]: every failure goes to the local log, and
+/// after [startCrashlytics] also to Crashlytics.
 ///
 /// The shared module supplies [FailureReporter] to recoverable event handlers.
-/// Windows and Linux bind that seam to this reporter alone; on macOS,
-/// `DesktopCrashlyticsFailureReporter` writes through it and also reports to
-/// Crashlytics. This implementation preserves the useful error, stack,
-/// operation identifier, and event-type context in the local application log
-/// while reducing [information] to type/shape metadata.
+/// The local log keeps the useful error, stack, operation identifier, and
+/// event-type context while reducing information to type/shape metadata.
+/// The shell starts Crashlytics only in packaged macOS releases; it then
+/// follows the mobile `CrashlyticsFailureReporter` rules (fatal always,
+/// non-fatal once per id) and sends the same reduced information, since
+/// callers may pass event fields such as transcript text.
 @lazySingleton
-class DesktopFailureReporter.forTesting({required final DesktopFailureLogSink _logSink}) implements FailureReporter {
-  new()
+class DesktopFailureReporter.forTesting({
+  required final DesktopFailureLogSink _logSink,
+  required final DesktopCrashlyticsSdk _crashlytics,
+}) implements FailureReporter {
+  new({required DesktopCrashlyticsSdk crashlytics})
     : this.forTesting(
         logSink: ({required String message, required Object? error, required StackTrace? stackTrace}) =>
             loge(message, error, stackTrace),
+        crashlytics: crashlytics,
       );
+
+  static const int maxNonFatalDedupEntries = 128;
+
+  final Set<String> _reportedNonFatalIds = {}; // LinkedHashSet by default — insertion-ordered
+  bool _crashlyticsActive = false;
+
+  /// Called only after primary-process admission, so secondary launches never
+  /// configure Firebase. Until it succeeds, reports stay local.
+  Future<void> startCrashlytics() async {
+    try {
+      await _crashlytics.initialize();
+      _crashlyticsActive = true;
+    } on Object catch (error, stackTrace) {
+      logw("Failed to initialize desktop Crashlytics", error, stackTrace);
+    }
+  }
 
   @override
   void setGlobalKey({required String key, required Object value}) {
@@ -35,6 +61,12 @@ class DesktopFailureReporter.forTesting({required final DesktopFailureLogSink _l
       error: null,
       stackTrace: null,
     );
+    if (_crashlyticsActive) {
+      _send(
+        operation: "setCustomKey",
+        call: _crashlytics.setCustomKey(key: key, value: value.toString()),
+      );
+    }
   }
 
   @override
@@ -44,6 +76,12 @@ class DesktopFailureReporter.forTesting({required final DesktopFailureLogSink _l
       error: null,
       stackTrace: null,
     );
+    if (_crashlyticsActive) {
+      _send(
+        operation: "log",
+        call: _crashlytics.log(message: message),
+      );
+    }
   }
 
   @override
@@ -55,21 +93,47 @@ class DesktopFailureReporter.forTesting({required final DesktopFailureLogSink _l
     required String? reason,
     required Iterable<Object> information,
   }) async {
-    final String informationShape = information.map((value) => describeInformation(value: value)).join(", ");
+    final List<String> informationShape = information.map((value) => _describeInformation(value: value)).toList();
     _logSink(
       message:
           "Handled failure: identifier=${_sanitizeContext(uniqueIdentifier)} "
           "fatal=$fatal reason=${reason == null ? "<none>" : _sanitizeContext(reason)} "
-          "information=[$informationShape]",
+          "information=[${informationShape.join(", ")}]",
       error: error,
       stackTrace: stackTrace,
     );
+    if (!_crashlyticsActive) return;
+
+    if (!fatal) {
+      if (_reportedNonFatalIds.contains(uniqueIdentifier)) return;
+      if (_reportedNonFatalIds.length >= maxNonFatalDedupEntries) {
+        _reportedNonFatalIds.remove(_reportedNonFatalIds.first);
+      }
+      _reportedNonFatalIds.add(uniqueIdentifier);
+    }
+    try {
+      await _crashlytics.recordError(
+        exception: error.toString(),
+        reason: reason,
+        information: informationShape.join("\n"),
+        stackTrace: stackTrace,
+        fatal: fatal,
+      );
+    } on Object catch (sendError, sendStackTrace) {
+      logw("Failed to report a failure to Crashlytics ($uniqueIdentifier)", sendError, sendStackTrace);
+    }
   }
 
-  /// Reduces one [FailureReporter] information value to its type/shape, so
-  /// payloads such as transcript text never leave this boundary.
+  void _send({required String operation, required Future<void> call}) {
+    unawaited(
+      call.catchError((Object error, StackTrace stackTrace) {
+        logw("Failed to send $operation to Crashlytics", error, stackTrace);
+      }),
+    );
+  }
+
   // ignore: no_slop_linter/prefer_specific_type, FailureReporter information is intentionally opaque at this boundary.
-  static String describeInformation({required Object value}) {
+  static String _describeInformation({required Object value}) {
     if (value is String) {
       return "String(length=${value.length})";
     }

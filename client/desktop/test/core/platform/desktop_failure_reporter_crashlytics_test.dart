@@ -2,7 +2,6 @@ import "dart:io";
 
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:sesori_desktop/core/platform/desktop_crashlytics_failure_reporter.dart";
 import "package:sesori_desktop/core/platform/desktop_crashlytics_sdk.dart";
 import "package:sesori_desktop/core/platform/desktop_failure_reporter.dart";
 
@@ -13,7 +12,7 @@ void main() {
   late List<String> logged;
   late bool failInitialize;
   late bool failRecord;
-  late DesktopCrashlyticsFailureReporter reporter;
+  late DesktopFailureReporter reporter;
 
   setUp(() {
     calls = [];
@@ -28,12 +27,10 @@ void main() {
       if (call.method == "recordError" && failRecord) throw PlatformException(code: "native_failed");
       return null;
     });
-    reporter = DesktopCrashlyticsFailureReporter(
-      localLog: DesktopFailureReporter.forTesting(
-        logSink: ({required String message, required Object? error, required StackTrace? stackTrace}) =>
-            logged.add(message),
-      ),
-      sdk: DesktopCrashlyticsSdk(channel: channel),
+    reporter = DesktopFailureReporter.forTesting(
+      logSink: ({required String message, required Object? error, required StackTrace? stackTrace}) =>
+          logged.add(message),
+      crashlytics: DesktopCrashlyticsSdk(channel: channel),
     );
   });
 
@@ -50,7 +47,7 @@ void main() {
     information: const ["delta: secret transcript text", 7],
   );
 
-  test("before initialization every report stays in the local log", () async {
+  test("before Crashlytics starts every report stays in the local log", () async {
     reporter.log(message: "hello");
     reporter.setGlobalKey(key: "k", value: 1);
     await record(id: "a", fatal: true);
@@ -59,8 +56,8 @@ void main() {
     expect(logged, hasLength(3));
   });
 
-  test("after initialization reports reach both the local log and Crashlytics", () async {
-    await reporter.initialize();
+  test("after Crashlytics starts reports reach both the local log and Crashlytics", () async {
+    await reporter.startCrashlytics();
     reporter.log(message: "hello");
     reporter.setGlobalKey(key: "k", value: 1);
     await record(id: "a", fatal: false);
@@ -79,7 +76,7 @@ void main() {
   });
 
   test("non-fatal failures are sent once per identifier, fatal ones every time", () async {
-    await reporter.initialize();
+    await reporter.startCrashlytics();
     await record(id: "a", fatal: false);
     await record(id: "a", fatal: false);
     await record(id: "b", fatal: false);
@@ -93,7 +90,7 @@ void main() {
 
   test("an initialization failure keeps reports local", () async {
     failInitialize = true;
-    await expectLater(reporter.initialize(), completes);
+    await expectLater(reporter.startCrashlytics(), completes);
     await record(id: "a", fatal: true);
 
     expect(calls.map((call) => call.method), ["initialize"]);
@@ -101,17 +98,19 @@ void main() {
   });
 
   test("a Crashlytics failure never fails the caller", () async {
-    await reporter.initialize();
+    await reporter.startCrashlytics();
     failRecord = true;
     await expectLater(record(id: "a", fatal: true), completes);
   });
 
-  test("Crashlytics initialization follows primary admission and precedes rendering", () {
+  test("Crashlytics starts only in packaged macOS releases, after primary admission and before rendering", () {
     final String code = File("lib/main.dart").readAsStringSync();
-    const String initialize = "await crashlytics.initialize();";
-    expect(initialize.allMatches(code), hasLength(1));
-    expect(code.indexOf(initialize), greaterThan(code.indexOf('logi("Desktop startup: primary process claimed")')));
-    expect(code.indexOf(initialize), lessThan(code.indexOf("runApp(")));
+    const String gate = "if (defaultTargetPlatform == TargetPlatform.macOS && isDesktopPackagedRelease) {";
+    const String start = "await failureReporter.startCrashlytics();";
+    expect(start.allMatches(code), hasLength(1));
+    expect(code.indexOf(gate), greaterThan(code.indexOf('logi("Desktop startup: primary process claimed")')));
+    expect(code.indexOf(gate), lessThan(code.indexOf(start)));
+    expect(code.indexOf(start), lessThan(code.indexOf("runApp(")));
   });
 
   test("stack frames use FlutterFire's file, line, class and method shape", () {

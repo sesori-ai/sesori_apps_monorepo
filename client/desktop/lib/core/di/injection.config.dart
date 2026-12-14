@@ -28,8 +28,6 @@ import 'package:sesori_desktop/core/platform/desktop_bridge_executable_path_reso
     as _i964;
 import 'package:sesori_desktop/core/platform/desktop_composer_file_picker.dart'
     as _i262;
-import 'package:sesori_desktop/core/platform/desktop_crashlytics_failure_reporter.dart'
-    as _i9;
 import 'package:sesori_desktop/core/platform/desktop_crashlytics_sdk.dart'
     as _i533;
 import 'package:sesori_desktop/core/platform/desktop_failure_reporter.dart'
@@ -119,9 +117,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.FeedbackPromptConfigSource>(
       () => registerModule.feedbackPromptConfigSource,
     );
-    gh.lazySingleton<_i227.DesktopFailureReporter>(
-      () => _i227.DesktopFailureReporter(),
-    );
     gh.lazySingleton<_i880.DesktopFileSaveClient>(
       () => _i880.DesktopFileSaveClient(),
     );
@@ -167,6 +162,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.ActiveBridgeLocality>(
       () => _i202.DesktopActiveBridgeLocality(
         statusTracker: gh<_i316.BridgeStatusTracker>(),
+      ),
+    );
+    gh.lazySingleton<_i227.DesktopFailureReporter>(
+      () => _i227.DesktopFailureReporter(
+        crashlytics: gh<_i533.DesktopCrashlyticsSdk>(),
       ),
     );
     gh.lazySingleton<_i948.UrlLauncher>(() => _i137.DesktopUrlLauncher());
@@ -220,12 +220,6 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i9.DesktopCrashlyticsFailureReporter>(
-      () => _i9.DesktopCrashlyticsFailureReporter(
-        localLog: gh<_i227.DesktopFailureReporter>(),
-        sdk: gh<_i533.DesktopCrashlyticsSdk>(),
-      ),
-    );
     gh.lazySingleton<_i948.VoiceModeConfigSource>(
       () => _i456.ChannelVoiceModeConfigSource(
         bundleSource: gh<_i316.InstalledDesktopBundleSource>(),
@@ -234,12 +228,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i316.BridgeExecutablePathResolver>(
       () => _i964.DesktopBridgeExecutablePathResolver(
         bundleSource: gh<_i316.InstalledDesktopBundleSource>(),
-      ),
-    );
-    gh.lazySingleton<_i553.FailureReporter>(
-      () => registerModule.failureReporter(
-        localLog: gh<_i227.DesktopFailureReporter>(),
-        crashlytics: gh<_i9.DesktopCrashlyticsFailureReporter>(),
       ),
     );
     gh.lazySingleton<_i948.AnalyticsClient>(
@@ -255,6 +243,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.NotificationCanceller>(
       () => registerModule.notificationCanceller(
         client: gh<_i948.LocalNotificationClient>(),
+      ),
+    );
+    gh.lazySingleton<_i553.FailureReporter>(
+      () => registerModule.failureReporter(
+        reporter: gh<_i227.DesktopFailureReporter>(),
       ),
     );
     gh.lazySingleton<_i948.PluginAuthenticationBrowser>(

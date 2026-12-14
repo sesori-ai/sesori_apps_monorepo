@@ -1,5 +1,5 @@
 import "package:device_info_plus/device_info_plus.dart";
-import "package:flutter/foundation.dart" show TargetPlatform, defaultTargetPlatform, kReleaseMode;
+import "package:flutter/foundation.dart" show kReleaseMode;
 import "package:flutter/services.dart";
 import "package:flutter_local_notifications/flutter_local_notifications.dart";
 import "package:flutter_secure_storage/flutter_secure_storage.dart";
@@ -18,7 +18,6 @@ import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../platform/desktop_analytics_client.dart";
-import "../platform/desktop_crashlytics_failure_reporter.dart";
 import "../platform/desktop_crashlytics_sdk.dart";
 import "../platform/desktop_failure_reporter.dart";
 import "../platform/desktop_firebase_sdk.dart";
@@ -29,15 +28,6 @@ const clientPersistenceScope = kReleaseMode ? PersistenceScope.production : Pers
 
 /// A release build with a compiled bundle identity: source builds have none.
 const bool isDesktopPackagedRelease = kReleaseMode && bool.hasEnvironment(DesktopBundleIdentity.defineName);
-
-/// Crashlytics ships on macOS packaged releases only, so debug and source
-/// builds stay local. Windows and Linux keep the local log.
-FailureReporter selectDesktopFailureReporter({
-  required TargetPlatform platform,
-  required bool packagedRelease,
-  required DesktopFailureReporter localLog,
-  required DesktopCrashlyticsFailureReporter crashlytics,
-}) => platform == TargetPlatform.macOS && packagedRelease ? crashlytics : localLog;
 
 @module
 abstract class RegisterModule() {
@@ -68,15 +58,7 @@ abstract class RegisterModule() {
       DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics"));
 
   @lazySingleton
-  FailureReporter failureReporter({
-    required DesktopFailureReporter localLog,
-    required DesktopCrashlyticsFailureReporter crashlytics,
-  }) => selectDesktopFailureReporter(
-    platform: defaultTargetPlatform,
-    packagedRelease: isDesktopPackagedRelease,
-    localLog: localLog,
-    crashlytics: crashlytics,
-  );
+  FailureReporter failureReporter({required DesktopFailureReporter reporter}) => reporter;
 
   @lazySingleton
   RelayCryptoService get relayCryptoService => RelayCryptoService();

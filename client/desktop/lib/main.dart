@@ -1,7 +1,7 @@
 import "dart:async";
 import "dart:ui" show PlatformDispatcher;
 
-import "package:flutter/foundation.dart" show defaultTargetPlatform;
+import "package:flutter/foundation.dart" show TargetPlatform, defaultTargetPlatform;
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -11,7 +11,8 @@ import "package:theme_prego/module_prego.dart";
 
 import "app.dart";
 import "core/di/injection.dart";
-import "core/platform/desktop_crashlytics_failure_reporter.dart";
+import "core/di/register_module.dart";
+import "core/platform/desktop_failure_reporter.dart";
 import "core/platform/desktop_firebase_analytics.dart";
 import "core/platform/desktop_launch_arguments.dart";
 import "core/platform/io_installed_desktop_bundle_source.dart";
@@ -41,12 +42,13 @@ Future<void> main(List<String> arguments) async {
   // SDK failures are best-effort and do not disable the server analytics path.
   logi("Desktop startup: initializing desktop Firebase analytics");
   await getIt<DesktopFirebaseAnalytics>().initialize(platform: defaultTargetPlatform);
-  // The DI binding picks Crashlytics on macOS only; elsewhere failures stay in
-  // the local log and the default error handlers are left alone.
-  if (getIt<FailureReporter>() case final DesktopCrashlyticsFailureReporter crashlytics) {
+  // Crashlytics ships in packaged macOS releases only; elsewhere failures stay
+  // in the local log and the default error handlers are left alone.
+  if (defaultTargetPlatform == TargetPlatform.macOS && isDesktopPackagedRelease) {
     logi("Desktop startup: initializing Crashlytics");
-    await crashlytics.initialize();
-    _reportUncaughtErrors(reporter: crashlytics);
+    final DesktopFailureReporter failureReporter = getIt();
+    await failureReporter.startCrashlytics();
+    _reportUncaughtErrors(reporter: failureReporter);
   }
 
   // Only the primary process renders UI; premium remains disabled.
