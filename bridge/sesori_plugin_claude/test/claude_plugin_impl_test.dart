@@ -2539,6 +2539,7 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
         processes: processRepository,
         generateProbeSessionId: () => "99999999-8888-4777-8666-${(++_probeIndex).toString().padLeft(12, "0")}",
         probeDirectory: temporary.path,
+        clock: const ServerClock(),
       ),
       approvals: approvals,
       eventDispatcher: ClaudeEventDispatcher(

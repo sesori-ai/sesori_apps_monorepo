@@ -379,6 +379,7 @@ final class const ClaudePluginDescriptor({
         processes: processes,
         generateProbeSessionId: _generateUuidV4,
         probeDirectory: host.stateDirectory,
+        clock: host.clock,
       ),
       mcpAuthentication: ClaudeMcpAuthenticationService(
         resolveContext: processes.resolveMcpAuthenticationContext,

@@ -17,8 +17,16 @@ final class ClaudeWeeklyAllowanceService({
   /// Where a probe process runs when no session process does; it reads no
   /// project.
   required final String _probeDirectory,
+  required final ServerClock _clock,
 }) {
   static const _mapper = ClaudeWeeklyAllowanceMapper();
+
+  /// How long a reading, or the lack of one, answers later reads, so opening
+  /// the screen again does not start another process.
+  static const _maxReadingAge = Duration(seconds: 60);
+
+  /// The last read's answer and when it came.
+  ({PluginWeeklyAllowance? reading, DateTime at})? _last;
 
   final StreamController<PluginWeeklyAllowance> _readings = StreamController.broadcast();
 
@@ -31,14 +39,19 @@ final class ClaudeWeeklyAllowanceService({
   /// Readings after turns.
   Stream<PluginWeeklyAllowance> get readings => _readings.stream;
 
-  Future<PluginWeeklyAllowance?> read() {
+  Future<PluginWeeklyAllowance?> read() async {
+    if (_last case (:final reading, :final at) when _clock.now().difference(at) < _maxReadingAge) return reading;
     // Join a probe on its way first: once started it is a resident process
     // too, and the first caller tears it down.
     final probe = _probe;
-    if (probe != null) return probe;
+    if (probe != null) return await probe;
     final sessionId = _processes.anyResidentSessionId;
-    if (sessionId != null) return _readUsage(sessionId: sessionId);
-    return _probe ??= _readWithProbe().whenComplete(() => _probe = null);
+    final reading = await switch (sessionId) {
+      final sessionId? => _readUsage(sessionId: sessionId),
+      null => _probe = _readWithProbe().whenComplete(() => _probe = null),
+    };
+    _remember(reading: reading);
+    return reading;
   }
 
   void observeRateLimit({required ClaudeRateLimitEventMessage message}) {
@@ -50,8 +63,12 @@ final class ClaudeWeeklyAllowanceService({
     final fallback = _turnRateLimit;
     _turnRateLimit = null;
     final reading = await _readUsage(sessionId: sessionId) ?? fallback;
-    if (reading != null && !_readings.isClosed) _readings.add(reading);
+    if (reading == null) return;
+    _remember(reading: reading);
+    if (!_readings.isClosed) _readings.add(reading);
   }
+
+  void _remember({required PluginWeeklyAllowance? reading}) => _last = (reading: reading, at: _clock.now());
 
   Future<void> dispose() => _readings.close();
 

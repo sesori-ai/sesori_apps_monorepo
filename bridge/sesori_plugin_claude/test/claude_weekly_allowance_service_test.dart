@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:claude_plugin/claude_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
 import "support/claude_stream_client_test_factory.dart";
@@ -8,10 +9,17 @@ import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
 
 void main() {
-  test("a read that starts while a probe is running joins it", () async {
-    final spawned = <FakeClaudeProcess>[];
-    final usageRequests = <String>[];
-    final processes = ClaudeSessionProcessRepository(
+  late List<FakeClaudeProcess> spawned;
+  late List<String> usageRequests;
+  late _FakeClock clock;
+  late ClaudeSessionProcessRepository processes;
+  late ClaudeWeeklyAllowanceService service;
+
+  setUp(() {
+    spawned = [];
+    usageRequests = [];
+    clock = _FakeClock(DateTime.utc(2026, 12, 14, 12));
+    processes = ClaudeSessionProcessRepository(
       supportsMcpAuthentication: true,
       processFactory: (spec) async {
         final process = FakeClaudeProcess();
@@ -20,7 +28,7 @@ void main() {
           final requestId = frame.field<String>("request_id");
           final subtype = frame.field<Map<String, Object?>>("request")["subtype"];
           if (subtype == "get_usage") {
-            // Answered by the test, once the second read has started.
+            // Answered by the test.
             usageRequests.add(requestId);
             return;
           }
@@ -36,12 +44,39 @@ void main() {
       sesoriMcpConfig: ClaudeSesoriMcpConfigApi(directory: "/tmp/sesori/state"),
       environment: const {},
     );
-    final service = ClaudeWeeklyAllowanceService(
+    var probes = 0;
+    service = ClaudeWeeklyAllowanceService(
       processes: processes,
-      generateProbeSessionId: () => "00000000-0000-4000-8000-000000000001",
+      generateProbeSessionId: () => "00000000-0000-4000-8000-${(++probes).toString().padLeft(12, "0")}",
       probeDirectory: "/tmp/claude-state",
+      clock: clock,
     );
+  });
 
+  tearDown(() async {
+    await service.dispose();
+    await processes.dispose();
+    for (final process in spawned) {
+      await process.close();
+    }
+  });
+
+  Future<void> answerUsage({required double utilization}) async {
+    while (usageRequests.length <= spawned.length - 1) {
+      await pump();
+    }
+    spawned.last.emitControlResponse(
+      requestId: usageRequests.last,
+      payload: {
+        "rate_limits_available": true,
+        "rate_limits": {
+          "seven_day": {"utilization": utilization, "resets_at": "2026-12-18T09:00:00Z"},
+        },
+      },
+    );
+  }
+
+  test("a read that starts while a probe is running joins it", () async {
     final first = service.read();
     while (usageRequests.isEmpty) {
       await pump();
@@ -51,22 +86,32 @@ void main() {
     await pump();
     expect(usageRequests, hasLength(1));
 
-    spawned.single.emitControlResponse(
-      requestId: usageRequests.single,
-      payload: {
-        "rate_limits_available": true,
-        "rate_limits": {
-          "seven_day": {"utilization": 42.0, "resets_at": "2026-12-18T09:00:00Z"},
-        },
-      },
-    );
+    await answerUsage(utilization: 42);
     final readings = await Future.wait([first, second]);
     expect(readings.map((reading) => reading?.usedPercent), [42, 42]);
-
-    await service.dispose();
-    await processes.dispose();
-    for (final process in spawned) {
-      await process.close();
-    }
   });
+
+  test("a reading younger than a minute answers later reads without another probe", () async {
+    final first = service.read();
+    await answerUsage(utilization: 42);
+    expect((await first)?.usedPercent, 42);
+
+    clock.current = clock.current.add(const Duration(seconds: 59));
+    expect((await service.read())?.usedPercent, 42);
+    expect(spawned, hasLength(1));
+
+    clock.current = clock.current.add(const Duration(seconds: 2));
+    final third = service.read();
+    await answerUsage(utilization: 50);
+    expect((await third)?.usedPercent, 50);
+    expect(spawned, hasLength(2));
+  });
+}
+
+final class _FakeClock(var DateTime current) implements ServerClock {
+  @override
+  DateTime now() => current;
+
+  @override
+  Future<void> delay({required Duration duration}) async {}
 }
