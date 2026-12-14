@@ -53,6 +53,15 @@ abstract interface class OsSecretStorageApi() {
     PlatformOs.linux => const _NoSecretStorageApi(),
   };
 
+  /// The user's default macOS keychain without this build's own release
+  /// check. Only for the release probe, which proves the keychain itself
+  /// refuses code that isn't signed as `sesori-bridge`.
+  factory macosKeychainWithoutCodeCheck({required String scope}) => _MacosKeychainApi(
+    keychainPath: null,
+    service: "${_MacosKeychainApi.servicePrefix}:$scope",
+    requirement: null,
+  );
+
   /// The keychain file at [keychainPath] alone, open to any build. Only for
   /// tests against a throwaway keychain.
   @visibleForTesting

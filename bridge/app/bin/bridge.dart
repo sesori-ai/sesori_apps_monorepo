@@ -729,22 +729,33 @@ class UpdateCommand() extends cli.Command<void> {
 }
 
 enum SecretStoreProbeStep() {
+  /// The release build stores the probe value.
   write,
+
+  /// A copy signed as another identifier must be refused without a prompt.
+  refused,
+
+  /// An updated build (same identity, different code hash) reads the value
+  /// without a prompt, then deletes it.
   read,
 }
 
-/// Run by the release build only: the signed build writes a probe value in
-/// one launch and reads it back in the next, so a release that can't keep
-/// persistent secrets without a prompt fails before it ships.
+/// Run by the release build only, in its throwaway keychain, so a release
+/// whose updates couldn't read persistent secrets without a prompt fails
+/// before it ships.
 class SecretStoreProbeCommand() extends cli.Command<void> {
+  static const String _scope = 'release-probe';
   static const String _probeId = 'probe';
   static const String _probeValue = 'sesori-release-probe';
+
+  /// errSecInteractionNotAllowed: the keychain would have asked the user.
+  static const int _interactionNotAllowed = -25308;
 
   @override
   final name = 'secret-store-probe';
 
   @override
-  final description = 'Internal: check that this build keeps persistent secrets across launches';
+  final description = 'Internal: check that updated builds read persistent secrets without a prompt';
 
   @override
   bool get hidden => true;
@@ -761,26 +772,51 @@ class SecretStoreProbeCommand() extends cli.Command<void> {
   Future<void> run() async {
     final results = argResults ?? usageException('Unable to read command arguments.');
     final step = SecretStoreProbeStep.values.byName(results.option('step') ?? usageException('Missing --step.'));
-    final store = OsSecretStorageApi.forPlatform(
-      platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
-      scope: 'release-probe',
-    );
-    if (await store.check() case OsSecretStorageUnavailable(:final reason)) {
-      stderr.writeln('The secret store is unavailable: $reason');
-      exit(1);
-    }
+    final store = switch (step) {
+      SecretStoreProbeStep.write || SecretStoreProbeStep.read => OsSecretStorageApi.forPlatform(
+        platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+        scope: _scope,
+      ),
+      // Skips the build's own release check, so the keychain itself must refuse.
+      SecretStoreProbeStep.refused => OsSecretStorageApi.macosKeychainWithoutCodeCheck(scope: _scope),
+    };
+    // Turns keychain prompts off for this process before any keychain call.
+    final check = await store.check();
     switch (step) {
       case SecretStoreProbeStep.write:
+        _requireAvailable(check: check);
         await store.write(id: _probeId, value: utf8.encode(_probeValue));
+      case SecretStoreProbeStep.refused:
+        try {
+          final stored = await store.read(id: _probeId);
+          _fail(
+            message: 'The keychain gave a copy signed as another identifier ${stored == null ? 'no' : 'the'} item.',
+          );
+        } on OsSecretStorageException catch (error) {
+          if (error.status != _interactionNotAllowed) {
+            _fail(message: 'The keychain refused with ${error.status}, not $_interactionNotAllowed.');
+          }
+        }
       case SecretStoreProbeStep.read:
+        _requireAvailable(check: check);
         final stored = await store.read(id: _probeId);
         await store.delete(id: _probeId);
         if (stored == null || utf8.decode(stored) != _probeValue) {
-          stderr.writeln('The secret store did not keep the probe value across launches.');
-          exit(1);
+          _fail(message: 'The updated build did not read the probe value.');
         }
     }
     stdout.writeln('Secret store probe ${step.name}: ok');
+  }
+
+  static void _requireAvailable({required OsSecretStorageCheck check}) {
+    if (check case OsSecretStorageUnavailable(:final reason)) {
+      _fail(message: 'The secret store is unavailable: $reason');
+    }
+  }
+
+  static Never _fail({required String message}) {
+    stderr.writeln(message);
+    exit(1);
   }
 }
 

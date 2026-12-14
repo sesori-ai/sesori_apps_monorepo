@@ -250,19 +250,43 @@ jobs:
 
       - name: Verify signed macOS archive
         if: runner.os == 'macOS'
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: |
           verification_dir="$(mktemp -d)"
-          trap 'rm -rf "$verification_dir"' EXIT
+          trap 'rm -rf "$verification_dir" "$verification_dir.updated" "$verification_dir.foreign"' EXIT
           tar -xzf "${{ matrix.asset_name }}.tar.gz" -C "$verification_dir"
           for library in "$verification_dir"/lib/*.dylib; do
             codesign --verify --strict --verbose=2 "$library"
           done
           codesign --verify --strict --verbose=2 "$verification_dir/bin/sesori-bridge"
-          # Keychain continuity: the shipped binary passes its own release check, and a
-          # second launch reads the first launch's item with keychain prompts turned off.
-          # It runs in the throwaway build.keychain, the default keychain here.
+          # Keychain continuity, in the throwaway build.keychain (the default keychain
+          # here) with keychain prompts off. The shipped binary (A) writes a probe item.
+          # An updated build (B: same Developer ID and identifier, different cdhash) must
+          # read it, and the same identity signed as `bridge` (C) must be refused with
+          # errSecInteractionNotAllowed. B differs from A only by an extra entitlement.
+          identity="Developer ID Application: DigitalBlock Labs LTD ($APPLE_TEAM_ID)"
+          entitlements=../../client/desktop/macos/Bridge.entitlements
+          cdhash() { codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
+          cp -R "$verification_dir" "$verification_dir.updated"
+          cp -R "$verification_dir" "$verification_dir.foreign"
+          updated="$verification_dir.updated/bin/sesori-bridge"
+          foreign="$verification_dir.foreign/bin/sesori-bridge"
+          cp "$entitlements" "$RUNNER_TEMP/updated.entitlements"
+          /usr/libexec/PlistBuddy -c 'Add :com.apple.security.cs.allow-jit bool true' "$RUNNER_TEMP/updated.entitlements"
+          codesign -s "$identity" --timestamp=none --force --identifier sesori-bridge --options runtime \
+            --entitlements "$RUNNER_TEMP/updated.entitlements" "$updated"
+          codesign -s "$identity" --timestamp=none --force --identifier bridge --options runtime \
+            --entitlements "$entitlements" "$foreign"
+          shipped_cdhash="$(cdhash "$verification_dir/bin/sesori-bridge")"
+          updated_cdhash="$(cdhash "$updated")"
+          if [ -z "$shipped_cdhash" ] || [ "$shipped_cdhash" = "$updated_cdhash" ]; then
+            echo "::error::The updated probe build must have a different cdhash ($shipped_cdhash vs $updated_cdhash)" >&2
+            exit 1
+          fi
           "$verification_dir/bin/sesori-bridge" secret-store-probe --step write
-          "$verification_dir/bin/sesori-bridge" secret-store-probe --step read
+          "$foreign" secret-store-probe --step refused
+          "$updated" secret-store-probe --step read
         working-directory: bridge/app
 
       - name: Create archive (Windows)

@@ -54,9 +54,17 @@ class BridgeBuildWorkflowTest(unittest.TestCase):
         signing = next(step for step in self.steps if "name: Sign macOS bundle" in step)
         self.assertIn("--identifier sesori-bridge --options runtime", signing)
         self.assertIn("--entitlements ../../client/desktop/macos/Bridge.entitlements", signing)
+        smoke = next(step for step in self.steps if "name: Smoke-test archived binary (Unix)" in step)
+        self.assertLess(self.steps.index(signing), self.steps.index(smoke))  # A hardened-runtime kill fails the build.
         verification = next(step for step in self.steps if "name: Verify signed macOS archive" in step)
-        write = verification.index("secret-store-probe --step write")
-        self.assertLess(write, verification.index("secret-store-probe --step read"))
+        self.assertIn('"$shipped_cdhash" = "$updated_cdhash"', verification)
+        self.assertIn("--identifier sesori-bridge --options runtime", verification)
+        self.assertIn("--identifier bridge --options runtime", verification)
+        probes = [verification.index(f'secret-store-probe --step {step}') for step in ("write", "refused", "read")]
+        self.assertEqual(probes, sorted(probes))
+        self.assertIn('"$verification_dir/bin/sesori-bridge" secret-store-probe --step write', verification)
+        self.assertIn('"$foreign" secret-store-probe --step refused', verification)
+        self.assertIn('"$updated" secret-store-probe --step read', verification)
         self.assertLess(self.steps.index(verification), self.steps.index(self.step_using("actions/upload-artifact@")))
 
 
