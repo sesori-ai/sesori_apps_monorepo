@@ -213,6 +213,17 @@ void main() {
       expect((await dao.getAccount(id: "work"))?.label, "Work");
     });
 
+    test("fails, so the plugin forgets the login, when the account was removed meanwhile", () async {
+      await service.signInAgain(pluginId: "codex", accountId: "work");
+      final target = _accountTarget(signIns.started.single.target);
+      await dao.deleteAccount(id: "work");
+
+      await expectLater(
+        target.onSignedIn(suggestedLabel: null),
+        throwsA(isA<HarnessAccountNotFoundException>()),
+      );
+    });
+
     test("rejects an account of another harness without starting a sign-in", () async {
       await expectLater(
         service.signInAgain(pluginId: "codex", accountId: "team"),

@@ -140,6 +140,7 @@ class PluginLifecycleService({
   final ParallelLock _settingsMutationLock = ParallelLock(maxParallelOperations: 1);
   final Map<String, _ActivePluginCommand> _activePluginCommands = {};
   final Map<String, _ActivePluginAuthentication> _activePluginAuthentications = {};
+  final Set<String> _removingAccountIds = {};
   final Set<String> _deferredReadyPluginIds = {};
   final Map<String, ({Duration duration, Timer timer})> _idleTimers = {};
   _PluginManagementSnapshot? _lastPublishedManagementSnapshot;
@@ -309,15 +310,22 @@ class PluginLifecycleService({
     if (_disposing) throw StateError("Plugin lifecycle is shutting down.");
   }
 
-  /// Makes [pluginId] forget the stored login of the added account
-  /// [accountId]. Refused while that account is signing in, which would
-  /// store the login again. A plugin the bridge doesn't know has nothing to
-  /// forget.
-  Future<void> forgetAccount({required String pluginId, required String accountId}) async {
+  /// Removes the added account [accountId] of [pluginId]: the plugin forgets
+  /// its stored login, then [deleteRow] drops the account. Refused while that
+  /// account is signing in or already being removed, and no sign-in of it can
+  /// start until the removal ends, so no login outlives its account. A plugin
+  /// the bridge doesn't know has nothing to forget.
+  Future<void> removeAccount({
+    required String pluginId,
+    required String accountId,
+    required Future<void> Function() deleteRow,
+  }) async {
     _requireAcceptingRequests();
-    if (!_knownPluginIds.contains(pluginId)) return;
-    if (_activePluginAuthentications[pluginId]?.target case PluginAccountSignInTarget(accountId: final signingIn)
-        when signingIn == accountId) {
+    final signingIn = switch (_activePluginAuthentications[pluginId]?.target) {
+      PluginAccountSignInTarget(accountId: final id) => id == accountId,
+      _ => false,
+    };
+    if (signingIn || _removingAccountIds.contains(accountId)) {
       throw PluginAuthenticationConflictException(
         conflict: PluginAuthenticationConflict(
           pluginId: pluginId,
@@ -326,7 +334,15 @@ class PluginLifecycleService({
         ),
       );
     }
-    await _lifecycleRepository.forgetAccount(pluginId: pluginId, accountId: accountId);
+    _removingAccountIds.add(accountId);
+    try {
+      if (_knownPluginIds.contains(pluginId)) {
+        await _lifecycleRepository.forgetAccount(pluginId: pluginId, accountId: accountId);
+      }
+      await deleteRow();
+    } finally {
+      _removingAccountIds.remove(accountId);
+    }
   }
 
   Future<PluginManagementResponse> command({
@@ -494,6 +510,15 @@ class PluginLifecycleService({
       throw PluginManagementPluginNotFoundException(pluginId: pluginId);
     }
     _requireBridgeId();
+    if (target case PluginAccountSignInTarget(:final accountId) when _removingAccountIds.contains(accountId)) {
+      throw PluginAuthenticationConflictException(
+        conflict: PluginAuthenticationConflict(
+          pluginId: pluginId,
+          reasons: const [PluginAuthenticationConflictReason.inFlight],
+          current: _managementRowForPluginId(pluginId),
+        ),
+      );
+    }
     final active = _activePluginAuthentications[pluginId];
     if (active != null && active.target.isSameLoginAs(target)) return active.challenge.future;
     if (!_supportsManagementCapability(

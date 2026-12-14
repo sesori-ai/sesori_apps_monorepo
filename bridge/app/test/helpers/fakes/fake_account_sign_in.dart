@@ -9,7 +9,7 @@ import "package:sesori_bridge/src/services/plugin_sign_in_target.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 /// Records each sign-in started, answering with a pasted-code challenge, and
-/// each account the plugins were told to forget into [events].
+/// each account removal, which forgets before deleting, into [events].
 class FakeSignInLifecycleService({required final List<String> events}) implements PluginLifecycleService {
   final List<({String pluginId, PluginSignInTarget target})> started = [];
   Object? error;
@@ -26,9 +26,14 @@ class FakeSignInLifecycleService({required final List<String> events}) implement
   }
 
   @override
-  Future<void> forgetAccount({required String pluginId, required String accountId}) async {
+  Future<void> removeAccount({
+    required String pluginId,
+    required String accountId,
+    required Future<void> Function() deleteRow,
+  }) async {
     if (forgetError case final forgetError?) throw forgetError;
     events.add("forget $pluginId/$accountId");
+    await deleteRow();
   }
 
   @override

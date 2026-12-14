@@ -55,7 +55,12 @@ class HarnessAccountService({
     await requireAccount(pluginId: pluginId, accountId: accountId);
     return await _pluginLifecycleService.authenticate(
       pluginId: pluginId,
-      target: PluginSignInTarget.account(accountId: accountId, onSignedIn: ({required suggestedLabel}) async {}),
+      // The account may have been removed while it signed in; failing here
+      // makes the plugin forget the login again.
+      target: PluginSignInTarget.account(
+        accountId: accountId,
+        onSignedIn: ({required suggestedLabel}) => requireAccount(pluginId: pluginId, accountId: accountId),
+      ),
     );
   }
 
@@ -66,8 +71,11 @@ class HarnessAccountService({
   /// own login on their next turn.
   Future<void> removeAccount({required String pluginId, required String accountId}) async {
     await requireAccount(pluginId: pluginId, accountId: accountId);
-    await _pluginLifecycleService.forgetAccount(pluginId: pluginId, accountId: accountId);
-    await _repository.delete(accountId: accountId);
+    await _pluginLifecycleService.removeAccount(
+      pluginId: pluginId,
+      accountId: accountId,
+      deleteRow: () => _repository.delete(accountId: accountId),
+    );
   }
 
   /// [label] trimmed, or null when that is empty or longer than an account

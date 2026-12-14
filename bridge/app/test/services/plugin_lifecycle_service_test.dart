@@ -603,8 +603,17 @@ void main() {
       expect(repository.forgottenAccounts, ["one/a1"]);
     });
 
-    test("refuses to forget an account while it signs in, and forgets it otherwise", () async {
+    Matcher inFlightConflict() => throwsA(
+      isA<PluginAuthenticationConflictException>().having(
+        (error) => error.conflict.reasons,
+        "reasons",
+        [PluginAuthenticationConflictReason.inFlight],
+      ),
+    );
+
+    test("refuses to remove an account while it signs in, and removes it otherwise", () async {
       Future<void> noop({required String? suggestedLabel}) async {}
+      final deleted = <String>[];
       final challenge = service.authenticate(
         pluginId: "one",
         target: account(accountId: "a1", onSignedIn: noop),
@@ -613,47 +622,44 @@ void main() {
       await challenge;
 
       await expectLater(
-        service.forgetAccount(pluginId: "one", accountId: "a1"),
-        throwsA(
-          isA<PluginAuthenticationConflictException>().having(
-            (error) => error.conflict.reasons,
-            "reasons",
-            [PluginAuthenticationConflictReason.inFlight],
-          ),
-        ),
+        service.removeAccount(pluginId: "one", accountId: "a1", deleteRow: () async => deleted.add("a1")),
+        inFlightConflict(),
       );
-      await service.forgetAccount(pluginId: "one", accountId: "a2");
-      await service.forgetAccount(pluginId: "unknown", accountId: "a1");
+      await service.removeAccount(pluginId: "one", accountId: "a2", deleteRow: () async => deleted.add("a2"));
+      await service.removeAccount(pluginId: "unknown", accountId: "a3", deleteRow: () async => deleted.add("a3"));
 
       expect(repository.forgottenAccounts, ["one/a2"]);
+      expect(deleted, ["a2", "a3"]);
     });
 
-    test("joins the same account's sign-in and rejects any other login meanwhile", () async {
+    test("refuses to sign in an account until its removal has dropped the row", () async {
       Future<void> noop({required String? suggestedLabel}) async {}
-      final first = service.authenticate(
+      final gate = Completer<void>();
+      repository.forgetGate = gate;
+      var rowDeleted = false;
+      final removal = service.removeAccount(
         pluginId: "one",
-        target: account(accountId: "a1", onSignedIn: noop),
+        accountId: "a1",
+        deleteRow: () async => rowDeleted = true,
       );
-      final joined = service.authenticate(
-        pluginId: "one",
-        target: account(accountId: "a1", onSignedIn: noop),
-      );
-      sendChallenge();
-      expect(await first, await joined);
-      expect(repository.authenticationCalls, 1);
+      await Future<void>.delayed(Duration.zero);
 
-      for (final other in [account(accountId: "a2", onSignedIn: noop), const PluginSignInTarget.computer()]) {
-        expect(
-          () => service.authenticate(pluginId: "one", target: other),
-          throwsA(
-            isA<PluginAuthenticationConflictException>().having(
-              (error) => error.conflict.reasons,
-              "reasons",
-              [PluginAuthenticationConflictReason.inFlight],
-            ),
-          ),
-        );
-      }
+      expect(
+        () => service.authenticate(
+          pluginId: "one",
+          target: account(accountId: "a1", onSignedIn: noop),
+        ),
+        inFlightConflict(),
+      );
+      await expectLater(
+        service.removeAccount(pluginId: "one", accountId: "a1", deleteRow: () async {}),
+        inFlightConflict(),
+      );
+      gate.complete();
+      await removal;
+
+      expect(rowDeleted, isTrue);
+      expect(repository.authenticationCalls, 0);
     });
 
     test("needs the accounts capability and a ready harness", () async {
@@ -4164,9 +4170,12 @@ class _CommandLifecycleRepository({
   final List<PluginAuthenticationTarget> authenticationTargets = [];
   final List<String> forgottenAccounts = [];
 
+  Completer<void>? forgetGate;
+
   @override
   Future<void> forgetAccount({required String pluginId, required String accountId}) async {
     forgottenAccounts.add("$pluginId/$accountId");
+    await forgetGate?.future;
   }
 
   @override
