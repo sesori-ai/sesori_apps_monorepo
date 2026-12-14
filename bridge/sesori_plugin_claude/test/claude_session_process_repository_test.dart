@@ -24,6 +24,7 @@ void main() {
       await tokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
       await tokens.write(accountId: "account-b", token: "sk-ant-oat01-b");
       repository = ClaudeSessionProcessRepository(
+        projectSettings: const ClaudeProjectSettingsApi(),
         accountTokens: tokens,
         supportsMcpAuthentication: true,
         processFactory: harness.spawn,
@@ -72,11 +73,27 @@ void main() {
       expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-a2");
     });
 
+    test("keeps a busy process through a re-sign-in", () async {
+      await _ensure(repository, createNew: true, accountId: "account-a");
+      repository.sendTurn(
+        sessionId: testSessionId,
+        parts: const [PluginPromptPart.text(text: "hello")],
+        promptId: null,
+        echoAtOnce: false,
+        isSynthetic: false,
+      );
+      await ClaudeAccountTokenStorage(store: store).write(accountId: "account-a", token: "sk-ant-oat01-a2");
+      await _ensure(repository, createNew: false, accountId: "account-a");
+
+      expect(harness.specs, hasLength(1), reason: "a steering prompt must not end the running turn");
+    });
+
     test("a teardown while the token is read spawns nothing", () async {
       final gated = _GatedStore();
       final tokens = ClaudeAccountTokenStorage(store: gated);
       await tokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
       final gatedRepository = ClaudeSessionProcessRepository(
+        projectSettings: const ClaudeProjectSettingsApi(),
         accountTokens: tokens,
         supportsMcpAuthentication: true,
         processFactory: harness.spawn,
@@ -146,6 +163,7 @@ void main() {
     setUp(() {
       harness = _ProcessHarness();
       repository = ClaudeSessionProcessRepository(
+        projectSettings: const ClaudeProjectSettingsApi(),
         accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
         supportsMcpAuthentication: true,
         processFactory: harness.spawn,
@@ -585,6 +603,7 @@ void main() {
       final state = await Directory.systemTemp.createTemp("claude-sesori-mcp-");
       addTearDown(() => state.delete(recursive: true));
       final injecting = ClaudeSessionProcessRepository(
+        projectSettings: const ClaudeProjectSettingsApi(),
         accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
         supportsMcpAuthentication: true,
         processFactory: harness.spawn,

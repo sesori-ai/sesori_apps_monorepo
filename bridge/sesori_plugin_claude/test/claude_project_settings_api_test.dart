@@ -52,9 +52,15 @@ void main() {
     // Only a missing file sets nothing; a broken one fails the launch rather than counting as no key.
     await expectLater(
       api.setsOwnCredential(
-        directory: project(name: "broken", files: {"settings.json": "{not json"}),
+        directory: project(name: "broken", files: {"settings.json": '{"apiKeyHelper": "sk-secret"'}),
       ),
-      throwsA(isA<FormatException>()),
+      throwsA(
+        isA<ClaudeProjectSettingsMalformedException>().having(
+          (e) => e.toString(),
+          "text",
+          isNot(contains("sk-secret")),
+        ),
+      ),
     );
     final unreadable = project(name: "unreadable", files: const {});
     Directory("$unreadable/.claude/settings.json").createSync(recursive: true);

@@ -10,6 +10,7 @@ import "../api/claude_account_token_storage.dart";
 import "../api/claude_auth_status_api.dart";
 import "../api/claude_command_files_api.dart";
 import "../api/claude_process_factory.dart";
+import "../api/claude_project_settings_api.dart";
 import "../api/claude_sesori_mcp_config_api.dart";
 import "../api/claude_settings_api.dart";
 import "../api/claude_transcript_api.dart";
@@ -383,6 +384,7 @@ final class const ClaudePluginDescriptor({
       sesoriMcp: host.sesoriMcp,
       sesoriMcpConfig: ClaudeSesoriMcpConfigApi(directory: host.stateDirectory),
       accountTokens: ClaudeAccountTokenStorage(store: host.store),
+      projectSettings: const ClaudeProjectSettingsApi(),
       // The host factory already inherits this environment. Launch specs carry
       // only explicit overrides so they never shadow HOME and break keychain auth.
       environment: const {},

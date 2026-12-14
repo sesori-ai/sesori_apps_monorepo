@@ -1871,6 +1871,7 @@ final class _ServiceHarness({
 
   this {
     repository = ClaudeSessionProcessRepository(
+      projectSettings: const ClaudeProjectSettingsApi(),
       accountTokens: accountTokens,
       supportsMcpAuthentication: true,
       processFactory: _spawn,

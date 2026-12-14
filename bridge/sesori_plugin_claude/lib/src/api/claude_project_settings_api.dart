@@ -3,6 +3,8 @@ import "dart:io";
 import "package:path/path.dart" as p;
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
+import "../models/claude_project_settings_malformed_exception.dart";
+
 /// Layer-1 reader for a project's own Claude Code settings. It reads only
 /// whether they set a credential, never the credential itself.
 final class const ClaudeProjectSettingsApi() {
@@ -21,11 +23,18 @@ final class const ClaudeProjectSettingsApi() {
   }
 
   static Future<bool> _setsOwnCredential({required String path}) async {
-    final Map<String, dynamic> settings;
+    final String contents;
     try {
-      settings = jsonDecodeMap(await File(path).readAsString());
+      contents = await File(path).readAsString();
     } on PathNotFoundException {
       return false;
+    }
+    final Map<String, dynamic> settings;
+    try {
+      settings = jsonDecodeMap(contents);
+    } on Object {
+      // The parser's error quotes the contents, which can hold a key; it must not reach the logs.
+      throw ClaudeProjectSettingsMalformedException(path: path);
     }
     return switch (settings) {
       {"apiKeyHelper": String(isNotEmpty: true)} ||

@@ -50,6 +50,7 @@ void main() {
       spawned = [];
       specs = [];
       processes = ClaudeSessionProcessRepository(
+        projectSettings: const ClaudeProjectSettingsApi(),
         accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
         supportsMcpAuthentication: true,
         processFactory: (spec) async {
@@ -222,6 +223,7 @@ void main() {
     ClaudeCatalogService serviceAnswering({required bool failOptIn}) {
       process = FakeClaudeProcess();
       processes = ClaudeSessionProcessRepository(
+        projectSettings: const ClaudeProjectSettingsApi(),
         accountTokens: ClaudeAccountTokenStorage(store: MemoryHostJsonStore()),
         supportsMcpAuthentication: true,
         processFactory: (_) async {

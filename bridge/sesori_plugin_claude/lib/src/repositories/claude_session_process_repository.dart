@@ -111,7 +111,7 @@ final class ClaudeSessionProcessRepository({
   required final ClaudeSesoriMcpConfigApi _sesoriMcpConfig,
   required final ClaudeAccountTokenStorage _accountTokens,
   required Map<String, String> environment,
-  final ClaudeProjectSettingsApi _projectSettings = const ClaudeProjectSettingsApi(),
+  required final ClaudeProjectSettingsApi _projectSettings,
 }) {
   /// The CLI's own side-question deadline is 11 minutes; nobody waits that
   /// long for a quick answer, so the ask is cancelled sooner.
@@ -334,7 +334,9 @@ final class ClaudeSessionProcessRepository({
     final resident = _resident[sessionId];
     if (resident != null) {
       final launched = _sessionAccounts[sessionId];
-      if (resident.appliedEffort != effort || launched?.accountId != accountId || launched?.token != token) {
+      // A running turn keeps its process through a re-sign-in; the next launch once idle picks the new token.
+      final busy = resident.turnActive || resident.pendingTurns.isNotEmpty;
+      if (resident.appliedEffort != effort || launched?.accountId != accountId || (launched?.token != token && !busy)) {
         await teardown(sessionId: sessionId);
       } else {
         await _applySelection(

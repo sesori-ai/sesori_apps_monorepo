@@ -2560,6 +2560,7 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
     temporary = Directory.systemTemp.createTempSync("claude-plugin-test-");
     final eventBuffer = BufferedUntilFirstListener<BridgeSseEvent>();
     processRepository = ClaudeSessionProcessRepository(
+      projectSettings: const ClaudeProjectSettingsApi(),
       accountTokens: ClaudeAccountTokenStorage(store: accountTokenStore),
       supportsMcpAuthentication: true,
       processFactory: (spec) async {
