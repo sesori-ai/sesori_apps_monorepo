@@ -7,6 +7,7 @@ class FakeCommandInvocation({
   required final String executable,
   required final List<String> arguments,
   required final String? workingDirectory,
+  required final Map<String, String>? environment,
   required final Duration? timeout,
 }) {
   /// The value passed with `-f`/`-F` for [field], or null when absent.
@@ -35,6 +36,8 @@ class FakeCommandExecutor() implements CommandExecutor {
 
   void enqueueError({required Object error}) => _responses.add(error);
 
+  void enqueueResult({required CommandResult result}) => _responses.add(result);
+
   @override
   Future<CommandResult> run({
     required String executable,
@@ -48,6 +51,7 @@ class FakeCommandExecutor() implements CommandExecutor {
         executable: executable,
         arguments: arguments,
         workingDirectory: workingDirectory,
+        environment: environment,
         timeout: timeout,
       ),
     );

@@ -59,7 +59,7 @@ enum PullRequestWatchNeed() {
   ciFailing,
   conflict,
 
-  /// Review feedback has no `[Sesori reply]` yet.
+  /// Review feedback has no marked Sesori reply yet.
   newReviewComments,
 
   /// Marked ready, but no watch merges it, so a human has to.

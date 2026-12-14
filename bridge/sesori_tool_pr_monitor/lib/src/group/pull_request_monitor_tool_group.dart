@@ -154,6 +154,7 @@ class PullRequestMonitorToolGroup({
       PullRequestMonitorTool.configurePrMonitor => _configure(
         askingSessionId: caller.sessionId,
         sessionId: sessionId,
+        replyTokenCommand: _tokenCommand(value: arguments["reply_token_command"]),
         change: _configChange(arguments: arguments),
       ),
     };
@@ -232,14 +233,18 @@ class PullRequestMonitorToolGroup({
   Future<SesoriToolResult> _configure({
     required String askingSessionId,
     required String sessionId,
+    required List<String>? replyTokenCommand,
     required PullRequestConfigChange change,
   }) => _attempt(
     failure: "Cannot change the PR monitor settings",
-    run: () async => switch (await _watches.configure(
-      askingSessionId: askingSessionId,
-      sessionId: sessionId,
-      change: change,
-    )) {
+    run: () async => switch (await switch (replyTokenCommand) {
+      null => _watches.configure(askingSessionId: askingSessionId, sessionId: sessionId, change: change),
+      final command => _watches.configureReplyTokenCommand(
+        askingSessionId: askingSessionId,
+        sessionId: sessionId,
+        command: command,
+      ),
+    }) {
       PullRequestConfigApplied(:final config) => "Saved. ${_configDescriptions.settingsText(config: config)}",
       PullRequestConfigAwaitingApproval(:final config) =>
         "Sent to the user for approval: turning auto-merge on by default needs their Allow. A message tells "
@@ -247,6 +252,13 @@ class PullRequestMonitorToolGroup({
             "${_configDescriptions.settingsText(config: config)}",
       PullRequestConfigApprovalDropped(:final config) =>
         "Auto-merge by default is unchanged: the request for the user's Allow could not be shown, as the "
+            "bridge is stopping or this session is gone. ${_configDescriptions.settingsText(config: config)}",
+      PullRequestReplyTokenCommandAwaitingApproval(:final config) =>
+        "Sent to the user for approval: the bridge runs the reply token command, so it needs their Allow. A "
+            "message tells this session their answer; end your turn instead of waiting. Until then: "
+            "${_configDescriptions.settingsText(config: config)}",
+      PullRequestReplyTokenCommandApprovalDropped(:final config) =>
+        "The reply token command is unchanged: the request for the user's Allow could not be shown, as the "
             "bridge is stopping or this session is gone. ${_configDescriptions.settingsText(config: config)}",
     },
   );
@@ -279,7 +291,7 @@ class PullRequestMonitorToolGroup({
       (final enabled?, null, false) => PullRequestGlobalAutoMerge(enabled: enabled),
       (null, null, false) => null,
     };
-    return PullRequestConfigChange(
+    final change = PullRequestConfigChange(
       autoMerge: autoMergeChange,
       quietMinutes: _minutes(value: arguments["quiet_minutes"], field: "quiet_minutes", min: 1, max: 60),
       ciWaitMinutes: _minutes(value: arguments["ci_wait_minutes"], field: "ci_wait_minutes", min: 5, max: 240),
@@ -293,7 +305,15 @@ class PullRequestMonitorToolGroup({
       replyLogins: _logins(value: arguments["reply_logins"], field: "reply_logins"),
       requiredReviewers: _logins(value: arguments["required_reviewers"], field: "required_reviewers"),
       ignoredChecks: _checkNames(value: arguments["ignored_checks"]),
+      clearReplyTokenCommand:
+          _flag(value: arguments["clear_reply_token_command"], field: "clear_reply_token_command") ?? false,
     );
+    if (_tokenCommand(value: arguments["reply_token_command"]) != null && !change.isEmpty) {
+      throw const InvalidToolArguments(
+        reason: "Give reply_token_command in a call of its own: it waits for the user's Allow.",
+      );
+    }
+    return change;
   }
 
   String _repositoryKey({required String input}) {
@@ -352,6 +372,24 @@ class PullRequestMonitorToolGroup({
         },
     };
     return logins.toList();
+  }
+
+  /// The command and its arguments, or null when absent; an empty list is
+  /// absent too, as for [_logins].
+  List<String>? _tokenCommand({required Object? value}) {
+    final entries = switch (value) {
+      null || "" => const <Object?>[],
+      final List<Object?> list => list,
+      _ => throw const InvalidToolArguments(reason: "reply_token_command must be a list of strings."),
+    };
+    if (entries.isEmpty) return null;
+    return [
+      for (final entry in entries)
+        switch (entry) {
+          final String part when part.isNotEmpty => part,
+          _ => throw InvalidToolArguments(reason: "reply_token_command entries must be non-empty strings; got $entry."),
+        },
+    ];
   }
 
   /// Lowercased, deduplicated check names, or null when absent or empty, as

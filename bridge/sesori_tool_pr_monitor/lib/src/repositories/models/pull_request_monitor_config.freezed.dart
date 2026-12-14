@@ -24,14 +24,18 @@ mixin _$PullRequestMonitorConfig {
  int get quietMinutes;/// How long a due report waits for running CI before it goes out anyway.
  int get ciWaitMinutes;/// How long an open PR stays still before its watchers are reminded of
 /// it; null sends no reminders.
- int? get idleReminderMinutes;/// GitHub logins, besides the local account, whose prefixed replies
+ int? get idleReminderMinutes;/// GitHub logins, besides the local account, whose marked replies
 /// count as answers, lowercased in REST form (`name[bot]` for an app).
 @JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> get replyLogins;/// GitHub logins whose approval of the PR's head commit readiness waits
 /// for, unless a watch sets its own; lowercased in REST form. Empty
 /// waits for none.
 @JsonKey(defaultValue: <String>[]) List<String> get requiredReviewers;/// Check names, lowercased, that readiness and reports leave out, for
 /// checks that are not required and may stay queued or failing forever.
-@JsonKey(defaultValue: <String>[claCheckName]) List<String> get ignoredChecks;
+@JsonKey(defaultValue: <String>[claCheckName]) List<String> get ignoredChecks;/// The command and its arguments that print a GitHub token for replies,
+/// such as a GitHub App installation token, with [ownerPlaceholder]
+/// replaced by the PR's owner. Empty, replies post as the local `gh`
+/// account; set, a command that gives no token means no reply is posted.
+@JsonKey(defaultValue: <String>[]) List<String> get replyTokenCommand;
 /// Create a copy of PullRequestMonitorConfig
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -45,20 +49,20 @@ $PullRequestMonitorConfigCopyWith<PullRequestMonitorConfig> get copyWith => _$Pu
 @override
 bool operator ==(Object other) {
   final _this = this as PullRequestMonitorConfig;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestMonitorConfig&&(identical(other.autoMerge, _this.autoMerge) || other.autoMerge == _this.autoMerge)&&const DeepCollectionEquality().equals(other.repositoryAutoMerge, _this.repositoryAutoMerge)&&(identical(other.quietMinutes, _this.quietMinutes) || other.quietMinutes == _this.quietMinutes)&&(identical(other.ciWaitMinutes, _this.ciWaitMinutes) || other.ciWaitMinutes == _this.ciWaitMinutes)&&(identical(other.idleReminderMinutes, _this.idleReminderMinutes) || other.idleReminderMinutes == _this.idleReminderMinutes)&&const DeepCollectionEquality().equals(other.replyLogins, _this.replyLogins)&&const DeepCollectionEquality().equals(other.requiredReviewers, _this.requiredReviewers)&&const DeepCollectionEquality().equals(other.ignoredChecks, _this.ignoredChecks));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestMonitorConfig&&(identical(other.autoMerge, _this.autoMerge) || other.autoMerge == _this.autoMerge)&&const DeepCollectionEquality().equals(other.repositoryAutoMerge, _this.repositoryAutoMerge)&&(identical(other.quietMinutes, _this.quietMinutes) || other.quietMinutes == _this.quietMinutes)&&(identical(other.ciWaitMinutes, _this.ciWaitMinutes) || other.ciWaitMinutes == _this.ciWaitMinutes)&&(identical(other.idleReminderMinutes, _this.idleReminderMinutes) || other.idleReminderMinutes == _this.idleReminderMinutes)&&const DeepCollectionEquality().equals(other.replyLogins, _this.replyLogins)&&const DeepCollectionEquality().equals(other.requiredReviewers, _this.requiredReviewers)&&const DeepCollectionEquality().equals(other.ignoredChecks, _this.ignoredChecks)&&const DeepCollectionEquality().equals(other.replyTokenCommand, _this.replyTokenCommand));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PullRequestMonitorConfig;
-  return Object.hash(runtimeType,_this.autoMerge,const DeepCollectionEquality().hash(_this.repositoryAutoMerge),_this.quietMinutes,_this.ciWaitMinutes,_this.idleReminderMinutes,const DeepCollectionEquality().hash(_this.replyLogins),const DeepCollectionEquality().hash(_this.requiredReviewers),const DeepCollectionEquality().hash(_this.ignoredChecks));
+  return Object.hash(runtimeType,_this.autoMerge,const DeepCollectionEquality().hash(_this.repositoryAutoMerge),_this.quietMinutes,_this.ciWaitMinutes,_this.idleReminderMinutes,const DeepCollectionEquality().hash(_this.replyLogins),const DeepCollectionEquality().hash(_this.requiredReviewers),const DeepCollectionEquality().hash(_this.ignoredChecks),const DeepCollectionEquality().hash(_this.replyTokenCommand));
 }
 
 @override
 String toString() {
   final _this = this as PullRequestMonitorConfig;
-  return 'PullRequestMonitorConfig(autoMerge: ${_this.autoMerge}, repositoryAutoMerge: ${_this.repositoryAutoMerge}, quietMinutes: ${_this.quietMinutes}, ciWaitMinutes: ${_this.ciWaitMinutes}, idleReminderMinutes: ${_this.idleReminderMinutes}, replyLogins: ${_this.replyLogins}, requiredReviewers: ${_this.requiredReviewers}, ignoredChecks: ${_this.ignoredChecks})';
+  return 'PullRequestMonitorConfig(autoMerge: ${_this.autoMerge}, repositoryAutoMerge: ${_this.repositoryAutoMerge}, quietMinutes: ${_this.quietMinutes}, ciWaitMinutes: ${_this.ciWaitMinutes}, idleReminderMinutes: ${_this.idleReminderMinutes}, replyLogins: ${_this.replyLogins}, requiredReviewers: ${_this.requiredReviewers}, ignoredChecks: ${_this.ignoredChecks}, replyTokenCommand: ${_this.replyTokenCommand})';
 }
 
 
@@ -69,7 +73,7 @@ abstract mixin class $PullRequestMonitorConfigCopyWith<$Res>  {
   factory $PullRequestMonitorConfigCopyWith(PullRequestMonitorConfig value, $Res Function(PullRequestMonitorConfig) _then) = _$PullRequestMonitorConfigCopyWithImpl;
 @useResult
 $Res call({
- bool autoMerge, Map<String, bool> repositoryAutoMerge, int quietMinutes, int ciWaitMinutes, int? idleReminderMinutes,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> replyLogins,@JsonKey(defaultValue: <String>[]) List<String> requiredReviewers,@JsonKey(defaultValue: <String>[claCheckName]) List<String> ignoredChecks
+ bool autoMerge, Map<String, bool> repositoryAutoMerge, int quietMinutes, int ciWaitMinutes, int? idleReminderMinutes,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> replyLogins,@JsonKey(defaultValue: <String>[]) List<String> requiredReviewers,@JsonKey(defaultValue: <String>[claCheckName]) List<String> ignoredChecks,@JsonKey(defaultValue: <String>[]) List<String> replyTokenCommand
 });
 
 
@@ -86,7 +90,7 @@ class _$PullRequestMonitorConfigCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestMonitorConfig
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? autoMerge = null,Object? repositoryAutoMerge = null,Object? quietMinutes = null,Object? ciWaitMinutes = null,Object? idleReminderMinutes = freezed,Object? replyLogins = null,Object? requiredReviewers = null,Object? ignoredChecks = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? autoMerge = null,Object? repositoryAutoMerge = null,Object? quietMinutes = null,Object? ciWaitMinutes = null,Object? idleReminderMinutes = freezed,Object? replyLogins = null,Object? requiredReviewers = null,Object? ignoredChecks = null,Object? replyTokenCommand = null,}) {
   return _then(PullRequestMonitorConfig(
 autoMerge: null == autoMerge ? _self.autoMerge : autoMerge // ignore: cast_nullable_to_non_nullable
 as bool,repositoryAutoMerge: null == repositoryAutoMerge ? _self.repositoryAutoMerge : repositoryAutoMerge // ignore: cast_nullable_to_non_nullable
@@ -96,6 +100,7 @@ as int,idleReminderMinutes: freezed == idleReminderMinutes ? _self.idleReminderM
 as int?,replyLogins: null == replyLogins ? _self.replyLogins : replyLogins // ignore: cast_nullable_to_non_nullable
 as List<String>,requiredReviewers: null == requiredReviewers ? _self.requiredReviewers : requiredReviewers // ignore: cast_nullable_to_non_nullable
 as List<String>,ignoredChecks: null == ignoredChecks ? _self.ignoredChecks : ignoredChecks // ignore: cast_nullable_to_non_nullable
+as List<String>,replyTokenCommand: null == replyTokenCommand ? _self.replyTokenCommand : replyTokenCommand // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }
@@ -108,7 +113,7 @@ as List<String>,
 @JsonSerializable()
 
 class _PullRequestMonitorConfig extends PullRequestMonitorConfig {
-  const _PullRequestMonitorConfig({required this.autoMerge, required  Map<String, bool> repositoryAutoMerge, required this.quietMinutes, required this.ciWaitMinutes, required this.idleReminderMinutes, @JsonKey(defaultValue: <String>[sesoriBotLogin]) required  List<String> replyLogins, @JsonKey(defaultValue: <String>[]) required  List<String> requiredReviewers, @JsonKey(defaultValue: <String>[claCheckName]) required  List<String> ignoredChecks}): _repositoryAutoMerge = repositoryAutoMerge,_replyLogins = replyLogins,_requiredReviewers = requiredReviewers,_ignoredChecks = ignoredChecks,super._();
+  const _PullRequestMonitorConfig({required this.autoMerge, required  Map<String, bool> repositoryAutoMerge, required this.quietMinutes, required this.ciWaitMinutes, required this.idleReminderMinutes, @JsonKey(defaultValue: <String>[sesoriBotLogin]) required  List<String> replyLogins, @JsonKey(defaultValue: <String>[]) required  List<String> requiredReviewers, @JsonKey(defaultValue: <String>[claCheckName]) required  List<String> ignoredChecks, @JsonKey(defaultValue: <String>[]) required  List<String> replyTokenCommand}): _repositoryAutoMerge = repositoryAutoMerge,_replyLogins = replyLogins,_requiredReviewers = requiredReviewers,_ignoredChecks = ignoredChecks,_replyTokenCommand = replyTokenCommand,super._();
   factory _PullRequestMonitorConfig.fromJson(Map<String, dynamic> json) => _$PullRequestMonitorConfigFromJson(json);
 
 /// Whether a watch started without choosing auto-merge gets it.
@@ -132,10 +137,10 @@ class _PullRequestMonitorConfig extends PullRequestMonitorConfig {
 /// How long an open PR stays still before its watchers are reminded of
 /// it; null sends no reminders.
 @override final  int? idleReminderMinutes;
-/// GitHub logins, besides the local account, whose prefixed replies
+/// GitHub logins, besides the local account, whose marked replies
 /// count as answers, lowercased in REST form (`name[bot]` for an app).
  final  List<String> _replyLogins;
-/// GitHub logins, besides the local account, whose prefixed replies
+/// GitHub logins, besides the local account, whose marked replies
 /// count as answers, lowercased in REST form (`name[bot]` for an app).
 @override@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> get replyLogins {
   if (_replyLogins is EqualUnmodifiableListView) return _replyLogins;
@@ -167,6 +172,21 @@ class _PullRequestMonitorConfig extends PullRequestMonitorConfig {
   return EqualUnmodifiableListView(_ignoredChecks);
 }
 
+/// The command and its arguments that print a GitHub token for replies,
+/// such as a GitHub App installation token, with [ownerPlaceholder]
+/// replaced by the PR's owner. Empty, replies post as the local `gh`
+/// account; set, a command that gives no token means no reply is posted.
+ final  List<String> _replyTokenCommand;
+/// The command and its arguments that print a GitHub token for replies,
+/// such as a GitHub App installation token, with [ownerPlaceholder]
+/// replaced by the PR's owner. Empty, replies post as the local `gh`
+/// account; set, a command that gives no token means no reply is posted.
+@override@JsonKey(defaultValue: <String>[]) List<String> get replyTokenCommand {
+  if (_replyTokenCommand is EqualUnmodifiableListView) return _replyTokenCommand;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_replyTokenCommand);
+}
+
 
 /// Create a copy of PullRequestMonitorConfig
 /// with the given fields replaced by the non-null parameter values.
@@ -181,18 +201,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestMonitorConfig&&(identical(other.autoMerge, autoMerge) || other.autoMerge == autoMerge)&&const DeepCollectionEquality().equals(other.repositoryAutoMerge, _repositoryAutoMerge)&&(identical(other.quietMinutes, quietMinutes) || other.quietMinutes == quietMinutes)&&(identical(other.ciWaitMinutes, ciWaitMinutes) || other.ciWaitMinutes == ciWaitMinutes)&&(identical(other.idleReminderMinutes, idleReminderMinutes) || other.idleReminderMinutes == idleReminderMinutes)&&const DeepCollectionEquality().equals(other.replyLogins, _replyLogins)&&const DeepCollectionEquality().equals(other.requiredReviewers, _requiredReviewers)&&const DeepCollectionEquality().equals(other.ignoredChecks, _ignoredChecks));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestMonitorConfig&&(identical(other.autoMerge, autoMerge) || other.autoMerge == autoMerge)&&const DeepCollectionEquality().equals(other.repositoryAutoMerge, _repositoryAutoMerge)&&(identical(other.quietMinutes, quietMinutes) || other.quietMinutes == quietMinutes)&&(identical(other.ciWaitMinutes, ciWaitMinutes) || other.ciWaitMinutes == ciWaitMinutes)&&(identical(other.idleReminderMinutes, idleReminderMinutes) || other.idleReminderMinutes == idleReminderMinutes)&&const DeepCollectionEquality().equals(other.replyLogins, _replyLogins)&&const DeepCollectionEquality().equals(other.requiredReviewers, _requiredReviewers)&&const DeepCollectionEquality().equals(other.ignoredChecks, _ignoredChecks)&&const DeepCollectionEquality().equals(other.replyTokenCommand, _replyTokenCommand));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,autoMerge,const DeepCollectionEquality().hash(_repositoryAutoMerge),quietMinutes,ciWaitMinutes,idleReminderMinutes,const DeepCollectionEquality().hash(_replyLogins),const DeepCollectionEquality().hash(_requiredReviewers),const DeepCollectionEquality().hash(_ignoredChecks));
+    return Object.hash(runtimeType,autoMerge,const DeepCollectionEquality().hash(_repositoryAutoMerge),quietMinutes,ciWaitMinutes,idleReminderMinutes,const DeepCollectionEquality().hash(_replyLogins),const DeepCollectionEquality().hash(_requiredReviewers),const DeepCollectionEquality().hash(_ignoredChecks),const DeepCollectionEquality().hash(_replyTokenCommand));
 }
 
 @override
 String toString() {
-    return 'PullRequestMonitorConfig(autoMerge: $autoMerge, repositoryAutoMerge: $repositoryAutoMerge, quietMinutes: $quietMinutes, ciWaitMinutes: $ciWaitMinutes, idleReminderMinutes: $idleReminderMinutes, replyLogins: $replyLogins, requiredReviewers: $requiredReviewers, ignoredChecks: $ignoredChecks)';
+    return 'PullRequestMonitorConfig(autoMerge: $autoMerge, repositoryAutoMerge: $repositoryAutoMerge, quietMinutes: $quietMinutes, ciWaitMinutes: $ciWaitMinutes, idleReminderMinutes: $idleReminderMinutes, replyLogins: $replyLogins, requiredReviewers: $requiredReviewers, ignoredChecks: $ignoredChecks, replyTokenCommand: $replyTokenCommand)';
 }
 
 
@@ -203,7 +223,7 @@ abstract mixin class _$PullRequestMonitorConfigCopyWith<$Res> implements $PullRe
   factory _$PullRequestMonitorConfigCopyWith(_PullRequestMonitorConfig value, $Res Function(_PullRequestMonitorConfig) _then) = __$PullRequestMonitorConfigCopyWithImpl;
 @override @useResult
 $Res call({
- bool autoMerge, Map<String, bool> repositoryAutoMerge, int quietMinutes, int ciWaitMinutes, int? idleReminderMinutes,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> replyLogins,@JsonKey(defaultValue: <String>[]) List<String> requiredReviewers,@JsonKey(defaultValue: <String>[claCheckName]) List<String> ignoredChecks
+ bool autoMerge, Map<String, bool> repositoryAutoMerge, int quietMinutes, int ciWaitMinutes, int? idleReminderMinutes,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> replyLogins,@JsonKey(defaultValue: <String>[]) List<String> requiredReviewers,@JsonKey(defaultValue: <String>[claCheckName]) List<String> ignoredChecks,@JsonKey(defaultValue: <String>[]) List<String> replyTokenCommand
 });
 
 
@@ -220,7 +240,7 @@ class __$PullRequestMonitorConfigCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestMonitorConfig
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? autoMerge = null,Object? repositoryAutoMerge = null,Object? quietMinutes = null,Object? ciWaitMinutes = null,Object? idleReminderMinutes = freezed,Object? replyLogins = null,Object? requiredReviewers = null,Object? ignoredChecks = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? autoMerge = null,Object? repositoryAutoMerge = null,Object? quietMinutes = null,Object? ciWaitMinutes = null,Object? idleReminderMinutes = freezed,Object? replyLogins = null,Object? requiredReviewers = null,Object? ignoredChecks = null,Object? replyTokenCommand = null,}) {
   return _then(_PullRequestMonitorConfig(
 autoMerge: null == autoMerge ? _self.autoMerge : autoMerge // ignore: cast_nullable_to_non_nullable
 as bool,repositoryAutoMerge: null == repositoryAutoMerge ? _self._repositoryAutoMerge : repositoryAutoMerge // ignore: cast_nullable_to_non_nullable
@@ -230,6 +250,7 @@ as int,idleReminderMinutes: freezed == idleReminderMinutes ? _self.idleReminderM
 as int?,replyLogins: null == replyLogins ? _self._replyLogins : replyLogins // ignore: cast_nullable_to_non_nullable
 as List<String>,requiredReviewers: null == requiredReviewers ? _self._requiredReviewers : requiredReviewers // ignore: cast_nullable_to_non_nullable
 as List<String>,ignoredChecks: null == ignoredChecks ? _self._ignoredChecks : ignoredChecks // ignore: cast_nullable_to_non_nullable
+as List<String>,replyTokenCommand: null == replyTokenCommand ? _self._replyTokenCommand : replyTokenCommand // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }

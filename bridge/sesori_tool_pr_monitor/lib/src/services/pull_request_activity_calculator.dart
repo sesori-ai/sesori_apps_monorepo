@@ -12,7 +12,7 @@ class const PullRequestActivityCalculator() {
         : PullRequestCiPhase.concluded;
   }
 
-  /// Every comment except the agent's own prefixed replies.
+  /// Every comment except the agent's own marked replies.
   List<PullRequestComment> relevantComments({required List<PullRequestComment> comments}) =>
       comments.where((comment) => comment.origin != PullRequestCommentOrigin.agentReply).toList();
 

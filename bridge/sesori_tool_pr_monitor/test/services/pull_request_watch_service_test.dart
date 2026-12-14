@@ -1546,6 +1546,7 @@ void main() {
       List<String>? replyLogins,
       List<String>? requiredReviewers,
       List<String>? ignoredChecks,
+      bool clearReplyTokenCommand = false,
     }) => h.service.configure(
       askingSessionId: askingSessionId ?? sessionId,
       sessionId: sessionId,
@@ -1557,6 +1558,7 @@ void main() {
         replyLogins: replyLogins,
         requiredReviewers: requiredReviewers,
         ignoredChecks: ignoredChecks,
+        clearReplyTokenCommand: clearReplyTokenCommand,
       ),
     );
 
@@ -1593,6 +1595,35 @@ void main() {
       await configure(replyLogins: ["review-app[bot]"]);
       await h.poll();
       expect(h.snapshots.lastReplyLogins, ["review-app[bot]"]);
+    });
+
+    test("a reply token command applies once the user allows it, and clearing needs no Allow", () async {
+      Future<PullRequestConfigureResult> setCommand() =>
+          h.service.configureReplyTokenCommand(askingSessionId: "child", sessionId: "s1", command: ["mint", "{owner}"]);
+
+      expect(await setCommand(), isA<PullRequestReplyTokenCommandAwaitingApproval>());
+      expect(h.host.asked.single.sessionId, "child");
+      expect(h.host.asked.single.body, contains('```\n["mint","{owner}"]\n```'));
+      await h.service.reply(target: target, threadId: null, body: "A");
+
+      h.host.asked.single.answer.complete(SesoriToolApprovalOutcome.allowed);
+      await pumpEventQueue();
+      expect(h.host.sent.single.summary, "PR monitor: reply token command allowed");
+      await h.service.reply(target: target, threadId: null, body: "B");
+
+      await configure(clearReplyTokenCommand: true);
+      await h.service.reply(target: target, threadId: null, body: "C");
+      expect(h.actions.calls, ["reply comment: A", "reply comment: B (token: mint {owner})", "reply comment: C"]);
+
+      expect(await setCommand(), isA<PullRequestReplyTokenCommandAwaitingApproval>());
+      h.host.asked.last.answer.complete(SesoriToolApprovalOutcome.rejected);
+      await pumpEventQueue();
+      expect(h.host.sent.last.summary, "PR monitor: reply token command declined");
+      expect(config().replyTokenCommand, isEmpty);
+
+      h.host.approvesEverything = true;
+      expect(await setCommand(), isA<PullRequestConfigApplied>());
+      expect(config().replyTokenCommand, ["mint", "{owner}"]);
     });
 
     test("ignored checks default to cla and a new list applies from the next poll", () async {

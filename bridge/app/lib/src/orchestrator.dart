@@ -1026,13 +1026,14 @@ class Orchestrator({
       approvals: toolGroupApprovalService,
       agents: _sesoriAgents,
     );
-    final ghCliApi = GhCliApi(
-      commandExecutor: ProcessRunnerCommandExecutor(processRunner: _processRunner),
-      network: const NetworkReachabilityApi(),
-    );
+    final commandExecutor = ProcessRunnerCommandExecutor(processRunner: _processRunner);
+    final ghCliApi = GhCliApi(commandExecutor: commandExecutor, network: const NetworkReachabilityApi());
     const pullRequestActivity = PullRequestActivityCalculator();
     const pullRequestReadiness = PullRequestReadinessCalculator(activity: pullRequestActivity);
-    final pullRequestActions = PullRequestActionRepository(api: ghCliApi);
+    final pullRequestActions = PullRequestActionRepository(
+      api: ghCliApi,
+      replyTokens: ReplyTokenApi(commandExecutor: commandExecutor),
+    );
     const pullRequestReports = PullRequestReportBuilder(activity: pullRequestActivity, readiness: pullRequestReadiness);
     final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final pullRequestWatchService = PullRequestWatchService(

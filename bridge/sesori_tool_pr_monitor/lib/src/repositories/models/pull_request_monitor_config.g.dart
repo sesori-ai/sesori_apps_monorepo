@@ -17,6 +17,7 @@ _PullRequestMonitorConfig _$PullRequestMonitorConfigFromJson(Map json) => _PullR
   replyLogins: (json['replyLogins'] as List<dynamic>?)?.map((e) => e as String).toList() ?? ['sesori-bot[bot]'],
   requiredReviewers: (json['requiredReviewers'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
   ignoredChecks: (json['ignoredChecks'] as List<dynamic>?)?.map((e) => e as String).toList() ?? ['cla'],
+  replyTokenCommand: (json['replyTokenCommand'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
 );
 
 Map<String, dynamic> _$PullRequestMonitorConfigToJson(
@@ -30,4 +31,5 @@ Map<String, dynamic> _$PullRequestMonitorConfigToJson(
   'replyLogins': instance.replyLogins,
   'requiredReviewers': instance.requiredReviewers,
   'ignoredChecks': instance.ignoredChecks,
+  'replyTokenCommand': instance.replyTokenCommand,
 };

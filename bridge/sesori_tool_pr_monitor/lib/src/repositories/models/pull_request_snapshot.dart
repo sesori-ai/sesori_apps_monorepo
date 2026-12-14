@@ -2,9 +2,20 @@ import "package:freezed_annotation/freezed_annotation.dart";
 
 part "pull_request_snapshot.freezed.dart";
 
-/// Every PR reply the agent posts starts with this, so the monitor can tell an
-/// agent's acknowledgement from other comments by the same GitHub account.
-const String sesoriReplyPrefix = "[Sesori reply]";
+/// Every PR reply the agent posts starts with this hidden HTML comment, so the
+/// monitor can tell an agent's acknowledgement from other comments by the same
+/// GitHub account. GitHub renders it as nothing.
+const String sesoriReplyMarker = "<!-- sesori-reply -->";
+
+/// The visible prefix replies started with before [sesoriReplyMarker].
+// COMPATIBILITY 2026-12-14 (v2.0.0): replies posted before the marker start with this prefix, and still answer
+// their feedback. Remove once those threads no longer matter.
+const String legacySesoriReplyPrefix = "[Sesori reply]";
+
+/// Whether [body] is an agent's reply: it starts with [sesoriReplyMarker] or
+/// [legacySesoriReplyPrefix].
+bool isSesoriReply({required String body}) =>
+    body.startsWith(sesoriReplyMarker) || body.startsWith(legacySesoriReplyPrefix);
 
 /// The label that marks a PR as ready: the agent finished its work on it.
 const String agentReadyLabel = "agent-ready";
@@ -33,11 +44,11 @@ enum PullRequestCommentOrigin() {
   /// Anyone but the GitHub account `gh` is signed in as.
   other,
 
-  /// The signed-in account, without the reply prefix: the user or an agent
+  /// The signed-in account, without the reply marker: the user or an agent
   /// that forgot it.
   local,
 
-  /// The signed-in account, starting with [sesoriReplyPrefix].
+  /// The signed-in account or a reply login, as an [isSesoriReply] body.
   agentReply,
 }
 

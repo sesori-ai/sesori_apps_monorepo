@@ -1,6 +1,6 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolGuide;
 
-import "../repositories/models/pull_request_snapshot.dart" show sesoriReplyPrefix;
+import "../repositories/models/pull_request_snapshot.dart" show legacySesoriReplyPrefix, sesoriReplyMarker;
 
 /// The PR monitor's how-to, adapted from the `pr-monitor` plugin's
 /// `monitor-pr` skill (v0.10.0) to the bridge's tools: reports simply arrive,
@@ -71,7 +71,7 @@ covers what changed while the bridge was off; assess it the same way.
 - **`ACTION REQUIRED` inline feedback:** inspect every thread that received a new comment, resolved and unresolved
   ones included. An unchanged unresolved-thread count does not mean there is no new feedback.
 - **New review summaries and PR comments:** reports leave out comment bodies. Read them with `get_pr_feedback`.
-- **An unprefixed comment from the account you use** may come from the user or from another session sharing that
+- **An unmarked comment from the account you use** may come from the user or from another session sharing that
   account: treat it as feedback, and check who wrote it before taking it as permission for anything consequential.
 - **An auto-merge that did not go through:** the label stays and Sesori does not retry an unchanged PR. Find out
   why, fix what you can, and call `mark_pr_ready` again only when a new attempt is warranted; otherwise tell the
@@ -93,10 +93,13 @@ need the current state before the next report arrives.
   disagree, explain why, and do the work if they insist.
 - Commit and push a fix **before** replying, so the reply can cite the commit.
 - Reply with `reply_on_pr`, passing `thread_id` for an inline thread and leaving it out for review summaries and PR
-  comments. It starts the reply with `$sesoriReplyPrefix`, which tells Sesori the feedback was handled. A reply you
-  post another way must start with that exact prefix and come from your account or a reply login set with
-  `configure_pr_monitor` (by default the Sesori Bot app, `sesori-bot[bot]`). Unprefixed comments from a reply login
-  are feedback like anyone else's.
+  comments. It starts the reply with the hidden marker `$sesoriReplyMarker`, which tells Sesori the feedback was
+  handled, and posts it as the token's account when a reply token command is set, such as the Sesori Bot app. When
+  `reply_on_pr` fails while a reply token command is set, whatever the error says, tell the user and never post the
+  reply as your own account instead; when it does not say "reply not posted", check whether the reply landed before
+  trying again. A reply you post another way must start with that exact marker (or the older
+  `$legacySesoriReplyPrefix`) and come from your account or a reply login set with `configure_pr_monitor` (by default
+  the Sesori Bot app, `sesori-bot[bot]`). Unmarked comments from a reply login are feedback like anyone else's.
 - Reply only once the feedback is handled: "Addressed in <commit>: …" or "Not addressed: <reason>". If work or a
   question remains, finish it or ask the user; never post an interim reply.
 - Resolve a thread only when you addressed it and `get_pr_feedback` marks it bot-only:
@@ -111,7 +114,7 @@ Every report says `Ready: YES` or `Ready: NO`.
   `unmark_pr_ready`.
 - `NO`: keep working, or call `mark_pr_ready` when inspection shows nothing actionable remains.
 
-Sesori marks a PR ready by itself when CI passes or there is none, the PR is definitely mergeable, a prefixed reply
+Sesori marks a PR ready by itself when CI passes or there is none, the PR is definitely mergeable, a marked reply
 from your account or a reply login follows the latest feedback, and every required reviewer approved the head commit.
 Required reviewers come from `configure_pr_monitor` (by default none) or the watch's own
 `required_reviewers`; a new push needs a new approval. It ignores the unresolved-thread count, stale change requests,

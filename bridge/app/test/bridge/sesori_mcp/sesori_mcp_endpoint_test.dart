@@ -2181,13 +2181,14 @@ class _NoLinkedWork() implements PullRequestLinkedWorkRepository {
 
 /// The PR monitor as the Orchestrator builds it, over a gh that is never run.
 PullRequestMonitorToolGroup _pullRequestMonitorGroup({required SesoriToolHost host}) {
-  final api = GhCliApi(
-    commandExecutor: FakeCommandExecutor(results: {}),
-    network: FakeNetworkReachability(),
-  );
+  final commandExecutor = FakeCommandExecutor(results: {});
+  final api = GhCliApi(commandExecutor: commandExecutor, network: FakeNetworkReachability());
   const activity = PullRequestActivityCalculator();
   const readiness = PullRequestReadinessCalculator(activity: activity);
-  final actions = PullRequestActionRepository(api: api);
+  final actions = PullRequestActionRepository(
+    api: api,
+    replyTokens: ReplyTokenApi(commandExecutor: commandExecutor),
+  );
   const reports = PullRequestReportBuilder(activity: activity, readiness: readiness);
   final service = PullRequestWatchService(
     snapshots: PullRequestSnapshotRepository(api: api),

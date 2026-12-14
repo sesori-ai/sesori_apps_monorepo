@@ -1,6 +1,8 @@
+import "dart:convert";
+
 import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_monitor_config.dart";
-import "../repositories/models/pull_request_snapshot.dart" show sesoriReplyPrefix;
+import "../repositories/models/pull_request_snapshot.dart" show sesoriReplyMarker;
 import "models/pull_request_approval_answer.dart";
 import "models/pull_request_config_change.dart";
 
@@ -28,6 +30,31 @@ class const PullRequestConfigDescriptionBuilder() {
         "soon as the agent marks it ready, without waiting for human review.$kept PRs already watched keep their "
         "choice.";
   }
+
+  /// The reply token command card's title.
+  static const String replyTokenApprovalTitle = "Sesori: PR monitor reply account";
+
+  /// The card's Markdown for letting the bridge run [command] to get the
+  /// token replies post with. The command shows as its JSON argument list in
+  /// a code block, with backticks escaped, so every argument reads exactly as
+  /// it runs.
+  String replyTokenApprovalBody({required List<String> command}) =>
+      "Let the PR monitor run this command to get the GitHub token it posts PR replies with?\n\n"
+      "```\n${jsonEncode(command).replaceAll("`", r"\u0060")}\n```\n\n"
+      "The command runs on this computer each time an agent replies on a PR, with `{owner}` replaced by the PR's "
+      "owner. Replies then come from the token's account, such as the Sesori Bot app, instead of your GitHub account.";
+
+  /// The notice line the user sees once they answered the reply token card.
+  String replyTokenOutcomeSummary({required bool allowed}) =>
+      "PR monitor: reply token command ${allowed ? "allowed" : "declined"}";
+
+  /// What the agent reads beside [replyTokenOutcomeSummary]; [config] is the
+  /// settings now in effect.
+  String replyTokenOutcomeGuidance({required bool allowed, required PullRequestMonitorConfig config}) => allowed
+      ? "The user allowed the reply token command; reply_on_pr posts with its token from now on. "
+            "${settingsText(config: config)}"
+      : "The user declined the reply token command; nothing changed. Do not ask again unless the user does. "
+            "${settingsText(config: config)}";
 
   /// The card's Markdown for turning auto-merge on for one watched PR.
   String pullRequestApprovalBody({required PullRequestTarget target}) =>
@@ -97,10 +124,15 @@ class const PullRequestConfigDescriptionBuilder() {
       null => "idle reminders are off",
     };
     final replyAccounts = ["the local GitHub account", ...config.replyLogins].join(", ");
+    final replyToken = switch (config.replyTokenCommand) {
+      [] => "Replies post as the local GitHub account.",
+      final command =>
+        "Replies post with the token from `${command.join(" ")}`, and are not posted when it gives none.",
+    };
     return "Auto-merge by default: ${_onOff(enabled: config.autoMerge)}"
         "${overrides.isEmpty ? "" : " (${overrides.join(", ")})"}. Reports wait for ${config.quietMinutes} min of "
         "quiet, running CI holds them for up to ${config.ciWaitMinutes} min, and $idle. Replies starting with "
-        "$sesoriReplyPrefix count as answers from $replyAccounts. "
+        "$sesoriReplyMarker count as answers from $replyAccounts. $replyToken "
         "${_approvalsText(reviewers: config.requiredReviewers)} "
         "${_ignoredChecksText(checks: config.ignoredChecks)}";
   }

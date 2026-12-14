@@ -28,7 +28,7 @@ class const PullRequestFeedbackBuilder({required final PullRequestReadinessCalcu
     return "Feedback on $key awaiting a reply (${sections.length} channel${sections.length == 1 ? "" : "s"}):\n\n"
         "${sections.join("\n\n")}\n\n"
         'Answer each channel with reply_on_pr(pr: "$key", thread_id: "<thread id>", body: "...") '
-        "or omit thread_id for a PR comment; the reply prefix is added for you. A non-actionable bot acknowledgement "
+        "or omit thread_id for a PR comment; the reply marker is added for you. A non-actionable bot acknowledgement "
         "needs no reply: use mark_pr_ready instead.";
   }
 
@@ -75,7 +75,7 @@ class const PullRequestFeedbackBuilder({required final PullRequestReadinessCalcu
     final kind = comment.isBot
         ? "bot"
         : comment.origin == PullRequestCommentOrigin.local
-        ? "local account, unprefixed: a human instruction"
+        ? "local account, unmarked: a human instruction"
         : "human";
     final quoted = (body.isEmpty ? "(no text)" : body).replaceAll(_lineStart, "> ");
     return "**${comment.author}** ($kind, ${comment.createdAt.toUtc().toIso8601String()}):\n$quoted";

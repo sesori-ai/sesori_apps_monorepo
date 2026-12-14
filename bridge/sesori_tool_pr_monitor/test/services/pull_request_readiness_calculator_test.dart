@@ -4,7 +4,7 @@ import "package:test/test.dart";
 
 import "../support/pull_request_builders.dart";
 
-const _prefixedReply = "a prefixed reply from the local GitHub account or a configured reply login";
+const _markedReply = "a marked reply from the local GitHub account or a configured reply login";
 
 void main() {
   test("a watched PR needs the user for every current reason, and is otherwise ready or waiting", () {
@@ -65,7 +65,7 @@ void main() {
     expect(readiness.hasReadyLabel(snapshot: emptySnapshot.copyWith(labels: ["Agent-Ready"])), isTrue);
   });
 
-  test("automatic readiness accepts deliberately unresolved threads after a prefixed local reply", () {
+  test("automatic readiness accepts deliberately unresolved threads after a marked local reply", () {
     final result = readiness.assess(
       snapshot: emptySnapshot.copyWith(
         checks: [check(name: "tests", outcome: PullRequestCheckOutcome.success)],
@@ -149,8 +149,8 @@ void main() {
       "PR is closed",
       "CI is running",
       "the PR has a merge conflict",
-      "2 review threads await $_prefixedReply",
-      "issue or review-summary feedback awaits $_prefixedReply",
+      "2 review threads await $_markedReply",
+      "issue or review-summary feedback awaits $_markedReply",
     ]);
     expect(
       readiness
@@ -165,7 +165,7 @@ void main() {
     );
   });
 
-  test("deleting the latest prefixed reply is an acknowledgement regression", () {
+  test("deleting the latest marked reply is an acknowledgement regression", () {
     final feedback = comment(id: "thread-1-comment-1", author: "reviewer", at: "2026-08-03T11:00:00Z");
     final reply = agentReply(id: "thread-1-comment-2", at: "2026-08-03T11:05:00Z");
     final initial = emptySnapshot.copyWith(
@@ -212,7 +212,7 @@ void main() {
       isTrue,
     );
     expect(readiness.assess(snapshot: changed).blockers, [
-      "1 review thread awaits $_prefixedReply",
+      "1 review thread awaits $_markedReply",
     ]);
   });
 

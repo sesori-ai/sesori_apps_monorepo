@@ -153,6 +153,7 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
       stdout = await _runIn(
         arguments: ["pr", "view", branch, "--json", "state,headRefOid"],
         workingDirectory: workingDirectory,
+        token: null,
       );
     } on GhCliNotFoundException {
       return null;
@@ -232,9 +233,12 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     return _decode<GhMergeResultDto>(() => GhMergeResultDto.fromJson(jsonDecodeMap(stdout)));
   }
 
-  /// Posts a top-level PR comment and returns its URL.
-  Future<String> addComment({required PullRequestTarget target, required String body}) async {
-    final stdout = await _run(
+  /// Posts a top-level PR comment as [token]'s account, or `gh`'s own when
+  /// null, and returns its URL.
+  Future<String> addComment({required PullRequestTarget target, required String body, required String? token}) async {
+    final stdout = await _runIn(
+      workingDirectory: null,
+      token: token,
       arguments: [
         "api",
         "--hostname",
@@ -249,12 +253,14 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     return stdout.trim();
   }
 
-  /// Replies in the review thread [threadId] and returns the reply's URL.
-  Future<String> replyToThread({required String threadId, required String body}) async {
+  /// Replies in the review thread [threadId] as [token]'s account, or
+  /// `gh`'s own when null, and returns the reply's URL.
+  Future<String> replyToThread({required String threadId, required String body, required String? token}) async {
     final data = await _graphQl(
       query: _threadReplyMutation,
       fields: {"thread": threadId, "body": body},
       number: null,
+      token: token,
     );
     final reply = asStringKeyedMap(value: data["addPullRequestReviewThreadReply"]);
     if (reply == null) {
@@ -278,6 +284,7 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     query: query,
     fields: {"owner": target.owner, "repo": target.repo, ...extraFields},
     number: includeNumber ? target.number : null,
+    token: null,
   );
 
   /// `-f` sends raw strings; `-F` converts [number] to an Int (and would
@@ -286,8 +293,11 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     required String query,
     required Map<String, String> fields,
     required int? number,
+    required String? token,
   }) async {
-    final stdout = await _run(
+    final stdout = await _runIn(
+      workingDirectory: null,
+      token: token,
       arguments: [
         "api",
         "graphql",
@@ -344,16 +354,23 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     }
   }
 
-  Future<String> _run({required List<String> arguments}) => _runIn(arguments: arguments, workingDirectory: null);
+  Future<String> _run({required List<String> arguments}) =>
+      _runIn(arguments: arguments, workingDirectory: null, token: null);
 
-  Future<String> _runIn({required List<String> arguments, required String? workingDirectory}) async {
+  /// [token], when given, replaces `gh`'s own sign-in through `GH_TOKEN`,
+  /// which never shows in argv or logs.
+  Future<String> _runIn({
+    required List<String> arguments,
+    required String? workingDirectory,
+    required String? token,
+  }) async {
     final CommandResult result;
     try {
       result = await _commandExecutor.run(
         executable: "gh",
         arguments: arguments,
         workingDirectory: workingDirectory,
-        environment: null,
+        environment: token == null ? null : {"GH_TOKEN": token},
         timeout: commandTimeout,
       );
     } on ProcessException catch (error) {

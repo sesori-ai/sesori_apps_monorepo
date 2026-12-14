@@ -108,8 +108,8 @@ void main() {
       "default setting)\n"
       "This computer polls 1 watched PR once a minute.\n"
       "Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, and an "
-      "open PR that stays still for 25 min gets an idle reminder. Replies starting with [Sesori reply] count as "
-      "answers from the local GitHub account, sesori-bot[bot]. Readiness waits for no reviewer's approval by "
+      "open PR that stays still for 25 min gets an idle reminder. Replies starting with <!-- sesori-reply --> "
+      "count as answers from the local GitHub account, sesori-bot[bot]. Replies post as the local GitHub account. Readiness waits for no reviewer's approval by "
       "default. Ignored checks: cla.",
     );
 
@@ -421,6 +421,18 @@ void main() {
       {
         "ignored_checks": [" "],
       },
+      {"reply_token_command": "mint"},
+      {
+        "reply_token_command": [""],
+      },
+      {
+        "reply_token_command": ["mint"],
+        "clear_reply_token_command": true,
+      },
+      {
+        "reply_token_command": ["mint"],
+        "quiet_minutes": 5,
+      },
     ]) {
       await expectLater(configure(invalid), throwsA(isA<InvalidToolArguments>()), reason: "$invalid");
     }
@@ -434,11 +446,13 @@ void main() {
         "reply_logins": <Object?>[],
         "required_reviewers": <Object?>[],
         "ignored_checks": <Object?>[],
+        "reply_token_command": <Object?>[],
       })).text,
       "Saved. Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, "
-      "and idle reminders are off. Replies starting with [Sesori reply] count as answers from the local GitHub "
-      "account, sesori-bot[bot]. Readiness waits for no reviewer's approval by default. Ignored checks: cla.",
-      reason: "empty reply_logins, required_reviewers and ignored_checks leave the lists unchanged",
+      "and idle reminders are off. Replies starting with <!-- sesori-reply --> count as answers from the local "
+      "GitHub account, sesori-bot[bot]. Replies post as the local GitHub account. Readiness waits for no reviewer's "
+      "approval by default. Ignored checks: cla.",
+      reason: "empty reply_logins, required_reviewers, ignored_checks and reply_token_command leave them unchanged",
     );
     expect(
       (await configure({
@@ -447,11 +461,32 @@ void main() {
         "ignored_checks": [" CLA ", "codecov"],
       })).text,
       endsWith(
-        "Replies starting with [Sesori reply] count as answers from the local GitHub account, review-app[bot], "
-        "octocat. Readiness waits by default for approval of the head commit from octocat. Ignored checks: cla, "
-        "codecov.",
+        "Replies starting with <!-- sesori-reply --> count as answers from the local GitHub account, review-app[bot], "
+        "octocat. Replies post as the local GitHub account. Readiness waits by default for approval of the head "
+        "commit from octocat. Ignored checks: cla, codecov.",
       ),
     );
+
+    expect(
+      (await configure({
+        "reply_token_command": ["mint-token", "{owner}"],
+      })).text,
+      startsWith("Sent to the user for approval: the bridge runs the reply token command, so it needs their Allow."),
+    );
+    expect(host.asked.single.title, "Sesori: PR monitor reply account");
+    host.asked.single.answer.complete(SesoriToolApprovalOutcome.allowed);
+    await pumpEventQueue();
+    expect(
+      (await configure({"quiet_minutes": 2})).text,
+      contains(
+        "Replies post with the token from `mint-token {owner}`, and are not posted when it gives none.",
+      ),
+    );
+    expect(
+      (await configure({"clear_reply_token_command": true})).text,
+      contains("Replies post as the local GitHub account."),
+    );
+    host.asked.clear();
 
     final waiting = await configure({"auto_merge": "on", "repository": "Sesori/Example"});
     expect(waiting, isA<SesoriToolSuccess>());

@@ -59,12 +59,12 @@ PullRequestComment comment({required String id, required String author, required
   reviewState: null,
 );
 
-/// A prefixed reply from the local account.
+/// A marked reply from the local account.
 PullRequestComment agentReply({required String id, required String at}) => comment(
   id: id,
   author: "owner",
   at: at,
-).copyWith(origin: PullRequestCommentOrigin.agentReply, body: "$sesoriReplyPrefix Done.");
+).copyWith(origin: PullRequestCommentOrigin.agentReply, body: "$sesoriReplyMarker\nDone.");
 
 PullRequestReviewThread thread({
   required String id,
