@@ -104,6 +104,10 @@ class PluginLifecycleService({
   required Set<String> disabledPluginIds,
   required Map<String, PluginSetupStatus> setupById,
 }) {
+  static const String accountOverriddenMessage =
+      "This computer is set up with an API key, gateway or cloud provider that takes precedence over added "
+      "accounts. Remove that setting to use accounts.";
+
   final List<RegisteredPluginMetadata> _registeredPlugins = _validateAndSortPlugins(plugins);
   final Set<String> _knownPluginIds = Set<String>.unmodifiable(plugins.map((plugin) => plugin.id));
   final Map<String, PluginResidencyPolicy> _residencyPolicyById = Map<String, PluginResidencyPolicy>.unmodifiable({
@@ -730,6 +734,11 @@ class PluginLifecycleService({
             target: authentication.target,
             suggestedLabel: suggestedLabel,
           ),
+          // Retrying cannot help, so the user is told which setting to change.
+          PluginAuthenticationAccountOverridden() => () {
+            Log.w('Plugin "$pluginId" account sign-in is overridden by another credential');
+            return const PluginAuthenticationProgress.failed(message: accountOverriddenMessage);
+          }(),
           PluginAuthenticationFailed(:final message) => () {
             Log.w('Plugin "$pluginId" authentication failed: $message');
             return const PluginAuthenticationProgress.failed(

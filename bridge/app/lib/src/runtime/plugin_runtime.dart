@@ -480,8 +480,9 @@ class PluginRuntime({
   }
 
   /// Deletes the stored sign-in of the added account [accountId] when the
-  /// plugin keeps one. Works whether or not the plugin is running; an
-  /// unregistered plugin has nothing to forget.
+  /// plugin keeps one, then stops the running plugin's processes on it. Works
+  /// whether or not the plugin is running; an unregistered plugin has nothing
+  /// to forget.
   Future<void> forgetAccount({required String pluginId, required String accountId}) async {
     final registration = _slots[pluginId]?.registration;
     if (registration == null) return;
@@ -491,6 +492,10 @@ class PluginRuntime({
         store: registration.store,
         stateDirectory: registration.stateDirectory,
       );
+    }
+    // After the secret is gone, so a process restarting now cannot read it.
+    if (_slots[pluginId]?.plugin?.api case final AccountProcessesPluginApi api) {
+      await api.stopAccountProcesses(accountId: accountId);
     }
   }
 

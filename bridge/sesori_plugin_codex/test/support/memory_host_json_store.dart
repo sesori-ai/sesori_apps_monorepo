@@ -12,6 +12,10 @@ class MemoryHostJsonStore() implements HostJsonStore {
   Future<String?> read({required String name}) async => files[name];
 
   @override
+  Future<void> writeRestricted({required String name, required String contents}) =>
+      write(name: name, contents: contents);
+
+  @override
   Future<void> write({required String name, required String contents}) async {
     files[name] = contents;
   }

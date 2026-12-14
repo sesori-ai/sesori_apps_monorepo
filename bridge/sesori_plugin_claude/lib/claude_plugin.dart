@@ -9,10 +9,13 @@
 /// 2.1.221 and `@anthropic-ai/claude-agent-sdk@0.3.221`.
 library;
 
+export "src/api/claude_account_token_storage.dart";
+export "src/api/claude_auth_status_api.dart";
 export "src/api/claude_command_files_api.dart";
 export "src/api/claude_launch_spec.dart";
 export "src/api/claude_process_factory.dart";
 export "src/api/claude_process_launch.dart";
+export "src/api/claude_project_settings_api.dart";
 export "src/api/claude_sesori_mcp_config_api.dart";
 export "src/api/claude_stream_client.dart";
 export "src/api/claude_transcript_api.dart";
@@ -30,18 +33,23 @@ export "src/claude_history_mapper.dart";
 export "src/claude_plugin_impl.dart";
 export "src/foundation/claude_login_environment.dart";
 export "src/models/claude_agent_selection.dart";
+export "src/models/claude_authentication_exception.dart";
 export "src/models/claude_compact_metadata.dart";
 export "src/models/claude_effort_level.dart";
+export "src/models/claude_login_command.dart";
 export "src/models/claude_message_origin_kind.dart";
 export "src/models/claude_pasted_code.dart";
 export "src/models/claude_permission_mode.dart";
 export "src/models/claude_process_purpose.dart";
+export "src/models/claude_project_credential_exception.dart";
+export "src/models/claude_project_settings_exception.dart";
 export "src/models/claude_rate_limit_type.dart";
 export "src/models/claude_subagent_session_id.dart";
 export "src/models/claude_task_notification.dart";
 export "src/models/claude_task_status.dart";
 export "src/models/claude_task_type.dart";
 export "src/models/claude_tool_use_result.dart";
+export "src/repositories/claude_account_token_repository.dart";
 export "src/repositories/claude_authentication_repository.dart";
 export "src/repositories/claude_backend_catalog_repository.dart";
 export "src/repositories/claude_mcp_authentication_repository.dart";

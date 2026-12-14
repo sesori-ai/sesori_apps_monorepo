@@ -111,6 +111,7 @@ final class ClaudeCatalogService({
     final probeSessionId = _generateProbeSessionId();
     try {
       await _processes.ensureResident(
+        accountId: null,
         sessionId: probeSessionId,
         directory: workingDirectory,
         createNew: true,

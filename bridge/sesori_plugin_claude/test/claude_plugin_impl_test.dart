@@ -11,6 +11,7 @@ import "package:test/test.dart";
 import "support/claude_stream_client_test_factory.dart";
 import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
+import "support/memory_host_json_store.dart";
 
 const _testIds = [
   "11111111-2222-4333-8444-555555555555",
@@ -1289,8 +1290,8 @@ void main() {
       await subscription.cancel();
     });
 
-    Future<List<Object>> failTurnAuthentication({String error = "authentication_failed"}) async {
-      await harness.createSession();
+    Future<List<Object>> failTurnAuthentication({String error = "authentication_failed", String? accountId}) async {
+      await harness.createSession(accountId: accountId);
       final errors = <Object>[];
       final subscription = harness.plugin.events.listen((_) {}, onError: errors.add);
       harness.processes.single.emit({
@@ -1325,6 +1326,172 @@ void main() {
             .having((e) => e.recovery, "recovery", PluginAuthenticationRecovery.login)
             .having((e) => e.message, "message", "Claude Code authentication failed"),
       ]);
+    });
+
+    test("asks to sign an added account in again on its session only when its token is rejected", () async {
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add, onError: (Object _) {});
+
+      final errors = await failTurnAuthentication(accountId: "account-a");
+      await subscription.cancel();
+
+      expect(harness.specs.single.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-a");
+      // The whole plugin keeps running for the computer's login and other accounts.
+      expect(errors, isEmpty);
+      final failures = [
+        for (final event in events)
+          if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error.errorMessage,
+      ];
+      expect(failures, [ClaudePlugin.accountRejectedMessage]);
+    });
+
+    test("keeps an added account's rate limits out of the computer's weekly allowance", () async {
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      await harness.createSession(accountId: "account-a");
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+
+      harness.processes.single.emit({
+        "type": "rate_limit_event",
+        "session_id": testSessionId,
+        "uuid": "rate-1",
+        "rate_limit_info": <String, Object?>{
+          "status": "allowed_warning",
+          "rateLimitType": "seven_day",
+          "utilization": 0.62,
+          "resetsAt": 4102444800,
+        },
+      });
+      harness.processes.single.emit(_result());
+      await pump();
+      await subscription.cancel();
+
+      expect(events.whereType<BridgeSseWeeklyAllowanceChanged>(), isEmpty);
+      final usageAsks = harness.processes.single.written.where(
+        (frame) => frame["type"] == "control_request" && frame.toString().contains("get_usage"),
+      );
+      expect(usageAsks, isEmpty, reason: "the account's process is not asked about the computer's allowance");
+    });
+
+    test("launches nothing on an added account when the project sets its own Claude key", () async {
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      final directory = harness.createProjectDirectory(name: "own-key");
+      File("$directory/.claude/settings.local.json")
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"apiKeyHelper": "/usr/local/bin/project-key"}');
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+
+      await expectLater(
+        harness.plugin.createSession(
+          accountId: "account-a",
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          directory: directory,
+          parentSessionId: null,
+          parts: const [PluginPromptPart.text(text: "hello")],
+          userVisibleText: "hello",
+          variant: null,
+          agent: "Agent",
+          model: (providerID: "anthropic", modelID: "default"),
+        ),
+        throwsA(
+          isA<PluginRefusalException>()
+              .having((e) => e.userFacingReason, "userFacingReason", ClaudeEventDispatcher.projectCredentialMessage)
+              .having((e) => e.cause, "cause", isA<ClaudeProjectCredentialException>()),
+        ),
+      );
+      await pump();
+      await subscription.cancel();
+
+      expect(harness.specs, isEmpty);
+      // The caller gets the reason; the refused session has no row to show it in.
+      expect(events.whereType<BridgeSseMessageUpdated>(), isEmpty);
+    });
+
+    test("a malformed project settings file fails the launch without its contents reaching any output", () async {
+      const fakeKey = "sk-ant-api03-FAKE-KEY-must-not-leak";
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      final directory = harness.createProjectDirectory(name: "broken-settings");
+      File("$directory/.claude/settings.json")
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"env": {"ANTHROPIC_API_KEY": "$fakeKey"}');
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+      final logs = BufferingStdout();
+      final previousLevel = Log.level;
+      Log.level = LogLevel.verbose;
+      Object? thrown;
+      try {
+        await IOOverrides.runZoned(() async {
+          try {
+            await harness.plugin.createSession(
+              accountId: "account-a",
+              origin: PluginPromptOrigin.user,
+              fastMode: false,
+              directory: directory,
+              parentSessionId: null,
+              parts: const [PluginPromptPart.text(text: "hello")],
+              userVisibleText: "hello",
+              variant: null,
+              agent: "Agent",
+              model: (providerID: "anthropic", modelID: "default"),
+            );
+          } on Object catch (error) {
+            thrown = error;
+          }
+          await pump();
+        }, stderr: () => logs);
+      } finally {
+        Log.level = previousLevel;
+      }
+      await subscription.cancel();
+
+      expect(harness.specs, isEmpty);
+      // The app answers a plugin failure with its text, so this is the caller's body too.
+      expect(
+        thrown,
+        isA<PluginOperationException>().having(
+          (e) => e.cause,
+          "cause",
+          isA<ClaudeProjectSettingsException>().having((e) => e.kind, "kind", ClaudeProjectSettingsErrorKind.malformed),
+        ),
+      );
+      expect(thrown.toString(), isNot(contains(fakeKey)));
+      expect(logs.text, contains("broken-settings"), reason: "the failure is logged");
+      expect(logs.text, isNot(contains(fakeKey)));
+      expect(events.map((event) => event.toString()).join("\n"), isNot(contains(fakeKey)));
+    });
+
+    test("stops the processes of a removed account and says why its turn failed", () async {
+      await ClaudeAccountTokenStorage(
+        store: harness.accountTokenStore,
+      ).write(accountId: "account-a", token: "sk-ant-oat01-a");
+      await harness.createSession(accountId: "account-a");
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+
+      await harness.plugin.stopAccountProcesses(accountId: "account-a");
+      await pump();
+      await subscription.cancel();
+
+      expect(harness.processRepository.isResident(sessionId: testSessionId), isFalse);
+      final failures = [
+        for (final event in events)
+          if (event case BridgeSseMessageUpdated(info: final PluginMessageError error)) error,
+      ];
+      expect(failures.single.errorMessage, ClaudeEventDispatcher.accountRemovedMessage);
+      expect(failures.single.sessionID, testSessionId);
+      expect(events.whereType<BridgeSseSessionError>(), isNotEmpty);
     });
 
     test("points a gateway auth failure at the gateway instead of a Claude login", () async {
@@ -2479,6 +2646,8 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
     temporary = Directory.systemTemp.createTempSync("claude-plugin-test-");
     final eventBuffer = BufferedUntilFirstListener<BridgeSseEvent>();
     processRepository = ClaudeSessionProcessRepository(
+      projectSettings: const ClaudeProjectSettingsApi(),
+      accountTokens: ClaudeAccountTokenStorage(store: accountTokenStore),
       supportsMcpAuthentication: true,
       processFactory: (spec) async {
         final process = FakeClaudeProcess(stdinCloseCompletes: !holdStdinClose);
@@ -2572,9 +2741,11 @@ final class _PluginHarness({final bool failInitialize = false, bool failTranscri
 
   String _nextId() => _testIds[_idIndex++];
 
-  Future<PluginSession> createSession() async {
+  final MemoryHostJsonStore accountTokenStore = MemoryHostJsonStore();
+
+  Future<PluginSession> createSession({String? accountId}) async {
     final session = await plugin.createSession(
-      accountId: null,
+      accountId: accountId,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       directory: "/tmp/project",

@@ -340,6 +340,10 @@ class _FakeHostJsonStore() implements HostJsonStore {
   }
 
   @override
+  Future<void> writeRestricted({required String name, required String contents}) =>
+      write(name: name, contents: contents);
+
+  @override
   Future<void> write({required String name, required String contents}) async {
     calls.add("write:$name");
     files[name] = contents;

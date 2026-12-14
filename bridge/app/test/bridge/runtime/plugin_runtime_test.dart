@@ -308,6 +308,33 @@ void main() {
     expect(stateDirectories.last, stateDirectories.first);
   });
 
+  test("forgetAccount stops the running plugin's processes on the account after its secret is gone", () async {
+    final events = <String>[];
+    final targets = <PluginAuthenticationTarget>[];
+    final stores = <HostJsonStore>[];
+    final stateDirectories = <String>[];
+    final runtime = _runtime(
+      factory: _FakeGenerationFactory(
+        startGate: Future<void>.value(),
+        pluginFactory: (_) => _FakePlugin(api: _AccountProcessesApi(log: events)),
+      ),
+      descriptor: _AccountsDescriptor(
+        targets: targets,
+        forgotten: events,
+        forgetStores: stores,
+        stateDirectories: stateDirectories,
+      ),
+    );
+    addTearDown(runtime.dispose);
+
+    await runtime.forgetAccount(pluginId: "one", accountId: "a1");
+    expect(events, ["a1"], reason: "a stopped plugin has no processes to stop");
+
+    await runtime.start(pluginId: "one");
+    await runtime.forgetAccount(pluginId: "one", accountId: "a2");
+    expect(events, ["a1", "a2", "stop a2"]);
+  });
+
   test("authenticate forwards safe events and aborts on shutdown", () async {
     final authenticationGate = Completer<void>();
     final authenticationStores = <HostJsonStore>[];
@@ -2685,6 +2712,11 @@ class const _SesoriToolsDescriptor() extends _FakeDescriptor {
   bool get injectsSesoriTools => true;
 }
 
+class _AccountProcessesApi({required final List<String> log}) extends _FakeApi implements AccountProcessesPluginApi {
+  @override
+  Future<void> stopAccountProcesses({required String accountId}) async => log.add("stop $accountId");
+}
+
 class _SesoriToolsApi({required final bool carries}) extends _FakeApi implements SesoriToolsPluginApi {
   @override
   bool get carriesSesoriTools => carries;
@@ -2886,6 +2918,10 @@ class const _UnusedHostJsonStore() implements HostJsonStore {
     required String name,
     required FutureOr<String?> Function(String? current) transform,
   }) => throw UnsupportedError("unused");
+
+  @override
+  Future<void> writeRestricted({required String name, required String contents}) =>
+      write(name: name, contents: contents);
 
   @override
   Future<void> write({required String name, required String contents}) => throw UnsupportedError("unused");

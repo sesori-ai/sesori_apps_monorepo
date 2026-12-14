@@ -9,9 +9,9 @@ account in step 2, re-sign-in keeps the account id) recorded in step 1c.
 | 1 | 🌿 [harness-accounts] Plan multiple harness accounts [step 1/10] | — | merged (#3325), decisions recorded in step 1b |
 | 2 | 🚧 [harness-accounts] Account storage, wire fields and routes [step 2/10] | 1 | merged (#3328) |
 | 3 | ⚙️ [harness-accounts] Plugin interface for accounts [step 3/10] | 2 | in review |
-| 4 | 🚧 [harness-accounts] Claude Code accounts through setup-token [step 4/10] | 3 | not started |
-| 5 | ⚙️ [harness-accounts] Codex account homes and sign-in [step 5/10] | 3 | in review; replaced the `chatgptAuthTokens` design with per-account `CODEX_HOME` (five rules in PLAN.md); `forgetAccount` gained `stateDirectory`; Codex accounts macOS and Linux only; capability declared in step 6 |
-| 6 | 🚧 [harness-accounts] Codex account servers and thread routing [step 6/10] | 5 | in review; routing map lives in `CodexAccountServerService` (no separate tracker class); account servers stop with the shared connection, not on forget; declares the accounts capability (macOS and Linux) |
+| 4 | 🚧 [harness-accounts] Claude Code accounts through setup-token [step 4/10] | 3 | in review |
+| 5 | ⚙️ [harness-accounts] Codex account homes and sign-in [step 5/10] | 3 | merged (#3336); replaced the `chatgptAuthTokens` design with per-account `CODEX_HOME` (five rules in PLAN.md); `forgetAccount` gained `stateDirectory`; Codex accounts macOS and Linux only; capability declared in step 6 |
+| 6 | 🚧 [harness-accounts] Codex account servers and thread routing [step 6/10] | 5 | merged (#3338); routing map lives in `CodexAccountServerService` (no separate tracker class); account servers stop with the shared connection, not on forget; declares the accounts capability (macOS and Linux) |
 | 7 | ⚙️ [harness-accounts] Accounts in harness settings [step 7/10] | 2 | not started; carries "not available on Windows yet" for Codex accounts (no capability there) |
 | 8 | ⚙️ [harness-accounts] Account picker for sessions, agents and orchestrator [step 8/10] | 3 | not started |
 | 9 | 🌱 [harness-accounts] Reconcile harness and regression docs [step 9/10] | 4–8 | not started |

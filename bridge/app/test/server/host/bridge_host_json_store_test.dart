@@ -38,6 +38,19 @@ void main() {
       expect(await child.read(name: 'settings.json'), '{"auth":{}}');
     });
 
+    test('restricted writes are owner-only and replace the file', () async {
+      final child = store.scope(directoryName: 'claude');
+      await child.writeRestricted(name: 'account-token-a', contents: 'first');
+      await child.writeRestricted(name: 'account-token-a', contents: 'second');
+
+      expect(await child.read(name: 'account-token-a'), 'second');
+      final file = File(p.join(tempDir.path, 'claude', 'account-token-a'));
+      expect(file.statSync().mode & 0x1ff, 0x180, reason: '0600');
+      expect(file.parent.statSync().mode & 0x1ff, 0x1c0, reason: '0700');
+      expect(file.parent.listSync(), hasLength(1), reason: 'no temporary file is left behind');
+      expect(() => child.writeRestricted(name: '../escape', contents: 'x'), throwsArgumentError);
+    }, testOn: 'mac-os || linux');
+
     test('child scopes keep bare name and reserved file restrictions', () async {
       for (final name in [
         '',

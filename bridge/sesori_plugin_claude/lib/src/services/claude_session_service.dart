@@ -9,6 +9,7 @@ import "../claude_approval_registry.dart";
 import "../models/claude_effort_level.dart";
 import "../models/claude_permission_mode.dart";
 import "../models/claude_process_purpose.dart";
+import "../models/claude_project_credential_exception.dart";
 import "../models/claude_task_status.dart";
 import "../models/claude_task_type.dart";
 import "../models/claude_tool_use_result.dart";
@@ -154,6 +155,7 @@ final class ClaudeSessionService({
   final Map<String, PluginSessionStatus> _retryStatuses = {};
   final StreamController<BridgeSseEvent> _events = StreamController.broadcast();
   final StreamController<ClaudeTurnDispatched> _dispatches = StreamController.broadcast(sync: true);
+  final StreamController<String> _projectCredentialRefusals = StreamController.broadcast(sync: true);
   final PluginWorkStateController _workState = PluginWorkStateController(initial: PluginWorkState.idle);
   final PendingOperations _inFlightTeardowns = PendingOperations();
   final Map<String, Future<void>> _teardownsBySession = {};
@@ -163,6 +165,10 @@ final class ClaudeSessionService({
 
   Stream<BridgeSseEvent> get events => _events.stream;
   Stream<ClaudeTurnDispatched> get dispatches => _dispatches.stream;
+
+  /// Sessions whose turn was not launched because the project's own Claude
+  /// settings set a credential that would override the selected account.
+  Stream<String> get projectCredentialRefusals => _projectCredentialRefusals.stream;
   Stream<PluginWorkState> get workState => _workState.stream;
   PluginWorkState get currentWorkState => _workState.current;
 
@@ -334,6 +340,7 @@ final class ClaudeSessionService({
   /// can publish the corresponding user message. Dispatch failures surface as
   /// a session error and remove the entry — acceptance is not revoked.
   Future<void> enqueueTurn({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required bool createNew,
@@ -367,6 +374,7 @@ final class ClaudeSessionService({
     final generation = state.generation;
     state.dispatchTail = state.dispatchTail.then(
       (_) => _dispatchTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: createNew,
@@ -388,6 +396,7 @@ final class ClaudeSessionService({
   /// accepted it, so session creation can roll back a session whose initial
   /// prompt never started. Never used for sends to existing sessions.
   Future<void> enqueueInitialTurn({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required bool createNew,
@@ -407,6 +416,7 @@ final class ClaudeSessionService({
     final generation = state.generation;
     state.dispatchTail = state.dispatchTail.then(
       (_) => _dispatchTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: createNew,
@@ -437,6 +447,7 @@ final class ClaudeSessionService({
   /// [PluginBranchPointUnavailableException]. Later respawns use plain
   /// `--resume`, which follows the new leaf.
   Future<void> rewindAndEnqueueTurn({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required String beforeMessageId,
@@ -498,6 +509,7 @@ final class ClaudeSessionService({
         throw StateError("Claude session $sessionId closed before it could be rewound");
       }
       await _processes.resumeAt(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         entryUuid: entryUuid,
@@ -513,6 +525,7 @@ final class ClaudeSessionService({
     final mode = _QueuedTurnMode(entry: entry);
     state.dispatchTail = respawn.then(
       (_) => _dispatchTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: false,
@@ -593,6 +606,7 @@ final class ClaudeSessionService({
   }
 
   Future<void> _dispatchTurn({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required bool createNew,
@@ -639,6 +653,7 @@ final class ClaudeSessionService({
         return _finish(sessionId: sessionId, state: state, outcome: null);
       }
       await _processes.ensureResident(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: createNew,
@@ -767,6 +782,10 @@ final class ClaudeSessionService({
     _settleQueuedEntry(sessionId: sessionId, state: state, mode: mode);
     if (_isCurrent(sessionId: sessionId, state: state, generation: generation)) {
       Log.w("[claude] queued turn failed for $sessionId", error, stack);
+      // A blocking (first-prompt) turn hands the refusal to its caller instead.
+      if (error is ClaudeProjectCredentialException && mode is _QueuedTurnMode) {
+        _projectCredentialRefusals.add(sessionId);
+      }
       _finish(sessionId: sessionId, state: state, outcome: const ClaudeTurnFailed());
     } else {
       _finish(sessionId: sessionId, state: state, outcome: null);
@@ -802,6 +821,7 @@ final class ClaudeSessionService({
   /// waits until the ask ends and is then rearmed, so it neither ends the
   /// process under the ask nor leaves a process resumed for it running.
   Future<PluginSideAnswer> askSideQuestion({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required String question,
@@ -811,8 +831,9 @@ final class ClaudeSessionService({
     final state = _turns.putIfAbsent(sessionId, _SessionTurnState.new);
     state.idleGeneration++;
     try {
-      if (!_processes.isResident(sessionId: sessionId)) {
-        await _resumeWithoutTurn(sessionId: sessionId, directory: directory, state: state);
+      // An account session is checked in the dispatch chain, where a replaced sign-in is resumed afresh.
+      if (!_processes.isResident(sessionId: sessionId) || accountId != null) {
+        await _resumeWithoutTurn(accountId: accountId, sessionId: sessionId, directory: directory, state: state);
       }
       return await _processes.sendSideQuestion(sessionId: sessionId, question: question, history: history);
     } finally {
@@ -826,12 +847,17 @@ final class ClaudeSessionService({
   /// selection as for a side question, and arms the idle reap afresh, so the
   /// process stays up for one idle timeout from now and then ends like any
   /// idle process.
-  Future<void> startProcess({required String sessionId, required String directory}) async {
+  Future<void> startProcess({
+    required String? accountId,
+    required String sessionId,
+    required String directory,
+  }) async {
     if (_disposed) throw StateError("Claude session service is disposed");
     final state = _turns.putIfAbsent(sessionId, _SessionTurnState.new);
     try {
-      if (!_processes.isResident(sessionId: sessionId)) {
-        await _resumeWithoutTurn(sessionId: sessionId, directory: directory, state: state);
+      // An account session is checked in the dispatch chain, where a replaced sign-in is resumed afresh.
+      if (!_processes.isResident(sessionId: sessionId) || accountId != null) {
+        await _resumeWithoutTurn(accountId: accountId, sessionId: sessionId, directory: directory, state: state);
       }
     } finally {
       if (identical(_turns[sessionId], state) && !state.keepsProcess && _processes.isResident(sessionId: sessionId)) {
@@ -840,7 +866,14 @@ final class ClaudeSessionService({
     }
   }
 
+  /// A missing process, or an idle one on a replaced sign-in, is resumed;
+  /// [ClaudeSessionProcessRepository.ensureResident] then replaces the latter.
+  Future<bool> _needsResume({required String sessionId, required String? accountId}) async =>
+      !_processes.isResident(sessionId: sessionId) ||
+      await _processes.runsOnStaleSignIn(sessionId: sessionId, accountId: accountId);
+
   Future<void> _resumeWithoutTurn({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required _SessionTurnState state,
@@ -853,8 +886,9 @@ final class ClaudeSessionService({
       if (_disposed || !identical(_turns[sessionId], state)) {
         throw StateError("Claude session $sessionId closed before it could be resumed");
       }
-      if (_processes.isResident(sessionId: sessionId)) return;
+      if (!await _needsResume(sessionId: sessionId, accountId: accountId)) return;
       await _processes.ensureResident(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: false,
@@ -1040,6 +1074,7 @@ final class ClaudeSessionService({
     await _inFlightTeardowns.drain();
     await _events.close();
     await _dispatches.close();
+    await _projectCredentialRefusals.close();
     await _workState.close();
   }
 

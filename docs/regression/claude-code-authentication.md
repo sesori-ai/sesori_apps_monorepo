@@ -5,7 +5,11 @@
 Signing the bridge machine's Claude Code CLI into a claude.ai subscription account from the phone or desktop app. The
 bridge drives the official `claude auth login --claudeai`: the user opens the sign-in page from the app, approves
 access, and pastes the code the page shows. Sesori never performs the token exchange, never reads or writes the CLI's
-credential store, and never sets `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`.
+credential store, and never sets `ANTHROPIC_API_KEY`.
+
+On macOS and Linux bridges, Sesori can also add Claude Code accounts next to the computer's login. An added account
+signs in through `claude setup-token` and keeps its token in Sesori. Sessions on that account get the token as
+`CLAUDE_CODE_OAUTH_TOKEN`; the computer's login is never touched.
 
 ## Required Behavior
 
@@ -44,6 +48,33 @@ credential store, and never sets `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY
   shape), the stack, and the last 20 stderr lines with escapes stripped and every `https://` token replaced by
   `<url>`. The authorization URL, its state, and the pasted code never appear in logs, errors, analytics, SSE replay,
   or persistence.
+- Added accounts (macOS and Linux only; the descriptor advertises the accounts capability there):
+  - The sign-in runs `claude setup-token` in a pseudo-terminal (`/usr/bin/script`), because it prints nothing on plain
+    pipes. The URL and code follow the rules above, and the code is written first, with Enter sent as a separate CR
+    200 ms later.
+  - The token is read by its `sk-ant-oat01-` prefix after the URL. A token the terminal wraps is joined across
+    following lines of token characters. The sign-in completes on the next other line, or when output closes,
+    without waiting for the CLI to exit.
+  - Before storing the token, the bridge runs `claude auth status` with it. Unless the reported auth method is
+    `oauth_token`, an API key, gateway token, `apiKeyHelper` or cloud provider would win. Nothing is stored, and the
+    app shows a fixed explanation naming the setting to remove.
+  - The token is stored owner-only (0600 file in a 0700 directory) in the Claude plugin's store, never in the
+    bridge's settings file, and never logged. Signing an account in again replaces its token under the same id.
+  - Before an account session launches, the bridge reads the project's `.claude/settings.json` and
+    `.claude/settings.local.json` in the session's directory. If either sets `apiKeyHelper`, `env.ANTHROPIC_API_KEY`
+    or `env.ANTHROPIC_AUTH_TOKEN`, nothing launches. A new session's first prompt is refused with that reason, and a
+    later turn fails with a row saying the project sets its own Claude key. A missing file counts as not set; an
+    unreadable or malformed one fails the launch with an error naming only the file and the kind, never its contents. Computer-login sessions skip this
+    check.
+  - A session on an account launches with the token in its environment. If the token is missing, the launch fails
+    with a hint to sign the account in again. An idle process whose account was signed in again, or switched, is
+    replaced on its next prompt, side question or start. A process with a turn in progress is kept.
+  - The weekly allowance is the computer login's: an added account's rate-limit events and turns never update it,
+    and its processes are never asked for usage.
+  - A turn rejected with 401 on an added account fails only that turn. Its failed row asks to sign the account in
+    again; the harness keeps running for the computer's login and other accounts.
+  - Removing an account deletes its token first, then stops its processes. A running turn ends as failed, with a row
+    saying its account was removed.
 - The shared sheet opens the sign-in page only on an explicit tap and keeps the anti-phishing guidance; see
   [plugin setup and lifecycle](plugin-setup-and-lifecycle.md).
 
@@ -51,7 +82,7 @@ credential store, and never sets `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated: the Claude descriptor advertises authentication and maps logged-out setup to authentication required with and without a custom base URL; the base-URL repository tests cover the environment, user settings, a settings override, malformed or unreadable settings, and Anthropic's own URL; a turn auth failure raising login or external-configuration recovery with and without a custom base URL, the bridge runtime mapping external-configuration recovery to blocked unavailable setup that re-inspection clears, and the shared contract and client mapper round-trip the pasted-code challenge and code request. |
+| L1 Smoke | Automated: the Claude descriptor advertises authentication, and accounts on macOS and Linux; it stores an added account's token owner-only only when `auth status` reports `oauth_token`, and deletes it on removal; sessions launch with an account's token, restart after a re-sign-in or account switch, and a removed account's turn fails with its row; an added account's 401 fails only its turn; an overridden sign-in reaches the app as the fixed explanation; a project that sets its own key launches nothing on an account, refuses a first prompt with the reason (answered as a 409 refusal by the app) and fails a later turn with its row, and a malformed or unreadable project settings file fails the launch without a fake key in it reaching the error, logs or events; logged-out setup maps to authentication required with and without a custom base URL; the base-URL repository tests cover the environment, user settings, a settings override, malformed or unreadable settings, and Anthropic's own URL; a turn auth failure raising login or external-configuration recovery with and without a custom base URL, the bridge runtime mapping external-configuration recovery to blocked unavailable setup that re-inspection clears, and the shared contract and client mapper round-trip the pasted-code challenge and code request. |
 | L2 Routine | Automated: scripted CLI output through the Claude service (fragmented OSC 8 URL, exit before and after the challenge, stderr arriving after the reported exit, both budgets, abort while waiting and while submitting, rejected shape failing even when the stopped CLI exits 0, pipes released and no signal sent when the CLI exited while a descendant holds its pipes open, exact stdin bytes, forced stop, spawn failure, logs free of URLs and codes) and spawn wiring (binary, arguments, state directory, `BROWSER`, `HOME`); a fake pasted-code plugin through the bridge runtime gate, lifecycle service, and code route; sheet widget tests on phone and desktop. The [CLI probe](#cli-probe) when the plugin's minimum or target version changes. Live plugin for the probe. |
 | L3 Release | A real login from the iOS app and from the macOS desktop app against a macOS arm64 bridge running the real CLI with a real claude.ai account: no host browser opens, the pasted code completes, `claude auth status` reports logged in, the harness becomes ready, and a Claude session starts from Sesori. An explicit cancel mid-flow leaves no `claude auth login` process. Client end to end. |
 | L4 Extended | A Linux headless bridge (credentials file), a well-formed wrong code, a budget expiry on the real CLI, an older app against the new bridge (update required), a bridge restart mid-login, an explicit `bin` override, and a supervised desktop bridge whose Keychain write may fall back to the credentials file. Client end to end. |
@@ -102,8 +133,15 @@ restart the bridge mid-login, and use an explicit `bin` override.
 
 ## Known Limitations
 
-- claude.ai subscription login only. Console, SSO, API key, `setup-token`, and `CLAUDE_CODE_OAUTH_TOKEN` logins are
-  not offered, nor are logout, re-login while ready, or account switching.
+- The real `claude setup-token` output after a sign-in is unverified: the token prefix and wrapping, Enter as a
+  separate CR, and completion on the line after the token rest on scripted output until the owner's live check.
+- Project-level credentials are detected only from `apiKeyHelper`, `env.ANTHROPIC_API_KEY` and
+  `env.ANTHROPIC_AUTH_TOKEN` in the project's `.claude/settings.json` and `.claude/settings.local.json`. Other
+  precedence sources set inside one project, such as enterprise managed settings, are not checked.
+- A computer login is still required before accounts can be added; it is the default account and fallback.
+
+- The computer login is a claude.ai subscription login only. Console, SSO and API key logins are not offered, nor are
+  logout or re-login while ready.
 - A rejected code shape or a wrong code ends the operation; the user starts a new login. Cancel is unavailable until
   the challenge arrives, which the 90-second URL budget bounds.
 - Host browser suppression is unverified on Windows bridges, which may open a sign-in tab on the host.
@@ -115,7 +153,9 @@ restart the bridge mid-login, and use an explicit `bin` override.
 - `bridge/sesori_plugin_claude/lib/src/`: `runtime/claude_plugin_descriptor.dart`,
   `services/claude_authentication_service.dart`, `repositories/claude_authentication_repository.dart`,
   `repositories/parsers/claude_login_output_parser.dart`, `models/claude_pasted_code.dart`,
-  `foundation/claude_login_environment.dart`, `api/claude_process_launch.dart`
+  `foundation/claude_login_environment.dart`, `api/claude_process_launch.dart`, `api/claude_account_token_storage.dart`,
+  `api/claude_auth_status_api.dart`, `api/claude_project_settings_api.dart`, `repositories/claude_account_token_repository.dart`,
+  `repositories/claude_session_process_repository.dart`
 - Tests: `bridge/sesori_plugin_claude/test/claude_authentication_service_test.dart`,
   `bridge/sesori_plugin_claude/test/runtime/claude_plugin_descriptor_test.dart`,
   `bridge/sesori_plugin_interface/test/lifecycle/plugin_authentication_test.dart`,
@@ -124,4 +164,4 @@ restart the bridge mid-login, and use an explicit `bin` override.
   `bridge/app/test/bridge/routing/plugin_authentication_handlers_test.dart`,
   `shared/sesori_shared/test/models/plugin_management_contract_test.dart`, the `client/module_core` plugin API,
   repository, service, and cubit suites, and the phone and desktop harness settings screen tests
-- Plan: `.plan/completed/claude-code-login/PLAN.md`
+- Plan: `.plan/completed/claude-code-login/PLAN.md`; added accounts: `.plan/active/harness-accounts/PLAN.md`

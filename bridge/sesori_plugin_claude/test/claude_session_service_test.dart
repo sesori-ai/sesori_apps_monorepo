@@ -10,6 +10,7 @@ import "package:test/test.dart";
 import "support/claude_stream_client_test_factory.dart";
 import "support/fake_claude_process.dart";
 import "support/fake_sesori_mcp_access.dart";
+import "support/memory_host_json_store.dart";
 
 void main() {
   group("ClaudeSessionService", () {
@@ -228,6 +229,7 @@ void main() {
 
     test("a rejected fast-mode setting fails the blocking initial turn's acceptance", () async {
       final acceptance = harness.service.enqueueInitialTurn(
+        accountId: null,
         isSynthetic: false,
         sessionId: testSessionId,
         directory: "/tmp/project",
@@ -910,6 +912,7 @@ void main() {
       var accepted = false;
       final acceptance = harness.service
           .enqueueInitialTurn(
+            accountId: null,
             isSynthetic: false,
             sessionId: testSessionId,
             directory: "/tmp/project",
@@ -1586,6 +1589,54 @@ void main() {
         expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
       });
 
+      test("replaces an idle process once its account is signed in again", () async {
+        await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-old");
+        await harness.start(accountId: "account-a");
+        final old = await harness.firstProcess;
+        await harness.start(accountId: "account-a");
+        expect(harness.processes, hasLength(1), reason: "the same sign-in keeps the process");
+
+        await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-new");
+        await harness.start(accountId: "account-a");
+
+        await _waitForStdinClose(old);
+        expect(harness.specs, hasLength(2));
+        expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-new");
+      });
+
+      test("refuses a queued turn on an account whose project sets its own key, with a reason row", () async {
+        final project = Directory.systemTemp.createTempSync("claude-own-key-");
+        addTearDown(() => project.deleteSync(recursive: true));
+        File("${project.path}/.claude/settings.json")
+          ..createSync(recursive: true)
+          ..writeAsStringSync('{"env": {"ANTHROPIC_API_KEY": "sk-project"}}');
+        await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
+        final refusals = <String>[];
+        final subscription = harness.service.projectCredentialRefusals.listen(refusals.add);
+
+        await harness.service.enqueueTurn(
+          accountId: "account-a",
+          isSynthetic: false,
+          sessionId: testSessionId,
+          directory: project.path,
+          createNew: false,
+          parts: const [PluginPromptPart.text(text: "hello")],
+          model: null,
+          effort: null,
+          permissionMode: null,
+          fastMode: false,
+          promptId: "prompt-hello",
+          displayText: "hello",
+          command: null,
+          attachmentCount: 0,
+        );
+        await harness.waitForIdle();
+        await subscription.cancel();
+
+        expect(harness.specs, isEmpty);
+        expect(refusals, [testSessionId]);
+      });
+
       test("keeps a resident process and rearms its idle reap", () async {
         unawaited(harness.enqueue("first"));
         final process = await harness.firstProcess;
@@ -1815,10 +1866,13 @@ final class _ServiceHarness({
 }) {
   /// Mutable so tests can exercise runtime settings changes.
   Duration? idleTimeout = const Duration(minutes: 5);
+  final ClaudeAccountTokenStorage accountTokens = ClaudeAccountTokenStorage(store: MemoryHostJsonStore());
   final StreamController<Duration?> idleTimeoutChanges = StreamController<Duration?>.broadcast(sync: true);
 
   this {
     repository = ClaudeSessionProcessRepository(
+      projectSettings: const ClaudeProjectSettingsApi(),
+      accountTokens: accountTokens,
       supportsMcpAuthentication: true,
       processFactory: _spawn,
       binaryPath: "claude",
@@ -1896,6 +1950,7 @@ final class _ServiceHarness({
   }) {
     return service
         .enqueueTurn(
+          accountId: null,
           isSynthetic: isSynthetic,
           sessionId: testSessionId,
           directory: "/tmp/project",
@@ -1942,6 +1997,7 @@ final class _ServiceHarness({
 
   Future<void> rewind(String text, {String beforeMessageId = _secondPrompt, String? model}) =>
       service.rewindAndEnqueueTurn(
+        accountId: null,
         sessionId: testSessionId,
         directory: "/tmp/project",
         beforeMessageId: beforeMessageId,
@@ -1955,14 +2011,16 @@ final class _ServiceHarness({
         attachmentCount: 0,
       );
 
-  Future<PluginSideAnswer> ask() => service.askSideQuestion(
+  Future<PluginSideAnswer> ask({String? accountId}) => service.askSideQuestion(
+    accountId: accountId,
     sessionId: testSessionId,
     directory: "/tmp/project",
     question: "Why?",
     history: const [],
   );
 
-  Future<void> start() => service.startProcess(sessionId: testSessionId, directory: "/tmp/project");
+  Future<void> start({String? accountId}) =>
+      service.startProcess(accountId: accountId, sessionId: testSessionId, directory: "/tmp/project");
 
   Future<FakeClaudeProcess> processAt(int index) async {
     for (var attempt = 0; attempt < 100; attempt++) {

@@ -698,6 +698,50 @@ final class ClaudeEventDispatcher({
     null => const [],
   };
 
+  /// The failed row for a turn cut short because its added account was removed.
+  BridgeSseEvent accountRemoved({required String sessionId, required String messageId}) => _accountFailure(
+    sessionId: sessionId,
+    messageId: messageId,
+    errorName: "AccountRemoved",
+    errorMessage: accountRemovedMessage,
+  );
+
+  /// The failed row for a turn not launched because the project sets its own key.
+  BridgeSseEvent projectCredentialOverridesAccount({required String sessionId, required String messageId}) =>
+      _accountFailure(
+        sessionId: sessionId,
+        messageId: messageId,
+        errorName: "ProjectCredentialOverridesAccount",
+        errorMessage: projectCredentialMessage,
+      );
+
+  static const String projectCredentialMessage =
+      "This project sets its own Claude key, so the selected account wouldn't be used. Switch to the computer's "
+      "login or remove the key from the project's Claude settings.";
+
+  BridgeSseEvent _accountFailure({
+    required String sessionId,
+    required String messageId,
+    required String errorName,
+    required String errorMessage,
+  }) => BridgeSseMessageUpdated(
+    info: PluginMessage.error(
+      id: messageId,
+      sessionID: sessionId,
+      agent: ClaudeAgentSelection.messageAgent,
+      modelID: _modelId(sessionId: sessionId),
+      providerID: ClaudeBackendCatalogRepository.providerId,
+      variant: _variant(sessionId: sessionId),
+      kind: PluginErrorKind.failure,
+      errorName: errorName,
+      errorMessage: errorMessage,
+      time: null,
+    ),
+  );
+
+  static const String accountRemovedMessage =
+      "This turn was stopped because its Claude Code account was removed from Sesori.";
+
   List<BridgeSseEvent> _mapResult({
     required String sessionId,
     required ClaudeResultMessage message,

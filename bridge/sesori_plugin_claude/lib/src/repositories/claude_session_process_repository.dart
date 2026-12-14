@@ -4,8 +4,10 @@ import "dart:math";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../api/claude_account_token_storage.dart";
 import "../api/claude_launch_spec.dart";
 import "../api/claude_process_factory.dart";
+import "../api/claude_project_settings_api.dart";
 import "../api/claude_sesori_mcp_config_api.dart";
 import "../api/claude_stream_client.dart";
 import "../api/models/claude_sesori_mcp_config_file.dart";
@@ -14,6 +16,7 @@ import "../models/claude_effort_level.dart";
 import "../models/claude_message_origin_kind.dart";
 import "../models/claude_permission_mode.dart";
 import "../models/claude_process_purpose.dart";
+import "../models/claude_project_credential_exception.dart";
 import "mappers/claude_mcp_mapper.dart";
 import "mappers/claude_side_answer_mapper.dart";
 import "mappers/claude_weekly_allowance_mapper.dart";
@@ -106,7 +109,9 @@ final class ClaudeSessionProcessRepository({
   required final String _uploadsDirectory,
   required final SesoriMcpAccess _sesoriMcp,
   required final ClaudeSesoriMcpConfigApi _sesoriMcpConfig,
+  required final ClaudeAccountTokenStorage _accountTokens,
   required Map<String, String> environment,
+  required final ClaudeProjectSettingsApi _projectSettings,
 }) {
   /// The CLI's own side-question deadline is 11 minutes; nobody waits that
   /// long for a quick answer, so the ask is cancelled sooner.
@@ -120,6 +125,10 @@ final class ClaudeSessionProcessRepository({
   final Map<String, _ResidentProcess> _resident = {};
   final Map<String, Future<void>> _connecting = {};
   final Map<String, ClaudeStreamClient> _connectingClients = {};
+
+  /// The added account and token each session's latest launch runs on;
+  /// absent for the computer's own login.
+  final Map<String, ({String accountId, String token})> _sessionAccounts = {};
   final Map<String, int> _sessionGenerations = {};
   final Set<String> _startedSessions = {};
   final StreamController<ClaudeSessionProcessEvent> _events = StreamController.broadcast();
@@ -129,9 +138,45 @@ final class ClaudeSessionProcessRepository({
 
   bool isResident({required String sessionId}) => _resident.containsKey(sessionId);
 
-  /// Any session whose process runs now, to ask about the login rather than
-  /// the session; null when none runs.
-  String? get anyResidentSessionId => _resident.keys.firstOrNull;
+  /// Any session whose process runs now on the computer's own login, to ask
+  /// about that login rather than the session; null when none runs. An added
+  /// account's process would answer for that account instead.
+  String? get anyResidentSessionId => _resident.keys.where((id) => !_sessionAccounts.containsKey(id)).firstOrNull;
+
+  /// The added account [sessionId]'s process runs on, or null for the
+  /// computer's own login or no process.
+  String? accountOf({required String sessionId}) =>
+      _resident.containsKey(sessionId) ? _sessionAccounts[sessionId]?.accountId : null;
+
+  /// Whether [sessionId]'s idle process runs on another account than
+  /// [accountId], or on an older sign-in of it, so a resume must replace it.
+  /// A process with a turn in progress is kept for that turn.
+  Future<bool> runsOnStaleSignIn({required String sessionId, required String? accountId}) async {
+    final process = _resident[sessionId];
+    if (process == null || process.turnActive || process.pendingTurns.isNotEmpty) return false;
+    final launched = _sessionAccounts[sessionId];
+    if (launched?.accountId != accountId) return true;
+    if (launched == null) return false;
+    return await _accountTokens.read(accountId: launched.accountId) != launched.token;
+  }
+
+  /// Stops every process, running or starting, on the added account
+  /// [accountId], and returns the sessions whose running turn it stopped.
+  Future<List<String>> teardownAccount({required String accountId}) async {
+    final sessionIds = {
+      ..._resident.keys,
+      ..._connecting.keys,
+    }.where((id) => _sessionAccounts[id]?.accountId == accountId).toList(growable: false);
+    final busy = [
+      for (final sessionId in sessionIds)
+        if (_resident[sessionId] case final process? when process.turnActive || process.pendingTurns.isNotEmpty)
+          sessionId,
+    ];
+    for (final sessionId in sessionIds) {
+      await teardown(sessionId: sessionId);
+    }
+    return busy;
+  }
 
   /// CLI authentication resolves native configuration in the same project.
   /// Dynamic session overrides cannot be safely addressed by a named CLI login.
@@ -273,6 +318,7 @@ final class ClaudeSessionProcessRepository({
   }
 
   Future<void> ensureResident({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required bool createNew,
@@ -284,9 +330,14 @@ final class ClaudeSessionProcessRepository({
     required List<String> allowedTools,
   }) async {
     if (_disposed) throw StateError("Claude process repository is disposed");
+    // A new account or a fresh sign-in needs a new process: the token is in its environment.
+    final token = accountId == null ? null : await _accountTokens.read(accountId: accountId);
     final resident = _resident[sessionId];
     if (resident != null) {
-      if (resident.appliedEffort != effort) {
+      final launched = _sessionAccounts[sessionId];
+      // A running turn keeps its process through a re-sign-in; the next launch once idle picks the new token.
+      final busy = resident.turnActive || resident.pendingTurns.isNotEmpty;
+      if (resident.appliedEffort != effort || launched?.accountId != accountId || (launched?.token != token && !busy)) {
         await teardown(sessionId: sessionId);
       } else {
         await _applySelection(
@@ -304,6 +355,7 @@ final class ClaudeSessionProcessRepository({
       return;
     }
     await _establish(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       launch: createNew && !_startedSessions.contains(sessionId)
@@ -327,6 +379,7 @@ final class ClaudeSessionProcessRepository({
   /// rewound branch. A CLI that does not know the option fails with
   /// [ClaudeRewindUnsupportedException].
   Future<void> resumeAt({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required String entryUuid,
@@ -340,6 +393,7 @@ final class ClaudeSessionProcessRepository({
     await teardown(sessionId: sessionId);
     try {
       await _establish(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         launch: ClaudeRewoundSession(sessionId: sessionId, entryUuid: entryUuid),
@@ -360,6 +414,7 @@ final class ClaudeSessionProcessRepository({
   }
 
   Future<void> _establish({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required ClaudeSessionLaunch launch,
@@ -372,6 +427,7 @@ final class ClaudeSessionProcessRepository({
   }) async {
     final generation = _sessionGenerations[sessionId] ?? 0;
     final connection = _connect(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       launch: launch,
@@ -624,6 +680,7 @@ final class ClaudeSessionProcessRepository({
 
   Future<void> teardown({required String sessionId}) async {
     _sessionGenerations[sessionId] = (_sessionGenerations[sessionId] ?? 0) + 1;
+    _sessionAccounts.remove(sessionId);
     final connection = _connecting[sessionId];
     final connectingClient = _connectingClients[sessionId];
     final process = _resident.remove(sessionId);
@@ -667,11 +724,23 @@ final class ClaudeSessionProcessRepository({
     await _events.close();
   }
 
+  Future<String> _accountToken({required String accountId}) async {
+    final token = await _accountTokens.read(accountId: accountId);
+    if (token != null) return token;
+    throw const PluginAuthenticationRequiredException(
+      operation: "claude session",
+      actionHint: "This Claude Code account is signed out. Sign it in again from Sesori.",
+      recovery: PluginAuthenticationRecovery.login,
+      message: "Claude Code account has no sign-in",
+    );
+  }
+
   void forgetSession({required String sessionId}) {
     _startedSessions.remove(sessionId);
   }
 
   Future<void> _connect({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required ClaudeSessionLaunch launch,
@@ -682,6 +751,24 @@ final class ClaudeSessionProcessRepository({
     required List<String> allowedTools,
     required int generation,
   }) async {
+    // Read before anything is minted, so a missing sign-in leaves nothing behind.
+    final Map<String, String> environment;
+    if (accountId == null) {
+      environment = _environment;
+      _sessionAccounts.remove(sessionId);
+    } else {
+      final token = await _accountToken(accountId: accountId);
+      // The project's own key would win over the token and bill another account.
+      if (await _projectSettings.setsOwnCredential(directory: directory)) {
+        throw const ClaudeProjectCredentialException();
+      }
+      // A teardown during the read owns the session now; a later connect records its own account.
+      if (_disposed || (_sessionGenerations[sessionId] ?? 0) != generation) {
+        throw StateError("Claude session residency was cancelled");
+      }
+      environment = {..._environment, "CLAUDE_CODE_OAUTH_TOKEN": token};
+      _sessionAccounts[sessionId] = (accountId: accountId, token: token);
+    }
     // Every session launch, resume and respawn gets its own token. Claude's
     // session id is known before the launch, so the binding is immediate.
     final sesoriMcpLaunch = purpose == ClaudeProcessPurpose.session ? _sesoriMcp.mint() : null;
@@ -703,7 +790,7 @@ final class ClaudeSessionProcessRepository({
         // Null exactly when launches get no Sesori tools. The catalog probe
         // loads the skills too, so the app lists them as sessions see them.
         sesoriPluginDirectory: _sesoriMcp.skillBundle?.pluginRoot,
-        environment: _environment,
+        environment: environment,
       ),
       processFactory: _processFactory,
     );

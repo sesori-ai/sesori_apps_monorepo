@@ -588,6 +588,84 @@ void main() {
       await failingPlugin.close();
     });
 
+    test("a refused first prompt answers 409 with the plugin's reason and stores no session", () async {
+      const reason = "This project sets its own Claude key, so the selected account wouldn't be used.";
+      final failingPlugin = _ThrowingCreateSessionPlugin(
+        error: PluginRefusalException(
+          operation: "createSession",
+          userFacingReason: reason,
+          cause: StateError("raw backend text"),
+        ),
+      );
+      final localRepository = singlePluginSessionRepository(
+        plugin: failingPlugin,
+        sessionDao: db.sessionDao,
+        projectsDao: db.projectsDao,
+        unseenCalculator: const SessionUnseenCalculator(),
+      );
+      final localOperationDispatcher = SessionOperationDispatcher(sessionRepository: localRepository);
+      final localMutationDispatcher = SessionMutationDispatcher(
+        interruptions: const NoSessionInterruptions(),
+        sessionRepository: localRepository,
+        sessionOperationDispatcher: localOperationDispatcher,
+      );
+      final localCreationService = SessionCreationService(
+        harnessAccountService: harnessAccountServiceForTest(database: db),
+        sessionMetadataRepository: metadataRepository,
+        worktreeService: worktreeService,
+        sessionRepository: localRepository,
+        newSessionDefaultsRepository: defaultsRepository,
+        sessionMutationDispatcher: localMutationDispatcher,
+        sessionOptionsService: sessionOptionsService,
+        scratchRepository: testScratchRepository(db: db, scratchRoot: "/scratch"),
+        projectCatalogIdentityCalculator: ProjectCatalogIdentityCalculator(
+          scratchRoot: "/scratch",
+          scratchRootRealPath: "/scratch",
+          pathContext: p.context,
+        ),
+        promptPartDelivery: testPromptPartDeliveryService(uploadsRoot: "/uploads"),
+        sessionDeletionService: _UnusedSessionDeletionService(),
+      );
+      final localHandler = CreateSessionHandler(
+        sessionViews: const PassThroughSessionViews(),
+        sessionCreationService: localCreationService,
+      );
+
+      final response = await localHandler.routeForTest(
+        makeRequest(
+          "POST",
+          "/session/create",
+          body: jsonEncode(
+            const CreateSessionRequest(
+              commandSource: null,
+              projectId: "/repo",
+              pluginId: legacyMissingPluginId,
+              dedicatedWorktree: false,
+              parts: [PromptPart.text(text: "Start")],
+              variant: null,
+              agent: null,
+              model: null,
+              command: null,
+              accountId: null,
+            ).toJson(),
+          ),
+        ),
+      );
+
+      expect(response.status, 409);
+      expect(response.body, isNot(contains("raw backend text")));
+      final parsed = SendPromptErrorResponse.fromJson(
+        jsonDecode(response.body ?? fail("missing body")) as Map<String, dynamic>,
+      );
+      expect(parsed.code, SendPromptErrorCode.refused);
+      expect(parsed.message, reason);
+      expect(await db.sessionDao.getSession(sessionId: "s1"), isNull);
+      await localCreationService.drain();
+      await localOperationDispatcher.dispose();
+      await localMutationDispatcher.dispose();
+      await failingPlugin.close();
+    });
+
     test("returns mapped Session fields", () async {
       plugin.createSessionResult = const PluginSession(
         id: "s1",

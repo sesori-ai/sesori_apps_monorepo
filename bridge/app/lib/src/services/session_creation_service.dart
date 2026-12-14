@@ -2,7 +2,7 @@ import "dart:async";
 
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show Log, PluginPromptOrigin, PluginStaleOptionsException;
+    show Log, PluginPromptOrigin, PluginRefusalException, PluginStaleOptionsException;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/deliverable_prompt_part.dart";
@@ -18,6 +18,7 @@ import "prompt_part_delivery_service.dart";
 import "session_deletion_service.dart";
 import "session_mutation_dispatcher.dart";
 import "session_options_service.dart";
+import "session_prompt_refused_exception.dart";
 import "session_prompt_service.dart";
 import "stale_session_prompt_options_exception.dart";
 import "worktree_service.dart";
@@ -118,6 +119,9 @@ class SessionCreationService({
         model: request.model,
         variant: request.variant,
       );
+    } on PluginRefusalException catch (error, stackTrace) {
+      // The first prompt was refused with a reason for the user, as a later prompt would be.
+      throw SessionPromptRefusedException(cause: error, causeStackTrace: stackTrace);
     }
   }
 

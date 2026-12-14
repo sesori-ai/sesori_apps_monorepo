@@ -129,6 +129,16 @@ final class const PluginAuthenticationCompleted({required final String? suggeste
         PluginAuthenticationBrowserEvent,
         PluginAuthenticationPastedCodeEvent;
 
+/// An added account's sign-in worked, but the harness on this computer is set
+/// up with another credential (an API key, gateway or cloud provider) that
+/// takes precedence, so the account would never be used. Nothing was stored.
+final class const PluginAuthenticationAccountOverridden()
+    extends PluginAuthenticationEvent
+    implements
+        PluginAuthenticationDeviceCodeEvent,
+        PluginAuthenticationBrowserEvent,
+        PluginAuthenticationPastedCodeEvent;
+
 final class const PluginAuthenticationFailed({required final String message})
     extends PluginAuthenticationEvent
     implements

@@ -11,6 +11,7 @@ import "claude_history_mapper.dart";
 import "models/claude_agent_selection.dart";
 import "models/claude_effort_level.dart";
 import "models/claude_permission_mode.dart";
+import "models/claude_project_credential_exception.dart";
 import "models/claude_subagent_session_id.dart";
 import "repositories/claude_backend_catalog_repository.dart";
 import "repositories/claude_session_process_repository.dart";
@@ -41,6 +42,7 @@ final class ClaudePlugin({
   required String launchDirectory,
 }) extends BridgeDerivedProjectsPluginApi
     implements
+        AccountProcessesPluginApi,
         BackgroundCommandStopPluginApi,
         PersistedSessionCleanupApi,
         McpManagementPluginApi,
@@ -55,6 +57,14 @@ final class ClaudePlugin({
   this {
     _sessions.events.listen(_eventBuffer.add).addTo(_subscriptions);
     _sessions.dispatches.listen(_handleTurnDispatched).addTo(_subscriptions);
+    _sessions.projectCredentialRefusals
+        .listen(
+          (sessionId) => _eventBuffer.add(
+            // The session id generator makes random UUIDs, which serve as message ids too.
+            _eventDispatcher.projectCredentialOverridesAccount(sessionId: sessionId, messageId: _generateSessionId()),
+          ),
+        )
+        .addTo(_subscriptions);
     _processes.events.listen(_handleProcessEvent).addTo(_subscriptions);
     _weeklyAllowance.readings
         .listen((allowance) => _eventBuffer.add(BridgeSseWeeklyAllowanceChanged(allowance: allowance)))
@@ -183,6 +193,7 @@ final class ClaudePlugin({
     if (parts.isNotEmpty) {
       try {
         await _enqueueInitial(
+          accountId: accountId,
           sessionId: sessionId,
           directory: normalized,
           parts: parts,
@@ -325,6 +336,7 @@ final class ClaudePlugin({
       throw const PluginOperationException.notFound(operation: "sendPrompt", message: "session not found");
     }
     await _enqueueQueued(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       parts: parts,
@@ -368,6 +380,7 @@ final class ClaudePlugin({
     );
     try {
       await _sessions.rewindAndEnqueueTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         beforeMessageId: beforeMessageId,
@@ -454,6 +467,7 @@ final class ClaudePlugin({
     }
     final visible = userVisibleArguments?.trim();
     await _enqueueQueued(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       parts: [PluginPromptPart.text(text: arguments.isEmpty ? "/$command" : "/$command $arguments")],
@@ -478,6 +492,17 @@ final class ClaudePlugin({
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _sessions.releaseProcess(sessionId: sessionId);
 
+  /// Stops every process running on the removed account [accountId]; a turn
+  /// it stops says why.
+  @override
+  Future<void> stopAccountProcesses({required String accountId}) async {
+    final stopped = await _processes.teardownAccount(accountId: accountId);
+    for (final sessionId in stopped) {
+      // The session id generator makes random UUIDs, which serve as message ids too.
+      _eventBuffer.add(_eventDispatcher.accountRemoved(sessionId: sessionId, messageId: _generateSessionId()));
+    }
+  }
+
   /// Resumes the session's process with no turn, so its MCP servers can be
   /// read and signed in to.
   @override
@@ -489,7 +514,7 @@ final class ClaudePlugin({
     if (directory == null) {
       throw const PluginOperationException.notFound(operation: "startSessionProcess", message: "session not found");
     }
-    await _sessions.startProcess(sessionId: sessionId, directory: directory);
+    await _sessions.startProcess(accountId: accountId, sessionId: sessionId, directory: directory);
   }
 
   @override
@@ -537,6 +562,7 @@ final class ClaudePlugin({
     final applied = _processes.appliedSelection(sessionId: sessionId);
     const command = ClaudeBackendCatalogRepository.compactionCommand;
     await _enqueueResolved(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       parts: [const PluginPromptPart.text(text: "/$command")],
@@ -575,6 +601,7 @@ final class ClaudePlugin({
       throw const PluginOperationException.notFound(operation: "askSideQuestion", message: "session not found");
     }
     return await _sessions.askSideQuestion(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       question: question,
@@ -873,6 +900,7 @@ final class ClaudePlugin({
 
   /// Queues a send to an existing session, accepted at enqueue.
   Future<void> _enqueueQueued({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required List<PluginPromptPart> parts,
@@ -895,6 +923,7 @@ final class ClaudePlugin({
       operation: operation,
     );
     await _enqueueResolved(
+      accountId: accountId,
       sessionId: sessionId,
       directory: directory,
       parts: parts,
@@ -914,6 +943,7 @@ final class ClaudePlugin({
   /// [isSynthetic] marks a prompt Sesori wrote, so Claude Code tells the model
   /// it is not user input.
   Future<void> _enqueueResolved({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required List<PluginPromptPart> parts,
@@ -930,6 +960,7 @@ final class ClaudePlugin({
   }) async {
     try {
       await _sessions.enqueueTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: _unstartedSessions.contains(sessionId),
@@ -979,6 +1010,7 @@ final class ClaudePlugin({
   /// Runs a new session's first turn with acceptance at dispatch, so session
   /// creation can roll back when the initial prompt never starts.
   Future<void> _enqueueInitial({
+    required String? accountId,
     required String sessionId,
     required String directory,
     required List<PluginPromptPart> parts,
@@ -1000,6 +1032,7 @@ final class ClaudePlugin({
     );
     try {
       await _sessions.enqueueInitialTurn(
+        accountId: accountId,
         sessionId: sessionId,
         directory: directory,
         createNew: true,
@@ -1012,6 +1045,12 @@ final class ClaudePlugin({
       );
     } on PluginOperationException {
       rethrow;
+    } on ClaudeProjectCredentialException catch (error) {
+      throw PluginRefusalException(
+        operation: operation,
+        userFacingReason: ClaudeEventDispatcher.projectCredentialMessage,
+        cause: error,
+      );
     } on Object catch (error) {
       throw PluginOperationException(operation: operation, message: "Claude did not accept the turn", cause: error);
     }
@@ -1110,6 +1149,17 @@ final class ClaudePlugin({
   /// Forwards the dispatcher's [events]. A status among them, a sub-agent's or
   /// a retry, changes the activity summary session lists read, which only a
   /// republication refreshes.
+  static const String accountRejectedMessage =
+      "This Claude Code account's sign-in was rejected. Sign the account in again from Sesori.";
+
+  /// [event] with a failed row's text replaced by [accountRejectedMessage].
+  static BridgeSseEvent _withAccountRejectedMessage({required BridgeSseEvent event}) => switch (event) {
+    BridgeSseMessageUpdated(info: final PluginMessageError error) => BridgeSseMessageUpdated(
+      info: error.copyWith(errorMessage: accountRejectedMessage),
+    ),
+    _ => event,
+  };
+
   void _addMapped(List<BridgeSseEvent> events) {
     events.forEach(_eventBuffer.add);
     if (events.any((event) => event is BridgeSseSessionStatus)) _eventBuffer.add(const BridgeSseProjectUpdated());
@@ -1214,11 +1264,22 @@ final class ClaudePlugin({
         _sessions.consumeQueuedPrompt(sessionId: event.sessionId, promptId: promptId);
         return;
       }
-      if (message is ClaudeRateLimitEventMessage) _weeklyAllowance.observeRateLimit(message: message);
-      _addMapped(_eventDispatcher.map(message: message, now: null));
+      // The weekly allowance is the computer login's; an added account's limits are its own.
+      final onAccount = _processes.accountOf(sessionId: event.sessionId) != null;
+      if (message is ClaudeRateLimitEventMessage && !onAccount) _weeklyAllowance.observeRateLimit(message: message);
+      // An added account's rejected token concerns only its sessions, so the
+      // failed row says what to do instead of failing the whole plugin.
+      final accountRejected =
+          message is ClaudeAssistantMessage && message.error == ClaudeAssistantError.authenticationFailed && onAccount;
+      final mapped = _eventDispatcher.map(message: message, now: null);
+      _addMapped(
+        accountRejected
+            ? mapped.map((event) => _withAccountRejectedMessage(event: event)).toList(growable: false)
+            : mapped,
+      );
       if (message is ClaudeResultMessage) {
         _eventDispatcher.completeTurn(sessionId: event.sessionId);
-        unawaited(_weeklyAllowance.refreshAfterTurn(sessionId: event.sessionId));
+        if (!onAccount) unawaited(_weeklyAllowance.refreshAfterTurn(sessionId: event.sessionId));
       }
       // A known launch's tile absorbs its outcome; any other outcome is an
       // Automation row the stream never delivers as a user frame.
@@ -1228,7 +1289,11 @@ final class ClaudePlugin({
       }
       // `claude auth status` still reports logged in when the stored OAuth
       // session can no longer refresh; only the turn reveals it.
-      if (message case ClaudeAssistantMessage(error: ClaudeAssistantError.authenticationFailed)) {
+      if (message
+          case ClaudeAssistantMessage(
+            error: ClaudeAssistantError.authenticationFailed,
+          )
+          when !accountRejected) {
         _eventBuffer.addError(
           // A gateway behind a custom base URL owns authentication, so a
           // Claude login would not help. The URL stays out of the hint because

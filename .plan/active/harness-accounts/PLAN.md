@@ -174,10 +174,10 @@ inline or through a bash script, never a zsh variable.
   the computer's login (Q5: agents use it unless the orchestrator names an account), never the old account, since an
   account belongs to one `pluginId`.
 - **Secrets (plugin-owned):** `ClaudeAccountTokenStorage` keeps one file per account in the plugin state dir.
-  `HostJsonStore` gains a locked `updateRestricted` (same lock as `update`, file written through `writeRestrictedFile`,
-  0600 in a 0700 dir), added in step 4 with its first user. Claude stores `{token}`. Codex keeps each account's login
-  where Codex itself puts it, in the account home (`<plugin state>/accounts/<id>/home`). The bridge app never sees a
-  secret; the plugins never see the label list.
+  `HostJsonStore` gains `writeRestricted` (atomic, written through `writeRestrictedFile`, 0600 in a 0700 dir), added
+  in step 4 with its first user. Claude stores the raw token. Codex keeps each account's login where Codex itself puts
+  it, in the account home (`<plugin state>/accounts/<id>/home`). The bridge app never sees a secret; the plugins never
+  see the label list.
 - **Removal (Q4 A):** sessions on a removed account fall back to the computer's login (foreign keys with
   `ON DELETE SET NULL` null `accountId` on sessions and defaults); the remove dialog shows the affected session count,
   whose wire source comes with step 7.
@@ -225,6 +225,8 @@ inline or through a bash script, never a zsh variable.
   `ensureResident`, `resumeAt` and `_resumeWithoutTurn`) receives the account id; it reads the token from
   `ClaudeAccountTokenStorage` and sets `ClaudeLaunchSpec.environment["CLAUDE_CODE_OAUTH_TOKEN"]`. A resident process
   remembers its account; `ensureResident` with a different account restarts it (same path as an idle respawn).
+- **Removal:** the bridge deletes the token first, then calls the running plugin's optional
+  `AccountProcessesPluginApi.stopAccountProcesses`, which stops every process still on that account.
 - **Failure:** a 401 on an account surfaces as today's authentication-required error for that session, with a hint to
   sign that account in again (the re-sign-in route keeps the account id and replaces only its token).
 
@@ -325,7 +327,7 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    it), `PluginLifecycleService` account sign-in target (conflict reason `setupNotReady` when the harness isn't Ready),
    `POST /plugin/:id/accounts` (`AddHarnessAccountRequest`) and `POST /plugin/:id/accounts/:accountId/authentication`,
    removal deletes the secret before the row, bridge passes the row's `accountId` on each call. An agent's harness
-   change already creates its new session on the computer's login (step 2). `HostJsonStore.updateRestricted` moves to
+   change already creates its new session on the computer's login (step 2). `HostJsonStore.writeRestricted` moves to
    step 4, its first user.
 4. **Claude Code accounts** (~600): `ClaudeAccountAuthenticationRepository` (setup-token over `spawnTerminal`, auth
    status check), `ClaudeAccountTokenStorage`, launch env on every spawn path, resident restart on account change,
@@ -341,6 +343,12 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    and remove flows reusing the authentication sheet, and a wire source for the remove dialog's session count (Q4).
 8. **App and MCP: account picker for sessions, agents and orchestrator** (~600): new-session picker and remembered
    default, session label, `create_agent` / `list_harnesses` account, orchestrator pick (Q3 A).
+   - `SessionLaunchService` parses `SendPromptErrorResponse(code: refused)` from create-session and shows its message
+     the way prompt sends do, instead of mapping every create error to `serverRejected` (never swallow a tap). The
+     bridge already answers a refused first prompt this way since step 4, e.g. a project that sets its own Claude key.
+     It can't land earlier: before this step the client sends no account selection.
+   - Reviewer note: keep the refusal message all the way through `SessionLaunchService`, alongside the client's
+     `serverRejected` mapping for every other create error.
 9. **Reconcile docs:** `docs/HARNESS_CAPABILITIES.md` (Login initiation, new accounts row), new
    `docs/regression/harness-accounts.md`, update `claude-code-authentication.md` (it says Sesori never sets
    `CLAUDE_CODE_OAUTH_TOKEN` and has no account switching), `session-creation-and-options.md`,
@@ -393,3 +401,4 @@ sets `CLAUDE_CODE_OAUTH_TOKEN` is rewritten in step 8.
 - Show per-account usage and plan where the harness exposes it.
 - Rename accounts; re-sign-in reminders before a Claude token's one-year expiry.
 - Run scheduled tasks on a chosen account.
+- Use Claude Code accounts without the computer's own `claude` login: phase 1 requires it as the default account and fallback, so a user with only added accounts cannot use Claude Code from Sesori.
