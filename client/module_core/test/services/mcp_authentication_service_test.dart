@@ -314,6 +314,17 @@ void main() {
     verify(() => browser.cancel(owner: owners.last)).called(1);
     expect(service.currentState.browser, isA<McpAuthenticationBrowserIdle>());
   });
+  test("opening again while the page is open reopens it for the same owner", () async {
+    when(() => browser.reopen(owner: any(named: "owner"))).thenAnswer((_) async {});
+    await observe(state: _challenge);
+    browserResult = const PluginAuthenticationBrowserDirect();
+    await service.openBrowser();
+    expect(service.currentState.browser, isA<McpAuthenticationBrowserWaiting>());
+    await service.openBrowser();
+    expect(reuse, [false]);
+    verify(() => browser.reopen(owner: owners.single)).called(1);
+    expect(service.currentState.browser, isA<McpAuthenticationBrowserWaiting>());
+  });
   test("listener retry reuses the exact accepted handle and challenge", () async {
     locality.local = false;
     await observe(state: _challenge);

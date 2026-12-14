@@ -6,6 +6,7 @@ import "package:injectable/injectable.dart";
 
 import "../foundation/io/plugin_authentication_loopback_server.dart";
 import "../foundation/platform/plugin_authentication_browser.dart";
+import "../logging/logging.dart";
 import "../repositories/models/plugin_management_result.dart";
 
 const pluginAuthenticationCallbackScheme = "com.sesori.auth";
@@ -129,6 +130,28 @@ class PluginAuthenticationBrowserService({
     return await _finish(operation: operation, result: result);
   }
 
+  /// Shows the owner's sign-in page again, for when the user closed the first one; the app can't tell.
+  /// The first open keeps owning the callback and the flow result.
+  Future<void> reopen({required PluginAuthenticationBrowserOwner owner}) async {
+    final active = _active;
+    if (active == null || !identical(active.owner, owner) || active.ended.isCompleted) return;
+    final result = await _browser.open(
+      authorizationUri: active.challenge.authorizationUri,
+      callbackScheme: pluginAuthenticationCallbackScheme,
+    );
+    switch (result) {
+      case PluginAuthenticationBrowserReturned() when !active.reopenedReturn.isCompleted:
+        // The flow still waits on the first page; its return checks this one like its own.
+        active.reopenedReturn.complete(result);
+      case PluginAuthenticationBrowserFailed(:final innerError, :final stackTrace):
+        loge("Reopening the sign-in page failed", innerError, stackTrace);
+      case PluginAuthenticationBrowserOpened() ||
+          PluginAuthenticationBrowserReturned() ||
+          PluginAuthenticationBrowserCancelled():
+        break;
+    }
+  }
+
   Future<PluginAuthenticationBrowserFlowResult?> _bind({
     required _PluginAuthenticationBrowserOperation operation,
   }) async {
@@ -237,7 +260,10 @@ class PluginAuthenticationBrowserService({
         );
     onPhase(PluginAuthenticationBrowserPhase.waiting);
 
-    final browserOutcome = await _waitFor(future: browser, operation: operation);
+    final browserOutcome = await _waitFor(
+      future: Future.any([browser, operation.reopenedReturn.future]),
+      operation: operation,
+    );
     final PluginAuthenticationBrowserResult browserResult;
     switch (browserOutcome) {
       case _OperationEnded(:final result):
@@ -386,6 +412,9 @@ class _PluginAuthenticationBrowserOperation({
   PluginAuthenticationLoopbackSession? session;
   Timer? timer;
   final Completer<PluginAuthenticationBrowserFlowResult> ended = Completer();
+
+  /// A reopened page's return to the app, which stands in for the first page's.
+  final Completer<PluginAuthenticationBrowserResult> reopenedReturn = Completer();
   Future<PluginAuthenticationBrowserFlowResult>? finishing;
   bool reportDetachedFailure = false;
   void Function(PluginAuthenticationBrowserFlowFailed failure) onDetachedFailure = onDetachedFailure;

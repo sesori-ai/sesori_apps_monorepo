@@ -199,10 +199,7 @@ class McpAuthenticationService({
     _observationVersion++;
     if (response case McpAuthenticationReceived(result: McpAuthenticationStateResult(:final state))) {
       final nextId = mcpAuthenticationAttempt(state: state)?.attemptId;
-      final active =
-          state is McpAuthenticationStarting ||
-          state is McpAuthenticationCallbackChallenge ||
-          state is McpAuthenticationSettling;
+      final active = mcpAuthenticationRunning(state: state);
       final browser = _browser;
       final changedChallenge =
           browser != null &&
@@ -237,12 +234,14 @@ class McpAuthenticationService({
     final bridgeId = _bridgeId;
     if (state == null || bridgeId == null) return;
     final epoch = _epoch;
-    if (!_current(epoch: epoch) ||
-        currentState.browser is McpAuthenticationBrowserOpening ||
+    if (!_current(epoch: epoch)) return;
+    final previous = _browser;
+    if (currentState.browser is McpAuthenticationBrowserOpening ||
         currentState.browser is McpAuthenticationBrowserWaiting) {
+      // The user may have closed the page; the first open still owns the callback.
+      if (previous != null) await _browserService.reopen(owner: previous.owner);
       return;
     }
-    final previous = _browser;
     final challenge = previous?.challenge ?? _repository.browserChallenge(state: state);
     if (challenge == null) {
       _browserState(
@@ -325,10 +324,7 @@ class McpAuthenticationService({
       _current(epoch: epoch) &&
       switch (currentState.observation) {
         McpAuthenticationObserved(:final state) =>
-          mcpAuthenticationAttempt(state: state)?.attemptId == attemptId &&
-              (state is McpAuthenticationStarting ||
-                  state is McpAuthenticationCallbackChallenge ||
-                  state is McpAuthenticationSettling),
+          mcpAuthenticationAttempt(state: state)?.attemptId == attemptId && mcpAuthenticationRunning(state: state),
         McpAuthenticationIdentityUnavailable() ||
         McpAuthenticationOffline() ||
         McpAuthenticationLoading() ||

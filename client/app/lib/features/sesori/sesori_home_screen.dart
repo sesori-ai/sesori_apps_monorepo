@@ -56,7 +56,6 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
             sectionsStore: getIt<InboxSectionsStore>(),
-            sessionRepository: getIt<SessionRepository>(),
             fileReferenceOpener: getIt<FileReferenceOpenService>(),
           ),
         ),
@@ -404,7 +403,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       openExternalLink: openExternalLink,
       createFilePreviewCubit: _createFilePreviewCubit,
       knownClosed: knownClosed,
-      openMcpInventory: _openMcpInventory,
+      createMcpSignInCubit: _createMcpSignInCubit,
       openIssueReportEditor: _openIssueReportEditor,
       openSender: _openSender,
     ),
@@ -419,13 +418,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     }
   }
 
-  static Future<void> _openMcpInventory({required BuildContext context, required McpInventoryRequest request}) =>
-      showMcpInventory(
-        context: context,
-        request: request,
-        createService: getIt.call<McpService>,
-        authenticationService: getIt.call<McpAuthenticationService>,
-        mutationsAllowed: true,
+  static McpSignInCubit _createMcpSignInCubit({required McpInventoryRequest inventory, required String serverKey}) =>
+      McpSignInCubit(
+        authentication: getIt<McpAuthenticationService>(),
+        signIns: getIt<McpSignInService>(),
+        inventory: inventory,
+        serverKey: serverKey,
       );
 
   static Future<void> _openIssueReportEditor({required BuildContext context, required IssueReportFromAgent origin}) =>

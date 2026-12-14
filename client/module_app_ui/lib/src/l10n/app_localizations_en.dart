@@ -3831,6 +3831,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpCancelSignIn => 'Cancel sign-in';
 
   @override
+  String get mcpOpenBrowserNoChallenge => 'No sign-in is waiting for the browser. Tap Sign in first.';
+
+  @override
+  String get mcpRequestInProgress => 'Wait for the current request to finish.';
+
+  @override
+  String get mcpCancelNothingRunning => 'No sign-in of this server is running.';
+
+  @override
+  String get mcpCancelInProgress => 'The sign-in is already being cancelled.';
+
+  @override
   String get mcpCheckSignIn => 'Check sign-in';
 
   @override
@@ -5002,11 +5014,159 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sesoriTodoMcpSignInStartFailed => 'Couldn\'t start the session';
+  String sesoriTodoMcpSignInHelp(String server) {
+    return 'Opens $server in a browser. This To-do closes by itself once you\'re signed in.';
+  }
 
   @override
-  String get sesoriTodoMcpSignInStartFailedReason =>
-      'Your computer didn\'t start it. Check that it\'s online and try again.';
+  String get sesoriTodoNotNow => 'Not now';
+
+  @override
+  String mcpSignInTitle(String server) {
+    return 'Sign in to $server';
+  }
+
+  @override
+  String mcpSignInForAgent(String agent) {
+    return 'for $agent';
+  }
+
+  @override
+  String mcpSignInPurpose(String agent, String server) {
+    return '$agent will use your $server account.';
+  }
+
+  @override
+  String get mcpSignInStepPreparing => 'Getting your computer ready…';
+
+  @override
+  String mcpSignInStepPreparingDetail(String agent) {
+    return 'Starting $agent\'s session';
+  }
+
+  @override
+  String get mcpSignInStepReady => 'Computer ready';
+
+  @override
+  String get mcpSignInStepApprove => 'Approve access in your browser';
+
+  @override
+  String mcpSignInStepApproveDetail(String harness, String agent) {
+    return 'The page may say “$harness”: that\'s the tool $agent runs on.';
+  }
+
+  @override
+  String get mcpSignInBrowserOpening => 'Opening the sign-in page…';
+
+  @override
+  String get mcpSignInBrowserBlocked => 'Another sign-in page is open. Close it, then open this one again.';
+
+  @override
+  String get mcpSignInBrowserFailed => 'The sign-in page didn\'t open. Open it again.';
+
+  @override
+  String get mcpSignInStepFinish => 'Finish on your computer';
+
+  @override
+  String get mcpSignInOpenAgain => 'Open the sign-in page again';
+
+  @override
+  String get mcpSignInCancel => 'Cancel';
+
+  @override
+  String mcpSignInCannotCancel(String harness) {
+    return '$harness can\'t stop this sign-in from here';
+  }
+
+  @override
+  String get mcpSignInCannotCancelDetail =>
+      'It ends by itself if you don\'t approve it. You can close this and leave it.';
+
+  @override
+  String mcpSignInConnected(String server) {
+    return '$server is connected';
+  }
+
+  @override
+  String mcpSignInConnectedDetail(String agent, String server) {
+    return '$agent can use your $server account now. We marked the To-do done and told $agent.';
+  }
+
+  @override
+  String get mcpSignInDone => 'Done';
+
+  @override
+  String get mcpSignInStopped => 'Sign-in wasn\'t finished';
+
+  @override
+  String mcpSignInCancelledDetail(String server) {
+    return 'You closed the $server page before approving. Nothing changed.';
+  }
+
+  @override
+  String mcpSignInDeclinedDetail(String server) {
+    return 'You declined access on the $server page. Nothing changed.';
+  }
+
+  @override
+  String mcpSignInExpiredDetail(String server) {
+    return 'The $server page expired before you approved. Nothing changed.';
+  }
+
+  @override
+  String get mcpSignInTryAgain => 'Try again';
+
+  @override
+  String get mcpSignInNotNow => 'Not now';
+
+  @override
+  String mcpSignInFailed(String server) {
+    return 'Couldn\'t connect $server';
+  }
+
+  @override
+  String mcpSignInProblemSessionNotStarted(String agent) {
+    return '$agent\'s session didn\'t start on your computer.';
+  }
+
+  @override
+  String get mcpSignInProblemOtherSignIn =>
+      'Another sign-in is running on your computer. Finish or cancel it, then try again.';
+
+  @override
+  String mcpSignInProblemServerNotFound(String agent, String server) {
+    return '$agent\'s session has no server called $server.';
+  }
+
+  @override
+  String mcpSignInProblemNotSupported(String harness, String server) {
+    return '$harness can\'t sign in to $server from the app.';
+  }
+
+  @override
+  String get mcpSignInProblemBridgeTooOld => 'Update Sesori on your computer to sign in from the app.';
+
+  @override
+  String get mcpSignInProblemOffline => 'Your computer isn\'t connected. Check that it\'s on and Sesori is running.';
+
+  @override
+  String mcpSignInProblemFailedOnComputer(String server) {
+    return 'Your computer couldn\'t finish the sign-in. It may be offline, or $server refused the request.';
+  }
+
+  @override
+  String get mcpSignInProblemUnknown => 'Something went wrong while signing in.';
+
+  @override
+  String get mcpSignInDetailsLabel => 'Details for Sesori';
+
+  @override
+  String get mcpSignInAskSesori => 'Ask Sesori for help';
+
+  @override
+  String mcpSignInHelpNote(String server, String details) {
+    return 'Signing in to $server failed: $details. Can you help?';
+  }
 
   @override
   String sesoriTodoNotificationReason(String reason) {

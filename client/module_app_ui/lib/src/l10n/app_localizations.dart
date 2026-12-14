@@ -6604,6 +6604,30 @@ abstract class AppLocalizations {
   /// **'Cancel sign-in'**
   String get mcpCancelSignIn;
 
+  /// Why Open browser in Manage connection can't act: no sign-in of this server waits for the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'No sign-in is waiting for the browser. Tap Sign in first.'**
+  String get mcpOpenBrowserNoChallenge;
+
+  /// Why a Manage connection button can't act: a request to the computer is still on its way.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the current request to finish.'**
+  String get mcpRequestInProgress;
+
+  /// Why Cancel sign-in in Manage connection can't act.
+  ///
+  /// In en, this message translates to:
+  /// **'No sign-in of this server is running.'**
+  String get mcpCancelNothingRunning;
+
+  /// Why Cancel sign-in in Manage connection can't act: a cancellation is on its way.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in is already being cancelled.'**
+  String get mcpCancelInProgress;
+
   /// No description provided for @mcpCheckSignIn.
   ///
   /// In en, this message translates to:
@@ -8470,23 +8494,245 @@ abstract class AppLocalizations {
   /// **'from {agent}'**
   String sesoriTodoFrom(String agent);
 
-  /// Button on a To-do asking the user to sign in to an MCP server; starts the agent's session if it stopped, then opens the MCP list where that server signs in. The To-do closes by itself once the sign-in succeeds.
+  /// Button on a To-do asking the user to sign in to an MCP server; opens the sign-in sheet for that server. The To-do closes by itself once the sign-in succeeds.
   ///
   /// In en, this message translates to:
   /// **'Sign in to {server}'**
   String sesoriTodoMcpSignIn(String server);
 
-  /// Title of the error alert when an MCP sign-in To-do's Sign in button could not start the agent's session, so the MCP list did not open.
+  /// Line under an MCP sign-in To-do's Sign in button.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t start the session'**
-  String get sesoriTodoMcpSignInStartFailed;
+  /// **'Opens {server} in a browser. This To-do closes by itself once you\'re signed in.'**
+  String sesoriTodoMcpSignInHelp(String server);
 
-  /// Why the agent's session did not start for an MCP sign-in, under its alert title, when the computer gave no reason of its own.
+  /// Button on an MCP sign-in To-do, in place of Done while the sign-in is pending: closes the To-do's sheet and leaves the To-do open for later. It sends nothing.
   ///
   /// In en, this message translates to:
-  /// **'Your computer didn\'t start it. Check that it\'s online and try again.'**
-  String get sesoriTodoMcpSignInStartFailedReason;
+  /// **'Not now'**
+  String get sesoriTodoNotNow;
+
+  /// Title of the sheet that signs the user in to an MCP server from its To-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {server}'**
+  String mcpSignInTitle(String server);
+
+  /// Under the server's name at the top of the sign-in sheet: the agent the sign-in is for.
+  ///
+  /// In en, this message translates to:
+  /// **'for {agent}'**
+  String mcpSignInForAgent(String agent);
+
+  /// Line at the top of the sign-in sheet saying who uses the account once signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} will use your {server} account.'**
+  String mcpSignInPurpose(String agent, String server);
+
+  /// First step of the sign-in sheet while it is under way.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your computer ready…'**
+  String get mcpSignInStepPreparing;
+
+  /// Under the first step of the sign-in sheet while it is under way.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting {agent}\'s session'**
+  String mcpSignInStepPreparingDetail(String agent);
+
+  /// First step of the sign-in sheet once done.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer ready'**
+  String get mcpSignInStepReady;
+
+  /// Second step of the sign-in sheet: the provider's page waits for the user's approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve access in your browser'**
+  String get mcpSignInStepApprove;
+
+  /// Under the second step while it is under way: explains why the provider's page names the coding tool instead of Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'The page may say “{harness}”: that\'s the tool {agent} runs on.'**
+  String mcpSignInStepApproveDetail(String harness, String agent);
+
+  /// Under the second step while the browser opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the sign-in page…'**
+  String get mcpSignInBrowserOpening;
+
+  /// Under the second step when another sign-in page holds the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Another sign-in page is open. Close it, then open this one again.'**
+  String get mcpSignInBrowserBlocked;
+
+  /// Under the second step when the browser failed to open.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in page didn\'t open. Open it again.'**
+  String get mcpSignInBrowserFailed;
+
+  /// Third step of the sign-in sheet: the computer completes the sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish on your computer'**
+  String get mcpSignInStepFinish;
+
+  /// Button on the sign-in sheet that opens the provider's sign-in page again.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the sign-in page again'**
+  String get mcpSignInOpenAgain;
+
+  /// Button on the sign-in sheet that stops the sign-in and closes the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get mcpSignInCancel;
+
+  /// Alert when the user taps Cancel on a sign-in the coding tool can only end on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} can\'t stop this sign-in from here'**
+  String mcpSignInCannotCancel(String harness);
+
+  /// Message of the alert when a sign-in can't be cancelled from the app.
+  ///
+  /// In en, this message translates to:
+  /// **'It ends by itself if you don\'t approve it. You can close this and leave it.'**
+  String get mcpSignInCannotCancelDetail;
+
+  /// Title of the sign-in sheet once the sign-in succeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} is connected'**
+  String mcpSignInConnected(String server);
+
+  /// Under the success title.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} can use your {server} account now. We marked the To-do done and told {agent}.'**
+  String mcpSignInConnectedDetail(String agent, String server);
+
+  /// Button that closes the sign-in sheet and its To-do once the sign-in succeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get mcpSignInDone;
+
+  /// Title of the sign-in sheet when the sign-in ended without signing in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in wasn\'t finished'**
+  String get mcpSignInStopped;
+
+  /// Why the sign-in was not finished: the user closed the provider's page.
+  ///
+  /// In en, this message translates to:
+  /// **'You closed the {server} page before approving. Nothing changed.'**
+  String mcpSignInCancelledDetail(String server);
+
+  /// Why the sign-in was not finished: the user declined on the provider's page.
+  ///
+  /// In en, this message translates to:
+  /// **'You declined access on the {server} page. Nothing changed.'**
+  String mcpSignInDeclinedDetail(String server);
+
+  /// Why the sign-in was not finished: the provider's page expired.
+  ///
+  /// In en, this message translates to:
+  /// **'The {server} page expired before you approved. Nothing changed.'**
+  String mcpSignInExpiredDetail(String server);
+
+  /// Button that starts the sign-in again after it stopped or failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get mcpSignInTryAgain;
+
+  /// Button that closes the sign-in sheet after it stopped or failed, leaving the To-do open.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get mcpSignInNotNow;
+
+  /// Title of the sign-in sheet when the sign-in failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect {server}'**
+  String mcpSignInFailed(String server);
+
+  /// Why the sign-in failed.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent}\'s session didn\'t start on your computer.'**
+  String mcpSignInProblemSessionNotStarted(String agent);
+
+  /// Why the sign-in failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Another sign-in is running on your computer. Finish or cancel it, then try again.'**
+  String get mcpSignInProblemOtherSignIn;
+
+  /// Why the sign-in failed.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent}\'s session has no server called {server}.'**
+  String mcpSignInProblemServerNotFound(String agent, String server);
+
+  /// Why the sign-in failed.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} can\'t sign in to {server} from the app.'**
+  String mcpSignInProblemNotSupported(String harness, String server);
+
+  /// Why the sign-in failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Sesori on your computer to sign in from the app.'**
+  String get mcpSignInProblemBridgeTooOld;
+
+  /// Why the sign-in failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer isn\'t connected. Check that it\'s on and Sesori is running.'**
+  String get mcpSignInProblemOffline;
+
+  /// Why the sign-in failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer couldn\'t finish the sign-in. It may be offline, or {server} refused the request.'**
+  String mcpSignInProblemFailedOnComputer(String server);
+
+  /// Why the sign-in failed, when the app can't tell.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while signing in.'**
+  String get mcpSignInProblemUnknown;
+
+  /// Label over the technical details of a failed sign-in, which Ask Sesori for help sends.
+  ///
+  /// In en, this message translates to:
+  /// **'Details for Sesori'**
+  String get mcpSignInDetailsLabel;
+
+  /// Button on a failed sign-in that sends the details to Sesori as a refine request on the To-do and closes the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Sesori for help'**
+  String get mcpSignInAskSesori;
+
+  /// The refine message Ask Sesori for help sends.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in to {server} failed: {details}. Can you help?'**
+  String mcpSignInHelpNote(String server, String details);
 
   /// Line under a notification To-do's text saying why an agent or Sesori notified the user's phone; for a notification the user asked for, what they asked to be told about.
   ///

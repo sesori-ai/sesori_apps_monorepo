@@ -573,14 +573,20 @@ active Hermes profile has no MCP servers of its own, because a session given one
   counts the sender's urgent notification To-dos, in any state, filed in the last 10 minutes; a refused one files and
   pushes nothing. One profile's cap check and filing run one at a time. An undelivered notification keeps its To-do:
   an urgent one waits there, and the agent is told to mention a requested one once in its next report.
-- The To-do's Sign in button first starts the agent's session without running a turn (`POST /session/process/start`
-  with a `SessionIdRequest`), then opens the session's MCP inventory, so a Claude Code or Codex session whose process
-  stopped while idle lists its servers instead of asking to be started. The button shows a spinner while it starts;
-  a refusal (`StartSessionProcessResponse.refused`, such as a deleted session folder) or a failed request shows an
-  error alert with the reason and opens nothing. Claude Code resumes the process with no selection and Codex loads the
-  thread; either ends again after the harness's idle timeout like any idle session. OpenCode holds every session in
-  its server and answers started at once, as does a harness without MCP management
-  (`McpManagementPluginApi.startSessionProcess` is where a harness starts the process).
+- The To-do's Sign in button (with a line under it saying the browser opens and the To-do closes by itself) opens one
+  sign-in sheet for that server: it names the server and the agent, and shows three steps. It first starts the agent's
+  session without running a turn (`POST /session/process/start` with a `SessionIdRequest`), so a Claude Code or Codex
+  session whose process stopped while idle can sign in, then starts the sign-in and opens the browser by itself at the
+  first challenge, once. A sign-in of the same server already running is taken over instead of started again. The
+  sheet ends on Connected (Done), on Stopped for a cancelled, declined or expired page (Try again, Not now), or on a
+  failure that says why, with a details line and Ask Sesori for help, which sends it to Sesori as a Refine note. A
+  refusal (`StartSessionProcessResponse.refused`, such as a deleted session folder) shows its reason. Claude Code
+  resumes the process with no selection and Codex loads the thread; either ends again after the harness's idle
+  timeout like any idle session. OpenCode holds every session in its server and answers started at once, as does a
+  harness without MCP management (`McpManagementPluginApi.startSessionProcess` is where a harness starts the process).
+  Once connected, the bridge settles the To-do and the To-do closes. Closing the sheet keeps the sign-in running; its
+  Cancel stops it.
+- While an MCP sign-in To-do is open, Not now replaces Done: it closes the To-do's view and sends nothing.
 - The To-do detail shows one multi-line Note (optional) field above Done, Reject and Refine; each button sends the
   note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps
   the To-do open with a Refining tag and clears the note; Done and Reject close it.

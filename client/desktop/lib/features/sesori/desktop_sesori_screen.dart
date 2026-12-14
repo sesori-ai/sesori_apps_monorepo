@@ -77,7 +77,6 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
           productAnalyticsService: getIt<ProductAnalyticsService>(),
           sectionsStore: getIt<InboxSectionsStore>(),
-          sessionRepository: getIt<SessionRepository>(),
           fileReferenceOpener: getIt<FileReferenceOpenService>(),
         ),
       ),
@@ -524,7 +523,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
         openExternalLink: openDesktopExternalLink,
         createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
         knownClosed: knownClosed,
-        openMcpInventory: openDesktopMcpInventory,
+        createMcpSignInCubit: createDesktopMcpSignInCubit,
         openIssueReportEditor: openDesktopIssueReportEditor,
         openSender: _openSender,
       ),
@@ -549,7 +548,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
             openExternalLink: openDesktopExternalLink,
             createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
             knownClosed: false,
-            openMcpInventory: openDesktopMcpInventory,
+            createMcpSignInCubit: createDesktopMcpSignInCubit,
             openIssueReportEditor: openDesktopIssueReportEditor,
             // The list would still cover the chat the sender's chat opens over.
             openSender: ({required agent}) {

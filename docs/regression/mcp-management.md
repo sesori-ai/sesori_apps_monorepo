@@ -20,7 +20,7 @@ below and in [harness capabilities](../HARNESS_CAPABILITIES.md#mcp-management-na
 Existing servers and offered connectors are managed; arbitrary server creation,
 removal or configuration editing is outside this feature. Reads do not start a
 session, run a tool or consent to setup; only an MCP sign-in To-do's Sign in
-starts its session first, explicitly ([Sesori MCP for agents](sesori-mcp.md)). Read-only archived/sub-agent surfaces
+sheet starts its session first, explicitly ([Sesori MCP for agents](sesori-mcp.md)). Read-only archived/sub-agent surfaces
 retain inspection when native data is available and grant no session mutation.
 
 ## Required Behavior
@@ -53,7 +53,8 @@ retain inspection when native data is available and grant no session mutation.
   remote failure text stays generic. Tool rows use stable native-key ordering.
 
 - Request-scoped GET recovers the current native attempt on identity establishment,
-  reconnect, explicit refresh and `mcp.authentication.changed`. SSE carries no
+  reconnect, explicit refresh and `mcp.authentication.changed`, which also re-reads
+  the open inventory, so Server details shows the new sign-in. SSE carries no
   challenge or callback URL, and recovery never opens a browser automatically.
 - GET remains usable while the original start POST waits for preparation. The
   reserved attempt can be cancelled; a late start acknowledgement cannot replace
@@ -159,9 +160,12 @@ retain inspection when native data is available and grant no session mutation.
 - Only declared native capabilities expose sign-in, reconnect, enable/disable or
   credential forgetting. Every action explains its native effect scope. Unknown
   or unavailable capabilities show the corresponding handoff or limitation.
-- Sign-in does not open a browser automatically. A matching native challenge
-  exposes an explicit Open browser action; a busy or failed launch retains the
-  challenge for retry. Private callback destinations and attempt IDs are absent
+- Sign-in from the inventory does not open a browser automatically. A matching
+  native challenge exposes an explicit Open browser action; a busy or failed
+  launch retains the challenge for retry. The To-do's sign-in sheet opens it once
+  by itself, as the result of the user's Sign in tap. Opening it while the page is
+  already open shows the same page again, since the app can't tell whether the user closed it. A dimmed Open browser or
+  Cancel sign-in answers a tap with why it can't act. Private callback destinations and attempt IDs are absent
   from the presentation. A provider-owned browser is never cancelled by MCP.
 - Native observation, request uncertainty and browser state remain independent.
   Native completion remains primary after a lost request response. Fixed status

@@ -14,7 +14,7 @@ import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
 import "../../widgets/markdown_styles.dart";
 import "../issue_report/issue_report_editor_view.dart";
-import "../mcp/mcp_inventory_view.dart";
+import "../mcp/mcp_sign_in_sheet.dart";
 import "../session_detail/question_page/question_page_question.dart";
 import "../session_detail/question_page/question_page_screen.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
@@ -769,7 +769,7 @@ Future<void> showSesoriTodo({
 
   /// As [SesoriTodoDetail.knownClosed].
   required bool knownClosed,
-  required McpInventoryOpener openMcpInventory,
+  required McpSignInCubitFactory createMcpSignInCubit,
   required IssueReportEditorOpener openIssueReportEditor,
   required SesoriSenderOpener openSender,
 }) {
@@ -786,7 +786,7 @@ Future<void> showSesoriTodo({
           openExternalLink: openExternalLink,
           createFilePreviewCubit: createFilePreviewCubit,
           knownClosed: knownClosed,
-          openMcpInventory: openMcpInventory,
+          createMcpSignInCubit: createMcpSignInCubit,
           openIssueReportEditor: openIssueReportEditor,
           openSender: openSender,
         ),
@@ -859,7 +859,7 @@ class const SesoriTodoPage({
 
   /// As [SesoriTodoDetail.knownClosed].
   required final bool knownClosed,
-  required final McpInventoryOpener openMcpInventory,
+  required final McpSignInCubitFactory createMcpSignInCubit,
   required final IssueReportEditorOpener openIssueReportEditor,
   required final SesoriSenderOpener openSender,
 }) extends StatelessWidget {
@@ -878,7 +878,7 @@ class const SesoriTodoPage({
               openExternalLink: openExternalLink,
               createFilePreviewCubit: createFilePreviewCubit,
               knownClosed: knownClosed,
-              openMcpInventory: openMcpInventory,
+              createMcpSignInCubit: createMcpSignInCubit,
               openIssueReportEditor: openIssueReportEditor,
               openSender: openSender,
             ),
@@ -920,7 +920,7 @@ class const SesoriTodoDetail({
   required final bool knownClosed,
 
   /// Opens the MCP inventory where an MCP sign-in To-do's server signs in.
-  required final McpInventoryOpener openMcpInventory,
+  required final McpSignInCubitFactory createMcpSignInCubit,
 
   /// Opens the issue report editor on an agent's report To-do's draft.
   required final IssueReportEditorOpener openIssueReportEditor,
@@ -940,10 +940,6 @@ const _maxNoteLength = 4000;
 class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   final _formKey = GlobalKey<FormState>();
   final _note = TextEditingController();
-
-  /// Whether Sign in is starting the agent's session before the MCP list
-  /// opens.
-  bool _startingSignIn = false;
 
   @override
   void dispose() {
@@ -983,6 +979,10 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     final issueReport = switch (todo.kind) {
       final SesoriInboxIssueReport report => report,
+      _ => null,
+    };
+    final pendingSignIn = switch (todo.kind) {
+      final SesoriInboxTodoMcpSignIn signIn when todo.state is SesoriInboxTodoOpen && !widget.knownClosed => signIn,
       _ => null,
     };
     return QuestionPageLinks(
@@ -1041,16 +1041,20 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
               ),
             ],
             // The To-do settles by itself once the sign-in succeeds.
-            if (todo.kind case final SesoriInboxTodoMcpSignIn signIn
-                when todo.state is SesoriInboxTodoOpen && !widget.knownClosed) ...[
+            if (pendingSignIn != null) ...[
               const SizedBox(height: PregoSpacing.lg),
               PregoButtonsSolid(
                 key: const Key("sesori-todo-mcp-sign-in"),
-                label: loc.sesoriTodoMcpSignIn(signIn.serverKey),
+                label: loc.sesoriTodoMcpSignIn(pendingSignIn.serverKey),
                 hierarchy: PregoButtonsSolidHierarchy.primary,
                 size: PregoButtonsSolidSize.md,
-                isLoading: _startingSignIn,
-                onPressed: () => unawaited(_signIn(inventory: signIn.inventory)),
+                onPressed: () => unawaited(_signIn(context: context, todo: todo, signIn: pendingSignIn)),
+              ),
+              const SizedBox(height: PregoSpacing.sm),
+              Text(
+                loc.sesoriTodoMcpSignInHelp(pendingSignIn.serverKey),
+                textAlign: TextAlign.center,
+                style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
               ),
             ],
             if (question
@@ -1174,16 +1178,27 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                       onPressed: sending != null || blocked != null ? null : () => unawaited(_reject(context: context)),
                     ),
                   ] else ...[
-                    PregoButtonsSolid(
-                      key: Key("sesori-todo-done-${todo.id}"),
-                      label: loc.sesoriTodoDone,
-                      hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                      size: PregoButtonsSolidSize.md,
-                      isLoading: sending == TodoOutcomeKind.done,
-                      onPressed: sending != null || blocked != null
-                          ? null
-                          : () => unawaited(_markDone(context: context)),
-                    ),
+                    // Done would close a sign-in To-do without signing in;
+                    // Not now leaves it open for later.
+                    if (pendingSignIn != null)
+                      PregoButtonsSolid(
+                        key: Key("sesori-todo-not-now-${todo.id}"),
+                        label: loc.sesoriTodoNotNow,
+                        hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                        size: PregoButtonsSolidSize.md,
+                        onPressed: () => _closeRoute(route: ModalRoute.of(context)),
+                      )
+                    else
+                      PregoButtonsSolid(
+                        key: Key("sesori-todo-done-${todo.id}"),
+                        label: loc.sesoriTodoDone,
+                        hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                        size: PregoButtonsSolidSize.md,
+                        isLoading: sending == TodoOutcomeKind.done,
+                        onPressed: sending != null || blocked != null
+                            ? null
+                            : () => unawaited(_markDone(context: context)),
+                      ),
                     PregoButtonsSolid(
                       key: Key("sesori-todo-reject-${todo.id}"),
                       label: loc.sesoriTodoReject,
@@ -1211,31 +1226,26 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     );
   }
 
-  /// Starts the agent's session, which may have stopped while idle, so the
-  /// MCP list can show its servers, then opens that list; or says why the
-  /// session did not start.
-  Future<void> _signIn({required McpInventoryRequest inventory}) async {
-    final alerts = PregoPopupAlertPresenter.of(context);
-    final loc = context.loc;
-    setState(() => _startingSignIn = true);
-    final result = await context.read<InboxCubit>().prepareMcpSignIn(inventory: inventory);
-    if (!mounted) return;
-    setState(() => _startingSignIn = false);
-    final String? reason;
-    switch (result) {
-      case SessionProcessStartReady():
-        await widget.openMcpInventory(context: context, request: inventory);
-        return;
-      case SessionProcessStartRefused(:final message):
-        reason = message;
-      case SessionProcessStartFailure():
-        reason = null;
-    }
-    alerts.show(
-      title: loc.sesoriTodoMcpSignInStartFailed,
-      content: PregoPopupAlertContent(message: reason ?? loc.sesoriTodoMcpSignInStartFailedReason),
-      variant: PregoPopupAlertsNotificationsVariant.error,
+  /// Signs the To-do's server in, in its own sheet. Once it is signed in,
+  /// the bridge marks the To-do done and this one closes with the sheet;
+  /// Ask Sesori for help sends the failure to Sesori as a refine request.
+  Future<void> _signIn({
+    required BuildContext context,
+    required SesoriInboxTodo todo,
+    required SesoriInboxTodoMcpSignIn signIn,
+  }) async {
+    final route = ModalRoute.of(context);
+    final inbox = context.read<InboxCubit>();
+    final connected = await showMcpSignIn(
+      context: context,
+      signIn: signIn,
+      agentName: todo.forAgent?.name,
+      createCubit: widget.createMcpSignInCubit,
+      askForHelp: ({required note}) async {
+        await inbox.refine(todoId: todo.id, note: note);
+      },
     );
+    if (connected) _closeRoute(route: route);
   }
 
   /// The note to send, or null when it is too long: the field says why.

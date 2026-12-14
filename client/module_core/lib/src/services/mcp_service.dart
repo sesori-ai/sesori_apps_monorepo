@@ -27,14 +27,18 @@ class McpService({
       ..add(_connectionService.status.listen(_onConnectionStatus))
       ..add(
         _connectionService.events.listen((event) {
-          if (event.data case SesoriMcpInventoryChanged(:final pluginId, :final scope)) {
-            final request = _request;
-            if (request != null &&
-                request.pluginId == pluginId &&
-                (scope is McpHarnessScope || request.scope == scope)) {
-              _staleVersion++;
-              unawaited(_readInventory(clearSetupFeedback: false));
-            }
+          final request = _request;
+          final stale = switch (event.data) {
+            SesoriMcpInventoryChanged(:final pluginId, :final scope) =>
+              request != null && request.pluginId == pluginId && (scope is McpHarnessScope || request.scope == scope),
+            // A sign-in changes a server's authorization, which the bridge
+            // announces only as an authentication change.
+            SesoriMcpAuthenticationChanged() => request != null,
+            _ => false,
+          };
+          if (stale) {
+            _staleVersion++;
+            unawaited(_readInventory(clearSetupFeedback: false));
           }
         }),
       )
