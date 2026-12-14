@@ -9,8 +9,8 @@ Decisions answered on 2026-12-14; see [PLAN.md](PLAN.md#decisions).
 | 2 | auth server | 🚧 [relay-key-pinning] Auth server key directory for bridges and devices [step 2/7] | — | in PR (sesori_auth_server#138) |
 | 3 | monorepo | ⚙️ [relay-key-pinning] Shared Ed25519 helpers and handshake v2 models [step 3/7] | — | in PR (#3316) |
 | 4 | monorepo | 🚧 [relay-key-pinning] Bridge identity key and verified handshake [step 4/7] | 1b, 2, 3 | not started |
-| 5a | monorepo | ⚙️ [relay-key-pinning] Client device-key enrollment, desktop key registration and endpoint overrides [step 5a/7] | 1b, 2, 3 | in PR |
-| 5b | monorepo | 🚧 [relay-key-pinning] Client verified handshake and per-bridge room key [step 5b/7] | 5a | not started |
+| 5a | monorepo | 🌿 [relay-key-pinning] Desktop bridge key registration and endpoint overrides [step 5a/7] | 1b, 2, 3 | in PR |
+| 5b | monorepo | 🚧 [relay-key-pinning] Client device key, verified handshake and per-bridge room key [step 5b/7] | 5a | not started |
 | 6 | monorepo | 🌱 [relay-key-pinning] Reconcile security and regression docs [step 6/7] | 4, 5b | not started |
 | 7 | monorepo | 🌿 [relay-key-pinning] Run the verification matrix and retire the plan [step 7/7] | 6 | not started |
 

@@ -5,7 +5,6 @@ import "package:http/http.dart" as http;
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/src/auth_config.dart";
 import "package:sesori_auth/src/auth_manager.dart";
-import "package:sesori_auth/src/key_directory_service.dart";
 import "package:sesori_auth/src/models/auth_login_result.dart";
 import "package:sesori_auth/src/models/auth_secret_key.dart";
 import "package:sesori_auth/src/models/auth_state.dart";
@@ -23,8 +22,6 @@ class MockHttpClient() extends Mock implements http.Client;
 class MockTokenStorageService() extends Mock implements TokenStorageService;
 
 class MockOAuthStorageService() extends Mock implements OAuthStorageService;
-
-class MockKeyDirectoryService() extends Mock implements KeyDirectoryService;
 
 /// Returns a fixed descriptor so the init body is deterministic in tests.
 class FakeOAuthDeviceDescriptorProvider() implements OAuthDeviceDescriptorProvider {
@@ -48,7 +45,6 @@ void main() {
   late MockTokenStorageService mockTokenStorage;
   late MockOAuthStorageService mockOAuthStorage;
   late LastSignInStorage lastSignInStorage;
-  late MockKeyDirectoryService mockKeyDirectory;
   late AuthManager authManager;
 
   const user = AuthUser(
@@ -63,15 +59,12 @@ void main() {
     mockTokenStorage = MockTokenStorageService();
     mockOAuthStorage = MockOAuthStorageService();
     lastSignInStorage = LastSignInStorage(storage: _MemorySecrets());
-    mockKeyDirectory = MockKeyDirectoryService();
-    when(() => mockKeyDirectory.deleteDeviceKeyEnrollment()).thenAnswer((_) async {});
     authManager = AuthManager(
       mockHttpClient,
       mockTokenStorage,
       mockOAuthStorage,
       FakeOAuthDeviceDescriptorProvider(),
       lastSignInStorage: lastSignInStorage,
-      keyDirectory: mockKeyDirectory,
     );
     when(
       () => mockOAuthStorage.saveOAuthSession(
@@ -450,7 +443,6 @@ void main() {
         oauthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
       );
       expect(await firstManager.getFreshAccessToken(forceRefresh: true), isNull);
       expect(await storage.read(key: AuthSecretKey.accessToken), isNull);
@@ -463,7 +455,6 @@ void main() {
         OAuthStorageService(storage: storage),
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
       );
       expect(await relaunchedManager.hasLocallyValidSession(), isFalse);
       expect(await relaunchedManager.restoreLocalSession(), isFalse);
@@ -703,7 +694,6 @@ void main() {
         mockOAuthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
@@ -824,7 +814,6 @@ void main() {
         mockOAuthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
@@ -932,7 +921,6 @@ void main() {
         OAuthStorageService(storage: _MemorySecrets()),
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
@@ -997,7 +985,6 @@ void main() {
         mockOAuthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
@@ -1071,7 +1058,6 @@ void main() {
         mockOAuthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
@@ -1141,7 +1127,6 @@ void main() {
         mockOAuthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
@@ -1354,7 +1339,6 @@ void main() {
         mockOAuthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
@@ -1439,7 +1423,6 @@ void main() {
           mockOAuthStorage,
           FakeOAuthDeviceDescriptorProvider(),
           lastSignInStorage: lastSignInStorage,
-          keyDirectory: mockKeyDirectory,
         );
         await arrangeStartedFlow(statusResponse: statusResponse);
 
@@ -1456,7 +1439,6 @@ void main() {
         mockOAuthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         pollTimeout: Duration.zero,
         delay: (_) async {},
@@ -1510,7 +1492,6 @@ void main() {
         mockOAuthStorage,
         FakeOAuthDeviceDescriptorProvider(),
         lastSignInStorage: lastSignInStorage,
-        keyDirectory: mockKeyDirectory,
         pollInterval: Duration.zero,
         delay: (_) async {},
       );
@@ -1727,15 +1708,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await sub.cancel();
 
-      verifyInOrder([
-        () => mockKeyDirectory.deleteDeviceKeyEnrollment(),
-        () => mockHttpClient.post(
-          Uri.parse("$authBaseUrl/auth/logout"),
-          headers: any(named: "headers"),
-          body: any(named: "body"),
-        ),
-        mockTokenStorage.clearTokens,
-      ]);
+      verify(mockTokenStorage.clearTokens).called(1);
       verify(mockOAuthStorage.clearPkceVerifier).called(1);
       verify(mockOAuthStorage.clearAuthProvider).called(1);
       verify(mockOAuthStorage.clearOAuthSession).called(1);
@@ -1778,7 +1751,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await sub.cancel();
 
-      verifyInOrder([() => mockKeyDirectory.deleteDeviceKeyEnrollment(), mockTokenStorage.clearTokens]);
+      verify(mockTokenStorage.clearTokens).called(1);
       verify(mockOAuthStorage.clearPkceVerifier).called(1);
       verify(mockOAuthStorage.clearAuthProvider).called(1);
       verify(mockOAuthStorage.clearOAuthSession).called(1);
