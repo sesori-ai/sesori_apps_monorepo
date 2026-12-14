@@ -204,6 +204,34 @@ void main() {
         isA<PluginAuthenticationCompleted>().having((event) => event.suggestedLabel, "suggestedLabel", isNull),
       );
     });
+
+    test("a cancel while the account is read still completes the sign-in", () async {
+      final reading = Completer<void>();
+      final repository = _FakeAuthenticationRepository(
+        email: () {
+          reading.complete();
+          return Completer<String?>().future;
+        },
+      );
+      final abort = StartAbortController();
+      final events = CodexAuthenticationService(
+        client: _FakeStdioClient(),
+        repository: repository,
+        aborted: abort.signal,
+        requestTimeout: const Duration(seconds: 2),
+        suggestLabel: true,
+      ).authenticate().toList();
+      await repository.started;
+      repository.complete();
+      await reading.future;
+
+      abort.abort();
+
+      expect(
+        (await events).last,
+        isA<PluginAuthenticationCompleted>().having((event) => event.suggestedLabel, "suggestedLabel", isNull),
+      );
+    });
   });
 }
 

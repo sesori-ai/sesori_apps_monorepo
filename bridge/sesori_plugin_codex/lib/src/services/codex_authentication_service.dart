@@ -57,12 +57,11 @@ class CodexAuthenticationService({
     }
   }
 
-  /// The login already succeeded, so a failed read costs only the name.
+  /// The login already succeeded, so a failed or cancelled read costs only the
+  /// name, never the account.
   Future<String?> _readEmail() async {
     try {
       return await _abortable(_repository.readEmail());
-    } on PluginStartAbortedException {
-      rethrow;
     } on Object catch (error, stackTrace) {
       Log.w("[codex] could not read the signed-in account", error, stackTrace);
       return null;
