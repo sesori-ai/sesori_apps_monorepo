@@ -28,9 +28,14 @@ abstract interface class InteractivePluginAuthenticationDescriptor() {
 /// Descriptor capability of a plugin declaring
 /// `PluginControlCapability.accounts`.
 abstract interface class PluginAccountsDescriptor() {
-  /// Deletes the stored sign-in of [accountId] from [store]. Runs whether or
-  /// not the harness is running; a no-op when nothing is stored.
-  Future<void> forgetAccount({required String accountId, required HostJsonStore store});
+  /// Deletes the stored sign-in of [accountId], kept in [store] or under
+  /// [stateDirectory]. Runs whether or not the harness is running; a no-op
+  /// when nothing is stored.
+  Future<void> forgetAccount({
+    required String accountId,
+    required HostJsonStore store,
+    required String stateDirectory,
+  });
 }
 
 /// Whose login an authentication operation signs in.

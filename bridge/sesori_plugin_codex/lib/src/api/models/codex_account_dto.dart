@@ -67,3 +67,27 @@ sealed class CodexAccountLoginCompletedNotificationDto with _$CodexAccountLoginC
     Map<String, dynamic> json,
   ) => _$CodexAccountLoginCompletedNotificationDtoFromJson(json);
 }
+
+/// `account/read`. [account] is null when the home has no login.
+@Freezed(fromJson: true, toJson: false)
+sealed class CodexAccountReadResponseDto with _$CodexAccountReadResponseDto {
+  const factory({
+    required CodexAccountDto? account,
+  }) = _CodexAccountReadResponseDto;
+
+  factory fromJson(
+    Map<String, dynamic> json,
+  ) => _$CodexAccountReadResponseDtoFromJson(json);
+}
+
+/// The signed-in account. Only a ChatGPT login carries an [email].
+@Freezed(fromJson: true, toJson: false)
+sealed class CodexAccountDto with _$CodexAccountDto {
+  const factory({
+    required String? email,
+  }) = _CodexAccountDto;
+
+  factory fromJson(
+    Map<String, dynamic> json,
+  ) => _$CodexAccountDtoFromJson(json);
+}

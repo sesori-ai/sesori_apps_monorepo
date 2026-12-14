@@ -10,6 +10,9 @@ class CodexAuthenticationService({
   required final CodexAuthenticationRepository _repository,
   required final StartAbortSignal _aborted,
   required final Duration _requestTimeout,
+
+  /// Whether to read the signed-in email as the new account's name.
+  required final bool _suggestLabel,
 }) {
   late final Future<Never> _abort = _abortOperation();
 
@@ -39,7 +42,7 @@ class CodexAuthenticationService({
           }),
         ]),
       );
-      yield const PluginAuthenticationCompleted(suggestedLabel: null);
+      yield PluginAuthenticationCompleted(suggestedLabel: _suggestLabel ? await _readEmail() : null);
     } on PluginStartAbortedException {
       rethrow;
     } on Object catch (error, stackTrace) {
@@ -51,6 +54,18 @@ class CodexAuthenticationService({
     } finally {
       await _repository.dispose();
       await _client.dispose();
+    }
+  }
+
+  /// The login already succeeded, so a failed read costs only the name.
+  Future<String?> _readEmail() async {
+    try {
+      return await _abortable(_repository.readEmail());
+    } on PluginStartAbortedException {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      Log.w("[codex] could not read the signed-in account", error, stackTrace);
+      return null;
     }
   }
 

@@ -1,7 +1,7 @@
 # harness-accounts tracker
 
-Q3–Q7 decided 2026-12-14. Q1 (Codex timing) and Q2 (picker placement) in [QUESTIONS.md](QUESTIONS.md) are waiting
-on the user; steps 2 and 3 do not depend on them. Follow-up decisions (scheduled tasks deferred, remembered
+Q3–Q7 decided 2026-12-14. Q2 (picker placement) in [QUESTIONS.md](QUESTIONS.md) is waiting on the user. Q1 is moot:
+step 5 replaced the Codex `chatgptAuthTokens` design with one `CODEX_HOME` per account. Follow-up decisions (scheduled tasks deferred, remembered
 account in step 2, re-sign-in keeps the account id) recorded in step 1c.
 
 | Step | Title | Depends on | Status |
@@ -10,9 +10,9 @@ account in step 2, re-sign-in keeps the account id) recorded in step 1c.
 | 2 | 🚧 [harness-accounts] Account storage, wire fields and routes [step 2/10] | 1 | merged (#3328) |
 | 3 | ⚙️ [harness-accounts] Plugin interface for accounts [step 3/10] | 2 | in review |
 | 4 | 🚧 [harness-accounts] Claude Code accounts through setup-token [step 4/10] | 3 | not started |
-| 5 | ⚙️ [harness-accounts] Codex account sign-in and token store [step 5/10] | 3 | not started |
+| 5 | ⚙️ [harness-accounts] Codex account homes and sign-in [step 5/10] | 3 | in review; replaced the `chatgptAuthTokens` design with per-account `CODEX_HOME` (five rules in PLAN.md); `forgetAccount` gained `stateDirectory`; Codex accounts macOS and Linux only |
 | 6 | 🚧 [harness-accounts] Codex account servers and thread routing [step 6/10] | 5 | not started |
-| 7 | ⚙️ [harness-accounts] Accounts in harness settings [step 7/10] | 2 | not started |
+| 7 | ⚙️ [harness-accounts] Accounts in harness settings [step 7/10] | 2 | not started; carries "not available on Windows yet" for Codex accounts (no capability there) |
 | 8 | ⚙️ [harness-accounts] Account picker for sessions, agents and orchestrator [step 8/10] | 3 | not started |
 | 9 | 🌱 [harness-accounts] Reconcile harness and regression docs [step 9/10] | 4–8 | not started |
 | 10 | 🌿 [harness-accounts] Run the verification matrix and retire the plan [step 10/10] | 9 | not started |

@@ -34,6 +34,28 @@ void main() {
       });
     });
 
+    test("reads the signed-in account's email, if any", () async {
+      final transport = _FakeTransport(
+        responses: [
+          {
+            "account": {"type": "chatgpt", "email": "dev@example.com", "planType": "plus"},
+            "requiresOpenaiAuth": true,
+          },
+          {
+            "account": {"type": "apiKey"},
+            "requiresOpenaiAuth": true,
+          },
+          {"account": null, "requiresOpenaiAuth": true},
+        ],
+      );
+      final api = CodexAppServerApi(client: transport);
+
+      expect((await api.readAccount(timeout: codexRequestTimeout)).account?.email, "dev@example.com");
+      expect((await api.readAccount(timeout: codexRequestTimeout)).account?.email, isNull);
+      expect((await api.readAccount(timeout: codexRequestTimeout)).account, isNull);
+      expect(transport.calls.map((call) => call.method), everyElement("account/read"));
+    });
+
     test("rejects an unknown device login response type", () async {
       final api = CodexAppServerApi(
         client: _FakeTransport(

@@ -17,6 +17,7 @@ void main() {
         repository: repository,
         aborted: StartAbortSignal.never,
         requestTimeout: const Duration(seconds: 2),
+        suggestLabel: false,
       );
 
       final events = service.authenticate().toList();
@@ -49,6 +50,7 @@ void main() {
         repository: repository,
         aborted: abort.signal,
         requestTimeout: const Duration(seconds: 2),
+        suggestLabel: false,
       );
       final events = service.authenticate().toList();
       await repository.started;
@@ -76,6 +78,7 @@ void main() {
         repository: repository,
         aborted: abort.signal,
         requestTimeout: const Duration(seconds: 2),
+        suggestLabel: false,
       );
       final events = service.authenticate().toList();
       await repository.started;
@@ -103,6 +106,7 @@ void main() {
         repository: repository,
         aborted: StartAbortSignal.never,
         requestTimeout: const Duration(seconds: 2),
+        suggestLabel: false,
       );
       final events = service.authenticate().toList();
       await repository.started;
@@ -132,6 +136,7 @@ void main() {
         repository: repository,
         aborted: StartAbortSignal.never,
         requestTimeout: const Duration(seconds: 2),
+        suggestLabel: false,
       );
 
       final events = await service.authenticate().toList();
@@ -157,6 +162,7 @@ void main() {
         repository: repository,
         aborted: StartAbortSignal.never,
         requestTimeout: const Duration(seconds: 2),
+        suggestLabel: false,
       );
       final events = service.authenticate().toList();
       await repository.started;
@@ -170,10 +176,50 @@ void main() {
       expect(repository.disposed, isTrue);
       expect(client.disposed, isTrue);
     });
+
+    test("suggests the signed-in email as an account's name", () async {
+      final repository = _FakeAuthenticationRepository(email: () async => "dev@example.com");
+      final events = _service(repository: repository, suggestLabel: true).authenticate().toList();
+      await repository.started;
+      repository.complete();
+
+      expect(
+        (await events).last,
+        isA<PluginAuthenticationCompleted>().having(
+          (event) => event.suggestedLabel,
+          "suggestedLabel",
+          "dev@example.com",
+        ),
+      );
+    });
+
+    test("still completes the sign-in when the account cannot be read", () async {
+      final repository = _FakeAuthenticationRepository(email: () async => throw StateError("account/read failed"));
+      final events = _service(repository: repository, suggestLabel: true).authenticate().toList();
+      await repository.started;
+      repository.complete();
+
+      expect(
+        (await events).last,
+        isA<PluginAuthenticationCompleted>().having((event) => event.suggestedLabel, "suggestedLabel", isNull),
+      );
+    });
   });
 }
 
-class _FakeAuthenticationRepository({final Future<void>? cancelGate}) implements CodexAuthenticationRepository {
+CodexAuthenticationService _service({
+  required _FakeAuthenticationRepository repository,
+  required bool suggestLabel,
+}) => CodexAuthenticationService(
+  client: _FakeStdioClient(),
+  repository: repository,
+  aborted: StartAbortSignal.never,
+  requestTimeout: const Duration(seconds: 2),
+  suggestLabel: suggestLabel,
+);
+
+class _FakeAuthenticationRepository({final Future<void>? cancelGate, final Future<String?> Function()? email})
+    implements CodexAuthenticationRepository {
   final Completer<void> _started = Completer<void>();
   final Completer<void> _completion = Completer<void>();
   bool cancelled = false;
@@ -194,6 +240,9 @@ class _FakeAuthenticationRepository({final Future<void>? cancelGate}) implements
   Future<void> waitForCompletion() => _completion.future;
 
   void complete() => _completion.complete();
+
+  @override
+  Future<String?> readEmail() => (email ?? (throw StateError("account/read must not be sent")))();
 
   void fail(String detail) => _completion.completeError(
     CodexAuthenticationException(

@@ -276,7 +276,13 @@ void main() {
     final targets = <PluginAuthenticationTarget>[];
     final forgotten = <String>[];
     final forgetStores = <HostJsonStore>[];
-    final descriptor = _AccountsDescriptor(targets: targets, forgotten: forgotten, forgetStores: forgetStores);
+    final stateDirectories = <String>[];
+    final descriptor = _AccountsDescriptor(
+      targets: targets,
+      forgotten: forgotten,
+      forgetStores: forgetStores,
+      stateDirectories: stateDirectories,
+    );
     final runtime = _runtime(
       factory: _FakeGenerationFactory(startGate: Future<void>.value()),
       descriptor: descriptor,
@@ -297,6 +303,9 @@ void main() {
     expect(targets.single, isA<PluginAuthenticationAccountTarget>());
     expect(forgotten, ["a1"]);
     expect(identical(forgetStores.single, _testHostJsonStore), isTrue);
+    // The plugin forgets the account in the same state directory it signed it in.
+    expect(stateDirectories, hasLength(2));
+    expect(stateDirectories.last, stateDirectories.first);
   });
 
   test("authenticate forwards safe events and aborts on shutdown", () async {
@@ -2821,6 +2830,7 @@ class const _AccountsDescriptor({
   required final List<PluginAuthenticationTarget> targets,
   required final List<String> forgotten,
   required final List<HostJsonStore> forgetStores,
+  required final List<String> stateDirectories,
 }) extends _FakeDescriptor implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor {
   @override
   PluginAuthenticationOperation authenticate({
@@ -2833,15 +2843,21 @@ class const _AccountsDescriptor({
     required StartAbortSignal aborted,
   }) {
     targets.add(target);
+    stateDirectories.add(stateDirectory);
     return PluginAuthenticationOperation.deviceCode(
       events: Stream.value(const PluginAuthenticationCompleted(suggestedLabel: null)),
     );
   }
 
   @override
-  Future<void> forgetAccount({required String accountId, required HostJsonStore store}) async {
+  Future<void> forgetAccount({
+    required String accountId,
+    required HostJsonStore store,
+    required String stateDirectory,
+  }) async {
     forgotten.add(accountId);
     forgetStores.add(store);
+    stateDirectories.add(stateDirectory);
   }
 }
 

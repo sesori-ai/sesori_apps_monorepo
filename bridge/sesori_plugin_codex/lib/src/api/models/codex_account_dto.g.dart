@@ -50,3 +50,15 @@ _$CodexAccountLoginCompletedNotificationDtoFromJson(Map json) =>
       success: json['success'] as bool,
       error: json['error'] as String?,
     );
+
+_CodexAccountReadResponseDto _$CodexAccountReadResponseDtoFromJson(Map json) =>
+    _CodexAccountReadResponseDto(
+      account: json['account'] == null
+          ? null
+          : CodexAccountDto.fromJson(
+              Map<String, dynamic>.from(json['account'] as Map),
+            ),
+    );
+
+_CodexAccountDto _$CodexAccountDtoFromJson(Map json) =>
+    _CodexAccountDto(email: json['email'] as String?);

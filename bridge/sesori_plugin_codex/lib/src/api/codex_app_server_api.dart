@@ -131,6 +131,21 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
     );
   }
 
+  Future<CodexAccountReadResponseDto> readAccount({
+    required Duration timeout,
+  }) async {
+    final result = await _client.request(
+      method: "account/read",
+      params: const <String, dynamic>{},
+      timeout: timeout,
+    );
+    return await _decodeAccountResponse(
+      result: result,
+      operation: "account/read",
+      decode: CodexAccountReadResponseDto.fromJson,
+    );
+  }
+
   Future<CodexThreadEnvelopeDto> startThread({
     required String cwd,
     required String? model,
