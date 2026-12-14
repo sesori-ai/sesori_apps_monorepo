@@ -139,8 +139,16 @@ class PluginAuthenticationBrowserService({
       authorizationUri: active.challenge.authorizationUri,
       callbackScheme: pluginAuthenticationCallbackScheme,
     );
-    if (result case PluginAuthenticationBrowserFailed(:final innerError, :final stackTrace)) {
-      loge("Reopening the sign-in page failed", innerError, stackTrace);
+    switch (result) {
+      case PluginAuthenticationBrowserReturned() when !active.reopenedReturn.isCompleted:
+        // The flow still waits on the first page; its return checks this one like its own.
+        active.reopenedReturn.complete(result);
+      case PluginAuthenticationBrowserFailed(:final innerError, :final stackTrace):
+        loge("Reopening the sign-in page failed", innerError, stackTrace);
+      case PluginAuthenticationBrowserOpened() ||
+          PluginAuthenticationBrowserReturned() ||
+          PluginAuthenticationBrowserCancelled():
+        break;
     }
   }
 
@@ -252,7 +260,10 @@ class PluginAuthenticationBrowserService({
         );
     onPhase(PluginAuthenticationBrowserPhase.waiting);
 
-    final browserOutcome = await _waitFor(future: browser, operation: operation);
+    final browserOutcome = await _waitFor(
+      future: Future.any([browser, operation.reopenedReturn.future]),
+      operation: operation,
+    );
     final PluginAuthenticationBrowserResult browserResult;
     switch (browserOutcome) {
       case _OperationEnded(:final result):
@@ -401,6 +412,9 @@ class _PluginAuthenticationBrowserOperation({
   PluginAuthenticationLoopbackSession? session;
   Timer? timer;
   final Completer<PluginAuthenticationBrowserFlowResult> ended = Completer();
+
+  /// A reopened page's return to the app, which stands in for the first page's.
+  final Completer<PluginAuthenticationBrowserResult> reopenedReturn = Completer();
   Future<PluginAuthenticationBrowserFlowResult>? finishing;
   bool reportDetachedFailure = false;
   void Function(PluginAuthenticationBrowserFlowFailed failure) onDetachedFailure = onDetachedFailure;

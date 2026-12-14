@@ -34,15 +34,17 @@ Future<bool> showMcpSignIn({
   required McpSignInCubitFactory createCubit,
   required McpSignInHelpRequester askForHelp,
 }) async {
-  final cubit = createCubit(inventory: signIn.inventory, serverKey: signIn.serverKey);
-  try {
-    await showPregoModal<void>(
-      context: context,
-      title: context.loc.mcpSignInTitle(signIn.serverKey),
-      width: PregoModalWidth.regular,
-      bodySize: PregoBottomSheetBodySize.natural,
-      builder: (_) => BlocProvider.value(
-        value: cubit,
+  // The provider owns the cubit, so it starts with the sheet and closes after its last frame.
+  var connected = false;
+  await showPregoModal<void>(
+    context: context,
+    title: context.loc.mcpSignInTitle(signIn.serverKey),
+    width: PregoModalWidth.regular,
+    bodySize: PregoBottomSheetBodySize.natural,
+    builder: (_) => BlocProvider(
+      create: (_) => createCubit(inventory: signIn.inventory, serverKey: signIn.serverKey),
+      child: BlocListener<McpSignInCubit, McpSignInState>(
+        listener: (_, state) => connected = state is McpSignInConnected,
         child: McpSignInView(
           serverKey: signIn.serverKey,
           pluginId: signIn.inventory.pluginId,
@@ -50,11 +52,9 @@ Future<bool> showMcpSignIn({
           askForHelp: askForHelp,
         ),
       ),
-    );
-    return cubit.state is McpSignInConnected;
-  } finally {
-    await cubit.close();
-  }
+    ),
+  );
+  return connected;
 }
 
 /// The sign-in sheet's body: the server and agent, then three steps while

@@ -370,6 +370,40 @@ void main() {
     expect(phases, [PluginAuthenticationBrowserPhase.opening, PluginAuthenticationBrowserPhase.waiting]);
   });
 
+  test("a reopened page's return completes the flow the first page left waiting", () async {
+    final port = await _unusedLoopbackPort();
+    final callbackUri = Uri.parse("http://127.0.0.1:$port/callback");
+    final firstPage = Completer<PluginAuthenticationBrowserResult>();
+    final browser = _FakeBrowser(returnsToApp: true)
+      ..actions.add(({required authorizationUri, required callbackScheme}) => firstPage.future)
+      ..actions.add(_completeCallback(callbackUri: callbackUri));
+    final service = PluginAuthenticationBrowserService(
+      loopbackServer: PluginAuthenticationLoopbackServer(),
+      browser: browser,
+    );
+    addTearDown(() => service.cancel(owner: _owner));
+    final waiting = Completer<void>();
+
+    final flow = service.authenticate(
+      owner: _owner,
+      challenge: PluginAuthenticationBrowserChallenge(
+        authorizationUri: Uri.parse("https://provider.example/authorize"),
+        expectedCallbackUri: callbackUri,
+      ),
+      isLocalBridge: false,
+      reuseActiveListener: false,
+      onPhase: (phase) {
+        if (phase == PluginAuthenticationBrowserPhase.waiting) waiting.complete();
+      },
+      onDetachedFailure: (_) {},
+    );
+    await waiting.future;
+    await service.reopen(owner: _owner);
+
+    expect(await flow, isA<PluginAuthenticationBrowserCaptured>());
+    expect(browser.opens, 2);
+  });
+
   test("verified local flow opens directly without binding the bridge-owned callback port", () async {
     final occupied = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(occupied.close);
