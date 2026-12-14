@@ -285,6 +285,7 @@ BridgeCliOptions _options({required String authBackendUrl}) {
     debugPort: null,
     logLevelName: 'info',
     controlUrl: null,
+    hostKeyOverride: null,
   );
 }
 

@@ -103,7 +103,10 @@ class RunCommand() extends cli.Command<void> {
       // URL here. Hidden because it is an internal GUI↔helper contract, not a
       // user-facing flag. The per-spawn secret is delivered off-argv (stdin),
       // never as a flag (ADR A8). Absent ⇒ standalone behaviour is unchanged.
-      ..addOption('control-url', hide: true, help: 'Internal: supervised-mode control channel URL');
+      ..addOption('control-url', hide: true, help: 'Internal: supervised-mode control channel URL')
+      // Test-only: lets the verification matrix run two CLI bridges on one
+      // machine as distinct computers. Hidden; never needed in normal use.
+      ..addOption('host-key-override', hide: true, help: 'Test-only: register under this host identity');
   }
 
   @override
@@ -342,6 +345,7 @@ Future<void> _unregisterBridgeRegistration({
           platform: PlatformTarget.current().os,
           commandExecutor: ProcessRunnerCommandExecutor(processRunner: ProcessRunner()),
         ),
+        machineIdOverride: null,
       ),
       tokenRefresher: tokenService,
       bridgeIdStorage: bridgeIdStorage,
@@ -349,6 +353,8 @@ Future<void> _unregisterBridgeRegistration({
       platform: BridgeRegistrationService.currentPlatformName(),
       // ponytail: this instance only unregisters, so the kind is never sent.
       kind: BridgeKind.cli,
+      // This instance never registers, so it never delivers an identity key.
+      identityKeyDelivery: const ControlChannelIdentityKeyDelivery(),
     );
     try {
       await registrationService.unregister().timeout(const Duration(seconds: 10));

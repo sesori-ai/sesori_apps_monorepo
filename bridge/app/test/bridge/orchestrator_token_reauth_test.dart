@@ -386,6 +386,8 @@ class _ReauthHarness._({
       accessTokenProvider: authority,
       tokenRefresher: authority,
       bridgeRegistrationService: registrationService,
+      identityKeyPair: await RelayCryptoService().generateIdentityKeyPair(),
+      deviceKeyDirectory: FakeDeviceKeyDirectoryRepository(),
       failureReporter: FakeFailureReporter(),
       filesystemAccessOk: true,
       bridgeKind: BridgeKind.cli,

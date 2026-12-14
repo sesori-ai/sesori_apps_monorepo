@@ -131,6 +131,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   shared with agent worktrees (`AgentWorktreeService`, `.plan/completed/agent-worktrees/`).
   Removing 1.x session worktrees must keep them. `WorktreeRepository.removeWorktree`
   itself (with its repo-wide prune) serves only 1.x sessions.
+- Unsigned (v1.16) key exchanges (relay-key-pinning step 4): `LegacyKeyExchangeClaim`
+  and `AcceptLegacyKeyExchange` in `foundation/key_exchange.dart`, the legacy branch of
+  `Orchestrator._decideKeyExchange`, and `DeviceKeyDirectoryRepository.legacyClientsRefused`.
+  v1.16 apps send `key_exchange` without `deviceKey`/`signature`; the bridge serves them an
+  unsigned `ready` until the account refuses legacy clients. Once no supported app sends an
+  unsigned exchange, reject every exchange without both fields as `invalidSignature`.
 
 ## Client
 

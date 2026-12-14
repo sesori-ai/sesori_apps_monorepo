@@ -157,6 +157,45 @@ class AuthApi({
     }
   }
 
+  /// Sets or replaces this bridge's identity key in the auth server's key
+  /// directory. Only a refresh token may write a key, so the relay (which sees
+  /// access tokens) can never plant one.
+  Future<void> putBridgeIdentityKey({
+    required String bridgeId,
+    required String identityKey,
+    required String refreshToken,
+  }) async {
+    final uri = _uri("auth/bridges/${Uri.encodeComponent(bridgeId)}/identity-key");
+    final response = await _sendRequest(
+      client: _client,
+      method: "PUT",
+      url: uri,
+      headers: const {"Content-Type": "application/json"},
+      body: jsonEncode(BridgeIdentityKeyRequest(refreshToken: refreshToken, identityKey: identityKey).toJson()),
+      deadline: _bridgeRegistrationDeadline,
+    );
+    if (response.statusCode != 200) {
+      throw AuthApiException(method: "PUT", uri: uri, statusCode: response.statusCode, body: response.body);
+    }
+  }
+
+  /// The account's enrolled device keys and its legacy-client switch.
+  Future<DeviceKeysResponse> getDeviceKeys({required String accessToken}) async {
+    final uri = _uri("auth/device-keys");
+    final response = await _sendRequest(
+      client: _client,
+      method: "GET",
+      url: uri,
+      headers: {"Authorization": "Bearer $accessToken"},
+      body: null,
+      deadline: _requestDeadline,
+    );
+    if (response.statusCode != 200) {
+      throw AuthApiException(method: "GET", uri: uri, statusCode: response.statusCode, body: response.body);
+    }
+    return DeviceKeysResponse.fromJson(jsonDecodeMap(response.body));
+  }
+
   Future<AuthMeResponse> getCurrentUser({required String accessToken}) async {
     final uri = _uri("auth/me");
     final response = await _sendRequest(

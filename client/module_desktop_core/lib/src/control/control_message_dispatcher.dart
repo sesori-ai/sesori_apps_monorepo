@@ -86,9 +86,7 @@ class ControlMessageDispatcher({
             bridgeId: bridgeId,
             accountId: authState.user.id,
           );
-          if (identityKey != null) {
-            unawaited(_identityKeyService.syncIdentityKey(bridgeId: bridgeId, identityKey: identityKey));
-          }
+          unawaited(_identityKeyService.syncIdentityKey(bridgeId: bridgeId, identityKey: identityKey));
         } else {
           logw("Ignoring a bridge registration received without an authenticated account");
         }

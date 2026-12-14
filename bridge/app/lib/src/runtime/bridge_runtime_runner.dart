@@ -22,7 +22,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         ServerClock,
         StartAbortController;
 import "package:sesori_shared/sesori_shared.dart"
-    show AuthClientType, AuthDeviceInfoBuilder, BridgeKind, BridgeSupervisedExitCode, DeviceInfo;
+    show AuthClientType, AuthDeviceInfoBuilder, BridgeKind, BridgeSupervisedExitCode, DeviceInfo, RelayCryptoService;
 import "package:timezone/data/latest_all.dart" as tz_data;
 import "package:win32/win32.dart" show SetThreadExecutionState;
 
@@ -43,8 +43,10 @@ import "../auth/access_token_provider.dart";
 import "../auth/auth_api.dart";
 import "../auth/auth_repository.dart";
 import "../auth/bridge_id_storage.dart";
+import "../auth/bridge_identity_key_storage.dart";
 import "../auth/bridge_registration_repository.dart";
 import "../auth/bridge_registration_service.dart";
+import "../auth/device_key_directory_repository.dart";
 import "../auth/login_email_api.dart";
 import "../auth/login_email_repository.dart";
 import "../auth/login_oauth_service.dart";
@@ -362,6 +364,15 @@ class const BridgeRuntimeRunner._() {
     );
 
     try {
+      // The bridge identity key (I_b), stored next to the token and bridge id.
+      // Loaded before registration so the key reaches the directory before the
+      // relay connects.
+      final identityKey = await BridgeIdentityKeyStorage(
+        filePath: identityKeyPath(dataDirectory: options.dataDirectory),
+        writeRestrictedFile: writeRestrictedFile,
+        cryptoService: RelayCryptoService(),
+      ).loadOrCreate();
+
       // Supervised mode (desktop GUI): bring up the loopback control channel
       // before anything else so the GUI sees the helper connect promptly. Every
       // step here is gated by `--control-url`; standalone startup is unchanged.
@@ -389,6 +400,7 @@ class const BridgeRuntimeRunner._() {
         controlStatusNotifier = ControlStatusNotifier(
           client: controlChannelClient,
           startupState: startupRetryService.states,
+          identityKey: identityKey.publicKey,
         )..start();
         shutdownCoordinator.add(disposable: controlStatusNotifier.dispose);
         desktopUpdateRestartService = DesktopUpdateRestartService(client: controlChannelClient);
@@ -413,6 +425,9 @@ class const BridgeRuntimeRunner._() {
           machineName: machineName,
           processRunner: processRunner,
           kind: options.bridgeKind,
+          hostKeyOverride: options.hostKeyOverride,
+          // The GUI holds the refresh token; the status notifier hands it the key.
+          identityKeyDelivery: const ControlChannelIdentityKeyDelivery(),
         );
         shutdownCoordinator.add(disposable: supervisedRegistrationService.dispose);
         // Both GUI clean-stop commands share the same graceful teardown path;
@@ -618,6 +633,11 @@ class const BridgeRuntimeRunner._() {
           machineName: machineName,
           processRunner: processRunner,
           kind: options.bridgeKind,
+          hostKeyOverride: options.hostKeyOverride,
+          identityKeyDelivery: RefreshTokenIdentityKeyDelivery(
+            identityKey: identityKey.publicKey,
+            readRefreshToken: () async => (await loadTokens(dataDirectory: options.dataDirectory)).refreshToken,
+          ),
         );
         shutdownCoordinator.add(disposable: bridgeRegistrationService.dispose);
       }
@@ -877,6 +897,8 @@ class const BridgeRuntimeRunner._() {
         accessTokenProvider: accessTokenProvider,
         tokenRefresher: tokenRefresher,
         bridgeRegistrationService: bridgeRegistrationService,
+        identityKeyPair: identityKey.keyPair,
+        deviceKeyDirectory: DeviceKeyDirectoryRepository(api: authApi, tokenRefresher: tokenRefresher, clock: clock),
         failureReporter: failureReporter,
         filesystemAccessOk: filesystemAccessOk,
         bridgeKind: options.bridgeKind,
@@ -1173,6 +1195,8 @@ class const BridgeRuntimeRunner._() {
     required String machineName,
     required ProcessRunner processRunner,
     required BridgeKind kind,
+    required String? hostKeyOverride,
+    required BridgeIdentityKeyDelivery identityKeyDelivery,
   }) {
     return BridgeRegistrationService(
       repository: BridgeRegistrationRepository(
@@ -1181,12 +1205,14 @@ class const BridgeRuntimeRunner._() {
           platform: PlatformOs.fromOperatingSystem(operatingSystem: io.Platform.operatingSystem),
           commandExecutor: ProcessRunnerCommandExecutor(processRunner: processRunner),
         ),
+        machineIdOverride: hostKeyOverride,
       ),
       tokenRefresher: tokenRefresher,
       bridgeIdStorage: bridgeIdStorage,
       hostName: machineName,
       platform: BridgeRegistrationService.currentPlatformName(),
       kind: kind,
+      identityKeyDelivery: identityKeyDelivery,
     );
   }
 

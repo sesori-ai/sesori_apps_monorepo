@@ -100,7 +100,14 @@ void main() {
 
     test("helper-to-GUI variants have no inbound meaning and are ignored", () async {
       dispatcher.start();
-      client.emit(_encode(const ControlMessage.registered(bridgeId: "b-1", identityKey: null)));
+      client.emit(
+        _encode(
+          const ControlMessage.registered(
+            bridgeId: "b-1",
+            identityKey: "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+          ),
+        ),
+      );
       client.emit(_encode(const ControlMessage.tokenRequest(id: "t-1")));
       client.emit(_encode(const ControlMessage.restartToUpdate()));
       client.emit(_encode(const ControlMessage.promptRequest(id: "p-1", message: null)));

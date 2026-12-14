@@ -1,4 +1,7 @@
+import "dart:async";
 import "dart:io";
+
+import "package:fake_async/fake_async.dart";
 
 import "package:sesori_bridge/src/auth/auth_api.dart";
 import "package:sesori_bridge/src/auth/bridge_registration_repository.dart";
@@ -26,7 +29,123 @@ void main() {
       hostName: "dev-laptop",
       platform: "macos",
       kind: BridgeKind.desktop,
+      identityKeyDelivery: const ControlChannelIdentityKeyDelivery(),
     );
+  });
+
+  group("identity key delivery", () {
+    const localKey = "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
+    const otherKey = "A7SgvJWG3mdL6O45YNXQi+zyqIPzzJS/gnm7XL8bfZQ=";
+
+    BridgeRegistrationService cliService() => BridgeRegistrationService(
+      repository: repository,
+      tokenRefresher: tokenRefresher,
+      bridgeIdStorage: bridgeIdStorage,
+      hostName: "dev-laptop",
+      platform: "macos",
+      kind: BridgeKind.cli,
+      identityKeyDelivery: RefreshTokenIdentityKeyDelivery(
+        identityKey: localKey,
+        readRefreshToken: () async => "refresh-token",
+      ),
+    );
+
+    test("a record that already holds the local key is not written", () async {
+      repository.registeredIdentityKey = localKey;
+
+      await cliService().ensureRegistered();
+
+      expect(repository.putIdentityKeys, isEmpty);
+    });
+
+    test("a CLI bridge writes a missing key with its own refresh token before returning", () async {
+      await cliService().ensureRegistered();
+
+      expect(repository.putIdentityKeys, [
+        (bridgeId: "br_test1234", identityKey: localKey, refreshToken: "refresh-token"),
+      ]);
+    });
+
+    test("a CLI bridge replaces a different directory key", () async {
+      repository.registeredIdentityKey = otherKey;
+
+      await cliService().ensureRegistered();
+
+      expect(repository.putIdentityKeys.single.identityKey, localKey);
+    });
+
+    test("a desktop-hosted bridge never writes; its key travels on the registered control message", () async {
+      await service.ensureRegistered();
+
+      expect(repository.putIdentityKeys, isEmpty);
+    });
+
+    test("a re-registration after a bridge id change delivers the key to the new record", () async {
+      final cli = cliService();
+      await cli.ensureRegistered();
+      await cli.handleBridgeRevoked();
+      repository.nextBridgeId = "br_minted002";
+
+      await cli.ensureRegistered();
+
+      expect(repository.putIdentityKeys.map((call) => call.bridgeId), ["br_test1234", "br_minted002"]);
+    });
+
+    test("a failed write does not fail registration and is retried later", () {
+      fakeAsync((async) {
+        repository.putIdentityKeyError = const SocketException("auth server down");
+        final cli = cliService();
+        Object? registrationError;
+        unawaited(cli.ensureRegistered().catchError((Object error) => registrationError = error));
+        async.flushMicrotasks();
+
+        expect(registrationError, isNull);
+        expect(cli.bridgeId, "br_test1234");
+        expect(repository.putIdentityKeys, hasLength(1));
+
+        repository.putIdentityKeyError = null;
+        async.elapse(BridgeRegistrationService.identityKeyRetryDelay);
+
+        expect(repository.putIdentityKeys, hasLength(2));
+        async.elapse(BridgeRegistrationService.identityKeyRetryDelay * 3);
+        expect(repository.putIdentityKeys, hasLength(2));
+        unawaited(cli.dispose());
+      });
+    });
+
+    test("a write in flight when the bridge is revoked never retries for the revoked record", () {
+      fakeAsync((async) {
+        repository.putIdentityKeyError = const SocketException("auth server down");
+        final firstWrite = Completer<void>();
+        repository.putIdentityKeyDelay = firstWrite.future;
+        final cli = cliService();
+        unawaited(cli.ensureRegistered());
+        async.flushMicrotasks();
+        expect(repository.putIdentityKeys.single.bridgeId, "br_test1234");
+
+        final secondWrite = Completer<void>();
+        repository.putIdentityKeyDelay = secondWrite.future;
+        unawaited(cli.handleBridgeRevoked());
+        repository.nextBridgeId = "br_minted002";
+        unawaited(cli.ensureRegistered());
+        async.flushMicrotasks();
+        // The revoked record's write fails first, then the current one's.
+        firstWrite.complete();
+        async.flushMicrotasks();
+        secondWrite.complete();
+        async.flushMicrotasks();
+
+        repository.putIdentityKeyError = null;
+        async.elapse(BridgeRegistrationService.identityKeyRetryDelay * 3);
+
+        expect(repository.putIdentityKeys.map((call) => call.bridgeId), [
+          "br_test1234",
+          "br_minted002",
+          "br_minted002",
+        ]);
+        unawaited(cli.dispose());
+      });
+    });
   });
 
   group("BridgeRegistrationService.ensureRegistered", () {
@@ -214,6 +333,7 @@ void main() {
         hostName: "dev-laptop",
         platform: "macos",
         kind: BridgeKind.desktop,
+        identityKeyDelivery: const ControlChannelIdentityKeyDelivery(),
       );
 
       await failingService.unregister();
@@ -231,6 +351,7 @@ void main() {
         hostName: "dev-laptop",
         platform: "macos",
         kind: BridgeKind.desktop,
+        identityKeyDelivery: const ControlChannelIdentityKeyDelivery(),
       );
 
       await expectLater(
@@ -265,6 +386,15 @@ class _UnregisterFailingRepository({required final int statusCode}) implements B
     required String? bridgeId,
     required BridgeKind kind,
     required String accessToken,
+  }) {
+    throw UnimplementedError("not used by unregister tests");
+  }
+
+  @override
+  Future<void> putIdentityKey({
+    required String bridgeId,
+    required String identityKey,
+    required String refreshToken,
   }) {
     throw UnimplementedError("not used by unregister tests");
   }
