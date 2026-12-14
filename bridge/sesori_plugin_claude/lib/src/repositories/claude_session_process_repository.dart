@@ -10,13 +10,13 @@ import "../api/claude_sesori_mcp_config_api.dart";
 import "../api/claude_stream_client.dart";
 import "../api/models/claude_sesori_mcp_config_file.dart";
 import "../api/models/claude_stream_message.dart";
-import "../api/models/claude_usage_dto.dart";
 import "../models/claude_effort_level.dart";
 import "../models/claude_message_origin_kind.dart";
 import "../models/claude_permission_mode.dart";
 import "../models/claude_process_purpose.dart";
 import "mappers/claude_mcp_mapper.dart";
 import "mappers/claude_side_answer_mapper.dart";
+import "mappers/claude_weekly_allowance_mapper.dart";
 import "models/claude_mcp_authentication_context.dart";
 import "models/claude_rewind_point.dart";
 
@@ -525,10 +525,18 @@ final class ClaudeSessionProcessRepository({
     return process.client.sendControlRequest(subtype: subtype, params: params);
   }
 
-  Future<ClaudeUsageDto> getUsage({required String sessionId}) {
+  /// The login's weekly allowance read through the session's process
+  /// (`get_usage`); null when the CLI lacks the request, the session process
+  /// ended, or the login reports no weekly window.
+  Future<PluginWeeklyAllowance?> readWeeklyAllowance({required String sessionId}) async {
     final process = _resident[sessionId];
-    if (process == null) throw StateError("Claude session is not resident: $sessionId");
-    return process.client.getUsage();
+    if (process == null) return null;
+    try {
+      return const ClaudeWeeklyAllowanceMapper().fromUsage(usage: await process.client.getUsage());
+    } on ClaudeControlException catch (error) {
+      Log.d("[claude] get_usage unavailable: $error");
+      return null;
+    }
   }
 
   /// Stops one of the session's tasks (`stop_task`): null once the CLI

@@ -2,7 +2,6 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
-import "../api/claude_stream_client.dart";
 import "../api/models/claude_stream_message.dart";
 import "../models/claude_process_purpose.dart";
 import "../repositories/claude_session_process_repository.dart";
@@ -77,11 +76,7 @@ final class ClaudeWeeklyAllowanceService({
 
   Future<PluginWeeklyAllowance?> _readUsage({required String sessionId}) async {
     try {
-      return _mapper.fromUsage(usage: await _processes.getUsage(sessionId: sessionId));
-    } on ClaudeControlException catch (error) {
-      // A CLI before `get_usage`, or a session process that just ended.
-      Log.d("[claude] get_usage unavailable: $error");
-      return null;
+      return await _processes.readWeeklyAllowance(sessionId: sessionId);
     } on Object catch (error, stackTrace) {
       Log.w("[claude] reading the weekly allowance failed", error, stackTrace);
       return null;

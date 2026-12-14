@@ -2,7 +2,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../runtime/plugin_runtime.dart";
-import "mappers/plugin_weekly_allowance_mapper.dart";
+import "mappers/plugin_to_shared_mapping.dart";
 
 /// Weekly plan allowances of the running harnesses that report one. A harness
 /// that is not running or fails to answer is left out.
