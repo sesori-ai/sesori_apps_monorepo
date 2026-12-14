@@ -34,8 +34,24 @@ desktop do not resolve it. No coding plugin participates.
   opens the connection, and graph disposal closes it. Development and production
   use separate files/items and authenticate separate cipher scopes.
 - The connection's target computer id is a plaintext string preference
-  (`target_bridge_id_v1`). Logout deletes it together with the relay room key;
-  an unreadable value is logged and treated as no target.
+  (`target_bridge_id_v1`). Logout deletes it together with the room-key
+  records; an unreadable value is logged and treated as no target.
+- Room keys are one secret (`relay_room_key_records_v1`) holding a record per
+  computer, `{bridgeId, identityKey, roomKey}`, written only after a verified
+  signed exchange; a room key from an unsigned exchange with an older bridge is
+  never stored. A failed read throws rather than reading as "no record". Logout
+  clears the records only after the relay client is disposed, and writes and
+  clears run in call order, so no record lands after logout. The pre-update
+  single `relay_room_key` is deleted once and never read.
+- The install's Ed25519 device key seed is a secret (`device_key_seed_v1`,
+  owned by the core relay capability) that survives logout. Auth enrolls its
+  public key with the refresh token before the first signature of each login;
+  a failed enrollment is retried on the next connect. Logout first removes the
+  enrollment (`POST /auth/device-keys/delete` with the refresh token, before
+  `/auth/logout`), waiting for an enrollment in flight and admitting none for
+  that login afterwards; a failed removal is logged and never blocks logout.
+  When `/auth/logout` itself fails and the session stays, enrollment opens
+  again.
 
 ## Deprecated Mobile Import
 
@@ -107,8 +123,8 @@ for the affected consumer boundaries.
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Typed primitive/secret roundtrips, absence/defaults, false/empty values and key-local updates/deletes through the shared repositories. Verify shell master keys/options, lazy construction, missing values/error forwarding and persistent directory resolution. Automated with real SQLite and mocked native channels; no coding plugin. |
-| L2 Routine | Automated SQL/crypto/DI and widget fixtures: concurrency, cached failure, plaintext independence, key-save ordering, corruption/rollback, complete import inventory and restart recovery. Production admission precedes consumers and pending opt-out restoration; development never constructs the source. Local auth/preferences survive cold reopen. Caught source/copy/cleanup/marker failures attempt reset before consumers; verify fresh writes, cached reset failure, independent cleanup logging and stale-source fencing. Native ports remain fake; no plugin. |
-| L3 Release | Actual iOS and Android released-format native fixtures: preserve auth/OAuth/relay/preferences/scoped identities and pending opt-out, clean only copied items, restore after restart, and write subsequent values only to the new store. Prove production admission and development isolation in those native fixtures. Packaged Developer ID macOS arm64 plus native Windows/Linux: shared SQLite/master roundtrip, cold reopen and new-format replacement preserving the database/master pairing on all three platforms. No plugin. |
+| L2 Routine | Automated SQL/crypto/DI and widget fixtures: concurrency, cached failure, plaintext independence, key-save ordering, corruption/rollback, complete import inventory and restart recovery. Production admission precedes consumers and pending opt-out restoration; development never constructs the source. Local auth/preferences survive cold reopen. Caught source/copy/cleanup/marker failures attempt reset before consumers; verify fresh writes, cached reset failure, independent cleanup logging and stale-source fencing. Native ports remain fake; no plugin. Automated relay-key fixtures: the device seed survives logout and re-enrolls after a new sign-in; the enrollment removal runs before `/auth/logout` and its failure still signs out; a failed `/auth/logout` makes the key enrollable again; the old `relay_room_key` is deleted on the records' first use; no room-key record is written after a failed or unsigned exchange, and a write racing logout lands before the clear. |
+| L3 Release | Actual iOS and Android released-format native fixtures: preserve auth/OAuth/relay/preferences/scoped identities and pending opt-out, clean only copied items, restore after restart, and write subsequent values only to the new store. Prove production admission and development isolation in those native fixtures. Packaged Developer ID macOS arm64 plus native Windows/Linux: shared SQLite/master roundtrip, cold reopen and new-format replacement preserving the database/master pairing on all three platforms. On the iOS simulator against a local auth server: sign-in lists the install's device key in `GET /auth/device-keys`, sign-out removes it and clears the room-key records, and signing in again lists the same key. An app updated from v1.16 drops its old room key and reconnects through a signed exchange. No plugin. |
 | L4 Extended | Shared suites on macOS/Windows/Linux; actual mobile interruption at copy/cleanup/marker boundaries, native enumeration/decryption failure without an empty-success result, and reset followed by the normal login flow (including cleanup denial). Qualify paired iOS database/master encrypted-backup restore, Android cloud/device-transfer exclusions and fresh new-device state, and explicit copied-DB/key-loss failure. Native macOS denial, unchanged relaunch and same-identity replacement preserve committed data; record actual prompts separately from adapter call counts. No plugin. |
 | L5 Full | No additional feature-specific coverage beyond the complete L4 matrix. |
 
@@ -145,6 +161,10 @@ channel mocks and old-format package evidence do not establish the L3/L4 matrix.
   failed reset reusing the old cached key or being marked handled so a cold launch
   trusts partial auth without retrying migration. Recovery diagnostics missing
   from the app file, losing useful causes, or exposing parser source buffers.
+- A device key still enrolled after logout when the auth server was reachable,
+  a failed enrollment removal blocking logout, a new device key minted per
+  sign-in, room-key records surviving logout, the old `relay_room_key` still
+  read, or a room key persisted from an unverified exchange.
 - Android restoring unusable ciphertext/credential envelopes without their
   Keystore keys, or an iOS restore losing the usable database/master pairing.
 
@@ -170,6 +190,11 @@ channel mocks and old-format package evidence do not establish the L3/L4 matrix.
 ## Sources
 
 - `client/module_persistence/` and its cipher, repository, database and DI tests.
+- `client/module_auth/lib/src/key_directory_service.dart` (`key_directory_service_test.dart`) and logout ordering
+  in `auth_manager.dart` (`auth_manager_test.dart`).
+- `client/module_core/lib/src/capabilities/relay/room_key_record_storage.dart`, `relay_device_signer.dart`,
+  `foundation/persistence/persistence_keys.dart`, and `room_key_record_storage_test.dart`,
+  `relay_device_signer_test.dart`, `connection_service_auth_state_test.dart`.
 - Mobile/desktop persistence capability tests, mobile deprecated-source tests
   and Android manifest/full-backup/data-extraction XML.
 - `client/module_core/lib/src/migrations/deprecated_native_storage_v1/`, its

@@ -33,7 +33,7 @@ For OpenCode, a locally generated random 256-bit password protects the local con
 
 ### Bridge ↔ Relay (WebSocket)
 
-The Bridge opens a persistent WebSocket to the relay server and authenticates with an OAuth access token. All application data sent over this connection is encrypted. The relay sees routing and auth metadata (auth tokens, public keys, device identifiers) and opaque binary application frames, and routes them by user identity.
+The Bridge opens a persistent WebSocket to the relay server and authenticates with an OAuth access token. All application data sent over this connection is encrypted. The relay sees routing and auth metadata (access tokens, public keys, device identifiers) and opaque binary application frames, and routes them by user identity.
 
 ### Phone ↔ Relay (WebSocket)
 
@@ -41,7 +41,7 @@ The mobile app opens its own WebSocket to the same relay, authenticates the same
 
 ### Phone ↔ Bridge (end-to-end, through the relay)
 
-When a phone connects, it performs an **X25519 Diffie-Hellman key exchange** with the Bridge. Both sides derive a shared secret via HKDF-SHA256, and the Bridge sends a random **room key** encrypted with that secret. From that point on, every message — HTTP requests, responses, and SSE events — is encrypted with **XChaCha20-Poly1305** using the room key. The relay never has access to the key material. A Bridge that supports it compresses responses to the phone's requests with deflate before encrypting them, except the connection health check, attachment downloads, and shutdown rejections; SSE events and requests are sent uncompressed.
+When a phone connects, it performs an **X25519 Diffie-Hellman key exchange** with the Bridge. Both sides derive a shared secret via HKDF-SHA256, and the Bridge sends a random **room key** encrypted with that secret. Both sides sign the exchange with an Ed25519 identity key, and each checks the other's key against the key directory on the Sesori auth server, which only your signed-in devices can change. A phone that isn't enrolled on your account gets no room key, and the phone stores the room key only from the computer it targets. v1.16 apps and Bridges can't sign and still connect unsigned for now; [SECURITY.md](SECURITY.md) lists what that leaves open. Once the room key is delivered, every message — HTTP requests, responses, and SSE events — is encrypted with **XChaCha20-Poly1305** using the room key. In normal routing the relay never has access to the key material; while older apps are still served, it could obtain a run's room key by posing as one (see [SECURITY.md](SECURITY.md#what-stays-open)). A Bridge that supports it compresses responses to the phone's requests with deflate before encrypting them, except the connection health check, attachment downloads, and shutdown rejections; SSE events and requests are sent uncompressed.
 
 ## Message types
 
@@ -55,7 +55,7 @@ When a phone connects, it performs an **X25519 Diffie-Hellman key exchange** wit
 
 ## Session resume and rekeying
 
-The room key is persisted on the phone so reconnects can skip the key exchange while the same Bridge session is still running. A Bridge restart, a `rekey_required` signal, or a failed resume forces a fresh exchange.
+The room key is persisted on the phone, one per computer, so reconnects can skip the key exchange while the same Bridge run is still going. A phone resumes only with the computer the key was made for. A Bridge restart, a `rekey_required` signal, or a failed resume forces a fresh exchange. A room key from an unsigned exchange with an older Bridge is never stored.
 
 ## Why a Bridge is needed
 

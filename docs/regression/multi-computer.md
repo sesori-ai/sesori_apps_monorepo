@@ -106,6 +106,13 @@ area documents linked below own the detail.
   with the same host key, and only otherwise adds a computer, so a reinstall that lost its stored id brings back the
   same entry. A missing key matches nothing. The registered list carries each computer's platform and last reported
   status ([account and onboarding](account-and-onboarding.md)).
+- **Per-computer keys.** Each computer has its own identity key in the auth server's directory, and the app checks a
+  computer's signed `ready` against that computer's entry ([bridge connectivity](bridge-connectivity.md)). The app
+  stores one room-key record per computer, `{bridgeId, identityKey, roomKey}`, written only after a verified signed
+  exchange, and resumes only with the record of the computer it targets; switching to a computer without a record
+  runs a fresh signed exchange. A reinstall that lost the bridge's data directory keeps the computer's entry (host key) but creates a new
+  identity key and registers it before connecting; apps accept the changed key silently, with no notice. The waiting-count peek follows the same signed
+  and legacy rules with its in-memory key, so it never has a stored record.
 
 ## Regression Levels
 
@@ -115,8 +122,8 @@ Platforms: the iOS simulator and macOS desktop; Linux and Windows machine identi
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Automated, no plugin: the owning suites for the stored target in relay `auth`, adoption without reconnect, retarget, bridge-scoped cache resets, the switch dispatcher returning to Sesori's home before it retargets, the profile remembered per computer, the computer list's presence overlay, the Computers page and its rename rules, the one-action-at-a-time lock, the replacement chosen after a removal (including a switch made while it ran), and a push for another computer switching before it opens the session; the waiting counts: the peek client (pinned bridge, in-memory key, closed after each read, offline and failure), the repository's sum across profiles, the cubit reading only other online computers one at a time with no second round while one runs and a failed read dropping its count, and the menu refreshing on open with a late count badging the right row and its "n waiting" label. |
-| L2 Routine | Relay integration with two bridges and one app on one account: the app reaches only the computer it targets; with no target it reaches the most recently connected bridge; a presence notice for the other computer arrives and updates its status; a same-id restart replaces only its own connection. Headless bridge: deleting the stored bridge id and restarting registers into the same entry. |
-| L3 Release | Client end to end on the iOS simulator with two computers: a switch from the menu, the offline card, Settings, and the linked-computer alert, each landing on Sesori's home on the new computer with none of the previous one's profile, chat or tabs; a relaunch staying on the last pick; the target stopping and starting with the offline screen and menu following live; the Computers page opened from "Manage computers…", switching from it, renaming a computer and clearing the name back to its hostname, and Back returning to Settings; with questions or To-dos waiting on the other computer, opening the menu badges its row with their total while the current computer shows none; Remove… disabled on an online computer, removing an offline one closing its row, and removing the viewed offline one moving to the next. macOS desktop: the title line's computer button and the palette's Switch commands, viewing the other computer while the local bridge keeps serving a phone, that computer's offline body without Start, the Computers page inside the Settings window with its in-window Back, and Remove… on "This computer" showing the explanation whose "Turn off bridge" stops the bridge and then hides. |
+| L2 Routine | Relay integration with two bridges and one app on one account: the app reaches only the computer it targets; with no target it reaches the most recently connected bridge; a presence notice for the other computer arrives and updates its status; a same-id restart replaces only its own connection; each bridge's `ready` carries its own `bridgeId` and identity key, and a `resume_ack` produced with the other computer's record is ignored. Headless bridge: deleting the stored bridge id and restarting registers into the same entry. |
+| L3 Release | Client end to end on the iOS simulator with two computers: a switch from the menu, the offline card, Settings, and the linked-computer alert, each landing on Sesori's home on the new computer with none of the previous one's profile, chat or tabs; a relaunch staying on the last pick; the target stopping and starting with the offline screen and menu following live; the Computers page opened from "Manage computers…", switching from it, renaming a computer and clearing the name back to its hostname, and Back returning to Settings; with questions or To-dos waiting on the other computer, opening the menu badges its row with their total while the current computer shows none; Remove… disabled on an online computer, removing an offline one closing its row, and removing the viewed offline one moving to the next. Against a local relay and auth server: switching back and forth between two CLI bridges resumes each with its own record and re-keys only a computer that restarted; reinstalling one bridge (its `identity_key` file deleted, same machine) keeps its entry, registers a new key, and the app reconnects to it without a notice or error. macOS desktop: the title line's computer button and the palette's Switch commands, viewing the other computer while the local bridge keeps serving a phone, that computer's offline body without Start, the Computers page inside the Settings window with its in-window Back, and Remove… on "This computer" showing the explanation whose "Turn off bridge" stops the bridge and then hides. |
 | L4 Extended | Relay integration with two apps pinned to different computers at once, an older app following the default and re-keying when a newer bridge connects, logout then sign-in starting without a stored target, a desktop fresh install moving to this computer once its helper registers, a relay drop during a switch, and the alternate client platform. Packaged or external: one real-device session push from the other computer opening that computer and the session, and status pushes naming each computer without replacing one another. |
 | L5 Full | Store builds against the production relay and auth server; the 10-bridge cap with the eleventh refused; real Linux and Windows hosts re-registering into their entries after the bridge id file is deleted; a cloned machine image sharing a host key. Packaged or external. |
 
@@ -154,6 +161,8 @@ and another while a phone works on the local bridge.
 - Remove… removing an online computer or the desktop's own, removing without confirmation, the list jumping or
   rows above a removed one moving, a failed removal dropping the row, the app staying on a computer it just
   removed while another remains, or a removal overriding a switch the user made while it ran.
+- A switch resuming with the previous computer's room key, a reinstalled computer that the app refuses or that
+  raises a notice, a reinstall adding a second entry for its new key, or the peek storing a room key.
 - A rename showing on the page but not in the menu, the desktop button's tooltip or Settings, a nickname hiding the
   hostname on the page, or "Use hostname" leaving the nickname in place.
 
@@ -173,6 +182,13 @@ and another while a phone works on the local bridge.
   the two displace each other. Hosts without a readable identifier keep one entry per install, and duplicates from
   installs before host keys existed are not merged.
 - Desktop attention alerts carry no computer id and open on the computer being viewed.
+- A computer's key change is silent, and any signed-in device of the account can replace any computer's key. All apps
+  connected to one computer share that run's room key, so one of them could pose as the computer to another
+  ([security](../SECURITY.md#what-stays-open)).
+- If a reinstalled bridge's key registration fails, the directory still lists the old key, so apps refuse it as
+  unverified until the minute-spaced retry lands and the user taps Reconnect.
+- Two CLI bridges on one machine share its machine id, so a two-computer run on one host needs the bridge's hidden
+  test-only `--host-key-override` and a separate `--data-dir` for the second bridge.
 - Connect and disconnect notices for two bridges changing at the same instant can reorder; a renamed computer keeps
   its old name in a status push sent within the offline debounce.
 
@@ -189,7 +205,8 @@ and another while a phone works on the local bridge.
   `services/sesori_profile_service.dart`; `client/module_app_ui/lib/src/widgets/home_computer_button.dart`;
   `client/desktop/lib/core/widgets/desktop_title_line.dart`;
   `client/app/lib/features/sesori/onboarding/bridge_offline_view.dart`; and their tests.
-- Bridge: `bridge/app/lib/src/auth/machine_id_api.dart`, `bridge_registration_repository.dart`, and the push
+- Bridge: `bridge/app/lib/src/auth/machine_id_api.dart`, `bridge_registration_repository.dart`,
+  `bridge_identity_key_storage.dart`, `bridge_registration_service.dart`, and the push
   dispatcher and content builder with their tests.
 - Shared contracts: `bridge_summary_test.dart`, `relay_notice_message_test.dart`, `notification_data_test.dart`.
 - Relay (`sesori_relay_server`): `internal/relay/account_group.go`, `handler.go`, and their tests. Auth server

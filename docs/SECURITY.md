@@ -4,15 +4,40 @@ Sesori is designed around the idea that your source code, prompts, and AI respon
 
 ## End-to-end encryption
 
-All application data between your phone and the Bridge is encrypted with **XChaCha20-Poly1305**. The relay sees only opaque binary frames for application data and cannot decrypt them. The X25519 public keys used for the initial key exchange are delivered through the relay unauthenticated, so the design treats the relay as a trusted routing and key-delivery endpoint. A compromised relay could replace both public keys and mount a man-in-the-middle attack; we do not harden against a malicious relay.
+All application data between your phone and the Bridge is encrypted with **XChaCha20-Poly1305**. In normal routing the relay sees only opaque binary frames for application data. The key exchange that sets this up is signed by both sides and checked against Sesori's key directory (below), so the relay can't place itself between an updated app and an updated Bridge. That is not yet the whole guarantee: while Sesori still serves older apps' unsigned exchange, the relay (or anyone with an access token) can pose as an older app, get the Bridge run's room key, and decrypt that run's traffic, an updated pair's included. See [What stays open](#what-stays-open).
 
 ### Compression
 
 The app asks the Bridge to compress its responses, such as transcript pages and session lists. A Bridge that supports this compresses them with deflate **before** they are encrypted, so the relay still sees only opaque frames in the same format; an older Bridge ignores the request and replies uncompressed. The app also asks for its live events compressed: a Bridge that supports this deflates each event on its own, with no state shared between events, before encrypting it, and an older app that doesn't ask keeps receiving them uncompressed. Key exchange and rekey messages, app requests, the connection health check, attachment downloads, and shutdown rejections are never compressed. Compressing before encrypting means a frame's length can reveal a little about how compressible its content is. A CRIME/BREACH-style attack would need a secret and attacker-controlled text within 32 KB of each other in the same compressed message, an observer of frame lengths, and many adaptive re-sends of that same content, which the attacker cannot trigger. Each live event is compressed alone, so an event can only leak about its own content, and unlike a shared compression stream, earlier events can't be probed through later ones. Only the relay and network observers see lengths, and live events already expose fine-grained lengths of live content when uncompressed. Sesori's own credentials, the room key and auth tokens, never travel in compressed responses, but any secret that appears in transcript content, such as a pasted token or tool output, does. We accept this risk rather than mitigate it. The app does not cap how large a response may inflate: a frame is inflated only after it passes authentication, so only a peer that already holds the room key could send one.
 
-## Ephemeral key exchange
+## Key exchange
 
-Each phone-to-Bridge connection uses an **X25519 Diffie-Hellman** key exchange. The derived secret protects delivery of a per-session room key, and the ephemeral keys are discarded afterward. The room key itself is persisted on the phone so reconnects can resume without renegotiating, but a `rekey_required` signal can force a fresh exchange at any time.
+Each phone-to-Bridge connection uses a fresh **X25519 Diffie-Hellman** key exchange. The derived secret protects delivery of the room key, one random key per Bridge run, and the ephemeral keys are discarded afterward. The app stores the room key per computer so reconnects can resume without renegotiating; a `rekey_required` signal can force a fresh exchange at any time.
+
+### Identity keys and the key directory
+
+Each Bridge and each app install (phone or desktop) has its own **Ed25519** identity key. The Bridge keeps its key in `identity_key` in its data directory, owner-only like its sign-in token; the app keeps its device key in its encrypted secret storage.
+
+The Sesori auth server keeps a directory of your account's public keys: one per computer and one per signed-in app install. This directory is the trust anchor. Adding, replacing or removing a key needs your account's **refresh token**, which goes only between your devices and the auth server over TLS and never through the relay. An access token, which the relay does see, can read the directory but never change it. A CLI Bridge registers its own key and waits for that first write before it connects; if the write fails, it connects anyway and retries every minute in the background; the desktop app registers the key of the Bridge it hosts. Existing sign-ins enroll silently before their first signed connection after the update. Signing out of the app removes its device key from the directory before the sign-out itself; this is best effort and never blocks signing out. The key stays on the device and is enrolled again at the next sign-in.
+
+### The signed handshake
+
+Between an updated app and an updated Bridge:
+
+- The app signs its ephemeral key with its device key. The Bridge serves only a signature that verifies, from a device key the directory lists. It refetches the list after 10 minutes and when it sees an unknown key; if the directory can't be read, it refuses. A refused exchange gets a plaintext `key_exchange_rejected` with a reason and no room key, and a signed exchange that fails never falls back to the unsigned one.
+- The Bridge's reply carries its bridge id, its identity key and a signature over both ephemeral keys, the app's device key and the bridge id. The app checks that key against the directory entry for that computer and stores the room key only after the signature verifies. It takes the computer's id from this signed reply, not from the relay.
+- The app resumes only with the computer a stored room key was made for.
+
+So the relay, or anyone holding an access token, can't swap keys in an updated pair's handshake and can't pose as an updated app: a device key they could not enroll is refused.
+
+### What stays open
+
+- **Older apps.** v1.16 apps can't sign. An updated Bridge still serves their unsigned exchange, and logs a warning line each time, until Sesori refuses older apps for every account (planned for around March 2027). Until then, anyone with an access token, including whoever runs the relay, can pose as an older app and receive the room key of the Bridge's current run. Every device shares that key for the run, so this exposes that run's traffic, updated apps' included, and lets them send requests to your agents.
+- **Older Bridges.** An updated app connects unsigned only to the computer it targets itself, only when a fresh directory read shows that computer was registered before the key directory existed and has no key, and only if the app never completed a signed exchange with it. That room key is used for that one connection and never stored. Once a computer has a key in the directory, or the app has completed a signed exchange with it, it can't be downgraded. An older Bridge registered after that is never reached unsigned; the app asks you to update Sesori on that computer.
+- **Key changes are silent.** Reinstalling a Bridge creates a new key, and apps accept the new directory key without a notice. Any of your signed-in devices can replace a computer's key, and nothing tells you. Whoever runs the auth server could list a key of their choice; key fingerprints and QR checks are not part of Sesori yet.
+- **Unsigned signals.** `rekey_required` and `key_exchange_rejected` are not signed. They can only force a new handshake or fail one, which the relay could also cause by dropping frames. A refused connection waits until you tap Reconnect.
+- **No replay protection yet.** The relay could replay an encrypted frame it saw earlier, for example a request that sends a prompt. Replay protection is the next planned step.
+- **Shared room key.** Signing out or removing a device doesn't rotate the room key: that device keeps the current run's key until the Bridge restarts. Your signed-in devices share the key, so one of them could pose as the Bridge to another.
 
 ## Local protection
 
@@ -29,15 +54,15 @@ If you configure a non-loopback `--opencode-host`, the password crosses the netw
 
 The relay is a stateless WebSocket router. It sees:
 
-- Connection metadata required to route frames (auth tokens, public keys, device identifiers).
-- Opaque binary frames whose contents it cannot decrypt.
+- Connection metadata required to route frames (access tokens, public keys and handshake signatures, device identifiers). Never refresh tokens.
+- Opaque binary frames, which it can't decrypt in normal routing.
 
 It does **not** see:
 
 - Your source code.
 - Your prompts or AI responses.
 - Session contents, diffs, or commits.
-- The room key or derived secrets.
+- The room key or derived secrets, as long as it only routes frames. While older apps are still served, it can obtain the room key by posing as one (see [What stays open](#what-stays-open)), and then everything above is readable for that Bridge run.
 
 ## What Sesori stores
 

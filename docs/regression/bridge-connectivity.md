@@ -26,6 +26,51 @@ account and per-bridge ownership, and the connection states the app presents.
 - Relay traffic is end-to-end encrypted and a joining client completes key exchange
   before it is served; one room-key encryptor is shared across that bridge
   session while every encrypted frame receives a fresh nonce.
+- The key exchange is authenticated (handshake v2, [security](../SECURITY.md#key-exchange)).
+  The bridge keeps an Ed25519 identity key in `<data-dir>/identity_key` (0600 in
+  a 0700 directory; temp file and rename on Windows); an unreadable key is
+  replaced by a new one. On each registration it compares the directory's
+  `identityKey` with its own and, when they differ, writes it: a CLI bridge with
+  its refresh token (`PUT /auth/bridges/:id/identity-key`; startup awaits
+  the first write, but a failed write never blocks the relay connect and is
+  retried every minute in the background for the current registration only), a desktop-hosted bridge through `registered.identityKey`, which the
+  desktop app writes with its own refresh token.
+- The bridge serves a `key_exchange` carrying `deviceKey` or `signature` only
+  when the signature verifies and the device key is in `GET /auth/device-keys`.
+  It caches the list for 10 minutes for the account of its current access
+  token; a key the cache does not list always refetches, and a failed read
+  refuses. Otherwise it sends plaintext `key_exchange_rejected`
+  (`invalidSignature`, `unknownDeviceKey`, `directoryUnavailable`) and no room
+  key, never falling back to legacy. Its `ready` adds `bridgeId`, `identityKey`
+  and a signature over both ephemerals, the device key and the bridge id.
+  A key exchange waiting on the directory runs off the relay loop: other
+  connections keep being served, frames behind it on the same connection wait
+  for it, and those waiting frames are dropped when the relay reconnects.
+- An unsigned (v1.16) `key_exchange` is served, with one warning log line each,
+  unless the account's `legacyClientsRefused` is true (`legacyClientRefused`) or
+  the directory can't be read (`directoryUnavailable`).
+- The app sends only signed exchanges. Its device key is enrolled before the
+  first signature of each login; a failed enrollment fails the connect
+  retryably, and an `unknownDeviceKey` rejection re-enrolls and retries once
+  on the same socket. It uses a signed `ready` only when it names the pinned
+  target (when one is set) and the ephemeral key used, its signature verifies,
+  and its `identityKey` equals what a fresh, uncached `GET /auth/bridges` lists
+  for that `bridgeId` (a changed key is accepted silently; a different listed
+  key refuses). A signed `ready` for a bridge the directory lists without a
+  key is a retryable failure, not a refusal, unless the bridge is
+  legacy-eligible. It takes the target from the signed `bridgeId`, not from
+  `bridge_connected`. It accepts an unsigned `ready` only on a connection
+  pinned to its own stored target, when that fresh read lists the target with
+  `legacyHandshakeAllowed` and it holds no room-key record for it; that key
+  serves the one connection and is never stored. `directoryUnavailable` from
+  the bridge is retried.
+- A refusal (`invalidSignature`, `legacyClientRefused`, an `unknownDeviceKey`
+  after the re-enroll, or a `ready` that fails verification) and an older
+  bridge the app may not reach unsigned stop automatic reconnects: the app
+  shows Connection lost with "Sesori couldn't verify your computer's
+  identity, so it didn't connect." or "Update Sesori on your computer to
+  connect securely.", also over Sesori's home offline page, and retries only
+  when the user taps Reconnect. The desktop pill shows the same sentence.
 - The app asks for deflated responses on every routed request except the
   connection health check and the attachment fetch. For an asking request the
   bridge deflates the response plaintext inside the encryption, behind a
@@ -101,7 +146,7 @@ account and per-bridge ownership, and the connection states the app presents.
   decides. A notice never changes the app's own connection state.
 - The app owns one target computer. It names the stored target in its relay
   `auth`, so reconnects stay on the same computer; with none stored it adopts
-  the bridge the relay reports at join without reconnecting, unless a
+  the bridge id from the signed `ready` without reconnecting, unless a
   computer was chosen while that connection was joining. The desktop pins its
   own supervised bridge when nothing is stored and that bridge's id is known;
   on a fresh install the id is unknown until the helper first registers, so the
@@ -111,8 +156,8 @@ account and per-bridge ownership, and the connection states the app presents.
   sign-in.
   Retargeting stores the id,
   detaches the previous computer's socket before announcing the new target, and
-  reconnects; the single room key either resumes or is cleared by
-  `rekey_required` and replaced through a fresh key exchange. Bridge-scoped
+  reconnects; it resumes only with the room-key record stored for that bridge,
+  and otherwise (no record, or `rekey_required`) runs a fresh key exchange. Bridge-scoped
   caches (the project inventory and live activity) reset from their
   connection-status subscription when the target moves from one known computer
   to another (learning the first target is not a change), and a late answer from the
@@ -227,9 +272,9 @@ account and per-bridge ownership, and the connection states the app presents.
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | A started bridge reaches readiness and answers a health request; a connected client reports connected. Headless bridge plus relay integration for the client-visible state; no plugin. |
-| L2 Routine | Relay integration for key exchange, a normal drop and reconnect, and clean shutdown; automated minute-spaced startup outage recovery, cancellation, and definitive auth/protocol failure handling; automated and headless bridge for stable machine-name registration plus sleep-policy enable, disable, live change from the app, failed-wake-lock reporting, warning, and wake-lock release; automated target ownership (stored target in `auth`, adoption without reconnect, retarget reconnect, logout clearing, initial-target precedence) and bridge-scoped cache resets that drop a late answer from the previous computer; automated presence notices updating a listed computer in place, refetching for an unknown one (again after a fetch already running), winning over an older in-flight fetch, and being forgotten on a drop. No plugin. |
-| L3 Release | Session pages load through the relay for the new app with the new bridge (deflated), the new app with a v1.9.0 bridge (plain), and a v1.9.0 app with the new bridge (plain). The full connection state machine as presented, second-start ownership resolution, and a slow in-flight request not blocking key exchange or further requests. Client end to end plus headless bridge; a representative harness supplies the slow operation. |
-| L4 Extended | Relay integration or client end to end for takeover, revocation, pull-driven live token re-authentication, handshake shutdown, app/network recovery, several clients, several live bridges per account (per-app routing, presence notices, same-id replacement, the 10-bridge cap), and alternate client platforms; the cross-platform supervised E2E suite builds and runs a real helper against fake auth/relay/control endpoints for control authentication, token pulls, registration, a stop and fresh start on the same data directory, unregister, and process cleanup; desktop tests for authenticated spawn gating, first-token handshake, transactional spawn rollback/retry, every supervised exit class, bounded crash retry/give-up, stable-runtime budget reset, manual retry cancellation, prompt-answer ownership, account-bound persisted registration, concurrent logout/stop ordering, token-only deletion verification, tray menu/status updates, Linux host detection, ordered Quit, malformed/newline-free output, bounded persistence, rotation, permissions, and transient storage-path failure recovery. |
+| L2 Routine | Relay integration for key exchange, a normal drop and reconnect, and clean shutdown; automated minute-spaced startup outage recovery, cancellation, and definitive auth/protocol failure handling; automated and headless bridge for stable machine-name registration plus sleep-policy enable, disable, live change from the app, failed-wake-lock reporting, warning, and wake-lock release; automated target ownership (stored target in `auth`, adoption without reconnect, retarget reconnect, logout clearing, initial-target precedence) and bridge-scoped cache resets that drop a late answer from the previous computer; automated presence notices updating a listed computer in place, refetching for an unknown one (again after a fetch already running), winning over an older in-flight fetch, and being forgotten on a drop; automated handshake v2: an enrolled device gets a signed `ready` the app verifies, an unknown device or bad signature is rejected with its reason and no room key, a v2 field set never falls back to legacy, legacy is served with the flag off and rejected with it on or with the directory unreachable (from an empty or expired cache: a fresh repository or an advanced test clock, since a same-account value is reused for 10 minutes without a request), and the app persists no room key after a bad signature, a wrong `bridgeId`, or an unsigned `ready` from a bridge with a directory key or a local record; an `unknownDeviceKey` re-enrolls and retries once, a signed `ready` for a keyless non-legacy record fails retryably, and a refusal stops reconnecting until Reconnect and shows its sentence on the banner, over Sesori's home offline page, and on the desktop pill. No plugin. |
+| L3 Release | Session pages load through the relay for the new app with the new bridge (deflated), the new app with a v1.9.0 bridge (plain), and a v1.9.0 app with the new bridge (plain). Handshake compatibility against a local relay and auth server on the iOS simulator: new app × new CLI bridge completes a signed exchange; new app × v1.16 bridge on a pre-update keyless record connects unsigned and stores no room key; v1.16 app × new bridge connects with `legacyClientsRefused` off (one warning line in the bridge log) and is rejected with it set on the account (after the bridge's 10-minute cache or a restart); a v1.16 bridge on a record created after the update shows "Update Sesori on your computer to connect securely." and stays put until Reconnect. The full connection state machine as presented, second-start ownership resolution, and a slow in-flight request not blocking key exchange or further requests. Client end to end plus headless bridge; a representative harness supplies the slow operation. |
+| L4 Extended | Relay integration or client end to end for takeover, revocation, pull-driven live token re-authentication, handshake shutdown, app/network recovery, several clients, several live bridges per account (per-app routing, presence notices, same-id replacement, the 10-bridge cap), and alternate client platforms; MITM over a fake relay: swapped ephemerals rejected by the app with no room key sent to the relay's key, a replayed signed `key_exchange` yielding a `ready` the relay can't decrypt, a token holder's unenrolled device key rejected, a forged `resume_ack` (pre-upgrade key or another bridge's record) ignored, an unsigned `ready` refused for a keyed or recorded bridge, after a revoke and re-register, on a stale cached list, and on an unpinned app given an old keyless id, and a forged `rekey_required` ending in a signed re-key; identity-key registration retried after an auth failure without delaying the relay connect, and a lost or corrupt key file replaced and re-registered; the desktop app registering its hosted bridge's key; the cross-platform supervised E2E suite builds and runs a real helper against fake auth/relay/control endpoints for control authentication, token pulls, registration, a stop and fresh start on the same data directory, unregister, and process cleanup; desktop tests for authenticated spawn gating, first-token handshake, transactional spawn rollback/retry, every supervised exit class, bounded crash retry/give-up, stable-runtime budget reset, manual retry cancellation, prompt-answer ownership, account-bound persisted registration, concurrent logout/stop ordering, token-only deletion verification, tray menu/status updates, Linux host detection, ordered Quit, malformed/newline-free output, bounded persistence, rotation, permissions, and transient storage-path failure recovery. |
 | L5 Full | Store-distributed app against a released bridge over production relay, older app against newer bridge and the reverse for the client/bridge wire contract, and a long-lived headless VM run over repeated reconnects. Packaged or external. |
 
 ## Exploration Guidance
@@ -248,6 +293,23 @@ an id.
 
 - Readiness claimed before registration, auth send, listener setup, or read arming.
 - Plaintext session content crossing the relay, or a client served without key exchange.
+- A room key sent to an unenrolled device key or after a bad signature, a signed
+  exchange falling back to legacy, a legacy exchange served while the account
+  refuses legacy clients or the directory is unreachable with no fresh cached
+  value (a same-account read younger than 10 minutes is served from cache, so
+  test the outage on a fresh bridge or an advanced clock), or a legacy exchange
+  without its warning line.
+- The app storing a room key from an unverified or unsigned `ready`, adopting a
+  target from `bridge_connected`, resuming with another bridge's record, or
+  taking the unsigned path on an unpinned connection, from a cached directory
+  list, or for a bridge with a directory key or a stored record. A refusal shown
+  as a plain dropped connection, retried without the user tapping Reconnect,
+  or hidden behind Sesori's home offline page.
+- A failed identity-key write preventing the relay connect (the initial
+  awaited write delaying it is expected), retries stopping after one failure, or a bridge minting a new key on every start. A key exchange waiting
+  on the directory stalling other connections, or a parked frame served after
+  a relay reconnect. One account's cached directory used after the bridge
+  signs in to another.
 - A new app failing to load pages from a v1.9.0 bridge, a v1.9.0 app receiving
   a deflated response, an attachment fetch arriving deflated, a live event
   arriving deflated on a subscription that didn't send `acceptsDeflatedEvents`
@@ -321,6 +383,14 @@ an id.
   it validates outbound relay authentication and local control sequencing, but does
   not claim production-service or server-side JWT coverage.
 - Relay capacity and provider outages are out of scope.
+- While `legacyClientsRefused` is false (the default until the planned flip), any
+  access-token holder, the relay included, can pose as a v1.16 app and get the
+  run's shared room key. `rekey_required` and `key_exchange_rejected` are
+  unsigned, frames under the room key have no replay protection, and a removed
+  device keeps the run's key until the bridge restarts
+  ([security](../SECURITY.md#what-stays-open)).
+- The bridge reads `legacyClientsRefused` through its 10-minute directory cache,
+  so a change applies to a running bridge within that window.
 
 ## Sources
 
@@ -334,4 +404,15 @@ an id.
   (deflated events).
 - Bridge orchestrator, `client_test.dart`, `key_exchange_test.dart`, sleep, and control suites.
 - `bridge/app/test/integration/supervised_e2e_test.dart` (native helper + fake auth/relay/control).
+- Handshake v2, bridge: `bridge/app/lib/src/auth/bridge_identity_key_storage.dart`,
+  `device_key_directory_repository.dart`, `bridge_registration_service.dart`, `foundation/key_exchange.dart` and the
+  orchestrator's key-exchange decision; tests `key_exchange_test.dart`, `bridge_identity_key_storage_test.dart`,
+  `device_key_directory_repository_test.dart`, `bridge_registration_service_test.dart`.
+- Handshake v2, client: `client/module_core/lib/src/capabilities/relay/relay_client.dart`,
+  `relay_device_signer.dart`, `bridge_key_lookup.dart`, `services/bridge_key_directory_service.dart`,
+  `capabilities/server_connection/connection_service.dart`, `cubits/connection_overlay/`; tests
+  `relay_client_verified_handshake_test.dart`, `relay_client_handshake_replay_test.dart`,
+  `connection_service_reconnect_test.dart`, and `test/helpers/fake_relay_bridge.dart`. Desktop:
+  `client/module_desktop_core/lib/src/services/hosted_bridge_identity_key_service.dart` and its test.
+- Plan: `.plan/active/relay-key-pinning/PLAN.md` (decisions Q1–Q3, legacy rules, verification matrix).
 - Historical: `.plan/completed/relay-request-concurrency/`
