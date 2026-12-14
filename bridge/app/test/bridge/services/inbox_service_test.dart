@@ -1560,6 +1560,34 @@ void main() {
     expect(seen.toSet(), hasLength(5));
   });
 
+  test("only the approval route answers an approval To-do, once", () async {
+    final todo = await service.fileApproval(
+      asker: seo,
+      title: "Run a command with “API key”",
+      details: "Approve or deny it in an updated Sesori app.",
+      approval: const SesoriInboxApproval.secretRun(
+        command: "echo",
+        folder: "/work",
+        secretId: "sec-1",
+        secretTitle: "API key",
+        form: PageSecretForm.key,
+        retention: PageSecretRetention.ephemeral,
+        sessionId: "ses-1",
+        sessionTitle: null,
+      ),
+    );
+    final refused = throwsA(
+      isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.approval),
+    );
+    await expectLater(service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null)), refused);
+    await expectLater(service.askTodo(todoId: todo.id, question: "Why?"), refused);
+
+    expect(await service.settleApproval(todoId: "todo-missing", approved: true), isNull);
+    expect(await service.settleApproval(todoId: todo.id, approved: true), const TodoSettleAccepted());
+    expect(await service.settleApproval(todoId: todo.id, approved: false), const TodoSettleAlreadySettled());
+    expect(await service.openApprovals(), isEmpty);
+  });
+
   test("the reject route rejects a whole page once, trimming its note", () async {
     final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
     final reject = RejectInboxPageHandler(inbox: service);

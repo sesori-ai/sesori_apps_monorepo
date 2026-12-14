@@ -7,7 +7,7 @@ read the computer's scheduled tasks, their runs and a run's transcript, propose 
 their phone, send the user a page of questions, set wake-ups for their own session, and have the bridge watch a
 GitHub pull request ([pull request monitor](pull-request-monitor.md)), through the same bridge services the app uses.
 The tools come in groups the user can turn off one by one: `tasks`, `pages`, `wake_ups` and `pr_monitor`. The
-`agents`, `messages`, `work`, `inbox`, `duties` and `learning` groups have no switch and reach only Sesori's own
+`agents`, `messages`, `work`, `inbox`, `duties`, `learning` and `secrets` groups have no switch and reach only Sesori's own
 sessions, its orchestrator and its long-lived agents.
 The server is streamable HTTP on `127.0.0.1` with an ephemeral port, JSON responses only, and a per-launch bearer token
 that names the calling session. The `agent-tools` master switch (default on, "Sesori tools" in the app) decides
@@ -78,6 +78,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `save_skill` | Orchestrator or agent: a new skill from `name`, `description` and `text`, or changes one by `skill_id`. An agent's new skill loads for that agent only and tells the orchestrator; the orchestrator's loads for itself. |
 | `attach_skill` | Orchestrator: adds `agent_ids` of its profile to an agent skill. |
 | `share_skill` | Orchestrator: shares a skill by `skill_id` with everyone in its profile. |
+| `run_with_secret` | Orchestrator or agent that received the secret: runs `command` (4,000 characters at most) in its session's folder (worktree first) with the secret in the environment (`SESORI_SECRET`, or `SESORI_USERNAME` and `SESORI_PASSWORD`). Returns at once: an approval To-do waits for the user unless they always allow that secret. The result (exit code, stdout and stderr up to 64 KB each, every raw, base64, base64url, percent, JSON-escaped and HTTP Basic form of the secret shown as `[secret hidden]`), the denial, or a cancellation reaches the session as a notice; a gone session gets nothing and the bridge logs it. Runs stop after 2 minutes or at shutdown. Output is kept in memory only. |
+| `forget_secret` | Orchestrator or agent that received the secret: drops it and withdraws its runs still waiting for the user. Any other session, or a secret that expired (a day) or went with a restart, is "No secret of that id is available to this session". |
 
 ## Required Behavior
 
@@ -103,8 +105,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   only those groups, and a call to another group's tool is the same -32602 "Unknown tool" as a name that does not
   exist. A change applies to launches after it. With the `tasks` group off, scheduled runs get no improvement note.
 - Once Sesori is set up, every launch also mints `wake_ups`, `pr_monitor`, `agents`, `messages`, `work`, `inbox`,
-  `duties` and `learning`, even with `agent-tools` off. A session Sesori runs itself (its orchestrator or one of its
-  agents) gets those eight groups and only those; any
+  `duties`, `learning` and `secrets`, even with `agent-tools` off. A session Sesori runs itself (its orchestrator or one
+  of its agents) gets those nine groups and only those; any
   other session is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches
   it at once, one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so
   a non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups still on; calls to

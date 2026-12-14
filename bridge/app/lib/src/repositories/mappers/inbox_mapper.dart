@@ -103,6 +103,7 @@ extension TodoMapper on Todo {
       ),
       (TodoIssueReport(:final report), _) => report,
       (TodoNotification(:final notification), _) => notification,
+      (TodoApproval(:final approval), _) => approval,
       (TodoOrdinary() || TodoMcpSignIn(), _) => const SesoriInboxTodoOrdinary(),
     },
   );

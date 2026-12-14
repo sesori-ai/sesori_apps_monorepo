@@ -34,6 +34,13 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     )..where((row) => row.mcpServerKey.equals(serverKey) & row.status.equalsValue(SesoriTodoStatus.open))).get();
   }
 
+  /// Every open approval To-do, in every profile.
+  Future<List<SesoriTodoDto>> listOpenApprovals() {
+    return (select(
+      sesoriTodosTable,
+    )..where((row) => row.approval.isNotNull() & row.status.equalsValue(SesoriTodoStatus.open))).get();
+  }
+
   /// How many of [profileId]'s open To-dos are issue reports.
   Future<int> countOpenIssueReports({required String profileId}) {
     return _count(

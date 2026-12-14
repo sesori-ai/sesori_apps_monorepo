@@ -27,4 +27,21 @@ final class const StoredSecret({
   required final String title,
   required final Set<String> receiverSessionIds,
   required final DateTime receivedAt,
-});
+
+  /// Whether the user always allows its receivers' runs with it, so they
+  /// skip approval. Kept with the secret, so it ends with it.
+  required final bool alwaysAllowed,
+
+  /// When a run with it last started; null before the first.
+  required final DateTime? lastUsedAt,
+}) {
+  StoredSecret copyWith({required bool alwaysAllowed, required DateTime? lastUsedAt}) => StoredSecret(
+    id: id,
+    value: value,
+    title: title,
+    receiverSessionIds: receiverSessionIds,
+    receivedAt: receivedAt,
+    alwaysAllowed: alwaysAllowed,
+    lastUsedAt: lastUsedAt,
+  );
+}

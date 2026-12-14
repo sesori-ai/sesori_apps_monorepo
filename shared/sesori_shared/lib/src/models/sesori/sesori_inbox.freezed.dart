@@ -1258,8 +1258,9 @@ mixin _$SesoriInboxTodo {
  int? get updatedAt;/// The user's latest question about the To-do; null if they never asked.
  SesoriInboxTodoQuestion? get question; SesoriInboxTodoState get state;/// What the To-do asks of the user besides Done or Can't do. On the wire an
 /// ordinary To-do has none of the kind keys, an MCP sign-in has
-/// `mcpSignIn`, an issue report `issueReport` and a notification
-/// `notification`, so apps that only know `mcpSignIn` keep reading it.
+/// `mcpSignIn`, an issue report `issueReport`, a notification
+/// `notification` and an approval `approval`, so apps that only know
+/// `mcpSignIn` keep reading it.
 @JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind get kind;
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
@@ -1394,8 +1395,9 @@ class _SesoriInboxTodo extends SesoriInboxTodo {
 @override final  SesoriInboxTodoState state;
 /// What the To-do asks of the user besides Done or Can't do. On the wire an
 /// ordinary To-do has none of the kind keys, an MCP sign-in has
-/// `mcpSignIn`, an issue report `issueReport` and a notification
-/// `notification`, so apps that only know `mcpSignIn` keep reading it.
+/// `mcpSignIn`, an issue report `issueReport`, a notification
+/// `notification` and an approval `approval`, so apps that only know
+/// `mcpSignIn` keep reading it.
 @override@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) final  SesoriInboxTodoKind kind;
 
 /// Create a copy of SesoriInboxTodo
@@ -1964,6 +1966,186 @@ class __$SesoriInboxTodoNotificationCopyWithImpl<$Res>
 kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as SesoriNotificationKind,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+SesoriInboxApproval _$SesoriInboxApprovalFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'secretRun':
+          return SesoriApprovalSecretRun.fromJson(
+            json
+          );
+        
+          default:
+            return SesoriApprovalUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$SesoriInboxApproval {
+
+
+
+  /// Serializes this SesoriInboxApproval to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxApproval);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriInboxApproval()';
+}
+
+
+}
+
+/// @nodoc
+class $SesoriInboxApprovalCopyWith<$Res>  {
+$SesoriInboxApprovalCopyWith(SesoriInboxApproval _, $Res Function(SesoriInboxApproval) __);
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriApprovalUnknown implements SesoriInboxApproval {
+  const SesoriApprovalUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory SesoriApprovalUnknown.fromJson(Map<String, dynamic> json) => _$SesoriApprovalUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriApprovalUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriApprovalUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriInboxApproval.unknown()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriApprovalSecretRun implements SesoriInboxApproval {
+  const SesoriApprovalSecretRun({required this.command, required this.folder, required this.secretId, required this.secretTitle, @JsonKey(unknownEnumValue: PageSecretForm.unknown) required this.form, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention, required this.sessionId, required this.sessionTitle,  String? $type}): $type = $type ?? 'secretRun';
+  factory SesoriApprovalSecretRun.fromJson(Map<String, dynamic> json) => _$SesoriApprovalSecretRunFromJson(json);
+
+ final  String command;
+/// The folder it runs in, with the home folder shown as `~`.
+ final  String folder;
+ final  String secretId;
+ final  String secretTitle;
+@JsonKey(unknownEnumValue: PageSecretForm.unknown) final  PageSecretForm form;
+@JsonKey(unknownEnumValue: PageSecretRetention.unknown) final  PageSecretRetention retention;
+/// The asking session, and its title; null when it has none.
+ final  String sessionId;
+ final  String? sessionTitle;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriApprovalSecretRunCopyWith<SesoriApprovalSecretRun> get copyWith => _$SesoriApprovalSecretRunCopyWithImpl<SesoriApprovalSecretRun>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriApprovalSecretRunToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriApprovalSecretRun&&(identical(other.command, command) || other.command == command)&&(identical(other.folder, folder) || other.folder == folder)&&(identical(other.secretId, secretId) || other.secretId == secretId)&&(identical(other.secretTitle, secretTitle) || other.secretTitle == secretTitle)&&(identical(other.form, form) || other.form == form)&&(identical(other.retention, retention) || other.retention == retention)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,command,folder,secretId,secretTitle,form,retention,sessionId,sessionTitle);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxApproval.secretRun(command: $command, folder: $folder, secretId: $secretId, secretTitle: $secretTitle, form: $form, retention: $retention, sessionId: $sessionId, sessionTitle: $sessionTitle)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriApprovalSecretRunCopyWith<$Res> implements $SesoriInboxApprovalCopyWith<$Res> {
+  factory $SesoriApprovalSecretRunCopyWith(SesoriApprovalSecretRun value, $Res Function(SesoriApprovalSecretRun) _then) = _$SesoriApprovalSecretRunCopyWithImpl;
+@useResult
+$Res call({
+ String command, String folder, String secretId, String secretTitle,@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm form,@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention retention, String sessionId, String? sessionTitle
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriApprovalSecretRunCopyWithImpl<$Res>
+    implements $SesoriApprovalSecretRunCopyWith<$Res> {
+  _$SesoriApprovalSecretRunCopyWithImpl(this._self, this._then);
+
+  final SesoriApprovalSecretRun _self;
+  final $Res Function(SesoriApprovalSecretRun) _then;
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? command = null,Object? folder = null,Object? secretId = null,Object? secretTitle = null,Object? form = null,Object? retention = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
+  return _then(SesoriApprovalSecretRun(
+command: null == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
+as String,folder: null == folder ? _self.folder : folder // ignore: cast_nullable_to_non_nullable
+as String,secretId: null == secretId ? _self.secretId : secretId // ignore: cast_nullable_to_non_nullable
+as String,secretTitle: null == secretTitle ? _self.secretTitle : secretTitle // ignore: cast_nullable_to_non_nullable
+as String,form: null == form ? _self.form : form // ignore: cast_nullable_to_non_nullable
+as PageSecretForm,retention: null == retention ? _self.retention : retention // ignore: cast_nullable_to_non_nullable
+as PageSecretRetention,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -3489,6 +3671,150 @@ class __$AskTodoRequestCopyWithImpl<$Res>
 todoId: null == todoId ? _self.todoId : todoId // ignore: cast_nullable_to_non_nullable
 as String,question: null == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$AnswerApprovalRequest {
+
+ String get todoId;@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision get decision;
+/// Create a copy of AnswerApprovalRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AnswerApprovalRequestCopyWith<AnswerApprovalRequest> get copyWith => _$AnswerApprovalRequestCopyWithImpl<AnswerApprovalRequest>(this as AnswerApprovalRequest, _$identity);
+
+  /// Serializes this AnswerApprovalRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AnswerApprovalRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnswerApprovalRequest&&(identical(other.todoId, _this.todoId) || other.todoId == _this.todoId)&&(identical(other.decision, _this.decision) || other.decision == _this.decision));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as AnswerApprovalRequest;
+  return Object.hash(runtimeType,_this.todoId,_this.decision);
+}
+
+@override
+String toString() {
+  final _this = this as AnswerApprovalRequest;
+  return 'AnswerApprovalRequest(todoId: ${_this.todoId}, decision: ${_this.decision})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AnswerApprovalRequestCopyWith<$Res>  {
+  factory $AnswerApprovalRequestCopyWith(AnswerApprovalRequest value, $Res Function(AnswerApprovalRequest) _then) = _$AnswerApprovalRequestCopyWithImpl;
+@useResult
+$Res call({
+ String todoId,@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision decision
+});
+
+
+
+
+}
+/// @nodoc
+class _$AnswerApprovalRequestCopyWithImpl<$Res>
+    implements $AnswerApprovalRequestCopyWith<$Res> {
+  _$AnswerApprovalRequestCopyWithImpl(this._self, this._then);
+
+  final AnswerApprovalRequest _self;
+  final $Res Function(AnswerApprovalRequest) _then;
+
+/// Create a copy of AnswerApprovalRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? todoId = null,Object? decision = null,}) {
+  return _then(AnswerApprovalRequest(
+todoId: null == todoId ? _self.todoId : todoId // ignore: cast_nullable_to_non_nullable
+as String,decision: null == decision ? _self.decision : decision // ignore: cast_nullable_to_non_nullable
+as SesoriApprovalDecision,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _AnswerApprovalRequest implements AnswerApprovalRequest {
+  const _AnswerApprovalRequest({required this.todoId, @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required this.decision});
+  factory _AnswerApprovalRequest.fromJson(Map<String, dynamic> json) => _$AnswerApprovalRequestFromJson(json);
+
+@override final  String todoId;
+@override@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) final  SesoriApprovalDecision decision;
+
+/// Create a copy of AnswerApprovalRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$AnswerApprovalRequestCopyWith<_AnswerApprovalRequest> get copyWith => __$AnswerApprovalRequestCopyWithImpl<_AnswerApprovalRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AnswerApprovalRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnswerApprovalRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.decision, decision) || other.decision == decision));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,todoId,decision);
+}
+
+@override
+String toString() {
+    return 'AnswerApprovalRequest(todoId: $todoId, decision: $decision)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$AnswerApprovalRequestCopyWith<$Res> implements $AnswerApprovalRequestCopyWith<$Res> {
+  factory _$AnswerApprovalRequestCopyWith(_AnswerApprovalRequest value, $Res Function(_AnswerApprovalRequest) _then) = __$AnswerApprovalRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String todoId,@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision decision
+});
+
+
+
+
+}
+/// @nodoc
+class __$AnswerApprovalRequestCopyWithImpl<$Res>
+    implements _$AnswerApprovalRequestCopyWith<$Res> {
+  __$AnswerApprovalRequestCopyWithImpl(this._self, this._then);
+
+  final _AnswerApprovalRequest _self;
+  final $Res Function(_AnswerApprovalRequest) _then;
+
+/// Create a copy of AnswerApprovalRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? todoId = null,Object? decision = null,}) {
+  return _then(_AnswerApprovalRequest(
+todoId: null == todoId ? _self.todoId : todoId // ignore: cast_nullable_to_non_nullable
+as String,decision: null == decision ? _self.decision : decision // ignore: cast_nullable_to_non_nullable
+as SesoriApprovalDecision,
   ));
 }
 

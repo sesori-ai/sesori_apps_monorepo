@@ -37,6 +37,8 @@ class SecretService({required final EphemeralSecretRepository _secrets, required
         title: title,
         receiverSessionIds: receiverSessionIds,
         receivedAt: clock.now(),
+        alwaysAllowed: false,
+        lastUsedAt: null,
       );
       _secrets.save(secret: secret);
       return PageAnswer(

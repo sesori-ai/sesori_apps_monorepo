@@ -2,6 +2,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../services/inbox_service.dart";
 import "request_handler.dart";
+import "settle_todo_handler.dart" show approvalNeedsAppMessage;
 
 /// Handles `POST /todo/ask`: the user sends an open To-do back to Sesori to
 /// refine, with an optional message; it stays open. Sesori answers by
@@ -30,6 +31,11 @@ class AskTodoHandler({required final InboxService _inbox})
           request: request,
           status: 400,
           message: "question is longer than ${InboxService.maxTodoQuestionLength} characters.",
+        ),
+        InboxRefusal.approval => buildErrorResponse(
+          request: request,
+          status: 409,
+          message: approvalNeedsAppMessage,
         ),
         InboxRefusal.issueReport => buildErrorResponse(
           request: request,

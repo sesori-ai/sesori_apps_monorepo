@@ -417,6 +417,7 @@ class InboxToolGroup({
       TodoMcpSignIn(:final serverKey) => ", sign-in to MCP server ${_text.plainText(text: serverKey)}",
       TodoIssueReport() => ", issue report for the user to send (update_todo is refused)",
       TodoNotification(:final notification) => ", ${notification.kind.name} notification to the user",
+      TodoApproval() => ", approval the bridge asked for (only the user answers it)",
       TodoOrdinary() => "",
     };
     return "- ${todo.id}: “${todo.title}”, ${todo.priority.name}$kind$updated$question";
@@ -471,6 +472,9 @@ class InboxToolGroup({
       InboxRefusal.issueReport =>
         "That To-do is an issue report: only the user edits it, so no change skips its redaction. Nothing changed. "
             "If it is wrong, withdraw it with withdraw_todo and file a new one with report_issue.",
+      InboxRefusal.approval =>
+        "That To-do asks the user to approve something the bridge would do, so only the user answers it and only "
+            "the bridge withdraws it. Nothing changed.",
       InboxRefusal.agentIssueReport =>
         "That To-do is your issue report: only the user edits it, so no change skips its redaction. Nothing "
             "changed. If it is wrong, ask Sesori to withdraw it, then file a new one with report_issue.",

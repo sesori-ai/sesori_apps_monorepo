@@ -93,6 +93,11 @@ enum InboxRefusal() {
   /// An agent tried to change its own issue report, which only the user
   /// edits; only Sesori can withdraw it.
   agentIssueReport,
+
+  /// The To-do asks the user to approve something the bridge would do, so
+  /// only the bridge files, settles or withdraws it, and only its own
+  /// approval route answers it.
+  approval,
 }
 
 class const InboxRefusedException({required final InboxRefusal reason}) implements Exception {
@@ -544,6 +549,59 @@ class InboxService({
     return todo;
   }
 
+  /// Files [approval], something the bridge does only once the user
+  /// approves it, as a high-priority To-do in [asker]'s profile, titled
+  /// [title] with [details] describing it for apps that don't know the
+  /// action. Nobody is told it was filed or settled: the outcome goes to the
+  /// asking session.
+  Future<Todo> fileApproval({
+    required SesoriAgent asker,
+    required String title,
+    required String details,
+    required SesoriInboxApproval approval,
+  }) async {
+    const priority = SesoriInboxPriority.high;
+    final todo = await _todos.add(
+      profileId: asker.profileId,
+      title: title,
+      details: details,
+      summary: null,
+      priority: priority,
+      forAgentId: switch (asker.role) {
+        SesoriAgentRole.agent => asker.id,
+        SesoriAgentRole.orchestrator => null,
+      },
+      kind: TodoApproval(approval: approval),
+    );
+    Log.i("${asker.name} filed approval To-do ${todo.id}");
+    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: title);
+    return todo;
+  }
+
+  /// The user approved or denied the approval To-do [todoId]. Null when
+  /// there is no such approval.
+  Future<TodoSettleResult?> settleApproval({required String todoId, required bool approved}) async {
+    final todo = await _todos.find(id: todoId);
+    if (todo == null || todo.kind is! TodoApproval) return null;
+    final settled = await _todos.settleApproval(id: todoId, approved: approved);
+    if (settled == null) return const TodoSettleAlreadySettled();
+    Log.i("Approval To-do $todoId was ${approved ? "approved" : "denied"}");
+    await _emitCounts(profileId: settled.profileId);
+    return const TodoSettleAccepted();
+  }
+
+  /// Withdraws the open approval To-do [todoId] for [reason], when what it
+  /// asks about is gone. Does nothing once it settled.
+  Future<void> withdrawApproval({required String todoId, required String reason}) async {
+    final withdrawn = await _todos.withdraw(id: todoId, reason: reason);
+    if (withdrawn == null) return;
+    Log.i("Withdrew approval To-do $todoId");
+    await _emitCounts(profileId: withdrawn.profileId);
+  }
+
+  /// Every open approval To-do, in every profile.
+  Future<List<Todo>> openApprovals() => _todos.openApprovals();
+
   /// The calling orchestrator's open To-dos, oldest first.
   Future<List<Todo>> openTodos({required SesoriToolCaller caller}) async {
     final orchestrator = await _orchestrator(caller: caller);
@@ -816,7 +874,13 @@ class InboxService({
       TodoOutcomeCantDo(:final note) => note,
     };
     if (note.length > maxTodoNoteLength) throw const InboxRefusedException(reason: InboxRefusal.noteTooLong);
-    if (await _todos.find(id: todoId) == null) return null;
+    final todo = await _todos.find(id: todoId);
+    if (todo == null) return null;
+    // COMPATIBILITY 2026-12-14 (v2.0.0): an app that predates approval
+    // To-dos shows one as ordinary and offers Done; refusing keeps a tap
+    // there from approving or denying a run it never showed. Retire once
+    // every supported app answers approvals through `/todo/approval`.
+    if (todo.kind is TodoApproval) throw const InboxRefusedException(reason: InboxRefusal.approval);
     final settled = await _todos.settle(id: todoId, outcome: trimmed);
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
@@ -876,6 +940,7 @@ class InboxService({
     // Only the user edits a report, so Sesori could never answer a refine
     // request on one; an older app still offers Refine there.
     if (todo.kind is TodoIssueReport) throw const InboxRefusedException(reason: InboxRefusal.issueReport);
+    if (todo.kind is TodoApproval) throw const InboxRefusedException(reason: InboxRefusal.approval);
     final asked = await _todos.ask(id: todoId, question: trimmed);
     if (asked == null) return const TodoSettleAlreadySettled();
     Log.i("The user sent To-do $todoId back to refine");
@@ -1183,6 +1248,7 @@ class InboxService({
       throw const InboxRefusedException(reason: InboxRefusal.unknownTodo);
     }
     if (todo.state is! TodoOpen) throw const InboxRefusedException(reason: InboxRefusal.todoSettled);
+    if (todo.kind is TodoApproval) throw const InboxRefusedException(reason: InboxRefusal.approval);
     return todo;
   }
 

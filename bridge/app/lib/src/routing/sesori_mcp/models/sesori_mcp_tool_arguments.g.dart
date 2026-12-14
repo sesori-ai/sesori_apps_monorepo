@@ -818,3 +818,22 @@ _WithdrawTodoArguments _$WithdrawTodoArgumentsFromJson(Map json) =>
       );
       return val;
     }, fieldKeyMap: const {'todoId': 'todo_id'});
+
+_RunWithSecretArguments _$RunWithSecretArgumentsFromJson(Map json) =>
+    $checkedCreate('_RunWithSecretArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['secret_id', 'command']);
+      final val = _RunWithSecretArguments(
+        secretId: $checkedConvert('secret_id', (v) => v as String),
+        command: $checkedConvert('command', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'secretId': 'secret_id'});
+
+_ForgetSecretArguments _$ForgetSecretArgumentsFromJson(Map json) =>
+    $checkedCreate('_ForgetSecretArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['secret_id']);
+      final val = _ForgetSecretArguments(
+        secretId: $checkedConvert('secret_id', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'secretId': 'secret_id'});

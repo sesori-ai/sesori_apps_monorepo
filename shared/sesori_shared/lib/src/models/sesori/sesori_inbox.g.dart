@@ -276,6 +276,60 @@ const _$SesoriNotificationKindEnumMap = {
   SesoriNotificationKind.unknown: 'unknown',
 };
 
+SesoriApprovalUnknown _$SesoriApprovalUnknownFromJson(Map json) =>
+    SesoriApprovalUnknown($type: json['type'] as String?);
+
+Map<String, dynamic> _$SesoriApprovalUnknownToJson(
+  SesoriApprovalUnknown instance,
+) => <String, dynamic>{'type': instance.$type};
+
+SesoriApprovalSecretRun _$SesoriApprovalSecretRunFromJson(Map json) =>
+    SesoriApprovalSecretRun(
+      command: json['command'] as String,
+      folder: json['folder'] as String,
+      secretId: json['secretId'] as String,
+      secretTitle: json['secretTitle'] as String,
+      form: $enumDecode(
+        _$PageSecretFormEnumMap,
+        json['form'],
+        unknownValue: PageSecretForm.unknown,
+      ),
+      retention: $enumDecode(
+        _$PageSecretRetentionEnumMap,
+        json['retention'],
+        unknownValue: PageSecretRetention.unknown,
+      ),
+      sessionId: json['sessionId'] as String,
+      sessionTitle: json['sessionTitle'] as String?,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriApprovalSecretRunToJson(
+  SesoriApprovalSecretRun instance,
+) => <String, dynamic>{
+  'command': instance.command,
+  'folder': instance.folder,
+  'secretId': instance.secretId,
+  'secretTitle': instance.secretTitle,
+  'form': _$PageSecretFormEnumMap[instance.form]!,
+  'retention': _$PageSecretRetentionEnumMap[instance.retention]!,
+  'sessionId': instance.sessionId,
+  'sessionTitle': ?instance.sessionTitle,
+  'type': instance.$type,
+};
+
+const _$PageSecretFormEnumMap = {
+  PageSecretForm.key: 'key',
+  PageSecretForm.usernamePassword: 'usernamePassword',
+  PageSecretForm.unknown: 'unknown',
+};
+
+const _$PageSecretRetentionEnumMap = {
+  PageSecretRetention.persistent: 'persistent',
+  PageSecretRetention.ephemeral: 'ephemeral',
+  PageSecretRetention.unknown: 'unknown',
+};
+
 _SesoriInboxTodoMcpSignIn _$SesoriInboxTodoMcpSignInFromJson(Map json) =>
     _SesoriInboxTodoMcpSignIn(
       inventory: McpInventoryRequest.fromJson(
@@ -449,6 +503,30 @@ _AskTodoRequest _$AskTodoRequestFromJson(Map json) => _AskTodoRequest(
 
 Map<String, dynamic> _$AskTodoRequestToJson(_AskTodoRequest instance) =>
     <String, dynamic>{'todoId': instance.todoId, 'question': instance.question};
+
+_AnswerApprovalRequest _$AnswerApprovalRequestFromJson(Map json) =>
+    _AnswerApprovalRequest(
+      todoId: json['todoId'] as String,
+      decision: $enumDecode(
+        _$SesoriApprovalDecisionEnumMap,
+        json['decision'],
+        unknownValue: SesoriApprovalDecision.unknown,
+      ),
+    );
+
+Map<String, dynamic> _$AnswerApprovalRequestToJson(
+  _AnswerApprovalRequest instance,
+) => <String, dynamic>{
+  'todoId': instance.todoId,
+  'decision': _$SesoriApprovalDecisionEnumMap[instance.decision]!,
+};
+
+const _$SesoriApprovalDecisionEnumMap = {
+  SesoriApprovalDecision.approve: 'approve',
+  SesoriApprovalDecision.deny: 'deny',
+  SesoriApprovalDecision.alwaysAllow: 'alwaysAllow',
+  SesoriApprovalDecision.unknown: 'unknown',
+};
 
 SesoriTodoOutcomeUnknown _$SesoriTodoOutcomeUnknownFromJson(Map json) =>
     SesoriTodoOutcomeUnknown($type: json['type'] as String?);
