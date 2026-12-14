@@ -1,4 +1,5 @@
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandExecutor, CommandResult;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show CommandExecutor, CommandResult, redactSecrets;
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show Log;
 
 import "../models/reply_token_command_exception.dart";
@@ -23,7 +24,7 @@ class ReplyTokenApi({required final CommandExecutor _commandExecutor}) {
     );
     final token = result.stdout.trim();
     if (result.exitCode != 0 || token.isEmpty) {
-      final stderr = result.stderr.trim();
+      final stderr = redactSecrets(text: result.stderr.trim());
       final error = ReplyTokenCommandException(
         executable: executable,
         exitCode: result.exitCode,

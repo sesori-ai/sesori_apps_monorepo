@@ -3,13 +3,14 @@ import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:path/path.dart' as p;
+import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart' show redactSecrets;
 
 /// Durable, append-only diagnostics log for the update pipeline.
 ///
 /// Every update attempt — success or failure — leaves a permanent trail here so
 /// a failure can never be silent (unlike `Log`, which is suppressed at the
 /// default level). The file is capped at [_maxBytes] with a single rotation to
-/// `.log.1`, and every line is passed through [_redact] so tokens/auth headers
+/// `.log.1`, and every line is passed through [redactSecrets] so tokens/auth headers
 /// never land on disk.
 class UpdateLogApi({
   required final String installRoot,
@@ -40,7 +41,7 @@ class UpdateLogApi({
 
   /// Appends a single timestamped, redacted line.
   Future<void> append({required String message}) {
-    return _appendRaw('${_timestamp()} ${_redact(message)}\n');
+    return _appendRaw('${_timestamp()} ${redactSecrets(text: message)}\n');
   }
 
   Future<void> _appendRaw(String text) async {
@@ -72,39 +73,4 @@ class UpdateLogApi({
   }
 
   String _timestamp() => clock.now().toUtc().toIso8601String();
-
-  /// Strips secrets so they never persist: GitHub tokens, the entire credential
-  /// after an `Authorization:` header (scheme included), a `Bearer`/`token`
-  /// scheme followed by its value, and `token=`/`access_token=`/`api_key=`
-  /// query-style pairs.
-  String _redact(String message) {
-    var out = message
-        .replaceAll(RegExp('gh[opusr]_[A-Za-z0-9]{20,}'), '[REDACTED_TOKEN]')
-        .replaceAll(RegExp('github_pat_[A-Za-z0-9_]{20,}'), '[REDACTED_TOKEN]');
-
-    // Authorization headers: redact the whole credential to end of line, so a
-    // multi-parameter scheme (e.g. Digest with several comma-separated params)
-    // can't leak its remaining parameters.
-    out = out.replaceAllMapped(
-      RegExp(r'(authorization)\s*[:=]\s*[^\r\n]+', caseSensitive: false),
-      (Match m) => '${m[1]}: [REDACTED]',
-    );
-
-    // Standalone bearer credential (not behind an Authorization header).
-    out = out.replaceAllMapped(
-      RegExp(r'\bbearer\s+\S+', caseSensitive: false),
-      (Match m) => 'Bearer [REDACTED]',
-    );
-
-    // Secret key/value pairs in `=`, `:`, or JSON ("key": "value") form.
-    out = out.replaceAllMapped(
-      RegExp(
-        r'''(access_token|api_key|token|secret|password)["']?\s*[:=]\s*["']?[^\s"',&}\]]+''',
-        caseSensitive: false,
-      ),
-      (Match m) => '${m[1]}=[REDACTED]',
-    );
-
-    return out;
-  }
 }
