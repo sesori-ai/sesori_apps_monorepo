@@ -1,5 +1,5 @@
 import "package:device_info_plus/device_info_plus.dart";
-import "package:flutter/foundation.dart" show kReleaseMode;
+import "package:flutter/foundation.dart" show TargetPlatform, defaultTargetPlatform, kReleaseMode;
 import "package:flutter/services.dart";
 import "package:flutter_local_notifications/flutter_local_notifications.dart";
 import "package:flutter_secure_storage/flutter_secure_storage.dart";
@@ -18,6 +18,9 @@ import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../platform/desktop_analytics_client.dart";
+import "../platform/desktop_crashlytics_failure_reporter.dart";
+import "../platform/desktop_crashlytics_sdk.dart";
+import "../platform/desktop_failure_reporter.dart";
 import "../platform/desktop_firebase_sdk.dart";
 import "../platform/desktop_master_key_store.dart";
 
@@ -47,6 +50,17 @@ abstract class RegisterModule() {
   @lazySingleton
   DesktopFirebaseSdk get desktopFirebaseSdk =>
       DesktopFirebaseSdk(channel: const MethodChannel("sesori/desktop_firebase_analytics"));
+
+  @lazySingleton
+  DesktopCrashlyticsSdk get desktopCrashlyticsSdk =>
+      DesktopCrashlyticsSdk(channel: const MethodChannel("sesori/desktop_crashlytics"));
+
+  // Crashlytics ships on macOS only; Windows and Linux keep the local log.
+  @lazySingleton
+  FailureReporter failureReporter({
+    required DesktopFailureReporter localLog,
+    required DesktopCrashlyticsFailureReporter crashlytics,
+  }) => defaultTargetPlatform == TargetPlatform.macOS ? crashlytics : localLog;
 
   @lazySingleton
   RelayCryptoService get relayCryptoService => RelayCryptoService();

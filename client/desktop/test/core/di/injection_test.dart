@@ -1,5 +1,6 @@
 import "dart:io";
 
+import "package:flutter/foundation.dart" show TargetPlatform, debugDefaultTargetPlatformOverride;
 import "package:flutter_test/flutter_test.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show GoRouterRouteDispatcher, NoOpFeedbackPromptConfigSource, PathProviderTemporaryDirectoryProvider;
@@ -9,6 +10,7 @@ import "package:sesori_desktop/core/platform/channel_voice_mode_config_source.da
 import "package:sesori_desktop/core/platform/desktop_active_bridge_locality.dart";
 import "package:sesori_desktop/core/platform/desktop_analytics_client.dart";
 import "package:sesori_desktop/core/platform/desktop_composer_file_picker.dart";
+import "package:sesori_desktop/core/platform/desktop_crashlytics_failure_reporter.dart";
 import "package:sesori_desktop/core/platform/desktop_failure_reporter.dart";
 import "package:sesori_desktop/core/platform/desktop_file_image_saver.dart";
 import "package:sesori_desktop/core/platform/desktop_firebase_analytics.dart";
@@ -127,6 +129,22 @@ void main() {
     expect(await getIt<AppearanceStore>().read(), AppearanceMode.dark);
     expect(await getIt<AuthSession>().restoreLocalSession(), isFalse);
   });
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.windows, TargetPlatform.linux]) {
+    test("$platform binds the failure reporter for its platform", () {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      configureDesktopDependencies(
+        router: desktopRouter,
+        routerReady: Future<void>.value(),
+      );
+
+      expect(
+        getIt<FailureReporter>(),
+        platform == TargetPlatform.macOS ? isA<DesktopCrashlyticsFailureReporter>() : isA<DesktopFailureReporter>(),
+      );
+    });
+  }
 
   test("desktop bootstrap resolves the complete image dependency graph", () {
     configureDesktopDependencies(

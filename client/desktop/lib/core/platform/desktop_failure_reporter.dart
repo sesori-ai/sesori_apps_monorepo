@@ -11,15 +11,15 @@ typedef DesktopFailureLogSink = void Function({
   required StackTrace? stackTrace,
 });
 
-/// Keeps shared handled failures observable on desktop without forwarding
-/// payload-bearing context to a remote crash service.
+/// Keeps shared handled failures observable in the local desktop log.
 ///
 /// The shared module supplies [FailureReporter] to recoverable event handlers.
-/// Mobile binds that seam to Crashlytics, but the desktop shell intentionally
-/// has no remote crash-reporting dependency yet. This implementation preserves
-/// the useful error, stack, operation identifier, and event-type context in the
-/// local application log while reducing [information] to type/shape metadata.
-@LazySingleton(as: FailureReporter)
+/// Windows and Linux bind that seam to this reporter alone; on macOS,
+/// `DesktopCrashlyticsFailureReporter` writes through it and also reports to
+/// Crashlytics. This implementation preserves the useful error, stack,
+/// operation identifier, and event-type context in the local application log
+/// while reducing [information] to type/shape metadata.
+@lazySingleton
 class DesktopFailureReporter.forTesting({required final DesktopFailureLogSink _logSink}) implements FailureReporter {
   new()
     : this.forTesting(

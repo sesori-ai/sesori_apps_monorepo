@@ -167,7 +167,14 @@ void main() {
       native.indexOf("Analytics.setConsent("),
       lessThan(native.indexOf("Analytics.setAnalyticsCollectionEnabled(true)")),
     );
-    expect(native.indexOf('case "initialize":'), lessThan(native.indexOf("FirebaseApp.configure(")));
+    // Configuration runs only from the explicit initialize calls (analytics here, Crashlytics in its channel).
+    expect(native.indexOf('case "initialize":'), lessThan(native.indexOf("DesktopFirebaseApp.configure()")));
+    final crashlytics = File("macos/Runner/DesktopCrashlyticsChannel.swift").readAsStringSync();
+    expect("DesktopFirebaseApp.configure()".allMatches(crashlytics), hasLength(1));
+    expect(
+      crashlytics.indexOf('call.method == "initialize"'),
+      lessThan(crashlytics.indexOf("DesktopFirebaseApp.configure()")),
+    );
   });
 
   test("native analytics initialization follows primary admission and precedes rendering", () {
