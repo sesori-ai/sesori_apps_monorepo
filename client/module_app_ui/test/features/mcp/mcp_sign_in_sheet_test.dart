@@ -31,7 +31,7 @@ void main() {
           body: BlocProvider<McpSignInCubit>.value(
             value: cubit,
             child: McpSignInView(
-              serverKey: "acme-issues",
+              serverName: "acme-issues",
               pluginId: "claude",
               agentName: "Bug Triage",
               askForHelp: ({required note}) async => helpNotes.add(note),

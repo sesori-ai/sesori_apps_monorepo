@@ -336,6 +336,7 @@ _SesoriInboxTodoMcpSignIn _$SesoriInboxTodoMcpSignInFromJson(Map json) =>
         Map<String, dynamic>.from(json['inventory'] as Map),
       ),
       serverKey: json['serverKey'] as String,
+      serverName: json['serverName'] as String?,
     );
 
 Map<String, dynamic> _$SesoriInboxTodoMcpSignInToJson(
@@ -343,6 +344,7 @@ Map<String, dynamic> _$SesoriInboxTodoMcpSignInToJson(
 ) => <String, dynamic>{
   'inventory': instance.inventory.toJson(),
   'serverKey': instance.serverKey,
+  'serverName': ?instance.serverName,
 };
 
 SesoriInboxTodoUnknown _$SesoriInboxTodoUnknownFromJson(Map json) =>

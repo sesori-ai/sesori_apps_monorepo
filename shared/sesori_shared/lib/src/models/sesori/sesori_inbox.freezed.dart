@@ -2069,7 +2069,7 @@ class SesoriApprovalSecretRun implements SesoriInboxApproval {
   factory SesoriApprovalSecretRun.fromJson(Map<String, dynamic> json) => _$SesoriApprovalSecretRunFromJson(json);
 
  final  String command;
-/// The folder it runs in, with the home folder shown as `~`.
+/// The absolute folder it runs in.
  final  String folder;
  final  String secretId;
  final  String secretTitle;
@@ -2156,7 +2156,7 @@ as String?,
 /// @nodoc
 mixin _$SesoriInboxTodoMcpSignIn {
 
- McpInventoryRequest get inventory; String get serverKey;
+ McpInventoryRequest get inventory; String get serverKey; String? get serverName;
 /// Create a copy of SesoriInboxTodoMcpSignIn
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2170,20 +2170,20 @@ $SesoriInboxTodoMcpSignInCopyWith<SesoriInboxTodoMcpSignIn> get copyWith => _$Se
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInboxTodoMcpSignIn;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodoMcpSignIn&&(identical(other.inventory, _this.inventory) || other.inventory == _this.inventory)&&(identical(other.serverKey, _this.serverKey) || other.serverKey == _this.serverKey));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodoMcpSignIn&&(identical(other.inventory, _this.inventory) || other.inventory == _this.inventory)&&(identical(other.serverKey, _this.serverKey) || other.serverKey == _this.serverKey)&&(identical(other.serverName, _this.serverName) || other.serverName == _this.serverName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInboxTodoMcpSignIn;
-  return Object.hash(runtimeType,_this.inventory,_this.serverKey);
+  return Object.hash(runtimeType,_this.inventory,_this.serverKey,_this.serverName);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInboxTodoMcpSignIn;
-  return 'SesoriInboxTodoMcpSignIn(inventory: ${_this.inventory}, serverKey: ${_this.serverKey})';
+  return 'SesoriInboxTodoMcpSignIn(inventory: ${_this.inventory}, serverKey: ${_this.serverKey}, serverName: ${_this.serverName})';
 }
 
 
@@ -2194,7 +2194,7 @@ abstract mixin class $SesoriInboxTodoMcpSignInCopyWith<$Res>  {
   factory $SesoriInboxTodoMcpSignInCopyWith(SesoriInboxTodoMcpSignIn value, $Res Function(SesoriInboxTodoMcpSignIn) _then) = _$SesoriInboxTodoMcpSignInCopyWithImpl;
 @useResult
 $Res call({
- McpInventoryRequest inventory, String serverKey
+ McpInventoryRequest inventory, String serverKey, String? serverName
 });
 
 
@@ -2211,11 +2211,12 @@ class _$SesoriInboxTodoMcpSignInCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxTodoMcpSignIn
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? inventory = null,Object? serverKey = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? inventory = null,Object? serverKey = null,Object? serverName = freezed,}) {
   return _then(SesoriInboxTodoMcpSignIn(
 inventory: null == inventory ? _self.inventory : inventory // ignore: cast_nullable_to_non_nullable
 as McpInventoryRequest,serverKey: null == serverKey ? _self.serverKey : serverKey // ignore: cast_nullable_to_non_nullable
-as String,
+as String,serverName: freezed == serverName ? _self.serverName : serverName // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -2227,11 +2228,12 @@ as String,
 @JsonSerializable()
 
 class _SesoriInboxTodoMcpSignIn implements SesoriInboxTodoMcpSignIn {
-  const _SesoriInboxTodoMcpSignIn({required this.inventory, required this.serverKey});
+  const _SesoriInboxTodoMcpSignIn({required this.inventory, required this.serverKey, required this.serverName});
   factory _SesoriInboxTodoMcpSignIn.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoMcpSignInFromJson(json);
 
 @override final  McpInventoryRequest inventory;
 @override final  String serverKey;
+@override final  String? serverName;
 
 /// Create a copy of SesoriInboxTodoMcpSignIn
 /// with the given fields replaced by the non-null parameter values.
@@ -2246,18 +2248,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodoMcpSignIn&&(identical(other.inventory, inventory) || other.inventory == inventory)&&(identical(other.serverKey, serverKey) || other.serverKey == serverKey));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodoMcpSignIn&&(identical(other.inventory, inventory) || other.inventory == inventory)&&(identical(other.serverKey, serverKey) || other.serverKey == serverKey)&&(identical(other.serverName, serverName) || other.serverName == serverName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,inventory,serverKey);
+    return Object.hash(runtimeType,inventory,serverKey,serverName);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxTodoMcpSignIn(inventory: $inventory, serverKey: $serverKey)';
+    return 'SesoriInboxTodoMcpSignIn(inventory: $inventory, serverKey: $serverKey, serverName: $serverName)';
 }
 
 
@@ -2268,7 +2270,7 @@ abstract mixin class _$SesoriInboxTodoMcpSignInCopyWith<$Res> implements $Sesori
   factory _$SesoriInboxTodoMcpSignInCopyWith(_SesoriInboxTodoMcpSignIn value, $Res Function(_SesoriInboxTodoMcpSignIn) _then) = __$SesoriInboxTodoMcpSignInCopyWithImpl;
 @override @useResult
 $Res call({
- McpInventoryRequest inventory, String serverKey
+ McpInventoryRequest inventory, String serverKey, String? serverName
 });
 
 
@@ -2285,11 +2287,12 @@ class __$SesoriInboxTodoMcpSignInCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxTodoMcpSignIn
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? inventory = null,Object? serverKey = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? inventory = null,Object? serverKey = null,Object? serverName = freezed,}) {
   return _then(_SesoriInboxTodoMcpSignIn(
 inventory: null == inventory ? _self.inventory : inventory // ignore: cast_nullable_to_non_nullable
 as McpInventoryRequest,serverKey: null == serverKey ? _self.serverKey : serverKey // ignore: cast_nullable_to_non_nullable
-as String,
+as String,serverName: freezed == serverName ? _self.serverName : serverName // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

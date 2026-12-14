@@ -573,6 +573,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
   counts the sender's urgent notification To-dos, in any state, filed in the last 10 minutes; a refused one files and
   pushes nothing. One profile's cap check and filing run one at a time. An undelivered notification keeps its To-do:
   an urgent one waits there, and the agent is told to mention a requested one once in its next report.
+- An MCP sign-in To-do and its sheet name the server by its display name from the harness's MCP server list, read
+  when the To-do is filed (up to 5 s). When the list has no name for it, or a v1.16.0 bridge sent none, they show the
+  server's key unchanged.
 - The To-do's Sign in button (with a line under it saying the browser opens and the To-do closes by itself) opens one
   sign-in sheet for that server: it names the server and the agent, and shows three steps. It first starts the agent's
   session without running a turn (`POST /session/process/start` with a `SessionIdRequest`), so a Claude Code or Codex

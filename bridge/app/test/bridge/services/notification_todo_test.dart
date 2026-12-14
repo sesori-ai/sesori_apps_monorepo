@@ -31,6 +31,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
+import "../../helpers/fake_mcp_repository.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/scripted_session_notices.dart";
@@ -109,6 +110,7 @@ void main() {
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
       secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
+      mcp: FakeMcpRepository(),
       relays: InboxRelayRepository(dao: records, clock: testClock),
     );
     addTearDown(inbox.dispose);

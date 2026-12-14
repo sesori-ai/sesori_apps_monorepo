@@ -1104,14 +1104,14 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
               const SizedBox(height: PregoSpacing.lg),
               PregoButtonsSolid(
                 key: const Key("sesori-todo-mcp-sign-in"),
-                label: loc.sesoriTodoMcpSignIn(pendingSignIn.serverKey),
+                label: loc.sesoriTodoMcpSignIn(pendingSignIn.serverName ?? pendingSignIn.serverKey),
                 hierarchy: PregoButtonsSolidHierarchy.primary,
                 size: PregoButtonsSolidSize.md,
                 onPressed: () => unawaited(_signIn(context: context, todo: todo, signIn: pendingSignIn)),
               ),
               const SizedBox(height: PregoSpacing.sm),
               Text(
-                loc.sesoriTodoMcpSignInHelp(pendingSignIn.serverKey),
+                loc.sesoriTodoMcpSignInHelp(pendingSignIn.serverName ?? pendingSignIn.serverKey),
                 textAlign: TextAlign.center,
                 style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
               ),

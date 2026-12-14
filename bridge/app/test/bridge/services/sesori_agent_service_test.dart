@@ -82,6 +82,7 @@ import "package:test/test.dart";
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
+import "../../helpers/fake_mcp_repository.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/issue_report_test_support.dart";
@@ -281,6 +282,7 @@ void main() {
       work: work,
       messages: messages,
       secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
+      mcp: FakeMcpRepository(),
       relays: InboxRelayRepository(
         dao: SesoriToolRecordDao(database: db),
         clock: clock,
@@ -2610,6 +2612,7 @@ void main() {
         work: work,
         messages: messages,
         secrets: SecretService(secrets: EphemeralSecretRepository(), random: Random(0)),
+        mcp: FakeMcpRepository(),
         relays: InboxRelayRepository(
           dao: SesoriToolRecordDao(database: db),
           clock: clock,

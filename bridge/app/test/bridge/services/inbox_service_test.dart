@@ -50,6 +50,7 @@ import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/captured_output.dart";
+import "../../helpers/fake_mcp_repository.dart";
 import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/issue_report_test_support.dart";
 import "../../helpers/scripted_session_notices.dart";
@@ -113,6 +114,7 @@ class _RacingQuestionPages({required super.dao, required super.clock}) extends Q
 void main() {
   late AppDatabase db;
   late InboxService service;
+  late FakeMcpRepository mcp;
   late _RacingQuestionPages pages;
   late ScriptedSessionNotices notices;
   late SesoriAgent seo;
@@ -201,6 +203,7 @@ void main() {
     );
     messages = SesoriMessageRepository(dao: records, clock: ticking);
     secrets = EphemeralSecretRepository();
+    mcp = FakeMcpRepository();
     service = InboxService(
       agents: agents,
       profiles: profiles,
@@ -213,6 +216,7 @@ void main() {
       work: work,
       messages: SesoriMessageService(agents: agents, messages: messages, notices: notices, work: work),
       secrets: SecretService(secrets: secrets, random: Random(0)),
+      mcp: mcp,
       relays: InboxRelayRepository(dao: records, clock: ticking),
     );
     addTearDown(service.dispose);
@@ -723,6 +727,28 @@ void main() {
       return todo.id;
     }
 
+    // The harness names "linear" in its server list, and not "notion".
+    mcp.inventory = const McpInventoryResult.available(
+      scope: McpSessionScope(sessionId: "seo"),
+      entries: [
+        McpInventoryEntry.server(
+          serverTarget: McpServerTarget(
+            scope: McpSessionScope(sessionId: "seo"),
+            serverKey: "linear",
+          ),
+          name: " Linear ",
+          description: null,
+          endpointOrigin: null,
+          connection: McpConnectionState.unknown(),
+          authorization: McpAuthorizationState.required,
+          configuration: null,
+          tools: McpToolInventory.unavailable(),
+          actions: [],
+        ),
+      ],
+      servers: McpCatalogAvailability.available(),
+      connectors: McpCatalogAvailability.unknown(),
+    );
     final forSeo = await fileSignIn(forAgentId: seo.id, server: "linear");
     final forSesori = await fileSignIn(forAgentId: null, server: "linear");
     final otherServer = await fileSignIn(forAgentId: seo.id, server: "notion");
@@ -739,7 +765,14 @@ void main() {
           scope: McpSessionScope(sessionId: "seo"),
         ),
         serverKey: "linear",
+        serverName: "Linear",
       ),
+    );
+    expect(mcp.inventoryReads.first, ("fake", const McpSessionScope(sessionId: "seo")));
+    expect(
+      (filed[otherServer]?.kind as SesoriInboxTodoMcpSignIn?)?.serverName,
+      isNull,
+      reason: "a server the list doesn't name shows its key",
     );
     expect(
       filed[forSesori]?.kind,

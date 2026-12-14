@@ -1271,6 +1271,7 @@ class Orchestrator({
       messages: sesoriMessageService,
       relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
       secrets: secretService,
+      mcp: mcpRepository,
     );
     final secretRunService = SecretRunService(
       secrets: ephemeralSecretRepository,
