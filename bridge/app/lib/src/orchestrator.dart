@@ -3550,7 +3550,13 @@ class OrchestratorSession._({
     required RelayConnection connection,
     required Map<int, Object> activePhoneIncarnations,
   }) async {
-    var hasMessage = await firstRead;
+    // Frames parked behind a handshake still resolving, per connection.
+    final pendingHandshakes = <int, List<Uint8List>>{};
+    // A handshake reply that fails to send ends this loop, as it did when the
+    // handshake ran inline.
+    final handshakeFailure = Completer<bool>();
+    handshakeFailure.future.ignore();
+    var hasMessage = await Future.any([firstRead, handshakeFailure.future]);
     while (hasMessage) {
       processMessage:
       {
@@ -3578,6 +3584,7 @@ class OrchestratorSession._({
             case PhoneDisconnectedMessage(:final connId):
               Log.v("phone_disconnected connID=$connId");
               activePhoneIncarnations.remove(connId);
+              pendingHandshakes.remove(connId);
               _sseManager.unsubscribe(connID: connId);
               _sessionViewTracker.releaseConnection(connID: connId);
             case UnknownRelayControlMessage():
@@ -3602,184 +3609,261 @@ class OrchestratorSession._({
 
         Log.v("binary: connID=$connID payloadLen=${payload.length} firstByte=0x${payload[0].toRadixString(16)}");
 
+        // Frames of a connection whose handshake is still resolving wait
+        // behind it, in order.
+        if (pendingHandshakes[connID] case final parked?) {
+          parked.add(payload);
+          break processMessage;
+        }
         if (payload[0] == RelayProtocol.jsonStartByte) {
-          Log.v("JSON message (key exchange?)");
-          RelayMessage relayMessage;
-          try {
-            relayMessage = RelayMessage.fromJson(
-              jsonDecodeMap(utf8.decode(payload)),
-            );
-          } on Object catch (error, stackTrace) {
-            Log.w("failed to parse plaintext relay JSON from connID=$connID", error, stackTrace);
-            break processMessage;
-          }
-
-          Log.v("parsed: ${relayMessage.runtimeType}");
-
-          if (relayMessage is! RelayKeyExchange) {
-            Log.v("not a key exchange, skipping");
-            break processMessage;
-          }
-
-          final bridgeId = _bridgeRegistrationService.bridgeId;
-          if (bridgeId == null) {
-            Log.w("ignoring key exchange from connID=$connID: this bridge is not registered");
-            break processMessage;
-          }
-
-          KeyExchangeReply reply;
-          try {
-            final claim = await _keyExchangeManager.inspect(message: relayMessage);
-            reply = await _keyExchangeManager.respond(
-              decision: await _decideKeyExchange(claim: claim, connID: connID),
-              bridgeId: bridgeId,
-            );
-          } catch (e, st) {
-            Log.e("failed key exchange for connId $connID", e, st);
-            break processMessage;
-          }
-
-          switch (reply) {
-            case KeyExchangeRejectedReply(:final payload, :final reason):
-              Log.w("rejected key exchange from connID=$connID: ${reason.name}");
-              try {
-                _sendIfCurrent(connection: connection, connID: connID, payload: payload);
-              } on Object catch (error, stackTrace) {
-                if (_cancelled) {
-                  throw StateError("cancelled");
-                }
-                Log.w("failed to send key_exchange_rejected to connID=$connID", error, stackTrace);
-              }
-              break processMessage;
-            case KeyExchangeReadyReply():
-              Log.d("key exchange OK, sending ready to connID=$connID");
-          }
-
-          try {
-            final outcome = _sendIfCurrent(
+          // A key exchange can wait on the device-key directory, so it
+          // resolves off this loop and other connections keep flowing.
+          final parked = <Uint8List>[payload];
+          pendingHandshakes[connID] = parked;
+          unawaited(
+            _drainHandshake(
               connection: connection,
               connID: connID,
-              payload: reply.payload,
-            );
-            if (outcome == RelaySendOutcome.stale) {
-              throw StateError("relay connection changed before key exchange completed");
-            }
-            Log.i("phone connID=$connID activated (key exchange)");
-          } on Object catch (error, stackTrace) {
-            if (_cancelled) {
-              throw StateError("cancelled");
-            }
-            Error.throwWithStackTrace(
-              _HandshakeReplySendException(reply: "ready", connID: connID, cause: error),
-              stackTrace,
-            );
-          }
-
-          _markPhoneConnected(connID: connID, activePhoneIncarnations: activePhoneIncarnations);
+              parked: parked,
+              pendingHandshakes: pendingHandshakes,
+              activePhoneIncarnations: activePhoneIncarnations,
+            ).onError<Object>((error, stackTrace) {
+              if (!handshakeFailure.isCompleted) handshakeFailure.completeError(error, stackTrace);
+            }),
+          );
           break processMessage;
         }
 
-        Log.v(
-          "checking protocolVersion: payload[0]=0x${payload[0].toRadixString(16)} expected=0x${protocolVersion.toRadixString(16)}",
+        await _processEncryptedFrame(
+          connection: connection,
+          connID: connID,
+          payload: payload,
+          activePhoneIncarnations: activePhoneIncarnations,
         );
-        if (payload[0] == protocolVersion) {
-          List<int>? decrypted;
-          (Object, StackTrace)? decryptFailure;
-          try {
-            decrypted = await unframe(payload, encryptor: _sessionEncryptor);
-          } on Object catch (error, stackTrace) {
-            decryptFailure = (error, stackTrace);
-          }
-
-          final phoneIncarnation = activePhoneIncarnations[connID];
-          if (phoneIncarnation != null) {
-            if (decrypted == null) {
-              Log.w("failed to decrypt from connId $connID", decryptFailure?.$1, decryptFailure?.$2);
-              break processMessage;
-            }
-            Log.v("decrypted OK from connID=$connID, handling...");
-            _handleDecryptedMessage(
-              connection: connection,
-              connID: connID,
-              decrypted: decrypted,
-              phoneIncarnation: phoneIncarnation,
-              activePhoneIncarnations: activePhoneIncarnations,
-            );
-            Log.v("handled message from connID=$connID");
-            break processMessage;
-          }
-
-          if (decrypted == null) {
-            // Expected after a bridge restart: the room key is per run, so a
-            // phone still holding the previous key must re-run key exchange.
-            Log.d("not active, decrypt failed for connID=$connID — sending rekeyRequired");
-            final rekeyRequired = jsonEncode(
-              const RelayMessage.rekeyRequired().toJson(),
-            );
-            try {
-              _sendIfCurrent(
-                connection: connection,
-                connID: connID,
-                payload: Uint8List.fromList(utf8.encode(rekeyRequired)),
-              );
-            } on Object catch (error, stackTrace) {
-              if (_cancelled) {
-                throw StateError("cancelled");
-              }
-              Log.w("failed to send rekeyRequired to connID=$connID", error, stackTrace);
-            }
-            break processMessage;
-          }
-
-          RelayMessage parsedMessage;
-          try {
-            parsedMessage = RelayMessage.fromJson(
-              jsonDecodeMap(utf8.decode(decrypted)),
-            );
-          } on Object catch (error, stackTrace) {
-            Log.w("failed to parse decrypted relay message from inactive connID=$connID", error, stackTrace);
-            break processMessage;
-          }
-
-          if (parsedMessage is! RelayResume) {
-            break processMessage;
-          }
-
-          final ackJSON = utf8.encode(
-            jsonEncode(const RelayMessage.resumeAck().toJson()),
-          );
-          Uint8List encryptedAck;
-          try {
-            encryptedAck = await frame(ackJSON, encryptor: _sessionEncryptor);
-          } on Object catch (error, stackTrace) {
-            Log.w("failed to encrypt resume ack for connID=$connID", error, stackTrace);
-            break processMessage;
-          }
-
-          try {
-            final outcome = _sendIfCurrent(
-              connection: connection,
-              connID: connID,
-              payload: encryptedAck,
-            );
-            if (outcome == RelaySendOutcome.stale) {
-              throw StateError("relay connection changed before resume completed");
-            }
-          } on Object catch (error, stackTrace) {
-            if (_cancelled) {
-              throw StateError("cancelled");
-            }
-            Error.throwWithStackTrace(
-              _HandshakeReplySendException(reply: "resume ack", connID: connID, cause: error),
-              stackTrace,
-            );
-          }
-
-          Log.i("phone connID=$connID activated (resume)");
-          _markPhoneConnected(connID: connID, activePhoneIncarnations: activePhoneIncarnations);
-        }
       }
-      hasMessage = await iterator.moveNext();
+      hasMessage = await Future.any([iterator.moveNext(), handshakeFailure.future]);
+    }
+  }
+
+  /// Runs a connection's handshake and then the frames parked behind it, in
+  /// order, until none are left or the connection goes away
+  /// (`phone_disconnected` drops its entry from [pendingHandshakes]).
+  Future<void> _drainHandshake({
+    required RelayConnection connection,
+    required int connID,
+    required List<Uint8List> parked,
+    required Map<int, List<Uint8List>> pendingHandshakes,
+    required Map<int, Object> activePhoneIncarnations,
+  }) async {
+    bool isCurrent() => !_cancelled && identical(pendingHandshakes[connID], parked);
+    try {
+      while (parked.isNotEmpty && isCurrent()) {
+        final payload = parked.removeAt(0);
+        if (payload[0] != RelayProtocol.jsonStartByte) {
+          await _processEncryptedFrame(
+            connection: connection,
+            connID: connID,
+            payload: payload,
+            activePhoneIncarnations: activePhoneIncarnations,
+          );
+          continue;
+        }
+        final reply = await _resolveKeyExchange(connID: connID, payload: payload);
+        if (reply == null || !isCurrent()) continue;
+        _sendKeyExchangeReply(
+          connection: connection,
+          connID: connID,
+          reply: reply,
+          activePhoneIncarnations: activePhoneIncarnations,
+        );
+      }
+    } finally {
+      if (identical(pendingHandshakes[connID], parked)) pendingHandshakes.remove(connID);
+    }
+  }
+
+  /// Parses a plaintext frame and builds the key-exchange reply, or returns
+  /// null when the frame is not a key exchange that can be answered.
+  Future<KeyExchangeReply?> _resolveKeyExchange({required int connID, required Uint8List payload}) async {
+    RelayMessage relayMessage;
+    try {
+      relayMessage = RelayMessage.fromJson(jsonDecodeMap(utf8.decode(payload)));
+    } on Object catch (error, stackTrace) {
+      Log.w("failed to parse plaintext relay JSON from connID=$connID", error, stackTrace);
+      return null;
+    }
+    if (relayMessage is! RelayKeyExchange) {
+      Log.v("not a key exchange, skipping");
+      return null;
+    }
+
+    final bridgeId = _bridgeRegistrationService.bridgeId;
+    if (bridgeId == null) {
+      Log.w("ignoring key exchange from connID=$connID: this bridge is not registered");
+      return null;
+    }
+
+    try {
+      final claim = await _keyExchangeManager.inspect(message: relayMessage);
+      return await _keyExchangeManager.respond(
+        decision: await _decideKeyExchange(claim: claim, connID: connID),
+        bridgeId: bridgeId,
+      );
+    } catch (e, st) {
+      Log.e("failed key exchange for connId $connID", e, st);
+      return null;
+    }
+  }
+
+  void _sendKeyExchangeReply({
+    required RelayConnection connection,
+    required int connID,
+    required KeyExchangeReply reply,
+    required Map<int, Object> activePhoneIncarnations,
+  }) {
+    switch (reply) {
+      case KeyExchangeRejectedReply(:final payload, :final reason):
+        Log.w("rejected key exchange from connID=$connID: ${reason.name}");
+        try {
+          _sendIfCurrent(connection: connection, connID: connID, payload: payload);
+        } on Object catch (error, stackTrace) {
+          if (_cancelled) {
+            throw StateError("cancelled");
+          }
+          Log.w("failed to send key_exchange_rejected to connID=$connID", error, stackTrace);
+        }
+        return;
+      case KeyExchangeReadyReply():
+        Log.d("key exchange OK, sending ready to connID=$connID");
+    }
+
+    try {
+      final outcome = _sendIfCurrent(
+        connection: connection,
+        connID: connID,
+        payload: reply.payload,
+      );
+      if (outcome == RelaySendOutcome.stale) {
+        throw StateError("relay connection changed before key exchange completed");
+      }
+      Log.i("phone connID=$connID activated (key exchange)");
+    } on Object catch (error, stackTrace) {
+      if (_cancelled) {
+        throw StateError("cancelled");
+      }
+      Error.throwWithStackTrace(
+        _HandshakeReplySendException(reply: "ready", connID: connID, cause: error),
+        stackTrace,
+      );
+    }
+
+    _markPhoneConnected(connID: connID, activePhoneIncarnations: activePhoneIncarnations);
+  }
+
+  Future<void> _processEncryptedFrame({
+    required RelayConnection connection,
+    required int connID,
+    required Uint8List payload,
+    required Map<int, Object> activePhoneIncarnations,
+  }) async {
+    Log.v(
+      "checking protocolVersion: payload[0]=0x${payload[0].toRadixString(16)} expected=0x${protocolVersion.toRadixString(16)}",
+    );
+    if (payload[0] == protocolVersion) {
+      List<int>? decrypted;
+      (Object, StackTrace)? decryptFailure;
+      try {
+        decrypted = await unframe(payload, encryptor: _sessionEncryptor);
+      } on Object catch (error, stackTrace) {
+        decryptFailure = (error, stackTrace);
+      }
+
+      final phoneIncarnation = activePhoneIncarnations[connID];
+      if (phoneIncarnation != null) {
+        if (decrypted == null) {
+          Log.w("failed to decrypt from connId $connID", decryptFailure?.$1, decryptFailure?.$2);
+          return;
+        }
+        Log.v("decrypted OK from connID=$connID, handling...");
+        _handleDecryptedMessage(
+          connection: connection,
+          connID: connID,
+          decrypted: decrypted,
+          phoneIncarnation: phoneIncarnation,
+          activePhoneIncarnations: activePhoneIncarnations,
+        );
+        Log.v("handled message from connID=$connID");
+        return;
+      }
+
+      if (decrypted == null) {
+        // Expected after a bridge restart: the room key is per run, so a
+        // phone still holding the previous key must re-run key exchange.
+        Log.d("not active, decrypt failed for connID=$connID — sending rekeyRequired");
+        final rekeyRequired = jsonEncode(
+          const RelayMessage.rekeyRequired().toJson(),
+        );
+        try {
+          _sendIfCurrent(
+            connection: connection,
+            connID: connID,
+            payload: Uint8List.fromList(utf8.encode(rekeyRequired)),
+          );
+        } on Object catch (error, stackTrace) {
+          if (_cancelled) {
+            throw StateError("cancelled");
+          }
+          Log.w("failed to send rekeyRequired to connID=$connID", error, stackTrace);
+        }
+        return;
+      }
+
+      RelayMessage parsedMessage;
+      try {
+        parsedMessage = RelayMessage.fromJson(
+          jsonDecodeMap(utf8.decode(decrypted)),
+        );
+      } on Object catch (error, stackTrace) {
+        Log.w("failed to parse decrypted relay message from inactive connID=$connID", error, stackTrace);
+        return;
+      }
+
+      if (parsedMessage is! RelayResume) {
+        return;
+      }
+
+      final ackJSON = utf8.encode(
+        jsonEncode(const RelayMessage.resumeAck().toJson()),
+      );
+      Uint8List encryptedAck;
+      try {
+        encryptedAck = await frame(ackJSON, encryptor: _sessionEncryptor);
+      } on Object catch (error, stackTrace) {
+        Log.w("failed to encrypt resume ack for connID=$connID", error, stackTrace);
+        return;
+      }
+
+      try {
+        final outcome = _sendIfCurrent(
+          connection: connection,
+          connID: connID,
+          payload: encryptedAck,
+        );
+        if (outcome == RelaySendOutcome.stale) {
+          throw StateError("relay connection changed before resume completed");
+        }
+      } on Object catch (error, stackTrace) {
+        if (_cancelled) {
+          throw StateError("cancelled");
+        }
+        Error.throwWithStackTrace(
+          _HandshakeReplySendException(reply: "resume ack", connID: connID, cause: error),
+          stackTrace,
+        );
+      }
+
+      Log.i("phone connID=$connID activated (resume)");
+      _markPhoneConnected(connID: connID, activePhoneIncarnations: activePhoneIncarnations);
     }
   }
 

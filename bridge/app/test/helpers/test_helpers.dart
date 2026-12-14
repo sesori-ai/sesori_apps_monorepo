@@ -175,14 +175,19 @@ class FakeDeviceKeyDirectoryRepository({
   /// When non-null, every read throws this error, as a failed fetch does.
   Object? fetchError;
 
+  /// When non-null, every read waits for it first, as a slow fetch does.
+  Future<void>? delay;
+
   @override
   Future<bool> isEnrolled({required String deviceKey}) async {
+    await delay;
     if (fetchError case final error?) throw error;
     return enrolledDeviceKeys.contains(deviceKey);
   }
 
   @override
   Future<bool> legacyClientsRefused() async {
+    await delay;
     if (fetchError case final error?) throw error;
     return refusesLegacyClients;
   }

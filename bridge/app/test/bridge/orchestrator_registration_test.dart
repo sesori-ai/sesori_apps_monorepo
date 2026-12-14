@@ -407,6 +407,65 @@ void main() {
       await expectRejected(reply: reply, reason: KeyExchangeRejectedReason.legacyClientRefused, harness: relay.harness);
     });
 
+    test("a slow directory read stalls only its own connection, whose frames stay in order", () async {
+      final phoneA = await _SigningPhone.create(crypto: crypto);
+      final phoneB = await _SigningPhone.create(crypto: crypto);
+      final directory = FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phoneA.encodedDeviceKey});
+      final relay = await connect(directory: directory);
+
+      // Phone B is already connected when phone A's handshake starts.
+      final readyB = await _decryptReady(
+        response: await exchange(
+          socket: relay.socket,
+          messages: relay.messages,
+          connId: 8,
+          message: phoneB.legacyKeyExchange(),
+        ),
+        phoneKeyPair: phoneB.ephemeralKeyPair,
+      );
+      final encryptor = crypto.createSessionEncryptor(SecretKey(base64Url.decode(base64Url.normalize(readyB.roomKey))));
+
+      final directoryRead = Completer<void>();
+      directory.delay = directoryRead.future;
+      relay.socket.add(<int>[0, 7, ...utf8.encode(jsonEncode((await phoneA.signedKeyExchange()).toJson()))]);
+      // Parked behind A's handshake; only answered once A is active.
+      await _sendEncrypted(
+        socket: relay.socket,
+        connId: 7,
+        encryptor: encryptor,
+        message: const RelayMessage.request(
+          id: "a-request",
+          method: "GET",
+          path: "/global/health",
+          headers: {},
+          body: null,
+        ),
+      );
+      await _sendEncrypted(
+        socket: relay.socket,
+        connId: 8,
+        encryptor: encryptor,
+        message: const RelayMessage.request(
+          id: "b-request",
+          method: "GET",
+          path: "/global/health",
+          headers: {},
+          body: null,
+        ),
+      );
+
+      final bResponse = await _nextResponse(messages: relay.messages, encryptor: encryptor, requestId: "b-request");
+      expect(bResponse.id, "b-request", reason: "B is served while A's directory read is pending");
+
+      directoryRead.complete();
+      expect(await relay.messages.moveNext(), isTrue);
+      final readyFrame = relay.messages.current as List<int>;
+      expect(readyFrame.sublist(0, 2), [0, 7], reason: "A's ready comes before its parked request's response");
+      await _decryptReady(response: readyFrame.sublist(2), phoneKeyPair: phoneA.ephemeralKeyPair);
+      final aResponse = await _nextResponse(messages: relay.messages, encryptor: encryptor, requestId: "a-request");
+      expect(aResponse.id, "a-request");
+    });
+
     test("a directory fetch failure rejects legacy and signed exchanges alike", () async {
       final phone = await _SigningPhone.create(crypto: crypto);
       final directory = FakeDeviceKeyDirectoryRepository(enrolledDeviceKeys: {phone.encodedDeviceKey})
