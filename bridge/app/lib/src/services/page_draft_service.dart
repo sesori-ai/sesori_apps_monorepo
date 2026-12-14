@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../repositories/attachment_thumbnail_builder.dart";
 import "../repositories/filesystem_repository.dart";
 import "../repositories/prompt_upload_repository.dart";
+import "secret_service.dart";
 
 /// Turns a page an agent composed into the page the user sees: it enforces
 /// the page limits and copies the page's images, so the page keeps them
@@ -15,6 +16,7 @@ class PageDraftService({
   required final FilesystemRepository _filesystem,
   required final PromptUploadRepository _images,
   required final AttachmentThumbnailBuilder _imageReader,
+  required final SecretService _secrets,
 }) {
   static const int maxTitleLength = 200;
   static const int maxImages = 20;
@@ -58,6 +60,7 @@ class PageDraftService({
     required List<PageSection> existing,
   }) async {
     if (_limitProblem(sections: sections, existing: existing) case final problem?) return problem;
+    if (_secretProblem(sections: sections) case final problem?) return problem;
 
     final images = <String, _ReadImage>{};
     // The limit counts the whole page, so the stored copies are read again to size them.
@@ -122,13 +125,34 @@ class PageDraftService({
                       options: _options(options: options, copied: copied),
                     ),
                     PageTextDraft() => const PageQuestionKind.text(),
+                    PageSecretDraft(:final form, :final retention) => PageQuestionKind.secret(
+                      form: form,
+                      retention: retention,
+                    ),
                   },
-                  isRequired: question.isRequired,
+                  // An app that can't show a secret question skips it, so
+                  // requiring one would leave the page unanswerable there.
+                  isRequired: question.isRequired && question.kind is! PageSecretDraft,
                 ),
             ],
           ),
       ],
     );
+  }
+
+  /// A persistent secret question on a computer that can only keep secrets
+  /// for a day: the agent must ask for an ephemeral one instead, never get a
+  /// silent downgrade.
+  PageDraftProblem? _secretProblem({required List<PageSectionDraft> sections}) {
+    if (_secrets.canPersist) return null;
+    for (final section in sections) {
+      for (final question in section.questions) {
+        if (question.kind case PageSecretDraft(retention: PageSecretRetention.persistent)) {
+          return PagePersistentSecretUnavailable(questionId: question.id);
+        }
+      }
+    }
+    return null;
   }
 
   PageDraftProblem? _limitProblem({required List<PageSectionDraft> sections, required List<PageSection> existing}) {
@@ -145,7 +169,7 @@ class PageDraftService({
       if (!questionIds.add(question.id)) return PageDuplicateQuestionId(questionId: question.id);
       final options = switch (question.kind) {
         PageSingleChoiceDraft(:final options) || PageMultipleChoiceDraft(:final options) => options,
-        PageTextDraft() => const <PageOptionDraft>[],
+        PageTextDraft() || PageSecretDraft() => const <PageOptionDraft>[],
       };
       if (options.length > maxOptions) return PageTooManyOptions(questionId: question.id);
       final optionIds = <String>{};
@@ -169,7 +193,7 @@ class PageDraftService({
             PageSingleChoiceDraft(:final options) || PageMultipleChoiceDraft(:final options) => [
               for (final option in options) ?option.image,
             ],
-            PageTextDraft() => const <PageImageDraft>[],
+            PageTextDraft() || PageSecretDraft() => const <PageImageDraft>[],
           },
         ],
       ],
@@ -187,7 +211,7 @@ class PageDraftService({
             PageSingleChoice(:final options) || PageMultipleChoice(:final options) => [
               for (final option in options) ?option.image,
             ],
-            PageTextInput() || PageQuestionKindUnknown() => const <PageImage>[],
+            PageTextInput() || PageSecretInput() || PageQuestionKindUnknown() => const <PageImage>[],
           },
         ],
       ],
@@ -282,6 +306,9 @@ final class const PageMultipleChoiceDraft({required final List<PageOptionDraft> 
 
 final class const PageTextDraft() extends PageQuestionKindDraft;
 
+final class const PageSecretDraft({required final PageSecretForm form, required final PageSecretRetention retention})
+    extends PageQuestionKindDraft;
+
 final class const PageOptionDraft({
   required final String id,
   required final String label,
@@ -302,6 +329,10 @@ sealed class const PageDraftProblem() extends PageComposeResult;
 final class const PageOverLimit({required final PageLimit limit}) extends PageDraftProblem;
 
 final class const PageTooManyOptions({required final String questionId}) extends PageDraftProblem;
+
+/// Question [questionId] asks for a persistent secret, but this computer can
+/// keep secrets only in memory, for a day.
+final class const PagePersistentSecretUnavailable({required final String questionId}) extends PageDraftProblem;
 
 /// Question ids are unique within a page.
 final class const PageDuplicateQuestionId({required final String questionId}) extends PageDraftProblem;

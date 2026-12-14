@@ -312,7 +312,8 @@ class const QuestionPageQuestion({
             minLines: 3,
             onChanged: (text) => cubit.setText(questionId: question.id, text: text),
           ),
-          PageQuestionKindUnknown() => Text(
+          // Skipped like an unknown kind until this app has a secret field.
+          PageSecretInput() || PageQuestionKindUnknown() => Text(
             loc.questionPageUnsupportedQuestion,
             style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
           ),

@@ -872,7 +872,7 @@ final class const QuestionPageFinishedEvent({
                 switch (question.kind) {
                   PageSingleChoice(:final options) ||
                   PageMultipleChoice(:final options) => options.any((option) => option.image != null),
-                  PageTextInput() || PageQuestionKindUnknown() => false,
+                  PageTextInput() || PageSecretInput() || PageQuestionKindUnknown() => false,
                 },
           ),
     );

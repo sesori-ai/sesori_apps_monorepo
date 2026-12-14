@@ -52,12 +52,45 @@ class const PageAnswerTextBuilder() {
         for (final optionId in optionIds) _option(options: options, optionId: optionId),
       ].join(", "),
       (_, PageTextAnswer(:final text)) => userText(text: text),
-      // Submit validation lets no other pairing through.
-      (_, PageChoiceAnswer() || PageChoicesAnswer() || PageAnswerUnknown()) => "no answer",
+      (PageSecretInput(:final form, :final retention), PageSecretProvided(:final secretId)) => _secret(
+        secretId: secretId,
+        form: form,
+        retention: retention,
+      ),
+      // Submit validation lets no other pairing through, and the bridge swaps
+      // a secret for its id before anything is built from the answers.
+      (
+        _,
+        PageChoiceAnswer() ||
+            PageChoicesAnswer() ||
+            PageSecretKeyAnswer() ||
+            PageSecretLoginAnswer() ||
+            PageSecretProvided() ||
+            PageAnswerUnknown(),
+      ) =>
+        "no answer",
     };
     final note = answer?.note;
     return "- ${question.id} ${plainText(text: question.title)}: $value"
         "${note == null ? "" : "; note: ${userText(text: note)}"}";
+  }
+
+  String _secret({
+    required String secretId,
+    required PageSecretForm form,
+    required PageSecretRetention retention,
+  }) {
+    final formText = switch (form) {
+      PageSecretForm.key => "a key",
+      PageSecretForm.usernamePassword => "a username and password",
+      PageSecretForm.unknown => "a secret",
+    };
+    final retentionText = switch (retention) {
+      PageSecretRetention.persistent => "kept until the user deletes it",
+      PageSecretRetention.ephemeral => "kept for a day at most",
+      PageSecretRetention.unknown => "kept for now",
+    };
+    return "secret provided as secret_id $secretId: $formText, $retentionText; you never see its value";
   }
 
   String _option({required List<PageOption> options, required String optionId}) {

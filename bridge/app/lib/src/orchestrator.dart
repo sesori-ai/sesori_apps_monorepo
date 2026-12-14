@@ -128,6 +128,7 @@ import "repositories/question_repository.dart";
 import "repositories/scheduled_command_repository.dart";
 import "repositories/scheduled_task_repository.dart";
 import "repositories/scratch_repository.dart";
+import "repositories/secret_store.dart";
 import "repositories/sesori_agent_repository.dart";
 import "repositories/sesori_mcp_grant_repository.dart";
 import "repositories/sesori_message_repository.dart";
@@ -329,6 +330,7 @@ import "services/scheduled_task_compaction_service.dart";
 import "services/scheduled_task_occurrence_calculator.dart";
 import "services/scheduled_task_run_service.dart";
 import "services/scheduled_task_service.dart";
+import "services/secret_service.dart";
 import "services/sesori_agent_service.dart";
 import "services/sesori_guard_service.dart";
 import "services/sesori_mcp_access_service.dart";
@@ -990,10 +992,18 @@ class Orchestrator({
       notices: sessionNoticeService,
     );
     final agentPageRepository = AgentPageRepository(dao: AgentPagesDao(database: _database));
+    // No OS store yet, so nothing can persist: pages ask only for ephemeral
+    // secrets, which never outlive the bridge.
+    final secretService = SecretService(
+      persistent: MemorySecretStore(),
+      ephemeral: MemorySecretStore(),
+      random: Random.secure(),
+    );
     final pageDraftService = PageDraftService(
       filesystem: filesystemRepository,
       images: pageImageRepository,
       imageReader: const AttachmentThumbnailBuilder(),
+      secrets: secretService,
     );
     final agentPageService = AgentPageService(
       pages: agentPageRepository,
@@ -1003,6 +1013,7 @@ class Orchestrator({
       archive: archivedSessionValidator,
       notices: sessionNoticeService,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
+      secrets: secretService,
     );
     final questionPageRepository = QuestionPageRepository(
       dao: SesoriQuestionPageDao(database: _database),
@@ -1237,6 +1248,7 @@ class Orchestrator({
       work: workListService,
       messages: sesoriMessageService,
       relays: InboxRelayRepository(dao: sesoriToolRecordDao, clock: clock),
+      secrets: secretService,
     );
     final issueReportService = IssueReportService(
       agents: _sesoriAgents,
@@ -1596,6 +1608,7 @@ class Orchestrator({
       scheduledTaskTimer: scheduledTaskTimer,
       scheduledTaskFailurePushListener: scheduledTaskFailurePushListener,
       inboxService: inboxService,
+      secretService: secretService,
       inboxPushListener: inboxPushListener,
       localWireEventsController: localWireEventsController,
       bytesSentController: bytesSentController,
@@ -1766,6 +1779,7 @@ class OrchestratorSession._({
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
   required final ScheduledTaskFailurePushListener _scheduledTaskFailurePushListener,
   required final InboxService _inboxService,
+  required final SecretService _secretService,
   required final InboxPushListener _inboxPushListener,
   required Stream<CatalogImportProgress> catalogImportProgress,
   required Stream<SessionOptionsCacheUpdate> sessionOptionsCacheUpdates,
@@ -2322,6 +2336,7 @@ class OrchestratorSession._({
       attempt(_scheduledCommandService.dispose),
       attempt(_agentApprovalRepository.dispose),
       attempt(_agentPageRepository.dispose),
+      attempt(_secretService.dispose),
     ]);
     Log.v(
       "[shutdown] routed requests and relay completions drained "

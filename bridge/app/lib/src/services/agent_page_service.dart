@@ -13,6 +13,7 @@ import "agent_page_answer_notice_builder.dart";
 import "archived_session_validator.dart";
 import "page_draft_service.dart";
 import "page_submission_validator.dart";
+import "secret_service.dart";
 import "session_notice_service.dart";
 
 /// The pages agents send the user through Sesori's MCP server.
@@ -29,6 +30,7 @@ class AgentPageService({
   required final ArchivedSessionValidator _archive,
   required final SessionNoticeService _notices,
   required final AgentPageAnswerNoticeBuilder _noticeBuilder,
+  required final SecretService _secrets,
 }) {
   /// Copies the page's images and shows the page to the user. Returns at
   /// once: the answer reaches the session as a notice.
@@ -115,16 +117,26 @@ class AgentPageService({
     );
     if (invalid.isNotEmpty) return PageSubmitInvalid(questionIds: invalid);
 
+    // Secrets leave the answers before they are stored or told: only the
+    // session the notice goes to learns their ids.
+    final answers = await _secrets.intake(
+      page: stored.page,
+      answers: request.answers,
+      receiverSessionIds: {stored.page.displaySessionId ?? stored.page.sessionId},
+    );
     final settled = await _pages.settle(
       id: request.requestId,
-      outcome: AgentPageAnswered(answers: request.answers, note: request.note),
+      outcome: AgentPageAnswered(answers: answers, note: request.note),
     );
-    if (settled == null) return const PageSubmitAlreadySettled();
+    if (settled == null) {
+      await _secrets.discard(answers: answers);
+      return const PageSubmitAlreadySettled();
+    }
     Log.i("Page ${request.requestId} was answered");
     unawaited(
       _notices.deliver(
         sessionId: settled.displaySessionId ?? settled.sessionId,
-        build: () => _noticeBuilder.answered(page: settled, answers: request.answers, note: request.note),
+        build: () => _noticeBuilder.answered(page: settled, answers: answers, note: request.note),
         timing: SessionNoticeTiming.derived,
         onSent: null,
       ),

@@ -59,16 +59,23 @@ class const PageSubmissionValidator() {
         options,
       ).containsAll(chosen),
       (PageTextInput(), PageTextAnswer()) => true,
+      (PageSecretInput(form: PageSecretForm.key), PageSecretKeyAnswer(:final key)) => key.isNotEmpty,
+      (
+        PageSecretInput(form: PageSecretForm.usernamePassword),
+        PageSecretLoginAnswer(:final username, :final password),
+      ) =>
+        username.isNotEmpty && password.isNotEmpty,
       _ => false,
     };
   }
 
   /// Whether [answer] answers its question; a note alone or blank text
-  /// doesn't.
+  /// doesn't. [_fits] already refused an empty secret.
   bool _answers({required PageAnswer? answer}) => switch (answer?.value) {
     null || PageAnswerUnknown() => false,
     PageChoiceAnswer() => true,
     PageChoicesAnswer(:final optionIds) => optionIds.isNotEmpty,
     PageTextAnswer(:final text) => text.trim().isNotEmpty,
+    PageSecretKeyAnswer() || PageSecretLoginAnswer() || PageSecretProvided() => true,
   };
 }
