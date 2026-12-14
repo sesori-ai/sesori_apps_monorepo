@@ -76,6 +76,7 @@ import "listeners/session_mutation_listener.dart";
 import "listeners/session_options_changed_refresh_listener.dart";
 import "listeners/session_options_creation_refresh_listener.dart";
 import "listeners/session_wake_up_timer_listener.dart";
+import "listeners/tool_approval_todo_listener.dart";
 import "listeners/viewed_session_plugin_warmup_listener.dart";
 import "listeners/work_link_pull_request_listener.dart";
 import "models/bridge_config.dart";
@@ -1050,6 +1051,7 @@ class Orchestrator({
     final toolGroupApprovalService = ToolGroupApprovalService(
       approvals: agentApprovalRepository,
       sessions: sessionRepository,
+      agents: _sesoriAgents,
       autoApproval: permissionAutoApprovalService,
     );
     final pullRequestMonitorHost = BridgeSesoriToolHostImpl(
@@ -1593,6 +1595,7 @@ class Orchestrator({
       ),
       secretRunService: secretRunService,
       secretExpiryListener: SecretExpiryListener(expired: ephemeralSecretRepository.expired, runs: secretRunService),
+      toolApprovalTodoListener: ToolApprovalTodoListener(toolApprovals: toolGroupApprovalService, inbox: inboxService),
       mcpSignInTodoListener: McpSignInTodoListener(
         completed: mcpAuthenticationService.completed,
         inbox: inboxService,
@@ -1784,6 +1787,7 @@ class OrchestratorSession._({
   required final McpSignInTodoListener _mcpSignInTodoListener,
   required final SecretRunService _secretRunService,
   required final SecretExpiryListener _secretExpiryListener,
+  required final ToolApprovalTodoListener _toolApprovalTodoListener,
   required final WorkLinkPullRequestListener _workLinkPullRequestListener,
   required final ToolGroupApprovalService _toolGroupApprovalService,
   required final AgentApprovalRepository _agentApprovalRepository,
@@ -2074,6 +2078,7 @@ class OrchestratorSession._({
     _inboxActionDecisionListener.start();
     _mcpSignInTodoListener.start();
     _secretExpiryListener.start();
+    _toolApprovalTodoListener.start();
     // Withdraws the approvals an earlier bridge left: their secrets went with it.
     unawaited(_secretRunService.start());
     unawaited(_recoverSesori());
@@ -2440,6 +2445,7 @@ class OrchestratorSession._({
     await attempt(_inboxActionDecisionListener.dispose);
     await attempt(_mcpSignInTodoListener.dispose);
     await attempt(_secretExpiryListener.dispose);
+    await attempt(_toolApprovalTodoListener.dispose);
     await attempt(_workLinkPullRequestListener.dispose);
     // After its push and decision listeners; the SSE subscription goes with
     // the session's.

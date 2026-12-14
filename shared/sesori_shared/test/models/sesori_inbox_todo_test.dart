@@ -59,6 +59,15 @@ void main() {
       ("issue report", report, {"issueReport"}),
       ("notification", notification, {"notification"}),
       ("approval", approval, {"approval"}),
+      (
+        "reply token approval",
+        const SesoriInboxApproval.replyTokenCommand(
+          command: "mint-token {owner}",
+          sessionId: "session-1",
+          sessionTitle: null,
+        ),
+        {"approval"},
+      ),
     ];
     for (final (name, kind, keys) in cases) {
       test("$name round-trips under its own key only", () {

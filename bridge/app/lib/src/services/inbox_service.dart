@@ -128,6 +128,9 @@ final class const InboxCounts({
   required final int todos,
 });
 
+/// The user approved or denied the approval To-do [todoId].
+final class const InboxApprovalSettled({required final String todoId, required final bool approved});
+
 /// A newly filed item. It pushes at every priority: the auth server drops it
 /// on each device whose threshold is above [priority].
 final class const InboxItemPush({
@@ -202,6 +205,7 @@ class InboxService({
   final StreamController<InboxCounts> _countChanges = StreamController.broadcast();
   final StreamController<InboxItemPush> _filedItems = StreamController.broadcast();
   final StreamController<InboxActionDecision> _actionDecisions = StreamController.broadcast();
+  final StreamController<InboxApprovalSettled> _settledApprovals = StreamController.broadcast();
 
   /// The counts of a profile whenever an item is filed or settled.
   Stream<InboxCounts> get countChanges => _countChanges.stream;
@@ -213,6 +217,9 @@ class InboxService({
   /// [resumePending] each one decided before a restart that was never
   /// claimed.
   Stream<InboxActionDecision> get actionDecisions => _actionDecisions.stream;
+
+  /// Every approval To-do as the user approves or denies it.
+  Stream<InboxApprovalSettled> get settledApprovals => _settledApprovals.stream;
 
   /// Files a question page from the calling orchestrator.
   Future<InboxPageWriteResult> filePage({
@@ -601,6 +608,7 @@ class InboxService({
     final settled = await _todos.settleApproval(id: todoId, approved: approved);
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("Approval To-do $todoId was ${approved ? "approved" : "denied"}");
+    if (!_settledApprovals.isClosed) _settledApprovals.add(InboxApprovalSettled(todoId: todoId, approved: approved));
     await _emitCounts(profileId: settled.profileId);
     await _resolveTodoLinks(todo: settled);
     return const TodoSettleAccepted();
@@ -1094,6 +1102,7 @@ class InboxService({
     await _countChanges.close();
     await _filedItems.close();
     await _actionDecisions.close();
+    await _settledApprovals.close();
   }
 
   /// Sends [page]'s answer to the agent it was filed for, then ends the

@@ -58,6 +58,18 @@ abstract interface class SesoriToolHost() {
     required String title,
     required String body,
   });
+
+  /// As [requestApproval], for letting the group run [command] each time it
+  /// posts a PR reply, with the token it prints. A Sesori agent's request
+  /// is an approval To-do in its profile showing [command] as the user reads
+  /// it; another session's is the card [requestApproval] shows. [body]
+  /// describes it for apps that don't know the To-do.
+  Future<SesoriToolApproval> requestReplyTokenApproval({
+    required String sessionId,
+    required String title,
+    required String body,
+    required String command,
+  });
 }
 
 /// When a notice may reach a session whose agent is working.

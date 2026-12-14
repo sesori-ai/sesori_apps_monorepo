@@ -177,6 +177,7 @@ class AskedApproval({
   required final String title,
   required final String body,
   required final Completer<SesoriToolApprovalOutcome> answer,
+  final String? command,
 });
 
 /// Delivers each notice at once, running its claim, unless [hold] is set:
@@ -275,6 +276,19 @@ class FakeHost({required final MemoryStore records}) implements SesoriToolHost {
     if (approvesEverything) return const SesoriToolApprovalAllowed();
     final answer = Completer<SesoriToolApprovalOutcome>();
     asked.add(AskedApproval(sessionId: sessionId, title: title, body: body, answer: answer));
+    return SesoriToolApprovalShown(answer: answer.future);
+  }
+
+  @override
+  Future<SesoriToolApproval> requestReplyTokenApproval({
+    required String sessionId,
+    required String title,
+    required String body,
+    required String command,
+  }) async {
+    if (approvesEverything) return const SesoriToolApprovalAllowed();
+    final answer = Completer<SesoriToolApprovalOutcome>();
+    asked.add(AskedApproval(sessionId: sessionId, title: title, body: body, answer: answer, command: command));
     return SesoriToolApprovalShown(answer: answer.future);
   }
 

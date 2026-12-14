@@ -38,9 +38,9 @@ class const _OpenTodosHeading() extends StatelessWidget {
   }
 }
 
-/// An open approval in the To-dos tab: its tags, title, command and folder,
-/// and Approve, Deny and Always allow this secret right on the card. The card
-/// opens the approval in full.
+/// An open approval in the To-dos tab: its tags, title, command and, for a
+/// secret run, its folder, and its actions right on the card. The card opens
+/// the approval in full.
 class const _ApprovalCard({
   required final SesoriInboxTodo todo,
   required final SesoriInboxApproval approval,
@@ -104,6 +104,14 @@ class const _ApprovalCard({
                     ),
                   ],
                 ),
+                SesoriApprovalReplyTokenCommand(:final command) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _CommandBox(command: command),
+                    const SizedBox(height: PregoSpacing.lg),
+                    _ApprovalActions(todo: todo, send: send, blocked: null, alwaysAllowLabel: null, onSent: null),
+                  ],
+                ),
                 SesoriApprovalUnknown() => const _ApprovalUnsupported(),
               },
             ],
@@ -148,7 +156,10 @@ class const _ApprovalTags({required final SesoriInboxTodo todo, required final S
 /// "`<agent>` · `<session title>`", leaving out what is unknown.
 String _approvalFrom({required SesoriInboxTodo todo, required SesoriInboxApproval approval}) => [
   ?todo.forAgent?.name,
-  if (approval case SesoriApprovalSecretRun(:final sessionTitle?) when sessionTitle.trim().isNotEmpty) sessionTitle,
+  if (approval
+      case SesoriApprovalSecretRun(:final sessionTitle?) || SesoriApprovalReplyTokenCommand(:final sessionTitle?)
+      when sessionTitle.trim().isNotEmpty)
+    sessionTitle,
 ].join(" · ");
 
 /// [folder] with the user's home folder as `~`, when the path shows it: the
@@ -187,13 +198,14 @@ class const _ApprovalUnsupported() extends StatelessWidget {
   }
 }
 
-/// Approve, Deny and Always allow, each spinning while it sends, then why
-/// the last one did not go through. [onSent] runs once one went through.
+/// Approve, Deny and, given [alwaysAllowLabel], Always allow, each spinning
+/// while it sends, then why the last one did not go through. [onSent] runs
+/// once one went through.
 class const _ApprovalActions({
   required final SesoriInboxTodo todo,
   required final InboxSend<TodoOutcomeKind>? send,
   required final _Blocked? blocked,
-  required final String alwaysAllowLabel,
+  required final String? alwaysAllowLabel,
   required final VoidCallback? onSent,
 }) extends StatelessWidget {
   @override
@@ -239,13 +251,14 @@ class const _ApprovalActions({
               kind: TodoOutcomeKind.deny,
               decision: SesoriApprovalDecision.deny,
             ),
-            button(
-              key: "always-allow",
-              label: alwaysAllowLabel,
-              hierarchy: PregoButtonsSolidHierarchy.tertiary,
-              kind: TodoOutcomeKind.alwaysAllow,
-              decision: SesoriApprovalDecision.alwaysAllow,
-            ),
+            if (alwaysAllowLabel case final alwaysAllowLabel?)
+              button(
+                key: "always-allow",
+                label: alwaysAllowLabel,
+                hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                kind: TodoOutcomeKind.alwaysAllow,
+                decision: SesoriApprovalDecision.alwaysAllow,
+              ),
           ],
         ),
         _TodoSendFeedback(send: send, blocked: blocked),
@@ -272,9 +285,8 @@ class const _ApprovalActions({
   }
 }
 
-/// An approval in full: who asked, which secret, the folder and command,
-/// what running it means, and Deny, Approve and Always allow while it is
-/// open; or how it ended.
+/// An approval in full: who asked, what for, the command, what running it
+/// means, and its actions while it is open; or how it ended.
 class const _ApprovalDetail({
   required final SesoriInboxTodo todo,
   required final SesoriInboxApproval approval,
@@ -358,6 +370,30 @@ class const _ApprovalDetail({
                         ],
                       ],
                     ),
+                  SesoriApprovalReplyTokenCommand(:final command) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _ApprovalFacts(
+                        facts: [
+                          if (from.isNotEmpty) (loc.sesoriApprovalFrom, from),
+                          (loc.sesoriApprovalUsedFor, loc.sesoriApprovalReplyTokenUse),
+                        ],
+                      ),
+                      const SizedBox(height: PregoSpacing.lg),
+                      Text(
+                        loc.sesoriApprovalCommand,
+                        style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+                      ),
+                      const SizedBox(height: PregoSpacing.sm),
+                      _CommandBox(command: command),
+                      const SizedBox(height: PregoSpacing.lg),
+                      _InfoLine(text: loc.sesoriApprovalReplyTokenRunsAsYou),
+                      if (outcome == null) ...[
+                        const SizedBox(height: PregoSpacing.sm),
+                        _InfoLine(text: loc.sesoriApprovalReplyTokenEachReply),
+                      ],
+                    ],
+                  ),
                   // The bridge describes an action this app does not know.
                   SesoriApprovalUnknown() => QuestionPageMarkdown(data: todo.details, textStyle: null),
                 },
@@ -389,7 +425,10 @@ class const _ApprovalDetail({
                   todo: todo,
                   send: send,
                   blocked: blocked,
-                  alwaysAllowLabel: loc.sesoriApprovalAlwaysAllow,
+                  alwaysAllowLabel: switch (approval) {
+                    SesoriApprovalSecretRun() => loc.sesoriApprovalAlwaysAllow,
+                    SesoriApprovalReplyTokenCommand() || SesoriApprovalUnknown() => null,
+                  },
                   onSent: () => _closeRoute(route: route),
                 );
               },

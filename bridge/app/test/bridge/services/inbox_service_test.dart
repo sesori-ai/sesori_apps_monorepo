@@ -1640,6 +1640,9 @@ void main() {
     await expectLater(service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null)), refused);
     await expectLater(service.askTodo(todoId: todo.id, question: "Why?"), refused);
 
+    final heard = <(String, bool)>[];
+    final subscription = service.settledApprovals.listen((settled) => heard.add((settled.todoId, settled.approved)));
+    addTearDown(subscription.cancel);
     expect(await service.settleApproval(todoId: "todo-missing", approved: true), isNull);
     expect(await service.settleApproval(todoId: todo.id, approved: true), const TodoSettleAccepted());
     expect(await service.settleApproval(todoId: todo.id, approved: false), const TodoSettleAlreadySettled());
@@ -1653,6 +1656,8 @@ void main() {
       approval: approval,
     );
     expect(await service.settleApproval(todoId: denied.id, approved: false), const TodoSettleAccepted());
+    await pumpEventQueue();
+    expect(heard, [(todo.id, true), (denied.id, false)], reason: "once each");
     expect(
       (await todos.find(id: denied.id))?.state,
       isA<TodoCantDo>().having((state) => state.note, "note", TodoRepository.deniedApprovalNote),

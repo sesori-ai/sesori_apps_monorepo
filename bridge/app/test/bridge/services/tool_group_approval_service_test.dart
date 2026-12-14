@@ -4,6 +4,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/agent_approval_repository.dart";
 import "package:sesori_bridge/src/repositories/models/agent_approval.dart";
 import "package:sesori_bridge/src/repositories/models/agent_approval_change.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/tool_group_approval_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -12,6 +13,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
 const _monitor = SesoriToolGroupId("pr_monitor");
@@ -22,6 +24,7 @@ void main() {
   late FakeAutoApproval autoApproval;
   late ToolGroupApprovalService service;
   late List<PendingPermission> asked;
+  late List<ToolApprovalTodoRequest> todoRequests;
 
   Future<void> insertSession({required String sessionId, required String? parentSessionId}) async {
     await insertTestSession(
@@ -79,6 +82,7 @@ void main() {
     });
     addTearDown(subscription.cancel);
     autoApproval = FakeAutoApproval();
+    final agents = await loadTestSesoriAgents(database: db);
     service = ToolGroupApprovalService(
       approvals: approvals,
       sessions: singlePluginSessionRepository(
@@ -88,9 +92,26 @@ void main() {
         unseenCalculator: const SessionUnseenCalculator(),
       ),
       autoApproval: autoApproval,
+      agents: agents,
     );
+    todoRequests = [];
+    final todoSubscription = service.todoRequests.listen(todoRequests.add);
+    addTearDown(todoSubscription.cancel);
     await insertSession(sessionId: "root", parentSessionId: null);
     await insertSession(sessionId: "child", parentSessionId: "root");
+    await insertSession(sessionId: "agent", parentSessionId: null);
+    final profile = await (await loadTestSesoriProfiles(database: db)).createProfile(
+      name: "Work",
+      orchestratorPluginId: "fake",
+    );
+    await agents.addAgent(
+      profileId: profile.id,
+      role: SesoriAgentRole.agent,
+      name: "Reviewer",
+      label: null,
+      sessionId: "agent",
+      pluginId: "fake",
+    );
   });
 
   test("Allow shows the card and completes the request as allowed", () async {
@@ -166,5 +187,86 @@ void main() {
     expect(await request(sessionId: "gone"), SesoriToolApprovalOutcome.dropped);
     await pumpEventQueue();
     expect(asked, isEmpty);
+  });
+
+  group("reply token", () {
+    Future<SesoriToolApproval> askReplyToken({required String sessionId}) => service.requestReplyToken(
+      groupId: _monitor,
+      sessionId: sessionId,
+      title: "Use a new reply token command",
+      body: "Run `mint-token`?",
+      command: "mint-token --owner '{owner}'",
+    );
+
+    Future<SesoriToolApprovalOutcome> answerOf(SesoriToolApproval approval) async => switch (approval) {
+      SesoriToolApprovalShown(:final answer) => await answer,
+      _ => fail("expected a shown approval, got $approval"),
+    };
+
+    test("an agent's request is an approval To-do that settles the request", () async {
+      final outcome = answerOf(await askReplyToken(sessionId: "agent"));
+      await pumpEventQueue();
+
+      final filed = todoRequests.single;
+      expect(filed.asker.sessionId, "agent");
+      expect(filed.title, "Use a new reply token command");
+      expect(filed.details, "Run `mint-token`?");
+      expect(
+        filed.approval,
+        const SesoriInboxApproval.replyTokenCommand(
+          command: "mint-token --owner '{owner}'",
+          sessionId: "agent",
+          sessionTitle: null,
+        ),
+      );
+      expect(asked, isEmpty, reason: "no session card");
+
+      service.todoFiled(requestId: filed.requestId, todoId: "todo-1");
+      service.todoSettled(todoId: "todo-1", approved: true);
+      expect(await outcome, SesoriToolApprovalOutcome.allowed);
+    });
+
+    test("Deny rejects, and a failed filing drops", () async {
+      final denied = answerOf(await askReplyToken(sessionId: "agent"));
+      final failed = answerOf(await askReplyToken(sessionId: "agent"));
+      await pumpEventQueue();
+
+      service.todoFiled(requestId: todoRequests[0].requestId, todoId: "todo-1");
+      service.todoFiled(requestId: todoRequests[1].requestId, todoId: null);
+      service.todoSettled(todoId: "todo-1", approved: false);
+      expect(await denied, SesoriToolApprovalOutcome.rejected);
+      expect(await failed, SesoriToolApprovalOutcome.dropped);
+    });
+
+    test("another session's request shows the session card", () async {
+      final outcome = answerOf(await askReplyToken(sessionId: "root"));
+      await pumpEventQueue();
+
+      expect(todoRequests, isEmpty);
+      expect(asked.single.tool, "Use a new reply token command");
+      answer(permission: asked.single, reply: PermissionReply.once);
+      expect(await outcome, SesoriToolApprovalOutcome.allowed);
+    });
+
+    test("Approve everything allows an agent's request with no To-do", () async {
+      autoApproval.yoloSessionIds.add("agent");
+
+      expect(await askReplyToken(sessionId: "agent"), isA<SesoriToolApprovalAllowed>());
+      await pumpEventQueue();
+      expect(todoRequests, isEmpty);
+    });
+
+    test("a bridge stop drops requests being filed and waiting on a To-do", () async {
+      final filing = answerOf(await askReplyToken(sessionId: "agent"));
+      final waiting = answerOf(await askReplyToken(sessionId: "agent"));
+      await pumpEventQueue();
+      service.todoFiled(requestId: todoRequests[1].requestId, todoId: "todo-2");
+
+      service.dispose();
+
+      expect(await filing, SesoriToolApprovalOutcome.dropped);
+      expect(await waiting, SesoriToolApprovalOutcome.dropped);
+      expect(await askReplyToken(sessionId: "agent"), isA<SesoriToolApprovalDropped>());
+    });
   });
 }

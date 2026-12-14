@@ -50,7 +50,12 @@ void main() {
     notices: notices,
     sessions: sessions,
     settings: settings,
-    approvals: ToolGroupApprovalService(approvals: approvals, sessions: sessions, autoApproval: FakeAutoApproval()),
+    approvals: ToolGroupApprovalService(
+      approvals: approvals,
+      sessions: sessions,
+      autoApproval: FakeAutoApproval(),
+      agents: agents,
+    ),
     agents: agents,
   );
 

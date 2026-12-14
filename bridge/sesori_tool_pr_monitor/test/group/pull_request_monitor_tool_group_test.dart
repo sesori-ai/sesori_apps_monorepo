@@ -473,7 +473,8 @@ void main() {
       })).text,
       startsWith("Sent to the user for approval: the bridge runs the reply token command, so it needs their Allow."),
     );
-    expect(host.asked.single.title, "Sesori: PR monitor reply account");
+    expect(host.asked.single.title, "Use a new reply token command");
+    expect(host.asked.single.command, "mint-token {owner}");
     host.asked.single.answer.complete(SesoriToolApprovalOutcome.allowed);
     await pumpEventQueue();
     expect(

@@ -165,8 +165,10 @@ class SecretRunService({
     return SecretRunStart.waiting;
   }
 
-  /// The user answered the approval To-do [todoId]. Null when there is no
-  /// such approval.
+  /// The user answered the approval To-do [todoId], of any kind: it is
+  /// settled here, and a secret run's command runs or its session hears the
+  /// denial. Other kinds hear it from [InboxService.settledApprovals]. Null
+  /// when there is no such approval.
   Future<TodoSettleResult?> answer({required String todoId, required SesoriApprovalDecision decision}) async {
     final approved = switch (decision) {
       SesoriApprovalDecision.approve || SesoriApprovalDecision.alwaysAllow => true,
@@ -175,11 +177,9 @@ class SecretRunService({
     };
     final result = await _inbox.settleApproval(todoId: todoId, approved: approved);
     if (result is! TodoSettleAccepted) return result;
+    // Null for an approval of another kind.
     final run = _waiting.remove(todoId);
-    if (run == null) {
-      Log.w("Approval To-do $todoId had no waiting run");
-      return result;
-    }
+    if (run == null) return result;
     if (!approved) {
       _notify(
         sessionId: run.sessionId,

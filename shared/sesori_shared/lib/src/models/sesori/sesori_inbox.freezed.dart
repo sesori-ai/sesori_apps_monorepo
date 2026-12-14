@@ -1980,6 +1980,10 @@ SesoriInboxApproval _$SesoriInboxApprovalFromJson(
           return SesoriApprovalSecretRun.fromJson(
             json
           );
+                case 'replyTokenCommand':
+          return SesoriApprovalReplyTokenCommand.fromJson(
+            json
+          );
         
           default:
             return SesoriApprovalUnknown.fromJson(
@@ -2144,6 +2148,88 @@ as String,secretTitle: null == secretTitle ? _self.secretTitle : secretTitle // 
 as String,form: null == form ? _self.form : form // ignore: cast_nullable_to_non_nullable
 as PageSecretForm,retention: null == retention ? _self.retention : retention // ignore: cast_nullable_to_non_nullable
 as PageSecretRetention,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriApprovalReplyTokenCommand implements SesoriInboxApproval {
+  const SesoriApprovalReplyTokenCommand({required this.command, required this.sessionId, required this.sessionTitle,  String? $type}): $type = $type ?? 'replyTokenCommand';
+  factory SesoriApprovalReplyTokenCommand.fromJson(Map<String, dynamic> json) => _$SesoriApprovalReplyTokenCommandFromJson(json);
+
+/// The command as the user reads it: its arguments shell-quoted, with
+/// hidden characters escaped.
+ final  String command;
+/// The asking session, and its title; null when it has none.
+ final  String sessionId;
+ final  String? sessionTitle;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriApprovalReplyTokenCommandCopyWith<SesoriApprovalReplyTokenCommand> get copyWith => _$SesoriApprovalReplyTokenCommandCopyWithImpl<SesoriApprovalReplyTokenCommand>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriApprovalReplyTokenCommandToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriApprovalReplyTokenCommand&&(identical(other.command, command) || other.command == command)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,command,sessionId,sessionTitle);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxApproval.replyTokenCommand(command: $command, sessionId: $sessionId, sessionTitle: $sessionTitle)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriApprovalReplyTokenCommandCopyWith<$Res> implements $SesoriInboxApprovalCopyWith<$Res> {
+  factory $SesoriApprovalReplyTokenCommandCopyWith(SesoriApprovalReplyTokenCommand value, $Res Function(SesoriApprovalReplyTokenCommand) _then) = _$SesoriApprovalReplyTokenCommandCopyWithImpl;
+@useResult
+$Res call({
+ String command, String sessionId, String? sessionTitle
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriApprovalReplyTokenCommandCopyWithImpl<$Res>
+    implements $SesoriApprovalReplyTokenCommandCopyWith<$Res> {
+  _$SesoriApprovalReplyTokenCommandCopyWithImpl(this._self, this._then);
+
+  final SesoriApprovalReplyTokenCommand _self;
+  final $Res Function(SesoriApprovalReplyTokenCommand) _then;
+
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? command = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
+  return _then(SesoriApprovalReplyTokenCommand(
+command: null == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
+as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
