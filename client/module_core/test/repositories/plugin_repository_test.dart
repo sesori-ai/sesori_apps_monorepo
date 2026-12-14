@@ -718,6 +718,8 @@ const _managementPlugin = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _managementResponse = PluginManagementResponse(

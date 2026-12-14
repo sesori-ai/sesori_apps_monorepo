@@ -101,6 +101,10 @@ void main() {
       );
     });
 
+    test("names an unnamed account by its email", () {
+      expect(descriptor.accountDefaultName, PluginAccountDefaultName.accountEmail);
+    });
+
     test("does not advertise install with an explicit binary override", () {
       expect(
         descriptor.managementCapabilities(

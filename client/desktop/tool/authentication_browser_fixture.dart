@@ -152,6 +152,8 @@ class _FixtureService() implements PluginManagementService {
             mcpScopes: null,
             actionHint: null,
             failureReason: null,
+            accountsSupport: null,
+            accountDefaultName: null,
           ),
         ],
       ),

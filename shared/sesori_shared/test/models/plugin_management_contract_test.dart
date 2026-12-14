@@ -25,6 +25,8 @@ void main() {
     mcpScopes: {McpScopeKind.project, McpScopeKind.session},
     actionHint: null,
     failureReason: null,
+    accountsSupport: null,
+    accountDefaultName: null,
   );
 
   test("management response round-trips only read snapshot fields", () {
@@ -118,6 +120,30 @@ void main() {
 
     expect(PluginManagementMetadata.fromJson(json).accounts, accounts);
     expect(PluginManagementMetadata.fromJson(json..remove("accounts")).accounts, isEmpty);
+  });
+
+  test("account support and default name round-trip, read as null when omitted, and fail closed", () {
+    final declared = plugin.copyWith(
+      accountsSupport: HarnessAccountsSupport.unavailableOnThisPlatform,
+      accountDefaultName: HarnessAccountDefaultName.numbered,
+    );
+    expect(PluginManagementMetadata.fromJson(declared.toJson()), declared);
+
+    final older = PluginManagementMetadata.fromJson(
+      declared.toJson()
+        ..remove("accountsSupport")
+        ..remove("accountDefaultName"),
+    );
+    expect(older.accountsSupport, isNull);
+    expect(older.accountDefaultName, isNull);
+
+    final future = PluginManagementMetadata.fromJson(
+      declared.toJson()
+        ..["accountsSupport"] = "futureSupport"
+        ..["accountDefaultName"] = "futureName",
+    );
+    expect(future.accountsSupport, HarnessAccountsSupport.unknown);
+    expect(future.accountDefaultName, HarnessAccountDefaultName.unknown);
   });
 
   test("an add-account request carries an optional label", () {

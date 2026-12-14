@@ -21,8 +21,6 @@ import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/server_connection_config.dart";
 import "../capabilities/voice/voice_api.dart";
 import "../cubits/bridge_kind/bridge_kind_cubit.dart";
-import "../cubits/computer_switcher/computer_switcher_cubit.dart";
-import "../cubits/computer_switcher/computer_switcher_state.dart";
 import "../cubits/desktop_restart_offer/desktop_restart_offer_cubit.dart";
 import "../cubits/desktop_restart_offer/desktop_restart_offer_state.dart";
 import "../foundation/models/composer/composer_attachment.dart";
@@ -642,25 +640,6 @@ DesktopRestartOfferCubit testDesktopRestartOfferCubit({required DesktopRestartOf
   return cubit;
 }
 
-class MockComputerSwitcherCubit() extends Mock implements ComputerSwitcherCubit;
-
-/// A [ComputerSwitcherCubit] that works on one computer running on [platform].
-ComputerSwitcherCubit testComputerSwitcherCubit({required BridgePlatform platform}) {
-  final cubit = MockComputerSwitcherCubit();
-  when(() => cubit.state).thenReturn(
-    ComputerSwitcherState(
-      computers: [testBridgeSummary(platform: platform)],
-      targetId: null,
-      localId: null,
-      waitingCounts: const {},
-    ),
-  );
-  when(() => cubit.stream).thenAnswer((_) => const Stream.empty());
-  when(() => cubit.isClosed).thenReturn(false);
-  when(cubit.close).thenAnswer((_) async {});
-  return cubit;
-}
-
 BridgeSummary testBridgeSummary({
   String? id = _noString,
   String? name = _noString,
@@ -668,13 +647,12 @@ BridgeSummary testBridgeSummary({
   DateTime? addedAt = _noDateTime,
   DateTime? lastSeenAt = _noDateTime,
   BridgeRegistrationStatus status = BridgeRegistrationStatus.active,
-  BridgePlatform platform = BridgePlatform.macos,
 }) {
   return BridgeSummary(
     id: id ?? "br_test1234",
     name: name ?? "test-macbook",
     hostname: hostname,
-    platform: platform,
+    platform: BridgePlatform.macos,
     status: status,
     addedAt: addedAt ?? DateTime.utc(2026, 1, 1),
     lastSeenAt: lastSeenAt,

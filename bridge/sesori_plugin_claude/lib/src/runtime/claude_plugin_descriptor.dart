@@ -171,6 +171,10 @@ final class const ClaudePluginDescriptor({
     if (io.Platform.isMacOS || io.Platform.isLinux) PluginControlCapability.accounts,
   };
 
+  // `claude setup-token` reports no email to name the account by.
+  @override
+  PluginAccountDefaultName get accountDefaultName => PluginAccountDefaultName.numbered;
+
   @override
   Future<void> forgetAccount({
     required String accountId,

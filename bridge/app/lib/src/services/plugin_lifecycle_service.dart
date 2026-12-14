@@ -45,6 +45,9 @@ typedef RegisteredPluginMetadata = ({
   PluginBusyPromptHandling busyPromptHandling,
   Set<PluginMcpScopeKind> mcpScopes,
   Set<PluginSessionBranching> sessionBranching,
+
+  /// Set when the plugin offers added accounts, on this platform or another.
+  PluginAccountDefaultName? accountDefaultName,
 });
 
 typedef PluginStartupPolicy = ({
@@ -1557,6 +1560,16 @@ class PluginLifecycleService({
       actionHint: setup.actionHint ?? _managementActionHint(snapshot.state),
       failureReason: _failureReason(snapshot: snapshot),
       accounts: _accountsByPluginId[plugin.id] ?? const [],
+      accountsSupport: plugin.accountDefaultName == null
+          ? null
+          : _isManagementCapabilityAvailable(pluginId: plugin.id, capability: PluginControlCapability.accounts)
+          ? HarnessAccountsSupport.supported
+          : HarnessAccountsSupport.unavailableOnThisPlatform,
+      accountDefaultName: switch (plugin.accountDefaultName) {
+        PluginAccountDefaultName.accountEmail => HarnessAccountDefaultName.accountEmail,
+        PluginAccountDefaultName.numbered => HarnessAccountDefaultName.numbered,
+        null => null,
+      },
     );
   }
 

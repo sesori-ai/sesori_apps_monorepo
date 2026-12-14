@@ -9976,17 +9976,17 @@ abstract class AppLocalizations {
   /// **'Name'**
   String get harnessAccountsNameLabel;
 
-  /// No description provided for @harnessAccountsNameHintCodex.
+  /// No description provided for @harnessAccountsNameHintEmail.
   ///
   /// In en, this message translates to:
   /// **'Leave empty to use the account\'s email'**
-  String get harnessAccountsNameHintCodex;
+  String get harnessAccountsNameHintEmail;
 
-  /// No description provided for @harnessAccountsNameHintClaude.
+  /// No description provided for @harnessAccountsNameHintNumbered.
   ///
   /// In en, this message translates to:
   /// **'Leave empty to name it Account N'**
-  String get harnessAccountsNameHintClaude;
+  String get harnessAccountsNameHintNumbered;
 
   /// Button of the add account sheet that starts the new account's sign-in.
   ///

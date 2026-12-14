@@ -61,6 +61,25 @@ enum PluginManagementCapability() {
   unknown,
 }
 
+/// Whether a harness offers added accounts, as its plugin declares.
+enum HarnessAccountsSupport() {
+  supported,
+
+  /// The harness offers accounts, but not on the platform the bridge runs on.
+  unavailableOnThisPlatform,
+  unknown,
+}
+
+/// What the bridge names an added account the user left unnamed.
+enum HarnessAccountDefaultName() {
+  /// The account's email, once its sign-in completes.
+  accountEmail,
+
+  /// "Account N", numbered in the order accounts were added.
+  numbered,
+  unknown,
+}
+
 enum PluginAuthenticationState() {
   idle,
   inProgress,
@@ -203,6 +222,18 @@ sealed class PluginManagementMetadata with _$PluginManagementMetadata {
     // accounts, which honestly means none were added. Remove @Default once the
     // minimum supported bridge always sends it.
     @Default(<HarnessAccountSummary>[]) List<HarnessAccountSummary> accounts,
+
+    /// Whether this harness offers added accounts. Null when its plugin has no
+    /// accounts on any platform.
+    // COMPATIBILITY 2026-12-14 (v2.0.0): Bridges before harness accounts omit
+    // accountsSupport, which reads as null: no account UI. Nothing to remove
+    // later, since null keeps its meaning.
+    @JsonKey(unknownEnumValue: HarnessAccountsSupport.unknown) required HarnessAccountsSupport? accountsSupport,
+
+    /// What an unnamed added account is called. Null when the harness has no
+    /// accounts; older bridges omit it, which reads the same.
+    @JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown)
+    required HarnessAccountDefaultName? accountDefaultName,
   }) = _PluginManagementMetadata;
 
   factory fromJson(Map<String, dynamic> json) => _$PluginManagementMetadataFromJson(json);

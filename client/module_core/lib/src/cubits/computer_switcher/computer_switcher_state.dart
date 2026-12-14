@@ -27,10 +27,6 @@ final class const ComputerSwitcherState({
   /// names.
   String? get currentId => targetId ?? localId ?? computers.firstOrNull?.id;
 
-  /// The platform of the computer at [currentId], or `null` while it is not
-  /// in [computers].
-  BridgePlatform? get currentPlatform => computers.where((computer) => computer.id == currentId).firstOrNull?.platform;
-
   /// Whether the app works on a computer other than this surface's own. A
   /// missing target counts as this computer.
   bool get viewsAnotherComputer => targetId != null && targetId != localId;

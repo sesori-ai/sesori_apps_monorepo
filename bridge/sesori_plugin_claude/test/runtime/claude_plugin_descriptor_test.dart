@@ -94,6 +94,7 @@ void main() {
         Platform.isMacOS || Platform.isLinux,
         reason: "setup-token needs the host terminal, which exists only on macOS and Linux",
       );
+      expect(descriptor.accountDefaultName, PluginAccountDefaultName.numbered);
     });
 
     test("reports ready after ordered version and typed auth probes", () async {

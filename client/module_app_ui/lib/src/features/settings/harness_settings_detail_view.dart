@@ -196,10 +196,6 @@ class const _HarnessControlCard({
       PluginAuthenticationPresentationCancelling() ||
       PluginAuthenticationPresentationCancellingUncertain() => true,
     };
-    final accounts = HarnessAccountsAvailability.of(
-      plugin: plugin,
-      platform: context.select((ComputerSwitcherCubit cubit) => cubit.state.currentPlatform),
-    );
     final failureReason = _failureReason(plugin: plugin, install: install);
     // A specific start failure reason replaces the generic console hint.
     final actionHint = failureReason == null ? plugin.actionHint ?? plugin.setup.actionHint : null;
@@ -327,10 +323,11 @@ class const _HarnessControlCard({
               ],
             ),
           ),
-          if (accounts != HarnessAccountsAvailability.none) ...[
+          // A bridge that leaves accounts undeclared, or declares a newer kind, shows none.
+          if (plugin.accountsSupport case final support? when support != HarnessAccountsSupport.unknown) ...[
             const SizedBox(height: PregoSpacing.xl),
             _HarnessAccounts(
-              availability: accounts,
+              support: support,
               plugin: plugin,
               blocked: blocked || globalActionBlocked || action.blocksControls || authenticationActive,
               setupReady: setupReady,
@@ -405,10 +402,10 @@ class const _HarnessControlCard({
 }
 
 /// The computer's login, the added accounts with their actions, and "Add
-/// account". A Claude Code or Codex bridge on Windows offers no accounts yet
-/// and says so; elsewhere a bridge without them shows nothing.
+/// account", or a note when the harness declares accounts unavailable on this
+/// platform.
 class const _HarnessAccounts({
-  required final HarnessAccountsAvailability availability,
+  required final HarnessAccountsSupport support,
   required final PluginManagementMetadata plugin,
   required final bool blocked,
 
@@ -422,14 +419,14 @@ class const _HarnessAccounts({
     final loc = context.loc;
     final pluginId = plugin.setup.id;
     final canSignIn = !blocked && setupReady;
-    if (availability == HarnessAccountsAvailability.notOnWindows) {
+    if (support == HarnessAccountsSupport.unavailableOnThisPlatform) {
       return SettingsSection(
         title: loc.harnessAccountsTitle,
         child: PregoGroupedRows(
           color: context.prego.colors.bgSurface2,
           children: [
             PregoGroupedRow(
-              key: Key("harness_accounts_windows_$pluginId"),
+              key: Key("harness_accounts_unavailable_$pluginId"),
               icon: TablerRegular.info_circle,
               title: Text(loc.harnessAccountsWindowsUnavailable),
             ),
@@ -509,7 +506,14 @@ class const _HarnessAccounts({
               icon: TablerRegular.plus,
               title: Text(loc.harnessAccountsAdd),
               onTap: canSignIn
-                  ? () => unawaited(_addAccount(context: context, cubit: cubit, pluginId: pluginId))
+                  ? () => unawaited(
+                      _addAccount(
+                        context: context,
+                        cubit: cubit,
+                        pluginId: pluginId,
+                        defaultName: plugin.accountDefaultName,
+                      ),
+                    )
                   : null,
             ),
         ],

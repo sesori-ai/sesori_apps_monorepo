@@ -45,6 +45,8 @@ const _managed = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _externalOpenCode = PluginManagementMetadata(
@@ -65,6 +67,8 @@ const _externalOpenCode = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _authenticationRequired = PluginManagementMetadata(
@@ -86,6 +90,8 @@ const _authenticationRequired = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: "Log in to continue.",
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _response = PluginManagementResponse(
@@ -127,7 +133,6 @@ Widget _app({String initialLocation = "/settings/harnesses"}) {
     providers: [
       BlocProvider<ConnectionOverlayCubit>.value(value: StubConnectionOverlayCubit()),
       BlocProvider(create: (_) => testBridgeKindCubit(kind: null)),
-      BlocProvider<ComputerSwitcherCubit>.value(value: testComputerSwitcherCubit(platform: BridgePlatform.macos)),
     ],
     child: MaterialApp.router(
       routerConfig: router,
@@ -187,7 +192,6 @@ Widget _appPushedFromOpener({
     providers: [
       BlocProvider<ConnectionOverlayCubit>.value(value: StubConnectionOverlayCubit()),
       BlocProvider(create: (_) => testBridgeKindCubit(kind: null)),
-      BlocProvider<ComputerSwitcherCubit>.value(value: testComputerSwitcherCubit(platform: BridgePlatform.macos)),
     ],
     child: MaterialApp.router(
       routerConfig: router,

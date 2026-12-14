@@ -97,6 +97,8 @@ const _plugin = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 const _response = PluginManagementResponse(

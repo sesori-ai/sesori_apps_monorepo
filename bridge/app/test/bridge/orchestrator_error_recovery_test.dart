@@ -57,6 +57,7 @@ void main() {
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
+          accountDefaultName: null,
         ),
       ],
       disabledPluginIds: const {"opencode"},

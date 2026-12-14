@@ -8,7 +8,6 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -39,6 +38,8 @@ const _ready = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 
 PluginManagementMetadata _plugin({
@@ -111,12 +112,8 @@ void main() {
     String? detailId,
     double scale = 1,
     HarnessSettingsChrome chrome = HarnessSettingsChrome.modal,
-    BridgePlatform platform = BridgePlatform.macos,
-  }) => MultiBlocProvider(
-    providers: [
-      BlocProvider.value(value: cubit),
-      BlocProvider<ComputerSwitcherCubit>.value(value: testComputerSwitcherCubit(platform: platform)),
-    ],
+  }) => BlocProvider.value(
+    value: cubit,
     child: MaterialApp.router(
       theme: buildPregoThemeData(brightness: Brightness.light),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -1122,6 +1119,8 @@ void main() {
       setup: _ready.setup.copyWith(id: Harness.codex.name, displayName: "Codex"),
       managementCapabilities: {..._ready.managementCapabilities, PluginManagementCapability.accounts},
       accounts: const [HarnessAccountSummary(id: "work", label: "Work")],
+      accountsSupport: HarnessAccountsSupport.supported,
+      accountDefaultName: HarnessAccountDefaultName.accountEmail,
     );
 
     void stubStart() =>
@@ -1148,33 +1147,34 @@ void main() {
       expect(find.text("Add account"), findsOneWidget);
     });
 
-    testWidgets("a harness without accounts shows no section, off Windows", (tester) async {
-      phone(tester: tester);
-      publish(plugins: [codex.copyWith(managementCapabilities: _ready.managementCapabilities)]);
-      await tester.pumpWidget(app(detailId: Harness.codex.name));
-      await tester.pumpAndSettle();
+    for (final support in [null, HarnessAccountsSupport.unknown]) {
+      testWidgets("a harness declaring $support accounts shows no section", (tester) async {
+        phone(tester: tester);
+        publish(plugins: [codex.copyWith(accountsSupport: support, accountDefaultName: null)]);
+        await tester.pumpWidget(app(detailId: Harness.codex.name));
+        await tester.pumpAndSettle();
 
-      expect(find.text("Accounts"), findsNothing);
-      expect(find.text("Accounts aren't available on Windows yet."), findsNothing);
-    });
+        expect(find.text("Accounts"), findsNothing);
+        expect(find.text("Accounts aren't available on Windows yet."), findsNothing);
+      });
+    }
 
-    testWidgets("Claude Code and Codex on a Windows bridge say accounts aren't there yet", (tester) async {
+    testWidgets("a harness declaring accounts unavailable on this platform shows only the note", (tester) async {
       phone(tester: tester);
-      final claude = codex.copyWith(
-        setup: codex.setup.copyWith(id: Harness.claude.name, displayName: "Claude Code"),
-        managementCapabilities: _ready.managementCapabilities,
-        accounts: const [],
+      publish(
+        plugins: [
+          codex.copyWith(
+            managementCapabilities: _ready.managementCapabilities,
+            accounts: const [],
+            accountsSupport: HarnessAccountsSupport.unavailableOnThisPlatform,
+          ),
+        ],
       );
-      publish(plugins: [claude, _ready]);
-      await tester.pumpWidget(app(detailId: Harness.claude.name, platform: BridgePlatform.windows));
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
 
       expect(find.text("Accounts aren't available on Windows yet."), findsOneWidget);
       expect(find.text("Add account"), findsNothing);
-
-      await tester.pumpWidget(app(detailId: "ready", platform: BridgePlatform.windows));
-      await tester.pumpAndSettle();
-      expect(find.text("Accounts aren't available on Windows yet."), findsNothing);
     });
 
     testWidgets("signing in waits for a ready harness while Remove stays available", (tester) async {
@@ -1259,15 +1259,16 @@ void main() {
       );
     });
 
-    testWidgets("an empty name leaves naming to the bridge", (tester) async {
+    testWidgets("an empty name leaves naming to the bridge, whose declared default the hint names", (tester) async {
       phone(tester: tester);
       stubStart();
-      publish(plugins: [codex]);
+      publish(plugins: [codex.copyWith(accountDefaultName: HarnessAccountDefaultName.numbered)]);
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text("Add account"));
       await tester.pumpAndSettle();
+      expect(find.text("Leave empty to name it Account N"), findsOneWidget);
       await tester.tap(find.byKey(const Key("harness_account_add_sign_in")));
       await tester.pumpAndSettle();
 

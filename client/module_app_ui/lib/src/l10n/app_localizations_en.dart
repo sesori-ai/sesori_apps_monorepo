@@ -5890,10 +5890,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessAccountsNameLabel => 'Name';
 
   @override
-  String get harnessAccountsNameHintCodex => 'Leave empty to use the account\'s email';
+  String get harnessAccountsNameHintEmail => 'Leave empty to use the account\'s email';
 
   @override
-  String get harnessAccountsNameHintClaude => 'Leave empty to name it Account N';
+  String get harnessAccountsNameHintNumbered => 'Leave empty to name it Account N';
 
   @override
   String get harnessAccountsAddSignIn => 'Sign in';

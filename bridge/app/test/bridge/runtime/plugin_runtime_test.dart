@@ -2865,6 +2865,9 @@ class const _AccountsDescriptor({
   required final List<String> stateDirectories,
 }) extends _FakeDescriptor implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor {
   @override
+  PluginAccountDefaultName get accountDefaultName => PluginAccountDefaultName.numbered;
+
+  @override
   PluginAuthenticationOperation authenticate({
     required PluginAuthenticationTarget target,
     required PluginConfig config,

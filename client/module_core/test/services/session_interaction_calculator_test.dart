@@ -249,6 +249,8 @@ PluginManagementLoadResult managementFixture({
         mcpScopes: null,
         actionHint: runtimeActionHint,
         failureReason: failureReason,
+        accountsSupport: null,
+        accountDefaultName: null,
       ),
     ],
   ),

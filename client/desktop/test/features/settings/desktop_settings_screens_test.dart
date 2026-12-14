@@ -94,6 +94,8 @@ const PluginManagementMetadata _plugin = PluginManagementMetadata(
   mcpScopes: null,
   actionHint: null,
   failureReason: null,
+  accountsSupport: null,
+  accountDefaultName: null,
 );
 const PluginManagementResponse _pluginResponse = PluginManagementResponse(
   snapshotToken: "snapshot-1",

@@ -373,5 +373,7 @@ const _conflict = PluginAuthenticationConflict(
     mcpScopes: null,
     actionHint: "Sign in.",
     failureReason: null,
+    accountsSupport: null,
+    accountDefaultName: null,
   ),
 );

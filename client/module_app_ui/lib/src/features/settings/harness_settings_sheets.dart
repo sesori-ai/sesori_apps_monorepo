@@ -837,11 +837,12 @@ Future<void> _addAccount({
   required BuildContext context,
   required PluginManagementCubit cubit,
   required String pluginId,
+  required HarnessAccountDefaultName? defaultName,
 }) async {
   final label = await showPregoModal<String>(
     context: _flowPresentationContext(context: context),
     title: context.loc.harnessAccountsAdd,
-    builder: (_) => _AddAccountSheet(pluginId: pluginId),
+    builder: (_) => _AddAccountSheet(defaultName: defaultName),
   );
   if (label == null) return;
   final trimmed = label.trim();
@@ -851,7 +852,7 @@ Future<void> _addAccount({
   );
 }
 
-class const _AddAccountSheet({required final String pluginId}) extends StatefulWidget {
+class const _AddAccountSheet({required final HarnessAccountDefaultName? defaultName}) extends StatefulWidget {
   @override
   State<_AddAccountSheet> createState() => _AddAccountSheetState();
 }
@@ -878,11 +879,11 @@ class _AddAccountSheetState() extends State<_AddAccountSheet> {
             key: const Key("harness_account_name_field"),
             controller: _controller,
             label: loc.harnessAccountsNameLabel,
-            // Each hint names the harness' own fallback label; others get none.
-            hintText: switch (Harness.values.asNameMap()[widget.pluginId]) {
-              Harness.codex => loc.harnessAccountsNameHintCodex,
-              Harness.claude => loc.harnessAccountsNameHintClaude,
-              _ => null,
+            // The hint names what the bridge calls an unnamed account.
+            hintText: switch (widget.defaultName) {
+              HarnessAccountDefaultName.accountEmail => loc.harnessAccountsNameHintEmail,
+              HarnessAccountDefaultName.numbered => loc.harnessAccountsNameHintNumbered,
+              HarnessAccountDefaultName.unknown || null => null,
             },
             autofocus: true,
             autocorrect: false,

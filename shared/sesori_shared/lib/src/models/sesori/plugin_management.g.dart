@@ -118,6 +118,16 @@ _PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) =>
               )
               .toList() ??
           const <HarnessAccountSummary>[],
+      accountsSupport: $enumDecodeNullable(
+        _$HarnessAccountsSupportEnumMap,
+        json['accountsSupport'],
+        unknownValue: HarnessAccountsSupport.unknown,
+      ),
+      accountDefaultName: $enumDecodeNullable(
+        _$HarnessAccountDefaultNameEnumMap,
+        json['accountDefaultName'],
+        unknownValue: HarnessAccountDefaultName.unknown,
+      ),
     );
 
 Map<String, dynamic> _$PluginManagementMetadataToJson(
@@ -141,6 +151,9 @@ Map<String, dynamic> _$PluginManagementMetadataToJson(
   'actionHint': ?instance.actionHint,
   'failureReason': ?instance.failureReason,
   'accounts': instance.accounts.map((e) => e.toJson()).toList(),
+  'accountsSupport': ?_$HarnessAccountsSupportEnumMap[instance.accountsSupport],
+  'accountDefaultName':
+      ?_$HarnessAccountDefaultNameEnumMap[instance.accountDefaultName],
 };
 
 const _$PluginRuntimeStateEnumMap = {
@@ -188,6 +201,18 @@ const _$McpScopeKindEnumMap = {
   McpScopeKind.project: 'project',
   McpScopeKind.session: 'session',
   McpScopeKind.unknown: 'unknown',
+};
+
+const _$HarnessAccountsSupportEnumMap = {
+  HarnessAccountsSupport.supported: 'supported',
+  HarnessAccountsSupport.unavailableOnThisPlatform: 'unavailableOnThisPlatform',
+  HarnessAccountsSupport.unknown: 'unknown',
+};
+
+const _$HarnessAccountDefaultNameEnumMap = {
+  HarnessAccountDefaultName.accountEmail: 'accountEmail',
+  HarnessAccountDefaultName.numbered: 'numbered',
+  HarnessAccountDefaultName.unknown: 'unknown',
 };
 
 _HarnessAccountSummary _$HarnessAccountSummaryFromJson(Map json) =>

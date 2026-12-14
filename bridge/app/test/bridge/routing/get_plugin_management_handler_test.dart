@@ -56,6 +56,8 @@ const _response = PluginManagementResponse(
       mcpScopes: null,
       actionHint: null,
       failureReason: null,
+      accountsSupport: null,
+      accountDefaultName: null,
     ),
   ],
 );
