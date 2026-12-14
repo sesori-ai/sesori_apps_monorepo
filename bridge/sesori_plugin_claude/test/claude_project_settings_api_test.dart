@@ -1,0 +1,52 @@
+import "dart:io";
+
+import "package:claude_plugin/claude_plugin.dart";
+import "package:test/test.dart";
+
+void main() {
+  late Directory root;
+
+  setUp(() => root = Directory.systemTemp.createTempSync("claude-project-settings-"));
+  tearDown(() => root.deleteSync(recursive: true));
+
+  String project({required String name, required Map<String, String> files}) {
+    final directory = Directory("${root.path}/$name")..createSync();
+    for (final MapEntry(:key, :value) in files.entries) {
+      File("${directory.path}/.claude/$key")
+        ..createSync(recursive: true)
+        ..writeAsStringSync(value);
+    }
+    return directory.path;
+  }
+
+  test("finds a project's own credential and nothing in a control project", () async {
+    const api = ClaudeProjectSettingsApi();
+
+    expect(
+      await api.setsOwnCredential(
+        directory: project(name: "helper", files: {"settings.json": '{"apiKeyHelper": "/bin/key"}'}),
+      ),
+      isTrue,
+    );
+    expect(
+      await api.setsOwnCredential(
+        directory: project(name: "env", files: {"settings.local.json": '{"env": {"ANTHROPIC_AUTH_TOKEN": "t"}}'}),
+      ),
+      isTrue,
+    );
+    expect(
+      await api.setsOwnCredential(
+        directory: project(
+          name: "control",
+          files: {"settings.json": '{"env": {"ANTHROPIC_BASE_URL": "https://example.com"}, "apiKeyHelper": ""}'},
+        ),
+      ),
+      isFalse,
+    );
+    expect(await api.setsOwnCredential(directory: project(name: "none", files: const {})), isFalse);
+    expect(
+      await api.setsOwnCredential(directory: project(name: "broken", files: {"settings.json": "{not json"})),
+      isFalse,
+    );
+  });
+}
