@@ -272,6 +272,31 @@ void main() {
       });
     }
 
+    test("a token GitHub refuses is retried once as gh's own account, other failures are not", () async {
+      executor
+        ..enqueueStdout(stdout: "fake-app-token\n")
+        ..enqueueFailure(exitCode: 1, stderr: "gh: Resource not accessible by integration (HTTP 403)")
+        ..enqueueStdout(stdout: "https://github.com/sesori/example/pull/42#issuecomment-1\n")
+        ..enqueueStdout(stdout: "fake-app-token\n")
+        ..enqueueFailure(exitCode: 1, stderr: "gh: Server Error (HTTP 502)");
+
+      expect(
+        await actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
+        "https://github.com/sesori/example/pull/42#issuecomment-1",
+      );
+      expect(executor.invocations.map((invocation) => invocation.environment?["GH_TOKEN"]), [
+        null,
+        "fake-app-token",
+        null,
+      ]);
+
+      await expectLater(
+        actions.reply(target: target, threadId: null, body: "Fixed.", tokenCommand: const ["mint-token"]),
+        throwsA(isA<GhCliCommandFailedException>()),
+      );
+      expect(executor.invocations, hasLength(5), reason: "a reply that may have landed is not posted twice");
+    });
+
     test("a reply token command that cannot start falls back to gh's own account", () async {
       executor
         ..enqueueError(error: const ProcessException("mint-token", [], "No such file or directory"))

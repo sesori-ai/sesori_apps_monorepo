@@ -1,7 +1,8 @@
 import "../../repositories/models/pull_request_monitor_config.dart";
 
 /// What one `configure_pr_monitor` call changes; a null field stays as it
-/// is.
+/// is. Setting a reply token command is not part of it: that needs the
+/// user's Allow on its own.
 final class const PullRequestConfigChange({
   required final PullRequestAutoMergeDefaultChange? autoMerge,
   required final int? quietMinutes,
@@ -10,8 +11,19 @@ final class const PullRequestConfigChange({
   required final List<String>? replyLogins,
   required final List<String>? requiredReviewers,
   required final List<String>? ignoredChecks,
-  required final List<String>? replyTokenCommand,
+  required final bool clearReplyTokenCommand,
 }) {
+  /// Whether it changes nothing.
+  bool get isEmpty =>
+      autoMerge == null &&
+      quietMinutes == null &&
+      ciWaitMinutes == null &&
+      idleReminder == null &&
+      replyLogins == null &&
+      requiredReviewers == null &&
+      ignoredChecks == null &&
+      !clearReplyTokenCommand;
+
   /// Everything but the auto-merge default, which may need the user's Allow.
   PullRequestMonitorConfig settingsAppliedTo({required PullRequestMonitorConfig config}) => config.copyWith(
     quietMinutes: quietMinutes ?? config.quietMinutes,
@@ -24,7 +36,7 @@ final class const PullRequestConfigChange({
     replyLogins: replyLogins ?? config.replyLogins,
     requiredReviewers: requiredReviewers ?? config.requiredReviewers,
     ignoredChecks: ignoredChecks ?? config.ignoredChecks,
-    replyTokenCommand: replyTokenCommand ?? config.replyTokenCommand,
+    replyTokenCommand: clearReplyTokenCommand ? const [] : config.replyTokenCommand,
   );
 }
 

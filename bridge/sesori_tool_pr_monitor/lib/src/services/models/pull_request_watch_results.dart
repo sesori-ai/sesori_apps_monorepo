@@ -176,3 +176,12 @@ final class const PullRequestConfigApprovalDropped({
   required final PullRequestMonitorConfig config,
   required final PullRequestAutoMergeDefaultChange autoMerge,
 }) extends PullRequestConfigureResult;
+
+/// The reply token command waits for the user's Allow.
+final class const PullRequestReplyTokenCommandAwaitingApproval({required final PullRequestMonitorConfig config})
+    extends PullRequestConfigureResult;
+
+/// The Allow request for the reply token command could not be shown, so it
+/// is unchanged.
+final class const PullRequestReplyTokenCommandApprovalDropped({required final PullRequestMonitorConfig config})
+    extends PullRequestConfigureResult;

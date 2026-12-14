@@ -318,6 +318,63 @@ class PullRequestWatchService({
     }
   }
 
+  /// `configure_pr_monitor` with a reply token command: the bridge runs
+  /// [command] for every reply, so it first asks the user of
+  /// [askingSessionId], and [sessionId] hears their answer.
+  Future<PullRequestConfigureResult> configureReplyTokenCommand({
+    required String askingSessionId,
+    required String sessionId,
+    required List<String> command,
+  }) async {
+    final approval = await _host.requestApproval(
+      sessionId: askingSessionId,
+      title: PullRequestConfigDescriptionBuilder.replyTokenApprovalTitle,
+      body: _configDescriptions.replyTokenApprovalBody(command: command),
+    );
+    switch (approval) {
+      case SesoriToolApprovalAllowed():
+        return PullRequestConfigApplied(
+          config: await _updateConfig(update: (config) => config.copyWith(replyTokenCommand: command)),
+        );
+      case SesoriToolApprovalDropped():
+        return PullRequestReplyTokenCommandApprovalDropped(config: _config);
+      case SesoriToolApprovalShown(:final answer):
+        unawaited(_applyReplyTokenAnswer(sessionId: sessionId, command: command, answer: answer));
+        return PullRequestReplyTokenCommandAwaitingApproval(config: _config);
+    }
+  }
+
+  /// Saves [command] once the user allows it, then tells [sessionId] the
+  /// answer.
+  Future<void> _applyReplyTokenAnswer({
+    required String sessionId,
+    required List<String> command,
+    required Future<SesoriToolApprovalOutcome> answer,
+  }) async {
+    final bool allowed;
+    switch (await answer) {
+      case SesoriToolApprovalOutcome.dropped:
+        return;
+      case SesoriToolApprovalOutcome.rejected:
+        allowed = false;
+      case SesoriToolApprovalOutcome.allowed:
+        try {
+          await _updateConfig(update: (config) => config.copyWith(replyTokenCommand: command));
+        } on Exception catch (error, stackTrace) {
+          Log.w("PR monitor: saving the allowed reply token command failed", error, stackTrace);
+          return;
+        }
+        allowed = true;
+    }
+    await _host.deliverNotice(
+      sessionId: sessionId,
+      summary: _configDescriptions.replyTokenOutcomeSummary(allowed: allowed),
+      guidance: _configDescriptions.replyTokenOutcomeGuidance(allowed: allowed, config: _config),
+      timing: SesoriToolNoticeTiming.derived,
+      claim: null,
+    );
+  }
+
   /// Applies [autoMerge] once the user allows it, then tells [sessionId] the
   /// answer. The card described [shown]: timings and reply logins may change meanwhile, but if
   /// the auto-merge settings did, the Allow no longer matches and is dropped.

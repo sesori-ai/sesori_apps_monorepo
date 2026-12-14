@@ -164,8 +164,8 @@ enum PullRequestMonitorTool({
         "apply to every watch from its next poll, the reply token command to the next reply, and "
         "required reviewers to every watch without "
         "its own list from watch_pr; the auto-merge default applies to watches started afterwards. Turning "
-        "auto-merge on by default asks the user to allow it, and the result says whether it waits for their "
-        "answer. pr_watch_status shows the current settings.",
+        "auto-merge on by default or setting a reply token command asks the user to allow it, and the result says "
+        "whether it waits for their answer. pr_watch_status shows the current settings.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -214,8 +214,9 @@ enum PullRequestMonitorTool({
           "description":
               "The command and its arguments, run without a shell, that print a GitHub token for reply_on_pr, "
               "such as a GitHub App installation token minted for the owner. {owner} in an argument becomes the "
-              "PR's owner. When it fails or prints nothing, the reply posts as the local GitHub account. An empty "
-              "list leaves it unchanged. Default: none.",
+              "PR's owner. The token's account must be a reply login, as sesori-bot[bot] is by default. When the "
+              "command fails or prints nothing, the reply posts as the local GitHub account. Setting it asks the "
+              "user to allow it and goes in a call of its own; an empty list leaves it unchanged. Default: none.",
         },
         "clear_reply_token_command": {
           "type": "boolean",

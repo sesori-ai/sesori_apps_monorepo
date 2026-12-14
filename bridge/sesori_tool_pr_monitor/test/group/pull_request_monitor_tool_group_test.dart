@@ -429,6 +429,10 @@ void main() {
         "reply_token_command": ["mint"],
         "clear_reply_token_command": true,
       },
+      {
+        "reply_token_command": ["mint"],
+        "quiet_minutes": 5,
+      },
     ]) {
       await expectLater(configure(invalid), throwsA(isA<InvalidToolArguments>()), reason: "$invalid");
     }
@@ -446,7 +450,8 @@ void main() {
       })).text,
       "Saved. Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, "
       "and idle reminders are off. Replies starting with <!-- sesori-reply --> count as answers from the local "
-      "GitHub account, sesori-bot[bot]. Replies post as the local GitHub account. Readiness waits for no reviewer's approval by default. Ignored checks: cla.",
+      "GitHub account, sesori-bot[bot]. Replies post as the local GitHub account. Readiness waits for no reviewer's "
+      "approval by default. Ignored checks: cla.",
       reason: "empty reply_logins, required_reviewers, ignored_checks and reply_token_command leave them unchanged",
     );
     expect(
@@ -457,8 +462,8 @@ void main() {
       })).text,
       endsWith(
         "Replies starting with <!-- sesori-reply --> count as answers from the local GitHub account, review-app[bot], "
-        "octocat. Replies post as the local GitHub account. Readiness waits by default for approval of the head commit from octocat. Ignored checks: cla, "
-        "codecov.",
+        "octocat. Replies post as the local GitHub account. Readiness waits by default for approval of the head "
+        "commit from octocat. Ignored checks: cla, codecov.",
       ),
     );
 
@@ -466,6 +471,13 @@ void main() {
       (await configure({
         "reply_token_command": ["mint-token", "{owner}"],
       })).text,
+      startsWith("Sent to the user for approval: the bridge runs the reply token command, so it needs their Allow."),
+    );
+    expect(host.asked.single.title, "Sesori: PR monitor reply account");
+    host.asked.single.answer.complete(SesoriToolApprovalOutcome.allowed);
+    await pumpEventQueue();
+    expect(
+      (await configure({"quiet_minutes": 2})).text,
       contains(
         "Replies post with the token from `mint-token {owner}`, or as the local GitHub account when it gives none.",
       ),
@@ -474,6 +486,7 @@ void main() {
       (await configure({"clear_reply_token_command": true})).text,
       contains("Replies post as the local GitHub account."),
     );
+    host.asked.clear();
 
     final waiting = await configure({"auto_merge": "on", "repository": "Sesori/Example"});
     expect(waiting, isA<SesoriToolSuccess>());

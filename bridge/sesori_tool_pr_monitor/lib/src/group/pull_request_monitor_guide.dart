@@ -94,10 +94,10 @@ need the current state before the next report arrives.
 - Commit and push a fix **before** replying, so the reply can cite the commit.
 - Reply with `reply_on_pr`, passing `thread_id` for an inline thread and leaving it out for review summaries and PR
   comments. It starts the reply with the hidden marker `$sesoriReplyMarker`, which tells Sesori the feedback was
-  handled, and posts it as the Sesori Bot app when a reply token command is set. A reply you post another way must
-  start with that exact marker (or the older `$legacySesoriReplyPrefix`) and come from your account or a reply login
-  set with `configure_pr_monitor` (by default the Sesori Bot app, `sesori-bot[bot]`). Unmarked comments from a reply
-  login are feedback like anyone else's.
+  handled, and posts it as the token's account when a reply token command is set, such as the Sesori Bot app. A
+  reply you post another way must start with that exact marker (or the older `$legacySesoriReplyPrefix`) and come
+  from your account or a reply login set with `configure_pr_monitor` (by default the Sesori Bot app,
+  `sesori-bot[bot]`). Unmarked comments from a reply login are feedback like anyone else's.
 - Reply only once the feedback is handled: "Addressed in <commit>: …" or "Not addressed: <reason>". If work or a
   question remains, finish it or ask the user; never post an interim reply.
 - Resolve a thread only when you addressed it and `get_pr_feedback` marks it bot-only:
