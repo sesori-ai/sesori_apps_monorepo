@@ -202,6 +202,7 @@ class _FakeInbox() implements InboxService {
   Future<Todo> fileApproval({
     required SesoriAgent asker,
     required String title,
+    required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
   }) async {

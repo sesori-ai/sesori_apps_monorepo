@@ -109,6 +109,15 @@ void main() {
     expect(notice.notice.summary, isNot(contains(_key)));
   });
 
+  test("the approval To-do names the secret but its push does not", () async {
+    await service.run(caller: _receiver, secretId: "sec-1", command: "deploy");
+
+    final (:title, :pushTitle) = inbox.filedTitles.single;
+    expect(title, contains("API key"));
+    expect(pushTitle, SecretRunService.approvalPushTitle);
+    expect(pushTitle, isNot(contains("API key")));
+  });
+
   test("a denied run does not run and the session is told", () async {
     await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
     await service.answer(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.deny);
@@ -230,16 +239,19 @@ class _FakeInbox() implements InboxService {
   final List<String> withdrawn = [];
   List<Todo> open = [];
   String filedText = "";
+  final List<({String title, String pushTitle})> filedTitles = [];
 
   @override
   Future<Todo> fileApproval({
     required SesoriAgent asker,
     required String title,
+    required String pushTitle,
     required String details,
     required SesoriInboxApproval approval,
   }) async {
     final todo = _todo(id: "todo-${filed.length + 1}", sessionId: asker.sessionId);
     filed.add(todo);
+    filedTitles.add((title: title, pushTitle: pushTitle));
     filedText += "$title $details ${approval.toJson()}";
     return todo;
   }

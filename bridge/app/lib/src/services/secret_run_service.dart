@@ -68,6 +68,10 @@ class SecretRunService({
   static const int outputLimit = 64 * 1024;
   static const int maxCommandLength = 4000;
 
+  /// The approval's push text. The push passes the auth server unencrypted,
+  /// so it never names the secret; the To-do itself does.
+  static const String approvalPushTitle = "An agent wants to run a command with a secret";
+
   static const SecretOutputMasker _masker = SecretOutputMasker();
   static const SecretRunTextBuilder _builder = SecretRunTextBuilder();
 
@@ -144,6 +148,7 @@ class SecretRunService({
     final todo = await _inbox.fileApproval(
       asker: asker,
       title: "Run a command with “${secret.title}”",
+      pushTitle: approvalPushTitle,
       details: _builder.approvalDetails(secretTitle: secret.title, command: command, folder: run.folder),
       approval: SesoriInboxApproval.secretRun(
         command: command,
