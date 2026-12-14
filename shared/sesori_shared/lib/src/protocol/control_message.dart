@@ -75,10 +75,14 @@ sealed class ControlMessage with _$ControlMessage {
 
   /// helper → GUI: registration succeeded; carries [bridgeId] so the GUI can
   /// persist a readable copy for an offline-unregister fallback (logout when the
-  /// helper is unreachable).
+  /// helper is unreachable). [identityKey] is the bridge's Ed25519 identity
+  /// public key (standard base64 of the raw 32 bytes): the helper holds only an
+  /// access token, so the GUI registers the key with the auth server using its
+  /// own refresh token. Null until the helper has an identity key store.
   @FreezedUnionValue("registered")
   const factory registered({
     required String bridgeId,
+    required String? identityKey,
   }) = ControlRegistered;
 
   /// GUI → helper (push): the verified update Desktop could restart into, or

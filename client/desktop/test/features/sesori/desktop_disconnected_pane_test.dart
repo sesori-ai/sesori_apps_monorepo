@@ -213,6 +213,7 @@ void main() {
           addedAt: DateTime.utc(2026, 1, 1),
           lastSeenAt: DateTime.utc(2026, 9, 1),
           kind: null,
+          identityKey: null,
         ),
       ],
     );
@@ -681,6 +682,7 @@ BridgeSummary _computer({
   addedAt: DateTime.utc(2026, 1, 1),
   lastSeenAt: null,
   kind: kind,
+  identityKey: null,
 );
 
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;

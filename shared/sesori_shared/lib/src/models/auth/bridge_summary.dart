@@ -27,6 +27,19 @@ sealed class BridgeSummary with _$BridgeSummary {
     /// server predates the field, or it reports a kind this client does not
     /// know yet.
     @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) required BridgeKind? kind,
+
+    /// The bridge's Ed25519 identity public key (standard base64 of the raw 32
+    /// bytes) from the auth server's key directory. Null when the bridge has
+    /// not registered one yet, or the server predates the key directory.
+    required String? identityKey,
+
+    /// Whether an app may accept an unsigned legacy `ready` from this bridge.
+    /// The server sets it only for a keyless record created before the key
+    /// directory existed, and it only ever goes from true to false.
+    // COMPATIBILITY 2026-12-14 (v2.0.0): auth servers before the key directory omit this field. None of their
+    // records has an identity key, so every bridge they list may still answer with the legacy handshake, and
+    // absence means true. Make it required once every deployed auth server sends it.
+    @Default(true) bool legacyHandshakeAllowed,
   }) = _BridgeSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$BridgeSummaryFromJson(json);

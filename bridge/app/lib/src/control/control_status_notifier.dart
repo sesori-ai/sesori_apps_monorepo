@@ -113,7 +113,7 @@ class ControlStatusNotifier({
 
   void _handleRegistered(String bridgeId) {
     _bridgeId = bridgeId;
-    _send(ControlMessage.registered(bridgeId: bridgeId));
+    _send(ControlMessage.registered(bridgeId: bridgeId, identityKey: null));
   }
 
   /// After a control-channel blip the GUI may have missed edge-triggered
@@ -125,7 +125,7 @@ class ControlStatusNotifier({
     if (state != ControlChannelConnectionState.connected) return;
     final bridgeId = _bridgeId;
     if (bridgeId != null) {
-      _send(ControlMessage.registered(bridgeId: bridgeId));
+      _send(ControlMessage.registered(bridgeId: bridgeId, identityKey: null));
     }
     _pushStatus(force: true);
   }

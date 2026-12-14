@@ -592,6 +592,7 @@ class _FakeAuthServer() {
             addedAt: DateTime.utc(2026, 8, 30),
             lastSeenAt: null,
             kind: null,
+            identityKey: null,
           ).toJson(),
         );
         return;

@@ -657,10 +657,11 @@ String toString() {
 @JsonSerializable()
 
 class ControlRegistered implements ControlMessage {
-  const ControlRegistered({required this.bridgeId,  String? $type}): $type = $type ?? 'registered';
+  const ControlRegistered({required this.bridgeId, required this.identityKey,  String? $type}): $type = $type ?? 'registered';
   factory ControlRegistered.fromJson(Map<String, dynamic> json) => _$ControlRegisteredFromJson(json);
 
  final  String bridgeId;
+ final  String? identityKey;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -679,18 +680,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlRegistered&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlRegistered&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId)&&(identical(other.identityKey, identityKey) || other.identityKey == identityKey));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,bridgeId);
+    return Object.hash(runtimeType,bridgeId,identityKey);
 }
 
 @override
 String toString() {
-    return 'ControlMessage.registered(bridgeId: $bridgeId)';
+    return 'ControlMessage.registered(bridgeId: $bridgeId, identityKey: $identityKey)';
 }
 
 
@@ -701,7 +702,7 @@ abstract mixin class $ControlRegisteredCopyWith<$Res> implements $ControlMessage
   factory $ControlRegisteredCopyWith(ControlRegistered value, $Res Function(ControlRegistered) _then) = _$ControlRegisteredCopyWithImpl;
 @useResult
 $Res call({
- String bridgeId
+ String bridgeId, String? identityKey
 });
 
 
@@ -718,10 +719,11 @@ class _$ControlRegisteredCopyWithImpl<$Res>
 
 /// Create a copy of ControlMessage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,Object? identityKey = freezed,}) {
   return _then(ControlRegistered(
 bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
-as String,
+as String,identityKey: freezed == identityKey ? _self.identityKey : identityKey // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

@@ -23,6 +23,8 @@ void main() {
 
       final kxMsg = RelayMessage.keyExchange(
         publicKey: base64Url.encode(phonePub.bytes).replaceAll("=", ""),
+        deviceKey: null,
+        signature: null,
       ) as RelayKeyExchange;
 
       final response = await manager.handleKeyExchange(message: kxMsg);
@@ -41,6 +43,8 @@ void main() {
       final phonePub = await phoneKp.extractPublicKey();
       final kxMsg = RelayMessage.keyExchange(
         publicKey: base64Url.encode(phonePub.bytes).replaceAll("=", ""),
+        deviceKey: null,
+        signature: null,
       ) as RelayKeyExchange;
 
       final encrypted = await manager.handleKeyExchange(message: kxMsg);
@@ -63,6 +67,8 @@ void main() {
       final phonePub = await phoneKp.extractPublicKey();
       final kxMsg = RelayMessage.keyExchange(
         publicKey: base64Url.encode(phonePub.bytes).replaceAll("=", ""),
+        deviceKey: null,
+        signature: null,
       ) as RelayKeyExchange;
 
       final response = await manager.handleKeyExchange(message: kxMsg);
@@ -80,6 +86,8 @@ void main() {
         final phonePub = await phoneKp.extractPublicKey();
         final kxMsg = RelayMessage.keyExchange(
           publicKey: base64Url.encode(phonePub.bytes).replaceAll("=", ""),
+          deviceKey: null,
+          signature: null,
         ) as RelayKeyExchange;
 
         final result = await manager.handleKeyExchange(message: kxMsg);
@@ -101,6 +109,8 @@ void main() {
         final phonePub = await phoneKp.extractPublicKey();
         final kxMsg = RelayMessage.keyExchange(
           publicKey: base64Url.encode(phonePub.bytes).replaceAll("=", ""),
+          deviceKey: null,
+          signature: null,
         ) as RelayKeyExchange;
         return await manager.handleKeyExchange(message: kxMsg);
       }

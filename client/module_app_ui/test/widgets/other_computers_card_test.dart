@@ -21,6 +21,7 @@ BridgeSummary _computer({required String id, required BridgeRegistrationStatus s
   addedAt: DateTime.utc(2026),
   lastSeenAt: null,
   kind: null,
+  identityKey: null,
 );
 
 BridgeSummary _online(String id) => _computer(id: id, status: BridgeRegistrationStatus.active);

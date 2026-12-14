@@ -23,6 +23,8 @@ void main() {
         addedAt: DateTime.utc(2026, 6, 1, 12),
         lastSeenAt: DateTime.utc(2026, 6, 10, 9, 30),
         kind: BridgeKind.desktop,
+        identityKey: "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+        legacyHandshakeAllowed: false,
       );
 
       final json = original.toJson();
@@ -33,7 +35,29 @@ void main() {
       expect(json["platform"], equals("macos"));
       expect(json["status"], equals("active"));
       expect(json["kind"], equals("desktop"));
+      expect(json["identityKey"], equals("11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="));
+      expect(json["legacyHandshakeAllowed"], isFalse);
       expect(restored, equals(original));
+    });
+
+    test("parses a summary from a server before the key directory", () {
+      // Such a server has no identity keys, so every bridge it lists may
+      // still answer with the legacy handshake.
+      final restored = BridgeSummary.fromJson(_summaryJson(platform: "macos", status: "active"));
+
+      expect(restored.identityKey, isNull);
+      expect(restored.legacyHandshakeAllowed, isTrue);
+    });
+
+    test("parses the identity key and the legacy flag", () {
+      final restored = BridgeSummary.fromJson({
+        ..._summaryJson(platform: "macos", status: "active"),
+        "identityKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+        "legacyHandshakeAllowed": false,
+      });
+
+      expect(restored.identityKey, equals("11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="));
+      expect(restored.legacyHandshakeAllowed, isFalse);
     });
 
     test("parses the display name and the hostname", () {

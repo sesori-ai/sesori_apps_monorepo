@@ -73,8 +73,8 @@ and safe for v1.16 clients and today's bridges.
   `/auth/logout`. An access token alone can never add, replace or delete a key.
 - Keys travel as standard base64 with padding (44 characters for 32 bytes, one spelling per key).
 - Readable with an access token (public keys are harmless to leak):
-  - `BridgeSummary.identityKey` (nullable) and `BridgeSummary.legacyHandshakeAllowed`, in `/auth/me` and
-    `GET /auth/bridges`;
+  - `BridgeSummary.identityKey` (nullable) and `BridgeSummary.legacyHandshakeAllowed`, in `GET /auth/bridges` (the
+    only endpoint that returns `BridgeSummary`; `/auth/me` no longer lists bridges);
   - `GET /auth/device-keys` → `{deviceKeys: [{publicKey, createdAt}], legacyClientsRefused}`.
 - `legacyHandshakeAllowed` is computed by the server: true only for a bridge record with no `identityKey` that was
   created **before** this deploy. Records created by the new server carry a marker, so a record that an access-token
@@ -86,16 +86,16 @@ and safe for v1.16 clients and today's bridges.
 - No new env keys and no relay changes.
 
 **Desktop-hosted bridges.** They get only an access token over the control channel (`ControlMessage.tokenResponse`) and
-have no refresh token. The bridge sends its bridge id and public key to the desktop app in a new control message, and
-the app registers it with its own refresh token.
+have no refresh token. The bridge sends its public key to the desktop app as `identityKey` on the existing `registered`
+control message (beside `bridgeId`), and the app registers it with its own refresh token.
 
 **Handshake v2.** It keeps the same frames and round trip; the existing messages get new nullable fields, so v1.16
 peers still parse them.
-- `key_exchange{publicKey: E_p, deviceKey: I_p, signature: Sign_Ip("sesori-kx-v2/phone" ‖ E_p)}`
+- `key_exchange{publicKey: E_p, deviceKey: I_p, signature: Sign_Ip("sesori-kx-v2/phone" ‖ E_p ‖ I_p)}`
 - The bridge checks the signature and checks that `I_p` is in the account's directory. It refetches the list on a
   miss, and before use when the cache is older than 10 minutes. If the fetch fails, it rejects.
 - Reply: `E_b ‖ enc(ready{publicKey, roomKey, bridgeId, identityKey: I_b, signature: Sign_Ib("sesori-kx-v2/bridge" ‖ E_p ‖ E_b ‖ I_p ‖ bridgeId)})`.
-- The phone checks that `I_b` equals the directory key for `bridgeId` (refetching `/auth/me` once on a miss or a
+- The phone checks that `I_b` equals the directory key for `bridgeId` (refetching `GET /auth/bridges` once on a miss or a
   mismatch, then accepting a changed key silently, Q3) and checks the signature. Only then does it store the room key.
   It takes the target `bridgeId` from this signed field, not from the relay's `bridge_connected` notice
   (`connection_service.dart:469`).
@@ -226,8 +226,8 @@ that grows past the soft cap splits into `4.a` / `4.b` and so on, with the track
    in `BridgeSummary`; `legacyClientsRefused`; tests. Must be live before steps 4 and 5 ship in a release.
 3. ⚙️ **shared**: Ed25519 key generation, sign/verify and the two transcript helpers in `RelayCryptoService`; the new
    nullable fields on `RelayKeyExchange` and `RelayReady`; `key_exchange_rejected` and its reason enum;
-   `BridgeSummary.identityKey` and `legacyHandshakeAllowed`; the device-key request and reply models; the desktop
-   control message for the hosted bridge's key; codegen.
+   `BridgeSummary.identityKey` and `legacyHandshakeAllowed`; the device-key request and reply models; `identityKey`
+   on the `registered` control message for the hosted bridge's key; codegen.
 4. 🚧 **bridge**: the identity key store and its registration before the first relay connect (CLI: own refresh token;
    desktop-hosted: the control message); the device directory cache; v2 in `KeyExchangeManager` and the orchestrator;
    the legacy rule; a hidden test-only host-key override for step 7; tests, including MITM. Owners as below.

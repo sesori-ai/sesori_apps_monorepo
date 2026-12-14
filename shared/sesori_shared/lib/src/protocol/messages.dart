@@ -11,6 +11,25 @@ enum BridgeConnectionNotificationPolicy() {
   conservative,
 }
 
+/// Why a bridge refused a `key_exchange` ([RelayKeyExchangeRejected]).
+@JsonEnum(fieldRename: FieldRename.snake)
+enum KeyExchangeRejectedReason() {
+  /// The v2 signature does not verify against the device key.
+  invalidSignature,
+
+  /// The device key is not in the account's device-key directory.
+  unknownDeviceKey,
+
+  /// The account refuses the unsigned legacy exchange.
+  legacyClientRefused,
+
+  /// The bridge could not fetch the account's device-key directory.
+  directoryUnavailable,
+
+  /// A reason a newer bridge sends that this app does not know yet.
+  unknown,
+}
+
 @Freezed(unionKey: "type", unionValueCase: FreezedUnionCase.snake)
 sealed class RelayMessage with _$RelayMessage {
   @FreezedUnionValue("request")
@@ -63,14 +82,41 @@ sealed class RelayMessage with _$RelayMessage {
   @FreezedUnionValue("project_view")
   const factory projectView({required String? projectId}) = RelayProjectView;
 
+  /// Phone → bridge, plaintext. [publicKey] is the phone's ephemeral X25519
+  /// key E_p (base64url, no padding). A v2 exchange adds the phone's Ed25519
+  /// device key I_p as [deviceKey] and [signature] over
+  /// `RelayCryptoService.phoneKeyExchangeTranscript`, both standard base64.
   @FreezedUnionValue("key_exchange")
-  const factory keyExchange({required String publicKey}) = RelayKeyExchange;
+  const factory keyExchange({
+    required String publicKey,
+    // COMPATIBILITY 2026-12-14 (v2.0.0): v1.16 apps send the unsigned legacy exchange and omit deviceKey and
+    // signature. Make both required once the legacy handshake is removed.
+    required String? deviceKey,
+    required String? signature,
+  }) = RelayKeyExchange;
 
+  /// Bridge → phone, encrypted to the exchange key. [publicKey] is the bridge's
+  /// ephemeral X25519 key E_b and [roomKey] the run's room key. A v2 reply adds
+  /// [bridgeId], the bridge's Ed25519 identity key I_b as [identityKey], and
+  /// [signature] over `RelayCryptoService.bridgeReadyTranscript`, the last two
+  /// as standard base64.
   @FreezedUnionValue("ready")
   const factory ready({
     required String publicKey,
     required String roomKey,
+    // COMPATIBILITY 2026-12-14 (v2.0.0): v1.16 bridges send an unsigned ready and omit bridgeId, identityKey and
+    // signature. Make all three required once the legacy handshake is removed.
+    required String? bridgeId,
+    required String? identityKey,
+    required String? signature,
   }) = RelayReady;
+
+  /// Bridge → phone, plaintext: the bridge refused a `key_exchange` and sent
+  /// no room key.
+  @FreezedUnionValue("key_exchange_rejected")
+  const factory keyExchangeRejected({
+    @JsonKey(unknownEnumValue: KeyExchangeRejectedReason.unknown) required KeyExchangeRejectedReason reason,
+  }) = RelayKeyExchangeRejected;
 
   @FreezedUnionValue("resume")
   const factory resume() = RelayResume;

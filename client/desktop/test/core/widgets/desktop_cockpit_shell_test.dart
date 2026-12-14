@@ -1373,6 +1373,7 @@ BridgeSummary _computer({required String id, required String name, required Brid
       addedAt: DateTime.utc(2026),
       lastSeenAt: null,
       kind: null,
+      identityKey: null,
     );
 
 class _MockComputerSwitchDispatcher() extends Mock implements ComputerSwitchDispatcher;

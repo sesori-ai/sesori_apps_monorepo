@@ -30,6 +30,9 @@ class KeyExchangeManager({required List<int> roomKey, required RelayCryptoServic
     final readyMessage = RelayMessage.ready(
       publicKey: base64Url.encode(bridgePublicKeyBytes).replaceAll("=", ""),
       roomKey: base64Url.encode(_roomKey).replaceAll("=", ""),
+      bridgeId: null,
+      identityKey: null,
+      signature: null,
     );
     final readyJSON = utf8.encode(jsonEncode(readyMessage.toJson()));
 
