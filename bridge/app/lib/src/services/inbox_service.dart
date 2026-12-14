@@ -1258,11 +1258,20 @@ class InboxService({
     _filedItems.add(InboxItemPush(profileName: profile.name, itemId: itemId, title: title, priority: priority));
   }
 
+  /// Sends [profileId]'s new counts. Never throws: it runs after a change
+  /// already took effect, which a failed refresh must not undo or hide.
   Future<void> _emitCounts({required String profileId}) async {
-    final (questions, todos) = await (
-      _pages.countPending(profileId: profileId),
-      _todos.countOpen(profileId: profileId),
-    ).wait;
+    final int questions;
+    final int todos;
+    try {
+      (questions, todos) = await (
+        _pages.countPending(profileId: profileId),
+        _todos.countOpen(profileId: profileId),
+      ).wait;
+    } on Object catch (error, stackTrace) {
+      Log.w("Refreshing the inbox counts of profile $profileId failed", error, stackTrace);
+      return;
+    }
     if (_countChanges.isClosed) return;
     _countChanges.add(InboxCounts(profileId: profileId, questions: questions, todos: todos));
   }
