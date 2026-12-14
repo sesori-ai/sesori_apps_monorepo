@@ -8662,6 +8662,126 @@ abstract class AppLocalizations {
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
 
+  /// Heading over the approvals pinned on top of the To-dos tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your approval'**
+  String get sesoriApprovalsHeading;
+
+  /// Tag on an approval To-do, and the title of its sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval'**
+  String get sesoriApprovalTag;
+
+  /// No description provided for @sesoriApprovalApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get sesoriApprovalApprove;
+
+  /// No description provided for @sesoriApprovalDeny.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get sesoriApprovalDeny;
+
+  /// Approval card button: approve this run and let later runs with the same secret go ahead without asking.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow this secret'**
+  String get sesoriApprovalAlwaysAllowSecret;
+
+  /// No description provided for @sesoriApprovalAlwaysAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow'**
+  String get sesoriApprovalAlwaysAllow;
+
+  /// Under an approval's command: the folder on the computer it runs in.
+  ///
+  /// In en, this message translates to:
+  /// **'in {folder}'**
+  String sesoriApprovalInFolder(String folder);
+
+  /// Instead of actions on an approval this app version does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the Sesori app to answer this.'**
+  String get sesoriApprovalUnsupported;
+
+  /// No description provided for @sesoriApprovalAlreadyAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'This approval is already answered.'**
+  String get sesoriApprovalAlreadyAnswered;
+
+  /// No description provided for @sesoriApprovalFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get sesoriApprovalFrom;
+
+  /// No description provided for @sesoriApprovalSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret'**
+  String get sesoriApprovalSecret;
+
+  /// No description provided for @sesoriApprovalFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get sesoriApprovalFolder;
+
+  /// No description provided for @sesoriApprovalCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get sesoriApprovalCommand;
+
+  /// No description provided for @sesoriApprovalRunsAsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs on your computer as you, outside the agent\'s own permission checks. Anything in the output that looks like the secret is hidden before the agent sees it.'**
+  String get sesoriApprovalRunsAsYou;
+
+  /// Approval detail: what Approve and Always allow do.
+  ///
+  /// In en, this message translates to:
+  /// **'It runs once. Always allow lets {agent}\'s later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
+  String sesoriApprovalRunsOnce(String agent);
+
+  /// No description provided for @sesoriApprovalRunsOnceNoAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'It runs once. Always allow lets the agent\'s later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
+  String get sesoriApprovalRunsOnceNoAgent;
+
+  /// No description provided for @sesoriApprovalOutcomeApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get sesoriApprovalOutcomeApproved;
+
+  /// No description provided for @sesoriApprovalOutcomeDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get sesoriApprovalOutcomeDenied;
+
+  /// A secret that is a single key or token.
+  ///
+  /// In en, this message translates to:
+  /// **'Key'**
+  String get sesoriSecretFormKey;
+
+  /// A secret that is a username and password.
+  ///
+  /// In en, this message translates to:
+  /// **'Login'**
+  String get sesoriSecretFormLogin;
+
   /// Under a To-do's note longer than the app sends (4,000 characters, the computer's limit).
   ///
   /// In en, this message translates to:

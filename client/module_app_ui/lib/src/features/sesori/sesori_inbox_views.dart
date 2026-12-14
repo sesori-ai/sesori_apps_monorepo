@@ -21,6 +21,8 @@ import "../session_detail/session_detail_presentation_scope.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_status_view.dart";
 
+part "sesori_approval_views.dart";
+
 /// A choice question with at most this many options is answered from its
 /// card, as the Questions tab's Yes and No.
 const _maxQuickOptions = 3;
@@ -602,6 +604,15 @@ sealed class const _TodoEntry();
 
 final class const _OpenTodoEntry({required final SesoriInboxTodo todo}) extends _TodoEntry;
 
+/// The heading over the approvals pinned on top.
+final class const _ApprovalsHeadingEntry({required final int count}) extends _TodoEntry;
+
+final class const _ApprovalEntry({required final SesoriInboxTodo todo, required final SesoriInboxApproval approval})
+    extends _TodoEntry;
+
+/// The heading over the other open To-dos, under the approvals.
+final class const _OpenHeadingEntry() extends _TodoEntry;
+
 /// Stands where the open To-dos were while closed ones show below.
 final class const _NoneOpenEntry() extends _TodoEntry;
 
@@ -625,8 +636,22 @@ class const _TodoList({
     // A To-do just closed here shows before the next load counts it.
     final settledCount = math.max(settledTodoCount, settledTodos.length);
     final expanded = expandedSections.contains(InboxSettledSection.closedTodos);
+    // Approvals wait on top: an agent is blocked until the user answers.
+    final approvals = [
+      for (final todo in openTodos)
+        if (todo.kind case final SesoriInboxApproval approval) _ApprovalEntry(todo: todo, approval: approval),
+    ];
+    final others = [
+      for (final todo in openTodos)
+        if (todo.kind is! SesoriInboxApproval) _OpenTodoEntry(todo: todo),
+    ];
     final entries = <_TodoEntry>[
-      for (final todo in openTodos) _OpenTodoEntry(todo: todo),
+      if (approvals.isNotEmpty) ...[
+        _ApprovalsHeadingEntry(count: approvals.length),
+        ...approvals,
+        if (others.isNotEmpty) const _OpenHeadingEntry(),
+      ],
+      ...others,
       if (openTodos.isEmpty && settledCount > 0) const _NoneOpenEntry(),
       if (settledCount > 0) _HistoryHeadingEntry(count: settledCount, expanded: expanded),
       if (expanded) ...[
@@ -642,12 +667,26 @@ class const _TodoList({
       // A To-do closing is a new row under Closed.
       entryKey: (entry) => switch (entry) {
         _OpenTodoEntry(:final todo) => ValueKey("open-${todo.id}"),
+        _ApprovalsHeadingEntry() => const ValueKey("approvals-heading"),
+        _ApprovalEntry(:final todo) => ValueKey("approval-${todo.id}"),
+        _OpenHeadingEntry() => const ValueKey("open-heading"),
         _NoneOpenEntry() => const ValueKey("none-open"),
         _HistoryHeadingEntry() => const ValueKey("history-heading"),
         _ClosedTodoEntry(:final todo) => ValueKey("closed-${todo.id}"),
         _OlderTodosEntry() => const ValueKey("older-todos"),
       },
       entryBuilder: (context, index, entry) => switch (entry) {
+        _ApprovalsHeadingEntry(:final count) => _ApprovalsHeading(count: count),
+        _ApprovalEntry(:final todo, :final approval) => Padding(
+          padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
+          child: _ApprovalCard(
+            todo: todo,
+            approval: approval,
+            send: loaded.todoOutcomes[todo.id],
+            onOpen: () => onOpenTodo(todo: todo),
+          ),
+        ),
+        _OpenHeadingEntry() => const _OpenTodosHeading(),
         _OpenTodoEntry(:final todo) => PregoGroupedRowPosition(
           isLast: index == entries.length - 1 || entries[index + 1] is! _OpenTodoEntry,
           child: _TodoRow(
@@ -752,6 +791,9 @@ String _todoSummary({required SesoriInboxTodo todo}) {
 
 /// Who closed [todo] and how, or null while it is open.
 _Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch (todo.state) {
+  // An approval closes as the user answered it.
+  SesoriInboxTodoDone() when todo.kind is SesoriInboxApproval => (tag: loc.sesoriApprovalOutcomeApproved, detail: null),
+  SesoriInboxTodoCantDo() when todo.kind is SesoriInboxApproval => (tag: loc.sesoriApprovalOutcomeDenied, detail: null),
   SesoriInboxTodoDone(:final note) => (tag: loc.sesoriTodoOutcomeDone, detail: _nonBlank(text: note)),
   // The wire's "can't do" is the user's rejection; its note may be empty.
   SesoriInboxTodoCantDo(:final note) => (tag: loc.sesoriTodoOutcomeRejected, detail: _nonBlank(text: note)),
@@ -776,7 +818,7 @@ Future<void> showSesoriTodo({
   final cubit = context.read<InboxCubit>();
   return showPregoModal<void>(
     context: context,
-    title: context.loc.sesoriTodoTitle,
+    title: _todoTitle(todo: todo, loc: context.loc),
     bodySize: PregoBottomSheetBodySize.seventyPercent,
     builder: (_) => BlocProvider.value(
       value: cubit,
@@ -866,7 +908,7 @@ class const SesoriTodoPage({
   @override
   Widget build(BuildContext context) {
     return PregoGlassScaffold(
-      title: context.loc.sesoriTodoTitle,
+      title: _todoTitle(todo: todo, loc: context.loc),
       titleKeptSuffix: null,
       titleMode: PregoTopNavigationTitleMode.inline,
       slivers: [
@@ -888,6 +930,10 @@ class const SesoriTodoPage({
     );
   }
 }
+
+/// The title over [todo] in full.
+String _todoTitle({required SesoriInboxTodo todo, required AppLocalizations loc}) =>
+    todo.kind is SesoriInboxApproval ? loc.sesoriApprovalTag : loc.sesoriTodoTitle;
 
 /// Closes [route], unless it already went: the user dismissed it, or another
 /// To-do replaced it, while an outcome was on its way.
@@ -967,6 +1013,23 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
       InboxLoading() => (widget.todo, null, _Blocked.loading),
       InboxLoadFailed() => (widget.todo, null, _Blocked.failed),
     };
+    final onTapLink = _inboxLinkTapHandler(
+      context: context,
+      openExternalLink: widget.openExternalLink,
+      createFilePreviewCubit: widget.createFilePreviewCubit,
+    );
+    if (todo.kind case final SesoriInboxApproval approval) {
+      return QuestionPageLinks(
+        onTapLink: onTapLink,
+        child: _ApprovalDetail(
+          todo: todo,
+          approval: approval,
+          send: send,
+          blocked: blocked,
+          knownClosed: widget.knownClosed,
+        ),
+      );
+    }
     final outcome = _todoOutcome(todo: todo, loc: loc);
     final question = todo.question;
     final notification = switch (todo.kind) {
@@ -986,11 +1049,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
       _ => null,
     };
     return QuestionPageLinks(
-      onTapLink: _inboxLinkTapHandler(
-        context: context,
-        openExternalLink: widget.openExternalLink,
-        createFilePreviewCubit: widget.createFilePreviewCubit,
-      ),
+      onTapLink: onTapLink,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
         child: Column(

@@ -266,27 +266,62 @@ class InboxCubit({
 
   /// Marks To-do [todoId] done, with the user's optional [note]; a blank one
   /// is none.
-  Future<TodoOutcomeResult> markDone({required String todoId, required String note}) => _settle(
-    todoId: todoId,
-    outcome: SesoriTodoOutcome.done(note: note.trim().isEmpty ? null : note.trim()),
-    kind: TodoOutcomeKind.done,
-    analyticsOutcome: AnalyticsInboxTodoOutcome.done,
-  );
+  Future<TodoOutcomeResult> markDone({required String todoId, required String note}) {
+    final trimmed = note.trim().isEmpty ? null : note.trim();
+    return _settle(
+      todoId: todoId,
+      send: () => _inboxRepository.settleTodo(
+        todoId: todoId,
+        outcome: SesoriTodoOutcome.done(note: trimmed),
+      ),
+      settledState: ({required settledAt}) => SesoriInboxTodoState.done(note: trimmed, settledAt: settledAt),
+      kind: TodoOutcomeKind.done,
+      analyticsOutcome: AnalyticsInboxTodoOutcome.done,
+    );
+  }
 
   /// Tells Sesori the user rejected To-do [todoId], with their optional
   /// [note], empty when they left none. The wire still calls it "can't do".
   Future<TodoOutcomeResult> reject({required String todoId, required String note}) => _settle(
     todoId: todoId,
-    outcome: SesoriTodoOutcome.cantDo(note: note.trim()),
+    send: () => _inboxRepository.settleTodo(
+      todoId: todoId,
+      outcome: SesoriTodoOutcome.cantDo(note: note.trim()),
+    ),
+    settledState: ({required settledAt}) => SesoriInboxTodoState.cantDo(note: note.trim(), settledAt: settledAt),
     kind: TodoOutcomeKind.reject,
     analyticsOutcome: AnalyticsInboxTodoOutcome.dismissed,
   );
 
+  /// Answers the approval To-do [todoId]. The bridge closes an approved one
+  /// as done and a denied one as "can't do", as shown here until the reload.
+  Future<TodoOutcomeResult> answerApproval({required String todoId, required SesoriApprovalDecision decision}) {
+    final (kind, approved) = switch (decision) {
+      SesoriApprovalDecision.approve => (TodoOutcomeKind.approve, true),
+      SesoriApprovalDecision.alwaysAllow => (TodoOutcomeKind.alwaysAllow, true),
+      SesoriApprovalDecision.deny || SesoriApprovalDecision.unknown => (TodoOutcomeKind.deny, false),
+    };
+    return _settle(
+      todoId: todoId,
+      send: () => _inboxRepository.answerApproval(todoId: todoId, decision: decision),
+      settledState: ({required settledAt}) => approved
+          ? SesoriInboxTodoState.done(note: null, settledAt: settledAt)
+          : SesoriInboxTodoState.cantDo(note: "", settledAt: settledAt),
+      kind: kind,
+      // Approvals are not To-do outcomes Sesori asked for, so they are not
+      // reported as such.
+      analyticsOutcome: null,
+    );
+  }
+
   Future<TodoOutcomeResult> _settle({
     required String todoId,
-    required SesoriTodoOutcome outcome,
+    required Future<ApiResponse<TodoSettleResult>> Function() send,
+
+    /// How the To-do shows as settled here until the next load.
+    required SesoriInboxTodoState Function({required int settledAt}) settledState,
     required TodoOutcomeKind kind,
-    required AnalyticsInboxTodoOutcome analyticsOutcome,
+    required AnalyticsInboxTodoOutcome? analyticsOutcome,
   }) async {
     final current = state;
     if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return TodoOutcomeResult.failed;
@@ -298,9 +333,9 @@ class InboxCubit({
         },
       ),
     );
-    final response = await _inboxRepository.settleTodo(todoId: todoId, outcome: outcome);
+    final response = await send();
     // Reported before the disposal check: an accepted outcome counts even when the user left the screen.
-    if (response case SuccessResponse(data: TodoSettleAccepted())) {
+    if ((response, analyticsOutcome) case (SuccessResponse(data: TodoSettleAccepted()), final analyticsOutcome?)) {
       _report(event: ProductAnalyticsEvent.inboxTodoFinished(outcome: analyticsOutcome));
     }
     if (isClosed) return TodoOutcomeResult.failed;
@@ -319,20 +354,9 @@ class InboxCubit({
                 for (final todo in loaded.openTodos)
                   if (todo.id != todoId) todo,
               ],
-              settledTodos: switch ((outcome, loaded.todoById(id: todoId))) {
-                (SesoriTodoDone(:final note), final todo?) => [
-                  todo.copyWith(
-                    state: SesoriInboxTodoState.done(note: note, settledAt: settledAt),
-                  ),
-                  ...settledOthers,
-                ],
-                (SesoriTodoCantDo(:final note), final todo?) => [
-                  todo.copyWith(
-                    state: SesoriInboxTodoState.cantDo(note: note, settledAt: settledAt),
-                  ),
-                  ...settledOthers,
-                ],
-                _ => loaded.settledTodos,
+              settledTodos: switch (loaded.todoById(id: todoId)) {
+                final todo? => [todo.copyWith(state: settledState(settledAt: settledAt)), ...settledOthers],
+                null => loaded.settledTodos,
               },
               todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
             );

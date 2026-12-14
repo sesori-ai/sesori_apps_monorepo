@@ -150,6 +150,38 @@ void main() {
     expect(reopened.draft.note, "Later");
   });
 
+  test("a typed secret stays in memory only: the saved draft and the settled page drop it", () async {
+    submitAnswers(const PageSubmitResult.accepted());
+    final first = create();
+    await editing(first);
+    first
+      ..setChoice(questionId: "plan", optionId: "a")
+      ..setSecretKey(questionId: "token", key: " sk-123 ")
+      ..setSecretLogin(questionId: "login", username: " ana ", password: " pw ");
+    expect((first.state as PageEditing).draft.answers["token"]?.value, const PageSecretKeyAnswer(key: "sk-123"));
+    expect(
+      (first.state as PageEditing).draft.answers["login"]?.value,
+      const PageSecretLoginAnswer(username: "ana", password: " pw "),
+    );
+    expect(drafts.get(requestId: page.id)?.answers.keys, ["plan"]);
+    await first.close();
+
+    final second = create();
+    expect((await editing(second)).draft.answers.keys, ["plan"]);
+    answerAll(second);
+    second.setSecretKey(questionId: "token", key: "sk-123");
+    await second.submit();
+    final settled = second.state as PageSettledHere;
+    expect(settled.draft.answers.keys, unorderedEquals(["plan", "why"]));
+  });
+
+  test("a login needs both its username and password", () async {
+    final cubit = create();
+    await editing(cubit);
+    cubit.setSecretLogin(questionId: "login", username: "ana", password: "");
+    expect((cubit.state as PageEditing).draft.answers, isEmpty);
+  });
+
   test("clearing every pick and blank text leaves no answer behind", () async {
     final cubit = create();
     await editing(cubit);

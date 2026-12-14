@@ -5104,6 +5104,72 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
 
   @override
+  String get sesoriApprovalsHeading => 'Waiting for your approval';
+
+  @override
+  String get sesoriApprovalTag => 'Approval';
+
+  @override
+  String get sesoriApprovalApprove => 'Approve';
+
+  @override
+  String get sesoriApprovalDeny => 'Deny';
+
+  @override
+  String get sesoriApprovalAlwaysAllowSecret => 'Always allow this secret';
+
+  @override
+  String get sesoriApprovalAlwaysAllow => 'Always allow';
+
+  @override
+  String sesoriApprovalInFolder(String folder) {
+    return 'in $folder';
+  }
+
+  @override
+  String get sesoriApprovalUnsupported => 'Update the Sesori app to answer this.';
+
+  @override
+  String get sesoriApprovalAlreadyAnswered => 'This approval is already answered.';
+
+  @override
+  String get sesoriApprovalFrom => 'From';
+
+  @override
+  String get sesoriApprovalSecret => 'Secret';
+
+  @override
+  String get sesoriApprovalFolder => 'Folder';
+
+  @override
+  String get sesoriApprovalCommand => 'Command';
+
+  @override
+  String get sesoriApprovalRunsAsYou =>
+      'Runs on your computer as you, outside the agent\'s own permission checks. Anything in the output that looks like the secret is hidden before the agent sees it.';
+
+  @override
+  String sesoriApprovalRunsOnce(String agent) {
+    return 'It runs once. Always allow lets $agent\'s later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
+  }
+
+  @override
+  String get sesoriApprovalRunsOnceNoAgent =>
+      'It runs once. Always allow lets the agent\'s later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
+
+  @override
+  String get sesoriApprovalOutcomeApproved => 'Approved';
+
+  @override
+  String get sesoriApprovalOutcomeDenied => 'Denied';
+
+  @override
+  String get sesoriSecretFormKey => 'Key';
+
+  @override
+  String get sesoriSecretFormLogin => 'Login';
+
+  @override
   String get sesoriTodoTextTooLong => 'Keep it to 4,000 characters or fewer.';
 
   @override
