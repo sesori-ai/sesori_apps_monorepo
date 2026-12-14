@@ -2068,3 +2068,15 @@ which needs no session or workspace trust and, logged out, exits 1 at once with
 "not logged in: run `muse login` first". Only that wording downgrades setup;
 any other output or failure leaves setup ready. The logged-in output is not yet
 verified, since no Muse account was available; a signed-in check is still to come.
+
+## Weekly allowance
+
+Sesori shows how much of the computer login's weekly plan allowance is left. It
+reads only the window the harness labels weekly and shows nothing rather than
+guess.
+
+| Harness | Native seam | Sesori availability |
+|---|---|---|
+| Claude Code | Experimental `get_usage` control request (`rate_limits.seven_day`, percent used); after a turn, a `seven_day` `rate_limit_event` (fraction used) when `get_usage` is missing | ✅ On request and after each turn. A request with no session process starts a short probe process. API-key, Bedrock and Vertex logins report no rate limits, so nothing shows |
+| Codex | `account/rateLimits/read`; `account/rateLimits/updated` after each turn | ✅ The `codex` bucket's window lasting 7 days ±5% (the TUI's rule). A login without a ChatGPT plan gets an error, so nothing shows |
+| Other harnesses | No plan rate limit seam | 🚫 |

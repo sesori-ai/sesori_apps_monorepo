@@ -152,6 +152,7 @@ import "repositories/session_wake_up_repository.dart";
 import "repositories/side_chat_repository.dart";
 import "repositories/todo_repository.dart";
 import "repositories/trackers/session_event_tracker.dart";
+import "repositories/weekly_allowance_repository.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
 import "routing/abort_session_handler.dart";
@@ -211,6 +212,7 @@ import "routing/get_session_tool_output_handler.dart";
 import "routing/get_sessions_handler.dart";
 import "routing/get_side_chats_handler.dart";
 import "routing/get_skills_handler.dart";
+import "routing/get_weekly_allowances_handler.dart";
 import "routing/harness_account_handlers.dart";
 import "routing/health_check_handler.dart";
 import "routing/hide_project_handler.dart";
@@ -1428,6 +1430,7 @@ class Orchestrator({
         PostMcpAuthenticationCancelHandler(service: mcpAuthenticationService),
         PostPluginLifecycleCommandHandler(lifecycleService: _pluginLifecycleService),
         GetPluginsHandler(lifecycleService: _pluginLifecycleService, bridgeIdProvider: _bridgeRegistrationService),
+        GetWeeklyAllowancesHandler(repository: WeeklyAllowanceRepository(runtime: _pluginRuntime)),
         PostSessionOptionsHandler(
           service: sessionOptionsService,
           pluginIds: pluginComposition.sessionOptionsScopeById.keys.toSet(),
@@ -3118,6 +3121,7 @@ class OrchestratorSession._({
       SesoriInboxCounts() ||
       SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
+      SesoriWeeklyAllowanceChanged() ||
       SesoriPluginAuthenticationProgress() ||
       SesoriSessionOptionsUpdated() ||
       SesoriSessionDeleted() ||
@@ -3423,6 +3427,7 @@ class OrchestratorSession._({
           SesoriInboxCounts() ||
           SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
+          SesoriWeeklyAllowanceChanged() ||
           SesoriPluginAuthenticationProgress() ||
           SesoriSessionOptionsUpdated() ||
           SesoriSessionUpdated() ||

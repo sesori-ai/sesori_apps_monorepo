@@ -52,6 +52,7 @@ void main() {
           supportsPromptAttachments: false,
           namesCommandInvocations: false,
           supportsSideQuestions: false,
+          reportsWeeklyAllowance: false,
           supportsCompactionOnRequest: false,
           busyPromptHandling: PluginBusyPromptHandling.steer,
           mcpScopes: noMcpScopes,

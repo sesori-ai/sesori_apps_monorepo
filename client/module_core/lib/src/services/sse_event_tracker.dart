@@ -114,6 +114,7 @@ class SseEventTracker(
             SesoriDesktopUpdateChanged() ||
             SesoriPluginManagementChanged() ||
             SesoriPluginInstallProgress() ||
+            SesoriWeeklyAllowanceChanged() ||
             SesoriPluginAuthenticationProgress() ||
             SesoriSessionOptionsUpdated() ||
             SesoriSessionError() ||

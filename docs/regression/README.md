@@ -200,3 +200,4 @@ failed, or unexecuted required coverage keeps the plan active.
 - [Tools and file changes](tools-and-file-changes.md)
 - [Transcript turn navigation](transcript-turn-navigation.md)
 - [Voice input](voice-input.md)
+- [Weekly allowance](weekly-allowance.md)

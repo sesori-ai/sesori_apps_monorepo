@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/mappers/plugin_to_shared_mapping.dart";
+import "../repositories/mappers/plugin_weekly_allowance_mapper.dart";
 
 /// Maps [BridgeSseEvent]s from the plugin to [SesoriSseEvent]s for relay delivery.
 ///
@@ -24,6 +25,9 @@ class BridgeEventMapper({
         // Refreshes the options cache through SessionOptionsChangedRefreshListener;
         // clients hear about it as `session.options_updated` once that commits.
         BridgeSseCommandCatalogUpdated() => null,
+        BridgeSseWeeklyAllowanceChanged(:final allowance) => SesoriSseEvent.weeklyAllowanceChanged(
+          allowance: allowance.toShared(pluginId: pluginId),
+        ),
         BridgeSseSessionCreated(:final info) => _tryParseSseEvent({"type": "session.created", "info": info}),
         BridgeSseSessionUpdated(:final info) => _tryParseSseEvent({"type": "session.updated", "info": info}),
         BridgeSseSessionOptionsChanged() => null,

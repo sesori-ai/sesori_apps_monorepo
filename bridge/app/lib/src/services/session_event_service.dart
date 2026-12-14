@@ -293,6 +293,7 @@ class SessionEventService({
           BridgeSseServerHeartbeat() ||
           BridgeSseServerInstanceDisposed() ||
           BridgeSseGlobalDisposed() ||
+          BridgeSseWeeklyAllowanceChanged() ||
           BridgeSseCommandCatalogUpdated() ||
           BridgeSseSessionOptionsChanged() ||
           BridgeSseSessionQuotaBlocked() ||
@@ -620,6 +621,7 @@ class SessionEventService({
       BridgeSseServerHeartbeat() ||
       BridgeSseServerInstanceDisposed() ||
       BridgeSseGlobalDisposed() ||
+      BridgeSseWeeklyAllowanceChanged() ||
       BridgeSseCommandCatalogUpdated() ||
       BridgeSseSessionOptionsChanged() ||
       BridgeSseSessionQuotaBlocked() ||
@@ -701,6 +703,7 @@ class SessionEventService({
       BridgeSseServerHeartbeat() ||
       BridgeSseServerInstanceDisposed() ||
       BridgeSseGlobalDisposed() ||
+      BridgeSseWeeklyAllowanceChanged() ||
       BridgeSseCommandCatalogUpdated() ||
       BridgeSseSessionOptionsChanged() ||
       BridgeSseSessionQuotaBlocked() ||

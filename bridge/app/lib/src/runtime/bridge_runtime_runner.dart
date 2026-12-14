@@ -731,6 +731,7 @@ class const BridgeRuntimeRunner._() {
             supportsPromptAttachments: descriptor.supportsPromptAttachments,
             namesCommandInvocations: descriptor.namesCommandInvocations,
             supportsSideQuestions: descriptor.supportsSideQuestions,
+            reportsWeeklyAllowance: descriptor.reportsWeeklyAllowance,
             supportsCompactionOnRequest: descriptor.supportsCompactionOnRequest,
             busyPromptHandling: descriptor.busyPromptHandling,
             mcpScopes: descriptor.mcpScopes,

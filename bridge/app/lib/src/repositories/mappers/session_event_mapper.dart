@@ -44,6 +44,7 @@ class const SessionEventMapper() {
     BridgeSseServerHeartbeat() ||
     BridgeSseServerInstanceDisposed() ||
     BridgeSseGlobalDisposed() ||
+    BridgeSseWeeklyAllowanceChanged() ||
     BridgeSseCommandCatalogUpdated() ||
     BridgeSseSessionCreated() ||
     BridgeSseSessionUpdated() ||
@@ -84,6 +85,7 @@ class const SessionEventMapper() {
       BridgeSseServerHeartbeat() ||
       BridgeSseServerInstanceDisposed() ||
       BridgeSseGlobalDisposed() ||
+      BridgeSseWeeklyAllowanceChanged() ||
       BridgeSseCommandCatalogUpdated() ||
       BridgeSseSessionOptionsChanged() ||
       BridgeSseSessionQuotaBlocked() ||
@@ -151,6 +153,7 @@ class const SessionEventMapper() {
       BridgeSseServerHeartbeat() ||
       BridgeSseServerInstanceDisposed() ||
       BridgeSseGlobalDisposed() ||
+      BridgeSseWeeklyAllowanceChanged() ||
       BridgeSseCommandCatalogUpdated() ||
       BridgeSseSessionOptionsChanged() ||
       BridgeSsePermissionUpdated() ||
@@ -177,6 +180,7 @@ class const SessionEventMapper() {
     BridgeSseServerHeartbeat() ||
     BridgeSseServerInstanceDisposed() ||
     BridgeSseGlobalDisposed() ||
+    BridgeSseWeeklyAllowanceChanged() ||
     BridgeSseCommandCatalogUpdated() ||
     BridgeSseSessionCreated() ||
     BridgeSseSessionUpdated() ||
@@ -466,6 +470,7 @@ class const SessionEventMapper() {
       BridgeSseServerHeartbeat() ||
       BridgeSseServerInstanceDisposed() ||
       BridgeSseGlobalDisposed() ||
+      BridgeSseWeeklyAllowanceChanged() ||
       BridgeSseCommandCatalogUpdated() ||
       BridgeSseSessionOptionsChanged() ||
       BridgeSsePermissionUpdated() ||
