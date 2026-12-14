@@ -519,6 +519,14 @@
   },
   "connectionLostTitle": "Connection lost",
   "connectionLostReconnect": "Reconnect",
+  "connectionRefusedUnverified": "Sesori couldn't verify your computer's identity, so it didn't connect.",
+  "@connectionRefusedUnverified": {
+    "description": "Shown when the computer's relay handshake fails identity verification and the app refuses to connect."
+  },
+  "connectionRefusedComputerNeedsUpdate": "Update Sesori on your computer to connect securely.",
+  "@connectionRefusedComputerNeedsUpdate": {
+    "description": "Shown when the computer runs a Sesori bridge too old for the verified handshake."
+  },
   "connectionReconnectingTitle": "Reconnecting…",
   "bridgeDisconnectedTitle": "Bridge disconnected",
   "settingsTitle": "Settings",

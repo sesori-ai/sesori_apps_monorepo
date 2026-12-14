@@ -20,22 +20,27 @@ import "../extensions/build_context_x.dart";
 ///   relay socket dropped and auto-reconnect is still running, so it is
 ///   informational too;
 /// - [ConnectionBanner.connectionLost] is the *relay-unreachable* alert, whose
-///   auto-reconnect has stopped, so it carries a Retry action.
+///   auto-reconnect has stopped, so it carries a Retry action. A refused
+///   handshake adds one sentence saying why; Retry runs the handshake again.
 class ConnectionBanner extends StatelessWidget {
   /// The bridge-offline banner: informational only. The relay connection stays
   /// alive and `ConnectionService` reconnects the moment the bridge is back, so
   /// there is no action to offer.
-  const new({super.key}) : _onRetry = null, _isReconnecting = false;
+  const new({super.key}) : _onRetry = null, _isReconnecting = false, _reason = .dropped;
 
   /// The reconnecting banner: the relay socket dropped and auto-reconnect is
   /// in progress, so there is no action to offer. Only surfaced once the
   /// reconnect outlasts [ConnectionOverlayCubit]'s grace window.
-  const new reconnecting({super.key}) : _onRetry = null, _isReconnecting = true;
+  const new reconnecting({super.key}) : _onRetry = null, _isReconnecting = true, _reason = .dropped;
 
   /// The connection-lost banner: the relay itself is unreachable and
   /// auto-reconnect has given up, so this variant carries a Retry action that
-  /// re-triggers a relay reconnect via [onRetry].
-  const new connectionLost({super.key, required VoidCallback onRetry}) : _onRetry = onRetry, _isReconnecting = false;
+  /// re-triggers a relay reconnect via [onRetry]. [reason] adds the refusal
+  /// sentence when the computer failed the verified handshake.
+  const new connectionLost({super.key, required VoidCallback onRetry, required ConnectionLostReason reason})
+    : _onRetry = onRetry,
+      _isReconnecting = false,
+      _reason = reason;
 
   /// Reconnect callback for the connection-lost variant; `null` for the
   /// self-healing variants, which offer no action. Its nullness selects the
@@ -44,6 +49,9 @@ class ConnectionBanner extends StatelessWidget {
 
   /// Selects the reconnecting variant among the action-less banners.
   final bool _isReconnecting;
+
+  /// Why the connection-lost variant shows; `dropped` for the other variants.
+  final ConnectionLostReason _reason;
 
   /// Returns the banner for [PregoGlassScaffold.banner], or `null` when nothing
   /// should be shown. Watches [ConnectionOverlayCubit] (provided app-wide above
@@ -56,7 +64,10 @@ class ConnectionBanner extends StatelessWidget {
     return switch (cubit.state) {
       ConnectionOverlayBridgeOffline() => const ConnectionBanner(),
       ConnectionOverlayReconnecting() => const ConnectionBanner.reconnecting(),
-      ConnectionOverlayConnectionLost() => ConnectionBanner.connectionLost(onRetry: cubit.reconnect),
+      ConnectionOverlayConnectionLost(:final reason) => ConnectionBanner.connectionLost(
+        onRetry: cubit.reconnect,
+        reason: reason,
+      ),
       ConnectionOverlayHidden() => null,
     };
   }
@@ -88,6 +99,11 @@ class ConnectionBanner extends StatelessWidget {
           : PregoInlineAlertsNotifications(
               type: PregoInlineAlertsNotificationsType.error,
               title: context.loc.connectionLostTitle,
+              supportingText: switch (_reason) {
+                ConnectionLostReason.dropped => null,
+                ConnectionLostReason.secureConnectionRefused => context.loc.connectionRefusedUnverified,
+                ConnectionLostReason.computerNeedsUpdate => context.loc.connectionRefusedComputerNeedsUpdate,
+              },
               icon: TablerRegular.cloud_off,
               primaryAction: PregoInlineAlertsNotificationsAction(
                 label: context.loc.connectionLostReconnect,

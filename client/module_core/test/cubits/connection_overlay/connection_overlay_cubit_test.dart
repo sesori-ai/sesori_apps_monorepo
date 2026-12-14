@@ -59,6 +59,18 @@ void main() {
     );
 
     blocTest<ConnectionOverlayCubit, ConnectionOverlayState>(
+      "carries the connection-lost reason through",
+      build: buildCubit,
+      act: (_) async {
+        statusStream.add(
+          const ConnectionStatus.connectionLost(config: config, reason: ConnectionLostReason.computerNeedsUpdate),
+        );
+        await Future<void>.delayed(Duration.zero);
+      },
+      expect: () => const [ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.computerNeedsUpdate)],
+    );
+
+    blocTest<ConnectionOverlayCubit, ConnectionOverlayState>(
       "maps connection statuses to overlay states, surfacing reconnecting after the grace window",
       build: () => buildCubit(reconnectingGrace: const Duration(milliseconds: 100)),
       act: (_) async {
@@ -70,7 +82,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       },
       expect: () => const [
-        ConnectionOverlayState.connectionLost(),
+        ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
         // A running reconnect clears the stale connection-lost banner at once.
         ConnectionOverlayState.hidden(connected: false),
         ConnectionOverlayState.reconnecting(),
@@ -154,7 +166,7 @@ void main() {
 
         expect(emitted, const [
           ConnectionOverlayState.hidden(connected: false),
-          ConnectionOverlayState.connectionLost(),
+          ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
         ]);
       });
 

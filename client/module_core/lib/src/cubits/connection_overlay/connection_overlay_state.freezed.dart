@@ -147,33 +147,69 @@ String toString() {
 
 
 class ConnectionOverlayConnectionLost implements ConnectionOverlayState {
-  const ConnectionOverlayConnectionLost();
+  const ConnectionOverlayConnectionLost({required this.reason});
   
 
+ final  ConnectionLostReason reason;
 
-
+/// Create a copy of ConnectionOverlayState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ConnectionOverlayConnectionLostCopyWith<ConnectionOverlayConnectionLost> get copyWith => _$ConnectionOverlayConnectionLostCopyWithImpl<ConnectionOverlayConnectionLost>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionOverlayConnectionLost);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionOverlayConnectionLost&&(identical(other.reason, reason) || other.reason == reason));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,reason);
+}
 
 @override
 String toString() {
-    return 'ConnectionOverlayState.connectionLost()';
+    return 'ConnectionOverlayState.connectionLost(reason: $reason)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $ConnectionOverlayConnectionLostCopyWith<$Res> implements $ConnectionOverlayStateCopyWith<$Res> {
+  factory $ConnectionOverlayConnectionLostCopyWith(ConnectionOverlayConnectionLost value, $Res Function(ConnectionOverlayConnectionLost) _then) = _$ConnectionOverlayConnectionLostCopyWithImpl;
+@useResult
+$Res call({
+ ConnectionLostReason reason
+});
 
 
+
+
+}
+/// @nodoc
+class _$ConnectionOverlayConnectionLostCopyWithImpl<$Res>
+    implements $ConnectionOverlayConnectionLostCopyWith<$Res> {
+  _$ConnectionOverlayConnectionLostCopyWithImpl(this._self, this._then);
+
+  final ConnectionOverlayConnectionLost _self;
+  final $Res Function(ConnectionOverlayConnectionLost) _then;
+
+/// Create a copy of ConnectionOverlayState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reason = null,}) {
+  return _then(ConnectionOverlayConnectionLost(
+reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as ConnectionLostReason,
+  ));
+}
+
+
+}
 
 /// @nodoc
 

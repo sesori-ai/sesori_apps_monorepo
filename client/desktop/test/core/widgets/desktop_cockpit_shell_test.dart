@@ -822,13 +822,27 @@ void main() {
     whenListen(
       overlay,
       const Stream<ConnectionOverlayState>.empty(),
-      initialState: const ConnectionOverlayState.connectionLost(),
+      initialState: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
     );
     await tester.pumpWidget(
       app(state: _state(processState: const BridgeProcessCrashGiveUp(exitCode: 1, crashCount: 6))),
     );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key("desktop-connection-pill")), findsOneWidget);
+  });
+
+  testWidgets("a refused handshake says why in the pill and Reconnect retries", (tester) async {
+    whenListen(
+      overlay,
+      const Stream<ConnectionOverlayState>.empty(),
+      initialState: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.computerNeedsUpdate),
+    );
+    await tester.pumpWidget(app(state: running));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text("Update Sesori on your computer to connect securely."), findsOneWidget);
+    expect(find.text("Connection lost"), findsNothing);
+    await tester.tap(find.text("Reconnect"));
+    verify(overlay.reconnect).called(1);
   });
 
   testWidgets("connection transitions overlay unchanged content bounds", (tester) async {
@@ -841,7 +855,7 @@ void main() {
     for (final state in [
       const ConnectionOverlayState.reconnecting(),
       const ConnectionOverlayState.bridgeOffline(),
-      const ConnectionOverlayState.connectionLost(),
+      const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
       const ConnectionOverlayState.hidden(connected: true),
     ]) {
       updates.add(state);
@@ -865,7 +879,7 @@ void main() {
     whenListen(overlay, updates.stream, initialState: const ConnectionOverlayState.bridgeOffline());
     await tester.pumpWidget(root);
     expect(find.byKey(const Key("desktop-connection-pill")), findsNothing);
-    updates.add(const ConnectionOverlayState.connectionLost());
+    updates.add(const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped));
     await tester.pumpAndSettle();
     expect(find.text("Reconnect"), findsOneWidget);
   });
@@ -881,7 +895,7 @@ void main() {
     await tester.pumpWidget(root);
     expect(find.byKey(const Key("desktop-connection-pill")), findsNothing);
 
-    updates.add(const ConnectionOverlayState.connectionLost());
+    updates.add(const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped));
     await tester.pumpAndSettle();
     expect(find.text("Reconnect"), findsOneWidget);
 
@@ -897,7 +911,11 @@ void main() {
     final root = app(state: running);
     final updates = StreamController<ConnectionOverlayState>();
     addTearDown(updates.close);
-    whenListen(overlay, updates.stream, initialState: const ConnectionOverlayState.connectionLost());
+    whenListen(
+      overlay,
+      updates.stream,
+      initialState: const ConnectionOverlayState.connectionLost(reason: ConnectionLostReason.dropped),
+    );
     await tester.pumpWidget(root);
     final position = tester.getCenter(find.text("Reconnect"));
     await tester.tapAt(position);
