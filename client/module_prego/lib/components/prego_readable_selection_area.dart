@@ -757,9 +757,18 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
     _unlaidOut.add(selectable);
   }
 
+  // A text whose text changed in this frame, as streamed text does, has its
+  // selection updated only after the frame. An event that reaches it first,
+  // such as a clear, finds it empty, and it leaves this area while the event
+  // still iterates [selectables]. It leaves a copy of them instead, so the
+  // iteration runs on.
+  //
+  // ponytail: drop the copy once Flutter iterates a copy itself
+  // (https://github.com/flutter/flutter/pull/192529).
   @override
   void remove(Selectable selectable) {
     if (_unlaidOut.remove(selectable)) return;
+    selectables = selectables.toList();
     super.remove(selectable);
   }
 

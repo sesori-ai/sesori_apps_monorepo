@@ -2,6 +2,7 @@ import "dart:ui" show PointerDeviceKind;
 
 import "package:flutter/gestures.dart" show kSecondaryButton;
 import "package:flutter/rendering.dart";
+import "package:flutter/scheduler.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -565,6 +566,48 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  // A text's selection takes its new text only after the frame. An event that
+  // reaches it first, as one from another selection's update after the frame
+  // can, finds it empty, and it leaves its message while the event iterates
+  // the message's texts.
+  for (final selectAll in [false, true]) {
+    testWidgets("${selectAll ? "selecting all" : "clearing"} in the frame a message's text streams in", (
+      tester,
+    ) async {
+      final text = ValueNotifier("Message");
+      addTearDown(text.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PregoReadableSelectionArea(
+              child: ListView(
+                children: [
+                  PregoReadableSelectionArea(
+                    child: Column(
+                      children: [
+                        ValueListenableBuilder(valueListenable: text, builder: (context, text, _) => Text(text)),
+                        const Text("Footer"),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final area = tester.state<PregoReadableSelectionAreaState>(find.byType(PregoReadableSelectionArea).first);
+      // Runs before the streamed text's selection takes the new text.
+      SchedulerBinding.instance.addPostFrameCallback((_) => selectAll ? area.selectAll() : area.clearSelection());
+      text.value = "Message streamed";
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(await _copyAll(tester: tester), "Message streamed\nFooter");
+    });
+  }
 
   testWidgets(
     "the toolbar stays at the selection's start while its end scrolls far out of view",
