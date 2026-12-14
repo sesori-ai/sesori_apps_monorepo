@@ -345,7 +345,11 @@ void main() {
     tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
 
     for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
-      final profile = await profiles.createProfile(name: name, orchestratorPluginId: "fake");
+      final profile = await profiles.createProfile(
+        name: name,
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       await insertTestSession(
         db: db,
         sessionId: sessionId,

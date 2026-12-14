@@ -92,7 +92,11 @@ void main() {
   Future<void> setUpProfile({required String sesoriPlugin, required String coderPlugin}) async {
     sessions.plugins = {"sesori": sesoriPlugin, "coder": coderPlugin};
     final profiles = await loadTestSesoriProfiles(database: db);
-    final profile = await profiles.createProfile(name: "Main", orchestratorPluginId: sesoriPlugin);
+    final profile = await profiles.createProfile(
+      name: "Main",
+      orchestratorPluginId: sesoriPlugin,
+      orchestratorAccountId: null,
+    );
     for (final (sessionId, pluginId) in [("sesori", sesoriPlugin), ("coder", coderPlugin)]) {
       await insertTestSession(
         db: db,

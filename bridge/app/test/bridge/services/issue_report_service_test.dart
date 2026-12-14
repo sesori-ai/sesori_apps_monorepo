@@ -174,7 +174,11 @@ void main() {
       inbox: inbox,
     );
 
-    final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "claude");
+    final profile = await profiles.createProfile(
+      name: "Work",
+      orchestratorPluginId: "claude",
+      orchestratorAccountId: null,
+    );
     for (final (sessionId, role, name) in [
       ("orchestrator-a", SesoriAgentRole.orchestrator, "Sesori"),
       ("seo", SesoriAgentRole.agent, "SEO"),

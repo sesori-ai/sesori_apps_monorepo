@@ -114,7 +114,7 @@ void main() {
     ghResults = {};
     sessionProjects = {};
     final profiles = await loadTestSesoriProfiles(database: db);
-    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake");
+    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null);
     orchestrator = await member(
       profileId: profile.id,
       role: SesoriAgentRole.orchestrator,
@@ -576,6 +576,7 @@ void main() {
         final other = await (await loadTestSesoriProfiles(database: db)).createProfile(
           name: "B",
           orchestratorPluginId: "fake",
+          orchestratorAccountId: null,
         );
         await agents.moveToProfile(agentId: reviewer.id, toProfileId: other.id);
         expect(

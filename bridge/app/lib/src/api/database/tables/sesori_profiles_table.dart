@@ -14,6 +14,10 @@ class SesoriProfilesTable() extends Table {
   /// can be recreated on the same one.
   TextColumn get orchestratorPluginId => text()();
 
+  /// The account of that harness the orchestrator runs on, so a recreated
+  /// one stays on it; null for the computer's own login.
+  TextColumn get orchestratorAccountId => text().nullable()();
+
   /// UTC milliseconds.
   IntColumn get createdAt => integer()();
 

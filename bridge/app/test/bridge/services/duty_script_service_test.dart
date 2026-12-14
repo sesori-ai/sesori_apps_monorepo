@@ -174,7 +174,7 @@ void main() {
     scripts = _ScriptCommands();
     service = scriptService(commands: scripts, states: null);
 
-    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake");
+    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null);
     for (final sessionId in ["orchestrator-a", "seo"]) {
       await insertTestSession(
         db: db,

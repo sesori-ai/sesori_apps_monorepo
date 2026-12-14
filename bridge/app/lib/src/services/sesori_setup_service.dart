@@ -184,11 +184,15 @@ class SesoriSetupService({
             pluginId: pluginId,
             accountId: accountId,
           );
-          final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
+          final profile = await _profiles.createProfile(
+            name: name,
+            orchestratorPluginId: pluginId,
+            orchestratorAccountId: accountId,
+          );
           stored();
           await _learning.seedDefaultSkills(profileId: profile.id);
           await _legacyTasks.adopt(profileId: profile.id);
-          await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness, accountId: accountId);
+          await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness);
           // Waits for the brief's turn, so it never holds up setup's answer.
           unawaited(_legacyTasks.resumePending());
         },
@@ -209,10 +213,14 @@ class SesoriSetupService({
         pluginId: pluginId,
         accountId: accountId,
       );
-      final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
+      final profile = await _profiles.createProfile(
+        name: name,
+        orchestratorPluginId: pluginId,
+        orchestratorAccountId: accountId,
+      );
       stored();
       await _learning.seedDefaultSkills(profileId: profile.id);
-      await _startFirstOrchestrator(profile: profile, isFirstProfile: false, harness: harness, accountId: accountId);
+      await _startFirstOrchestrator(profile: profile, isFirstProfile: false, harness: harness);
       return await _summary(
         profile: profile,
         orchestrator: await _agents.orchestratorOf(profileId: profile.id),
@@ -256,10 +264,11 @@ class SesoriSetupService({
           await _startOrchestrator(
             profileId: profile.id,
             pluginId: pluginId,
-            // ponytail: the profile keeps no account, so a restarted
-            // orchestrator runs on the computer's login; store one on the
-            // profile if restarts on an account matter.
-            accountId: null,
+            // On the profile's account, or the computer's login once that
+            // account was removed, as its sessions are.
+            accountId: harnessAccounts(
+              pluginId: pluginId,
+            ).where((account) => account.id == profile.orchestratorAccountId).firstOrNull?.id,
             summary: "Sesori restarted on ${harness.name}",
             guidance:
                 "$_brief Your earlier conversation on this computer, if there was one, is gone; everything "
@@ -327,13 +336,12 @@ class SesoriSetupService({
     required SesoriProfile profile,
     required bool isFirstProfile,
     required SesoriEligibleHarness harness,
-    required String? accountId,
   }) async {
     final stores = await _sessions.sessionHistoryStores();
     await _startOrchestrator(
       profileId: profile.id,
       pluginId: harness.pluginId,
-      accountId: accountId,
+      accountId: profile.orchestratorAccountId,
       summary: "Sesori now runs on ${harness.name}",
       guidance: _firstRunGuidance(
         profileName: profile.name,

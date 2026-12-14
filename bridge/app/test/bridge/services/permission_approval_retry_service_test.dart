@@ -30,7 +30,7 @@ void main() {
     addTearDown(db.close);
     final profile = await (await loadTestSesoriProfiles(
       database: db,
-    )).createProfile(name: "Main", orchestratorPluginId: "fake");
+    )).createProfile(name: "Main", orchestratorPluginId: "fake", orchestratorAccountId: null);
     agents = await loadTestSesoriAgents(database: db);
     for (final (sessionId, role) in [("sesori", SesoriAgentRole.orchestrator), ("agent", SesoriAgentRole.agent)]) {
       await insertTestSession(

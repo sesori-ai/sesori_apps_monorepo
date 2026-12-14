@@ -124,8 +124,8 @@ void main() {
       );
     }
 
-    final a = await profiles.createProfile(name: "A", orchestratorPluginId: "fake");
-    final b = await profiles.createProfile(name: "B", orchestratorPluginId: "fake");
+    final a = await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null);
+    final b = await profiles.createProfile(name: "B", orchestratorPluginId: "fake", orchestratorAccountId: null);
     orchestrator = await add(
       profileId: a.id,
       role: SesoriAgentRole.orchestrator,

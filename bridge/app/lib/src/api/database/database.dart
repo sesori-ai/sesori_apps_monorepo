@@ -81,7 +81,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 53;
+  int get schemaVersion => 54;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -587,6 +587,10 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from52To53: (m, schema) async {
         // No display name was kept before v53, so older sign-in To-dos show the server's key.
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.mcpServerName);
+      },
+      from53To54: (m, schema) async {
+        // Profiles from before v54 keep their orchestrator on the computer's own login.
+        await m.addColumn(schema.sesoriProfiles, schema.sesoriProfiles.orchestratorAccountId);
       },
     ),
     beforeOpen: (details) async {

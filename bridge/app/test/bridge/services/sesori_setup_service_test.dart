@@ -143,7 +143,29 @@ void main() {
       await service.setUp(profileName: "Work", pluginId: "fake", accountId: "work");
 
       expect(creation.accountIds, ["work"]);
+      final [profile] = await profiles.listProfiles();
+      expect(profile.orchestratorAccountId, "work");
     });
+
+    test(
+      "recreates a lost orchestrator on its profile's account, or the computer's login once it is removed",
+      () async {
+        lifecycle.replaceAccounts(
+          accountsByPluginId: {
+            "fake": const [HarnessAccountSummary(id: "work", label: "Work")],
+          },
+        );
+        creation.failure = StateError("harness refused");
+        await expectLater(service.setUp(profileName: "Work", pluginId: "fake", accountId: "work"), throwsStateError);
+        await service.ensureOrchestrators();
+        expect(creation.accountIds, ["work", "work"]);
+
+        lifecycle.replaceAccounts(accountsByPluginId: const {});
+        creation.failure = null;
+        await service.ensureOrchestrators();
+        expect(creation.accountIds, ["work", "work", null]);
+      },
+    );
 
     test("refuses an account the harness does not have before storing a profile", () async {
       await expectLater(
@@ -388,7 +410,11 @@ void main() {
     });
 
     test("a profile from before they shipped gets them once at start", () async {
-      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      final profile = await profiles.createProfile(
+        name: "Work",
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       expect(await skillsOf(profile.id), isEmpty);
 
       await service.ensureOrchestrators();
@@ -398,7 +424,11 @@ void main() {
     });
 
     test("a profile that already keeps a sesori-preferences skill keeps it as it is", () async {
-      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      final profile = await profiles.createProfile(
+        name: "Work",
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       await learning.writeSkill(
         profileId: profile.id,
         skill: const SesoriSkill(
@@ -420,7 +450,11 @@ void main() {
     });
 
     test("a seed whose first write was interrupted is written at the next start", () async {
-      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      final profile = await profiles.createProfile(
+        name: "Work",
+        orchestratorPluginId: "fake",
+        orchestratorAccountId: null,
+      );
       File(p.join(learningRoot.path, profile.id, "skills", "sesori-preferences", "SKILL.md.tmp"))
         ..createSync(recursive: true)
         ..writeAsStringSync("partial");
