@@ -50,6 +50,15 @@ class BridgeBuildWorkflowTest(unittest.TestCase):
         self.assertIn("-C build/cli/bundle .", self.workflow)
         self.assertIn('Compress-Archive -Path "bridge/app/build/cli/bundle/*"', self.workflow)
 
+    def test_macos_cli_is_signed_for_the_keychain_and_probed_before_upload(self):
+        signing = next(step for step in self.steps if "name: Sign macOS bundle" in step)
+        self.assertIn("--identifier sesori-bridge --options runtime", signing)
+        self.assertIn("--entitlements ../../client/desktop/macos/Bridge.entitlements", signing)
+        verification = next(step for step in self.steps if "name: Verify signed macOS archive" in step)
+        write = verification.index("secret-store-probe --step write")
+        self.assertLess(write, verification.index("secret-store-probe --step read"))
+        self.assertLess(self.steps.index(verification), self.steps.index(self.step_using("actions/upload-artifact@")))
+
 
 if __name__ == "__main__":
     unittest.main()

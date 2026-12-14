@@ -94,6 +94,8 @@ class MacPackagingTests(unittest.TestCase):
             self.assertEqual("--options" in command, target in (self.app, self.helper, *self.sparkle_helpers))
             self.assertEqual("--preserve-metadata=entitlements" in command, target == self.sparkle_helpers[1])
             self.assertEqual("--entitlements" in command, target in (self.app, self.helper))
+            identifier = command[command.index("--identifier") + 1] if "--identifier" in command else None
+            self.assertEqual(identifier, "sesori-bridge" if target == self.helper else None)
             if target in (self.app, self.helper):
                 entitlements = packaging.ENTITLEMENTS if target == self.app else packaging.BRIDGE_ENTITLEMENTS
                 self.assertEqual(command[command.index("--entitlements") + 1], str(entitlements))

@@ -201,9 +201,10 @@ jobs:
         run: |
           identity="Developer ID Application: DigitalBlock Labs LTD ($APPLE_TEAM_ID)"
           # Apple's timestamp server fails now and then ("A timestamp was expected but was not found").
+          # sign <target> [extra codesign options]
           sign() {
             for attempt in 1 2 3; do
-              codesign -s "$identity" --timestamp --force --verbose "$1" && return 0
+              codesign -s "$identity" --timestamp --force --verbose "${@:2}" "$1" && return 0
               if [ "$attempt" -lt 3 ]; then
                 echo "::warning::codesign of $1 failed (attempt $attempt of 3); retrying"
                 sleep 15
@@ -215,7 +216,11 @@ jobs:
             sign "$library"
             codesign --verify --strict --verbose=2 "$library"
           done
-          sign build/cli/bundle/bin/sesori-bridge
+          # The keychain trusts only `sesori-bridge` with the hardened runtime, the
+          # same identity the desktop helper signs with, so both read each other's
+          # secrets. Dart AOT needs the helper's executable-memory entitlement.
+          sign build/cli/bundle/bin/sesori-bridge --identifier sesori-bridge --options runtime \
+            --entitlements ../../client/desktop/macos/Bridge.entitlements
           codesign --verify --strict --verbose=2 build/cli/bundle/bin/sesori-bridge
           codesign -dv --verbose=4 build/cli/bundle/bin/sesori-bridge
         working-directory: bridge/app
@@ -253,6 +258,11 @@ jobs:
             codesign --verify --strict --verbose=2 "$library"
           done
           codesign --verify --strict --verbose=2 "$verification_dir/bin/sesori-bridge"
+          # Keychain continuity: the shipped binary passes its own release check, and a
+          # second launch reads the first launch's item with keychain prompts turned off.
+          # It runs in the throwaway build.keychain, the default keychain here.
+          "$verification_dir/bin/sesori-bridge" secret-store-probe --step write
+          "$verification_dir/bin/sesori-bridge" secret-store-probe --step read
         working-directory: bridge/app
 
       - name: Create archive (Windows)

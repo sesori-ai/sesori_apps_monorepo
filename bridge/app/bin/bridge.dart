@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart' show ArgParserException;
@@ -7,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:sesori_bridge/src/api/app_onboarding_state_storage.dart';
 import 'package:sesori_bridge/src/api/bridge_settings_api.dart';
 import 'package:sesori_bridge/src/api/default_editor_api.dart';
+import 'package:sesori_bridge/src/api/os_secret_storage_api.dart';
 import 'package:sesori_bridge/src/auth/auth_api.dart';
 import 'package:sesori_bridge/src/auth/auth_repository.dart';
 import 'package:sesori_bridge/src/auth/bridge_id_storage.dart';
@@ -726,6 +728,62 @@ class UpdateCommand() extends cli.Command<void> {
   }
 }
 
+enum SecretStoreProbeStep() {
+  write,
+  read,
+}
+
+/// Run by the release build only: the signed build writes a probe value in
+/// one launch and reads it back in the next, so a release that can't keep
+/// persistent secrets without a prompt fails before it ships.
+class SecretStoreProbeCommand() extends cli.Command<void> {
+  static const String _probeId = 'probe';
+  static const String _probeValue = 'sesori-release-probe';
+
+  @override
+  final name = 'secret-store-probe';
+
+  @override
+  final description = 'Internal: check that this build keeps persistent secrets across launches';
+
+  @override
+  bool get hidden => true;
+
+  this {
+    argParser.addOption(
+      'step',
+      allowed: [for (final step in SecretStoreProbeStep.values) step.name],
+      mandatory: true,
+    );
+  }
+
+  @override
+  Future<void> run() async {
+    final results = argResults ?? usageException('Unable to read command arguments.');
+    final step = SecretStoreProbeStep.values.byName(results.option('step') ?? usageException('Missing --step.'));
+    final store = OsSecretStorageApi.forPlatform(
+      platform: PlatformOs.fromOperatingSystem(operatingSystem: Platform.operatingSystem),
+      scope: 'release-probe',
+    );
+    if (await store.check() case OsSecretStorageUnavailable(:final reason)) {
+      stderr.writeln('The secret store is unavailable: $reason');
+      exit(1);
+    }
+    switch (step) {
+      case SecretStoreProbeStep.write:
+        await store.write(id: _probeId, value: utf8.encode(_probeValue));
+      case SecretStoreProbeStep.read:
+        final stored = await store.read(id: _probeId);
+        await store.delete(id: _probeId);
+        if (stored == null || utf8.decode(stored) != _probeValue) {
+          stderr.writeln('The secret store did not keep the probe value across launches.');
+          exit(1);
+        }
+    }
+    stdout.writeln('Secret store probe ${step.name}: ok');
+  }
+}
+
 Future<void> main(List<String> args) async {
   // A browser command must succeed silently, even after its parent cancels.
   if (BrowserNoop.matches(arguments: args)) return;
@@ -739,7 +797,8 @@ Future<void> main(List<String> args) async {
     ..addCommand(RunCommand())
     ..addCommand(LogoutCommand())
     ..addCommand(ConfigCommand())
-    ..addCommand(UpdateCommand());
+    ..addCommand(UpdateCommand())
+    ..addCommand(SecretStoreProbeCommand());
 
   try {
     await runner.run(effectiveCliArgs(args: args));

@@ -81,7 +81,8 @@ def sign_app(*, app: Path, arch: str, identity: str, keychain: Path, log: Path) 
         elif target == app:
             command += ["--entitlements", str(ENTITLEMENTS)]
         elif target == helper:
-            command += ["--entitlements", str(BRIDGE_ENTITLEMENTS)]
+            # The CLI's identity, so the helper passes the bridge's keychain check.
+            command += ["--identifier", "sesori-bridge", "--entitlements", str(BRIDGE_ENTITLEMENTS)]
         execute(command=command + [str(target)], log=log)
 
 
