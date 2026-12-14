@@ -2424,6 +2424,7 @@ class _SourcedPlugin(final String pluginId) extends FakeBridgePlugin {
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required List<PluginPromptPart> parts,
@@ -2434,6 +2435,7 @@ class _SourcedPlugin(final String pluginId) extends FakeBridgePlugin {
     required ({String providerID, String modelID})? model,
   }) async {
     await super.sendPrompt(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       promptId: promptId,
       sessionId: sessionId,

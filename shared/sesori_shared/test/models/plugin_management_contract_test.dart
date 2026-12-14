@@ -120,6 +120,12 @@ void main() {
     expect(PluginManagementMetadata.fromJson(json..remove("accounts")).accounts, isEmpty);
   });
 
+  test("an add-account request carries an optional label", () {
+    expect(AddHarnessAccountRequest.fromJson(const {"label": "Work"}).label, "Work");
+    expect(AddHarnessAccountRequest.fromJson(const {}).label, isNull);
+    expect(const AddHarnessAccountRequest(label: null).toJson(), isEmpty);
+  });
+
   test("older management payloads leave MCP scopes unreported", () {
     final json = plugin.toJson()..remove("mcpScopes");
 
@@ -332,10 +338,11 @@ void main() {
   test("authentication conflicts round-trip and unknown reasons fail closed", () {
     const conflict = PluginAuthenticationConflict(
       pluginId: "codex",
-      reasons: [PluginAuthenticationConflictReason.setupNotRequired],
+      reasons: [PluginAuthenticationConflictReason.setupNotRequired, PluginAuthenticationConflictReason.setupNotReady],
       current: plugin,
     );
     final json = conflict.toJson();
+    expect(json["reasons"], ["setupNotRequired", "setupNotReady"]);
 
     expect(PluginAuthenticationConflict.fromJson(json), conflict);
     json["reasons"] = ["futureReason"];

@@ -425,7 +425,7 @@ class FakeSessionRepository({
   @override
   Future<void> startSessionProcess({required String sessionId}) async {
     if (_plugin case final McpManagementPluginApi management) {
-      await management.startSessionProcess(sessionId: sessionId);
+      await management.startSessionProcess(accountId: null, sessionId: sessionId);
     }
   }
 
@@ -970,6 +970,7 @@ class FakeSessionRepository({
     required CommandSource? commandSource,
   }) async {
     await _plugin.sendCommand(
+      accountId: null,
       origin: origin,
       fastMode: fastMode,
       promptId: "prompt-1",
@@ -1010,6 +1011,7 @@ class FakeSessionRepository({
     required PluginPromptOrigin origin,
   }) async {
     await _plugin.sendPrompt(
+      accountId: null,
       origin: origin,
       fastMode: fastMode,
       promptId: "prompt-1",

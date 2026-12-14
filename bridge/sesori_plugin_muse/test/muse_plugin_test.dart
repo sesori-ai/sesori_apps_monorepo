@@ -171,6 +171,7 @@ void main() {
       await discover();
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -186,6 +187,7 @@ void main() {
       await creating;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         sessionId: fixtureSessionId,

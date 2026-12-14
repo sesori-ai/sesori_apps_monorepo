@@ -173,6 +173,7 @@ final class PiPlugin._({
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -332,6 +333,7 @@ final class PiPlugin._({
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required List<PluginPromptPart> parts,
@@ -382,6 +384,7 @@ final class PiPlugin._({
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required String command,
@@ -456,7 +459,11 @@ final class PiPlugin._({
   /// Runs Pi's RPC `compact` the way the catalog's compaction command does,
   /// keeping the session's current model and thinking level.
   @override
-  Future<PluginCompactionResult> compactSession({required String sessionId, required String promptId}) async {
+  Future<PluginCompactionResult> compactSession({
+    required String? accountId,
+    required String sessionId,
+    required String promptId,
+  }) async {
     const operation = "compactSession";
     final session = await _requiredSession(sessionId: sessionId, operation: operation);
     switch (await getSessionReadiness(sessionId: sessionId)) {

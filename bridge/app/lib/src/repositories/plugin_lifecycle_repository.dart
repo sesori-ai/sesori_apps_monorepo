@@ -39,8 +39,13 @@ class PluginLifecycleRepository({required final PluginRuntime _runtime}) {
   Future<bool> needsManagedRuntimeUpgrade({required String pluginId}) =>
       _runtime.needsManagedRuntimeUpgrade(pluginId: pluginId);
 
-  PluginRuntimeAuthenticationOperation authenticate({required String pluginId}) =>
-      _runtime.authenticate(pluginId: pluginId);
+  Future<void> forgetAccount({required String pluginId, required String accountId}) =>
+      _runtime.forgetAccount(pluginId: pluginId, accountId: accountId);
+
+  PluginRuntimeAuthenticationOperation authenticate({
+    required String pluginId,
+    required PluginAuthenticationTarget target,
+  }) => _runtime.authenticate(pluginId: pluginId, target: target);
 
   Future<PluginRuntimeAuthenticationContinuationResult> submitAuthenticationRedirect({
     required String pluginId,

@@ -26,5 +26,10 @@ abstract interface class SessionRewindPluginApi() {
     required bool fastMode,
     required String? agent,
     required ({String providerID, String modelID})? model,
+
+    /// The harness account the session runs on, or null for the computer's own
+    /// login. Only a plugin declaring `PluginControlCapability.accounts` is ever
+    /// sent a non-null id; others ignore it.
+    required String? accountId,
   });
 }

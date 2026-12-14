@@ -3136,6 +3136,7 @@ class _FakeDerivedPlugin({
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -3183,6 +3184,7 @@ class _FakeDerivedPlugin({
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required List<PluginPromptPart> parts,
@@ -3197,6 +3199,7 @@ class _FakeDerivedPlugin({
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required String command,

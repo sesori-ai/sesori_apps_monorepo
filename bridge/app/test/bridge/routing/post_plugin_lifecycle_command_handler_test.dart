@@ -2,6 +2,7 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/routing/post_plugin_lifecycle_command_handler.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
+import "package:sesori_bridge/src/services/plugin_management_plugin_not_found_exception.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 

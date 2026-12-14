@@ -247,6 +247,7 @@ void main() {
       server.requestLog.clear();
 
       final session = await plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -278,6 +279,7 @@ void main() {
       server.requestLog.clear();
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -311,6 +313,7 @@ void main() {
       addTearDown(subscription.cancel);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prm_1",
@@ -449,6 +452,7 @@ void main() {
       expect(plugin.currentWorkState, PluginWorkState.idle);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -479,6 +483,7 @@ void main() {
       await server.waitForSseConnection();
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -598,6 +603,7 @@ void main() {
 
       await expectLater(
         plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -650,6 +656,7 @@ void main() {
         await expectLater(
           operation == "sendPrompt"
               ? plugin.sendPrompt(
+                  accountId: null,
                   origin: PluginPromptOrigin.user,
                   fastMode: false,
                   promptId: "prompt-stale-agent",
@@ -660,6 +667,7 @@ void main() {
                   model: null,
                 )
               : plugin.sendCommand(
+                  accountId: null,
                   origin: PluginPromptOrigin.user,
                   fastMode: false,
                   promptId: "prompt-stale-agent",
@@ -691,6 +699,7 @@ void main() {
       server.requestLog.clear();
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-build",
@@ -716,6 +725,7 @@ void main() {
 
         await expectLater(
           plugin.sendCommand(
+            accountId: null,
             origin: PluginPromptOrigin.user,
             fastMode: false,
             promptId: "prompt-stale-${testCase.name}",
@@ -758,6 +768,7 @@ void main() {
 
       await expectLater(
         plugin.sendCommand(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-backend-failure",
@@ -802,6 +813,7 @@ void main() {
       addTearDown(subscription.cancel);
 
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -867,6 +879,7 @@ void main() {
 
       await expectLater(
         plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-ambiguous",
@@ -918,6 +931,7 @@ void main() {
       addTearDown(subscription.cancel);
 
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-compact",
@@ -989,6 +1003,7 @@ void main() {
       server.requestLog.clear();
 
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-compact",
@@ -1027,6 +1042,7 @@ void main() {
 
       await expectLater(
         plugin.sendCommand(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-compact",
@@ -1054,6 +1070,7 @@ void main() {
 
       await expectLater(
         plugin.sendCommand(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-compact",
@@ -1081,6 +1098,7 @@ void main() {
       server.holdCommand = holdCommand;
 
       await plugin.sendCommand(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -1302,6 +1320,7 @@ void main() {
       addTearDown(subscription.cancel);
       await initialProjectUpdated.future;
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",

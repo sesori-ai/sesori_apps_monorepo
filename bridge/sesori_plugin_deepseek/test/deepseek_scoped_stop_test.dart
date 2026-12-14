@@ -453,6 +453,7 @@ class _StopHarness() {
   }
 
   Future<void> queuePromptUntilLoad({required String sessionId}) => plugin.sendPrompt(
+    accountId: null,
     origin: PluginPromptOrigin.user,
     fastMode: false,
     sessionId: sessionId,

@@ -13,5 +13,10 @@ abstract interface class SideQuestionPluginApi() {
     required String sessionId,
     required String question,
     required List<PluginSideExchange> history,
+
+    /// The harness account the session runs on, or null for the computer's own
+    /// login. Only a plugin declaring `PluginControlCapability.accounts` is ever
+    /// sent a non-null id; others ignore it.
+    required String? accountId,
   });
 }

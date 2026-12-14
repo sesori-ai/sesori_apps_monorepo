@@ -211,6 +211,7 @@ class _SideQuestionPlugin() extends FakeBridgePlugin implements SideQuestionPlug
 
   @override
   Future<PluginSideAnswer> askSideQuestion({
+    required String? accountId,
     required String sessionId,
     required String question,
     required List<PluginSideExchange> history,

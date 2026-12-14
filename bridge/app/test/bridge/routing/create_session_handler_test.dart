@@ -2,20 +2,17 @@ import "dart:async";
 import "dart:convert";
 
 import "package:path/path.dart" as p;
-import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/new_session_defaults_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/database/tables/session_table.dart" show SessionDto;
 import "package:sesori_bridge/src/api/git_cli_api.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
-import "package:sesori_bridge/src/repositories/harness_account_repository.dart";
 import "package:sesori_bridge/src/repositories/models/project_not_found_exception.dart";
 import "package:sesori_bridge/src/repositories/new_session_defaults_repository.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/create_session_handler.dart";
-import "package:sesori_bridge/src/services/harness_account_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_deletion_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
@@ -29,6 +26,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fake_process_runner.dart";
 import "../../helpers/fake_session_options_service.dart";
+import "../../helpers/fakes/fake_account_sign_in.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
@@ -106,9 +104,7 @@ void main() {
         sessionOperationDispatcher: sessionOperationDispatcher,
       );
       sessionCreationService = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: sessionRepository,
@@ -536,9 +532,7 @@ void main() {
         sessionOperationDispatcher: localOperationDispatcher,
       );
       final localCreationService = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: localRepository,
@@ -1087,9 +1081,7 @@ void main() {
         sessionOperationDispatcher: orderedOperationDispatcher,
       );
       final orderedCreationService = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: orderedRepository,
@@ -1296,9 +1288,7 @@ void main() {
         sessionOperationDispatcher: throwingOperationDispatcher,
       );
       final localCreationService = SessionCreationService(
-        harnessAccountService: HarnessAccountService(
-          repository: HarnessAccountRepository(dao: HarnessAccountDao(database: db)),
-        ),
+        harnessAccountService: harnessAccountServiceForTest(database: db),
         sessionMetadataRepository: metadataRepository,
         worktreeService: worktreeService,
         sessionRepository: throwingRepository,
@@ -1386,6 +1376,7 @@ class _OpenCodeFakeBridgePlugin() extends FakeBridgePlugin {
 class _ThrowingCreateSessionPlugin({required final Object error}) extends _OpenCodeFakeBridgePlugin {
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -1415,6 +1406,7 @@ class _OrderCheckingCommandPlugin({required final AppDatabase _database}) extend
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required String command,
@@ -1432,6 +1424,7 @@ class _OrderCheckingCommandPlugin({required final AppDatabase _database}) extend
     );
     hadStoredRowWhenCommandSent = session != null;
     await super.sendCommand(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       promptId: "prompt-1",

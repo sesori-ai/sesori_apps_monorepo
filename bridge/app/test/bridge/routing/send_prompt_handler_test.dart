@@ -762,6 +762,7 @@ Future<void> _insertStoredSession({
 class _ThrowingSendPromptPlugin() extends FakeBridgePlugin {
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required List<PluginPromptPart> parts,
@@ -778,6 +779,7 @@ class _ThrowingSendPromptPlugin() extends FakeBridgePlugin {
 class _ThrowingSendCommandPlugin() extends FakeBridgePlugin {
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String promptId,
     required String sessionId,
     required String command,

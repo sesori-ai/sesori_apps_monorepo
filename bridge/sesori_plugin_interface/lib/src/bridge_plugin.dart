@@ -82,6 +82,11 @@ sealed class BridgePluginApi() {
     required bool fastMode,
     required String? agent,
     required ({String providerID, String modelID})? model,
+
+    /// The harness account the session runs on, or null for the computer's own
+    /// login. Only a plugin declaring `PluginControlCapability.accounts` is ever
+    /// sent a non-null id; others ignore it.
+    required String? accountId,
   });
 
   /// Rename a session's title.
@@ -134,7 +139,15 @@ sealed class BridgePluginApi() {
   /// harness that cannot compact on request returns
   /// [PluginCompactionResult.unsupported]. Dispatch failures throw, as they do
   /// for [sendCommand].
-  Future<PluginCompactionResult> compactSession({required String sessionId, required String promptId});
+  Future<PluginCompactionResult> compactSession({
+    required String sessionId,
+    required String promptId,
+
+    /// The harness account the session runs on, or null for the computer's own
+    /// login. Only a plugin declaring `PluginControlCapability.accounts` is ever
+    /// sent a non-null id; others ignore it.
+    required String? accountId,
+  });
 
   /// How long the harness's prompt cache keeps [sessionId]'s context after
   /// its last use, from what the plugin knows of the session's account,
@@ -192,6 +205,11 @@ sealed class BridgePluginApi() {
     required bool fastMode,
     required String? agent,
     required ({String providerID, String modelID})? model,
+
+    /// The harness account the session runs on, or null for the computer's own
+    /// login. Only a plugin declaring `PluginControlCapability.accounts` is ever
+    /// sent a non-null id; others ignore it.
+    required String? accountId,
   });
 
   /// Sends a slash command to a session.
@@ -230,6 +248,11 @@ sealed class BridgePluginApi() {
     required bool fastMode,
     required String? agent,
     required ({String providerID, String modelID})? model,
+
+    /// The harness account the session runs on, or null for the computer's own
+    /// login. Only a plugin declaring `PluginControlCapability.accounts` is ever
+    /// sent a non-null id; others ignore it.
+    required String? accountId,
   });
 
   /// Returns accepted prompts retained until their user messages are visible,

@@ -402,6 +402,7 @@ class SessionRepository({
           _primeDerivedSessionDirectory(binding: parentBinding, plugin: plugin);
         }
         return plugin.createSession(
+          accountId: accountId,
           directory: directory,
           parentSessionId: parentBinding?.backendSessionId,
           parts: parts.map((part) => part.toPlugin()).toList(growable: false),
@@ -502,12 +503,14 @@ class SessionRepository({
         _primeDerivedSessionDirectory(binding: origin, plugin: plugin);
         return switch (throughMessageId) {
           final messageId? => _requireSessionForkApi(plugin: plugin).forkSession(
+            accountId: origin.accountId,
             sessionId: origin.backendSessionId,
             throughMessageId: messageId,
           ),
           // Every plugin can create a session that has not started; its first
           // prompt takes the session's prompt defaults copied below.
           null => plugin.createSession(
+            accountId: origin.accountId,
             directory: origin.directory,
             parentSessionId: null,
             parts: const [],
@@ -699,6 +702,7 @@ class SessionRepository({
             );
           }
           return plugin.sendCommand(
+            accountId: binding.accountId,
             sessionId: binding.backendSessionId,
             promptId: promptId,
             command: command,
@@ -848,6 +852,7 @@ class SessionRepository({
           // call returns. A definitely refused send forgets it again.
           if (mark != null) _stamps.record(sessionId: sessionId, promptId: promptId, stamp: mark);
           return plugin.sendPrompt(
+            accountId: binding.accountId,
             sessionId: binding.backendSessionId,
             promptId: promptId,
             parts: parts.map((part) => part.toPlugin()).toList(growable: false),
@@ -884,6 +889,7 @@ class SessionRepository({
     sessionId: sessionId,
     operation: SessionOperation.rewindSession,
     body: (plugin, binding) => _requireSessionRewindApi(plugin: plugin).rewindAndSendPrompt(
+      accountId: binding.accountId,
       sessionId: binding.backendSessionId,
       beforeMessageId: beforeMessageId,
       promptId: promptId,
@@ -918,6 +924,7 @@ class SessionRepository({
       pluginId: binding.pluginId,
       operation: operation,
       prepare: (plugin) => plugin.createSession(
+        accountId: binding.accountId,
         directory: binding.directory,
         parentSessionId: null,
         parts: parts.map((part) => part.toPlugin()).toList(growable: false),
@@ -997,6 +1004,7 @@ class SessionRepository({
       body: (plugin) async {
         if (plugin case final SideQuestionPluginApi api) {
           final answer = await api.askSideQuestion(
+            accountId: binding.accountId,
             sessionId: binding.backendSessionId,
             question: question,
             history: history,
@@ -1111,7 +1119,7 @@ class SessionRepository({
       operation: operation,
       body: (plugin) async {
         if (plugin case final McpManagementPluginApi management) {
-          await management.startSessionProcess(sessionId: binding.backendSessionId);
+          await management.startSessionProcess(accountId: binding.accountId, sessionId: binding.backendSessionId);
         }
       },
     );
@@ -1252,12 +1260,15 @@ class SessionRepository({
       _useSessionPlugin(
         sessionId: sessionId,
         operation: SessionOperation.compactSession,
-        body: (plugin, binding) async =>
-            switch (await plugin.compactSession(sessionId: binding.backendSessionId, promptId: promptId)) {
-              PluginCompactionResult.accepted => SessionCompactionResult.accepted,
-              PluginCompactionResult.sessionBusy => SessionCompactionResult.sessionBusy,
-              PluginCompactionResult.unsupported => SessionCompactionResult.unsupported,
-            },
+        body: (plugin, binding) async => switch (await plugin.compactSession(
+          accountId: binding.accountId,
+          sessionId: binding.backendSessionId,
+          promptId: promptId,
+        )) {
+          PluginCompactionResult.accepted => SessionCompactionResult.accepted,
+          PluginCompactionResult.sessionBusy => SessionCompactionResult.sessionBusy,
+          PluginCompactionResult.unsupported => SessionCompactionResult.unsupported,
+        },
       );
 
   /// The sessions [taskId]'s runs started that are neither archived nor

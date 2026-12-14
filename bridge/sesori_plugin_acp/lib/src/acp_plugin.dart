@@ -1126,6 +1126,7 @@ abstract class AcpPlugin({
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -1267,6 +1268,7 @@ abstract class AcpPlugin({
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required List<PluginPromptPart> parts,
@@ -1343,6 +1345,7 @@ abstract class AcpPlugin({
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required String command,
@@ -1387,7 +1390,11 @@ abstract class AcpPlugin({
   /// selection, but only to a quiet session: unlike [sendCommand], it never
   /// cancels a running turn.
   @override
-  Future<PluginCompactionResult> compactSession({required String sessionId, required String promptId}) async {
+  Future<PluginCompactionResult> compactSession({
+    required String? accountId,
+    required String sessionId,
+    required String promptId,
+  }) async {
     final client = await _connectedClient();
     if (!_commandTracker.hasSnapshot && !_isSessionWorking(sessionId: sessionId)) {
       // A fresh agent process advertises its commands only once a session

@@ -139,7 +139,7 @@ class AntigravityAuthenticationOperation({
         final failure = await _failure.future;
         _events.addError(failure.error, failure.stackTrace);
       } else {
-        _events.add(const PluginAuthenticationCompleted());
+        _events.add(const PluginAuthenticationCompleted(suggestedLabel: null));
       }
       _abort.abort();
       // Do not await delivery: onCancel itself waits for cleanup completion.

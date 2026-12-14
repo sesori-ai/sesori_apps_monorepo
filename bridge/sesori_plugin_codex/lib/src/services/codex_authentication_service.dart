@@ -39,7 +39,7 @@ class CodexAuthenticationService({
           }),
         ]),
       );
-      yield const PluginAuthenticationCompleted();
+      yield const PluginAuthenticationCompleted(suggestedLabel: null);
     } on PluginStartAbortedException {
       rethrow;
     } on Object catch (error, stackTrace) {

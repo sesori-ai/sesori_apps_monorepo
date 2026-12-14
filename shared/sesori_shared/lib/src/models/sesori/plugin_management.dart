@@ -109,6 +109,11 @@ enum PluginAuthenticationConflictReason() {
   noActive,
   wrongKind,
   alreadySubmitted,
+
+  /// An added account's sign-in needs a harness whose setup is ready.
+  // COMPATIBILITY 2026-12-14 (v2.0.0): only apps that know the accounts routes
+  // can receive this; an older app would decode it as unknown.
+  setupNotReady,
   unknown,
 }
 
@@ -213,6 +218,20 @@ sealed class HarnessAccountSummary with _$HarnessAccountSummary {
   }) = _HarnessAccountSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$HarnessAccountSummaryFromJson(json);
+}
+
+/// Body of `POST /plugin/:id/accounts`, which starts signing a new account
+/// into a harness.
+// COMPATIBILITY 2026-12-14 (v2.0.0): new route; v1.16.0 apps never send it.
+@Freezed(fromJson: true, toJson: true, copyWith: false, equal: false, toStringOverride: false)
+sealed class AddHarnessAccountRequest with _$AddHarnessAccountRequest {
+  static const maxLabelLength = 100;
+
+  /// [label] names the account; without it the bridge uses the name the
+  /// harness suggests, else "Account N".
+  const factory({required String? label}) = _AddHarnessAccountRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$AddHarnessAccountRequestFromJson(json);
 }
 
 @Freezed(

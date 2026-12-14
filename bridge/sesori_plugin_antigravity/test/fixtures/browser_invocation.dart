@@ -22,6 +22,7 @@ Future<void> main(List<String> arguments) async {
       versionProbeTimeout: const Duration(seconds: 10),
     );
     final operation = descriptor.authenticate(
+      target: const PluginAuthenticationTarget.computer(),
       config: const PluginConfig(values: {AntigravityPluginDescriptor.binOption: null}),
       processes: processes,
       environment: const {},

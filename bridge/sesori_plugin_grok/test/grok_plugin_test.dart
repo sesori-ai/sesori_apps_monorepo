@@ -126,6 +126,7 @@ void main() {
     Future<Map<String, dynamic>> startPrompt({required String sessionId}) async {
       plugin.primeSessionDirectory(sessionId: sessionId, directory: "/repo");
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-$sessionId",
@@ -501,6 +502,7 @@ void main() {
     test("selected model and reasoning effort are applied before create completes", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -531,6 +533,7 @@ void main() {
       plugin.primeSessionDirectory(sessionId: "stored", directory: "/repo");
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "p1",
@@ -563,6 +566,7 @@ void main() {
       await connect();
       plugin.primeSessionDirectory(sessionId: "stored", directory: "/repo");
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "p1",
@@ -642,6 +646,7 @@ void main() {
     test("two sessions dispatch independently through the shared ACP lanes", () async {
       await connect();
       final creatingFirst = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -658,6 +663,7 @@ void main() {
       );
       await creatingFirst;
       final creatingSecond = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -675,6 +681,7 @@ void main() {
       await creatingSecond;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "p1",
@@ -685,6 +692,7 @@ void main() {
         model: null,
       );
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "p2",
@@ -712,6 +720,7 @@ void main() {
     test("a busy follow-up cancels before replacement prompt dispatch", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -729,6 +738,7 @@ void main() {
       await creating;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "p1",
@@ -740,6 +750,7 @@ void main() {
       );
       final first = await waitForFrame(method: AcpMethods.sessionPrompt);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "p2",
@@ -773,6 +784,7 @@ void main() {
       final subscription = plugin.events.listen(events.add);
       addTearDown(subscription.cancel);
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -789,6 +801,7 @@ void main() {
       );
       await creating;
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "p1",
@@ -1135,6 +1148,7 @@ void main() {
       await spawnChild(parentSessionId: "root", childSessionId: "sibling");
       plugin.primeSessionDirectory(sessionId: "unrelated", directory: "/repo");
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "queued-unrelated",
@@ -1214,6 +1228,7 @@ void main() {
     test("deletion closes only the resident process session", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -1240,6 +1255,7 @@ void main() {
     test("stale agent, provider, model, and effort fail before turn acceptance", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -1270,6 +1286,7 @@ void main() {
       for (final selection in staleSelections) {
         await expectLater(
           plugin.sendPrompt(
+            accountId: null,
             origin: PluginPromptOrigin.user,
             fastMode: false,
             promptId: "stale-${staleSelections.indexOf(selection)}",
@@ -1546,6 +1563,7 @@ void main() {
     test("a rejected selection fails the accepted turn before prompt dispatch", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -1564,6 +1582,7 @@ void main() {
       final failed = plugin.events.where((event) => event is BridgeSseSessionError).first;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "p1",

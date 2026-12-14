@@ -178,7 +178,7 @@ inline or through a bash script, never a zsh variable.
   account belongs to one `pluginId`.
 - **Secrets (plugin-owned):** `ClaudeAccountTokenStorage` and `CodexAccountTokenStorage` keep one file per account in
   the plugin state dir. `HostJsonStore` gains a locked `updateRestricted` (same lock as `update`, file written through
-  `writeRestrictedFile`, 0600 in a 0700 dir). Claude stores `{token}`; Codex stores
+  `writeRestrictedFile`, 0600 in a 0700 dir), added in step 4 with its first user. Claude stores `{token}`; Codex stores
   `{accessToken, refreshToken, idToken, chatgptAccountId, expiresAt}`. The bridge app never sees a secret; the plugins
   never see the label list.
 - **Removal (Q4 A):** sessions on a removed account fall back to the computer's login (foreign keys with
@@ -192,8 +192,8 @@ inline or through a bash script, never a zsh variable.
   `computer()` (today's flow, unchanged) or `account(accountId)`. `PluginAuthenticationCompleted` gains an optional
   `suggestedLabel` (Codex fills it with the token's email; Claude leaves it null).
 - **Descriptor-level removal.** The authentication descriptor gains `forgetAccount({accountId, store})`, which deletes
-  the secret and works while the harness is stopped. The running plugin stops processes bound to an account through
-  the same call routed by the runtime when the plugin is running.
+  the secret and works while the harness is stopped. Stopping the running processes bound to a removed account comes
+  with the steps that start them (4 for Claude, 6 for Codex).
 - **Account per call.** The rule: every plugin call that can make a session resident takes `required String?
   accountId`, passed from the session row. Today that is `createSession`, `sendPrompt`, `sendCommand`,
   `compactSession`, `askSideQuestion`, `SessionForkPluginApi.forkSession` (a fork inherits its parent's account),
@@ -206,7 +206,11 @@ inline or through a bash script, never a zsh variable.
 - `PluginLifecycleService` models the in-flight sign-in target with the same sealed type. For `account(id, label)` it
   skips the "setup must be authentication required" check (`plugin_lifecycle_service.dart:480-487`) and the
   post-sign-in setup inspection (`:671-677`); instead it requires the harness to be Ready and, on completion, calls
-  `HarnessAccountService` to create the row (label from the request, else `suggestedLabel`, else a numbered default).
+  `HarnessAccountService` to create the row (label from the request, else the trimmed `suggestedLabel` when it fits,
+  else "Account N" one past the highest N in use). When that insert fails, the plugin forgets the login it stored.
+  Removal goes through `PluginLifecycleService.removeAccount` (forget, then delete the row), which refuses (409
+  `inFlight`) while that account is signing in and blocks its sign-in until the row is gone; a sign-in again that
+  completes after its account was removed fails, so the plugin forgets the login.
   A re-sign-in of an existing account uses the same target with that account's id; on completion the plugin has
   replaced the token and the row stays as it is. There is still one in-flight sign-in per harness.
 
@@ -296,10 +300,12 @@ See [TRACKER.md](TRACKER.md) for titles. Sizes are rough authored-line estimates
    Session create rejects an unknown account with 404. The add and sign-in-again routes move to step 3, where a
    sign-in target exists to back them.
 3. **Plugin interface for accounts** (~500, mostly mechanical): `PluginAuthenticationTarget`, `suggestedLabel`,
-   descriptor `forgetAccount`, `accountId` on every resident-making call in all plugins (others ignore it),
-   `HostJsonStore.updateRestricted`, `PluginLifecycleService` account sign-in target, `POST /plugin/:id/accounts` and
-   `POST /plugin/:id/accounts/:accountId/authentication`, removal deletes the secret before the row, bridge passes the row's
-   `accountId` on each call and on agent harness change.
+   `PluginAccountsDescriptor.forgetAccount`, `accountId` on every resident-making call in all plugins (others ignore
+   it), `PluginLifecycleService` account sign-in target (conflict reason `setupNotReady` when the harness isn't Ready),
+   `POST /plugin/:id/accounts` (`AddHarnessAccountRequest`) and `POST /plugin/:id/accounts/:accountId/authentication`,
+   removal deletes the secret before the row, bridge passes the row's `accountId` on each call. An agent's harness
+   change already creates its new session on the computer's login (step 2). `HostJsonStore.updateRestricted` moves to
+   step 4, its first user.
 4. **Claude Code accounts** (~600): `ClaudeAccountAuthenticationRepository` (setup-token over `spawnTerminal`, auth
    status check), `ClaudeAccountTokenStorage`, launch env on every spawn path, resident restart on account change,
    capability on macOS and Linux, tests with a fake `claude` script.

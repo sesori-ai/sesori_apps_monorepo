@@ -90,6 +90,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -143,6 +144,7 @@ void main() {
         ].forEach(fake.emit);
       };
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         sessionId: "session-1",
@@ -224,6 +226,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -243,6 +246,7 @@ void main() {
       await creating;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         sessionId: "session-1",
@@ -255,6 +259,7 @@ void main() {
       final first = await waitForFrame(method: AcpMethods.sessionPrompt);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         sessionId: "session-1",

@@ -270,6 +270,7 @@ void main() {
       await refreshing;
       await expectLater(
         plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           sessionId: "session",
@@ -500,6 +501,7 @@ void main() {
       await discovering;
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -519,6 +521,7 @@ void main() {
       await creating;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         sessionId: "session-a",
@@ -572,6 +575,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -591,6 +595,7 @@ void main() {
       await creating;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         sessionId: "session-1",
@@ -602,6 +607,7 @@ void main() {
       );
       final first = await waitForFrame(process: fake, method: "session/prompt");
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         sessionId: "session-1",

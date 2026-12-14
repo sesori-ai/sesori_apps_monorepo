@@ -10,7 +10,12 @@ abstract interface class InteractivePluginAuthenticationDescriptor() {
   /// The first actionable event is a challenge. The plugin must release every
   /// process and subscription it owns before the stream completes or errors.
   /// Aborting settles with `PluginStartAbortedException` after cleanup.
+  ///
+  /// [target] says whose login this is: the computer's own, or an added
+  /// account's. The bridge sends an account target only to a plugin declaring
+  /// `PluginControlCapability.accounts`.
   PluginAuthenticationOperation authenticate({
+    required PluginAuthenticationTarget target,
     required PluginConfig config,
     required HostProcessService processes,
     required Map<String, String> environment,
@@ -19,6 +24,29 @@ abstract interface class InteractivePluginAuthenticationDescriptor() {
     required StartAbortSignal aborted,
   });
 }
+
+/// Descriptor capability of a plugin declaring
+/// `PluginControlCapability.accounts`.
+abstract interface class PluginAccountsDescriptor() {
+  /// Deletes the stored sign-in of [accountId] from [store]. Runs whether or
+  /// not the harness is running; a no-op when nothing is stored.
+  Future<void> forgetAccount({required String accountId, required HostJsonStore store});
+}
+
+/// Whose login an authentication operation signs in.
+sealed class const PluginAuthenticationTarget() {
+  /// The computer's own harness login, shared with the harness's own CLI.
+  const factory computer() = PluginAuthenticationComputerTarget;
+
+  /// An added account. Signing in an account that already has a stored login
+  /// replaces only that login.
+  const factory account({required String accountId}) = PluginAuthenticationAccountTarget;
+}
+
+final class const PluginAuthenticationComputerTarget() extends PluginAuthenticationTarget;
+
+final class const PluginAuthenticationAccountTarget({required final String accountId})
+    extends PluginAuthenticationTarget;
 
 /// One plugin-owned login attempt with challenge events coupled to its continuation behavior.
 sealed class const PluginAuthenticationOperation() {
@@ -87,7 +115,9 @@ final class const PluginAuthenticationPastedCodeChallenge({required final Uri au
     extends PluginAuthenticationEvent
     implements PluginAuthenticationPastedCodeEvent;
 
-final class const PluginAuthenticationCompleted()
+/// The login finished. [suggestedLabel] is a name for a new account the
+/// plugin read from the login, such as its email, or null.
+final class const PluginAuthenticationCompleted({required final String? suggestedLabel})
     extends PluginAuthenticationEvent
     implements
         PluginAuthenticationDeviceCodeEvent,

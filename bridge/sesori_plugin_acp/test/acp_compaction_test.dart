@@ -48,6 +48,7 @@ void main() {
       });
       expect(await connecting, isTrue);
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: cwd,
@@ -78,7 +79,7 @@ void main() {
     }
 
     Future<PluginCompactionResult> compact(String sessionId) =>
-        plugin.compactSession(sessionId: sessionId, promptId: "compact-1");
+        plugin.compactSession(accountId: null, sessionId: sessionId, promptId: "compact-1");
 
     test("an idle session that advertises compact gets the command", () async {
       final sessionId = await connectWithSession(commands: ["review", "compact"]);
@@ -137,6 +138,7 @@ void main() {
     test("a running turn is busy: nothing is queued and the turn is not cancelled", () async {
       final sessionId = await connectWithSession(commands: ["compact"]);
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",

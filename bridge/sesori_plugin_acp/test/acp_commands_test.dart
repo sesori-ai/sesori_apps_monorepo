@@ -263,6 +263,7 @@ void main() {
       expect(await connecting, isTrue);
 
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo/worktree",

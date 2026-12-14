@@ -12,7 +12,7 @@ class _McpPlugin() extends FakeBridgePlugin implements McpManagementPluginApi {
   Object? startSessionProcessError;
 
   @override
-  Future<void> startSessionProcess({required String sessionId}) async {
+  Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {
     startedSessions.add(sessionId);
     if (startSessionProcessError case final error?) throw error;
   }

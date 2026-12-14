@@ -135,6 +135,7 @@ void main() {
     Future<PluginSession> create(String id) async {
       final expectedFrame = frames(AcpMethods.sessionNew).length + 1;
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -151,6 +152,7 @@ void main() {
     }
 
     Future<void> send(String sessionId, String text) => plugin.sendPrompt(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       promptId: "prompt-1",

@@ -696,6 +696,7 @@ class _FakeForkPlugin() extends FakeBridgePlugin implements SessionForkPluginApi
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -707,6 +708,7 @@ class _FakeForkPlugin() extends FakeBridgePlugin implements SessionForkPluginApi
     required ({String providerID, String modelID})? model,
   }) async {
     await super.createSession(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       directory: directory,
       parentSessionId: parentSessionId,
@@ -728,7 +730,11 @@ class _FakeForkPlugin() extends FakeBridgePlugin implements SessionForkPluginApi
   }
 
   @override
-  Future<PluginSession> forkSession({required String sessionId, required String throughMessageId}) async {
+  Future<PluginSession> forkSession({
+    required String? accountId,
+    required String sessionId,
+    required String throughMessageId,
+  }) async {
     if (forkError case final error?) throw error;
     forks.add((sessionId: sessionId, throughMessageId: throughMessageId));
     await onFork?.call();

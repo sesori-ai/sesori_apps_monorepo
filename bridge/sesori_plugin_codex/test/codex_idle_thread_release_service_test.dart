@@ -47,6 +47,7 @@ void main() {
     });
 
     Future<void> sendPrompt({required String threadId}) => plugin.sendPrompt(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       promptId: "prompt-$threadId",
@@ -247,7 +248,7 @@ void main() {
       final answerGate = Completer<void>();
       fake.heldReplies["thread/sample"] = answerGate.future;
       await runTurn(threadId: "t-side");
-      final answer = plugin.askSideQuestion(sessionId: "t-side", question: "why?", history: const []);
+      final answer = plugin.askSideQuestion(accountId: null, sessionId: "t-side", question: "why?", history: const []);
       await _eventually(condition: () => fake.sentThreadIdsFor(method: "thread/sample").isNotEmpty);
 
       await outlastIdleTimeout();

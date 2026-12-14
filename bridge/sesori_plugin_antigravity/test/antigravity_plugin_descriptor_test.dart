@@ -957,6 +957,7 @@ void main() {
       connectBudget: const Duration(seconds: 2),
     );
     final operation = candidate.authenticate(
+      target: const PluginAuthenticationTarget.computer(),
       config: config(server: pair.server),
       processes: processes,
       environment: const {"GOOGLE_API_KEY": "ambient"},
@@ -1070,6 +1071,7 @@ void main() {
       ),
     );
     final operation = candidate.authenticate(
+      target: const PluginAuthenticationTarget.computer(),
       config: config(server: pair.server),
       processes: processes,
       environment: const {"GOOGLE_API_KEY": "ambient"},

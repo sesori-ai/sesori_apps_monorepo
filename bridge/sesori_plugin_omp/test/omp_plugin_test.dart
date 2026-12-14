@@ -76,6 +76,7 @@ void main() {
     Future<PluginSession> create(String id) async {
       final expected = frames(AcpMethods.sessionNew).length + 1;
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -92,6 +93,7 @@ void main() {
     }
 
     Future<void> send(String sessionId, String text) => plugin.sendPrompt(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       promptId: "prompt-1",
@@ -113,6 +115,7 @@ void main() {
       String text, {
       ({String providerID, String modelID})? model,
     }) => plugin.sendPrompt(
+      accountId: null,
       origin: PluginPromptOrigin.user,
       fastMode: false,
       promptId: promptId,
@@ -315,6 +318,7 @@ void main() {
     test("refuses a send whose model OMP no longer offers before accepting it", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -342,6 +346,7 @@ void main() {
 
       await expectLater(
         plugin.sendPrompt(
+          accountId: null,
           origin: PluginPromptOrigin.user,
           fastMode: false,
           promptId: "prompt-1",
@@ -360,6 +365,7 @@ void main() {
     test("forgets the session it created when the create's selection is refused as stale", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -394,6 +400,7 @@ void main() {
     test("does not prompt after a partially applied model selection", () async {
       await connect();
       final creating = plugin.createSession(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         directory: "/repo",
@@ -422,6 +429,7 @@ void main() {
       await creating;
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -700,6 +708,7 @@ void main() {
       final session = await create("session");
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-1",
@@ -712,6 +721,7 @@ void main() {
       final firstPrompt = await waitForFrame(AcpMethods.sessionPrompt);
 
       await plugin.sendPrompt(
+        accountId: null,
         origin: PluginPromptOrigin.user,
         fastMode: false,
         promptId: "prompt-2",

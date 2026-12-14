@@ -1044,6 +1044,7 @@ class CodexPlugin._({
 
   @override
   Future<PluginSession> createSession({
+    required String? accountId,
     required String directory,
     required String? parentSessionId,
     required List<PluginPromptPart> parts,
@@ -1103,6 +1104,7 @@ class CodexPlugin._({
 
   @override
   Future<void> sendPrompt({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required List<PluginPromptPart> parts,
@@ -1129,6 +1131,7 @@ class CodexPlugin._({
   /// tail starts, because it moves the thread to a new rollout.
   @override
   Future<void> rewindAndSendPrompt({
+    required String? accountId,
     required String sessionId,
     required String beforeMessageId,
     required String promptId,
@@ -1165,7 +1168,11 @@ class CodexPlugin._({
   /// announces the fork with `thread/started`, which emits its
   /// session.created.
   @override
-  Future<PluginSession> forkSession({required String sessionId, required String throughMessageId}) async {
+  Future<PluginSession> forkSession({
+    required String? accountId,
+    required String sessionId,
+    required String throughMessageId,
+  }) async {
     await _connectedClient();
     final thread = await _sessionService.forkThread(threadId: sessionId, throughMessageId: throughMessageId);
     final threadId = thread.id;
@@ -1180,6 +1187,7 @@ class CodexPlugin._({
 
   @override
   Future<PluginSideAnswer> askSideQuestion({
+    required String? accountId,
     required String sessionId,
     required String question,
     required List<PluginSideExchange> history,
@@ -1228,7 +1236,7 @@ class CodexPlugin._({
   /// Loads the thread with no turn, so its MCP servers can be read and signed
   /// in to. The idle release unloads it again like any idle thread.
   @override
-  Future<void> startSessionProcess({required String sessionId}) async {
+  Future<void> startSessionProcess({required String? accountId, required String sessionId}) async {
     await _connectedClient();
     // A resume can reveal a turn still running, which becomes the active turn.
     final evidenceRevision = _turnEvidenceRevisionByThread[sessionId] ?? 0;
@@ -1242,6 +1250,7 @@ class CodexPlugin._({
 
   @override
   Future<void> sendCommand({
+    required String? accountId,
     required String sessionId,
     required String promptId,
     required String command,
@@ -1312,13 +1321,18 @@ class CodexPlugin._({
 
   /// Starts Codex's `thread/compact/start` through the compaction command.
   @override
-  Future<PluginCompactionResult> compactSession({required String sessionId, required String promptId}) async {
+  Future<PluginCompactionResult> compactSession({
+    required String? accountId,
+    required String sessionId,
+    required String promptId,
+  }) async {
     // Connect first, so the busy check is the last read before dispatch.
     await _connectedClient();
     if (_sessionHoldsWork(sessionId: sessionId)) {
       return PluginCompactionResult.sessionBusy;
     }
     await sendCommand(
+      accountId: accountId,
       origin: PluginPromptOrigin.user,
       sessionId: sessionId,
       promptId: promptId,

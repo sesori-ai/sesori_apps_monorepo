@@ -1,7 +1,61 @@
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../services/harness_account_service.dart";
 import "request_handler.dart";
+
+/// Handles `POST /plugin/:id/accounts`: starts signing a new account into a
+/// harness. The account appears once its sign-in completes.
+class PostHarnessAccountHandler({required final HarnessAccountService _harnessAccountService})
+    extends RequestHandlerBase {
+  this : super(method: HttpMethod.post, path: "/plugin/:id/accounts");
+
+  @override
+  Future<RelayResponse> handleInternal({
+    required RelayRequest request,
+    required RequestTargetParams targetParams,
+  }) async {
+    final pluginId = targetParams.pathParams["id"];
+    if (pluginId == null) return buildErrorResponse(request: request, status: 400, message: "plugin id is required");
+    final String? label;
+    try {
+      label = AddHarnessAccountRequest.fromJson(jsonDecodeMap(request.body ?? "{}")).label?.trim();
+    } on Object catch (error, stackTrace) {
+      Log.w("POST ${request.path}: invalid add account body", error, stackTrace);
+      return buildErrorResponse(request: request, status: 400, message: "invalid add account body");
+    }
+    if (label != null && (label.isEmpty || label.length > AddHarnessAccountRequest.maxLabelLength)) {
+      return buildErrorResponse(request: request, status: 400, message: "invalid account label");
+    }
+    return buildOkJsonResponse(
+      request: request,
+      body: await _harnessAccountService.addAccount(pluginId: pluginId, label: label),
+    );
+  }
+}
+
+/// Handles `POST /plugin/:id/accounts/:accountId/authentication`: signs an
+/// added account in again. It keeps its id, so its sessions stay on it.
+class PostHarnessAccountAuthenticationHandler({required final HarnessAccountService _harnessAccountService})
+    extends RequestHandlerBase {
+  this : super(method: HttpMethod.post, path: "/plugin/:id/accounts/:accountId/authentication");
+
+  @override
+  Future<RelayResponse> handleInternal({
+    required RelayRequest request,
+    required RequestTargetParams targetParams,
+  }) async {
+    final pluginId = targetParams.pathParams["id"];
+    final accountId = targetParams.pathParams["accountId"];
+    if (pluginId == null || accountId == null) {
+      return buildErrorResponse(request: request, status: 400, message: "plugin id and account id are required");
+    }
+    return buildOkJsonResponse(
+      request: request,
+      body: await _harnessAccountService.signInAgain(pluginId: pluginId, accountId: accountId),
+    );
+  }
+}
 
 /// Handles `DELETE /plugin/:id/accounts/:accountId`: removes an added harness
 /// account. Its sessions fall back to the computer's own login.
