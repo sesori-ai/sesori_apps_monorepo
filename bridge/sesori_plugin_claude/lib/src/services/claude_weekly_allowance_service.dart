@@ -7,6 +7,13 @@ import "../models/claude_process_purpose.dart";
 import "../repositories/claude_session_process_repository.dart";
 import "../repositories/mappers/claude_weekly_allowance_mapper.dart";
 
+// The cache's whole rule, applied in [_accept] and [_lookup]:
+// - Held: the newest real reading by read start, and when the last empty answer's read started.
+// - A real reading replaces the held one unless that one started later; an empty answer never replaces it.
+// - A reading counts as absent from its own reset on, an empty answer from 60 s after its read started.
+// - No read starts while the held reading or the last empty answer is under 60 s old, or a probe is on its way
+//   (it is joined); after a turn its session is always read. Published: after-turn readings that become held.
+
 /// Reads the computer login's weekly allowance: on request, and after every
 /// turn from the process that ran it. A CLI without `get_usage` falls back,
 /// after a turn, to a weekly `rate_limit_event` that turn brought.
@@ -21,13 +28,15 @@ final class ClaudeWeeklyAllowanceService({
 }) {
   static const _mapper = ClaudeWeeklyAllowanceMapper();
 
-  /// How long a reading, or the lack of one, answers later reads, so opening
-  /// the screen again does not start another process.
-  static const _maxReadingAge = Duration(seconds: 60);
+  /// How long a reading, or an empty answer, saves a new read.
+  static const _maxAge = Duration(seconds: 60);
 
-  /// The newest answer by the time its read started, which reads within
-  /// [_maxReadingAge] of it reuse. Kept only through [_accept].
-  ({PluginWeeklyAllowance? reading, DateTime startedAt})? _held;
+  /// The newest real reading; changed only by [_accept].
+  PluginWeeklyAllowance? _held;
+
+  /// When the read behind the last empty answer started; changed only by
+  /// [_accept].
+  DateTime? _emptyAt;
 
   final StreamController<PluginWeeklyAllowance> _readings = StreamController.broadcast();
 
@@ -40,26 +49,25 @@ final class ClaudeWeeklyAllowanceService({
   /// Readings after turns.
   Stream<PluginWeeklyAllowance> get readings => _readings.stream;
 
-  /// The newest reading, which may be newer than this read's own.
+  /// The held reading, read anew only when the rule allows it.
   Future<PluginWeeklyAllowance?> read() async {
-    if (_held case (:final reading, :final startedAt) when _clock.now().difference(startedAt) < _maxReadingAge) {
-      return reading;
-    }
-    // A probe on its way is a resident process too: join it rather than
-    // start a second read, as the first caller tears it down.
+    final lookup = _lookup();
+    if (!lookup.mayRead) return lookup.reading;
+    // A probe on its way is a resident process too: join it, as the first
+    // caller tears it down.
     final probe = _probe;
-    if (probe == null) {
-      final startedAt = _clock.now();
-      final sessionId = _processes.anyResidentSessionId;
-      final reading = await switch (sessionId) {
-        final sessionId? => _readUsage(sessionId: sessionId, startedAt: startedAt),
-        null => _probe = _readWithProbe(startedAt: startedAt).whenComplete(() => _probe = null),
-      };
-      _accept(reading: reading, startedAt: startedAt);
-    } else {
+    if (probe != null) {
       await probe;
+      return _lookup().reading;
     }
-    return _held?.reading;
+    final startedAt = _clock.now();
+    final sessionId = _processes.anyResidentSessionId;
+    final reading = await switch (sessionId) {
+      final sessionId? => _readUsage(sessionId: sessionId, startedAt: startedAt),
+      null => _probe = _readWithProbe(startedAt: startedAt).whenComplete(() => _probe = null),
+    };
+    _accept(reading: reading, startedAt: startedAt);
+    return _lookup().reading;
   }
 
   void observeRateLimit({required ClaudeRateLimitEventMessage message}) {
@@ -67,31 +75,48 @@ final class ClaudeWeeklyAllowanceService({
     if (reading != null) _turnRateLimit = reading;
   }
 
-  /// Publishes the turn's reading unless a newer one is already held.
+  /// Reads the turn's session, falling back to the turn's weekly event, and
+  /// publishes the reading if it becomes the held one.
   Future<void> refreshAfterTurn({required String sessionId}) async {
     final fallback = _turnRateLimit;
     _turnRateLimit = null;
-    final reading = await _readUsage(sessionId: sessionId, startedAt: _clock.now()) ?? fallback;
-    if (reading == null || !_accept(reading: reading, startedAt: reading.readStartedAt)) return;
-    if (!_readings.isClosed) _readings.add(reading);
+    final startedAt = _clock.now();
+    final reading = await _readUsage(sessionId: sessionId, startedAt: startedAt) ?? fallback;
+    if (_accept(reading: reading, startedAt: startedAt) && reading != null && !_readings.isClosed) {
+      _readings.add(reading);
+    }
   }
 
-  /// The one rule for what is held and published. False when dropped.
-  ///
-  /// - A miss (no reading) never replaces a real reading. It is held only
-  ///   while there is none, so reads within [_maxReadingAge] skip the probe.
-  /// - A real reading always replaces a held miss.
-  /// - Otherwise the reading whose read started later wins, whichever
-  ///   finished last.
-  bool _accept({required PluginWeeklyAllowance? reading, required DateTime startedAt}) {
+  /// What reads answer now, and whether one may start a read.
+  ({PluginWeeklyAllowance? reading, bool mayRead}) _lookup() {
+    final now = _clock.now();
     final held = _held;
-    if (held != null) {
-      final heldIsReal = held.reading != null;
-      if (reading == null && heldIsReal) return false;
-      if ((reading != null) == heldIsReal && startedAt.isBefore(held.startedAt)) return false;
+    final reading = held != null && _isCurrent(reading: held, now: now) ? held : null;
+    final emptyAt = _emptyAt;
+    final fresh =
+        (reading != null && now.difference(reading.readStartedAt) < _maxAge) ||
+        (emptyAt != null && now.difference(emptyAt) < _maxAge);
+    return (reading: reading, mayRead: !fresh);
+  }
+
+  /// True when [reading] became the held one. An empty answer is only noted.
+  bool _accept({required PluginWeeklyAllowance? reading, required DateTime startedAt}) {
+    final now = _clock.now();
+    if (reading == null) {
+      final emptyAt = _emptyAt;
+      if (emptyAt == null || startedAt.isAfter(emptyAt)) _emptyAt = startedAt;
+      return false;
     }
-    _held = (reading: reading, startedAt: startedAt);
+    if (!_isCurrent(reading: reading, now: now)) return false;
+    final held = _lookup().reading;
+    if (held != null && reading.readStartedAt.isBefore(held.readStartedAt)) return false;
+    _held = reading;
     return true;
+  }
+
+  bool _isCurrent({required PluginWeeklyAllowance reading, required DateTime now}) {
+    final resetsAt = reading.resetsAt;
+    return resetsAt == null || now.isBefore(resetsAt);
   }
 
   Future<void> dispose() => _readings.close();

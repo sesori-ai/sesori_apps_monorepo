@@ -95,22 +95,6 @@ void main() {
     expect(readings.map((reading) => reading?.usedPercent), [42, 42]);
   });
 
-  test("a reading younger than a minute answers later reads without another probe", () async {
-    final first = service.read();
-    await answerUsage(utilization: 42);
-    expect((await first)?.usedPercent, 42);
-
-    clock.current = clock.current.add(const Duration(seconds: 59));
-    expect((await service.read())?.usedPercent, 42);
-    expect(spawned, hasLength(1));
-
-    clock.current = clock.current.add(const Duration(seconds: 2));
-    final third = service.read();
-    await answerUsage(utilization: 50);
-    expect((await third)?.usedPercent, 50);
-    expect(spawned, hasLength(2));
-  });
-
   test("a slow read does not replace a reading whose read started later", () async {
     const sessionId = "11111111-1111-4111-8111-111111111111";
     await startSession(sessionId: sessionId);
@@ -162,21 +146,6 @@ void main() {
     expect((await service.read())?.usedPercent, 50);
   });
 
-  test("a miss from a later read never hides a real reading", () async {
-    final first = service.read();
-    await answerUsage(utilization: 42);
-    expect((await first)?.usedPercent, 42);
-
-    // Past the cache age, a probe whose CLI refuses get_usage reads nothing.
-    clock.current = clock.current.add(const Duration(seconds: 61));
-    final second = service.read();
-    while (usageRequests.length < 2) {
-      await pump();
-    }
-    refuse(request: usageRequests.last);
-    expect((await second)?.usedPercent, 42);
-  });
-
   test("a Home read mid-turn on a CLI without get_usage keeps the turn's weekly event", () async {
     const sessionId = "11111111-1111-4111-8111-111111111111";
     await startSession(sessionId: sessionId);
@@ -212,6 +181,98 @@ void main() {
     expect(published, [42]);
     expect((await service.read())?.usedPercent, 42);
   });
+
+  group("the cache rule", () {
+    // Each case: a first read gets `first` (null: the CLI refuses get_usage),
+    // the clock moves on by `wait`, then a read and an immediate retry run,
+    // and a read that reaches the CLI gets `later`.
+    final cases = [
+      (
+        name: "a reading under 60 s old answers without a read",
+        first: 42.0,
+        resetsAt: null,
+        wait: const Duration(seconds: 59),
+        later: null,
+        reads: 1,
+        expected: 42,
+      ),
+      (
+        name: "a reading 60 s old or more is read again, once",
+        first: 42.0,
+        resetsAt: null,
+        wait: const Duration(seconds: 61),
+        later: 50.0,
+        reads: 2,
+        expected: 50,
+      ),
+      (
+        name: "a reading past its reset is absent",
+        first: 100.0,
+        resetsAt: "2026-12-14T12:00:30Z",
+        wait: const Duration(seconds: 31),
+        later: null,
+        reads: 2,
+        expected: null,
+      ),
+      (
+        name: "an empty answer under 60 s old starts no probe, retries included",
+        first: null,
+        resetsAt: null,
+        wait: const Duration(seconds: 59),
+        later: 42.0,
+        reads: 1,
+        expected: null,
+      ),
+      (
+        name: "an empty answer 60 s old or more lets one probe start",
+        first: null,
+        resetsAt: null,
+        wait: const Duration(seconds: 61),
+        later: 42.0,
+        reads: 2,
+        expected: 42,
+      ),
+      (
+        name: "an empty answer never replaces a real reading",
+        first: 42.0,
+        resetsAt: null,
+        wait: const Duration(seconds: 61),
+        later: null,
+        reads: 2,
+        expected: 42,
+      ),
+    ];
+    for (final testCase in cases) {
+      test(testCase.name, () async {
+        Future<PluginWeeklyAllowance?> readAnswering({required double? utilization, String? resetsAt}) async {
+          final before = usageRequests.length;
+          var done = false;
+          final reading = service.read().whenComplete(() => done = true);
+          while (!done && usageRequests.length == before) {
+            await pump();
+          }
+          if (usageRequests.length > before) {
+            final request = usageRequests.last;
+            switch (utilization) {
+              case final utilization?:
+                answer(request: request, utilization: utilization, resetsAt: resetsAt ?? "2026-12-18T09:00:00Z");
+              case null:
+                refuse(request: request);
+            }
+          }
+          return await reading;
+        }
+
+        await readAnswering(utilization: testCase.first, resetsAt: testCase.resetsAt);
+        clock.current = clock.current.add(testCase.wait);
+        await readAnswering(utilization: testCase.later);
+        final retried = await readAnswering(utilization: testCase.later);
+
+        expect(usageRequests, hasLength(testCase.reads));
+        expect(retried?.usedPercent, testCase.expected);
+      });
+    }
+  });
 }
 
 void refuse({required ({FakeClaudeProcess process, String requestId}) request}) => request.process.emitControlError(
@@ -219,16 +280,19 @@ void refuse({required ({FakeClaudeProcess process, String requestId}) request}) 
   error: "Unsupported control request subtype: get_usage",
 );
 
-void answer({required ({FakeClaudeProcess process, String requestId}) request, required double utilization}) =>
-    request.process.emitControlResponse(
-      requestId: request.requestId,
-      payload: {
-        "rate_limits_available": true,
-        "rate_limits": {
-          "seven_day": {"utilization": utilization, "resets_at": "2026-12-18T09:00:00Z"},
-        },
-      },
-    );
+void answer({
+  required ({FakeClaudeProcess process, String requestId}) request,
+  required double utilization,
+  String resetsAt = "2026-12-18T09:00:00Z",
+}) => request.process.emitControlResponse(
+  requestId: request.requestId,
+  payload: {
+    "rate_limits_available": true,
+    "rate_limits": {
+      "seven_day": {"utilization": utilization, "resets_at": resetsAt},
+    },
+  },
+);
 
 final class _FakeClock(var DateTime current) implements ServerClock {
   @override
