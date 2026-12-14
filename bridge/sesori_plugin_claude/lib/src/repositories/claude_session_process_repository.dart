@@ -734,6 +734,10 @@ final class ClaudeSessionProcessRepository({
       _sessionAccounts.remove(sessionId);
     } else {
       final token = await _accountToken(accountId: accountId);
+      // A teardown during the read owns the session now; a later connect records its own account.
+      if (_disposed || (_sessionGenerations[sessionId] ?? 0) != generation) {
+        throw StateError("Claude session residency was cancelled");
+      }
       environment = {..._environment, "CLAUDE_CODE_OAUTH_TOKEN": token};
       _sessionAccounts[sessionId] = (accountId: accountId, token: token);
     }

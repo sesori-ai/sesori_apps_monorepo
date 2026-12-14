@@ -72,6 +72,34 @@ void main() {
       expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-a2");
     });
 
+    test("a teardown while the token is read spawns nothing", () async {
+      final gated = _GatedStore();
+      final tokens = ClaudeAccountTokenStorage(store: gated);
+      await tokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
+      final gatedRepository = ClaudeSessionProcessRepository(
+        accountTokens: tokens,
+        supportsMcpAuthentication: true,
+        processFactory: harness.spawn,
+        binaryPath: "claude",
+        transcriptsDirectory: "/tmp/sesori/transcripts",
+        uploadsDirectory: "/tmp/sesori/uploads",
+        sesoriMcp: FakeSesoriMcpAccess(),
+        sesoriMcpConfig: ClaudeSesoriMcpConfigApi(directory: "/tmp/sesori/state"),
+        environment: const {"HOME": "/Users/test"},
+      );
+      addTearDown(gatedRepository.dispose);
+
+      final ensured = _ensure(gatedRepository, createNew: true, accountId: "account-a");
+      await gated.connectRead.future;
+      final teardown = gatedRepository.teardown(sessionId: testSessionId);
+      gated.release.complete();
+
+      await expectLater(ensured, throwsStateError);
+      await teardown;
+      expect(harness.specs, isEmpty);
+      expect(gatedRepository.accountOf(sessionId: testSessionId), isNull);
+    });
+
     test("stops only the processes of a removed account", () async {
       await _ensure(repository, createNew: true, accountId: "account-a");
       await repository.ensureResident(
@@ -972,6 +1000,22 @@ void main() {
       expect(harness.processes.single.killed, isTrue);
     });
   });
+}
+
+/// Holds the second read, the one a connect makes, until [release] completes.
+final class _GatedStore() extends MemoryHostJsonStore {
+  final Completer<void> connectRead = Completer<void>();
+  final Completer<void> release = Completer<void>();
+  int _reads = 0;
+
+  @override
+  Future<String?> read({required String name}) async {
+    if (++_reads == 2) {
+      connectRead.complete();
+      await release.future;
+    }
+    return await super.read(name: name);
+  }
 }
 
 Future<void> _ensure(ClaudeSessionProcessRepository repository, {required bool createNew, String? accountId}) =>
