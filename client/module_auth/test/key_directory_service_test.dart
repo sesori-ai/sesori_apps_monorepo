@@ -76,8 +76,8 @@ void main() {
   }
 
   test("enrolls the device key once per refresh token and stores it for logout", () async {
-    await service.enrollDeviceKey(publicKey: publicKey);
-    await service.enrollDeviceKey(publicKey: publicKey);
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
 
     final bodies = verify(
       () => client.post(
@@ -93,10 +93,10 @@ void main() {
   });
 
   test("a new login enrolls the key again", () async {
-    await service.enrollDeviceKey(publicKey: publicKey);
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
     when(() => tokenStorage.getRefreshToken()).thenAnswer((_) async => "refresh-2");
 
-    await service.enrollDeviceKey(publicKey: publicKey);
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
 
     expect(lastBody(uri: enrollUri)["refreshToken"], "refresh-2");
   });
@@ -104,12 +104,19 @@ void main() {
   test("without a login nothing is enrolled", () async {
     when(() => tokenStorage.getRefreshToken()).thenAnswer((_) async => null);
 
-    await service.enrollDeviceKey(publicKey: publicKey);
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
 
     verifyPosts(uri: enrollUri, times: 0);
   });
 
-  test("a failed enrollment is swallowed and retried on the next call", () async {
+  test("a forced enrollment enrolls again for the same login", () async {
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
+    await service.enrollDeviceKey(publicKey: publicKey, force: true);
+
+    verifyPosts(uri: enrollUri, times: 2);
+  });
+
+  test("a failed enrollment throws and is retried on the next call", () async {
     when(
       () => client.post(
         enrollUri,
@@ -118,15 +125,22 @@ void main() {
       ),
     ).thenAnswer((_) async => http.Response("{}", 503));
 
-    await expectLater(service.enrollDeviceKey(publicKey: publicKey), completes);
-    await service.enrollDeviceKey(publicKey: publicKey);
+    await expectLater(service.enrollDeviceKey(publicKey: publicKey, force: false), throwsA(isA<StateError>()));
+    when(
+      () => client.post(
+        enrollUri,
+        headers: any(named: "headers"),
+        body: any(named: "body"),
+      ),
+    ).thenAnswer((_) async => http.Response("{}", 200));
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
 
     verifyPosts(uri: enrollUri, times: 2);
-    expect(secrets.values[AuthSecretKey.enrolledDeviceKey], isNull);
+    expect(secrets.values[AuthSecretKey.enrolledDeviceKey], publicKey);
   });
 
   test("logout deletes the enrollment with the refresh token, and the next call enrolls again", () async {
-    await service.enrollDeviceKey(publicKey: publicKey);
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
 
     await service.deleteDeviceKeyEnrollment();
 
@@ -134,12 +148,12 @@ void main() {
       DeviceKeyRequest.fromJson(lastBody(uri: deleteUri)),
       const DeviceKeyRequest(refreshToken: "refresh-1", publicKey: publicKey),
     );
-    await service.enrollDeviceKey(publicKey: publicKey);
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
     verifyPosts(uri: enrollUri, times: 2);
   });
 
   test("a failed deletion at logout is swallowed after logging", () async {
-    await service.enrollDeviceKey(publicKey: publicKey);
+    await service.enrollDeviceKey(publicKey: publicKey, force: false);
     when(
       () => client.post(
         deleteUri,

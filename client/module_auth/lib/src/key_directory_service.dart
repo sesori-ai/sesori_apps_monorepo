@@ -32,12 +32,12 @@ class KeyDirectoryService({
   ({String refreshToken, String publicKey})? _enrolled;
 
   @override
-  Future<void> enrollDeviceKey({required String publicKey}) async {
+  Future<void> enrollDeviceKey({required String publicKey, required bool force}) async {
     try {
       final refreshToken = await _tokenStorage.getRefreshToken();
       if (refreshToken == null) return;
       final pair = (refreshToken: refreshToken, publicKey: publicKey);
-      if (pair == _enrolled) return;
+      if (!force && pair == _enrolled) return;
       await _post(
         path: "/auth/device-keys",
         body: DeviceKeyRequest(refreshToken: refreshToken, publicKey: publicKey).toJson(),
@@ -48,6 +48,7 @@ class KeyDirectoryService({
       await _storage.write(key: AuthSecretKey.enrolledDeviceKey, value: publicKey);
     } catch (error, stackTrace) {
       _log(message: "Failed to enroll the device key", error: error, stackTrace: stackTrace);
+      rethrow;
     }
   }
 

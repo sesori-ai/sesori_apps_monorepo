@@ -227,13 +227,20 @@ SimplePublicKey decodeEphemeralKey({required String encoded}) =>
     _crypto.decodePublicKeyFromBytes(Uint8List.fromList(base64Url.decode(base64Url.normalize(encoded))));
 
 /// Signs with a real Ed25519 device key, like an enrolled app install.
+/// [forcedEnrollments] records each call's `forceEnrollment`; while
+/// [enrollmentFailure] is set, signing throws it as a failed enrollment does.
 final class FakeRelayDeviceSigner() implements RelayDeviceSigner {
   late final Future<SimpleKeyPair> _keyPair = _crypto.generateIdentityKeyPair();
+  final List<bool> forcedEnrollments = [];
+  Object? enrollmentFailure;
 
   @override
   Future<({SimplePublicKey deviceKey, String signature})> signKeyExchange({
     required SimplePublicKey phoneEphemeralKey,
+    required bool forceEnrollment,
   }) async {
+    forcedEnrollments.add(forceEnrollment);
+    if (enrollmentFailure case final failure?) throw failure;
     final keyPair = await _keyPair;
     return (
       deviceKey: await keyPair.extractPublicKey(),

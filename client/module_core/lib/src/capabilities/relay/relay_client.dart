@@ -371,9 +371,30 @@ class RelayClient._({
     }
   }
 
-  /// Runs the v2 key exchange: sends E_p signed with the device key, then
-  /// accepts the room key only from a `ready` that [_checkReady] trusts.
+  /// Runs the v2 key exchange. When the bridge does not know the device key,
+  /// its enrollment may have been lost (a failed or deleted one), so the key
+  /// is enrolled again and the exchange retried once on this socket.
   Future<void> _performKeyExchange() async {
+    try {
+      await _runKeyExchange(forceEnrollment: false);
+    } on _UnknownDeviceKey {
+      logw("Bridge does not know this device key; enrolling it again and retrying the key exchange");
+      _firstBinaryMessage = Completer<Uint8List>();
+      try {
+        await _runKeyExchange(forceEnrollment: true);
+      } on _UnknownDeviceKey {
+        throw const RelayHandshakeRefusedException(
+          refusal: RelayHandshakeRefusal.secureConnectionRefused,
+          message: "Bridge rejected the key exchange: unknownDeviceKey, also after enrolling the key again",
+          innerError: null,
+        );
+      }
+    }
+  }
+
+  /// Sends E_p signed with the device key, then accepts the room key only from
+  /// a `ready` that [_checkReady] trusts.
+  Future<void> _runKeyExchange({required bool forceEnrollment}) async {
     final channel = _channel;
     if (channel == null) {
       throw StateError("WebSocket channel is null — connection was lost before key exchange");
@@ -389,7 +410,10 @@ class RelayClient._({
 
     final localKeyPair = await _cryptoService.generateKeyPair();
     final localPublicKey = await localKeyPair.extractPublicKey();
-    final device = await _deviceSigner.signKeyExchange(phoneEphemeralKey: localPublicKey);
+    final device = await _deviceSigner.signKeyExchange(
+      phoneEphemeralKey: localPublicKey,
+      forceEnrollment: forceEnrollment,
+    );
 
     // Key exchange is sent as a binary frame (UTF-8 JSON bytes).
     // Text frames from phones are silently dropped by the relay phone handler.
@@ -472,9 +496,11 @@ class RelayClient._({
       if (reason == KeyExchangeRejectedReason.directoryUnavailable) {
         throw StateError("Bridge could not check this device's key: ${reason.name}");
       }
+      if (reason == KeyExchangeRejectedReason.unknownDeviceKey) throw const _UnknownDeviceKey();
       throw RelayHandshakeRefusedException(
         refusal: RelayHandshakeRefusal.secureConnectionRefused,
         message: "Bridge rejected the key exchange: ${reason.name}",
+        innerError: null,
       );
     }
   }
@@ -499,22 +525,29 @@ class RelayClient._({
           throw const RelayHandshakeRefusedException(
             refusal: RelayHandshakeRefusal.computerNeedsUpdate,
             message: "Bridge answered without a signed ready and is not legacy-eligible",
+            innerError: null,
           );
         }
         return const _SessionOnly();
       case RelayReady(bridgeId: final readyBridgeId?, identityKey: final identityKey?, signature: final signature?):
         final pinnedBridgeId = bridgeId;
         if (pinnedBridgeId != null && readyBridgeId != pinnedBridgeId) {
-          throw _verificationFailed(message: "Signed ready names bridge $readyBridgeId, not $pinnedBridgeId");
+          throw _verificationFailed(
+            message: "Signed ready names bridge $readyBridgeId, not $pinnedBridgeId",
+            innerError: null,
+          );
         }
         if (!const ListEquality<int>().equals(_decodeBase64Url(ready.publicKey), bridgeEphemeralKey.bytes)) {
-          throw _verificationFailed(message: "Signed ready names another ephemeral key than the one used");
+          throw _verificationFailed(
+            message: "Signed ready names another ephemeral key than the one used",
+            innerError: null,
+          );
         }
         final SimplePublicKey identityPublicKey;
         try {
           identityPublicKey = _cryptoService.decodeIdentityPublicKey(encoded: identityKey);
         } on FormatException catch (error) {
-          throw _verificationFailed(message: "Signed ready has a malformed identity key: ${error.message}");
+          throw _verificationFailed(message: "Signed ready has a malformed identity key", innerError: error);
         }
         final signed = await _cryptoService.verifyBridgeReady(
           identityKey: identityPublicKey,
@@ -524,23 +557,29 @@ class RelayClient._({
           bridgeId: readyBridgeId,
           signature: signature,
         );
-        if (!signed) throw _verificationFailed(message: "Ready signature does not verify");
+        if (!signed) throw _verificationFailed(message: "Ready signature does not verify", innerError: null);
 
         final directory = await _bridgeKeyLookup.lookup(bridgeId: readyBridgeId);
         if (directory.identityKey == identityKey) {
           return _VerifiedBridge(bridgeId: readyBridgeId, identityKey: identityKey);
         }
         if (directory.identityKey != null) {
-          throw _verificationFailed(message: "Identity key of $readyBridgeId differs from the key directory");
+          throw _verificationFailed(
+            message: "Identity key of $readyBridgeId differs from the key directory",
+            innerError: null,
+          );
         }
         // Signed, but the directory lists no key for the bridge yet: the same
         // rule as an unsigned ready.
         if (!await _isLegacyEligible(directory: directory)) {
-          throw _verificationFailed(message: "Key directory lists no identity key for $readyBridgeId");
+          throw _verificationFailed(
+            message: "Key directory lists no identity key for $readyBridgeId",
+            innerError: null,
+          );
         }
         return const _SessionOnly();
       case RelayReady():
-        throw _verificationFailed(message: "Ready is only partly signed");
+        throw _verificationFailed(message: "Ready is only partly signed", innerError: null);
     }
   }
 
@@ -558,14 +597,18 @@ class RelayClient._({
     return entry.identityKey == null && entry.legacyHandshakeAllowed;
   }
 
-  RelayHandshakeRefusedException _verificationFailed({required String message}) =>
-      RelayHandshakeRefusedException(refusal: RelayHandshakeRefusal.secureConnectionRefused, message: message);
+  RelayHandshakeRefusedException _verificationFailed({required String message, required Object? innerError}) =>
+      RelayHandshakeRefusedException(
+        refusal: RelayHandshakeRefusal.secureConnectionRefused,
+        message: message,
+        innerError: innerError,
+      );
 
   List<int> _decodeBase64Url(String encoded) {
     try {
       return base64Url.decode(base64Url.normalize(encoded));
     } on FormatException catch (error) {
-      throw _verificationFailed(message: "Ready ephemeral key is not base64url: ${error.message}");
+      throw _verificationFailed(message: "Ready ephemeral key is not base64url", innerError: error);
     }
   }
 
@@ -1020,10 +1063,17 @@ enum RelayHandshakeRefusal() {
 final class const RelayHandshakeRefusedException({
   required final RelayHandshakeRefusal refusal,
   required final String message,
+  required final Object? innerError,
 }) implements Exception {
   @override
-  String toString() => "RelayHandshakeRefusedException(${refusal.name}): $message";
+  String toString() => switch (innerError) {
+    null => "RelayHandshakeRefusedException(${refusal.name}): $message",
+    final cause => "RelayHandshakeRefusedException(${refusal.name}): $message (cause: ${cause.toString()})",
+  };
 }
+
+/// The bridge's directory does not list this device key.
+final class const _UnknownDeviceKey() implements Exception;
 
 /// What [RelayClient._checkReady] allows for a `ready`'s room key.
 sealed class const _ReadyTrust();

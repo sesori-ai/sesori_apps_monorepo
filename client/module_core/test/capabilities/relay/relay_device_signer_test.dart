@@ -23,10 +23,14 @@ final class _MapSecureStorage() implements SecureStorageRepository {
 }
 
 final class _RecordingEnrollment() implements DeviceKeyEnrollment {
-  final List<String> enrolled = [];
+  final List<({String publicKey, bool force})> enrolled = [];
+  Object? failure;
 
   @override
-  Future<void> enrollDeviceKey({required String publicKey}) async => enrolled.add(publicKey);
+  Future<void> enrollDeviceKey({required String publicKey, required bool force}) async {
+    if (failure case final error?) throw error;
+    enrolled.add((publicKey: publicKey, force: force));
+  }
 }
 
 void main() {
@@ -41,17 +45,21 @@ void main() {
       storage: storage,
       enrollment: enrollment,
       cryptoService: crypto,
-    ).signKeyExchange(phoneEphemeralKey: phoneEphemeralKey);
+    ).signKeyExchange(phoneEphemeralKey: phoneEphemeralKey, forceEnrollment: false);
     // A relaunch reads the stored seed instead of creating a new key.
     final relaunched = DeviceKeyRelaySigner(storage: storage, enrollment: enrollment, cryptoService: crypto);
-    final second = await relaunched.signKeyExchange(phoneEphemeralKey: phoneEphemeralKey);
-    await relaunched.signKeyExchange(phoneEphemeralKey: phoneEphemeralKey);
+    final second = await relaunched.signKeyExchange(phoneEphemeralKey: phoneEphemeralKey, forceEnrollment: false);
+    await relaunched.signKeyExchange(phoneEphemeralKey: phoneEphemeralKey, forceEnrollment: true);
 
     expect(storage.values[CoreSecretKey.deviceKeySeed], isNotNull);
     expect(storage.writes, 1);
     expect(second.deviceKey, first.deviceKey);
     final encoded = crypto.encodeIdentityPublicKey(key: first.deviceKey);
-    expect(enrollment.enrolled, [encoded, encoded, encoded]);
+    expect(enrollment.enrolled, [
+      (publicKey: encoded, force: false),
+      (publicKey: encoded, force: false),
+      (publicKey: encoded, force: true),
+    ]);
     expect(
       await crypto.verifyPhoneKeyExchange(
         deviceKey: first.deviceKey,
@@ -59,6 +67,19 @@ void main() {
         signature: first.signature,
       ),
       isTrue,
+    );
+  });
+
+  test("a failed enrollment fails the signing, so the connect fails retryably", () async {
+    final enrollment = _RecordingEnrollment()..failure = StateError("auth server unreachable");
+    final signer = DeviceKeyRelaySigner(storage: _MapSecureStorage(), enrollment: enrollment, cryptoService: crypto);
+
+    await expectLater(
+      signer.signKeyExchange(
+        phoneEphemeralKey: await (await crypto.generateKeyPair()).extractPublicKey(),
+        forceEnrollment: false,
+      ),
+      throwsA(isA<StateError>()),
     );
   });
 }

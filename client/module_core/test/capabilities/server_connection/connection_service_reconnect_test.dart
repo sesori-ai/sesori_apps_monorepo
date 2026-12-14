@@ -890,6 +890,7 @@ void main() {
         (_) async => throw const RelayHandshakeRefusedException(
           refusal: RelayHandshakeRefusal.computerNeedsUpdate,
           message: "unsigned ready",
+          innerError: null,
         ),
       );
       when(() => relayClient.lastCloseCode).thenReturn(null);
@@ -923,6 +924,81 @@ void main() {
       );
 
       lifecycleController.add(LifecycleState.paused);
+      lifecycleController.add(LifecycleState.resumed);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(factory.callCount, 1);
+      expect(
+        service.currentStatus,
+        const ConnectionStatus.connectionLost(config: config, reason: ConnectionLostReason.computerNeedsUpdate),
+      );
+    });
+
+    ({MockRelayClient relayClient, Completer<void> gate, _TestRelayClientFactory factory, ConnectionService service})
+    gatedRefusal() {
+      final relayClient = MockRelayClient();
+      final gate = Completer<void>();
+      when(relayClient.connect).thenAnswer((_) async {
+        await gate.future;
+        throw const RelayHandshakeRefusedException(
+          refusal: RelayHandshakeRefusal.computerNeedsUpdate,
+          message: "unsigned ready",
+          innerError: null,
+        );
+      });
+      when(() => relayClient.lastCloseCode).thenReturn(null);
+      when(relayClient.disconnect).thenAnswer((_) async {});
+      final factory = _TestRelayClientFactory(
+        ({
+          required String relayUrl,
+          required RelayCryptoService cryptoService,
+          required RoomKeyRecordStorage roomKeyStorage,
+          required String? authToken,
+        }) => relayClient,
+      );
+      final service = ConnectionService(
+        cryptoService,
+        roomKeyStorage,
+        MockRelayDeviceSigner(),
+        MockBridgeKeyLookup(),
+        FakeTargetBridgeStorage(),
+        authTokenProvider,
+        authSession,
+        lifecycleSource,
+        failureReporter,
+        relayClientFactory: factory,
+      );
+      addTearDown(service.dispose);
+      return (relayClient: relayClient, gate: gate, factory: factory, service: service);
+    }
+
+    test("a first-connect refusal that finishes after sign-out keeps the signed-out state", () async {
+      final (:relayClient, :gate, :factory, :service) = gatedRefusal();
+
+      final connecting = service.connectWithFreshAuthToken();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(factory.callCount, 1);
+      when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+      authStateController.add(const AuthState.unauthenticated());
+      await Future<void>.delayed(Duration.zero);
+      gate.complete();
+
+      expect(await connecting, isFalse);
+      expect(service.currentStatus, isA<ConnectionDisconnected>());
+      expect(service.activeConfig, isNull);
+    });
+
+    test("a refusal that finishes while the app is paused stays terminal when it resumes", () async {
+      final (:relayClient, :gate, :factory, :service) = gatedRefusal();
+      service.emitStatusForTesting(const ConnectionStatus.connectionLost(config: config));
+
+      service.reconnect();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(factory.callCount, 1);
+      lifecycleController.add(LifecycleState.paused);
+      await Future<void>.delayed(Duration.zero);
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       lifecycleController.add(LifecycleState.resumed);
       await Future<void>.delayed(const Duration(milliseconds: 50));
 

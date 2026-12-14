@@ -22,6 +22,7 @@ final class _Relay() {
   final StreamController<Object?> _fromPhone = StreamController<Object?>.broadcast();
   final InMemoryRoomKeyRecordStorage storage = InMemoryRoomKeyRecordStorage();
   final FakeBridgeKeyLookup directory = FakeBridgeKeyLookup();
+  final FakeRelayDeviceSigner signer = FakeRelayDeviceSigner();
   final List<List<int>> framesFromPhone = [];
 
   RelayClient client({required String? bridgeId, required _Responder respond}) {
@@ -35,7 +36,7 @@ final class _Relay() {
       relayUrl: "relay.example.com",
       cryptoService: _crypto,
       roomKeyStorage: storage,
-      deviceSigner: FakeRelayDeviceSigner(),
+      deviceSigner: signer,
       bridgeKeyLookup: directory,
       authToken: null,
       bridgeId: bridgeId,
@@ -129,6 +130,28 @@ void main() {
           signature: signature,
         ),
         isTrue,
+      );
+    });
+
+    test("keeps the malformed identity key's parsing error as the refusal's inner error", () async {
+      final client = relay.client(
+        bridgeId: _target,
+        respond: _signingBridge(
+          identity: identity,
+          onResume: null,
+          tamper: (signed) => signed.copyWith(identityKey: "not base64"),
+        ),
+      );
+
+      await expectLater(
+        client.connect(),
+        throwsA(
+          isA<RelayHandshakeRefusedException>().having(
+            (error) => error.innerError,
+            "innerError",
+            isA<FormatException>(),
+          ),
+        ),
       );
     });
 
@@ -262,6 +285,33 @@ void main() {
 
       expect(client.isConnected, isTrue);
       expect(client.verifiedBridgeId, isNull);
+      expect(await relay.storage.read(bridgeId: _target), isNull);
+    });
+
+    test("whose bridge the directory does not list yet is refused when the app holds a record for it", () async {
+      relay.directory.entries[_target] = (identityKey: null, legacyHandshakeAllowed: true);
+      final record = await storeRecord(bridgeId: _target, roomKey: _oldRoomKey);
+      final client = relay.client(
+        bridgeId: _target,
+        respond: _signingBridge(
+          identity: identity,
+          onResume: () async => _plaintext(const RelayMessage.rekeyRequired()),
+          tamper: null,
+        ),
+      );
+
+      await expectLater(client.connect(), _refused(RelayHandshakeRefusal.secureConnectionRefused));
+      expect(await relay.storage.read(bridgeId: _target), record);
+    });
+
+    test("whose bridge the directory lists keyless without legacy is refused", () async {
+      relay.directory.entries[_target] = (identityKey: null, legacyHandshakeAllowed: false);
+      final client = relay.client(
+        bridgeId: _target,
+        respond: _signingBridge(identity: identity, onResume: null, tamper: null),
+      );
+
+      await expectLater(client.connect(), _refused(RelayHandshakeRefusal.secureConnectionRefused));
       expect(await relay.storage.read(bridgeId: _target), isNull);
     });
 
@@ -418,13 +468,44 @@ void main() {
     _Responder rejecting({required KeyExchangeRejectedReason reason}) =>
         (_) async => _plaintext(RelayMessage.keyExchangeRejected(reason: reason));
 
-    test("refuses the connection when the bridge rejects this device", () async {
+    test("refuses the connection when the bridge rejects the device signature", () async {
+      final client = relay.client(
+        bridgeId: _target,
+        respond: rejecting(reason: KeyExchangeRejectedReason.invalidSignature),
+      );
+
+      await expectLater(client.connect(), _refused(RelayHandshakeRefusal.secureConnectionRefused));
+    });
+
+    test("for an unknown device key enrolls the key again and retries once on the same socket", () async {
+      var rejected = false;
+      final client = relay.client(
+        bridgeId: _target,
+        respond: (frame) async {
+          if (!rejected) {
+            rejected = true;
+            return _plaintext(
+              const RelayMessage.keyExchangeRejected(reason: KeyExchangeRejectedReason.unknownDeviceKey),
+            );
+          }
+          return await identity.answer(keyExchangeFrame: frame, roomKey: _roomKey, tamper: null, bridgeEphemeral: null);
+        },
+      );
+
+      await client.connect();
+
+      expect(relay.signer.forcedEnrollments, [false, true]);
+      expect(client.verifiedBridgeId, _target);
+    });
+
+    test("for an unknown device key after enrolling again refuses the connection", () async {
       final client = relay.client(
         bridgeId: _target,
         respond: rejecting(reason: KeyExchangeRejectedReason.unknownDeviceKey),
       );
 
       await expectLater(client.connect(), _refused(RelayHandshakeRefusal.secureConnectionRefused));
+      expect(relay.signer.forcedEnrollments, [false, true]);
     });
 
     test("stays retryable when the bridge cannot reach its directory", () async {
@@ -435,5 +516,16 @@ void main() {
 
       await expectLater(client.connect(), throwsA(isA<StateError>()));
     });
+  });
+
+  test("a failed device key enrollment fails the connect retryably before any key exchange", () async {
+    relay.signer.enrollmentFailure = StateError("auth server unreachable");
+    final client = relay.client(
+      bridgeId: _target,
+      respond: _signingBridge(identity: identity, onResume: null, tamper: null),
+    );
+
+    await expectLater(client.connect(), throwsA(isA<StateError>()));
+    expect(relay.framesFromPhone, isEmpty);
   });
 }

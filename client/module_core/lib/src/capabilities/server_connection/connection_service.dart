@@ -208,7 +208,13 @@ class ConnectionService(
           if (RelayCloseCodes.shouldReconnect(closeCode)) _retryFirstConnect(config: config);
           return false;
         case _RelayConnectRefused(:final reason):
-          _status.add(ConnectionStatus.connectionLost(config: config, reason: reason));
+          switch (_authSession.currentState) {
+            case AuthInitial() || AuthAuthenticated():
+              _status.add(ConnectionStatus.connectionLost(config: config, reason: reason));
+            // A sign-out during the attempt has already disconnected this service.
+            case AuthUnauthenticated() || AuthAuthenticating() || AuthFailed():
+              break;
+          }
           return false;
       }
     } catch (error, stackTrace) {
@@ -1013,6 +1019,13 @@ class ConnectionService(
       // A newer attempt or a disconnect during connect means that owner is now
       // responsible for the resulting state — don't clobber it with our outcome.
       if (attemptId != _reconnectAttemptId) return;
+      // A refusal stays terminal even when the app went to the background
+      // meanwhile, so returning to the app does not reconnect it.
+      if (connectResult case _RelayConnectRefused(:final reason) when _status.value is! ConnectionDisconnected) {
+        logw("Relay reconnect stopped: the computer's answer was refused (${reason.name})");
+        _status.add(ConnectionStatus.connectionLost(config: config, reason: reason));
+        return;
+      }
       if (_isInBackground) {
         _status.add(ConnectionStatus.connectionLost(config: config));
         return;
@@ -1020,13 +1033,10 @@ class ConnectionService(
       if (_status.value is ConnectionDisconnected) return;
 
       switch (connectResult) {
-        case _RelayConnected():
+        case _RelayConnected() || _RelayConnectRefused():
           break;
         case _RelayConnectFailed(:final closeCode):
           handleFailure(closeCode: closeCode);
-        case _RelayConnectRefused(:final reason):
-          logw("Relay reconnect stopped: the computer's answer was refused (${reason.name})");
-          _status.add(ConnectionStatus.connectionLost(config: config, reason: reason));
       }
     } catch (error, stackTrace) {
       loge("Relay reconnect attempt failed unexpectedly", error, stackTrace);
