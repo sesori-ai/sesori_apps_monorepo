@@ -165,7 +165,12 @@ void main() {
     final outcomes = [
       const SessionContinuationOutcome.none(),
       SessionContinuationOutcome.resetUnknown(errorMessageId: "unknown", observedAt: observedAt),
-      SessionContinuationOutcome.resetKnown(errorMessageId: "known", observedAt: observedAt, resetAt: resetAt),
+      SessionContinuationOutcome.resetKnown(
+        errorMessageId: "known",
+        observedAt: observedAt,
+        resetAt: resetAt,
+        heldUntil: null,
+      ),
       SessionContinuationOutcome.submitted(errorMessageId: "submitted", promptId: "prompt", acceptedAt: resetAt),
       const SessionContinuationOutcome.submissionFailed(
         errorMessageId: "failed",

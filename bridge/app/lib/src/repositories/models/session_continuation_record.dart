@@ -17,6 +17,10 @@ sealed class const SessionContinuationOutcome._() with _$SessionContinuationOutc
     required String errorMessageId,
     required DateTime observedAt,
     required DateTime resetAt,
+
+    /// Set while Sesori's used-up daily cap holds the continuation: when the
+    /// cap starts over, shown as its continuation time.
+    required DateTime? heldUntil,
   }) = SessionContinuationResetKnown;
   const factory resetUnknown({required String errorMessageId, required DateTime observedAt}) =
       SessionContinuationResetUnknown;

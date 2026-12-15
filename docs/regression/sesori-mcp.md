@@ -500,7 +500,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - An agent's own wake-up waits while the agent is paused, during quiet hours, less than a cadence after its last
   allowed wake-up, or when the cap is used; it stays due, runs no command, and fires once allowed. An allowed one
   counts when it comes due, before its command runs or it waits on a turn. Timer check-ins, agent wake-ups and
-  work-loop wakes share one cap for the whole computer, counted per local day. Orchestrator wake-ups, duties,
+  work-loop wakes share one cap for the whole computer, counted per local day, with the "Continue." Sesori's sessions
+  get after a usage-limit reset (see [quota auto continuation](quota-auto-continuation.md)), which ignores quiet
+  hours. Orchestrator wake-ups, duties,
   scripts, messages and answers neither wait nor count. A check-in that waited into quiet hours or past the cap is
   not sent.
 - **Work loop.** The same 30-second pass, after it resolves due time links, wakes each agent (not the orchestrator)

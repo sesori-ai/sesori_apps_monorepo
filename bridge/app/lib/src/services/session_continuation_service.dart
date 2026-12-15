@@ -174,6 +174,18 @@ class const SessionContinuationService({
       SessionContinuationCancelled() ||
       SessionContinuationSubmissionFailed() => throw StateError("Eligible continuation has no known reset: $sessionId"),
     };
+    Future<void> holdForCap() => _holdForCap(
+      record: record,
+      errorMessageId: errorMessageId,
+      observedAt: observedAt,
+      resetAt: resetAt,
+    );
+    // A used-up daily cap holds Sesori's sessions. Every pass checks again, so
+    // a raised cap or the new day lets them go.
+    if (!_checkIns.quotaContinuationHasRoom(sessionId: sessionId)) {
+      await holdForCap();
+      return;
+    }
     Future<void> pause({required AutoContinuationPauseReason reason}) => _pause(
       record: record,
       errorMessageId: errorMessageId,
@@ -208,19 +220,9 @@ class const SessionContinuationService({
     // The computer's switch is saved outside the session lane, so it may have
     // turned off while history was read.
     if (!_continues(record: record)) return;
-    // A used-up daily cap holds Sesori's sessions until it starts over; moving
-    // the reset there shows that time as "Continues at" and keeps it from
-    // being due earlier.
+    final takenAt = _clock.now();
     if (!_checkIns.allowQuotaContinuation(sessionId: sessionId)) {
-      await _continuations.writeOutcomeAlreadyReserved(
-        record: record,
-        outcome: SessionContinuationOutcome.resetKnown(
-          errorMessageId: errorMessageId,
-          observedAt: observedAt,
-          resetAt: _checkIns.capStartsOverAt().subtract(_resetBuffer),
-        ),
-      );
-      await _publish(sessionId: sessionId);
+      await holdForCap();
       return;
     }
     final promptId = SessionPromptService.generatePromptId();
@@ -235,7 +237,7 @@ class const SessionContinuationService({
       );
     } on Object {
       // Nothing was sent, so the reset stays due and the daily slot goes back.
-      _checkIns.returnQuotaContinuation(sessionId: sessionId);
+      _checkIns.returnQuotaContinuation(sessionId: sessionId, takenAt: takenAt);
       rethrow;
     }
     try {
@@ -327,6 +329,28 @@ class const SessionContinuationService({
       Log.w("Quota continuation readiness unavailable for session $sessionId", error, stackTrace);
       return SessionReadiness.unavailable;
     }
+  }
+
+  /// Keeps the real reset and shows when the cap starts over as the
+  /// continuation time.
+  Future<void> _holdForCap({
+    required SessionContinuationRecord record,
+    required String errorMessageId,
+    required DateTime observedAt,
+    required DateTime resetAt,
+  }) async {
+    final heldUntil = _checkIns.capStartsOverAt();
+    if (record.outcome case SessionContinuationResetKnown(heldUntil: final held) when held == heldUntil) return;
+    await _continuations.writeOutcomeAlreadyReserved(
+      record: record,
+      outcome: SessionContinuationOutcome.resetKnown(
+        errorMessageId: errorMessageId,
+        observedAt: observedAt,
+        resetAt: resetAt,
+        heldUntil: heldUntil,
+      ),
+    );
+    await _publish(sessionId: record.sessionId);
   }
 
   Future<void> _pause({

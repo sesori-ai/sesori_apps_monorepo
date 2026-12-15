@@ -214,6 +214,7 @@ void main() {
       errorMessageId: "error-1",
       observedAt: now,
       resetAt: at(20),
+      heldUntil: null,
     );
     continuations.outcomes[recheck.sessionId] = SessionContinuationOutcome.paused(
       errorMessageId: "error-2",
@@ -418,6 +419,7 @@ void main() {
       errorMessageId: "error-1",
       observedAt: now,
       resetAt: at(120),
+      heldUntil: null,
     );
     ready.complete();
     await pumpEventQueue();

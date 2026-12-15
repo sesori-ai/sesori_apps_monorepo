@@ -53,6 +53,7 @@ void main() {
   late SessionContinuationService service;
   late DateTime now;
   late BridgeSettingsRepository bridgeSettings;
+  late CheckInService checkIns;
   final roles = <String, SesoriAgentRole>{};
   final retired = <String>{};
   final observed = DateTime.utc(2026, 9, 24, 9);
@@ -94,7 +95,7 @@ void main() {
       prompts: prompts,
       mutations: mutations,
       settings: bridgeSettings,
-      checkIns: CheckInService(
+      checkIns: checkIns = CheckInService(
         profiles: await loadTestSesoriProfiles(database: db),
         agents: FakeSesoriAgents(roles: roles),
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
@@ -211,6 +212,7 @@ void main() {
     expect(prompts.sent, hasLength(1));
 
     await observeNext(errorId: "next-quota-error");
+    final nextReset = now.subtract(const Duration(minutes: 2));
     await service.runDue();
     expect(prompts.sent, hasLength(1), reason: "the day's one proactive turn is used up");
     final midnight = DateTime(now.year, now.month, now.day + 1);
@@ -218,9 +220,10 @@ void main() {
     expect(
       status,
       SessionAutoContinuationStatus.resetKnown(
-        resetAt: midnight.subtract(const Duration(minutes: 2)).millisecondsSinceEpoch,
+        resetAt: nextReset.millisecondsSinceEpoch,
         continueAt: midnight.millisecondsSinceEpoch,
       ),
+      reason: "the real reset stays, and the cap's next attempt shows as the continuation time",
     );
     expect(mutations.sessions.last.autoContinuation?.status, status, reason: "the new time is published");
 
@@ -228,6 +231,20 @@ void main() {
     await service.runDue();
     expect(prompts.sent, hasLength(1));
     now = midnight;
+    await service.runDue();
+    expect(prompts.sent, hasLength(2));
+  });
+
+  test("raising the daily cap lets a held continuation go on the next pass", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 1));
+    await observe(resetAt: reset);
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    await observeNext(errorId: "next-quota-error");
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 2));
     await service.runDue();
     expect(prompts.sent, hasLength(2));
   });
@@ -256,6 +273,22 @@ void main() {
     expect(prompts.sent, isEmpty);
     await service.runDue();
     expect(prompts.sent, hasLength(1));
+  });
+
+  test("a failed write that crosses midnight never frees a slot of the new day", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 1));
+    await observe(resetAt: reset);
+    now = reset.add(const Duration(minutes: 2));
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    records.failConsumedOnce = true;
+    records.beforeConsumedFails = () {
+      now = midnight;
+      expect(checkIns.allowAutoWake(), isTrue, reason: "the new day's only slot");
+    };
+    await service.runDue();
+    expect(prompts.sent, isEmpty);
+    expect(checkIns.allowAutoWake(), isFalse, reason: "yesterday's slot was not given back to today");
   });
 
   test("a plain session's continuation is not limited by the daily cap", () async {
@@ -648,6 +681,7 @@ class _OutcomeRepository({
 }) extends SessionContinuationRepository {
   bool failSubmitted = false;
   bool failConsumedOnce = false;
+  void Function()? beforeConsumedFails;
   @override
   Future<void> writeOutcomeAlreadyReserved({
     required SessionContinuationRecord record,
@@ -656,6 +690,7 @@ class _OutcomeRepository({
     if (failSubmitted && outcome is SessionContinuationSubmitted) throw StateError("fixture outcome write failed");
     if (failConsumedOnce && outcome is SessionContinuationConsumed) {
       failConsumedOnce = false;
+      beforeConsumedFails?.call();
       throw StateError("fixture consumed write failed");
     }
     return super.writeOutcomeAlreadyReserved(record: record, outcome: outcome);

@@ -133,12 +133,15 @@ String toString() {
 @JsonSerializable()
 
 class SessionContinuationResetKnown extends SessionContinuationOutcome {
-  const SessionContinuationResetKnown({required this.errorMessageId, required this.observedAt, required this.resetAt,  String? $type}): $type = $type ?? 'resetKnown',super._();
+  const SessionContinuationResetKnown({required this.errorMessageId, required this.observedAt, required this.resetAt, required this.heldUntil,  String? $type}): $type = $type ?? 'resetKnown',super._();
   factory SessionContinuationResetKnown.fromJson(Map<String, dynamic> json) => _$SessionContinuationResetKnownFromJson(json);
 
  final  String errorMessageId;
  final  DateTime observedAt;
  final  DateTime resetAt;
+/// Set while Sesori's used-up daily cap holds the continuation: when the
+/// cap starts over, shown as its continuation time.
+ final  DateTime? heldUntil;
 
 @JsonKey(name: 'kind')
 final String $type;
@@ -152,18 +155,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionContinuationResetKnown&&(identical(other.errorMessageId, errorMessageId) || other.errorMessageId == errorMessageId)&&(identical(other.observedAt, observedAt) || other.observedAt == observedAt)&&(identical(other.resetAt, resetAt) || other.resetAt == resetAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionContinuationResetKnown&&(identical(other.errorMessageId, errorMessageId) || other.errorMessageId == errorMessageId)&&(identical(other.observedAt, observedAt) || other.observedAt == observedAt)&&(identical(other.resetAt, resetAt) || other.resetAt == resetAt)&&(identical(other.heldUntil, heldUntil) || other.heldUntil == heldUntil));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,errorMessageId,observedAt,resetAt);
+    return Object.hash(runtimeType,errorMessageId,observedAt,resetAt,heldUntil);
 }
 
 @override
 String toString() {
-    return 'SessionContinuationOutcome.resetKnown(errorMessageId: $errorMessageId, observedAt: $observedAt, resetAt: $resetAt)';
+    return 'SessionContinuationOutcome.resetKnown(errorMessageId: $errorMessageId, observedAt: $observedAt, resetAt: $resetAt, heldUntil: $heldUntil)';
 }
 
 

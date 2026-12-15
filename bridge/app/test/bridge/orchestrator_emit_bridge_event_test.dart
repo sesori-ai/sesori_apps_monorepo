@@ -516,7 +516,12 @@ void main() {
     expect(disabledRow.enabled, isFalse);
     expect(
       SessionContinuationOutcome.fromJson(jsonDecodeMap(disabledRow.outcomeJson)),
-      SessionContinuationOutcome.resetKnown(errorMessageId: "first-quota", observedAt: observed, resetAt: reset),
+      SessionContinuationOutcome.resetKnown(
+        errorMessageId: "first-quota",
+        observedAt: observed,
+        resetAt: reset,
+        heldUntil: null,
+      ),
     );
 
     await observe(errorId: "second-quota");
@@ -627,6 +632,7 @@ void main() {
               errorMessageId: "persisted-quota",
               observedAt: observed,
               resetAt: reset,
+              heldUntil: null,
             ),
           ),
         ),
