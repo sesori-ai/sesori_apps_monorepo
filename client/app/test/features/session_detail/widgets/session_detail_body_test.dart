@@ -405,7 +405,7 @@ void main() {
   testWidgets("the header names the added account the session runs on", (tester) async {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       session: testConstSession.copyWith(pluginId: "codex", accountId: "account-1"),
-      account: const HarnessAccountSummary(id: "account-1", label: "Work"),
+      account: const HarnessAccountSummary(id: "account-1", label: "Work", email: null),
     );
     whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
     await tester.pumpWidget(_buildApp(cubit: cubit));

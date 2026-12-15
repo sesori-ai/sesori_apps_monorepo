@@ -240,18 +240,31 @@ sealed class PluginManagementMetadata with _$PluginManagementMetadata {
     /// accounts; older bridges omit it, which reads the same.
     @JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown)
     required HarnessAccountDefaultName? accountDefaultName,
+
+    /// The email of the computer's own login, when the harness keeps one on
+    /// this computer. Null when it keeps none, or the harness has no accounts.
+    // COMPATIBILITY 2026-12-15 (v2.0.0): Bridges before account emails omit
+    // it, which reads as null: no email shown. Nothing to remove later.
+    required String? computerAccountEmail,
   }) = _PluginManagementMetadata;
 
   factory fromJson(Map<String, dynamic> json) => _$PluginManagementMetadataFromJson(json);
 }
 
 /// An account added for a harness beside the computer's own login. The bridge
-/// keeps its sign-in secret; only the id and the name the user sees travel.
+/// keeps its sign-in secret; only the id, the name the user sees and the email
+/// its login reports travel.
 @Freezed(fromJson: true, toJson: true)
 sealed class HarnessAccountSummary with _$HarnessAccountSummary {
   const factory({
     required String id,
     required String label,
+
+    /// The email the account's login reports, when the harness keeps one on
+    /// the computer. Null when it keeps none.
+    // COMPATIBILITY 2026-12-15 (v2.0.0): Bridges before account emails omit
+    // it, which reads as null: no email shown. Nothing to remove later.
+    required String? email,
   }) = _HarnessAccountSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$HarnessAccountSummaryFromJson(json);

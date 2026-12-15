@@ -489,6 +489,23 @@ class PluginRuntime({
     return stores;
   }
 
+  /// The email the login of [accountId], or of the computer when null, reports
+  /// in [pluginId]'s harness, read from this computer only. Null when the
+  /// plugin has no accounts or keeps no email.
+  Future<String?> accountEmail({required String pluginId, required String? accountId}) async {
+    if (_slots[pluginId]?.registration case PluginRuntimeRegistration(
+      descriptor: final PluginAccountsDescriptor accounts,
+      :final stateDirectory,
+    )) {
+      return await accounts.accountEmail(
+        accountId: accountId,
+        environment: _environment,
+        stateDirectory: stateDirectory,
+      );
+    }
+    return null;
+  }
+
   /// Deletes the stored sign-in of the added account [accountId] when the
   /// plugin keeps one, then stops the running plugin's processes on it. Works
   /// whether or not the plugin is running; an unregistered plugin has nothing

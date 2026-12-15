@@ -35,17 +35,20 @@ void main() {
     addTearDown(service.dispose);
     expect(service.managementSnapshot.plugins.single.accounts, isEmpty);
 
-    const work = HarnessAccountSummary(id: "work", label: "Work");
+    const work = HarnessAccountSummary(id: "work", label: "Work", email: null);
     service.replaceAccounts(
       accountsByPluginId: const {
         "one": [work],
-        "other": [HarnessAccountSummary(id: "x", label: "X")],
+        "other": [HarnessAccountSummary(id: "x", label: "X", email: null)],
       },
+      computerAccountEmails: const {"one": "me@example.com"},
     );
     expect(service.managementSnapshot.plugins.single.accounts, const [work]);
+    expect(service.managementSnapshot.plugins.single.computerAccountEmail, "me@example.com");
 
-    service.replaceAccounts(accountsByPluginId: const {});
+    service.replaceAccounts(accountsByPluginId: const {}, computerAccountEmails: const {});
     expect(service.managementSnapshot.plugins.single.accounts, isEmpty);
+    expect(service.managementSnapshot.plugins.single.computerAccountEmail, isNull);
   });
 
   test("maps authoritative setup without exposing managed install", () async {

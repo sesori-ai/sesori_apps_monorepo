@@ -47,6 +47,7 @@ const _managed = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  computerAccountEmail: null,
 );
 
 const _externalOpenCode = PluginManagementMetadata(
@@ -69,6 +70,7 @@ const _externalOpenCode = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  computerAccountEmail: null,
 );
 
 const _authenticationRequired = PluginManagementMetadata(
@@ -92,6 +94,7 @@ const _authenticationRequired = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  computerAccountEmail: null,
 );
 
 const _response = PluginManagementResponse(

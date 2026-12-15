@@ -1,22 +1,55 @@
 import "dart:async";
 
+import "package:rxdart/rxdart.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../services/harness_account_service.dart";
 import "../services/plugin_lifecycle_service.dart";
 
-/// Keeps each harness's added accounts in the plugin management snapshot.
+/// Keeps each harness's added accounts, and the emails their logins and the
+/// computer's login keep on this computer, in the plugin management snapshot.
+/// The emails are read again whenever the accounts or the ready harnesses
+/// change, so a finished sign-in shows its email.
 class HarnessAccountsListener({
   required final HarnessAccountService _harnessAccountService,
   required final PluginLifecycleService _pluginLifecycleService,
 }) {
-  StreamSubscription<Map<String, List<HarnessAccountSummary>>>? _subscription;
+  StreamSubscription<void>? _subscription;
   bool _disposed = false;
 
   void start() {
     if (_subscription != null || _disposed) return;
-    _subscription = _harnessAccountService.watchAccountsByPluginId().listen(
-      (accounts) => _pluginLifecycleService.replaceAccounts(accountsByPluginId: accounts),
+    _subscription =
+        Rx.combineLatest2(
+              _harnessAccountService.watchAccountsByPluginId(),
+              _pluginLifecycleService.readyPluginIds,
+              (accounts, readyPluginIds) => (accounts: accounts, readyPluginIds: readyPluginIds),
+            )
+            .asyncMap((state) => _replace(accountsByPluginId: state.accounts, readyPluginIds: state.readyPluginIds))
+            .listen(null);
+  }
+
+  Future<void> _replace({
+    required Map<String, List<HarnessAccountSummary>> accountsByPluginId,
+    required List<String> readyPluginIds,
+  }) async {
+    final withEmails = {
+      for (final MapEntry(key: pluginId, value: accounts) in accountsByPluginId.entries)
+        pluginId: [
+          for (final account in accounts)
+            account.copyWith(
+              email: await _pluginLifecycleService.accountEmail(pluginId: pluginId, accountId: account.id),
+            ),
+        ],
+    };
+    final computerAccountEmails = <String, String>{
+      for (final pluginId in readyPluginIds)
+        pluginId: ?await _pluginLifecycleService.accountEmail(pluginId: pluginId, accountId: null),
+    };
+    if (_disposed) return;
+    _pluginLifecycleService.replaceAccounts(
+      accountsByPluginId: withEmails,
+      computerAccountEmails: computerAccountEmails,
     );
   }
 

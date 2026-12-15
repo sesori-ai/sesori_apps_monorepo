@@ -153,6 +153,7 @@ class PluginLifecycleService({
   final Map<String, ({Duration duration, Timer timer})> _idleTimers = {};
   _PluginManagementSnapshot? _lastPublishedManagementSnapshot;
   Map<String, List<HarnessAccountSummary>> _accountsByPluginId = const {};
+  Map<String, String> _computerAccountEmails = const {};
   final Random _random = Random.secure();
   bool _disposing = false;
 
@@ -303,11 +304,29 @@ class PluginLifecycleService({
 
   Stream<List<PluginMetadata>> get metadataSnapshots => _metadataSubject.stream;
 
-  /// Takes the accounts added for each harness, as the management snapshot
-  /// lists them, and republishes the snapshot when they changed.
-  void replaceAccounts({required Map<String, List<HarnessAccountSummary>> accountsByPluginId}) {
+  /// Takes the accounts added for each harness and the email of each
+  /// harness's computer login, as the management snapshot lists them, and
+  /// republishes the snapshot when they changed.
+  void replaceAccounts({
+    required Map<String, List<HarnessAccountSummary>> accountsByPluginId,
+    required Map<String, String> computerAccountEmails,
+  }) {
     _accountsByPluginId = accountsByPluginId;
+    _computerAccountEmails = computerAccountEmails;
     _publishManagementIfChanged();
+  }
+
+  /// The email the login of [accountId], or of the computer when null, keeps
+  /// in [pluginId]'s harness on this computer. Null when it keeps none or the
+  /// read fails, which is logged without the file's contents.
+  Future<String?> accountEmail({required String pluginId, required String? accountId}) async {
+    try {
+      return await _lifecycleRepository.accountEmail(pluginId: pluginId, accountId: accountId);
+    } on Object catch (error) {
+      // Only the type: a parse error could quote the login file.
+      Log.w('Plugin "$pluginId" account email could not be read: ${error.runtimeType}');
+      return null;
+    }
   }
 
   Stream<List<String>> get readyPluginIds => _readyPluginIdsSubject.stream;
@@ -1600,6 +1619,7 @@ class PluginLifecycleService({
       actionHint: setup.actionHint ?? _managementActionHint(snapshot.state),
       failureReason: _failureReason(snapshot: snapshot),
       accounts: _accountsByPluginId[plugin.id] ?? const [],
+      computerAccountEmail: _computerAccountEmails[plugin.id],
       accountsSupport: plugin.accountDefaultName == null
           ? null
           : _isManagementCapabilityAvailable(pluginId: plugin.id, capability: PluginControlCapability.accounts)

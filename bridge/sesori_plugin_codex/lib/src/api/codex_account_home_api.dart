@@ -19,6 +19,12 @@ class const CodexAccountHomeApi() {
 
   Future<void> createLink({required String path, required String target}) => io.Link(path).create(target);
 
+  /// The text of the file at [path], or null when there is none.
+  Future<String?> readFileIfExists({required String path}) async {
+    final file = io.File(path);
+    return file.existsSync() ? await file.readAsString() : null;
+  }
+
   Future<void> deleteFileIfExists({required String path}) async {
     final file = io.File(path);
     if (file.existsSync()) await file.delete();

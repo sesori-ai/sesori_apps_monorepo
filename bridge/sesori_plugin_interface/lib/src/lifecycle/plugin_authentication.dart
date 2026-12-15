@@ -49,6 +49,16 @@ abstract interface class PluginAccountsDescriptor() {
     required HostJsonStore store,
     required String stateDirectory,
   });
+
+  /// The email the login of [accountId], or of the computer when null,
+  /// reports, read only from what the harness keeps on this computer: never
+  /// over the network, and never anything but the email. Null when it keeps
+  /// none.
+  Future<String?> accountEmail({
+    required String? accountId,
+    required Map<String, String> environment,
+    required String stateDirectory,
+  });
 }
 
 /// Descriptor capability of a plugin that declares

@@ -331,7 +331,9 @@ mixin _$PluginManagementMetadata {
 /// accounts on any platform.
 @JsonKey(unknownEnumValue: HarnessAccountsSupport.unknown) HarnessAccountsSupport? get accountsSupport;/// What an unnamed added account is called. Null when the harness has no
 /// accounts; older bridges omit it, which reads the same.
-@JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) HarnessAccountDefaultName? get accountDefaultName;
+@JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) HarnessAccountDefaultName? get accountDefaultName;/// The email of the computer's own login, when the harness keeps one on
+/// this computer. Null when it keeps none, or the harness has no accounts.
+ String? get computerAccountEmail;
 /// Create a copy of PluginManagementMetadata
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -345,20 +347,20 @@ $PluginManagementMetadataCopyWith<PluginManagementMetadata> get copyWith => _$Pl
 @override
 bool operator ==(Object other) {
   final _this = this as PluginManagementMetadata;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginManagementMetadata&&(identical(other.setup, _this.setup) || other.setup == _this.setup)&&(identical(other.runtimeState, _this.runtimeState) || other.runtimeState == _this.runtimeState)&&(identical(other.workState, _this.workState) || other.workState == _this.workState)&&(identical(other.authenticationState, _this.authenticationState) || other.authenticationState == _this.authenticationState)&&(identical(other.installActivity, _this.installActivity) || other.installActivity == _this.installActivity)&&(identical(other.installProgress, _this.installProgress) || other.installProgress == _this.installProgress)&&(identical(other.idleTimeoutMins, _this.idleTimeoutMins) || other.idleTimeoutMins == _this.idleTimeoutMins)&&(identical(other.hasIdleTimeoutOverride, _this.hasIdleTimeoutOverride) || other.hasIdleTimeoutOverride == _this.hasIdleTimeoutOverride)&&const DeepCollectionEquality().equals(other.managementCapabilities, _this.managementCapabilities)&&const DeepCollectionEquality().equals(other.mcpScopes, _this.mcpScopes)&&(identical(other.actionHint, _this.actionHint) || other.actionHint == _this.actionHint)&&(identical(other.failureReason, _this.failureReason) || other.failureReason == _this.failureReason)&&const DeepCollectionEquality().equals(other.accounts, _this.accounts)&&(identical(other.accountsSupport, _this.accountsSupport) || other.accountsSupport == _this.accountsSupport)&&(identical(other.accountDefaultName, _this.accountDefaultName) || other.accountDefaultName == _this.accountDefaultName));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginManagementMetadata&&(identical(other.setup, _this.setup) || other.setup == _this.setup)&&(identical(other.runtimeState, _this.runtimeState) || other.runtimeState == _this.runtimeState)&&(identical(other.workState, _this.workState) || other.workState == _this.workState)&&(identical(other.authenticationState, _this.authenticationState) || other.authenticationState == _this.authenticationState)&&(identical(other.installActivity, _this.installActivity) || other.installActivity == _this.installActivity)&&(identical(other.installProgress, _this.installProgress) || other.installProgress == _this.installProgress)&&(identical(other.idleTimeoutMins, _this.idleTimeoutMins) || other.idleTimeoutMins == _this.idleTimeoutMins)&&(identical(other.hasIdleTimeoutOverride, _this.hasIdleTimeoutOverride) || other.hasIdleTimeoutOverride == _this.hasIdleTimeoutOverride)&&const DeepCollectionEquality().equals(other.managementCapabilities, _this.managementCapabilities)&&const DeepCollectionEquality().equals(other.mcpScopes, _this.mcpScopes)&&(identical(other.actionHint, _this.actionHint) || other.actionHint == _this.actionHint)&&(identical(other.failureReason, _this.failureReason) || other.failureReason == _this.failureReason)&&const DeepCollectionEquality().equals(other.accounts, _this.accounts)&&(identical(other.accountsSupport, _this.accountsSupport) || other.accountsSupport == _this.accountsSupport)&&(identical(other.accountDefaultName, _this.accountDefaultName) || other.accountDefaultName == _this.accountDefaultName)&&(identical(other.computerAccountEmail, _this.computerAccountEmail) || other.computerAccountEmail == _this.computerAccountEmail));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PluginManagementMetadata;
-  return Object.hash(runtimeType,_this.setup,_this.runtimeState,_this.workState,_this.authenticationState,_this.installActivity,_this.installProgress,_this.idleTimeoutMins,_this.hasIdleTimeoutOverride,const DeepCollectionEquality().hash(_this.managementCapabilities),const DeepCollectionEquality().hash(_this.mcpScopes),_this.actionHint,_this.failureReason,const DeepCollectionEquality().hash(_this.accounts),_this.accountsSupport,_this.accountDefaultName);
+  return Object.hash(runtimeType,_this.setup,_this.runtimeState,_this.workState,_this.authenticationState,_this.installActivity,_this.installProgress,_this.idleTimeoutMins,_this.hasIdleTimeoutOverride,const DeepCollectionEquality().hash(_this.managementCapabilities),const DeepCollectionEquality().hash(_this.mcpScopes),_this.actionHint,_this.failureReason,const DeepCollectionEquality().hash(_this.accounts),_this.accountsSupport,_this.accountDefaultName,_this.computerAccountEmail);
 }
 
 @override
 String toString() {
   final _this = this as PluginManagementMetadata;
-  return 'PluginManagementMetadata(setup: ${_this.setup}, runtimeState: ${_this.runtimeState}, workState: ${_this.workState}, authenticationState: ${_this.authenticationState}, installActivity: ${_this.installActivity}, installProgress: ${_this.installProgress}, idleTimeoutMins: ${_this.idleTimeoutMins}, hasIdleTimeoutOverride: ${_this.hasIdleTimeoutOverride}, managementCapabilities: ${_this.managementCapabilities}, mcpScopes: ${_this.mcpScopes}, actionHint: ${_this.actionHint}, failureReason: ${_this.failureReason}, accounts: ${_this.accounts}, accountsSupport: ${_this.accountsSupport}, accountDefaultName: ${_this.accountDefaultName})';
+  return 'PluginManagementMetadata(setup: ${_this.setup}, runtimeState: ${_this.runtimeState}, workState: ${_this.workState}, authenticationState: ${_this.authenticationState}, installActivity: ${_this.installActivity}, installProgress: ${_this.installProgress}, idleTimeoutMins: ${_this.idleTimeoutMins}, hasIdleTimeoutOverride: ${_this.hasIdleTimeoutOverride}, managementCapabilities: ${_this.managementCapabilities}, mcpScopes: ${_this.mcpScopes}, actionHint: ${_this.actionHint}, failureReason: ${_this.failureReason}, accounts: ${_this.accounts}, accountsSupport: ${_this.accountsSupport}, accountDefaultName: ${_this.accountDefaultName}, computerAccountEmail: ${_this.computerAccountEmail})';
 }
 
 
@@ -369,7 +371,7 @@ abstract mixin class $PluginManagementMetadataCopyWith<$Res>  {
   factory $PluginManagementMetadataCopyWith(PluginManagementMetadata value, $Res Function(PluginManagementMetadata) _then) = _$PluginManagementMetadataCopyWithImpl;
 @useResult
 $Res call({
- PluginSetupMetadata setup,@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState runtimeState,@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState workState,@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState authenticationState,@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? installActivity, PluginInstallProgress? installProgress, int idleTimeoutMins, bool hasIdleTimeoutOverride,@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> managementCapabilities,@JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? mcpScopes, String? actionHint, String? failureReason, List<HarnessAccountSummary> accounts,@JsonKey(unknownEnumValue: HarnessAccountsSupport.unknown) HarnessAccountsSupport? accountsSupport,@JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) HarnessAccountDefaultName? accountDefaultName
+ PluginSetupMetadata setup,@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState runtimeState,@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState workState,@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState authenticationState,@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? installActivity, PluginInstallProgress? installProgress, int idleTimeoutMins, bool hasIdleTimeoutOverride,@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> managementCapabilities,@JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? mcpScopes, String? actionHint, String? failureReason, List<HarnessAccountSummary> accounts,@JsonKey(unknownEnumValue: HarnessAccountsSupport.unknown) HarnessAccountsSupport? accountsSupport,@JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) HarnessAccountDefaultName? accountDefaultName, String? computerAccountEmail
 });
 
 
@@ -386,7 +388,7 @@ class _$PluginManagementMetadataCopyWithImpl<$Res>
 
 /// Create a copy of PluginManagementMetadata
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? setup = null,Object? runtimeState = null,Object? workState = null,Object? authenticationState = null,Object? installActivity = freezed,Object? installProgress = freezed,Object? idleTimeoutMins = null,Object? hasIdleTimeoutOverride = null,Object? managementCapabilities = null,Object? mcpScopes = freezed,Object? actionHint = freezed,Object? failureReason = freezed,Object? accounts = null,Object? accountsSupport = freezed,Object? accountDefaultName = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? setup = null,Object? runtimeState = null,Object? workState = null,Object? authenticationState = null,Object? installActivity = freezed,Object? installProgress = freezed,Object? idleTimeoutMins = null,Object? hasIdleTimeoutOverride = null,Object? managementCapabilities = null,Object? mcpScopes = freezed,Object? actionHint = freezed,Object? failureReason = freezed,Object? accounts = null,Object? accountsSupport = freezed,Object? accountDefaultName = freezed,Object? computerAccountEmail = freezed,}) {
   return _then(PluginManagementMetadata(
 setup: null == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
 as PluginSetupMetadata,runtimeState: null == runtimeState ? _self.runtimeState : runtimeState // ignore: cast_nullable_to_non_nullable
@@ -403,7 +405,8 @@ as String?,failureReason: freezed == failureReason ? _self.failureReason : failu
 as String?,accounts: null == accounts ? _self.accounts : accounts // ignore: cast_nullable_to_non_nullable
 as List<HarnessAccountSummary>,accountsSupport: freezed == accountsSupport ? _self.accountsSupport : accountsSupport // ignore: cast_nullable_to_non_nullable
 as HarnessAccountsSupport?,accountDefaultName: freezed == accountDefaultName ? _self.accountDefaultName : accountDefaultName // ignore: cast_nullable_to_non_nullable
-as HarnessAccountDefaultName?,
+as HarnessAccountDefaultName?,computerAccountEmail: freezed == computerAccountEmail ? _self.computerAccountEmail : computerAccountEmail // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of PluginManagementMetadata
@@ -436,7 +439,7 @@ $PluginInstallProgressCopyWith<$Res>? get installProgress {
 @JsonSerializable()
 
 class _PluginManagementMetadata implements PluginManagementMetadata {
-  const _PluginManagementMetadata({required this.setup, @JsonKey(unknownEnumValue: PluginRuntimeState.unknown) required this.runtimeState, @JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) required this.workState, @JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) this.authenticationState = PluginAuthenticationState.idle, @JsonKey(unknownEnumValue: PluginInstallActivity.unknown) required this.installActivity, required this.installProgress, required this.idleTimeoutMins, required this.hasIdleTimeoutOverride, @JsonKey(unknownEnumValue: PluginManagementCapability.unknown) required  Set<PluginManagementCapability> managementCapabilities, @JsonKey(unknownEnumValue: McpScopeKind.unknown) required  Set<McpScopeKind>? mcpScopes, required this.actionHint, required this.failureReason,  List<HarnessAccountSummary> accounts = const <HarnessAccountSummary>[], @JsonKey(unknownEnumValue: HarnessAccountsSupport.unknown) required this.accountsSupport, @JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) required this.accountDefaultName}): _managementCapabilities = managementCapabilities,_mcpScopes = mcpScopes,_accounts = accounts;
+  const _PluginManagementMetadata({required this.setup, @JsonKey(unknownEnumValue: PluginRuntimeState.unknown) required this.runtimeState, @JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) required this.workState, @JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) this.authenticationState = PluginAuthenticationState.idle, @JsonKey(unknownEnumValue: PluginInstallActivity.unknown) required this.installActivity, required this.installProgress, required this.idleTimeoutMins, required this.hasIdleTimeoutOverride, @JsonKey(unknownEnumValue: PluginManagementCapability.unknown) required  Set<PluginManagementCapability> managementCapabilities, @JsonKey(unknownEnumValue: McpScopeKind.unknown) required  Set<McpScopeKind>? mcpScopes, required this.actionHint, required this.failureReason,  List<HarnessAccountSummary> accounts = const <HarnessAccountSummary>[], @JsonKey(unknownEnumValue: HarnessAccountsSupport.unknown) required this.accountsSupport, @JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) required this.accountDefaultName, required this.computerAccountEmail}): _managementCapabilities = managementCapabilities,_mcpScopes = mcpScopes,_accounts = accounts;
   factory _PluginManagementMetadata.fromJson(Map<String, dynamic> json) => _$PluginManagementMetadataFromJson(json);
 
 @override final  PluginSetupMetadata setup;
@@ -497,6 +500,9 @@ class _PluginManagementMetadata implements PluginManagementMetadata {
 /// What an unnamed added account is called. Null when the harness has no
 /// accounts; older bridges omit it, which reads the same.
 @override@JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) final  HarnessAccountDefaultName? accountDefaultName;
+/// The email of the computer's own login, when the harness keeps one on
+/// this computer. Null when it keeps none, or the harness has no accounts.
+@override final  String? computerAccountEmail;
 
 /// Create a copy of PluginManagementMetadata
 /// with the given fields replaced by the non-null parameter values.
@@ -511,18 +517,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginManagementMetadata&&(identical(other.setup, setup) || other.setup == setup)&&(identical(other.runtimeState, runtimeState) || other.runtimeState == runtimeState)&&(identical(other.workState, workState) || other.workState == workState)&&(identical(other.authenticationState, authenticationState) || other.authenticationState == authenticationState)&&(identical(other.installActivity, installActivity) || other.installActivity == installActivity)&&(identical(other.installProgress, installProgress) || other.installProgress == installProgress)&&(identical(other.idleTimeoutMins, idleTimeoutMins) || other.idleTimeoutMins == idleTimeoutMins)&&(identical(other.hasIdleTimeoutOverride, hasIdleTimeoutOverride) || other.hasIdleTimeoutOverride == hasIdleTimeoutOverride)&&const DeepCollectionEquality().equals(other.managementCapabilities, _managementCapabilities)&&const DeepCollectionEquality().equals(other.mcpScopes, _mcpScopes)&&(identical(other.actionHint, actionHint) || other.actionHint == actionHint)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason)&&const DeepCollectionEquality().equals(other.accounts, _accounts)&&(identical(other.accountsSupport, accountsSupport) || other.accountsSupport == accountsSupport)&&(identical(other.accountDefaultName, accountDefaultName) || other.accountDefaultName == accountDefaultName));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginManagementMetadata&&(identical(other.setup, setup) || other.setup == setup)&&(identical(other.runtimeState, runtimeState) || other.runtimeState == runtimeState)&&(identical(other.workState, workState) || other.workState == workState)&&(identical(other.authenticationState, authenticationState) || other.authenticationState == authenticationState)&&(identical(other.installActivity, installActivity) || other.installActivity == installActivity)&&(identical(other.installProgress, installProgress) || other.installProgress == installProgress)&&(identical(other.idleTimeoutMins, idleTimeoutMins) || other.idleTimeoutMins == idleTimeoutMins)&&(identical(other.hasIdleTimeoutOverride, hasIdleTimeoutOverride) || other.hasIdleTimeoutOverride == hasIdleTimeoutOverride)&&const DeepCollectionEquality().equals(other.managementCapabilities, _managementCapabilities)&&const DeepCollectionEquality().equals(other.mcpScopes, _mcpScopes)&&(identical(other.actionHint, actionHint) || other.actionHint == actionHint)&&(identical(other.failureReason, failureReason) || other.failureReason == failureReason)&&const DeepCollectionEquality().equals(other.accounts, _accounts)&&(identical(other.accountsSupport, accountsSupport) || other.accountsSupport == accountsSupport)&&(identical(other.accountDefaultName, accountDefaultName) || other.accountDefaultName == accountDefaultName)&&(identical(other.computerAccountEmail, computerAccountEmail) || other.computerAccountEmail == computerAccountEmail));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,setup,runtimeState,workState,authenticationState,installActivity,installProgress,idleTimeoutMins,hasIdleTimeoutOverride,const DeepCollectionEquality().hash(_managementCapabilities),const DeepCollectionEquality().hash(_mcpScopes),actionHint,failureReason,const DeepCollectionEquality().hash(_accounts),accountsSupport,accountDefaultName);
+    return Object.hash(runtimeType,setup,runtimeState,workState,authenticationState,installActivity,installProgress,idleTimeoutMins,hasIdleTimeoutOverride,const DeepCollectionEquality().hash(_managementCapabilities),const DeepCollectionEquality().hash(_mcpScopes),actionHint,failureReason,const DeepCollectionEquality().hash(_accounts),accountsSupport,accountDefaultName,computerAccountEmail);
 }
 
 @override
 String toString() {
-    return 'PluginManagementMetadata(setup: $setup, runtimeState: $runtimeState, workState: $workState, authenticationState: $authenticationState, installActivity: $installActivity, installProgress: $installProgress, idleTimeoutMins: $idleTimeoutMins, hasIdleTimeoutOverride: $hasIdleTimeoutOverride, managementCapabilities: $managementCapabilities, mcpScopes: $mcpScopes, actionHint: $actionHint, failureReason: $failureReason, accounts: $accounts, accountsSupport: $accountsSupport, accountDefaultName: $accountDefaultName)';
+    return 'PluginManagementMetadata(setup: $setup, runtimeState: $runtimeState, workState: $workState, authenticationState: $authenticationState, installActivity: $installActivity, installProgress: $installProgress, idleTimeoutMins: $idleTimeoutMins, hasIdleTimeoutOverride: $hasIdleTimeoutOverride, managementCapabilities: $managementCapabilities, mcpScopes: $mcpScopes, actionHint: $actionHint, failureReason: $failureReason, accounts: $accounts, accountsSupport: $accountsSupport, accountDefaultName: $accountDefaultName, computerAccountEmail: $computerAccountEmail)';
 }
 
 
@@ -533,7 +539,7 @@ abstract mixin class _$PluginManagementMetadataCopyWith<$Res> implements $Plugin
   factory _$PluginManagementMetadataCopyWith(_PluginManagementMetadata value, $Res Function(_PluginManagementMetadata) _then) = __$PluginManagementMetadataCopyWithImpl;
 @override @useResult
 $Res call({
- PluginSetupMetadata setup,@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState runtimeState,@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState workState,@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState authenticationState,@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? installActivity, PluginInstallProgress? installProgress, int idleTimeoutMins, bool hasIdleTimeoutOverride,@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> managementCapabilities,@JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? mcpScopes, String? actionHint, String? failureReason, List<HarnessAccountSummary> accounts,@JsonKey(unknownEnumValue: HarnessAccountsSupport.unknown) HarnessAccountsSupport? accountsSupport,@JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) HarnessAccountDefaultName? accountDefaultName
+ PluginSetupMetadata setup,@JsonKey(unknownEnumValue: PluginRuntimeState.unknown) PluginRuntimeState runtimeState,@JsonKey(unknownEnumValue: PluginManagementWorkState.unknown) PluginManagementWorkState workState,@JsonKey(unknownEnumValue: PluginAuthenticationState.unknown) PluginAuthenticationState authenticationState,@JsonKey(unknownEnumValue: PluginInstallActivity.unknown) PluginInstallActivity? installActivity, PluginInstallProgress? installProgress, int idleTimeoutMins, bool hasIdleTimeoutOverride,@JsonKey(unknownEnumValue: PluginManagementCapability.unknown) Set<PluginManagementCapability> managementCapabilities,@JsonKey(unknownEnumValue: McpScopeKind.unknown) Set<McpScopeKind>? mcpScopes, String? actionHint, String? failureReason, List<HarnessAccountSummary> accounts,@JsonKey(unknownEnumValue: HarnessAccountsSupport.unknown) HarnessAccountsSupport? accountsSupport,@JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown) HarnessAccountDefaultName? accountDefaultName, String? computerAccountEmail
 });
 
 
@@ -550,7 +556,7 @@ class __$PluginManagementMetadataCopyWithImpl<$Res>
 
 /// Create a copy of PluginManagementMetadata
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? setup = null,Object? runtimeState = null,Object? workState = null,Object? authenticationState = null,Object? installActivity = freezed,Object? installProgress = freezed,Object? idleTimeoutMins = null,Object? hasIdleTimeoutOverride = null,Object? managementCapabilities = null,Object? mcpScopes = freezed,Object? actionHint = freezed,Object? failureReason = freezed,Object? accounts = null,Object? accountsSupport = freezed,Object? accountDefaultName = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? setup = null,Object? runtimeState = null,Object? workState = null,Object? authenticationState = null,Object? installActivity = freezed,Object? installProgress = freezed,Object? idleTimeoutMins = null,Object? hasIdleTimeoutOverride = null,Object? managementCapabilities = null,Object? mcpScopes = freezed,Object? actionHint = freezed,Object? failureReason = freezed,Object? accounts = null,Object? accountsSupport = freezed,Object? accountDefaultName = freezed,Object? computerAccountEmail = freezed,}) {
   return _then(_PluginManagementMetadata(
 setup: null == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
 as PluginSetupMetadata,runtimeState: null == runtimeState ? _self.runtimeState : runtimeState // ignore: cast_nullable_to_non_nullable
@@ -567,7 +573,8 @@ as String?,failureReason: freezed == failureReason ? _self.failureReason : failu
 as String?,accounts: null == accounts ? _self._accounts : accounts // ignore: cast_nullable_to_non_nullable
 as List<HarnessAccountSummary>,accountsSupport: freezed == accountsSupport ? _self.accountsSupport : accountsSupport // ignore: cast_nullable_to_non_nullable
 as HarnessAccountsSupport?,accountDefaultName: freezed == accountDefaultName ? _self.accountDefaultName : accountDefaultName // ignore: cast_nullable_to_non_nullable
-as HarnessAccountDefaultName?,
+as HarnessAccountDefaultName?,computerAccountEmail: freezed == computerAccountEmail ? _self.computerAccountEmail : computerAccountEmail // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -599,7 +606,9 @@ $PluginInstallProgressCopyWith<$Res>? get installProgress {
 /// @nodoc
 mixin _$HarnessAccountSummary {
 
- String get id; String get label;
+ String get id; String get label;/// The email the account's login reports, when the harness keeps one on
+/// the computer. Null when it keeps none.
+ String? get email;
 /// Create a copy of HarnessAccountSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -613,20 +622,20 @@ $HarnessAccountSummaryCopyWith<HarnessAccountSummary> get copyWith => _$HarnessA
 @override
 bool operator ==(Object other) {
   final _this = this as HarnessAccountSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HarnessAccountSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.label, _this.label) || other.label == _this.label));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HarnessAccountSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.email, _this.email) || other.email == _this.email));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as HarnessAccountSummary;
-  return Object.hash(runtimeType,_this.id,_this.label);
+  return Object.hash(runtimeType,_this.id,_this.label,_this.email);
 }
 
 @override
 String toString() {
   final _this = this as HarnessAccountSummary;
-  return 'HarnessAccountSummary(id: ${_this.id}, label: ${_this.label})';
+  return 'HarnessAccountSummary(id: ${_this.id}, label: ${_this.label}, email: ${_this.email})';
 }
 
 
@@ -637,7 +646,7 @@ abstract mixin class $HarnessAccountSummaryCopyWith<$Res>  {
   factory $HarnessAccountSummaryCopyWith(HarnessAccountSummary value, $Res Function(HarnessAccountSummary) _then) = _$HarnessAccountSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, String label
+ String id, String label, String? email
 });
 
 
@@ -654,11 +663,12 @@ class _$HarnessAccountSummaryCopyWithImpl<$Res>
 
 /// Create a copy of HarnessAccountSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? label = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? label = null,Object? email = freezed,}) {
   return _then(HarnessAccountSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
-as String,
+as String,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -670,11 +680,14 @@ as String,
 @JsonSerializable()
 
 class _HarnessAccountSummary implements HarnessAccountSummary {
-  const _HarnessAccountSummary({required this.id, required this.label});
+  const _HarnessAccountSummary({required this.id, required this.label, required this.email});
   factory _HarnessAccountSummary.fromJson(Map<String, dynamic> json) => _$HarnessAccountSummaryFromJson(json);
 
 @override final  String id;
 @override final  String label;
+/// The email the account's login reports, when the harness keeps one on
+/// the computer. Null when it keeps none.
+@override final  String? email;
 
 /// Create a copy of HarnessAccountSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -689,18 +702,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HarnessAccountSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.label, label) || other.label == label));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HarnessAccountSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.label, label) || other.label == label)&&(identical(other.email, email) || other.email == email));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,label);
+    return Object.hash(runtimeType,id,label,email);
 }
 
 @override
 String toString() {
-    return 'HarnessAccountSummary(id: $id, label: $label)';
+    return 'HarnessAccountSummary(id: $id, label: $label, email: $email)';
 }
 
 
@@ -711,7 +724,7 @@ abstract mixin class _$HarnessAccountSummaryCopyWith<$Res> implements $HarnessAc
   factory _$HarnessAccountSummaryCopyWith(_HarnessAccountSummary value, $Res Function(_HarnessAccountSummary) _then) = __$HarnessAccountSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String label
+ String id, String label, String? email
 });
 
 
@@ -728,11 +741,12 @@ class __$HarnessAccountSummaryCopyWithImpl<$Res>
 
 /// Create a copy of HarnessAccountSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? label = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? label = null,Object? email = freezed,}) {
   return _then(_HarnessAccountSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
-as String,
+as String,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

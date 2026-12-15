@@ -1,6 +1,7 @@
 @TestOn("!windows")
 library;
 
+import "dart:convert";
 import "dart:io";
 
 import "package:codex_plugin/src/api/codex_account_home_api.dart";
@@ -109,5 +110,40 @@ void main() {
       containsPair("CODEX_SQLITE_HOME", "/db"),
       reason: "an explicit database home stays",
     );
+  });
+
+  group("loginEmail", () {
+    String jwt(Map<String, Object> claims) =>
+        "header.${base64Url.encode(utf8.encode(jsonEncode(claims))).replaceAll("=", "")}.signature";
+
+    test("reads the email claim of the ID token in the home's auth.json", () async {
+      File(p.join(shared, "auth.json")).writeAsStringSync(
+        jsonEncode({
+          "auth_mode": "chatgpt",
+          "tokens": {
+            "id_token": jwt({"email": "work@example.com", "sub": "user-1"}),
+            "access_token": "secret",
+          },
+        }),
+      );
+
+      expect(await homes.loginEmail(home: shared), "work@example.com");
+    });
+
+    test("is null without a login file, a token, or an email claim", () async {
+      expect(await homes.loginEmail(home: shared), isNull, reason: "no auth.json, as with a keychain login");
+
+      File(p.join(shared, "auth.json")).writeAsStringSync(jsonEncode({"OPENAI_API_KEY": "sk-test", "tokens": null}));
+      expect(await homes.loginEmail(home: shared), isNull, reason: "an API key login");
+
+      File(p.join(shared, "auth.json")).writeAsStringSync(
+        jsonEncode({
+          "tokens": {
+            "id_token": jwt({"sub": "user-1"}),
+          },
+        }),
+      );
+      expect(await homes.loginEmail(home: shared), isNull, reason: "no email claim");
+    });
   });
 }

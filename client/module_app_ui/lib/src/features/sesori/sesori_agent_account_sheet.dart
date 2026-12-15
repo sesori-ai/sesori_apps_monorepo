@@ -106,6 +106,17 @@ Future<({HarnessAccountSummary? account})?> _showSesoriAccountSheet({
                 // ignore: no_slop_linter/avoid_navigator_of, pops the sheet _showSesoriAccountSheet pushed
                 onPressed: () => Navigator.of(sheetContext).pop((account: account)),
               ),
+              if (account?.email case final email? when email != account?.label) ...[
+                const SizedBox(height: PregoSpacing.xs),
+                Text(
+                  email,
+                  key: Key("sesori-account-email-${account?.id}"),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+                ),
+              ],
             ],
           ],
         ),

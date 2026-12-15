@@ -238,7 +238,7 @@ void main() {
     await pumpEventQueue();
     expect(cubit.state, isA<AgentDetailLoaded>().having((state) => state.account, "account", isNull));
 
-    const work = HarnessAccountSummary(id: "work", label: "Work");
+    const work = HarnessAccountSummary(id: "work", label: "Work", email: null);
     snapshots.add(
       managementFixture(
         pluginId: "codex",
@@ -783,7 +783,7 @@ void main() {
   });
 
   group("account switch", () {
-    const work = HarnessAccountSummary(id: "work", label: "Work");
+    const work = HarnessAccountSummary(id: "work", label: "Work", email: null);
 
     void bridgeSwitchesAccounts({required bool supported}) {
       when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(

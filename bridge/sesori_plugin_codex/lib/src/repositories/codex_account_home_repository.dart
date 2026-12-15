@@ -1,6 +1,10 @@
+import "dart:convert";
+
 import "package:path/path.dart" as p;
+import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
 import "../api/codex_account_home_api.dart";
+import "../api/models/codex_auth_file_dto.dart";
 
 /// Builds the `CODEX_HOME` of each added Codex account.
 ///
@@ -84,4 +88,18 @@ class CodexAccountHomeRepository({
   /// stays there, unused.
   Future<void> forget({required String accountId}) =>
       _api.deleteFileIfExists(path: p.join(homeOf(accountId: accountId), "auth.json"));
+
+  /// The email claim of the login kept in the Codex home [home], the
+  /// computer's or an account's. Null when the home keeps no login file (a
+  /// keychain login, or none) or its ID token carries no email. Reads only the
+  /// ID token's payload; no token leaves this method.
+  Future<String?> loginEmail({required String home}) async {
+    final text = await _api.readFileIfExists(path: p.join(home, "auth.json"));
+    if (text == null) return null;
+    final idToken = CodexAuthFileDto.fromJson(jsonDecodeMap(text)).tokens?.idToken;
+    final payload = idToken?.split(".").elementAtOrNull(1);
+    if (payload == null) return null;
+    final claims = utf8.decode(base64Url.decode(base64Url.normalize(payload)));
+    return CodexIdTokenClaimsDto.fromJson(jsonDecodeMap(claims)).email;
+  }
 }

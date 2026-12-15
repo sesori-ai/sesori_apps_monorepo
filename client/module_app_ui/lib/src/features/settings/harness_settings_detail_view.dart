@@ -422,6 +422,13 @@ class const _HarnessControlCard({
   }
 }
 
+/// The email a login reports, under its name, or null when it reports none
+/// or its [label] already is that email.
+Widget? _accountEmail({required String? email, required String? label}) => switch (email) {
+  final email? when email != label => Text(email, maxLines: 1, overflow: TextOverflow.ellipsis),
+  _ => null,
+};
+
 /// The computer's login, the added accounts with their actions, and "Add
 /// account", or a note when the harness declares accounts unavailable on this
 /// platform.
@@ -473,6 +480,7 @@ class const _HarnessAccounts({
             key: Key("harness_computer_login_$pluginId"),
             icon: TablerRegular.device_desktop,
             title: Text(loc.harnessAccountsComputerLogin),
+            subtitle: _accountEmail(email: plugin.computerAccountEmail, label: null),
             // A harness that is not ready signs the computer in from its setup rows.
             trailing:
                 plugin.managementCapabilities.contains(PluginManagementCapability.signInAgain) &&
@@ -517,6 +525,7 @@ class const _HarnessAccounts({
               key: Key("harness_account_${account.id}"),
               icon: TablerRegular.user,
               title: Text(account.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: _accountEmail(email: account.email, label: account.label),
               trailing: PregoAnchorMenu(
                 flat: true,
                 placement: PregoMenuPlacement.belowRightAligned,

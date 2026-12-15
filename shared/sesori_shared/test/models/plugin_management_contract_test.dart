@@ -27,6 +27,7 @@ void main() {
     failureReason: null,
     accountsSupport: null,
     accountDefaultName: null,
+    computerAccountEmail: null,
   );
 
   test("management response round-trips only read snapshot fields", () {
@@ -115,7 +116,7 @@ void main() {
   });
 
   test("added accounts round-trip, and older payloads have none", () {
-    const accounts = [HarnessAccountSummary(id: "work", label: "Work")];
+    const accounts = [HarnessAccountSummary(id: "work", label: "Work", email: null)];
     final json = plugin.copyWith(accounts: accounts).toJson();
 
     expect(PluginManagementMetadata.fromJson(json).accounts, accounts);
@@ -126,6 +127,7 @@ void main() {
     final declared = plugin.copyWith(
       accountsSupport: HarnessAccountsSupport.unavailableOnThisPlatform,
       accountDefaultName: HarnessAccountDefaultName.numbered,
+      computerAccountEmail: null,
     );
     expect(PluginManagementMetadata.fromJson(declared.toJson()), declared);
 
