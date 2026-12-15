@@ -436,7 +436,10 @@ void main() {
   testWidgets("a To-do's text can be selected, and a link in it still opens", (tester) async {
     final draft = _dns.copyWith(
       title: "Send the launch email",
-      details: "Hi team, the launch is on.\n\n[the notes](https://example.com/notes)",
+      // The middle paragraphs keep the link below the selection toolbar, which
+      // opens under the long-pressed line and would otherwise take the tap.
+      details:
+          "Hi team, the launch is on.\n\nThe plan is ready.\n\nSee below.\n\n[the notes](https://example.com/notes)",
     );
     when(() => cubit.state).thenReturn(loaded(open: [draft]));
     final opened = <Uri>[];
