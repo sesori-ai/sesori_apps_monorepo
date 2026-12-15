@@ -1572,6 +1572,43 @@ void main() {
       );
     });
 
+    for (final appliesAfterRestart in [true, false]) {
+      testWidgets("a finished computer sign-in again says the harness switches after it restarts: "
+          "$appliesAfterRestart", (tester) async {
+        phone(tester: tester);
+        publish(plugins: [signInAgain]);
+        final challenge = PluginAuthenticationDeviceCodeChallenge(
+          verificationUri: Uri.parse("https://auth.example/device"),
+          userCode: "ABCD-EFGH",
+        );
+        authenticationChallenges.add({Harness.codex.name: challenge});
+        const target = PluginAuthenticationTarget.computer();
+        when(
+          () => service.startAuthentication(pluginId: Harness.codex.name, target: target),
+        ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+        await tester.runAsync(() async {
+          await Future<void>.delayed(Duration.zero);
+          await cubit.startAuthentication(pluginId: Harness.codex.name, target: target);
+        });
+        await tester.pumpWidget(app(detailId: Harness.codex.name));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key("harness_accounts_view_sign_in_${Harness.codex.name}")));
+        await tester.pumpAndSettle();
+
+        await tester.runAsync(() async {
+          terminal.add((
+            pluginId: Harness.codex.name,
+            progress: PluginAuthenticationProgress.completed(appliesAfterRestart: appliesAfterRestart),
+          ));
+          await Future<void>.delayed(Duration.zero);
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.text("Sign-in completed successfully."), findsOneWidget);
+        expect(find.text("Codex switches after it restarts."), appliesAfterRestart ? findsOneWidget : findsNothing);
+      });
+    }
+
     Future<void> openRemove({required WidgetTester tester}) async {
       await tester.tap(find.byKey(const Key("harness_account_actions_work")));
       await tester.pumpAndSettle();

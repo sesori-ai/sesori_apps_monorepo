@@ -1229,10 +1229,10 @@ String toString() {
 @JsonSerializable()
 
 class PluginAuthenticationCompletedProgress implements PluginAuthenticationProgress {
-  const PluginAuthenticationCompletedProgress({ String? $type}): $type = $type ?? 'completed';
+  const PluginAuthenticationCompletedProgress({this.appliesAfterRestart = false,  String? $type}): $type = $type ?? 'completed';
   factory PluginAuthenticationCompletedProgress.fromJson(Map<String, dynamic> json) => _$PluginAuthenticationCompletedProgressFromJson(json);
 
-
+@JsonKey() final  bool appliesAfterRestart;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -1246,16 +1246,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginAuthenticationCompletedProgress);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginAuthenticationCompletedProgress&&(identical(other.appliesAfterRestart, appliesAfterRestart) || other.appliesAfterRestart == appliesAfterRestart));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,appliesAfterRestart);
+}
 
 @override
 String toString() {
-    return 'PluginAuthenticationProgress.completed()';
+    return 'PluginAuthenticationProgress.completed(appliesAfterRestart: $appliesAfterRestart)';
 }
 
 

@@ -872,6 +872,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessAuthenticationSucceeded => 'Sign-in completed successfully.';
 
   @override
+  String harnessAuthenticationAppliesAfterRestart(String harness) {
+    return '$harness switches after it restarts.';
+  }
+
+  @override
   String get harnessAuthenticationCancelled => 'Sign-in was cancelled. No account was connected.';
 
   @override

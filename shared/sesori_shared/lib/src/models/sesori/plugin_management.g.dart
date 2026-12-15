@@ -317,11 +317,17 @@ Map<String, dynamic> _$PluginAuthenticationCodeRequestToJson(
 
 PluginAuthenticationCompletedProgress
 _$PluginAuthenticationCompletedProgressFromJson(Map json) =>
-    PluginAuthenticationCompletedProgress($type: json['type'] as String?);
+    PluginAuthenticationCompletedProgress(
+      appliesAfterRestart: json['appliesAfterRestart'] as bool? ?? false,
+      $type: json['type'] as String?,
+    );
 
 Map<String, dynamic> _$PluginAuthenticationCompletedProgressToJson(
   PluginAuthenticationCompletedProgress instance,
-) => <String, dynamic>{'type': instance.$type};
+) => <String, dynamic>{
+  'appliesAfterRestart': instance.appliesAfterRestart,
+  'type': instance.$type,
+};
 
 PluginAuthenticationFailedProgress _$PluginAuthenticationFailedProgressFromJson(
   Map json,

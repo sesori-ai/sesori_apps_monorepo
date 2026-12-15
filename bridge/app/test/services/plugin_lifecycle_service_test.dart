@@ -640,6 +640,21 @@ void main() {
       expect(repository.restartAfterSignInAgainCalls, 1);
     });
 
+    test("a busy harness that keeps its login reports that the new one applies after it restarts", () async {
+      final service = readyService(
+        capabilities: const {PluginControlCapability.authentication, PluginControlCapability.signInAgain},
+      );
+      repository
+        ..alreadyRunning = true
+        ..busy = true;
+
+      expect(
+        await signIn(service: service),
+        const PluginAuthenticationProgress.completed(appliesAfterRestart: true),
+      );
+      expect(repository.restartAfterSignInAgainCalls, 1);
+    });
+
     test("a harness that was not running starts on the new login without a restart", () async {
       final service = readyService(
         capabilities: const {PluginControlCapability.authentication, PluginControlCapability.signInAgain},
@@ -4528,9 +4543,18 @@ class _CommandLifecycleRepository({
   bool alreadyRunning = false;
   int restartAfterSignInAgainCalls = 0;
 
+  /// Whether the restart after signing in again finds the plugin busy.
+  bool busy = false;
+
   @override
   Future<PluginRuntimeCommandResult> restartAfterSignInAgain({required String pluginId}) async {
     restartAfterSignInAgainCalls++;
+    if (busy) {
+      return PluginRuntimeCommandConflict(
+        snapshot: _runtimeSnapshot(),
+        reasons: const [PluginRuntimeConflictReason.busy],
+      );
+    }
     return PluginRuntimeCommandApplied(snapshot: _runtimeSnapshot());
   }
 

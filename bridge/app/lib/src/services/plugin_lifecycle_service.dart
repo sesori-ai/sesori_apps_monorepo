@@ -796,7 +796,7 @@ class PluginLifecycleService({
     required PluginAuthenticationProgress progress,
   }) async {
     try {
-      final setup = await _inspectAfterAuthentication(
+      final (:setup, :restartDeferred) = await _inspectAfterAuthentication(
         pluginId: pluginId,
         signedIn: progress is PluginAuthenticationCompletedProgress,
       );
@@ -805,6 +805,7 @@ class PluginLifecycleService({
           message: "Authentication finished, but the harness still requires setup.",
         );
       }
+      if (restartDeferred) return const PluginAuthenticationProgress.completed(appliesAfterRestart: true);
       return progress;
     } on Object catch (error, stackTrace) {
       Log.w('Plugin "$pluginId" setup inspection after authentication failed', error, stackTrace);
@@ -835,7 +836,11 @@ class PluginLifecycleService({
     return const PluginAuthenticationProgress.completed();
   }
 
-  Future<PluginSetupStatus> _inspectAfterAuthentication({required String pluginId, required bool signedIn}) async {
+  /// [restartDeferred] says the harness keeps its old login until it restarts.
+  Future<({PluginSetupStatus setup, bool restartDeferred})> _inspectAfterAuthentication({
+    required String pluginId,
+    required bool signedIn,
+  }) async {
     final inspected = await _lifecycleRepository.inspect(
       pluginIds: {pluginId},
       markUnselectedNotInspected: false,
@@ -848,24 +853,28 @@ class PluginLifecycleService({
       _handleRuntimeCommandResult(pluginId: pluginId, result: started);
       // A harness that was already running signed in again.
       if (signedIn && started is PluginRuntimeCommandCurrent) {
-        await _restartAfterSignInAgain(pluginId: pluginId);
+        return (setup: setup, restartDeferred: !await _restartAfterSignInAgain(pluginId: pluginId));
       }
     }
-    return setup;
+    return (setup: setup, restartDeferred: false);
   }
 
-  /// The new login is stored either way, so a refused or failed restart
-  /// leaves the sign-in done: the harness uses the login from its next start.
-  Future<void> _restartAfterSignInAgain({required String pluginId}) async {
+  /// Whether the harness now uses the new login. The login is stored either
+  /// way, so a refused or failed restart leaves the sign-in done: the harness
+  /// uses the login from its next start.
+  Future<bool> _restartAfterSignInAgain({required String pluginId}) async {
     switch (await _lifecycleRepository.restartAfterSignInAgain(pluginId: pluginId)) {
       case PluginRuntimeCommandApplied():
         Log.i('Plugin "$pluginId" restarted to use the computer\'s new login');
+        return true;
       case PluginRuntimeCommandCurrent():
-        break;
+        return true;
       case PluginRuntimeCommandConflict(:final reasons):
         Log.i('Plugin "$pluginId" uses the computer\'s new login from its next start; restart refused: $reasons');
+        return false;
       case PluginRuntimeCommandFailed(:final message):
         Log.w('Plugin "$pluginId" restart after signing in again failed: $message');
+        return false;
     }
   }
 

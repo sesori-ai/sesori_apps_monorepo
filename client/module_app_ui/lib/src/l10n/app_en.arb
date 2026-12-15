@@ -756,6 +756,8 @@
   "harnessAuthenticationWaitingForBrowser": "Complete sign-in in the provider page. Sesori will return automatically.",
   "harnessAuthenticationFinalizing": "Finishing sign-in with the bridge…",
   "harnessAuthenticationSucceeded": "Sign-in completed successfully.",
+  "harnessAuthenticationAppliesAfterRestart": "{harness} switches after it restarts.",
+  "@harnessAuthenticationAppliesAfterRestart": {"description": "Line under a completed sign-in of this computer's login when the harness was busy, so it keeps its old login until it restarts.", "placeholders": {"harness": {"type": "String", "example": "Codex"}}},
   "harnessAuthenticationCancelled": "Sign-in was cancelled. No account was connected.",
   "harnessAuthenticationRetry": "Try again",
   "harnessAuthenticationDone": "Done",
