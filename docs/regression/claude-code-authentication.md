@@ -73,6 +73,9 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
     and its processes are never asked for usage.
   - A turn rejected with 401 on an added account fails only that turn. Its failed row asks to sign the account in
     again; the harness keeps running for the computer's login and other accounts.
+  - An added account shows no email, because `setup-token` keeps none. The computer's login shows the
+    `oauthAccount.emailAddress` from `.claude.json`; see the account email rules in
+    [plugin setup and lifecycle](plugin-setup-and-lifecycle.md).
   - Removing an account deletes its token first, then stops its processes. A running turn ends as failed, with a row
     saying its account was removed.
 - The shared sheet opens the sign-in page only on an explicit tap and keeps the anti-phishing guidance; see
