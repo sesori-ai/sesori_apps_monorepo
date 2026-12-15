@@ -5,22 +5,35 @@ The open choices were answered on 2026-12-13 (all recommended options); see [PLA
 | Step | Repo | Title | Status |
 |---|---|---|---|
 | 1 | monorepo | 🌱 [report-issue] Raise the plan [step 1/8] | merged (#3282) |
-| 2 | auth server | ⚙️ [report-issue] POST /issue-reports with private-repo mirror [step 2/8] | approved, held until the GitHub App keys are set (sesori_auth_server#136) |
+| 2 | auth server | ⚙️ [report-issue] POST /issue-reports with private-repo mirror [step 2/8] | deployed (sesori_auth_server#136, prod at 49caf049) |
 | 3 | monorepo | ⚙️ [report-issue] Shared issue-report redactor and wire model [step 3/8] | merged (#3283) |
 | 4 | monorepo | 🚧 [report-issue] report_issue MCP tool files a redacted report To-do [step 4/8] | merged (#3289) |
 | 5 | monorepo | ⚙️ [report-issue] Report an issue editor and Settings entry [step 5/8] | merged (#3293, #3294) |
 | 6 | monorepo | 🌿 [report-issue] Review and send on report To-dos [step 6/8] | merged (#3298) |
 | 7 | monorepo | 🌱 [report-issue] Regression docs for issue reports [step 7/8] | merged (#3300) |
-| 8 | monorepo | 🌱 [report-issue] Record the L3 run and retire the plan [step 8/8] | not started |
+| 8 | monorepo | 🌱 [report-issue] Turn on issue reports [step 8a/8]; Record the L3 run and retire the plan [step 8b/8] | #3372 (flag on), #3373 (L3 record, retire) |
 
 Companion tasks (no PR, before step 2 deploys): owner creates `sesori-ai/issue-reports` (private) and a dedicated
 GitHub App with `issues: write` on it only, key into the auth server SOPS env; Sesori Eng updates
 `check_issues.py` and the issue duty prompt.
 
-Gate: until sesori_auth_server#136 is deployed, `issueReportsEnabled` in
-`shared/sesori_shared/lib/src/issue_report/issue_reports_enabled.dart` is false, hiding Settings › Report an issue
-and the `report_issue` tool. Once #136 deploys, set it to true (regenerate the bridge `tools_list.json` golden with
-`SESORI_UPDATE_GOLDENS=1`), then run step 8.
+Gate: #3304 hid Settings › Report an issue and the `report_issue` tool behind `issueReportsEnabled` while prod
+had no `POST /issue-reports`; #3372 turned it on once sesori_auth_server#136 deployed.
+
+L3 and L4 run (2026-12-15, #3372's build, headless iOS simulator, dev accounts): every matrix row ran live and
+passed; results in [docs/regression/issue-reports.md](../../../docs/regression/issue-reports.md#last-l3-and-l4-run).
+- On prod, with a sandboxed bridge and Claude Code on the local test model:
+  - Settings send;
+  - agent draft Send and Discard, with the agent's notices;
+  - bridge limits;
+  - resend after a failed settle.
+- On a local auth server with a fake GitHub API:
+  - two same-title Settings reports;
+  - mirror failure then recovery;
+  - the 11th send in an hour.
+- Prod test issues `sesori-ai/issue-reports#2`–`#4` were closed.
+- Deviation: the mirror check used a fake GitHub API instead of the scratch repo, since the issue-reports GitHub App's
+  keys stay in prod SOPS.
 
 Steps 3 and 4 can run in parallel with step 2. Step 5 needs 2 and 3; step 6 needs 4 and 5.
 
