@@ -208,8 +208,21 @@ class const SessionContinuationService({
     // The computer's switch is saved outside the session lane, so it may have
     // turned off while history was read.
     if (!_continues(record: record)) return;
-    // A used-up daily cap holds Sesori's sessions; the next tick checks again.
-    if (!_checkIns.allowQuotaContinuation(sessionId: sessionId)) return;
+    // A used-up daily cap holds Sesori's sessions until it starts over; moving
+    // the reset there shows that time as "Continues at" and keeps it from
+    // being due earlier.
+    if (!_checkIns.allowQuotaContinuation(sessionId: sessionId)) {
+      await _continuations.writeOutcomeAlreadyReserved(
+        record: record,
+        outcome: SessionContinuationOutcome.resetKnown(
+          errorMessageId: errorMessageId,
+          observedAt: observedAt,
+          resetAt: _checkIns.capStartsOverAt().subtract(_resetBuffer),
+        ),
+      );
+      await _publish(sessionId: sessionId);
+      return;
+    }
     final promptId = SessionPromptService.generatePromptId();
     await _continuations.writeOutcomeAlreadyReserved(
       record: record,

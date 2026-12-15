@@ -213,9 +213,21 @@ void main() {
     await observeNext(errorId: "next-quota-error");
     await service.runDue();
     expect(prompts.sent, hasLength(1), reason: "the day's one proactive turn is used up");
-    expect((await records.read(sessionId: "session")).outcome, isA<SessionContinuationResetKnown>());
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    final status = (await views.get(sessionId: "session")).autoContinuation?.status;
+    expect(
+      status,
+      SessionAutoContinuationStatus.resetKnown(
+        resetAt: midnight.subtract(const Duration(minutes: 2)).millisecondsSinceEpoch,
+        continueAt: midnight.millisecondsSinceEpoch,
+      ),
+    );
+    expect(mutations.sessions.last.autoContinuation?.status, status, reason: "the new time is published");
 
-    now = DateTime(now.year, now.month, now.day + 1, 9);
+    now = midnight.subtract(const Duration(seconds: 1));
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+    now = midnight;
     await service.runDue();
     expect(prompts.sent, hasLength(2));
   });

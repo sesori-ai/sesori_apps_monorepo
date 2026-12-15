@@ -51,7 +51,9 @@ class CheckInService({
 
   /// Whether quiet hours hold back the "Continue." sent after a model's usage
   /// limit resets. They don't: the user started that work, and the reset
-  /// only resumes it. Turn this on to make it wait until quiet hours end.
+  /// only resumes it. Turn this on to make it wait until quiet hours end; a
+  /// held continuation is then rescheduled to [capStartsOverAt], so that
+  /// time would need to cover the quiet hours' end too.
   static const bool quotaContinuationWaitsOutQuietHours = false;
 
   static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
@@ -131,6 +133,12 @@ class CheckInService({
         settings: _settings.currentSettings.checkIns,
         quietHoursHold: quotaContinuationWaitsOutQuietHours,
       );
+
+  /// When the daily cap starts over: the next local midnight.
+  DateTime capStartsOverAt() {
+    final now = _clock.now();
+    return DateTime(now.year, now.month, now.day + 1);
+  }
 
   /// Gives back the turn an allowed work-loop wake counted, when its notice
   /// was not sent after all.
