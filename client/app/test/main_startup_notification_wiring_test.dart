@@ -93,6 +93,7 @@ void main() {
       readAppearanceFn: readAppearance,
       readChatInputModeFn: readChatInputMode,
       runAppFn: runAppFn,
+      reportStartupFailureFn: ({required error, required stackTrace}) {},
       retryStartupFn: () async {},
     );
 
@@ -188,6 +189,7 @@ void main() {
       readAppearanceFn: () async => AppearanceMode.system,
       readChatInputModeFn: () async => ChatInputMode.textFirst,
       runAppFn: (_) => events.add("runApp"),
+      reportStartupFailureFn: ({required error, required stackTrace}) {},
       retryStartupFn: () async {},
     );
     await singularGateAttempted.future.timeout(const Duration(seconds: 2));
@@ -225,6 +227,7 @@ void main() {
           readAppearanceFn: () async => AppearanceMode.system,
           readChatInputModeFn: () async => ChatInputMode.textFirst,
           runAppFn: (app) => launchedApp = app,
+          reportStartupFailureFn: ({required error, required stackTrace}) {},
           retryStartupFn: () async {},
         ),
       );
@@ -236,6 +239,55 @@ void main() {
       expect(find.text("Retry"), findsOneWidget);
     });
   }
+
+  testWidgets("Retry after a slow startup waits on the same attempt instead of starting again", (tester) async {
+    final dependencies = Completer<AnalyticsRuntimeBootstrap>();
+    var configureCalls = 0;
+    var resetCalls = 0;
+    Widget? launchedApp;
+
+    unawaited(
+      bootstrapSesoriApp(
+        shouldInitializeFirebase: false,
+        testMode: false,
+        configureDependenciesFn: () {
+          configureCalls++;
+          return dependencies.future;
+        },
+        prepareSingularAttributionFn: () {},
+        applySingularCrawlGateFn: ({required crawlGate}) {},
+        startAttributionFn: () {},
+        startProductAnalyticsFn: () async {},
+        startFeedbackPromptFn: () {},
+        startFounderCallFn: () {},
+        startAnalyticsRouteListenerFn: () async {},
+        startNotificationStartupFn: () async {},
+        readAppearanceFn: () async => AppearanceMode.system,
+        readChatInputModeFn: () async => ChatInputMode.textFirst,
+        runAppFn: (app) => launchedApp = app,
+        reportStartupFailureFn: ({required error, required stackTrace}) {},
+        retryStartupFn: () async => resetCalls++,
+      ),
+    );
+    await tester.pump(preFirstFrameTimeout);
+    final failedApp = launchedApp;
+    if (failedApp is! StartupFailedApp) fail("expected the retry screen, got $failedApp");
+
+    final retry = failedApp.onRetry();
+    dependencies.complete(
+      AnalyticsRuntimeBootstrap(
+        capability: const AnalyticsRuntimeCapability.disabled(
+          reason: AnalyticsRuntimeDisabledReason.analyticsSinkUnavailable,
+        ),
+        crawlGate: Future.value(AnalyticsStoreCrawlGate.allow),
+      ),
+    );
+    await retry;
+
+    expect(launchedApp, isA<GlassAdaptiveScope>());
+    expect(configureCalls, 1);
+    expect(resetCalls, 0);
+  });
 
   for (final testMode in [false, true]) {
     test("test mode $testMode ${testMode ? "skips" : "starts"} the automatic prompts and "
@@ -263,6 +315,7 @@ void main() {
         readAppearanceFn: () async => AppearanceMode.system,
         readChatInputModeFn: () async => ChatInputMode.voiceFirst,
         runAppFn: (app) => launchedApp = app,
+        reportStartupFailureFn: ({required error, required stackTrace}) {},
         retryStartupFn: () async {},
       );
 

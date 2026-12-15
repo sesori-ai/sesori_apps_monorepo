@@ -129,6 +129,13 @@ Future<void> _startSesoriApp() {
     readAppearanceFn: () => getIt<AppearanceStore>().read(),
     readChatInputModeFn: () => getIt<ChatInputModeStore>().read(),
     runAppFn: runApp,
+    reportStartupFailureFn: ({required error, required stackTrace}) {
+      // Crashlytics' own error hooks are wired only after dependency setup,
+      // which is what may have failed, so report this one directly.
+      if (firebaseEnabled && Firebase.apps.isNotEmpty) {
+        unawaited(FirebaseCrashlytics.instance.recordError(error, stackTrace, reason: "Startup before first frame"));
+      }
+    },
     retryStartupFn: () async {
       // The failed attempt may have registered part of the graph.
       await getIt.reset(dispose: false);
@@ -160,6 +167,7 @@ Future<void> bootstrapSesoriApp({
   required Future<AppearanceMode> Function() readAppearanceFn,
   required Future<ChatInputMode> Function() readChatInputModeFn,
   required void Function(Widget app) runAppFn,
+  required void Function({required Object error, required StackTrace stackTrace}) reportStartupFailureFn,
   required Future<void> Function() retryStartupFn,
 }) async {
   Future<(AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode)> prepareFirstFrame() async {
@@ -191,53 +199,66 @@ Future<void> bootstrapSesoriApp({
   // Android shows its native splash until Flutter draws the first frame, so a
   // startup step that throws or never returns would keep the logo up until the
   // app is killed. Bound the wait and draw a retry screen instead.
-  final (AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode) prepared;
-  try {
-    prepared = await prepareFirstFrame().timeout(preFirstFrameTimeout);
-  } on Object catch (error, stackTrace) {
-    loge("Startup did not reach the first frame", error, stackTrace);
-    runAppFn(StartupFailedApp(onRetry: retryStartupFn));
-    return;
-  }
-  final (analyticsBootstrap, appearance, storedChatInputMode) = prepared;
-  final chatInputMode = testMode ? ChatInputMode.textFirst : storedChatInputMode;
+  final attempt = prepareFirstFrame();
+  Future<void> launchWhenPrepared() async {
+    final (AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode) prepared;
+    try {
+      prepared = await attempt.timeout(preFirstFrameTimeout);
+    } on TimeoutException catch (error, stackTrace) {
+      loge("Startup is still not ready for the first frame", error, stackTrace);
+      reportStartupFailureFn(error: error, stackTrace: stackTrace);
+      // The attempt may only be slow: Retry waits on it again instead of
+      // starting a second copy that would race its storage migration.
+      runAppFn(StartupFailedApp(onRetry: launchWhenPrepared));
+      return;
+    } on Object catch (error, stackTrace) {
+      loge("Startup failed before the first frame", error, stackTrace);
+      reportStartupFailureFn(error: error, stackTrace: stackTrace);
+      runAppFn(StartupFailedApp(onRetry: retryStartupFn));
+      return;
+    }
+    final (analyticsBootstrap, appearance, storedChatInputMode) = prepared;
+    final chatInputMode = testMode ? ChatInputMode.textFirst : storedChatInputMode;
 
-  final isImpeller = ui.ImageFilter.isShaderFilterSupported;
+    final isImpeller = ui.ImageFilter.isShaderFilterSupported;
 
-  if (isImpeller) {
-    logd("🚀 Running on Impeller Rendering Engine");
-  } else {
-    logd("🎨 Running on Skia Rendering Engine (or fallback)");
-  }
+    if (isImpeller) {
+      logd("🚀 Running on Impeller Rendering Engine");
+    } else {
+      logd("🎨 Running on Skia Rendering Engine (or fallback)");
+    }
 
-  runAppFn(
-    LiquidGlassWidgets.wrap(
-      child: SesoriApp(initialAppearance: appearance, initialChatInputMode: chatInputMode),
-      brightnessResolver: Theme.maybeBrightnessOf,
-      adaptiveQuality: true,
-      adaptiveConfig: GlassAdaptiveScopeConfig(
-        // Degrades once P95 raster time exceeds 1.5x this target (24 ms). The
-        // former 8 ms (120 Hz) target lowered glass quality at 12 ms, while
-        // frames still met 60 fps.
-        targetFrameMs: 16,
-        minQuality: .minimal,
-        initialQuality: .standard,
-        maxQuality: .standard,
-        allowStepUp: true,
-        onQualityChanged: (oldQuality, newQuality) {
-          logd("Quality changed for liquid glass: ${oldQuality.name} -> ${newQuality.name}");
-        },
+    runAppFn(
+      LiquidGlassWidgets.wrap(
+        child: SesoriApp(initialAppearance: appearance, initialChatInputMode: chatInputMode),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        adaptiveQuality: true,
+        adaptiveConfig: GlassAdaptiveScopeConfig(
+          // Degrades once P95 raster time exceeds 1.5x this target (24 ms). The
+          // former 8 ms (120 Hz) target lowered glass quality at 12 ms, while
+          // frames still met 60 fps.
+          targetFrameMs: 16,
+          minQuality: .minimal,
+          initialQuality: .standard,
+          maxQuality: .standard,
+          allowStepUp: true,
+          onQualityChanged: (oldQuality, newQuality) {
+            logd("Quality changed for liquid glass: ${oldQuality.name} -> ${newQuality.name}");
+          },
+        ),
       ),
-    ),
-  );
+    );
 
-  unawaited(
-    _completeAnalyticsStartup(
-      crawlGate: analyticsBootstrap.crawlGate,
-      applySingularCrawlGateFn: applySingularCrawlGateFn,
-      startAttributionFn: startAttributionFn,
-    ),
-  );
+    unawaited(
+      _completeAnalyticsStartup(
+        crawlGate: analyticsBootstrap.crawlGate,
+        applySingularCrawlGateFn: applySingularCrawlGateFn,
+        startAttributionFn: startAttributionFn,
+      ),
+    );
+  }
+
+  await launchWhenPrepared();
 }
 
 Future<void> _completeAnalyticsStartup({
