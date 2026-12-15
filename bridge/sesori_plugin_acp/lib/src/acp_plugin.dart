@@ -2998,6 +2998,8 @@ abstract class AcpPlugin({
     if (replaysResidentHistoryOnLiveProcess && _residentSessions.contains(sessionId)) {
       return await _replayResidentHistory(sessionId: sessionId, collectorFactory: collectorFactory);
     }
+    final directory = directoryForSession(sessionId: sessionId);
+    await prepareSessionDirectory(directory: directory);
     // History via `session/load` replay on a dedicated short-lived client so
     // replayed updates don't interleave with the live session's stream.
     final replayClient = _createClient(logTag: "$id-replay", processFactory: replayProcessFactory);
@@ -3050,8 +3052,6 @@ abstract class AcpPlugin({
         }
       });
       final AcpNewSessionResult result;
-      final directory = directoryForSession(sessionId: sessionId);
-      await prepareSessionDirectory(directory: directory);
       try {
         // A short-lived history process runs no turn, so it gets no server.
         // It still gets the live session's activation meta: the commands it

@@ -1,0 +1,41 @@
+import "package:acp_plugin/acp_plugin.dart";
+
+import "../cursor_binary.dart";
+
+/// Layer-1 access to Cursor's workspace trust.
+///
+/// `cursor-agent acp --trust --workspace <folder>` writes Cursor's own trust
+/// marker for the folder before it serves, so once that short-lived process
+/// answers `initialize` the folder is trusted for every Cursor process.
+class CursorWorkspaceTrustApi({
+  required final String _binaryPath,
+  required final String? _apiEndpoint,
+  required final AcpProcessFactory _processFactory,
+}) {
+  static const Duration _timeout = Duration(seconds: 30);
+
+  /// Trusts [directory], which must be a resolved path: Cursor keys its
+  /// marker by the path it is given but checks a session's resolved path.
+  Future<void> trustWorkspace({required String directory}) async {
+    final client = AcpStdioClient(
+      launchSpec: CursorBinary.launchSpec(
+        binary: _binaryPath,
+        cwd: directory,
+        apiEndpoint: _apiEndpoint,
+      ).withArguments(arguments: ["--trust", "--workspace", directory]),
+      processFactory: _processFactory,
+      logTag: "cursor-trust",
+    );
+    try {
+      await client.connect();
+      await AcpAgentApi(client: client).initializeOnly(
+        clientIdentity: acpDefaultClientIdentity,
+        formElicitation: false,
+        capabilityMeta: null,
+        timeout: _timeout,
+      );
+    } finally {
+      await client.dispose(gracefulTimeout: const Duration(seconds: 2));
+    }
+  }
+}

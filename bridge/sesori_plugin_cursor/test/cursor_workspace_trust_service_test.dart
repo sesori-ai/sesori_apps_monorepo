@@ -36,9 +36,9 @@ void main() {
   }
 
   CursorWorkspaceTrustService service({required String? home}) => CursorWorkspaceTrustService(
-    binaryPath: "cursor-agent",
-    apiEndpoint: null,
-    processFactory: factory,
+    repository: CursorWorkspaceTrustRepository(
+      api: CursorWorkspaceTrustApi(binaryPath: "cursor-agent", apiEndpoint: null, processFactory: factory),
+    ),
     homeDirectory: home,
   );
 
@@ -69,13 +69,14 @@ void main() {
     expect(spawned.single.args, ["acp", "--trust", "--workspace", resolved]);
   });
 
-  test("never trusts the root or home folder", () async {
+  test("never trusts the root, the home folder or a folder above it", () async {
     // The home folder as given may differ from its resolved path (macOS
     // temp folders sit behind the /var symlink); both name the same folder.
-    final trust = service(home: temp.path);
+    final trust = service(home: project);
 
     await trust.trust(directory: p.rootPrefix(temp.path));
-    await trust.trust(directory: await temp.resolveSymbolicLinks());
+    await trust.trust(directory: await Directory(project).resolveSymbolicLinks());
+    await trust.trust(directory: temp.path);
 
     expect(spawned, isEmpty);
   });

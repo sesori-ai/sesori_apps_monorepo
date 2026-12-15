@@ -16,9 +16,11 @@ import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
 import "../api/cursor_session_storage_api.dart";
+import "../api/cursor_workspace_trust_api.dart";
 import "../cursor_binary.dart";
 import "../cursor_plugin_impl.dart";
 import "../repositories/cursor_session_storage_repository.dart";
+import "../repositories/cursor_workspace_trust_repository.dart";
 import "../services/cursor_session_cleanup_service.dart";
 import "../services/cursor_workspace_trust_service.dart";
 import "cursor_runtime_manifest.dart";
@@ -465,9 +467,13 @@ class const CursorPluginDescriptor({
       processFactory: processFactory,
       sessionCleanupService: sessionCleanupService,
       workspaceTrust: CursorWorkspaceTrustService(
-        binaryPath: binaryPath,
-        apiEndpoint: apiEndpoint,
-        processFactory: processFactory,
+        repository: CursorWorkspaceTrustRepository(
+          api: CursorWorkspaceTrustApi(
+            binaryPath: binaryPath,
+            apiEndpoint: apiEndpoint,
+            processFactory: processFactory,
+          ),
+        ),
         homeDirectory: resolveUserHomeDirectory(environment: host.environment),
       ),
       sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
