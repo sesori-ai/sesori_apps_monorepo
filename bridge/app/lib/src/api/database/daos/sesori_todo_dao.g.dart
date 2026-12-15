@@ -4,11 +4,11 @@ part of 'sesori_todo_dao.dart';
 
 // ignore_for_file: type=lint
 mixin _$SesoriTodoDaoMixin on DatabaseAccessor<AppDatabase> {
+  $HarnessAccountsTableTable get harnessAccountsTable =>
+      attachedDatabase.harnessAccountsTable;
   $SesoriProfilesTableTable get sesoriProfilesTable =>
       attachedDatabase.sesoriProfilesTable;
   $ProjectsTableTable get projectsTable => attachedDatabase.projectsTable;
-  $HarnessAccountsTableTable get harnessAccountsTable =>
-      attachedDatabase.harnessAccountsTable;
   $ScheduledTasksTableTable get scheduledTasksTable =>
       attachedDatabase.scheduledTasksTable;
   $SessionTableTable get sessionTable => attachedDatabase.sessionTable;
@@ -22,6 +22,11 @@ mixin _$SesoriTodoDaoMixin on DatabaseAccessor<AppDatabase> {
 class SesoriTodoDaoManager {
   final _$SesoriTodoDaoMixin _db;
   SesoriTodoDaoManager(this._db);
+  $$HarnessAccountsTableTableTableManager get harnessAccountsTable =>
+      $$HarnessAccountsTableTableTableManager(
+        _db.attachedDatabase,
+        _db.harnessAccountsTable,
+      );
   $$SesoriProfilesTableTableTableManager get sesoriProfilesTable =>
       $$SesoriProfilesTableTableTableManager(
         _db.attachedDatabase,
@@ -29,11 +34,6 @@ class SesoriTodoDaoManager {
       );
   $$ProjectsTableTableTableManager get projectsTable =>
       $$ProjectsTableTableTableManager(_db.attachedDatabase, _db.projectsTable);
-  $$HarnessAccountsTableTableTableManager get harnessAccountsTable =>
-      $$HarnessAccountsTableTableTableManager(
-        _db.attachedDatabase,
-        _db.harnessAccountsTable,
-      );
   $$ScheduledTasksTableTableTableManager get scheduledTasksTable =>
       $$ScheduledTasksTableTableTableManager(
         _db.attachedDatabase,
