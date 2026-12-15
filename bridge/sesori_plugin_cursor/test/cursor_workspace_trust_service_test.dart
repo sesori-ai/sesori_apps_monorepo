@@ -1,0 +1,91 @@
+import "dart:async";
+import "dart:io";
+
+import "package:acp_plugin/acp_plugin.dart";
+import "package:acp_plugin/acp_testing.dart";
+import "package:cursor_plugin/cursor_plugin.dart";
+import "package:path/path.dart" as p;
+import "package:test/test.dart";
+
+void main() {
+  late Directory temp;
+  late String project;
+  late List<AcpLaunchSpec> spawned;
+  late Object? spawnError;
+  late List<FakeAcpProcess> processes;
+
+  /// A fake `cursor-agent` that answers `initialize`, as Cursor does once it
+  /// has written its trust marker.
+  Future<AcpProcessHandle> factory(AcpLaunchSpec spec) async {
+    spawned.add(spec);
+    final error = spawnError;
+    if (error != null) throw error;
+    final process = FakeAcpProcess();
+    processes.add(process);
+    unawaited(() async {
+      while (process.written.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      process.emit({
+        "jsonrpc": "2.0",
+        "id": process.written.first["id"],
+        "result": {"protocolVersion": 1, "agentCapabilities": <String, dynamic>{}, "authMethods": <Object?>[]},
+      });
+    }());
+    return process;
+  }
+
+  CursorWorkspaceTrustService service({required String? home}) => CursorWorkspaceTrustService(
+    binaryPath: "cursor-agent",
+    apiEndpoint: null,
+    processFactory: factory,
+    homeDirectory: home,
+  );
+
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp("cursor-trust-");
+    project = (await Directory(p.join(temp.path, "project")).create()).path;
+    spawned = [];
+    spawnError = null;
+    processes = [];
+  });
+
+  tearDown(() async {
+    for (final process in processes) {
+      await process.close();
+    }
+    await temp.delete(recursive: true);
+  });
+
+  test("trusts the resolved project folder once per run", () async {
+    final trust = service(home: temp.path);
+    final resolved = await Directory(project).resolveSymbolicLinks();
+
+    await trust.trust(directory: project);
+    await trust.trust(directory: project);
+
+    expect(spawned, hasLength(1));
+    expect(spawned.single.cwd, resolved);
+    expect(spawned.single.args, ["acp", "--trust", "--workspace", resolved]);
+  });
+
+  test("never trusts the root or home folder", () async {
+    final trust = service(home: await temp.resolveSymbolicLinks());
+
+    await trust.trust(directory: p.rootPrefix(temp.path));
+    await trust.trust(directory: temp.path);
+
+    expect(spawned, isEmpty);
+  });
+
+  test("tries again after a failed attempt without throwing", () async {
+    final trust = service(home: null);
+    spawnError = const ProcessException("cursor-agent", ["acp"]);
+
+    await trust.trust(directory: project);
+    spawnError = null;
+    await trust.trust(directory: project);
+
+    expect(spawned, hasLength(2));
+  });
+}

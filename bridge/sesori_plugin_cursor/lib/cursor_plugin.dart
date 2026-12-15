@@ -14,3 +14,4 @@ export "src/repositories/cursor_session_storage_repository.dart";
 export "src/runtime/cursor_plugin_descriptor.dart";
 export "src/runtime/cursor_runtime_manifest.dart";
 export "src/services/cursor_session_cleanup_service.dart";
+export "src/services/cursor_workspace_trust_service.dart";

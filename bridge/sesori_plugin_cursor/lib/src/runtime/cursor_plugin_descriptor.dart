@@ -9,6 +9,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
         HostProcessCommandExecutor,
         IoHostExecutableLocator,
         PlatformTarget,
+        resolveUserHomeDirectory,
         stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
@@ -19,6 +20,7 @@ import "../cursor_binary.dart";
 import "../cursor_plugin_impl.dart";
 import "../repositories/cursor_session_storage_repository.dart";
 import "../services/cursor_session_cleanup_service.dart";
+import "../services/cursor_workspace_trust_service.dart";
 import "cursor_runtime_manifest.dart";
 
 const int _setupProbeOutputLimit = 64 * 1024;
@@ -33,6 +35,7 @@ typedef CursorPluginFactory = CursorPlugin Function({
   required String? apiEndpoint,
   required AcpProcessFactory processFactory,
   required CursorSessionCleanupService sessionCleanupService,
+  required CursorWorkspaceTrustService workspaceTrust,
   required SesoriMcpAccess? sesoriMcp,
 });
 
@@ -42,6 +45,7 @@ CursorPlugin _defaultBuildPlugin({
   required String? apiEndpoint,
   required AcpProcessFactory processFactory,
   required CursorSessionCleanupService sessionCleanupService,
+  required CursorWorkspaceTrustService workspaceTrust,
   required SesoriMcpAccess? sesoriMcp,
 }) {
   return CursorPlugin(
@@ -50,6 +54,7 @@ CursorPlugin _defaultBuildPlugin({
     apiEndpoint: apiEndpoint,
     processFactory: processFactory,
     sessionCleanupService: sessionCleanupService,
+    workspaceTrust: workspaceTrust,
     sesoriMcp: sesoriMcp,
   );
 }
@@ -459,6 +464,12 @@ class const CursorPluginDescriptor({
       apiEndpoint: apiEndpoint,
       processFactory: processFactory,
       sessionCleanupService: sessionCleanupService,
+      workspaceTrust: CursorWorkspaceTrustService(
+        binaryPath: binaryPath,
+        apiEndpoint: apiEndpoint,
+        processFactory: processFactory,
+        homeDirectory: resolveUserHomeDirectory(environment: host.environment),
+      ),
       sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
     );
     // Eagerly spawns the agent and runs the ACP handshake (bounded), so the

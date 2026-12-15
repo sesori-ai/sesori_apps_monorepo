@@ -474,6 +474,7 @@ void main() {
               required String? apiEndpoint,
               required AcpProcessFactory processFactory,
               required CursorSessionCleanupService sessionCleanupService,
+              required CursorWorkspaceTrustService workspaceTrust,
               required SesoriMcpAccess? sesoriMcp,
             }) {
               handed = sesoriMcp;
@@ -499,6 +500,7 @@ void main() {
               required String? apiEndpoint,
               required AcpProcessFactory processFactory,
               required CursorSessionCleanupService sessionCleanupService,
+              required CursorWorkspaceTrustService workspaceTrust,
               required SesoriMcpAccess? sesoriMcp,
             }) {
               return CursorPlugin(
@@ -512,6 +514,7 @@ void main() {
                   return process;
                 },
                 sessionCleanupService: sessionCleanupService,
+                workspaceTrust: workspaceTrust,
               );
             },
       );

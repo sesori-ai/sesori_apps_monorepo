@@ -9,6 +9,7 @@
 import "dart:io";
 
 import "package:cursor_plugin/cursor_plugin.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 Future<void> main(List<String> args) async {
@@ -19,6 +20,12 @@ Future<void> main(List<String> args) async {
     launchDirectory: cwd,
     apiEndpoint: null,
     processFactory: defaultAcpProcessFactory,
+    workspaceTrust: CursorWorkspaceTrustService(
+      binaryPath: CursorBinary.defaultBinary,
+      apiEndpoint: null,
+      processFactory: defaultAcpProcessFactory,
+      homeDirectory: resolveUserHomeDirectory(environment: Platform.environment),
+    ),
     sessionCleanupService: CursorSessionCleanupService(
       repository: CursorSessionStorageRepository(
         api: const CursorSessionStorageApi(),

@@ -372,6 +372,11 @@ abstract class AcpPlugin({
   /// Sesori's skills ([skills]; null when there are none).
   Map<String, dynamic>? sessionActivationMeta({required SesoriSkillBundle? skills}) => null;
 
+  /// Runs before every `session/new`, `session/load` and `session/resume` in
+  /// [directory], on the live process and the history process alike. Cursor
+  /// trusts the folder here, since it refuses sessions in untrusted folders.
+  Future<void> prepareSessionDirectory({required String directory}) async {}
+
   /// Optional top-level metadata for an outbound `session/prompt` request.
   Map<String, dynamic>? outboundPromptMeta({
     required String sessionId,
@@ -1143,6 +1148,7 @@ abstract class AcpPlugin({
     // derives from it; the bridge's stored row folds a worktree session back
     // under the project the user opened.
     final canonicalDirectory = normalizeProjectDirectory(directory: directory);
+    await prepareSessionDirectory(directory: directory);
     final sesoriMcp = _sesoriMcpAccess;
     final launch = _harnessLaunch(minted: sesoriMcp?.mint());
     final session = await AcpAgentApi(client: client).newSession(
@@ -1829,9 +1835,11 @@ abstract class AcpPlugin({
   }) async {
     final api = AcpAgentApi(client: client);
     final launch = _sesoriMcpLaunchFor(sessionId: sessionId);
+    final directory = directoryForSession(sessionId: sessionId);
+    await prepareSessionDirectory(directory: directory);
     Future<AcpNewSessionResult> load() => api.loadSession(
       sessionId: sessionId,
-      cwd: directoryForSession(sessionId: sessionId),
+      cwd: directory,
       sesoriMcp: launch,
       meta: sessionActivationMeta(skills: _sesoriMcpAccess?.skillBundle),
       timeout: const Duration(minutes: 2),
@@ -1875,9 +1883,11 @@ abstract class AcpPlugin({
   }) async {
     final refreshing = _sesoriReloads.containsKey(sessionId);
     try {
+      final directory = directoryForSession(sessionId: sessionId);
+      await prepareSessionDirectory(directory: directory);
       final result = await AcpAgentApi(client: client).resumeSession(
         sessionId: sessionId,
-        cwd: directoryForSession(sessionId: sessionId),
+        cwd: directory,
         sesoriMcp: _sesoriMcpLaunchFor(sessionId: sessionId),
         meta: sessionActivationMeta(skills: _sesoriMcpAccess?.skillBundle),
         timeout: const Duration(minutes: 2),
@@ -3040,6 +3050,8 @@ abstract class AcpPlugin({
         }
       });
       final AcpNewSessionResult result;
+      final directory = directoryForSession(sessionId: sessionId);
+      await prepareSessionDirectory(directory: directory);
       try {
         // A short-lived history process runs no turn, so it gets no server.
         // It still gets the live session's activation meta: the commands it
@@ -3047,7 +3059,7 @@ abstract class AcpPlugin({
         // the commands that meta adds (Grok's Sesori skill).
         result = await AcpAgentApi(client: replayClient).loadSession(
           sessionId: sessionId,
-          cwd: directoryForSession(sessionId: sessionId),
+          cwd: directory,
           sesoriMcp: null,
           meta: sessionActivationMeta(skills: _sesoriMcpAccess?.skillBundle),
           timeout: const Duration(minutes: 2),
@@ -3156,9 +3168,11 @@ abstract class AcpPlugin({
       };
       // The live process keeps the session after this load, and some agents
       // replace its servers on every load, so it re-sends the session's own.
+      final directory = directoryForSession(sessionId: sessionId);
+      await prepareSessionDirectory(directory: directory);
       final result = await AcpAgentApi(client: await _connectedClient()).loadSession(
         sessionId: sessionId,
-        cwd: directoryForSession(sessionId: sessionId),
+        cwd: directory,
         sesoriMcp: _sesoriMcpLaunchFor(sessionId: sessionId),
         meta: sessionActivationMeta(skills: _sesoriMcpAccess?.skillBundle),
         timeout: const Duration(minutes: 2),
