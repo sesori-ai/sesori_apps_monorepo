@@ -148,8 +148,9 @@ caps AGP at 9.4.1 (accepted); `desugar_jdk_libs` is published on Google Maven, n
 Central, so the mvnrepository link in `client/app/android/app/build.gradle.kts` misleads
 version checks. Also for step 8:
 
-- update-dependencies 7.1: name the tag each fixture digest tracks (`ubuntu:24.04`,
-  `debian:13`, `fedora:45`, `archlinux:latest`; record the Fedora tag that passed
+- update-dependencies 7.1: name the fully qualified tag each fixture digest tracks
+  (`docker.io/library/ubuntu:24.04`, `docker.io/library/debian:13`,
+  `registry.fedoraproject.org/fedora:45`, `docker.io/library/archlinux:latest`; record the Fedora tag that passed
   step 4b's qualification, 44 if 4b does not land). 7.2: a fixture moving to a new
   release runs its dispatch qualification on `main` after merge (the linux-signing
   environment only deploys from `main`): two post-merge linux-packaging runs with
