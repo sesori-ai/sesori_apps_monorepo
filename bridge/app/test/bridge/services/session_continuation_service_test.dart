@@ -277,16 +277,21 @@ void main() {
 
   test("a failed write that crosses midnight never frees a slot of the new day", () async {
     roles["session"] = SesoriAgentRole.agent;
-    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 1));
+    // No quiet hours, so the new day's wake below is held only by the cap.
+    await bridgeSettings.updateCheckIns(
+      checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 1, quietHours: null),
+    );
     await observe(resetAt: reset);
     now = reset.add(const Duration(minutes: 2));
     final midnight = DateTime(now.year, now.month, now.day + 1);
     records.failConsumedOnce = true;
+    bool? newDayWake;
     records.beforeConsumedFails = () {
       now = midnight;
-      expect(checkIns.allowAutoWake(), isTrue, reason: "the new day's only slot");
+      newDayWake = checkIns.allowAutoWake();
     };
     await service.runDue();
+    expect(newDayWake, isTrue, reason: "the new day's only slot");
     expect(prompts.sent, isEmpty);
     expect(checkIns.allowAutoWake(), isFalse, reason: "yesterday's slot was not given back to today");
   });
