@@ -50,7 +50,8 @@ OpenCode, Codex, GitHub Copilot, Cursor, Claude Code, OMP and Grok Build on
 GitHub Copilot on 2026-12-09 (`runtime-refresh-2026-12-09`),
 OpenCode, Pi and OMP on 2026-12-10 (`harness-pins-2026-12-10`),
 OMP and Hermes Agent on 2026-12-11 (`bump-omp-hermes`),
-and Codex and Pi on 2026-12-12 (`pin-codex-0177-3-pi-1-10`); each of those rows records its own run's evidence and probe conditions.
+Codex and Pi on 2026-12-12 (`pin-codex-0177-3-pi-1-10`),
+and Grok Build and DeepSeek on 2026-12-15 (`runtime-refresh-2026-12-15`); each of those rows records its own run's evidence and probe conditions.
 
 | Harness | Target | Minimum / exact policy | Current-target native evidence and outstanding coverage |
 |---|---|---|---|

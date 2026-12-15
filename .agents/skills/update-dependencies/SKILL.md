@@ -7,6 +7,8 @@ description: Recurring repo maintenance run for the Sesori Apps Monorepo. Brings
 This is the recurring maintenance run: bring every dependency surface in the repository up to date, verify it, and publish it.
 
 **The rule: a run updates every dependency surface in the repo.** Nothing is skipped because an earlier run or an older version of this skill didn't cover it. The only reason to defer an item is a concrete blocker (a named incompatibility, an upstream issue, a pending decision with its owner), recorded in the conflict table. "Out of scope", "not covered", "risky" and "later" are not blockers.
+
+**Hard rule (2026-12-15): refresh and dependency work never reads credential files** (`~/.npmrc`, `~/.netrc`, `.env*`, `~/.config/gh/hosts.yml`, token files), not even filtered through grep. Only targeted lookups of a known non-sensitive key are allowed, such as `npm config get registry` or `npm config get min-release-age`; no bulk config output.
 </objective>
 
 <project_structure>
@@ -111,19 +113,21 @@ Use `--show-all`: after lockfile regeneration the default output hides already-r
 
 ```bash
 set -e
-for d in shared bridge client; do (cd $d && make analyze && make test && make codegen); done
+for d in shared bridge client; do (cd $d && make pub-get && make analyze && make test && make codegen); done
+(cd client/app && flutter build apk --debug && flutter build ios --simulator --debug)
+(cd client/desktop && flutter build macos --debug)
 ```
 
-If a generator is added to a skipped package, update `CODEGEN_MODULES` in that Makefile.
+Run `make pub-get` first: without it `no_slop_linter` fails analysis with `uri_does_not_exist`. If a generator is added to a skipped package, update `CODEGEN_MODULES` in that Makefile. Generators write at 80 columns while the repo formats at 120, so `make codegen` can reformat untouched generated files: commit only generated files with real content changes and restore the rest.
 
 To compare `liquid_glass_widgets` versions on screen, render under the app's own glass setup: `LiquidGlassWidgets.wrap` with the adaptive scope capped at `standard`, as in `client/app/lib/main.dart`. A bare harness without it falls back to `premium`, which the app never renders. Take settled shots with `timeDilation = 1`. Verified 2026-11-20: a corner artifact seen in 1.19.0 harness shots came from the premium path only.
 
-CI seeds the `sqlite3` and `pdfium_dart` (pdfrx) build-hook downloads with `.github/actions/prefetch-sqlite3-native/prefetch.py`, which parses those packages' sources and pins archive hashes. `make test` doesn't run it. When either package's resolved version changes, run all four plans, and fix the script (or `PDFIUM_PINS`) in the same PR if one fails:
+CI seeds the `sqlite3` and `pdfium_dart` (pdfrx) build-hook downloads with `.github/actions/prefetch-sqlite3-native/prefetch.py`, which parses those packages' sources and pins archive hashes. `make test` doesn't run it. When either package's resolved version changes, run all four plans, and fix the script (or `PDFIUM_PINS`) in the same PR if one fails. Run the loop under `bash -c`: zsh doesn't word-split `set -- $wp`.
 
 ```bash
-set -e
+bash -c 'set -e
 for wp in "bridge host" "client host" "client android" "client ios"; do set -- $wp
-  GITHUB_OUTPUT=/dev/null python3 .github/actions/prefetch-sqlite3-native/prefetch.py --workspace $1 --platform $2 plan; done
+  GITHUB_OUTPUT=/dev/null python3 .github/actions/prefetch-sqlite3-native/prefetch.py --workspace $1 --platform $2 plan; done'
 ```
 </step>
 </phase>
@@ -185,7 +189,7 @@ On a mismatch, run the same delete-and-resolve as 3.2 against the **project** co
 - Crashlytics: `https://dl.google.com/dl/android/maven2/com/google/firebase/firebase-crashlytics-gradle/maven-metadata.xml`
 - Kotlin Gradle plugin: `https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml`
 - Gradle: `https://services.gradle.org/versions/all`
-- App-side Gradle deps in `client/app/android/app/build.gradle.kts`: each artifact's `maven-metadata.xml` under `https://dl.google.com/dl/android/maven2/<group path>/<artifact>/` (Google Maven) or `https://repo1.maven.org/maven2/` (Maven Central). Verified 2026-11-23: constraintlayout 2.2.2 (July 2026) had been missed because earlier runs only checked the plugins.
+- App-side Gradle deps in `client/app/android/app/build.gradle.kts`: each artifact's `maven-metadata.xml` under `https://dl.google.com/dl/android/maven2/<group path>/<artifact>/` (Google Maven) or `https://repo1.maven.org/maven2/` (Maven Central). Verified 2026-11-23: constraintlayout 2.2.2 (July 2026) had been missed because earlier runs only checked the plugins. `com.android.tools:desugar_jdk_libs` is published on Google Maven, not Maven Central; mvnrepository pages can lag it.
 </step>
 
 <step name="5.2">Pick the newest mutually compatible set, not just the newest of each:
@@ -193,6 +197,7 @@ On a mismatch, run the same delete-and-resolve as 3.2 against the **project** co
 - AGP release notes: minimum Gradle and JDK.
 - The Kotlin table at kotlinlang.org/docs/gradle-configure-project.html caps the Gradle version. It once capped Gradle at 9.7.x while 9.9.1 existed.
   A newer patch on the last supported minor is fine (Gradle 9.7.1 under KGP 2.4's 9.7.0, 9.8.2 under KGP 2.5.0's 9.8.1); the next minor waits for a KGP that lists it.
+  The same table's AGP column does not cap AGP here: the app builds through AGP's built-in Kotlin (5.3), so a newer AGP is fine once `flutter build apk --debug` passes (accepted 2026-12-15: AGP 9.5.3 with KGP 2.5.0, whose table stops at AGP 9.4.1).
 - The pinned Flutter's `DependencyVersionChecker.kt` / `gradle_utils.dart` minimums.
 - The Gradle compatibility matrix (docs.gradle.org/current/userguide/compatibility.html): the Java version the chosen Gradle can **run** on.
 </step>
@@ -207,7 +212,7 @@ On a mismatch, run the same delete-and-resolve as 3.2 against the **project** co
 </phase>
 
 <phase name="6. GitHub Actions, CI toolchains and runners">
-<step name="6.1">Get the latest release of every action from the sweep's `uses:` list with `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`. Read the release notes of every major in between, check our inputs against them (for example `artifact-ids`, `pip-install`, `registry-url`/`NODE_AUTH_TOKEN`) and fix breaking changes.
+<step name="6.1">Get the latest release of every action from the sweep's `uses:` list with `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`. Read the release notes of every major in between, check our inputs against them (for example `artifact-ids`, `pip-install`, `registry-url`/`NODE_AUTH_TOKEN`) and fix breaking changes. `actions/setup-node` v7 no longer exports a dummy `NODE_AUTH_TOKEN`; OIDC publishing is unaffected, but a step that relied on the variable existing must set it.
 </step>
 
 <step name="6.2">Pinning convention:
@@ -221,7 +226,7 @@ Edit with a tool that preserves line endings. Some workflow files are CRLF, and 
 <step name="6.3">Toolchains the workflows install:
 
 - Flutter comes from `.tool-versions` through `resolve-flutter-dart-version`.
-- Python and Ruby: latest stable that the setup actions offer.
+- Python and Ruby: latest stable that the setup actions offer. A Ruby `-preview` release is not stable.
 - Node and JDK: latest LTS.
 - .NET: the newest version the pinned `vpk` tool ships for. Check the `tools/net*` folders in its nupkg; tools don't roll forward to a newer major.
 - Xcode: `XCODE_VERSION` in `.github/actions/setup-xcode/action.yml`. Use the newest **release** build (not beta or RC; check xcodereleases.com) that the runner image README lists.
@@ -229,7 +234,7 @@ Edit with a tool that preserves line endings. Some workflow files are CRLF, and 
 Verify every bump locally where possible: the `.github/scripts` unittest suite under the new Python, Fastlane under the new Ruby (Phase 4.2), and the Android build under the new JDK (Phase 5.4).
 </step>
 
-<step name="6.4">Runner images: move a pinned label to the newer image only once the runner-images README lists it without a beta or preview badge. Keep Linux **build and qualification** hosts on the release that sets the documented glibc floor (`docs/desktop/downloads.md`); moving them is a support-floor decision, not a version bump. If actionlint doesn't know a new GA label yet, add it to `self-hosted-runner.labels` in `.github/actionlint.yaml` with a comment.
+<step name="6.4">Runner images: move a pinned label to the newer image only once the runner-images README lists it without a beta or preview badge. Keep Linux **build and qualification** hosts on the release that sets the documented glibc floor (`docs/desktop/downloads.md`); moving them is a support-floor decision, not a version bump. If actionlint doesn't know a new GA label yet, add it to `self-hosted-runner.labels` in `.github/actionlint.yaml` with a comment. Labels listed there are still GitHub-hosted: `xcode-27`, for example, is a GitHub-hosted macOS label, not a self-hosted runner.
 </step>
 
 <step name="6.5">Workflow-contract tests in `.github/scripts/test_*.py` match workflow text. Keep them version-agnostic (`uses: actions/checkout@`, not `@v6`). Run them from the repo root:
@@ -242,10 +247,15 @@ actionlint   # must report zero findings; the Workflow Lint CI job fails on any
 </phase>
 
 <phase name="7. Docker images">
-<step name="7.1">Update each `FROM` to the latest base: latest Node LTS on the current Debian stable slim image for `tool/release_scheduler`, and the latest digest of the pinned distro release elsewhere. Keep digest pinning where it's used. Resolve digests with `docker buildx imagetools inspect <image>:<tag> --format '{{json .Manifest.Digest}}'`.
+<step name="7.1">Update each `FROM` to the latest base: latest Node LTS on the current Debian stable slim image for `tool/release_scheduler`, and the latest digest of the pinned distro release elsewhere. Each fixture digest tracks one tag: `ubuntu:24.04`, `debian:13`, `fedora:45` and `archlinux:latest`. Keep digest pinning where it's used. Resolve digests with `docker buildx imagetools inspect <image>:<tag> --format '{{json .Manifest.Digest}}'`.
 </step>
 
-<step name="7.2">The Fedora digest in `Dockerfile.linux-signing` and the Ubuntu/Debian/Arch digests in `desktop-qualification.yml` and `desktop-linux-session.yml` are named qualification fixtures, and a test keeps the shared ones in step. Refresh their digests every run. Moving a fixture to a new distro **release** renames a documented matrix row (fixture names, evidence files, `docs/desktop/downloads.md`), so it needs a decision and a dispatch qualification run.
+<step name="7.2">The Fedora digest in `Dockerfile.linux-signing` and the Ubuntu/Debian/Arch digests in `desktop-qualification.yml` and `desktop-linux-session.yml` are named qualification fixtures, and a test keeps the shared ones in step. Refresh their digests every run. Moving a fixture to a new distro **release** renames a documented matrix row (fixture names, evidence files, `docs/desktop/downloads.md`), so it needs a decision and a dispatch qualification run. That run happens on `main` after merge, because the linux-signing environment deploys only from `main`, and it must pass before the next Linux release (the publisher needs the new `<fixture>-fixture.json`). `qualify_desktop_linux_session.py` prepares both of its runs with the current publisher, so a retained run on the old fixture can't serve as the previous one:
+
+1. Dispatch two successful `linux-packaging` runs after merge, both with `channel=internal`, increasing version/build numbers and the same `.tool-versions` Flutter pin; both carry the new fixture.
+2. Dispatch `linux-session` with the newer run as `packaging_run` and the older as `previous_packaging_run`.
+
+On failure, fix the fixture or revert to the previous release.
 </step>
 
 <step name="7.3">Build every Dockerfile locally from its own build context: `docker build -f .github/scripts/Dockerfile.linux-signing -t sesori-linux-signing .github/scripts` and the same for `Dockerfile.linux-repository`, then `docker build -f tool/release_scheduler/Dockerfile tool/release_scheduler` (its `COPY` lines expect that directory as the context). Check each Dockerfile's `COPY` paths when picking the context. `Dockerfile.linux-repository` builds `FROM sesori-linux-signing`, so build that image first.
@@ -253,7 +263,7 @@ actionlint   # must report zero findings; the Workflow Lint CI job fails on any
 </phase>
 
 <phase name="8. Node">
-<step name="8.1">In `tool/release_scheduler`, raise every dependency to its latest version (`npm view <pkg> dist-tags`), keep `engines.node` and `@types/node` aligned with the Node major used by the Dockerfile and the workflow `node-version`, then run `npm install`, `npm run typecheck` and `npm test`. Also run them inside the new image's Node (`docker run node:<ver> ...`) when the major changes. Leave the `bridge/app/npm/*` package versions alone; the release sets them.
+<step name="8.1">In `tool/release_scheduler`, raise every dependency to its latest version (`npm view <pkg> dist-tags`), keep `engines.node` and `@types/node` aligned with the Node major used by the Dockerfile and the workflow `node-version`, then run `npm install`, `npm run typecheck` and `npm test`. TypeScript 6+ defaults `types` to `[]`, so `tsconfig.json` must list `"types": ["node"]`. Also run them inside the new image's Node (`docker run node:<ver> ...`) when the major changes. Leave the `bridge/app/npm/*` package versions alone; the release sets them.
 </step>
 </phase>
 

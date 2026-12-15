@@ -1,6 +1,6 @@
 # Runtime and dependency refresh, 2026-12-15
 
-Status: active.
+Status: completed.
 
 The recurring maintenance run: bring every dependency surface of the monorepo up to
 date (`.agents/skills/update-dependencies/SKILL.md`) and raise every registered harness
@@ -185,4 +185,15 @@ version checks. Also for step 8:
 
 ## Follow-ups
 
-Filled in at retirement.
+Step 8 applied the step 8 notes above to `update-dependencies`, `update-backend-runtimes` and its harness
+reference (with a Muse Code inventory row and reference section), and recorded the run in
+`docs/regression/plugin-setup-and-lifecycle.md`.
+
+- **Antigravity 1.5.29:** held at 1.5.2 (owner decision 2026-12-15, option C) until the owner decides how sign-in
+  should work; the forum request to Google waits on the owner. Taking it needs the work listed under Harnesses.
+- **Gradle 9.9:** take it once a KGP release lists it (KGP 2.5.0 stops at 9.8.1).
+- **Fedora 45 qualification on `main`:** pending. Two internal `linux-packaging` runs plus `linux-session`, as in
+  step 4b; it must pass before the next Linux release, otherwise fix or revert to Fedora 44.
+- **Auth server `mongodb-memory-server` 12:** not yet merged; sesori_auth_server#139 deferred it under the 7-day
+  npm release age (clear from 2026-12-15 12:49 UTC).
+- Every other row in Deferrals stays deferred with its blocker as listed.
