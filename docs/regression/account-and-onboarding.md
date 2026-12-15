@@ -45,6 +45,14 @@ participates.
   brings the desktop window forward; a startup restore never does, so a
   `--hidden` launch with a restored session stays hidden.
 - Startup routing uses local session state only, with no network work at splash.
+- Startup never waits forever. If the work before the first frame has not
+  finished within 15 seconds, or fails, the client shows "Sesori couldn't finish
+  starting." with Retry instead of keeping the native splash. After a timeout,
+  Retry keeps waiting on the same attempt, so storage migration never runs
+  twice. After a failure, Retry resets dependency setup and starts again. A
+  splash session check that takes over 10 seconds shows the same message on
+  the splash. Its Retry starts a fresh native key read instead of waiting on
+  the stalled one. These cases are reported to Crashlytics as non-fatal.
 - Client tokens are encrypted rows in shared persistence with an OS-protected
   master; auth owns runtime mutations. Tokens refresh before expiry and are
   cleared on logout; the connection follows logout. Logout also drops every
@@ -158,7 +166,7 @@ participates.
 | L1 Smoke | Signed-in launch restores the local session and reaches Sesori's home with no network work at splash; the macOS desktop restores a shared-store token using its classic-Keychain master; a bridge start reaches readiness. Client end to end plus headless bridge; no plugin. |
 | L2 Routine | One provider through sign-in and logout on the release-target client platform, including an in-flight restore/refresh race and definitive refresh rejection, plus the prompt decision for marker-present, already-registered, and absent accounts. Client end to end plus headless bridge; no plugin. Automated: browser sign-in cancel, reopen, failed launch, resume, declined and expired outcomes, and last-method recording through logout in the auth manager and login cubit; the shared email form and the phone's waiting line; the desktop's layouts, handoff card, countdown, notices, stale-failure switches and "Last used" marker; the gate bringing the window forward only after a sign-in from the login screen; the phone's no-bridge home leading with the Sesori Desktop card (its address above the buttons, the shared and copied `https://sesori.com/desktop/` link and their success-only analytics) over the collapsed terminal-commands disclosure; the bridge registration host key, hashed with its salt as lowercase hex, omitted from the request when no machine id is readable, and never carrying the raw machine id; and the phone offline screen's start instruction for a Sesori Desktop, CLI and unknown-kind computer (and no computer named) and its install disclosure per kind (the Sesori Desktop download card, the CLI installers, or the card above them, its link copy logged on the offline surface), with the bridge summary parsing a missing, null or unrecognised kind as unknown. |
 | L3 Release | Every sign-in option on a headless iOS simulator and on the macOS desktop, the no-bridge and offline home states, and prompt ordering proved by a real client joining, completing key exchange, and issuing a request while the prompt shows. On the macOS desktop, also Cancel then another provider, Open again, Copy link finished in another browser, a declined page, expiry at five minutes, a browser that fails to open (launcher stubbed in a dev build), "Last used" after sign-out, the window coming forward, both layouts across 820 points and at 560×480, and dragging the window by its top band. Client end to end plus relay integration; no plugin. |
-| L4 Extended | Android native storage failure without an automatic data reset, background/resume mid sign-in, unreachable or rejecting auth server, expiry refresh, logout while connected, logout during restore/login persistence, refresh rejection followed by relaunch, withheld push registration, delayed status check, second mobile platform including the shared email form and one browser provider. Windows and Linux desktops: Apple and one other provider through the browser, and Copy link; the folded layout on Windows, and Copy link without a working browser opener on Linux. Client end to end where the app observes it, headless where the bridge owns it. |
+| L4 Extended | Android native storage failure without an automatic data reset, a startup step or splash session check held past its deadline (local-only injected hang) reaching the retry screen and then the app through Retry, background/resume mid sign-in, unreachable or rejecting auth server, expiry refresh, logout while connected, logout during restore/login persistence, refresh rejection followed by relaunch, withheld push registration, delayed status check, second mobile platform including the shared email form and one browser provider. Windows and Linux desktops: Apple and one other provider through the browser, and Copy link; the folded layout on Windows, and Copy link without a working browser opener on Linux. Client end to end where the app observes it, headless where the bridge owns it. |
 | L5 Full | Store builds: native Apple sign-in on a real device, email flow, legal and analytics-preference surfaces, marker rewrite after a fresh install, and the status-endpoint-unavailable path against an older auth deployment. Packaged or external; no plugin. |
 
 ## Exploration Guidance
@@ -176,6 +184,9 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
   offering it the CLI installers, or a missing or unrecognised bridge kind failing the bridge list instead of
   reading as unknown.
 - Splash doing network work, or routing a valid session to sign-in.
+- Startup left on the native splash or the logo with no message, or a Retry
+  that repeats the same stalled wait, replays a failure without restarting
+  setup, or runs storage migration twice.
 - A recoverable interruption surfacing as terminal, or a real failure as silent.
 - A trapped browser sign-in: a wait without Cancel, a card still waiting after
   its link expired, a failed browser launch ending the attempt or leaving no link

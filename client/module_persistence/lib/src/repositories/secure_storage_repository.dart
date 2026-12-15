@@ -17,6 +17,7 @@ class SecureStorageRepository({required SecureStorageApi storageApi, required St
   final SecureStorageApi _api = storageApi;
   final StorageCipher _cipher = cipher;
   Future<SecretKey>? _masterKey;
+  Future<SecretKey>? _pendingMasterKeyRead;
 
   Future<String?> read({required SecretStorageKey key}) async {
     final ciphertext = await _api.readCiphertext(key: key.storageKey);
@@ -57,7 +58,28 @@ class SecureStorageRepository({required SecureStorageApi storageApi, required St
     return masterKey;
   }
 
-  Future<SecretKey> _getMasterKey() => _masterKey ??= _initializeMasterKey();
+  /// Forget a master key read that has not returned yet, so the next secret
+  /// access asks the native store again. For an explicit user retry after a
+  /// read stalled; a settled key or failure stays cached.
+  void forgetPendingMasterKeyRead() {
+    final pending = _pendingMasterKeyRead;
+    if (pending == null || !identical(_masterKey, pending)) return;
+    _masterKey = null;
+    _pendingMasterKeyRead = null;
+  }
+
+  Future<SecretKey> _getMasterKey() => _masterKey ??= _startMasterKeyRead();
+
+  Future<SecretKey> _startMasterKeyRead() {
+    final reading = _initializeMasterKey();
+    _pendingMasterKeyRead = reading;
+    void settle() {
+      if (identical(_pendingMasterKeyRead, reading)) _pendingMasterKeyRead = null;
+    }
+
+    unawaited(reading.then<void>((_) => settle(), onError: (Object _, StackTrace _) => settle()));
+    return reading;
+  }
 
   Future<SecretKey> _initializeMasterKey() async {
     final encoded = await _api.readMasterKey();

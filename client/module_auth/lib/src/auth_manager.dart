@@ -670,6 +670,9 @@ class AuthManager(
   }
 
   @override
+  void forgetPendingLocalSessionReads() => _tokenStorage.forgetPendingReads();
+
+  @override
   Future<bool> hasLocallyValidSession() {
     return _tokenStorage.hasLocallyValidSession();
   }

@@ -1267,6 +1267,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get legalDocumentRetry => 'Retry';
 
   @override
+  String get startupProblemMessage => 'Sesori couldn\'t finish starting.';
+
+  @override
+  String get startupProblemRetry => 'Retry';
+
+  @override
   String get settingsClose => 'Close settings';
 
   @override

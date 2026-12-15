@@ -21,9 +21,11 @@ import "core/external_link.dart";
 import "core/platform/firebase/firebase_messaging_static_adapter.dart";
 import "core/platform/firebase_analytics_startup.dart";
 import "core/platform/singular_attribution_startup.dart";
+import "core/platform/startup_failure_reporter.dart";
 import "core/routing/app_router.dart";
 import "core/sesori_test_mode.dart";
 import "core/widgets/feedback_voice_input_scope.dart";
+import "features/splash/startup_failed_app.dart";
 import "firebase_options.dart";
 
 const _singularSdkKeyDefine = String.fromEnvironment("SESORI_SINGULAR_SDK_KEY");
@@ -72,6 +74,10 @@ void _startFeedbackPrompt({required bool supportsCrashlytics}) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _startSesoriApp();
+}
+
+Future<void> _prepareDisplay() async {
   // Initialize standard shaders, but do not preload the unused premium tier.
   await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.never);
   await PregoSystemDatePatterns.load();
@@ -82,15 +88,18 @@ void main() async {
     SystemUiMode.edgeToEdge,
     overlays: SystemUiOverlay.values,
   );
-  final firebaseEnabled = _supportsFirebase;
-  if (firebaseEnabled) {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  }
+}
 
-  await bootstrapSesoriApp(
+Future<void> _startSesoriApp() {
+  final firebaseEnabled = _supportsFirebase;
+  return bootstrapSesoriApp(
     shouldInitializeFirebase: firebaseEnabled,
     testMode: sesoriTestMode,
+    prepareDisplayFn: _prepareDisplay,
     configureDependenciesFn: () async {
+      if (firebaseEnabled) {
+        await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      }
       final analyticsBootstrap = await configureDependencies(
         scope: clientPersistenceScope,
         firebaseEnabled: firebaseEnabled,
@@ -125,8 +134,29 @@ void main() async {
     readAppearanceFn: () => getIt<AppearanceStore>().read(),
     readChatInputModeFn: () => getIt<ChatInputModeStore>().read(),
     runAppFn: runApp,
+    reportStartupFailureFn: StartupFailureReporter(
+      isFirebaseReady: () => firebaseEnabled && Firebase.apps.isNotEmpty,
+      crashlytics: () => FirebaseCrashlytics.instance,
+    ).report,
+    retryStartupFn: () async {
+      // The failed attempt may have registered part of the graph.
+      await getIt.reset(dispose: false);
+      await _startSesoriApp();
+    },
   );
 }
+
+/// The [preFirstFrameTimeout] deadline passed. Kept apart from a startup
+/// step's own [TimeoutException], which is a failure and needs a restart.
+class const _StartupDeadlinePassed() implements Exception {
+  @override
+  String toString() => "Startup did not reach the first frame within $preFirstFrameTimeout";
+}
+
+/// Longest wait for the work before the first frame. It normally takes well
+/// under a second; past this, startup shows a retry screen.
+@visibleForTesting
+const preFirstFrameTimeout = Duration(seconds: 15);
 
 /// With [testMode] (see [sesoriTestMode]) the automatic rating prompt and
 /// founder call sheet never start, and the composer leads with typing
@@ -134,6 +164,7 @@ void main() async {
 Future<void> bootstrapSesoriApp({
   required bool shouldInitializeFirebase,
   required bool testMode,
+  required Future<void> Function() prepareDisplayFn,
   required Future<AnalyticsRuntimeBootstrap> Function() configureDependenciesFn,
   required void Function() prepareSingularAttributionFn,
   required void Function({required AnalyticsStoreCrawlGate crawlGate}) applySingularCrawlGateFn,
@@ -146,67 +177,105 @@ Future<void> bootstrapSesoriApp({
   required Future<AppearanceMode> Function() readAppearanceFn,
   required Future<ChatInputMode> Function() readChatInputModeFn,
   required void Function(Widget app) runAppFn,
+  required void Function({required Object error, required StackTrace stackTrace}) reportStartupFailureFn,
+  required Future<void> Function() retryStartupFn,
 }) async {
-  final analyticsBootstrap = await configureDependenciesFn();
-  prepareSingularAttributionFn();
-  await startProductAnalyticsFn();
-  if (!testMode) {
-    startFeedbackPromptFn();
-    startFounderCallFn();
+  Future<(AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode)> prepareFirstFrame() async {
+    // Display setup shares the first-frame deadline below. It is cosmetic, so a
+    // failure or a platform call that never answers must not hold startup.
+    try {
+      await prepareDisplayFn().timeout(preFirstFrameTimeout);
+    } on Object catch (error, stackTrace) {
+      loge("Display setup before startup failed", error, stackTrace);
+    }
+    final analyticsBootstrap = await configureDependenciesFn();
+    prepareSingularAttributionFn();
+    await startProductAnalyticsFn();
+    if (!testMode) {
+      startFeedbackPromptFn();
+      startFounderCallFn();
+    }
+    await startAnalyticsRouteListenerFn();
+    if (shouldInitializeFirebase) {
+      unawaited(
+        startNotificationStartupFn().catchError((Object error, StackTrace stackTrace) {
+          loge("Error bootstrapping notification startup", error, stackTrace);
+        }),
+      );
+    }
+
+    // Awaited: the persisted theme has to be in place before the first frame,
+    // otherwise a pinned light/dark choice flashes the device theme on launch.
+    // The chat input mode rides along concurrently — same store, and reading it
+    // here keeps the composer preference synchronous for the rest of the app.
+    // Both reads swallow their own failures, so the parallel wait cannot throw.
+    final (appearance, chatInputMode) = await (readAppearanceFn(), readChatInputModeFn()).wait;
+    return (analyticsBootstrap, appearance, chatInputMode);
   }
-  await startAnalyticsRouteListenerFn();
-  if (shouldInitializeFirebase) {
+
+  // Android shows its native splash until Flutter draws the first frame, so a
+  // startup step that throws or never returns would keep the logo up until the
+  // app is killed. Bound the wait and draw a retry screen instead.
+  final attempt = prepareFirstFrame();
+  Future<void> launchWhenPrepared() async {
+    final (AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode) prepared;
+    try {
+      prepared = await attempt.timeout(preFirstFrameTimeout, onTimeout: () => throw const _StartupDeadlinePassed());
+    } on _StartupDeadlinePassed catch (error, stackTrace) {
+      loge("Startup is still not ready for the first frame", error, stackTrace);
+      reportStartupFailureFn(error: error, stackTrace: stackTrace);
+      // The attempt may only be slow: Retry waits on it again instead of
+      // starting a second copy that would race its storage migration.
+      runAppFn(StartupFailedApp(onRetry: launchWhenPrepared));
+      return;
+    } on Object catch (error, stackTrace) {
+      loge("Startup failed before the first frame", error, stackTrace);
+      reportStartupFailureFn(error: error, stackTrace: stackTrace);
+      runAppFn(StartupFailedApp(onRetry: retryStartupFn));
+      return;
+    }
+    final (analyticsBootstrap, appearance, storedChatInputMode) = prepared;
+    final chatInputMode = testMode ? ChatInputMode.textFirst : storedChatInputMode;
+
+    final isImpeller = ui.ImageFilter.isShaderFilterSupported;
+
+    if (isImpeller) {
+      logd("🚀 Running on Impeller Rendering Engine");
+    } else {
+      logd("🎨 Running on Skia Rendering Engine (or fallback)");
+    }
+
+    runAppFn(
+      LiquidGlassWidgets.wrap(
+        child: SesoriApp(initialAppearance: appearance, initialChatInputMode: chatInputMode),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        adaptiveQuality: true,
+        adaptiveConfig: GlassAdaptiveScopeConfig(
+          // Degrades once P95 raster time exceeds 1.5x this target (24 ms). The
+          // former 8 ms (120 Hz) target lowered glass quality at 12 ms, while
+          // frames still met 60 fps.
+          targetFrameMs: 16,
+          minQuality: .minimal,
+          initialQuality: .standard,
+          maxQuality: .standard,
+          allowStepUp: true,
+          onQualityChanged: (oldQuality, newQuality) {
+            logd("Quality changed for liquid glass: ${oldQuality.name} -> ${newQuality.name}");
+          },
+        ),
+      ),
+    );
+
     unawaited(
-      startNotificationStartupFn().catchError((Object error, StackTrace stackTrace) {
-        loge("Error bootstrapping notification startup", error, stackTrace);
-      }),
+      _completeAnalyticsStartup(
+        crawlGate: analyticsBootstrap.crawlGate,
+        applySingularCrawlGateFn: applySingularCrawlGateFn,
+        startAttributionFn: startAttributionFn,
+      ),
     );
   }
 
-  // Awaited: the persisted theme has to be in place before the first frame,
-  // otherwise a pinned light/dark choice flashes the device theme on launch.
-  // The chat input mode rides along concurrently — same store, and reading it
-  // here keeps the composer preference synchronous for the rest of the app.
-  // Both reads swallow their own failures, so the parallel wait cannot throw.
-  final (appearance, storedChatInputMode) = await (readAppearanceFn(), readChatInputModeFn()).wait;
-  final chatInputMode = testMode ? ChatInputMode.textFirst : storedChatInputMode;
-
-  final isImpeller = ui.ImageFilter.isShaderFilterSupported;
-
-  if (isImpeller) {
-    logd("🚀 Running on Impeller Rendering Engine");
-  } else {
-    logd("🎨 Running on Skia Rendering Engine (or fallback)");
-  }
-
-  runAppFn(
-    LiquidGlassWidgets.wrap(
-      child: SesoriApp(initialAppearance: appearance, initialChatInputMode: chatInputMode),
-      brightnessResolver: Theme.maybeBrightnessOf,
-      adaptiveQuality: true,
-      adaptiveConfig: GlassAdaptiveScopeConfig(
-        // Degrades once P95 raster time exceeds 1.5x this target (24 ms). The
-        // former 8 ms (120 Hz) target lowered glass quality at 12 ms, while
-        // frames still met 60 fps.
-        targetFrameMs: 16,
-        minQuality: .minimal,
-        initialQuality: .standard,
-        maxQuality: .standard,
-        allowStepUp: true,
-        onQualityChanged: (oldQuality, newQuality) {
-          logd("Quality changed for liquid glass: ${oldQuality.name} -> ${newQuality.name}");
-        },
-      ),
-    ),
-  );
-
-  unawaited(
-    _completeAnalyticsStartup(
-      crawlGate: analyticsBootstrap.crawlGate,
-      applySingularCrawlGateFn: applySingularCrawlGateFn,
-      startAttributionFn: startAttributionFn,
-    ),
-  );
+  await launchWhenPrepared();
 }
 
 Future<void> _completeAnalyticsStartup({

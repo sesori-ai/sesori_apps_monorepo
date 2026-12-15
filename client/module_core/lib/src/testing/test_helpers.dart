@@ -896,6 +896,9 @@ class FakeAuthSession({required AuthState initialState}) implements AuthSession 
   Future<bool> hasLocallyValidSession() async => false;
 
   @override
+  void forgetPendingLocalSessionReads() {}
+
+  @override
   Future<AuthProvider?> lastSignedInProvider() async => null;
 
   @override

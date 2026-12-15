@@ -6,6 +6,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/core/di/analytics_runtime_bootstrap.dart";
+import "package:sesori_mobile/features/splash/startup_failed_app.dart";
 import "package:sesori_mobile/main.dart";
 
 class MockLocalNotificationClient() extends Mock implements LocalNotificationClient;
@@ -80,6 +81,7 @@ void main() {
     await bootstrapSesoriApp(
       shouldInitializeFirebase: true,
       testMode: false,
+      prepareDisplayFn: () async {},
       configureDependenciesFn: configureDependencies,
       prepareSingularAttributionFn: prepareSingularAttribution,
       applySingularCrawlGateFn: applySingularCrawlGate,
@@ -92,6 +94,8 @@ void main() {
       readAppearanceFn: readAppearance,
       readChatInputModeFn: readChatInputMode,
       runAppFn: runAppFn,
+      reportStartupFailureFn: ({required error, required stackTrace}) {},
+      retryStartupFn: () async {},
     );
 
     // The shipped wrapper installs the Material resolver, not the OS fallback.
@@ -162,6 +166,7 @@ void main() {
     await bootstrapSesoriApp(
       shouldInitializeFirebase: false,
       testMode: false,
+      prepareDisplayFn: () async {},
       configureDependenciesFn: () async {
         events.add("configureDependencies");
         return AnalyticsRuntimeBootstrap(
@@ -186,6 +191,8 @@ void main() {
       readAppearanceFn: () async => AppearanceMode.system,
       readChatInputModeFn: () async => ChatInputMode.textFirst,
       runAppFn: (_) => events.add("runApp"),
+      reportStartupFailureFn: ({required error, required stackTrace}) {},
+      retryStartupFn: () async {},
     );
     await singularGateAttempted.future.timeout(const Duration(seconds: 2));
 
@@ -199,6 +206,153 @@ void main() {
     ]);
   });
 
+  for (final hangs in [true, false]) {
+    testWidgets("startup that ${hangs ? "never finishes" : "throws"} before the first frame shows the retry screen", (
+      tester,
+    ) async {
+      Widget? launchedApp;
+
+      unawaited(
+        bootstrapSesoriApp(
+          shouldInitializeFirebase: false,
+          testMode: false,
+          prepareDisplayFn: () async {},
+          configureDependenciesFn: () =>
+              hangs ? Completer<AnalyticsRuntimeBootstrap>().future : Future.error(StateError("DI failed")),
+          prepareSingularAttributionFn: () {},
+          applySingularCrawlGateFn: ({required crawlGate}) {},
+          startAttributionFn: () {},
+          startProductAnalyticsFn: () async {},
+          startFeedbackPromptFn: () {},
+          startFounderCallFn: () {},
+          startAnalyticsRouteListenerFn: () async {},
+          startNotificationStartupFn: () async {},
+          readAppearanceFn: () async => AppearanceMode.system,
+          readChatInputModeFn: () async => ChatInputMode.textFirst,
+          runAppFn: (app) => launchedApp = app,
+          reportStartupFailureFn: ({required error, required stackTrace}) {},
+          retryStartupFn: () async {},
+        ),
+      );
+      await tester.pump(preFirstFrameTimeout);
+
+      expect(launchedApp, isA<StartupFailedApp>());
+      await tester.pumpWidget(launchedApp ?? const SizedBox());
+      expect(find.text("Sesori couldn't finish starting."), findsOneWidget);
+      expect(find.text("Retry"), findsOneWidget);
+    });
+  }
+
+  testWidgets("Retry after a slow startup waits on the same attempt instead of starting again", (tester) async {
+    final dependencies = Completer<AnalyticsRuntimeBootstrap>();
+    var configureCalls = 0;
+    var resetCalls = 0;
+    Widget? launchedApp;
+
+    unawaited(
+      bootstrapSesoriApp(
+        shouldInitializeFirebase: false,
+        testMode: false,
+        prepareDisplayFn: () async {},
+        configureDependenciesFn: () {
+          configureCalls++;
+          return dependencies.future;
+        },
+        prepareSingularAttributionFn: () {},
+        applySingularCrawlGateFn: ({required crawlGate}) {},
+        startAttributionFn: () {},
+        startProductAnalyticsFn: () async {},
+        startFeedbackPromptFn: () {},
+        startFounderCallFn: () {},
+        startAnalyticsRouteListenerFn: () async {},
+        startNotificationStartupFn: () async {},
+        readAppearanceFn: () async => AppearanceMode.system,
+        readChatInputModeFn: () async => ChatInputMode.textFirst,
+        runAppFn: (app) => launchedApp = app,
+        reportStartupFailureFn: ({required error, required stackTrace}) {},
+        retryStartupFn: () async => resetCalls++,
+      ),
+    );
+    await tester.pump(preFirstFrameTimeout);
+    final failedApp = launchedApp;
+    if (failedApp is! StartupFailedApp) fail("expected the retry screen, got $failedApp");
+
+    final retry = failedApp.onRetry();
+    dependencies.complete(
+      AnalyticsRuntimeBootstrap(
+        capability: const AnalyticsRuntimeCapability.disabled(
+          reason: AnalyticsRuntimeDisabledReason.analyticsSinkUnavailable,
+        ),
+        crawlGate: Future.value(AnalyticsStoreCrawlGate.allow),
+      ),
+    );
+    await retry;
+
+    expect(launchedApp, isA<GlassAdaptiveScope>());
+    expect(configureCalls, 1);
+    expect(resetCalls, 0);
+  });
+
+  testWidgets("display setup and dependency setup share one first-frame deadline", (tester) async {
+    Widget? launchedApp;
+
+    unawaited(
+      bootstrapSesoriApp(
+        shouldInitializeFirebase: false,
+        testMode: false,
+        prepareDisplayFn: () => Completer<void>().future,
+        configureDependenciesFn: () => Completer<AnalyticsRuntimeBootstrap>().future,
+        prepareSingularAttributionFn: () {},
+        applySingularCrawlGateFn: ({required crawlGate}) {},
+        startAttributionFn: () {},
+        startProductAnalyticsFn: () async {},
+        startFeedbackPromptFn: () {},
+        startFounderCallFn: () {},
+        startAnalyticsRouteListenerFn: () async {},
+        startNotificationStartupFn: () async {},
+        readAppearanceFn: () async => AppearanceMode.system,
+        readChatInputModeFn: () async => ChatInputMode.textFirst,
+        runAppFn: (app) => launchedApp = app,
+        reportStartupFailureFn: ({required error, required stackTrace}) {},
+        retryStartupFn: () async {},
+      ),
+    );
+    await tester.pump(preFirstFrameTimeout);
+
+    expect(launchedApp, isA<StartupFailedApp>());
+  });
+
+  testWidgets("a startup step's own TimeoutException is a failure, so Retry restarts setup", (tester) async {
+    var resetCalls = 0;
+    Widget? launchedApp;
+
+    await bootstrapSesoriApp(
+      shouldInitializeFirebase: false,
+      testMode: false,
+      prepareDisplayFn: () async {},
+      configureDependenciesFn: () => Future.error(TimeoutException("step timed out")),
+      prepareSingularAttributionFn: () {},
+      applySingularCrawlGateFn: ({required crawlGate}) {},
+      startAttributionFn: () {},
+      startProductAnalyticsFn: () async {},
+      startFeedbackPromptFn: () {},
+      startFounderCallFn: () {},
+      startAnalyticsRouteListenerFn: () async {},
+      startNotificationStartupFn: () async {},
+      readAppearanceFn: () async => AppearanceMode.system,
+      readChatInputModeFn: () async => ChatInputMode.textFirst,
+      runAppFn: (app) => launchedApp = app,
+      reportStartupFailureFn: ({required error, required stackTrace}) {},
+      retryStartupFn: () async => resetCalls++,
+    );
+    final failedApp = launchedApp;
+    if (failedApp is! StartupFailedApp) fail("expected the retry screen, got $failedApp");
+
+    await failedApp.onRetry();
+
+    expect(resetCalls, 1);
+  });
+
   for (final testMode in [false, true]) {
     test("test mode $testMode ${testMode ? "skips" : "starts"} the automatic prompts and "
         "${testMode ? "leads with typing" : "keeps the stored input mode"}", () async {
@@ -208,6 +362,7 @@ void main() {
       await bootstrapSesoriApp(
         shouldInitializeFirebase: false,
         testMode: testMode,
+        prepareDisplayFn: () async {},
         configureDependenciesFn: () async => AnalyticsRuntimeBootstrap(
           capability: const AnalyticsRuntimeCapability.disabled(
             reason: AnalyticsRuntimeDisabledReason.analyticsSinkUnavailable,
@@ -225,6 +380,8 @@ void main() {
         readAppearanceFn: () async => AppearanceMode.system,
         readChatInputModeFn: () async => ChatInputMode.voiceFirst,
         runAppFn: (app) => launchedApp = app,
+        reportStartupFailureFn: ({required error, required stackTrace}) {},
+        retryStartupFn: () async {},
       );
 
       final app = (launchedApp as GlassAdaptiveScope).child as SesoriApp;

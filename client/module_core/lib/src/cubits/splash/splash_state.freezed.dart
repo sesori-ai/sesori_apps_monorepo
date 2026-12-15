@@ -143,4 +143,36 @@ as AppRoute,
 
 }
 
+/// @nodoc
+
+
+class SplashTimedOut implements SplashState {
+  const SplashTimedOut();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SplashTimedOut);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SplashState.timedOut()';
+}
+
+
+}
+
+
+
+
 // dart format on

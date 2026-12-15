@@ -4,15 +4,17 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/routing/app_router.dart";
+import "startup_problem_panel.dart";
 
 class const SplashScreen({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => SplashCubit(getIt()),
+      create: (_) => SplashCubit(authSession: getIt(), failureReporter: getIt()),
       child: const _SplashScreenBody(),
     );
   }
@@ -60,13 +62,25 @@ class const _SplashScreenBody() extends StatelessWidget {
 class const _SplashView() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return const Stack(
+    final timedOut = context.select((SplashCubit cubit) => cubit.state is SplashTimedOut);
+
+    return Stack(
       children: [
-        Positioned.fill(child: SesoriBackgroundWidget()),
-        Align(
+        const Positioned.fill(child: SesoriBackgroundWidget()),
+        const Align(
           alignment: .center,
           child: Hero(tag: SesoriLogo.heroTag, child: SesoriLogo()),
         ),
+        if (timedOut)
+          Align(
+            alignment: .bottomCenter,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(PregoSpacing.x3l),
+                child: StartupProblemPanel(onRetry: () async => context.read<SplashCubit>().retry()),
+              ),
+            ),
+          ),
       ],
     );
   }

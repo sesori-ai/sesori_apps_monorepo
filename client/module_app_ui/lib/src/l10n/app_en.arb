@@ -1030,6 +1030,14 @@
   "@legalDocumentRetry": {
     "description": "Button that re-fetches a legal document after the load failed"
   },
+  "startupProblemMessage": "Sesori couldn't finish starting.",
+  "@startupProblemMessage": {
+    "description": "Shown on the launch screen when app startup failed or took too long, above a retry button"
+  },
+  "startupProblemRetry": "Retry",
+  "@startupProblemRetry": {
+    "description": "Button on the launch screen that runs app startup again after it failed or took too long"
+  },
   "settingsClose": "Close settings",
   "settingsAppName": "Sesori",
   "@settingsAppName": {

@@ -26,6 +26,10 @@ abstract interface class AuthSession() {
   /// usable. This never calls the auth server and does not emit auth state.
   Future<bool> hasLocallyValidSession();
 
+  /// Lets a retried local session check start fresh native storage reads
+  /// instead of waiting on one that never returned.
+  void forgetPendingLocalSessionReads();
+
   /// The provider of the last interactive sign-in on this device, or `null`
   /// when there is none. Logout keeps it, so the login screen can mark it.
   Future<AuthProvider?> lastSignedInProvider();
