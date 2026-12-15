@@ -79,7 +79,8 @@ stays untouched.
 5. Grok Build 1.0.104 → 1.0.112.
 6. Antigravity 1.5.2 → 1.5.29: held, no PR in this run (sign-in blocker above). The
    step number is kept so the other titles stay stable.
-7. DeepSeek: pin the `sesori-deepseek-acp` release that embeds dsh 0.3.0-rc.2.
+7. DeepSeek: pin the `sesori-deepseek-acp` release that embeds dsh 0.3.0-rc.2 (adapter
+   0.3.1 from sesori-deepseek-acp#37, released as tag `v0.3.1` after it merges).
 8. Retire this plan, record the dated run in the regression doc, and correct the skills (Muse inventory and any release-channel changes found).
 
 Steps 2–7 touch separate files and run in parallel. Step 7 waits for the
@@ -133,6 +134,9 @@ sesori-distribution needed nothing):
 | Ruby (app-stores-metadata CI) | 4.0 | 4.1 | 4.1 is still a preview |
 | CFPropertyList, atomos, colored2, json, rouge | capped | newer | Capped by fastlane 2.243.0's constraints |
 | Antigravity | 1.5.2 | 1.5.29 | Decision 2026-12-15: hold at 1.5.2 (option C); the forum request to Google waits on the owner |
+| `@modelcontextprotocol/client` override (deepseek-acp) | 2.3.1 | 2.5.0 | Security override over upstream dsh's exact 2.2.0 pin; kept at the version upstream was audited against |
+| tar (deepseek-acp) | 7.5.24 | 8 | Upstream dsh requires ^7.5.22; the 3 high findings sit on a path Sesori never reaches |
+| @types/node (deepseek-acp) | 22.x | 26.x | Types track the engines floor (Node 22) |
 
 Notes for step 8: AGP 9.5.3 builds through AGP's built-in Kotlin although KGP 2.5.0's table
 caps AGP at 9.4.1 (accepted); `desugar_jdk_libs` is published on Google Maven, not Maven
@@ -158,6 +162,9 @@ version checks. Also for step 8:
 - TypeScript 6+ defaults `types` to `[]`: list `"types": ["node"]` in tsconfig.
 - setup-node v7 no longer exports a dummy `NODE_AUTH_TOKEN`; OIDC publishing is unaffected.
 - "Latest stable" Ruby ignores `-preview` releases.
+- harnesses.md DeepSeek: the producer's Node sha256s are for `.tar.xz` on darwin and
+  linux and `.zip` on Windows; `npm pack`/install of an RC under two days old needs
+  `--min-release-age=0`.
 - Hard rule near the top of BOTH update-dependencies and update-backend-runtimes SKILL.md
   (Sesori rule, 2026-12-15): refresh and dependency work never reads credential files
   (`~/.npmrc`, `~/.netrc`, `.env*`, `~/.config/gh/hosts.yml`, token files), not even
