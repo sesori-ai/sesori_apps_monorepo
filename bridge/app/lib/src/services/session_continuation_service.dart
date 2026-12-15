@@ -278,7 +278,7 @@ class const SessionContinuationService({
           operation: SessionOperation.continueAfterQuota,
           body: () async {
             final current = await _continuations.read(sessionId: record.sessionId);
-            if (_waiting(outcome: current.outcome)) await _publish(sessionId: record.sessionId);
+            if (_shownWhileOn(outcome: current.outcome)) await _publish(sessionId: record.sessionId);
           },
         );
       } on Object catch (error, stackTrace) {
@@ -287,13 +287,14 @@ class const SessionContinuationService({
     }
   }
 
-  static bool _waiting({required SessionContinuationOutcome outcome}) => switch (outcome) {
-    SessionContinuationResetKnown() || SessionContinuationResetUnknown() || SessionContinuationPaused() => true,
-    SessionContinuationNone() ||
+  /// Whether a card shows [outcome] only while the session continues.
+  static bool _shownWhileOn({required SessionContinuationOutcome outcome}) => switch (outcome) {
+    SessionContinuationResetKnown() ||
+    SessionContinuationResetUnknown() ||
+    SessionContinuationPaused() ||
     SessionContinuationConsumed() ||
-    SessionContinuationSubmitted() ||
-    SessionContinuationCancelled() ||
-    SessionContinuationSubmissionFailed() => false,
+    SessionContinuationSubmissionFailed() => true,
+    SessionContinuationNone() || SessionContinuationSubmitted() || SessionContinuationCancelled() => false,
   };
 
   Future<SessionReadiness> _readiness({required String sessionId}) async {

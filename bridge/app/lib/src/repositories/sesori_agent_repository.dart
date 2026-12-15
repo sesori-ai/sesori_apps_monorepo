@@ -140,6 +140,11 @@ class SesoriAgentRepository._({
     if (await _dao.getById(id: agentId, includeRetired: true) case final row?) _retiredSessions.add(row.sessionId);
   }
 
+  /// Reads [sessionId]'s retirement again, after a retirement rolled back.
+  Future<void> reloadRetired({required String sessionId}) async {
+    if (!await _dao.isRetiredSession(sessionId: sessionId)) _retiredSessions.remove(sessionId);
+  }
+
   /// Moves [agent] to the new session [sessionId] on [pluginId], with its
   /// wake-ups, work list, pull request watches and pages, and has its next
   /// notice tell it so. Its old session is no longer Sesori's. Each image

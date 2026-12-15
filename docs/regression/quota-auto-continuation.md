@@ -126,9 +126,10 @@ lists the rows that stayed unexecuted.
   no session Enable/Disable. While the switch is off, the card shows the real reset
   time, not the continuation time, and points to the setting.
 - The switch is read again right before the attempt is consumed. Changing it
-  republishes Sesori's sessions that are still waiting (known or unknown reset, or
-  paused), each read again on its session lane, so a cancelled or finished
-  continuation never shows again.
+  republishes Sesori's sessions whose card shows only while they continue (known
+  or unknown reset, paused, a rejected send or an unconfirmed one), each read
+  again on its session lane, so a cancelled or sent continuation never shows
+  again. A retirement that rolls back leaves the agent following the switch.
 
 ## Coverage Worth Running
 
@@ -156,7 +157,7 @@ lists the rows that stayed unexecuted.
   cancellation failures, and consumed/unconfirmed attempts without resend.
 - **L1:** Bridge continuation service and listener tests for the computer's
   switch: default on, plain sessions unaffected, retired agents, the recheck
-  before sending, republishing only waiting sessions, and triggers that never overlap.
+  before sending, republishing only sessions whose card follows the switch, and triggers that never overlap.
 - **L1:** Client service/cubit and shared notice tests: acknowledgement, failed
   mutations, legacy route errors, incoming session updates, unavailable disable,
   all outcome explanations, local dates, and enlarged text at narrow widths.

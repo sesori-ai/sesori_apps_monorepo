@@ -1064,25 +1064,33 @@ class SesoriAgentService({
     // One transaction, so a restart never leaves duties on a retired agent,
     // and both agents are read inside it, so a retirement or move meanwhile
     // is seen.
-    final (duties, dutiesTo) = await _duties.transaction(
-      action: () async {
-        final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
-        if (dutiesToAgentId != null) {
-          final current = await _agents.agentById(agentId: agent.id);
-          if (current == null || current.profileId != agent.profileId) {
-            throw _MergeOutdatedException(reason: "${agent.name} was retired or moved to another profile meanwhile");
-          }
-          if (dutiesTo != null && dutiesTo.profileId != agent.profileId) {
-            throw _MergeOutdatedException(reason: "${dutiesTo.name} was moved to another profile meanwhile");
-          }
-        }
-        await _agents.retire(agentId: agent.id);
-        return (
-          await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now()),
-          dutiesTo,
-        );
-      },
-    );
+    final (duties, dutiesTo) = await _duties
+        .transaction(
+          action: () async {
+            final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
+            if (dutiesToAgentId != null) {
+              final current = await _agents.agentById(agentId: agent.id);
+              if (current == null || current.profileId != agent.profileId) {
+                throw _MergeOutdatedException(
+                  reason: "${agent.name} was retired or moved to another profile meanwhile",
+                );
+              }
+              if (dutiesTo != null && dutiesTo.profileId != agent.profileId) {
+                throw _MergeOutdatedException(reason: "${dutiesTo.name} was moved to another profile meanwhile");
+              }
+            }
+            await _agents.retire(agentId: agent.id);
+            return (
+              await _duties.reassign(agentId: agent.id, toAgentId: dutiesTo?.id, now: _clock.now()),
+              dutiesTo,
+            );
+          },
+        )
+        .onError<Object>((error, stackTrace) async {
+          // A rolled-back retirement leaves the agent active.
+          await _agents.reloadRetired(sessionId: agent.sessionId);
+          Error.throwWithStackTrace(error, stackTrace);
+        });
     await _wakeUps.cancelAllOfSession(sessionId: agent.sessionId);
     await _stopRetired(agent: agent);
     Log.i("Retired agent ${agent.id}; ${duties.length} duties went to ${dutiesTo?.id ?? "its orchestrator"}");

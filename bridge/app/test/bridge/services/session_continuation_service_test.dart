@@ -233,6 +233,22 @@ void main() {
     expect(mutations.sessions, isEmpty);
   });
 
+  test("turning the switch off updates the card of a rejected or unconfirmed send", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await observe(resetAt: reset);
+    now = reset.add(const Duration(minutes: 2));
+    prompts.error = StateError("fixture rejected");
+    await service.runDue();
+    expect((await records.read(sessionId: "session")).outcome, isA<SessionContinuationSubmissionFailed>());
+    mutations.sessions.clear();
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(autoContinueAfterQuota: false));
+    await service.publishComputerSwitchChange();
+    expect(mutations.sessions.map((session) => (session.id, session.autoContinuation?.enabled)), [
+      ("session", false),
+    ]);
+    expect(prompts.sent, hasLength(1));
+  });
+
   test("the switch's changes reach the triggers", () async {
     final changed = service.watchTriggers().firstWhere(
       (trigger) => trigger == SessionContinuationTrigger.computerSwitchChanged,
