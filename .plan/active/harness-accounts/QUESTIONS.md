@@ -1,7 +1,7 @@
 # harness-accounts: open questions
 
 Isolation is already decided (only the login is swapped). Q3–Q7 were decided by the user on 2026-12-14. Q1 is moot
-(below). Q2 is waiting on the user; the plan follows its recommendation until the user answers.
+(below). Q2 is moot (2026-12-16).
 
 ## Q1. Codex accounts rely on an OpenAI-internal protocol mode. Ship them?
 
@@ -22,7 +22,9 @@ tried with a real account before more depends on it.
 
 ## Q2. Where does the account picker sit when starting a session?
 
-**Status: waiting on the user.**
+**Status: moot (2026-12-16).** The 2.0 app creates no plain session, so there is no new-session picker to place.
+Sesori's sessions pick their account through `create_agent`, and agents and the orchestrator switch through the chooser
+(steps 8a–8d).
 
 - **A. Inside the existing harness/model picker,** as a third row under the harness ("Claude Code · Work account").
 - **B. A separate chip next to the model chip,** shown only when the harness has added accounts.

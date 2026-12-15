@@ -29,6 +29,10 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   harness's option list for that project: a stale cached list that lacks it is refreshed once, and an unreadable list
   lets the model through. Refusals are listed in [Sesori MCP](sesori-mcp.md). `set_agent_model` and
   `POST /agents/:id/model` later replace the agent session's remembered model and effort the same way.
+- Each Sesori session runs on one harness login. The orchestrator starts on the profile's remembered account (the
+  computer's login unless set). `create_agent` takes an optional `account`, an id that `list_harnesses` lists, and
+  otherwise uses the computer's login. Moving an agent to another harness puts it on that harness's computer login. See
+  [harness accounts](harness-accounts.md).
 - `create_agent_from_session` creates nothing: the outside session keeps its harness, folder, model and history and
   gains the roster row and YOLO override together under its session lock.
 - A project-less session runs in its own new folder `~/.sesori/scratch/<YYYY-MM-DD>-<random>` (the root is created when

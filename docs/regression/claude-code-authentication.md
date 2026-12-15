@@ -48,7 +48,11 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
   shape), the stack, and the last 20 stderr lines with escapes stripped and every `https://` token replaced by
   `<url>`. The authorization URL, its state, and the pasted code never appear in logs, errors, analytics, SSE replay,
   or persistence.
-- Added accounts (macOS and Linux only; the descriptor advertises the accounts capability there):
+- "Sign in again" on "This computer's login" runs the same login while the harness is ready (the descriptor declares
+  `signInAgain`). Claude is not restarted: each new CLI process reads the computer's login, so the new login applies
+  from the next process spawn.
+- Added accounts (macOS and Linux only; the descriptor advertises the accounts capability there). The shared account
+  rules (settings, removal, agent switching, labels) are in [harness accounts](harness-accounts.md):
   - The sign-in runs `claude setup-token` in a pseudo-terminal (`/usr/bin/script`), because it prints nothing on plain
     pipes. The URL and code follow the rules above, and the code is written first, with Enter sent as a separate CR
     200 ms later.
@@ -143,8 +147,8 @@ restart the bridge mid-login, and use an explicit `bin` override.
   precedence sources set inside one project, such as enterprise managed settings, are not checked.
 - A computer login is still required before accounts can be added; it is the default account and fallback.
 
-- The computer login is a claude.ai subscription login only. Console, SSO and API key logins are not offered, nor are
-  logout or re-login while ready.
+- The computer login is a claude.ai subscription login only. Console, SSO and API key logins are not offered, nor is
+  logout.
 - A rejected code shape or a wrong code ends the operation; the user starts a new login. Cancel is unavailable until
   the challenge arrives, which the 90-second URL budget bounds.
 - Host browser suppression is unverified on Windows bridges, which may open a sign-in tab on the host.

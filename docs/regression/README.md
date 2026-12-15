@@ -169,6 +169,7 @@ failed, or unexecuted required coverage keeps the plan active.
 - [File previews](file-previews.md)
 - [Founder call](founder-call.md)
 - [Glass presentation](glass-presentation.md)
+- [Harness accounts](harness-accounts.md)
 - [Issue reports](issue-reports.md)
 - [MCP management](mcp-management.md)
 - [Multi-computer](multi-computer.md)

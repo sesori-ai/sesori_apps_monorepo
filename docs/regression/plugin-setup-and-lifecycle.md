@@ -642,7 +642,8 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   toggle rather than navigate. Overview groups omit dividers and default badges.
   Unsupported automatic-update and install pause/stop controls
   are hidden rather than simulated.
-- Account email: on a harness with added accounts, each login's email shows as secondary text under its
+- Account email (the other account rules are in [harness accounts](harness-accounts.md)): on a harness with added
+  accounts, each login's email shows as secondary text under its
   name. The harness settings rows show it under "This computer's login" and under each added account. The
   agent page and orchestrator account chooser show it under each choice, the computer's login included.
   The label (for example "Codex (Work)") never changes, and an email equal to the label is not repeated.
