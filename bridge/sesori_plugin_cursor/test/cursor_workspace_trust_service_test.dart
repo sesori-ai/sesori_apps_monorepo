@@ -66,7 +66,18 @@ void main() {
 
     expect(spawned, hasLength(1));
     expect(spawned.single.cwd, resolved);
-    expect(spawned.single.args, ["acp", "--trust", "--workspace", resolved]);
+    expect(spawned.single.args, ["acp", "--trust"]);
+  });
+
+  test("passes a folder name with shell characters only as the working directory", () async {
+    // cmd.exe would run `payload.cmd` if this name reached it as an argument.
+    final risky = (await Directory(p.join(temp.path, "repo&payload.cmd&")).create()).path;
+    final resolved = await Directory(risky).resolveSymbolicLinks();
+
+    await service(home: null).trust(directory: risky);
+
+    expect(spawned.single.cwd, resolved);
+    expect(spawned.single.args, ["acp", "--trust"]);
   });
 
   test("never trusts the root, the home folder or a folder above it", () async {

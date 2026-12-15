@@ -894,7 +894,7 @@ From `2026.12.14`, Cursor refuses `session/new`, `session/load` and
 and its ACP has no per-session trust option. The user decided on 2026-12-15
 that choosing a project in Sesori trusts it in Cursor, with no extra prompt.
 Before Sesori creates, resumes or reads a Cursor session in a folder, it runs a
-short-lived `cursor-agent acp --trust --workspace <resolved folder>` once per
+short-lived `cursor-agent acp --trust`, started in the resolved folder, once per
 folder per bridge run. That writes Cursor's own trust marker
 (`~/.cursor/projects/<slug>/.workspace-trusted`) before it answers
 `initialize`, so every Cursor process accepts the folder and its subfolders. A
