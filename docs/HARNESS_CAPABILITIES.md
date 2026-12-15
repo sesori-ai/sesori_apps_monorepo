@@ -1350,7 +1350,7 @@ changes per account; config, skills, MCP servers and history stay shared. See
 | Harness | Added accounts | How an account's login is used | Computer "Sign in again" while ready |
 |---|---|---|---|
 | Claude | ✅ macOS and Linux (`claude setup-token`, pasted code); 🚫 Windows | `CLAUDE_CODE_OAUTH_TOKEN` per process; the computer's login is untouched | ✅ New processes read the new login; nothing restarts |
-| Codex | ✅ macOS and Linux (device-code login into the account's own `CODEX_HOME`); 🚫 Windows | One stdio `codex app-server` per account with `CODEX_HOME=<state>/accounts/<id>/home`, `CODEX_SQLITE_HOME=<shared home>` | ✅ Restarts once idle; a busy harness switches after it restarts |
+| Codex | ✅ macOS and Linux (device-code login into the account's own `CODEX_HOME`); 🚫 Windows | One stdio `codex app-server` per account with `CODEX_HOME=<state>/accounts/<id>/home`; `CODEX_SQLITE_HOME` keeps the bridge's value, else the shared home; the home links shared entries such as `sessions/`, skills and config, but not logins, caches, install state or SQLite files | ✅ Restarts once idle; a busy harness switches after it restarts |
 | Every other harness | 🚫 No accounts capability | — | 🚫 |
 
 A Claude computer login is still required before Claude accounts can be added. Accounts are not offered on Windows.

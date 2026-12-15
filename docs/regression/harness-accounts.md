@@ -111,10 +111,17 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
   - An idle process whose account changed is replaced on its next prompt. A process with a turn in progress is kept.
   - The details are in [Claude Code authentication](claude-code-authentication.md).
 - Codex launch:
-  - Each account runs its own stdio `codex app-server` with `CODEX_HOME=<plugin state>/accounts/<id>/home` and
-    `CODEX_SQLITE_HOME=<shared home>`.
-  - The account home keeps only its login files and links every other shared entry, so rollouts land in the shared
-    `sessions/`.
+  - Each account runs its own stdio `codex app-server` with `CODEX_HOME=<plugin state>/accounts/<id>/home`.
+    `CODEX_SQLITE_HOME` keeps an explicit value from the bridge environment, and falls back to the shared home.
+  - Before each account sign-in and server start, the shared home gets `sessions/`, `archived_sessions/`,
+    `thread-writer-locks/`, `session_index.jsonl` (and its `.lock`) and `config.toml` when missing. The account home
+    then links each shared entry it doesn't have yet, such as `sessions/`, skills and `config.toml`, so rollouts land
+    in the shared `sessions/`.
+  - Some entries are never linked:
+    - entries each account keeps for itself: `auth.json`, `auth.json.lock`, `auth.lock`, `secrets/`,
+      `.credentials.json`, `models_cache.json`, `cloud-config-bundle-cache.json`;
+    - install and daemon state: `packages/`, `app-server-daemon/`, `version.json`;
+    - SQLite files and their sidecars (`*.sqlite`, `-wal`, `-shm`, `-journal`).
   - A thread is resident on one server at a time. A switched or removed account moves its thread to the right server on
     its next turn.
   - Removing an account deletes only its `auth.json` and keeps the home. No `thread/delete` is sent to an account server.
