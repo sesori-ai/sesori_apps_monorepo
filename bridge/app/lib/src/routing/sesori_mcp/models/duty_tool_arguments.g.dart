@@ -37,7 +37,9 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
       owner: $checkedConvert('owner', (v) => v as String?),
       schedule: $checkedConvert(
         'schedule',
-        (v) => v == null ? null : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? null
+            : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
       ),
       timeZone: $checkedConvert('time_zone', (v) => v as String?),
       script: $checkedConvert('script', (v) => v as String?),
@@ -99,7 +101,9 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
       owner: $checkedConvert('owner', (v) => v as String?),
       schedule: $checkedConvert(
         'schedule',
-        (v) => v == null ? null : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? null
+            : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
       ),
       timeZone: $checkedConvert('time_zone', (v) => v as String?),
       script: $checkedConvert('script', (v) => v as String?),
@@ -129,10 +133,11 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
   },
 );
 
-_DutyIdArguments _$DutyIdArgumentsFromJson(Map json) => $checkedCreate('_DutyIdArguments', json, ($checkedConvert) {
-  $checkKeys(json, allowedKeys: const ['duty_id']);
-  final val = _DutyIdArguments(
-    dutyId: $checkedConvert('duty_id', (v) => v as String),
-  );
-  return val;
-}, fieldKeyMap: const {'dutyId': 'duty_id'});
+_DutyIdArguments _$DutyIdArgumentsFromJson(Map json) =>
+    $checkedCreate('_DutyIdArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['duty_id']);
+      final val = _DutyIdArguments(
+        dutyId: $checkedConvert('duty_id', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'dutyId': 'duty_id'});

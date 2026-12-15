@@ -6,26 +6,35 @@ part of 'pull_request_baseline.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_PullRequestBaseline _$PullRequestBaselineFromJson(Map json) => _PullRequestBaseline(
-  state: $enumDecode(_$PullRequestStateEnumMap, json['state']),
-  headSha: json['headSha'] as String,
-  mergeable: $enumDecode(_$PullRequestMergeableEnumMap, json['mergeable']),
-  ciPhase: $enumDecode(_$PullRequestCiPhaseEnumMap, json['ciPhase']),
-  failedCheckIds: (json['failedCheckIds'] as List<dynamic>).map((e) => e as String).toSet(),
-  reviewSignature: json['reviewSignature'] as String,
-  issueCommentIds: (json['issueCommentIds'] as List<dynamic>).map((e) => e as String).toSet(),
-  issueCommentsTotal: (json['issueCommentsTotal'] as num).toInt(),
-  reviewSummaryIds: (json['reviewSummaryIds'] as List<dynamic>).map((e) => e as String).toSet(),
-  threadCommentIds: (json['threadCommentIds'] as Map).map(
-    (k, e) => MapEntry(
-      k as String,
-      (e as List<dynamic>).map((e) => e as String).toSet(),
-    ),
-  ),
-  resolvedThreadIds: (json['resolvedThreadIds'] as List<dynamic>).map((e) => e as String).toSet(),
-  unresolvedThreadCount: (json['unresolvedThreadCount'] as num).toInt(),
-  ready: json['ready'] as bool,
-);
+_PullRequestBaseline _$PullRequestBaselineFromJson(Map json) =>
+    _PullRequestBaseline(
+      state: $enumDecode(_$PullRequestStateEnumMap, json['state']),
+      headSha: json['headSha'] as String,
+      mergeable: $enumDecode(_$PullRequestMergeableEnumMap, json['mergeable']),
+      ciPhase: $enumDecode(_$PullRequestCiPhaseEnumMap, json['ciPhase']),
+      failedCheckIds: (json['failedCheckIds'] as List<dynamic>)
+          .map((e) => e as String)
+          .toSet(),
+      reviewSignature: json['reviewSignature'] as String,
+      issueCommentIds: (json['issueCommentIds'] as List<dynamic>)
+          .map((e) => e as String)
+          .toSet(),
+      issueCommentsTotal: (json['issueCommentsTotal'] as num).toInt(),
+      reviewSummaryIds: (json['reviewSummaryIds'] as List<dynamic>)
+          .map((e) => e as String)
+          .toSet(),
+      threadCommentIds: (json['threadCommentIds'] as Map).map(
+        (k, e) => MapEntry(
+          k as String,
+          (e as List<dynamic>).map((e) => e as String).toSet(),
+        ),
+      ),
+      resolvedThreadIds: (json['resolvedThreadIds'] as List<dynamic>)
+          .map((e) => e as String)
+          .toSet(),
+      unresolvedThreadCount: (json['unresolvedThreadCount'] as num).toInt(),
+      ready: json['ready'] as bool,
+    );
 
 Map<String, dynamic> _$PullRequestBaselineToJson(
   _PullRequestBaseline instance,

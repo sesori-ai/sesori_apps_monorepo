@@ -15,13 +15,14 @@ _UpdateInstructionsArguments _$UpdateInstructionsArgumentsFromJson(Map json) =>
       return val;
     });
 
-_SkillIdArguments _$SkillIdArgumentsFromJson(Map json) => $checkedCreate('_SkillIdArguments', json, ($checkedConvert) {
-  $checkKeys(json, allowedKeys: const ['skill_id']);
-  final val = _SkillIdArguments(
-    skillId: $checkedConvert('skill_id', (v) => v as String),
-  );
-  return val;
-}, fieldKeyMap: const {'skillId': 'skill_id'});
+_SkillIdArguments _$SkillIdArgumentsFromJson(Map json) =>
+    $checkedCreate('_SkillIdArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['skill_id']);
+      final val = _SkillIdArguments(
+        skillId: $checkedConvert('skill_id', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'skillId': 'skill_id'});
 
 _SaveSkillArguments _$SaveSkillArgumentsFromJson(Map json) =>
     $checkedCreate('_SaveSkillArguments', json, ($checkedConvert) {
