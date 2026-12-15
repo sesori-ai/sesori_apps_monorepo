@@ -1,4 +1,6 @@
-"""Native, disposable Actions desktops. No account credentials, publishing or stable admission."""
+"""Native, disposable Actions desktops. No account credentials or publishing.
+
+`admit` is the stable Linux gate: it requires a passing session run of the exact release source."""
 
 import argparse
 from contextlib import suppress
@@ -33,6 +35,11 @@ LOGIN_REGISTRATION = ("[Desktop Entry]\nType=Application\nVersion=1.0\nName=Seso
                       'Exec="/opt/sesori-desktop/sesori_desktop" "--hidden"\n'
                       "Terminal=false\nStartupNotify=false\nX-GNOME-Autostart-enabled=true\n")
 HIDDEN_LAUNCH = ["/opt/sesori-desktop/sesori_desktop", "--hidden"]
+
+
+# One evidence artifact per session matrix row; each row's login installs the current producer.
+SESSION_ARTIFACTS = ("desktop-linux-session-x64-gnome-wayland", "desktop-linux-session-arm64-kde-x11")
+SESSION_WORKFLOW = ".github/workflows/desktop-qualification.yml"
 
 
 class MouseButton(StrEnum):
@@ -93,6 +100,34 @@ def prepare(*, inputs: Path, output: Path, previous: int, current: int, tooling_
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as target:
         for label, release in releases.items():
             target.write(f"{label}_source={release['sourceSha']}\n")
+
+
+def admit(*, source_sha: str, downloads: Path) -> int:
+    """Return the passing main session run whose current producer was built from source_sha."""
+    candidates = None
+    for name in SESSION_ARTIFACTS:
+        listing = json.loads(github(arguments=["api", f"repos/{REPOSITORY}/actions/artifacts?name={name}&per_page=100"]))
+        runs = {artifact["workflow_run"]["id"] for artifact in listing["artifacts"]
+                if not artifact["expired"] and artifact["workflow_run"]["head_branch"] == "main"}
+        candidates = runs if candidates is None else candidates & runs
+    for run_id in sorted(candidates, reverse=True):
+        run_info = json.loads(github(arguments=["api", f"repos/{REPOSITORY}/actions/runs/{run_id}"]))
+        if run_info["conclusion"] != "success" or run_info["path"] != SESSION_WORKFLOW:
+            continue
+        target = downloads / str(run_id)
+        github(arguments=["run", "download", str(run_id), "--repo", REPOSITORY, "--dir", str(target),
+                          *(argument for name in SESSION_ARTIFACTS for argument in ("--name", name))])
+        if all(read_json(target / name / "login/result.json")["identity"]["sourceSha"] == source_sha
+               for name in SESSION_ARTIFACTS):
+            return run_id
+    raise ValueError(
+        f"No passing linux-session run on main covers source {source_sha}; stable Linux publication needs one.\n"
+        "Dispatch it with packaging_run = an internal Linux packaging run of this exact source whose artifacts"
+        " are still retained: the Release All Platforms run that built it, or a fresh desktop-qualification.yml"
+        f" run with mode=linux-packaging channel=internal source_sha={source_sha}:\n"
+        "  gh workflow run desktop-qualification.yml --ref main -f mode=linux-session"
+        " -f packaging_run=<that run> -f previous_packaging_run=<older retained internal Linux packaging run>\n"
+        "Once it passes, rerun this job.")
 
 
 def quit_text_point(*, tsv: str, origin_x: int, origin_y: int) -> tuple[int, int] | None:
@@ -476,8 +511,14 @@ def main() -> None:
     session_login.add_argument("--output", type=Path, required=True)
     session_login.add_argument("--desktop", type=Desktop, choices=list(Desktop), required=True)
     session_login.add_argument("--architecture", choices=("x64", "arm64"), required=True)
+    admission = commands.add_parser("admit")
+    admission.add_argument("--source-sha", required=True)
+    admission.add_argument("--downloads", type=Path, required=True)
     args = parser.parse_args()
-    if args.command == "prepare":
+    if args.command == "admit":
+        run_id = admit(source_sha=args.source_sha, downloads=args.downloads.resolve())
+        print(f"Linux session run {run_id} qualified source {args.source_sha}.")
+    elif args.command == "prepare":
         prepare(inputs=args.inputs.resolve(), output=args.output.resolve(), previous=args.previous,
                 current=args.current, tooling_sha=args.tooling_sha)
     elif args.command == "login":

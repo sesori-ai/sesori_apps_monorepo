@@ -199,6 +199,47 @@ class LinuxSessionQualificationTest(unittest.TestCase):
         self.assertLess(arch.index("VALIDSIG $ARCH_ARM_SIGNER "), arch.index("docker import"))
         self.assertIn("--device /dev/fuse", arch)
 
+    def test_stable_admission_requires_a_passing_main_session_of_the_exact_source(self):
+        release, other = "a" * 40, "b" * 40
+        # Run 9: passed on main for another source. 8: failed for the release. 7: only one row retained.
+        # 6: passed on main for the release, the only admissible run. 5: passed on a branch.
+        runs = {9: ("success", other), 8: ("failure", release), 6: ("success", release)}
+        artifacts = {name: [{"expired": False, "workflow_run": {"id": run_id, "head_branch": "main"}}
+                            for run_id in (9, 8, 7, 6)]
+                     + [{"expired": False, "workflow_run": {"id": 5, "head_branch": "qa"}}]
+                     for name in qualification.SESSION_ARTIFACTS}
+        artifacts[qualification.SESSION_ARTIFACTS[1]] = [artifact for artifact in
+                                                         artifacts[qualification.SESSION_ARTIFACTS[1]]
+                                                         if artifact["workflow_run"]["id"] != 7]
+
+        def github(*, arguments):
+            if arguments[0] == "run":
+                run_id = int(arguments[2])
+                for name in qualification.SESSION_ARTIFACTS:
+                    result = Path(arguments[arguments.index("--dir") + 1]) / name / "login/result.json"
+                    result.parent.mkdir(parents=True)
+                    result.write_text(json.dumps({"identity": {"sourceSha": runs[run_id][1]}}))
+                return ""
+            endpoint = arguments[1]
+            if "/artifacts?name=" in endpoint:
+                return json.dumps({"artifacts": artifacts[endpoint.split("name=", 1)[1].split("&", 1)[0]]})
+            run_id = int(endpoint.rsplit("/", 1)[1])
+            return json.dumps({"conclusion": runs[run_id][0], "path": qualification.SESSION_WORKFLOW})
+
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(qualification, "github", side_effect=github) as calls:
+            self.assertEqual(qualification.admit(source_sha=release, downloads=Path(directory) / "a"), 6)
+            downloaded = [call.kwargs["arguments"][2] for call in calls.call_args_list
+                          if call.kwargs["arguments"][0] == "run"]
+            self.assertEqual(downloaded, ["9", "6"])
+            with self.assertRaisesRegex(ValueError, f"covers source {'c' * 40}.*\n.*mode=linux-packaging.*\n.*-f mode=linux-session"):
+                qualification.admit(source_sha="c" * 40, downloads=Path(directory) / "c")
+        workflow = (Path(__file__).parents[1] / "workflows/desktop-linux-release.yml").read_text()
+        gate = workflow.split("Require a passing native Linux session of this exact source", 1)[1]
+        self.assertIn("if: inputs.channel == 'stable'", gate.split("run:", 1)[0])
+        self.assertLess(workflow.index("qualify_desktop_linux_session.py admit"),
+                        workflow.index("publish_desktop_linux.py"))
+
     def test_appimage_menu_items_cover_nested_rows_and_skip_separators(self):
         layout = (0, {}, [(7, {"label": "Open Sesori"}, []), (8, {}, []),
                           (9, {"label": "More"}, [(11, {"label": "Quit Sesori", "enabled": True}, []),
