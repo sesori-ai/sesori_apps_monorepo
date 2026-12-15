@@ -70,6 +70,23 @@ covers the user's journey and the send.
 | L4 Extended | GitHub unreachable at send: the report is stored with no issue, and a server restart (or the 10-minute sweep) mirrors it once. The 11th send in an hour shows the rate-limit failure and keeps the draft. |
 | L5 Full | No additional coverage. |
 
+## Last L3 and L4 Run
+
+2026-12-15, app and bridge built from #3372, headless iOS simulator, dev accounts only. Test issues were closed.
+
+| Check | Setup | Result |
+|---|---|---|
+| Settings → Send | Prod auth | Pass. The email and `ghp_` token show redacted in the confirmation; `sesori-ai/issue-reports#2` holds source, platform and versions, with no user id or email. |
+| Agent draft → Review and send | Sandboxed bridge, Claude Code on the local test model, prod auth | Pass. `report_issue` stored the home path as `~`, the email and token as placeholders, and the bridge and harness versions. Send settled the To-do "Done · Sent to the Sesori team", the agent heard it was sent, and `#3` was created. |
+| Agent draft → Discard with a note | Same | Pass. No issue. The agent's notice says discarded, carries the note and says not to file it again; refiling the same title is refused for 7 days. |
+| Bridge limits | Same | Pass. With 3 drafts waiting, a 4th is refused, and so is a new draft whose title matches a waiting one. |
+| Resend after a failed settle | Same; bridge stopped before Send | Pass. The send created `#4` and the To-do stayed open. After a restart, resending with an edited title made no second issue and settled the To-do. |
+| Two Settings reports with one title | Local auth server, fake GitHub API | Pass. Two documents, then two issues. |
+| GitHub mirror fails, then recovers | Local auth server started with an unusable GitHub App key, then restarted with a valid key | Pass. Both reports were stored with no issue ("Mirror failed" logged), and the start sweep mirrored both once ("Sweep mirrored 2 reports"). |
+| 11th send in an hour | Local auth server, reached through the LAN address | Pass. The editor shows "You've sent several reports in the last hour. Try again later." |
+
+The project-name redaction was not run live: a fresh bridge knows no projects. Redactor and bridge tests cover it.
+
 ## Failure Signals
 
 - Anything reaches the auth server before the user taps **Send** in the confirmation, or the bridge posts a report
@@ -87,6 +104,8 @@ covers the user's journey and the send.
 ## Known Limitations
 
 - Logs and screenshots are not attachable (phase 2).
+- The hourly cap skips loopback callers (the server's rate-limit allow list), so a local check of it must reach the
+  auth server through a non-loopback address.
 - If reading the versions fails, the Versions preview keeps showing "Reading versions…".
 - `issue_report_sent` and `issue_report_discarded` analytics events are not reported; they need an auth-server
   analytics schema change.
@@ -101,4 +120,4 @@ covers the user's journey and the send.
 - `bridge/app/lib/src/services/issue_report_service.dart`
 - `sesori_auth_server` `src/routes/issue-reports.ts`, `src/services/issue-report-service.ts`,
   `src/clients/github-issues-client.ts` (sesori-ai/sesori_auth_server#136)
-- `.plan/active/report-issue/PLAN.md`
+- `.plan/completed/report-issue/PLAN.md`

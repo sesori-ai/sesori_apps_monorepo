@@ -75,7 +75,7 @@ notification settings screen.
   open-system-settings helper exists. Desktop never registers for push.
 - **In-app list.** There is no notification list. The inbox (question pages and To-dos) is the in-app list the app
   already has. To-dos have typed kinds (`SesoriInboxTodoKind`: ordinary, `mcpSignIn`, `issueReport`); the
-  report-issue plan (`.plan/active/report-issue/`, step 4) adds an agent-filed To-do kind through the bridge, which is
+  report-issue plan (`.plan/completed/report-issue/`, step 4) adds an agent-filed To-do kind through the bridge, which is
   the template here.
 - **Tool groups.** Inbox tools are orchestrator-only (`InboxService._orchestrator`). The Sesori MCP groups live in
   `bridge/app/lib/src/routing/sesori_mcp/groups/`; agents and Sesori both reach the `inbox` group.
