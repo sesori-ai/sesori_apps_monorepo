@@ -153,14 +153,14 @@ jobs:
             --output build/linux-session-evidence
       # The remaining nominated rows run on this native CPU in their own pinned userspace.
       # The kernel and display stack are the runner's; packages, libraries and Secret Service are the distro's.
-      - name: Upgrade and exercise Secret Service on native Debian 13 and Fedora 44
+      - name: Upgrade and exercise Secret Service on native Debian 13 and Fedora 45
         env:
           # Same digests as the producer's install fixtures; the tooling test keeps them in step.
           DEBIAN_IMAGE: docker.io/library/debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
-          FEDORA_IMAGE: registry.fedoraproject.org/fedora@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625
+          FEDORA_IMAGE: registry.fedoraproject.org/fedora@sha256:dc4565da9a995282fb0de7fbb78f1d7b6d1c7c50289019a3e4a1a7dc6c8145a0
         run: |
           set -euo pipefail
-          for row in "debian-13|deb|$DEBIAN_IMAGE" "fedora-44|rpm|$FEDORA_IMAGE"; do
+          for row in "debian-13|deb|$DEBIAN_IMAGE" "fedora-45|rpm|$FEDORA_IMAGE"; do
             IFS='|' read -r name format image <<<"$row"
             docker pull --quiet "$image"
             [[ "$(docker run --rm "$image" uname -m)" == "$(uname -m)" ]] || {

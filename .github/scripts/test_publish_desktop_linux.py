@@ -232,7 +232,7 @@ class PublishLinuxTest(unittest.TestCase):
         self.assertEqual(self.uploads, [])
 
     def test_incomplete_native_fixture_is_rejected(self):
-        path = self.root / "desktop-linux-evidence-x64/desktop-linux-packaging/fedora-44-fixture.json"
+        path = self.root / "desktop-linux-evidence-x64/desktop-linux-packaging/fedora-45-fixture.json"
         value = json.loads(path.read_text())
         save(path=path, value=value | {"sameVersionReinstallVerified": False})
         with self.assertRaisesRegex(ValueError, "Incomplete fixture"):
