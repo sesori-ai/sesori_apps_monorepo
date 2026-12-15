@@ -133,7 +133,8 @@ Central, so the mvnrepository link in `client/app/android/app/build.gradle.kts` 
 version checks. Also for step 8:
 
 - update-dependencies 7.1: name the tag each fixture digest tracks (`ubuntu:24.04`,
-  `debian:13`, `fedora:44`, `archlinux:latest`); 6.4: `xcode-27` is a GitHub-hosted label.
+  `debian:13`, `fedora:45`, `archlinux:latest`; record the Fedora tag that passed
+  step 4b's qualification, 44 if 4b does not land); 6.4: `xcode-27` is a GitHub-hosted label.
 - harnesses.md Grok: live checks run on 9router with no xAI account; drop the
   "needs authorized credentials" note.
 - harnesses.md Antigravity: the new source (storage.googleapis.com tarballs plus raw
@@ -146,9 +147,10 @@ version checks. Also for step 8:
 - "Latest stable" Ruby ignores `-preview` releases.
 - Hard rule near the top of BOTH update-dependencies and update-backend-runtimes SKILL.md
   (Sesori rule, 2026-12-15): refresh and dependency work never reads credential files
-  (`~/.npmrc`, `~/.netrc`, `.env*`, `~/.config/gh/hosts.yml`, token files). Check config
-  with `npm config get <key>`, or pipe through
-  `grep -v -i -E 'token|auth|password|secret'` before anything prints.
+  (`~/.npmrc`, `~/.netrc`, `.env*`, `~/.config/gh/hosts.yml`, token files), not even
+  filtered through grep. Only targeted lookups of a known non-sensitive key are allowed,
+  such as `npm config get registry` or `npm config get min-release-age`; no bulk config
+  output.
 
 ## Follow-ups
 
