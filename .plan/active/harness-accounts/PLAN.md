@@ -402,3 +402,4 @@ sets `CLAUDE_CODE_OAUTH_TOKEN` is rewritten in step 8.
 - Rename accounts; re-sign-in reminders before a Claude token's one-year expiry.
 - Run scheduled tasks on a chosen account.
 - Use Claude Code accounts without the computer's own `claude` login: phase 1 requires it as the default account and fallback, so a user with only added accounts cannot use Claude Code from Sesori.
+- Note for any later per-account isolation via `CLAUDE_CONFIG_DIR`: from Claude Code 2.1.347, setting it stops `~/.claude` instructions (CLAUDE.md) from loading, so such a design must link or copy them in. Phase 1 uses `CLAUDE_CODE_OAUTH_TOKEN` and is unaffected.
