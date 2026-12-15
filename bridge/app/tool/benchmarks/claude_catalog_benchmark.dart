@@ -176,11 +176,6 @@ Future<Map<String, Object?>> _run({required String fixture}) async {
       continuations: SessionContinuationRepository(
         dao: SessionContinuationDao(database: database),
         runtime: runtime,
-        agents: await SesoriAgentRepository.load(
-          dao: SesoriAgentDao(database: database),
-          clock: const Clock(),
-        ),
-        settings: bridgeSettings,
       ),
       interruptions: SessionInterruptionRepository(dao: SessionInterruptionDao(database: database)),
       wakeUps: SessionWakeUpRepository(dao: SessionWakeUpDao(database: database)),

@@ -11,7 +11,6 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../utils/markdown_plain_text.dart";
 import "../../../widgets/composer_or_notice.dart";
-import "../../sesori/sesori_chat_actions.dart";
 import "../../session_prompts/session_prompts_view.dart";
 import "../session_auto_continuation_menu.dart";
 import "../session_detail_presentation_scope.dart";
@@ -845,7 +844,10 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     final menuEntriesBuilder = widget.menuEntriesBuilder;
     final session = state.hydratedSession;
     final canConfigureContinuation =
-        !widget.readOnly && session?.time?.archived == null && !(state is SessionDetailLoaded && state.isArchived);
+        !widget.readOnly &&
+        session?.time?.archived == null &&
+        !(state is SessionDetailLoaded && state.isArchived) &&
+        session?.autoContinuation?.followsComputerSetting != true;
     final isBusy = switch (state) {
       SessionDetailLoaded(:final sessionStatus, :final childStatuses) => hasActiveWork(
         sessionStatus: sessionStatus,
@@ -1114,10 +1116,8 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                     view: session.autoContinuation,
                     updating: state.autoContinuationUpdatePending,
                     canInteract: interaction.canInteract,
-                    onEnabledChanged: SesoriChatActions.maybeOf(context) != null
-                        ? null
-                        : (enabled) =>
-                              unawaited(context.read<SessionDetailCubit>().setAutoContinuation(enabled: enabled)),
+                    onEnabledChanged: (enabled) =>
+                        unawaited(context.read<SessionDetailCubit>().setAutoContinuation(enabled: enabled)),
                   ),
                 _buildHarnessNotice(interaction: interaction, historyUnavailable: true),
               ],

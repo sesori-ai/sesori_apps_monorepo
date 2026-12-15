@@ -32,10 +32,7 @@ class const SessionAutoContinuationNotice({
   required final SessionAutoContinuationView? view,
   required final bool updating,
   required final bool canInteract,
-
-  /// Turns the session's own switch on or off; null in Sesori's chat, whose
-  /// sessions follow the one switch in Settings › Check-ins.
-  required final ValueChanged<bool>? onEnabledChanged,
+  required final ValueChanged<bool> onEnabledChanged,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -46,10 +43,17 @@ class const SessionAutoContinuationNotice({
     final prego = context.prego;
     final available = current.availability == AutoContinuationAvailability.conditional && canInteract;
     final message = available
-        ? _statusText(context: context, loc: loc, status: status, enabled: current.enabled)
+        ? _statusText(
+            context: context,
+            loc: loc,
+            status: status,
+            enabled: current.enabled,
+            followsComputerSetting: current.followsComputerSetting,
+          )
         : loc.sessionAutoContinuationUnavailable;
-    final onChanged = onEnabledChanged;
-    final canEnable = onChanged != null && !current.enabled && available && status is SessionAutoContinuationResetKnown;
+    // Sesori's and its agents' sessions follow the one switch in Settings › Check-ins.
+    final ownSwitch = !current.followsComputerSetting;
+    final canEnable = ownSwitch && !current.enabled && available && status is SessionAutoContinuationResetKnown;
     final action = current.enabled ? loc.sessionAutoContinuationDisable : loc.sessionAutoContinuationEnable;
     return Semantics(
       container: true,
@@ -80,13 +84,13 @@ class const SessionAutoContinuationNotice({
                         current.enabled ? loc.sessionAutoContinuationOn : loc.sessionAutoContinuationQuotaReached,
                         style: prego.textTheme.textSm.medium,
                       ),
-                      if (current.enabled && onChanged != null)
+                      if (current.enabled && ownSwitch)
                         PregoButtonsSolid(
                           key: const Key("session-auto-continuation-disable"),
                           label: action,
                           hierarchy: PregoButtonsSolidHierarchy.link,
                           size: PregoButtonsSolidSize.sm,
-                          onPressed: updating ? null : () => onChanged(false),
+                          onPressed: updating ? null : () => onEnabledChanged(false),
                         ),
                     ],
                   ),
@@ -101,7 +105,7 @@ class const SessionAutoContinuationNotice({
                       label: action,
                       hierarchy: PregoButtonsSolidHierarchy.secondary,
                       size: PregoButtonsSolidSize.sm,
-                      onPressed: updating ? null : () => onChanged(true),
+                      onPressed: updating ? null : () => onEnabledChanged(true),
                     ),
                   ],
                 ],
@@ -118,13 +122,14 @@ class const SessionAutoContinuationNotice({
     required AppLocalizations loc,
     required SessionAutoContinuationStatus status,
     required bool enabled,
+    required bool followsComputerSetting,
   }) => switch (status) {
     // The card is hidden for these; the model-row chip explains them.
     SessionAutoContinuationIdle() || SessionAutoContinuationSubmitted() => null,
     SessionAutoContinuationResetKnown(:final continueAt) =>
       enabled
           ? loc.sessionAutoContinuationScheduled(context.formatDateTime(ms: continueAt))
-          : onEnabledChanged == null
+          : followsComputerSetting
           ? loc.sessionAutoContinuationOffInSettings(context.formatDateTime(ms: continueAt))
           : loc.sessionAutoContinuationOffer(context.formatDateTime(ms: continueAt)),
     SessionAutoContinuationResetUnknown() => loc.sessionAutoContinuationResetUnknown,

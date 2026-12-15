@@ -30,7 +30,6 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/in_memory_bridge_settings_api.dart";
-import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
@@ -62,8 +61,6 @@ void main() {
     records = _OutcomeRepository(
       dao: SessionContinuationDao(database: db),
       runtime: runtime,
-      agents: FakeSesoriAgents(roles: roles),
-      settings: bridgeSettings,
     );
     sessions = _Sessions();
     history = _History();
@@ -77,8 +74,8 @@ void main() {
       continuations: records,
       interruptions: const NoSessionInterruptions(),
       pullRequestWatches: createTestPullRequestWatches(database: db),
-      settings: await loadTestBridgeSettings(config: null),
-      agents: await loadTestSesoriAgents(database: db),
+      settings: bridgeSettings,
+      agents: FakeSesoriAgents(roles: roles),
       resetBuffer: const Duration(minutes: 2),
     );
     now = observed;
@@ -156,6 +153,7 @@ void main() {
     await observe(resetAt: reset);
     expect((await records.read(sessionId: "session")).enabled, isFalse);
     expect((await views.get(sessionId: "session")).autoContinuation?.enabled, isTrue);
+    expect((await views.get(sessionId: "session")).autoContinuation?.followsComputerSetting, isTrue);
     now = reset.add(const Duration(minutes: 2));
     await service.runDue();
     expect(prompts.sent, hasLength(1));
@@ -183,6 +181,43 @@ void main() {
     now = reset.add(const Duration(minutes: 2));
     await service.runDue();
     expect(prompts.sent, hasLength(1));
+  });
+
+  test("the computer's switch turning off while history is read stops the send", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await observe(resetAt: reset);
+    sessions.onHistory = () =>
+        bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(autoContinueAfterQuota: false));
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, isEmpty);
+    expect((await records.read(sessionId: "session")).outcome, isA<SessionContinuationResetKnown>());
+  });
+
+  test("changing the computer's switch republishes Sesori's sessions only", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await observe(resetAt: reset);
+    await insertTestSession(
+      db: db,
+      sessionId: "plain",
+      backendSessionId: "plain-backend",
+      pluginId: "plugin",
+      projectId: "/fixture",
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+    await service.setEnabled(sessionId: "plain", enabled: true);
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(autoContinueAfterQuota: false));
+    mutations.sessions.clear();
+    await service.publishComputerSwitchChange();
+    expect(mutations.sessions.map((session) => (session.id, session.autoContinuation?.enabled)), [
+      ("session", false),
+    ]);
   });
 
   test("toggle route returns durable state and explicitly rejects unavailable enabling", () async {
@@ -265,8 +300,6 @@ void main() {
     final reloaded = SessionContinuationRepository(
       dao: SessionContinuationDao(database: db),
       runtime: runtime,
-      agents: const FakeSesoriAgents(),
-      settings: createTestBridgeSettingsRepository(),
     );
     expect((await reloaded.read(sessionId: "session")).outcome, isA<SessionContinuationSubmitted>());
   });
@@ -297,8 +330,6 @@ void main() {
     final reloaded = SessionContinuationRepository(
       dao: SessionContinuationDao(database: db),
       runtime: runtime,
-      agents: const FakeSesoriAgents(),
-      settings: createTestBridgeSettingsRepository(),
     );
     final paused = (await reloaded.read(sessionId: "session")).outcome as SessionContinuationPaused;
     expect(paused.recheckAt, now.add(const Duration(minutes: 5)));
@@ -475,8 +506,6 @@ void main() {
 class _OutcomeRepository({
   required super.dao,
   required super.runtime,
-  required super.agents,
-  required super.settings,
 }) extends SessionContinuationRepository {
   bool failSubmitted = false;
   @override
@@ -496,7 +525,7 @@ class _Sessions() implements SessionRepository {
   int historyCalls = 0;
   String errorId = "quota-error";
   Object? historyError;
-  void Function()? onHistory;
+  FutureOr<void> Function()? onHistory;
   @override
   AutoContinuationAvailability quotaReportingAvailability({required String pluginId}) => availability;
   @override
@@ -535,7 +564,7 @@ class _Sessions() implements SessionRepository {
   @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {
     historyCalls++;
-    onHistory?.call();
+    await onHistory?.call();
     if (historyError case final error?) throw error;
     return (
       messages: [

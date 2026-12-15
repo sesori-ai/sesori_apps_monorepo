@@ -272,7 +272,10 @@ class const DesktopSessionDetailView({
                       !(state is SessionDetailLoaded && state.isArchived),
                 ),
               ),
-            if (!readOnly && session.time?.archived == null && !(state is SessionDetailLoaded && state.isArchived))
+            if (!readOnly &&
+                session.time?.archived == null &&
+                !(state is SessionDetailLoaded && state.isArchived) &&
+                session.autoContinuation?.followsComputerSetting != true)
               sessionAutoContinuationMenuEntry(context: context, session: session),
           ];
     return DesktopPageToolbar(

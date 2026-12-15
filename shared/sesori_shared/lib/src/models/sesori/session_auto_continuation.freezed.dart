@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SessionAutoContinuationView {
 
- bool get enabled;@JsonKey(unknownEnumValue: AutoContinuationAvailability.unknown) AutoContinuationAvailability get availability; SessionAutoContinuationStatus get status;
+ bool get enabled;@JsonKey(unknownEnumValue: AutoContinuationAvailability.unknown) AutoContinuationAvailability get availability; SessionAutoContinuationStatus get status;/// True when the computer's switch in the check-in settings decides, as for
+/// Sesori's and its agents' sessions; the session's own switch is then ignored.
+ bool get followsComputerSetting;
 
   /// Serializes this SessionAutoContinuationView to a JSON map.
   Map<String, dynamic> toJson();
@@ -25,20 +27,20 @@ mixin _$SessionAutoContinuationView {
 @override
 bool operator ==(Object other) {
   final _this = this as SessionAutoContinuationView;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionAutoContinuationView&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.availability, _this.availability) || other.availability == _this.availability)&&(identical(other.status, _this.status) || other.status == _this.status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionAutoContinuationView&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.availability, _this.availability) || other.availability == _this.availability)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.followsComputerSetting, _this.followsComputerSetting) || other.followsComputerSetting == _this.followsComputerSetting));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SessionAutoContinuationView;
-  return Object.hash(runtimeType,_this.enabled,_this.availability,_this.status);
+  return Object.hash(runtimeType,_this.enabled,_this.availability,_this.status,_this.followsComputerSetting);
 }
 
 @override
 String toString() {
   final _this = this as SessionAutoContinuationView;
-  return 'SessionAutoContinuationView(enabled: ${_this.enabled}, availability: ${_this.availability}, status: ${_this.status})';
+  return 'SessionAutoContinuationView(enabled: ${_this.enabled}, availability: ${_this.availability}, status: ${_this.status}, followsComputerSetting: ${_this.followsComputerSetting})';
 }
 
 
@@ -52,12 +54,15 @@ String toString() {
 @JsonSerializable()
 
 class _SessionAutoContinuationView implements SessionAutoContinuationView {
-  const _SessionAutoContinuationView({required this.enabled, @JsonKey(unknownEnumValue: AutoContinuationAvailability.unknown) required this.availability, required this.status});
+  const _SessionAutoContinuationView({required this.enabled, @JsonKey(unknownEnumValue: AutoContinuationAvailability.unknown) required this.availability, required this.status, this.followsComputerSetting = false});
   factory _SessionAutoContinuationView.fromJson(Map<String, dynamic> json) => _$SessionAutoContinuationViewFromJson(json);
 
 @override final  bool enabled;
 @override@JsonKey(unknownEnumValue: AutoContinuationAvailability.unknown) final  AutoContinuationAvailability availability;
 @override final  SessionAutoContinuationStatus status;
+/// True when the computer's switch in the check-in settings decides, as for
+/// Sesori's and its agents' sessions; the session's own switch is then ignored.
+@override@JsonKey() final  bool followsComputerSetting;
 
 
 @override
@@ -67,18 +72,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionAutoContinuationView&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.availability, availability) || other.availability == availability)&&(identical(other.status, status) || other.status == status));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionAutoContinuationView&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.availability, availability) || other.availability == availability)&&(identical(other.status, status) || other.status == status)&&(identical(other.followsComputerSetting, followsComputerSetting) || other.followsComputerSetting == followsComputerSetting));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,enabled,availability,status);
+    return Object.hash(runtimeType,enabled,availability,status,followsComputerSetting);
 }
 
 @override
 String toString() {
-    return 'SessionAutoContinuationView(enabled: $enabled, availability: $availability, status: $status)';
+    return 'SessionAutoContinuationView(enabled: $enabled, availability: $availability, status: $status, followsComputerSetting: $followsComputerSetting)';
 }
 
 

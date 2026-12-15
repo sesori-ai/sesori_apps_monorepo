@@ -610,8 +610,6 @@ class Orchestrator({
     final sessionContinuations = SessionContinuationRepository(
       dao: SessionContinuationDao(database: _database),
       runtime: _pluginRuntime,
-      agents: _sesoriAgents,
-      settings: _bridgeSettingsRepository,
     );
     final scheduledTaskRepository = ScheduledTaskRepository(dao: ScheduledTaskDao(database: _database));
     final sessionInterruptions = SessionInterruptionRepository(
@@ -874,7 +872,10 @@ class Orchestrator({
       pauseRecheckDelay: const Duration(minutes: 5),
       clock: clock,
     );
-    final sessionContinuationTimer = SessionContinuationTimerListener(service: sessionContinuationService);
+    final sessionContinuationTimer = SessionContinuationTimerListener(
+      service: sessionContinuationService,
+      settingsChanges: _bridgeSettingsRepository.settingsChanges,
+    );
     final sessionAbortService = SessionAbortService(
       continuations: sessionContinuations,
       views: sessionViews,

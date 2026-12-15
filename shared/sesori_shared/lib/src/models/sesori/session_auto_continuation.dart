@@ -31,6 +31,12 @@ sealed class SessionAutoContinuationView with _$SessionAutoContinuationView {
     required bool enabled,
     @JsonKey(unknownEnumValue: AutoContinuationAvailability.unknown) required AutoContinuationAvailability availability,
     required SessionAutoContinuationStatus status,
+
+    /// True when the computer's switch in the check-in settings decides, as for
+    /// Sesori's and its agents' sessions; the session's own switch is then ignored.
+    // COMPATIBILITY 2026-12-15 (v2.0.0): Bridges before 2.0 omit this; their sessions all use their own switch.
+    // Require it once the minimum supported bridge always sends it.
+    @Default(false) bool followsComputerSetting,
   }) = _SessionAutoContinuationView;
 
   factory fromJson(Map<String, dynamic> json) => _$SessionAutoContinuationViewFromJson(json);

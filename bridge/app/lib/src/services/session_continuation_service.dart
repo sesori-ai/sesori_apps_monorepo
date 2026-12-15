@@ -99,11 +99,12 @@ class const SessionContinuationService({
 
   Future<void> runDue() async {
     final now = _clock.now();
-    final records = await _continuations.readEnabledReadyToCheck(
+    final records = await _continuations.readAllReadyToCheck(
       resetCutoff: now.subtract(_resetBuffer),
       pausedRecheckCutoff: now,
     );
     for (final record in records) {
+      if (!_continues(record: record)) continue;
       try {
         await _operations.dispatch(
           sessionId: record.sessionId,
@@ -123,7 +124,7 @@ class const SessionContinuationService({
       resetCutoff: now.subtract(_resetBuffer),
       pausedRecheckCutoff: now,
     );
-    if (record == null) return;
+    if (record == null || !_continues(record: record)) return;
     final (errorMessageId, observedAt, resetAt) = switch (record.outcome) {
       SessionContinuationResetKnown(:final errorMessageId, :final observedAt, :final resetAt) ||
       SessionContinuationPaused(
@@ -169,6 +170,9 @@ class const SessionContinuationService({
       await pause(reason: _pauseReason(readiness: finalReadiness));
       return;
     }
+    // The computer's switch is saved outside the session lane, so it may have
+    // turned off while history was read.
+    if (!_continues(record: record)) return;
     final promptId = SessionPromptService.generatePromptId();
     await _continuations.writeOutcomeAlreadyReserved(
       record: record,
@@ -223,6 +227,17 @@ class const SessionContinuationService({
       Log.w("Could not record accepted quota continuation for session $sessionId, prompt $promptId", error, stackTrace);
     }
     await _publish(sessionId: sessionId);
+  }
+
+  bool _continues({required SessionContinuationRecord record}) =>
+      _views.continuesAfterQuota(sessionId: record.sessionId, enabled: record.enabled);
+
+  /// Republishes Sesori's sessions after the computer's switch changes, so a
+  /// card that is already showing follows it.
+  Future<void> publishComputerSwitchChange() async {
+    for (final record in await _continuations.readAll()) {
+      if (_views.followsComputerSetting(sessionId: record.sessionId)) await _publish(sessionId: record.sessionId);
+    }
   }
 
   Future<SessionReadiness> _readiness({required String sessionId}) async {

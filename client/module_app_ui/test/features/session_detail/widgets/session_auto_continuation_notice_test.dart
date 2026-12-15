@@ -21,12 +21,18 @@ void main() {
     required bool enabled,
     required SessionAutoContinuationStatus status,
     AutoContinuationAvailability availability = AutoContinuationAvailability.conditional,
-  }) => SessionAutoContinuationView(enabled: enabled, availability: availability, status: status);
+    bool followsComputerSetting = false,
+  }) => SessionAutoContinuationView(
+    enabled: enabled,
+    availability: availability,
+    status: status,
+    followsComputerSetting: followsComputerSetting,
+  );
 
   Future<void> pumpNotice(
     WidgetTester tester, {
     required SessionAutoContinuationView? view,
-    required ValueChanged<bool>? onChanged,
+    required ValueChanged<bool> onChanged,
     bool updating = false,
     double textScale = 1,
   }) => tester.pumpWidget(
@@ -66,11 +72,19 @@ void main() {
     expect(changed, isTrue);
   });
 
-  testWidgets("in Sesori's chat the card points to the computer's switch instead of a session toggle", (tester) async {
-    await pumpNotice(tester, view: view(enabled: false, status: known), onChanged: null);
+  testWidgets("a session following the computer's switch points to it instead of a session toggle", (tester) async {
+    await pumpNotice(
+      tester,
+      view: view(enabled: false, status: known, followsComputerSetting: true),
+      onChanged: (_) => fail("the session's own switch is not offered"),
+    );
     expect(find.textContaining("Settings › Check-ins"), findsOneWidget);
     expect(find.byKey(const Key("session-auto-continuation-enable")), findsNothing);
-    await pumpNotice(tester, view: view(enabled: true, status: known), onChanged: null);
+    await pumpNotice(
+      tester,
+      view: view(enabled: true, status: known, followsComputerSetting: true),
+      onChanged: (_) => fail("the session's own switch is not offered"),
+    );
     expect(find.text("Auto continuation on"), findsOneWidget);
     expect(find.byKey(const Key("session-auto-continuation-disable")), findsNothing);
   });
