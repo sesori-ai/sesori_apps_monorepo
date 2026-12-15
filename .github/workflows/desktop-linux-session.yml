@@ -157,7 +157,7 @@ jobs:
         env:
           # Same digests as the producer's install fixtures; the tooling test keeps them in step.
           DEBIAN_IMAGE: docker.io/library/debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
-          FEDORA_IMAGE: registry.fedoraproject.org/fedora@sha256:cf8ee9c9b81ace2c8f9d8d61508bbced7deba4c98d683b5635633c2f8c796bf7
+          FEDORA_IMAGE: registry.fedoraproject.org/fedora@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625
         run: |
           set -euo pipefail
           for row in "debian-13|deb|$DEBIAN_IMAGE" "fedora-44|rpm|$FEDORA_IMAGE"; do
@@ -173,7 +173,7 @@ jobs:
           done
       - name: Replace the portable AppImage on native Arch Linux with a Plasma 6 tray host
         env:
-          ARCH_X64_IMAGE: docker.io/library/archlinux@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
+          ARCH_X64_IMAGE: docker.io/library/archlinux@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
           # Arch has no official ARM64 image. Import the community Arch Linux ARM rootfs only after its
           # build-system signature verifies against this pinned primary fingerprint.
           ARCH_ARM_SIGNER: 68B3537F39A313B3E574D06777193F152BDBE6A6
