@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 import "../../logging/logging.dart";
 import "../../routing/app_routes.dart";
@@ -12,7 +13,10 @@ import "splash_state.dart";
 /// Splash stays intentionally lightweight: it never calls the auth server and
 /// never validates tokens over the network. Downstream screens and services
 /// own real connection/auth validation.
-class SplashCubit(final AuthSession _authSession) extends Cubit<SplashState> {
+class SplashCubit({
+  required final AuthSession _authSession,
+  required final FailureReporter _failureReporter,
+}) extends Cubit<SplashState> {
   /// The token reads go through native secure storage, which has no timeout of
   /// its own. A read that never returns must not hold the splash forever.
   static const sessionCheckTimeout = Duration(seconds: 10);
@@ -39,6 +43,20 @@ class SplashCubit(final AuthSession _authSession) extends Cubit<SplashState> {
             if (isClosed) return;
             if (error is TimeoutException) {
               loge("Splash: local session check timed out", error, stackTrace);
+              unawaited(
+                _failureReporter
+                    .recordFailure(
+                      error: error,
+                      stackTrace: stackTrace,
+                      uniqueIdentifier: "splash_session_check_timeout",
+                      fatal: false,
+                      reason: "Splash local session check timed out",
+                      information: const [],
+                    )
+                    .catchError((Object error, StackTrace stackTrace) {
+                      logw("Failed to record splash session check timeout", error, stackTrace);
+                    }),
+              );
               emit(const SplashState.timedOut());
               return;
             }

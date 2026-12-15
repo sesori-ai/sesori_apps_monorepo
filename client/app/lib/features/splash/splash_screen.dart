@@ -14,7 +14,7 @@ class const SplashScreen({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => SplashCubit(getIt()),
+      create: (_) => SplashCubit(authSession: getIt(), failureReporter: getIt()),
       child: const _SplashScreenBody(),
     );
   }
