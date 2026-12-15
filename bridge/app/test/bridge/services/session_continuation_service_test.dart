@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_continuation_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_wake_up_dao.dart";
@@ -17,11 +18,14 @@ import "package:sesori_bridge/src/repositories/session_interruption_repository.d
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/set_session_auto_continuation_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/chat_history_service.dart";
+import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/session_continuation_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/session_view_service.dart";
@@ -90,6 +94,14 @@ void main() {
       prompts: prompts,
       mutations: mutations,
       settings: bridgeSettings,
+      checkIns: CheckInService(
+        profiles: await loadTestSesoriProfiles(database: db),
+        agents: FakeSesoriAgents(roles: roles),
+        work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
+        settings: bridgeSettings,
+        notices: const _UnusedNotices(),
+        clock: Clock(() => now),
+      ),
       resetBuffer: const Duration(minutes: 2),
       pauseRecheckDelay: const Duration(minutes: 5),
       clock: Clock(() => now),
@@ -173,6 +185,59 @@ void main() {
     );
     expect((await views.get(sessionId: "session")).autoContinuation?.enabled, isFalse);
     now = now.add(const Duration(hours: 1, minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+  });
+
+  Future<void> observeNext({required String errorId}) async {
+    sessions.errorId = errorId;
+    await service.observeQuota(
+      sessionId: "session",
+      pluginId: "plugin",
+      generation: 1,
+      errorMessageId: errorId,
+      observedAt: now,
+      resetAt: now.add(const Duration(hours: 1)),
+    );
+    now = now.add(const Duration(hours: 1, minutes: 2));
+  }
+
+  test("Sesori's continuations count toward the daily cap and wait for the next day once it is used up", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 1));
+    await observe(resetAt: reset);
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+
+    await observeNext(errorId: "next-quota-error");
+    await service.runDue();
+    expect(prompts.sent, hasLength(1), reason: "the day's one proactive turn is used up");
+    expect((await records.read(sessionId: "session")).outcome, isA<SessionContinuationResetKnown>());
+
+    now = DateTime(now.year, now.month, now.day + 1, 9);
+    await service.runDue();
+    expect(prompts.sent, hasLength(2));
+  });
+
+  test("quiet hours do not hold Sesori's continuations", () async {
+    roles["session"] = SesoriAgentRole.orchestrator;
+    expect(CheckInService.quotaContinuationWaitsOutQuietHours, isFalse);
+    await bridgeSettings.updateCheckIns(
+      checkIns: CheckInSettings.defaults.copyWith(
+        quietHours: const CheckInQuietHours(startMinute: 0, endMinute: 24 * 60 - 1),
+      ),
+    );
+    await observe(resetAt: reset);
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+  });
+
+  test("a plain session's continuation is not limited by the daily cap", () async {
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 0));
+    await arm();
+    now = reset.add(const Duration(minutes: 2));
     await service.runDue();
     expect(prompts.sent, hasLength(1));
   });
@@ -705,6 +770,11 @@ class _Mutations() implements SessionMutationDispatcher {
   final List<Session> sessions = [];
   @override
   void continuationUpdated({required Session session}) => sessions.add(session);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class const _UnusedNotices() implements SessionNoticeService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

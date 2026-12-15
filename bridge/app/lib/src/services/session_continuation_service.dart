@@ -10,6 +10,7 @@ import "../repositories/models/session_readiness.dart";
 import "../repositories/session_continuation_repository.dart";
 import "../repositories/session_repository.dart";
 import "chat_history_service.dart";
+import "check_in_service.dart";
 import "session_mutation_dispatcher.dart";
 import "session_operation_dispatcher.dart";
 import "session_prompt_service.dart";
@@ -37,6 +38,7 @@ class const SessionContinuationService({
   required final SessionPromptService _prompts,
   required final SessionMutationDispatcher _mutations,
   required final BridgeSettingsRepository _settings,
+  required final CheckInService _checkIns,
   required final Duration _resetBuffer,
   required final Duration _pauseRecheckDelay,
   required final Clock _clock,
@@ -206,6 +208,8 @@ class const SessionContinuationService({
     // The computer's switch is saved outside the session lane, so it may have
     // turned off while history was read.
     if (!_continues(record: record)) return;
+    // A used-up daily cap holds Sesori's sessions; the next tick checks again.
+    if (!_checkIns.allowQuotaContinuation(sessionId: sessionId)) return;
     final promptId = SessionPromptService.generatePromptId();
     await _continuations.writeOutcomeAlreadyReserved(
       record: record,
