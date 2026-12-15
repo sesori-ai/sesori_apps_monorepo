@@ -1679,7 +1679,11 @@ void main() {
     await tester.tap(find.byKey(const Key("harness_management_refresh_opencode")));
     await tester.pump();
 
-    expect(tester.widget<PregoGroupedRow>(find.byKey(const Key("harness_management_refresh_opencode"))).onTap, isNull);
+    // A second tap says why instead of sending another check.
+    await tester.tap(find.byKey(const Key("harness_management_refresh_opencode")));
+    await tester.pump();
+    expect(find.text("Wait for the current action to finish."), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
     await _showDetail(tester, "future-harness");
     final restart = find.byKey(const Key("harness_management_restart_future-harness"));
     expect(tester.widget<PregoGroupedRow>(restart).onTap, isNotNull);

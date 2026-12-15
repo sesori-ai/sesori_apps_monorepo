@@ -3656,11 +3656,15 @@
   "harnessAccountsNewAccount": "new account",
   "@harnessAccountsNewAccount": {"description": "Fills harnessAccountsContinueSignIn for an account being added without a name."},
   "harnessAccountsFinishSignInFirst": "Finish or cancel the current sign-in first.",
-  "@harnessAccountsFinishSignInFirst": {"description": "Toast answering a tap on Add account, Sign in again or Log in while another sign-in is still open."},
+  "@harnessAccountsFinishSignInFirst": {"description": "Toast answering a tap on Add account, Sign in again or Log in while another sign-in is still open, and on Restart, Check setup, Idle timeout or an account's Remove while this harness's sign-in is."},
   "harnessSignInWaitsForAction": "Wait for the current action to finish before signing in.",
   "@harnessSignInWaitsForAction": {"description": "Toast answering a tap on Add account, Sign in again or Log in while a harness action, such as a restart, is still running."},
   "harnessSignInWaitsForInstall": "Wait for the install to finish before signing in.",
   "@harnessSignInWaitsForInstall": {"description": "Toast answering a tap on Add account, Sign in again or Log in while the harness is installing."},
   "harnessSignInNeedsReadyHarness": "Signing in needs the harness set up and ready first.",
-  "@harnessSignInNeedsReadyHarness": {"description": "Toast answering a tap on Add account or Sign in again while the harness's setup is not ready, such as when it is missing or needs its own login."}
+  "@harnessSignInNeedsReadyHarness": {"description": "Toast answering a tap on Add account or Sign in again while the harness's setup is not ready, such as when it is missing or needs its own login."},
+  "harnessWaitsForAction": "Wait for the current action to finish.",
+  "@harnessWaitsForAction": {"description": "Toast answering a tap on a harness's Restart, Check setup, Idle timeout or an account's Remove while another harness action, such as a restart, is still running."},
+  "harnessWaitsForInstall": "Wait for the install to finish.",
+  "@harnessWaitsForInstall": {"description": "Toast answering a tap on a harness's Restart, Check setup, Idle timeout or an account's Remove while the harness is installing."}
 }

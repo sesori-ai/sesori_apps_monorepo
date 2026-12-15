@@ -27,9 +27,11 @@ sealed class SesoriAgentPage with _$SesoriAgentPage {
     /// The project its session belongs to, which opens the session.
     required String projectId,
 
-    /// The added account its session runs on, as the harness snapshot last
-    /// listed it; null on the computer's own login.
-    required HarnessAccountSummary? account,
+    /// The harness its session runs on.
+    required String pluginId,
+
+    /// The added account its session runs on; null on the computer's own login.
+    required String? accountId,
 
     /// The model and effort its next turn runs on, or null when its session
     /// has none stored yet.

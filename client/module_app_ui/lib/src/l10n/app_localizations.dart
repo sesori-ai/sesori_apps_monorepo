@@ -10060,7 +10060,7 @@ abstract class AppLocalizations {
   /// **'new account'**
   String get harnessAccountsNewAccount;
 
-  /// Toast answering a tap on Add account, Sign in again or Log in while another sign-in is still open.
+  /// Toast answering a tap on Add account, Sign in again or Log in while another sign-in is still open, and on Restart, Check setup, Idle timeout or an account's Remove while this harness's sign-in is.
   ///
   /// In en, this message translates to:
   /// **'Finish or cancel the current sign-in first.'**
@@ -10083,6 +10083,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signing in needs the harness set up and ready first.'**
   String get harnessSignInNeedsReadyHarness;
+
+  /// Toast answering a tap on a harness's Restart, Check setup, Idle timeout or an account's Remove while another harness action, such as a restart, is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the current action to finish.'**
+  String get harnessWaitsForAction;
+
+  /// Toast answering a tap on a harness's Restart, Check setup, Idle timeout or an account's Remove while the harness is installing.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the install to finish.'**
+  String get harnessWaitsForInstall;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -5960,4 +5960,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessSignInNeedsReadyHarness => 'Signing in needs the harness set up and ready first.';
+
+  @override
+  String get harnessWaitsForAction => 'Wait for the current action to finish.';
+
+  @override
+  String get harnessWaitsForInstall => 'Wait for the install to finish.';
 }

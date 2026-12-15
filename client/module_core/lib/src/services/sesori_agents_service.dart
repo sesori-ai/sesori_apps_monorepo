@@ -81,6 +81,13 @@ class SesoriAgentsService({
   /// [agentId]'s page in [profileId]. An agent missing from the roster is
   /// missing even when its other loads fail, since those answer 404 for it.
   /// Without its pull requests the page still loads, carrying why they failed.
+  /// The added account [accountId] of harness [pluginId], following the
+  /// harness snapshots: null until they list it, and on the computer's own login.
+  Stream<HarnessAccountSummary?> account({required String pluginId, required String? accountId}) =>
+      _pluginManagementService.snapshots
+          .map((snapshot) => snapshot.account(pluginId: pluginId, accountId: accountId))
+          .distinct();
+
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
     final agentsLoad = _agentsRepository.loadAgentList(profileId: profileId);
     final (list, session, work, skills, calendar, watches) = await (
@@ -123,10 +130,8 @@ class SesoriAgentsService({
               ErrorResponse(:final error) => ApiResponse.error(error),
             },
             projectId: session.projectID,
-            account: _pluginManagementService.snapshots.valueOrNull?.account(
-              pluginId: session.pluginId,
-              accountId: session.accountId,
-            ),
+            pluginId: session.pluginId,
+            accountId: session.accountId,
             model: session.promptDefaults?.model,
             canSetModel: supportsSetModel,
             harnesses: harnesses,

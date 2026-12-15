@@ -1217,6 +1217,41 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets("Remove and the harness controls say why while another action runs", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex]);
+      final restart = Completer<PluginManagementMutationResult>();
+      when(
+        () => service.command(
+          pluginId: Harness.codex.name,
+          request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        ),
+      ).thenAnswer((_) => restart.future);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      unawaited(cubit.restart(pluginId: Harness.codex.name));
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+      await tester.pumpAndSettle();
+      const waits = "Wait for the current action to finish.";
+      await expectHold(tester: tester, tap: find.byKey(const Key("harness_account_remove_work")), reason: waits);
+      for (final control in ["refresh", "restart", "timeout"]) {
+        final row = find.byKey(Key("harness_management_${control}_${Harness.codex.name}"));
+        await tester.ensureVisible(row);
+        await tester.pumpAndSettle();
+        await expectHold(tester: tester, tap: row, reason: waits);
+      }
+      verifyNever(
+        () => service.removeAccount(
+          pluginId: any(named: "pluginId"),
+          accountId: any(named: "accountId"),
+        ),
+      );
+      restart.complete(const PluginManagementMutationResult.uncertain());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets("lists the computer's login and each added account", (tester) async {
       phone(tester: tester);
       publish(plugins: [codex]);
@@ -1310,6 +1345,43 @@ void main() {
       expect(find.text("Add account"), findsNothing);
       expect(find.text("Continue sign-in: Work"), findsOneWidget);
       await tester.tap(find.byKey(Key("harness_accounts_view_sign_in_${Harness.codex.name}")));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
+    });
+
+    testWidgets("a dismissed computer sign-in names the computer's login on its row", (tester) async {
+      phone(tester: tester);
+      publish(
+        plugins: [
+          codex.copyWith(
+            setup: codex.setup.copyWith(state: PluginSetupState.authenticationRequired),
+            managementCapabilities: {...codex.managementCapabilities, PluginManagementCapability.authentication},
+          ),
+        ],
+      );
+      final challenge = PluginAuthenticationDeviceCodeChallenge(
+        verificationUri: Uri.parse("https://auth.example/device"),
+        userCode: "ABCD-EFGH",
+      );
+      authenticationChallenges.add({Harness.codex.name: challenge});
+      const target = PluginAuthenticationTarget.computer();
+      when(
+        () => service.startAuthentication(pluginId: Harness.codex.name, target: target),
+      ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(Duration.zero);
+        await cubit.startAuthentication(pluginId: Harness.codex.name, target: target);
+      });
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      expect(find.text("View sign-in"), findsNothing);
+      final login = find.byKey(Key("harness_authentication_${Harness.codex.name}"));
+      expect(
+        find.descendant(of: login, matching: find.text("Continue sign-in: This computer's login")),
+        findsOneWidget,
+      );
+      await tester.tap(login);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
     });
