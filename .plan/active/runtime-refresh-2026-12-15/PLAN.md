@@ -68,7 +68,9 @@ stays untouched.
    (AGP 9.5.3, KGP 2.5.0, google-services 4.6.0, Crashlytics 3.0.8, app-side deps); the
    CI JDK stays 25. The step number is kept so the other titles stay stable.
 4. a. GitHub Actions, CI toolchains, Docker images, Node and pinned script tools (#3357).
-   b. Move the Fedora qualification fixtures from 44 to 45, with a dispatch qualification run.
+   b. Move the Fedora qualification fixtures from 44 to 45 (#3358). The dispatch
+      qualification runs on `main` right after merge and must pass before the next Linux
+      release; on failure, fix or revert to 44.
 5. Grok Build 1.0.104 → 1.0.112.
 6. Antigravity 1.5.2 → 1.5.29: held, no PR in this run (sign-in blocker above). The
    step number is kept so the other titles stay stable.
@@ -134,7 +136,11 @@ version checks. Also for step 8:
 
 - update-dependencies 7.1: name the tag each fixture digest tracks (`ubuntu:24.04`,
   `debian:13`, `fedora:45`, `archlinux:latest`; record the Fedora tag that passed
-  step 4b's qualification, 44 if 4b does not land); 6.4: `xcode-27` is a GitHub-hosted label.
+  step 4b's qualification, 44 if 4b does not land). 7.2: a fixture moving to a new
+  release runs its dispatch qualification on `main` after merge (the linux-signing
+  environment only deploys from `main`): linux-packaging first, then linux-session with
+  `packaging_run` and `previous_packaging_run`, and it must pass before the next Linux
+  release (the publisher needs the new `fedora-<n>-fixture.json`); 6.4: `xcode-27` is a GitHub-hosted label.
 - harnesses.md Grok: live checks run on 9router with no xAI account; drop the
   "needs authorized credentials" note.
 - harnesses.md Antigravity: the new source (storage.googleapis.com tarballs plus raw
