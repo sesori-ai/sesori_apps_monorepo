@@ -147,7 +147,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   cannot fail session work or desktop startup.
 - Mobile payloads carry category, event type, session, project, computer (bridge id) and, for an agent notification,
   agent identity, and user-visible event content (for an agent notification, its title, body and sender name). Question and
-  permission bodies use backend text; update bodies may include the version.
+  permission bodies use backend text; update bodies may include the version. The bridge shortens every push title to
+  200 and body to 500 characters with "...", the auth server's limits, so a long question or permission still sends.
 
 ## Regression Levels
 

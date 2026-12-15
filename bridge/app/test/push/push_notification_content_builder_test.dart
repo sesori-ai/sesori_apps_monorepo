@@ -103,6 +103,47 @@ void main() {
         equals(NotificationEventType.installationUpdateAvailable),
       );
     });
+
+    group("auth server length limits", () {
+      SendNotificationPayload build({required String title, required String body}) =>
+          contentBuilder.buildNotificationPayload(
+            category: NotificationCategory.aiInteraction,
+            eventType: NotificationEventType.permissionAsked,
+            title: title,
+            body: body,
+            collapseKey: "ai_interaction-global",
+            sessionId: null,
+            projectId: null,
+            bridgeId: null,
+            taskId: null,
+            agentId: null,
+            priority: null,
+          );
+
+      test("keeps a title of exactly 200 and a body of exactly 500 characters unchanged", () {
+        final title = "Ask ${"t" * 196}";
+        final body = "Run ${"a" * 496}";
+        final payload = build(title: title, body: body);
+
+        expect(payload.title, title);
+        expect(payload.body, body);
+      });
+
+      test("cuts a title of 201 and a body of 501 characters mid-word to fit with the ellipsis", () {
+        final payload = build(title: "Ask ${"t" * 197}", body: "Run ${"a" * 497}");
+
+        expect(payload.title, "Ask ${"t" * 193}...");
+        expect(payload.body, "Run ${"a" * 493}...");
+      });
+
+      test("cuts a long body at a nearby word boundary", () {
+        final payload = build(title: "Permission requested", body: "Run this command: ${"word " * 200}");
+
+        expect(payload.body.length, lessThanOrEqualTo(500));
+        expect(payload.body, startsWith("Run this command: word"));
+        expect(payload.body, endsWith("word..."));
+      });
+    });
   });
 
   group("agentNotification", () {
@@ -136,6 +177,14 @@ void main() {
       expect(bodies[TaskRunFailureReason.modelUnavailable], "Couldn't start: the model is no longer offered.");
       expect(bodies[TaskRunFailureReason.startFailed], "Couldn't start this run.");
       expect(bodies[TaskRunFailureReason.unknown], "Couldn't start this run.");
+    });
+
+    test("keeps a task name of exactly 50 characters and cuts one of 51", () {
+      String titleFor(String taskName) =>
+          contentBuilder.scheduledTaskFailure(taskName: taskName, reason: TaskRunFailureReason.startFailed).title;
+
+      expect(titleFor("n" * 50), "n" * 50);
+      expect(titleFor("n" * 51), "${"n" * 50}...");
     });
 
     test("shortens a long task name like a session title", () {

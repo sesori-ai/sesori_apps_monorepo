@@ -126,14 +126,32 @@ class const PushNotificationContentBuilder() {
       agentId: agentId,
     );
 
+    // The auth server rejects a title over 200 or a body over 500 characters,
+    // and a question or permission description can be far longer.
     return SendNotificationPayload(
       category: category,
-      title: title,
-      body: body,
+      title: _fitToLimit(text: title, maxChars: 200),
+      body: _fitToLimit(text: body, maxChars: 500),
       collapseKey: collapseKey,
       data: data,
       priority: priority,
     );
+  }
+
+  /// [text] unchanged when it fits in [maxChars]; otherwise cut so the result
+  /// with its "..." is exactly within [maxChars]. Cuts at the last space in the
+  /// final 40 characters, else mid-word, so one long argument is not dropped.
+  String _fitToLimit({required String text, required int maxChars}) {
+    if (text.length <= maxChars) {
+      return text;
+    }
+    final keep = maxChars - 3;
+    final space = text.lastIndexOf(" ", keep);
+    var cutoff = space >= keep - 40 && space > 0 ? space : keep;
+    // Never split an emoji's surrogate pair.
+    final lastKept = text.codeUnitAt(cutoff - 1);
+    if (lastKept >= 0xD800 && lastKept <= 0xDBFF) cutoff--;
+    return "${text.substring(0, cutoff).trimRight()}...";
   }
 
   /// The push for a scheduled task run that could not start: the task's
