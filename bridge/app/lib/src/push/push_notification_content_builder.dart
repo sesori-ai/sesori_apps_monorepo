@@ -126,10 +126,13 @@ class const PushNotificationContentBuilder() {
       agentId: agentId,
     );
 
+    // The auth server rejects a title over 200 or a body over 500 characters,
+    // and a question or permission description can be far longer. Leave room
+    // for the "..." truncateTitle appends.
     return SendNotificationPayload(
       category: category,
-      title: title,
-      body: body,
+      title: truncateTitle(title: title, maxChars: 197),
+      body: truncateTitle(title: body, maxChars: 497),
       collapseKey: collapseKey,
       data: data,
       priority: priority,

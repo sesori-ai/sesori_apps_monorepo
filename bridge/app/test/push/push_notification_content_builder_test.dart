@@ -103,6 +103,28 @@ void main() {
         equals(NotificationEventType.installationUpdateAvailable),
       );
     });
+
+    test("shortens a title and body to the auth server's 200 and 500 character limits", () {
+      final payload = contentBuilder.buildNotificationPayload(
+        category: NotificationCategory.aiInteraction,
+        eventType: NotificationEventType.permissionAsked,
+        title: "t" * 300,
+        body: "Run this command: ${"word " * 200}",
+        collapseKey: "ai_interaction-global",
+        sessionId: null,
+        projectId: null,
+        bridgeId: null,
+        taskId: null,
+        agentId: null,
+        priority: null,
+      );
+
+      expect(payload.title.length, lessThanOrEqualTo(200));
+      expect(payload.title, endsWith("..."));
+      expect(payload.body.length, lessThanOrEqualTo(500));
+      expect(payload.body, startsWith("Run this command: word"));
+      expect(payload.body, endsWith("word..."));
+    });
   });
 
   group("agentNotification", () {
