@@ -4,13 +4,13 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show normalizeProjectDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
-import "../api/cursor_catalog_probe_api.dart";
+import "../api/cursor_acp_api.dart";
 import "../models/cursor_catalog_models.dart";
 import "mappers/cursor_catalog_mapper.dart";
 
 /// Layer-2 aggregation and mapping for Cursor catalog discovery.
 class CursorCatalogRepository({
-  required final CursorCatalogProbeApi _api,
+  required final CursorAcpApi _api,
   required String launchScope,
 }) {
   final String _launchScope = normalizeProjectDirectory(directory: launchScope);

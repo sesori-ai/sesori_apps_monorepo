@@ -2,6 +2,7 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:cursor_plugin/src/models/cursor_catalog_models.dart";
 import "package:cursor_plugin/src/services/cursor_catalog_service.dart";
 import "package:cursor_plugin/src/services/cursor_session_options_service.dart";
+import "package:cursor_plugin/src/services/cursor_workspace_trust_service.dart";
 import "package:cursor_plugin/src/trackers/cursor_catalog_tracker.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
@@ -11,18 +12,30 @@ void main() {
     late _FakeCursorCatalogService catalogService;
     late CursorCatalogTracker catalogTracker;
     late AcpCommandTracker commandTracker;
+    late _FakeCursorWorkspaceTrustService workspaceTrust;
     late CursorSessionOptionsService service;
 
     setUp(() {
       catalogService = _FakeCursorCatalogService();
       catalogTracker = CursorCatalogTracker();
       commandTracker = AcpCommandTracker(selectionCommands: const {});
+      workspaceTrust = _FakeCursorWorkspaceTrustService(catalog: catalogService);
       service = CursorSessionOptionsService(
         catalogService: catalogService,
         catalogTracker: catalogTracker,
         commandTracker: commandTracker,
+        workspaceTrust: workspaceTrust,
         launchDirectory: "/repo",
       );
+    });
+
+    test("trusts the selected project before discovery, but not the launch folder", () async {
+      await service.getSessionOptions(projectId: "/project", discoveryMode: PluginSessionOptionsDiscoveryMode.refresh);
+      await service.listCommands(projectId: null);
+
+      expect(workspaceTrust.trusted, [("/project", 0)]);
+      expect(catalogService.refreshedScopes, ["/project"]);
+      expect(catalogService.reusedScopes, ["/repo"]);
     });
 
     test("legacy command discovery primes one scope and preserves compact translation", () async {
@@ -149,6 +162,17 @@ AcpNotification _commandUpdate(List<Map<String, dynamic>> commands) => AcpNotifi
     },
   },
 );
+
+class _FakeCursorWorkspaceTrustService({required final _FakeCursorCatalogService _catalog})
+    implements CursorWorkspaceTrustService {
+  /// Each trusted folder with the number of discovery calls made before it.
+  final List<(String, int)> trusted = [];
+
+  @override
+  Future<void> trust({required String directory}) async {
+    trusted.add((directory, _catalog.reusedScopes.length + _catalog.refreshedScopes.length));
+  }
+}
 
 class _FakeCursorCatalogService() implements CursorCatalogService {
   final List<String> reusedScopes = [];

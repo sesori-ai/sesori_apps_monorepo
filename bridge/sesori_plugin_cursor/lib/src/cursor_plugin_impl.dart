@@ -4,7 +4,7 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
-import "api/cursor_catalog_probe_api.dart";
+import "api/cursor_acp_api.dart";
 import "api/models/cursor_mcp_tool_dto.dart";
 import "cursor_approval_registry.dart";
 import "cursor_binary.dart";
@@ -18,6 +18,7 @@ import "repositories/trackers/cursor_task_replay_tracker.dart";
 import "services/cursor_catalog_service.dart";
 import "services/cursor_session_cleanup_service.dart";
 import "services/cursor_session_options_service.dart";
+import "services/cursor_workspace_trust_service.dart";
 import "trackers/cursor_catalog_tracker.dart";
 
 /// Cursor backend over ACP plus Cursor's config-option model picker.
@@ -39,6 +40,7 @@ class CursorPlugin._({
   required final CursorTaskMapper _taskMapper,
   required super.commandTracker,
   required final CursorSessionCleanupService _sessionCleanupService,
+  required final CursorWorkspaceTrustService _workspaceTrust,
   required super.processFactory,
   required super.sesoriMcp,
 }) extends AcpPlugin implements PersistedSessionCleanupApi {
@@ -56,18 +58,17 @@ class CursorPlugin._({
     required AcpProcessFactory processFactory,
     required SesoriMcpAccess? sesoriMcp,
     required CursorSessionCleanupService sessionCleanupService,
+    required CursorWorkspaceTrustService workspaceTrust,
   }) {
     final launchSpec = CursorBinary.launchSpec(
       binary: binaryPath,
       cwd: launchDirectory,
       apiEndpoint: apiEndpoint,
     );
-    final catalogApi = CursorCatalogProbeApi(
-      client: AcpStdioClient(
-        launchSpec: launchSpec,
-        processFactory: processFactory,
-        logTag: "$pluginId-catalog",
-      ),
+    final catalogApi = CursorAcpApi(
+      launchSpec: launchSpec,
+      processFactory: processFactory,
+      pluginId: pluginId,
     );
     final catalogRepository = CursorCatalogRepository(
       api: catalogApi,
@@ -95,6 +96,7 @@ class CursorPlugin._({
       catalogService: catalogService,
       catalogTracker: catalogTracker,
       commandTracker: commandTracker,
+      workspaceTrust: workspaceTrust,
       launchDirectory: launchDirectory,
     );
     // The mapper needs the plugin's active-turn resolver and the plugin is
@@ -125,6 +127,7 @@ class CursorPlugin._({
       taskMapper: taskMapper,
       commandTracker: commandTracker,
       sessionCleanupService: sessionCleanupService,
+      workspaceTrust: workspaceTrust,
     );
   }
 
@@ -169,6 +172,11 @@ class CursorPlugin._({
       taskMapper: _taskMapper,
     );
   }
+
+  /// Cursor refuses sessions in folders it does not trust; opening a project
+  /// in Sesori trusts it.
+  @override
+  Future<void> prepareSessionDirectory({required String directory}) => _workspaceTrust.trust(directory: directory);
 
   @override
   AcpScopedStopCapability get scopedStopCapability => AcpScopedStopCapability.rootSessionCancel;

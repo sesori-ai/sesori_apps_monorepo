@@ -5,12 +5,14 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "../models/cursor_catalog_models.dart";
 import "../trackers/cursor_catalog_tracker.dart";
 import "cursor_catalog_service.dart";
+import "cursor_workspace_trust_service.dart";
 
 /// Owns Cursor's coherent command, mode, and model option snapshot.
 class CursorSessionOptionsService({
   required final CursorCatalogService _catalogService,
   required final CursorCatalogTracker _catalogTracker,
   required final AcpCommandTracker _commandTracker,
+  required final CursorWorkspaceTrustService _workspaceTrust,
   required String launchDirectory,
 }) {
   static const String compactionCommandName = "compact";
@@ -25,7 +27,7 @@ class CursorSessionOptionsService({
     required String projectId,
     required PluginSessionOptionsDiscoveryMode discoveryMode,
   }) async {
-    final scope = _scope(projectId: projectId);
+    final scope = await _trustedScope(projectId: projectId);
     switch (discoveryMode) {
       case PluginSessionOptionsDiscoveryMode.reuse:
         await _catalogService.ensureCatalog(scope: scope);
@@ -39,17 +41,17 @@ class CursorSessionOptionsService({
   Future<void> warmCatalog() => _catalogService.ensureCatalog(scope: _launchDirectory);
 
   Future<List<PluginCommand>> listCommands({required String? projectId}) async {
-    await _catalogService.ensureCatalog(scope: _scope(projectId: projectId));
+    await _catalogService.ensureCatalog(scope: await _trustedScope(projectId: projectId));
     return _commands();
   }
 
   Future<List<PluginAgent>> listAgents({required String projectId}) async {
-    await _catalogService.ensureCatalog(scope: _scope(projectId: projectId));
+    await _catalogService.ensureCatalog(scope: await _trustedScope(projectId: projectId));
     return _agents();
   }
 
   Future<PluginProvidersResult> listProviders({required String projectId}) async {
-    await _catalogService.ensureCatalog(scope: _scope(projectId: projectId));
+    await _catalogService.ensureCatalog(scope: await _trustedScope(projectId: projectId));
     return _providers();
   }
 
@@ -139,8 +141,15 @@ class CursorSessionOptionsService({
     );
   }
 
-  String _scope({required String? projectId}) {
+  /// The selected project folder, trusted first: when Cursor's account
+  /// catalog falls short, discovery loads sessions in it, and Cursor refuses
+  /// those in an untrusted folder. Without a project it is the launch folder,
+  /// which is not trusted.
+  Future<String> _trustedScope({required String? projectId}) async {
     final trimmed = projectId?.trim();
-    return trimmed == null || trimmed.isEmpty ? _launchDirectory : normalizeProjectDirectory(directory: trimmed);
+    if (trimmed == null || trimmed.isEmpty) return _launchDirectory;
+    final scope = normalizeProjectDirectory(directory: trimmed);
+    await _workspaceTrust.trust(directory: scope);
+    return scope;
   }
 }

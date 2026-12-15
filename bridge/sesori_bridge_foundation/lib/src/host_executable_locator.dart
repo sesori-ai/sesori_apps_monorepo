@@ -42,7 +42,43 @@ class const IoHostExecutableLocator({required final bool? platformIsWindows}) {
     required String? workingDirectory,
   }) {
     if (executable.isEmpty) return HostExecutablePresence.unknown;
+    final (:candidates, :searchedPath) = _candidates(
+      executable: executable,
+      environment: environment,
+      workingDirectory: workingDirectory,
+    );
+    final presence = _inspectCandidates(candidates: candidates);
+    // Without PATH, only a present candidate is conclusive.
+    if (!searchedPath && presence != HostExecutablePresence.present) return HostExecutablePresence.unknown;
+    return presence;
+  }
 
+  /// The absolute path the host would run for [executable], searched the way
+  /// [locate] searches, or null when none is runnable. Unlike [locate], it
+  /// skips what a shell skips: dangling links, folders and, on POSIX, files
+  /// without an execute bit.
+  String? resolve({
+    required String executable,
+    required Map<String, String>? environment,
+    required String? workingDirectory,
+  }) {
+    if (executable.isEmpty) return null;
+    final (:candidates, searchedPath: _) = _candidates(
+      executable: executable,
+      environment: environment,
+      workingDirectory: workingDirectory,
+    );
+    for (final candidate in candidates) {
+      if (_isRunnable(candidate: candidate)) return _paths.normalize(_paths.absolute(candidate));
+    }
+    return null;
+  }
+
+  ({List<String> candidates, bool searchedPath}) _candidates({
+    required String executable,
+    required Map<String, String>? environment,
+    required String? workingDirectory,
+  }) {
     final extensions = isWindows && _paths.extension(executable).isEmpty
         ? (_environmentValue(environment: environment, name: "PATHEXT") ??
                   _environmentValue(environment: Platform.environment, name: "PATHEXT") ??
@@ -62,7 +98,7 @@ class const IoHostExecutableLocator({required final bool? platformIsWindows}) {
         executable: _paths.basename(resolvedExecutable),
         extensions: isWindows && _paths.extension(resolvedExecutable).isEmpty ? ["", ...extensions] : extensions,
       );
-      return _inspectCandidates(candidates: candidates);
+      return (candidates: candidates, searchedPath: true);
     }
 
     final candidates = <String>[];
@@ -78,12 +114,7 @@ class const IoHostExecutableLocator({required final bool? platformIsWindows}) {
     final pathValue =
         _environmentValue(environment: environment, name: "PATH") ??
         _environmentValue(environment: Platform.environment, name: "PATH");
-    if (pathValue == null) {
-      final currentDirectoryPresence = _inspectCandidates(candidates: candidates);
-      return currentDirectoryPresence == HostExecutablePresence.present
-          ? HostExecutablePresence.present
-          : HostExecutablePresence.unknown;
-    }
+    if (pathValue == null) return (candidates: candidates, searchedPath: false);
 
     final baseDirectory = workingDirectory ?? Directory.current.path;
     for (final rawDirectory in pathValue.split(isWindows ? ";" : ":")) {
@@ -100,7 +131,18 @@ class const IoHostExecutableLocator({required final bool? platformIsWindows}) {
         extensions: extensions,
       );
     }
-    return _inspectCandidates(candidates: candidates);
+    return (candidates: candidates, searchedPath: true);
+  }
+
+  bool _isRunnable({required String candidate}) {
+    if (candidate.contains("\u0000")) return false;
+    try {
+      final stat = FileStat.statSync(candidate);
+      // ponytail: any execute bit, not access(X_OK) for this user.
+      return stat.type == FileSystemEntityType.file && (isWindows || stat.mode & 0x49 != 0);
+    } on FileSystemException {
+      return false;
+    }
   }
 
   void _addCandidates({

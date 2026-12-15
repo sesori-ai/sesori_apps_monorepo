@@ -111,7 +111,7 @@ void main() {
       expect(CursorPluginDescriptor.minVersion, "2026.09.23");
       // The managed runtime is the pinned build the manifest installs; the
       // floor above only gates a pre-installed CLI.
-      expect(const CursorRuntimeManifest().bundledVersion.raw, "2026.12.10-bbb5732");
+      expect(const CursorRuntimeManifest().bundledVersion.raw, "2026.12.14-b001b4d");
     });
 
     test("advertises install without an explicit binary override", () {
@@ -474,6 +474,7 @@ void main() {
               required String? apiEndpoint,
               required AcpProcessFactory processFactory,
               required CursorSessionCleanupService sessionCleanupService,
+              required CursorWorkspaceTrustService workspaceTrust,
               required SesoriMcpAccess? sesoriMcp,
             }) {
               handed = sesoriMcp;
@@ -487,6 +488,37 @@ void main() {
       expect(handed, same(host.sesoriMcp));
     });
 
+    for (final (bin, expected) in [
+      ("bin/cursor-agent", p.absolute("bin/cursor-agent")),
+      ("my-cursor-agent", "my-cursor-agent"),
+    ]) {
+      test("hands --cursor-bin $bin to the plugin as $expected", () async {
+        String? handed;
+        final descriptor = CursorPluginDescriptor(
+          buildPlugin:
+              ({
+                required String binaryPath,
+                required String launchDirectory,
+                required String? apiEndpoint,
+                required AcpProcessFactory processFactory,
+                required CursorSessionCleanupService sessionCleanupService,
+                required CursorWorkspaceTrustService workspaceTrust,
+                required SesoriMcpAccess? sesoriMcp,
+              }) {
+                handed = binaryPath;
+                throw StateError("stop after the handoff");
+              },
+        );
+        final host = _StartPluginHost(
+          processes: _ProbeProcessService(spawnError: StateError("no spawn expected")),
+          bin: bin,
+        );
+
+        await expectLater(descriptor.start(host), throwsStateError);
+        expect(handed, expected);
+      });
+    }
+
     test("does not probe persisted sessions before startup reconciliation", () async {
       final spawnedAcpProcesses = <FakeAcpProcess>[];
       final handledFrameIds = <FakeAcpProcess, Set<Object?>>{};
@@ -499,6 +531,7 @@ void main() {
               required String? apiEndpoint,
               required AcpProcessFactory processFactory,
               required CursorSessionCleanupService sessionCleanupService,
+              required CursorWorkspaceTrustService workspaceTrust,
               required SesoriMcpAccess? sesoriMcp,
             }) {
               return CursorPlugin(
@@ -512,6 +545,7 @@ void main() {
                   return process;
                 },
                 sessionCleanupService: sessionCleanupService,
+                workspaceTrust: workspaceTrust,
               );
             },
       );
@@ -573,14 +607,15 @@ void main() {
   });
 }
 
-class _StartPluginHost({@override required final HostProcessService processes}) implements PluginHost {
+class _StartPluginHost({@override required final HostProcessService processes, final String bin = "cursor-agent"})
+    implements PluginHost {
   @override
   final SesoriMcpAccess sesoriMcp = RecordingSesoriMcpAccess(enabled: true);
 
   @override
-  PluginConfig get config => const PluginConfig(
+  PluginConfig get config => PluginConfig(
     values: {
-      CursorPluginDescriptor.binOption: "cursor-agent",
+      CursorPluginDescriptor.binOption: bin,
       CursorPluginDescriptor.apiEndpointOption: null,
     },
   );

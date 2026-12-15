@@ -2,6 +2,7 @@ import "dart:io" as io;
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:http/http.dart" as http;
+import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show
         BinaryDownloadClient,
@@ -9,16 +10,20 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
         HostProcessCommandExecutor,
         IoHostExecutableLocator,
         PlatformTarget,
+        resolveUserHomeDirectory,
         stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
+import "../api/cursor_acp_api.dart";
 import "../api/cursor_session_storage_api.dart";
 import "../cursor_binary.dart";
 import "../cursor_plugin_impl.dart";
 import "../repositories/cursor_session_storage_repository.dart";
+import "../repositories/cursor_workspace_trust_repository.dart";
 import "../services/cursor_session_cleanup_service.dart";
+import "../services/cursor_workspace_trust_service.dart";
 import "cursor_runtime_manifest.dart";
 
 const int _setupProbeOutputLimit = 64 * 1024;
@@ -33,6 +38,7 @@ typedef CursorPluginFactory = CursorPlugin Function({
   required String? apiEndpoint,
   required AcpProcessFactory processFactory,
   required CursorSessionCleanupService sessionCleanupService,
+  required CursorWorkspaceTrustService workspaceTrust,
   required SesoriMcpAccess? sesoriMcp,
 });
 
@@ -42,6 +48,7 @@ CursorPlugin _defaultBuildPlugin({
   required String? apiEndpoint,
   required AcpProcessFactory processFactory,
   required CursorSessionCleanupService sessionCleanupService,
+  required CursorWorkspaceTrustService workspaceTrust,
   required SesoriMcpAccess? sesoriMcp,
 }) {
   return CursorPlugin(
@@ -50,6 +57,7 @@ CursorPlugin _defaultBuildPlugin({
     apiEndpoint: apiEndpoint,
     processFactory: processFactory,
     sessionCleanupService: sessionCleanupService,
+    workspaceTrust: workspaceTrust,
     sesoriMcp: sesoriMcp,
   );
 }
@@ -152,7 +160,10 @@ class const CursorPluginDescriptor({
   String? _explicitBin(PluginConfig config) {
     final value = config.value(binOption)?.trim();
     if (value == null || value.isEmpty || value == CursorBinary.defaultBinary) return null;
-    return value;
+    // A relative path with folders is resolved against the launch directory,
+    // since Cursor processes run in project folders. A bare name stays a
+    // PATH lookup.
+    return p.isRelative(value) && p.split(value).length > 1 ? p.absolute(value) : value;
   }
 
   @override
@@ -432,7 +443,7 @@ class const CursorPluginDescriptor({
     // Precedence: an explicit --cursor-bin wins, then whatever ensureRuntime
     // resolved (a recent PATH CLI or the pinned managed runtime), then the
     // bare PATH name so a failed resolution still produces a clear spawn error.
-    final binaryPath = _explicitBin(config) ?? host.provisionedRuntimePath ?? CursorBinary.defaultBinary;
+    final configuredBinary = _explicitBin(config) ?? host.provisionedRuntimePath ?? CursorBinary.defaultBinary;
     final rawEndpoint = config.value(apiEndpointOption)?.trim();
     final apiEndpoint = (rawEndpoint == null || rawEndpoint.isEmpty) ? null : rawEndpoint;
 
@@ -450,15 +461,38 @@ class const CursorPluginDescriptor({
       environment: host.environment,
     );
 
+    // The bridge seeds the launch directory as an always-present project;
+    // the bridge itself owns all project/session persistence for this
+    // derive-style plugin, so the plugin needs no store of its own.
+    final launchDirectory = io.Directory.current.path;
+    // Pin the binary to an absolute path while the launch folder is the cwd:
+    // the trust process runs in project folders, and on Windows cmd.exe looks
+    // a bare name up in the cwd first, so a repo's own cursor-agent.cmd would
+    // run instead. A binary that is not found stays as given.
+    final binaryPath =
+        const IoHostExecutableLocator(platformIsWindows: null).resolve(
+          executable: configuredBinary,
+          environment: host.environment,
+          workingDirectory: launchDirectory,
+        ) ??
+        configuredBinary;
     final cursor = (_buildPlugin ?? _defaultBuildPlugin)(
       binaryPath: binaryPath,
-      // The bridge seeds the launch directory as an always-present project;
-      // the bridge itself owns all project/session persistence for this
-      // derive-style plugin, so the plugin needs no store of its own.
-      launchDirectory: io.Directory.current.path,
+      launchDirectory: launchDirectory,
       apiEndpoint: apiEndpoint,
       processFactory: processFactory,
       sessionCleanupService: sessionCleanupService,
+      workspaceTrust: CursorWorkspaceTrustService(
+        repository: CursorWorkspaceTrustRepository(
+          api: CursorAcpApi(
+            launchSpec: CursorBinary.launchSpec(binary: binaryPath, cwd: launchDirectory, apiEndpoint: apiEndpoint),
+            processFactory: processFactory,
+            pluginId: CursorPlugin.pluginId,
+          ),
+        ),
+        homeDirectory: resolveUserHomeDirectory(environment: host.environment),
+        pluginId: CursorPlugin.pluginId,
+      ),
       sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
     );
     // Eagerly spawns the agent and runs the ACP handshake (bounded), so the

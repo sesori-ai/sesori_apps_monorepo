@@ -1,14 +1,30 @@
 import "dart:async";
+import "dart:io" show Directory;
 
 import "package:acp_plugin/acp_plugin.dart";
+import "package:path/path.dart" as p;
 
 import "../cursor_binary.dart";
 import "models/cursor_available_models_dto.dart";
 
-/// Layer-1 ACP operations used by Cursor's isolated catalog-probe process.
-class CursorCatalogProbeApi({required final AcpStdioClient _client}) {
+/// Layer-1 access to `cursor-agent acp` outside the live plugin process.
+///
+/// The catalog operations run on one isolated catalog-probe process.
+/// [trustWorkspace] runs its own short-lived process per folder.
+class CursorAcpApi({
+  required final AcpLaunchSpec _launchSpec,
+  required final AcpProcessFactory _processFactory,
+  required final String _pluginId,
+}) {
   static const int _maxPages = 50;
   static const String _listAvailableModelsMethod = "cursor/list_available_models";
+  static const Duration _trustTimeout = Duration(seconds: 30);
+
+  late final AcpStdioClient _client = AcpStdioClient(
+    launchSpec: _launchSpec,
+    processFactory: _processFactory,
+    logTag: "$_pluginId-catalog",
+  );
 
   AcpInitializeResult? _initializeResult;
   bool _disposed = false;
@@ -17,7 +33,7 @@ class CursorCatalogProbeApi({required final AcpStdioClient _client}) {
 
   /// Connects and performs Cursor's ACP v1 initialize/authenticate handshake.
   Future<AcpInitializeResult> open({required Duration timeout}) async {
-    if (_disposed) throw StateError("CursorCatalogProbeApi is disposed");
+    if (_disposed) throw StateError("CursorAcpApi is disposed");
     final stopwatch = Stopwatch()..start();
     if (!_client.isConnected) {
       await _client.reset(gracefulTimeout: Duration.zero);
@@ -75,6 +91,48 @@ class CursorCatalogProbeApi({required final AcpStdioClient _client}) {
     required String cwd,
     required Duration timeout,
   }) => _initializedApi().loadSession(sessionId: sessionId, cwd: cwd, sesoriMcp: null, meta: null, timeout: timeout);
+
+  /// The folder's resolved path, which Cursor checks a session's folder by.
+  Future<String> resolveDirectory({required String directory}) => Directory(directory).resolveSymbolicLinks();
+
+  /// Trusts the resolved folder [directory] in Cursor. The binary must be an
+  /// absolute path.
+  ///
+  /// `cursor-agent acp --trust`, started in a folder, writes Cursor's own trust
+  /// marker for that folder before it serves, so once that short-lived process
+  /// answers `initialize` the folder is trusted for every Cursor process. The
+  /// folder is only the working directory, never an argument: on Windows the
+  /// agent starts through cmd.exe, which would parse characters such as `&` in
+  /// a folder name as commands. Cursor keys the marker by that working
+  /// directory but checks a session's resolved path.
+  Future<void> trustWorkspace({required String directory}) async {
+    // A bare name would be looked up in [directory] first on Windows.
+    if (!p.isAbsolute(_launchSpec.command)) {
+      throw StateError("Cursor binary ${_launchSpec.command} was not found; not starting it in $directory");
+    }
+    final client = AcpStdioClient(
+      launchSpec: AcpLaunchSpec(
+        command: _launchSpec.command,
+        args: [..._launchSpec.args, "--trust"],
+        cwd: directory,
+        includeParentEnvironment: _launchSpec.includeParentEnvironment,
+        environment: _launchSpec.environment,
+      ),
+      processFactory: _processFactory,
+      logTag: "$_pluginId-trust",
+    );
+    try {
+      await client.connect();
+      await AcpAgentApi(client: client).initializeOnly(
+        clientIdentity: acpDefaultClientIdentity,
+        formElicitation: false,
+        capabilityMeta: null,
+        timeout: _trustTimeout,
+      );
+    } finally {
+      await client.dispose(gracefulTimeout: const Duration(seconds: 2));
+    }
+  }
 
   Future<void> reset() async {
     if (_disposed) return;

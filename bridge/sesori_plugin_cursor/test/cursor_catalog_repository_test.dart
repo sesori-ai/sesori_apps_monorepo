@@ -1,16 +1,16 @@
 import "package:acp_plugin/acp_plugin.dart";
-import "package:cursor_plugin/src/api/cursor_catalog_probe_api.dart";
+import "package:cursor_plugin/src/api/cursor_acp_api.dart";
 import "package:cursor_plugin/src/api/models/cursor_available_models_dto.dart";
 import "package:cursor_plugin/src/repositories/cursor_catalog_repository.dart";
 import "package:test/test.dart";
 
 void main() {
   group("CursorCatalogRepository", () {
-    late _FakeCursorCatalogProbeApi api;
+    late _FakeCursorAcpApi api;
     late CursorCatalogRepository repository;
 
     setUp(() {
-      api = _FakeCursorCatalogProbeApi();
+      api = _FakeCursorAcpApi();
       repository = CursorCatalogRepository(
         api: api,
         launchScope: "/launch",
@@ -268,7 +268,7 @@ AcpNewSessionResult _catalogResult({
   });
 }
 
-class _FakeCursorCatalogProbeApi() implements CursorCatalogProbeApi {
+class _FakeCursorAcpApi() implements CursorAcpApi {
   final Map<String?, List<AcpSessionInfo>> sessionsByScope = {};
   final Map<String?, Object> errorsByScope = {};
   final List<String?> listedScopes = [];
@@ -322,4 +322,10 @@ class _FakeCursorCatalogProbeApi() implements CursorCatalogProbeApi {
 
   @override
   Future<void> dispose() async {}
+
+  @override
+  Future<String> resolveDirectory({required String directory}) => throw UnimplementedError();
+
+  @override
+  Future<void> trustWorkspace({required String directory}) => throw UnimplementedError();
 }

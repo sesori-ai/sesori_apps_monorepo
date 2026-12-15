@@ -12,6 +12,7 @@ void main() {
     late FakeAcpProcess fake;
     late CursorPlugin plugin;
     late _FakeCursorSessionCleanupService sessionCleanupService;
+    late _FakeCursorWorkspaceTrustService workspaceTrust;
     late Set<Object?> handledFrameIds;
 
     Map<String, dynamic> catalogResult() => {
@@ -100,6 +101,7 @@ void main() {
     setUp(() {
       fake = FakeAcpProcess();
       sessionCleanupService = _FakeCursorSessionCleanupService();
+      workspaceTrust = _FakeCursorWorkspaceTrustService();
       handledFrameIds = {};
       plugin = CursorPlugin(
         sesoriMcp: null,
@@ -107,6 +109,7 @@ void main() {
         apiEndpoint: null,
         processFactory: (_) async => fake,
         sessionCleanupService: sessionCleanupService,
+        workspaceTrust: workspaceTrust,
       );
     });
 
@@ -155,6 +158,32 @@ void main() {
       respondFrame(await waitForFrame(method), result);
       await pump();
     }
+
+    test("trusts the project folder before session/new", () async {
+      final connecting = plugin.ensureConnected();
+      await respond("initialize", const {
+        "protocolVersion": 1,
+        "agentCapabilities": <String, dynamic>{},
+        "authMethods": <Object?>[],
+      });
+      expect(await connecting, isTrue);
+      final creating = plugin.createSession(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        directory: "/repo",
+        parentSessionId: null,
+        parts: const [],
+        userVisibleText: null,
+        variant: null,
+        agent: null,
+        model: null,
+      );
+      final sessionNew = await waitForFrame("session/new");
+      expect(workspaceTrust.trustedDirectories, ["/repo"]);
+      respondFrame(sessionNew, {"sessionId": "s-trusted"});
+      expect((await creating).id, "s-trusted");
+    });
 
     Future<PluginAbortResult> abort({required String sessionId, required PluginAbortSubAgentPolicy policy}) =>
         plugin.abortSession(
@@ -1546,6 +1575,7 @@ void main() {
         launchDirectory: cwd,
         apiEndpoint: null,
         sessionCleanupService: _FakeCursorSessionCleanupService(),
+        workspaceTrust: _FakeCursorWorkspaceTrustService(),
         processFactory: (_) async {
           final fake = FakeAcpProcess();
           fakes.add(fake);
@@ -1877,6 +1907,15 @@ void main() {
       );
     });
   });
+}
+
+class _FakeCursorWorkspaceTrustService() implements CursorWorkspaceTrustService {
+  final List<String> trustedDirectories = [];
+
+  @override
+  Future<void> trust({required String directory}) async {
+    trustedDirectories.add(directory);
+  }
 }
 
 class _FakeCursorSessionCleanupService() implements CursorSessionCleanupService {

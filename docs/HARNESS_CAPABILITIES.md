@@ -887,6 +887,23 @@ older pages skip the check.
 | Pi | ✅ Session file modification time, from the session directory configured for the session's folder. Verified live on `1.5.2` (2026-11-12): a `pi -c -p` turn made while the bridge was stopped appeared on the first open after restart, with no pull. Not supported: a terminal turn in a session that Sesori's own Pi process still holds stays hidden, because the re-read replays that process's history and Pi does not support two writers on one session file. |
 | OMP, Grok, Hermes, DeepSeek, Cursor, Copilot, Antigravity | 🚫 ACP reports activity only through `session/list` on a running agent process; there is no bounded read without starting it. Outside turns appear after the next pull. |
 
+## Workspace trust
+
+From `2026.12.14`, Cursor refuses `session/new`, `session/load` and
+`session/resume` in a folder it does not trust ("Workspace Trust Required"),
+and its ACP has no per-session trust option. The user decided on 2026-12-15
+that choosing a project in Sesori trusts it in Cursor, with no extra prompt.
+Before Sesori creates, resumes or reads a Cursor session in a folder, and
+before options discovery for a selected project, it runs a short-lived
+`cursor-agent acp --trust` by absolute path, started in the resolved folder,
+once per folder per bridge run. That writes Cursor's own trust marker
+(`~/.cursor/projects/<slug>/.workspace-trusted`) before it answers
+`initialize`, so every Cursor process accepts the folder and its subfolders. A
+trusted folder also lets Cursor load that folder's own `.cursor` project
+configuration. The filesystem root, the home folder and folders above home are
+never trusted.
+Verified live on `2026.12.14-b001b4d` (2026-12-15) in an isolated HOME.
+
 ## Pending requests on archive
 
 Whatever the harness reports, an archived session never counts as running or
@@ -1884,7 +1901,7 @@ subagent IDs since 1.0.81; Sesori has not re-probed on the 1.0.126 pin and maps
 no Copilot sub-agent data, so these cells stay 🚫 until a probe confirms usable
 sub-agent identity, lifecycle and per-child stop.
 
-⁵ Cursor (PATH minimum `2026.09.23`, managed target `2026.12.10-bbb5732`;
+⁵ Cursor (PATH minimum `2026.09.23`, managed target `2026.12.14-b001b4d`;
 shapes derived from the CLI bundle on 2026-10-06 and not yet confirmed on the
 wire) runs each sub-agent as a native child session once the client sends
 `clientCapabilities._meta.subagents: true`, which Sesori always does. A Task
