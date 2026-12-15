@@ -241,6 +241,9 @@ void main() {
       final initializeParams = (initialize["params"] as Map).cast<String, dynamic>();
       final clientCapabilities = (initializeParams["clientCapabilities"] as Map).cast<String, dynamic>();
       expect(clientCapabilities["elicitation"], {"form": <String, dynamic>{}});
+      expect(clientCapabilities["_meta"], {
+        "github.com/copilot": {"approveReadOnlyShellCommands": true},
+      });
       fake.emit({"jsonrpc": "2.0", "id": initialize["id"], "result": _copilotInitializeResult});
 
       final authenticate = await waitForFrame(process: fake, method: "authenticate");

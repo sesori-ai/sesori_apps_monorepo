@@ -13,6 +13,13 @@ abstract final class CopilotBinary() {
   static const String acpAuthMethodId = "copilot-login";
   static const String loginActionHint = "Run `copilot login` on the bridge machine, then retry GitHub Copilot.";
 
+  /// Non-standard `clientCapabilities._meta` hints. Since 1.0.127, manual
+  /// permission mode asks before read-only shell commands unless the client
+  /// opts in here; opting in keeps them running without a prompt, as before.
+  static const Map<String, dynamic> acpCapabilityMeta = {
+    "github.com/copilot": {"approveReadOnlyShellCommands": true},
+  };
+
   static AcpLaunchSpec launchSpec({
     required String binary,
     required String cwd,

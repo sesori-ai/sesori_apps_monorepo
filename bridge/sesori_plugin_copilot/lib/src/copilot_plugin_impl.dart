@@ -94,6 +94,9 @@ class CopilotPlugin._({
   bool get supportsFormElicitation => true;
 
   @override
+  Map<String, dynamic>? get initializeCapabilityMeta => CopilotBinary.acpCapabilityMeta;
+
+  @override
   AcpApprovalRegistry buildApprovalRegistry({required AcpStdioClient client}) => CopilotApprovalRegistry(
     client: client,
     emit: emitActivityEvent,
