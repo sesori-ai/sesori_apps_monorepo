@@ -126,6 +126,7 @@ final _page = AgentDetailState.loaded(
   account: null,
   model: _astra,
   canSetModel: true,
+  accounts: const [],
   harnesses: const [
     SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
     SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
@@ -471,6 +472,56 @@ void main() {
 
     expect(find.byKey(const Key("sesori-agent-open-session")), findsOneWidget);
     expect(find.byKey(const Key("sesori-agent-model")), findsNothing);
+    // No added accounts, or a bridge that cannot switch them: no Account entry.
+    expect(find.byKey(const Key("sesori-agent-account")), findsNothing);
+  });
+
+  group("an agent's ⋯ menu Account entry", () {
+    const work = HarnessAccountSummary(id: "acc-work", label: "Work");
+    Future<_MockAgentDetailCubit> openAccounts(WidgetTester tester) async {
+      final cubit = _MockAgentDetailCubit();
+      when(() => cubit.state).thenReturn((_page as AgentDetailLoaded).copyWith(accounts: const [work]));
+      await tester.pumpWidget(
+        _app(
+          child: SesoriAgentView(
+            createCubit: () => cubit,
+            name: "SEO",
+            openSession: _noSession,
+            openExternalLink: _noLink,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel("More actions"));
+      await tester.pumpAndSettle();
+      // The current account is the computer's own login.
+      expect(find.text("This computer's login"), findsOneWidget);
+      await tester.tap(find.byKey(const Key("sesori-agent-account")));
+      await tester.pumpAndSettle();
+      return cubit;
+    }
+
+    testWidgets("switches to the picked account", (tester) async {
+      final cubit = await openAccounts(tester);
+      when(() => cubit.setAccount(accountId: "acc-work")).thenAnswer((_) async => AgentAccountSwitchOutcome.done);
+      await tester.tap(find.byKey(const Key("sesori-account-acc-work")));
+      await tester.pumpAndSettle();
+
+      verify(() => cubit.setAccount(accountId: "acc-work")).called(1);
+      expect(find.text("Uses Codex (Work) from its next turn"), findsOneWidget);
+    });
+
+    testWidgets("says why the computer refused the switch", (tester) async {
+      final cubit = await openAccounts(tester);
+      when(
+        () => cubit.setAccount(accountId: "acc-work"),
+      ).thenAnswer((_) async => AgentAccountSwitchOutcome.turnNotStopped);
+      await tester.tap(find.byKey(const Key("sesori-account-acc-work")));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Couldn't switch the account"), findsOneWidget);
+      expect(find.text("Its running turn didn't stop. Wait for the turn to finish, then try again."), findsOneWidget);
+    });
   });
 
   testWidgets("an agent's ⋯ menu moves it to another harness once the user confirms", (tester) async {

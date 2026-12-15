@@ -63,6 +63,7 @@ Widget _buildApp({
   required AgentModel selected,
   required PregoInteractionMode mode,
   required ModelSelectionHandler onModelSelected,
+  required ComposerAccountEntry? account,
 }) {
   return PregoInteractionScope(
     mode: mode,
@@ -91,6 +92,7 @@ Widget _buildApp({
               compact: mode == PregoInteractionMode.pointer,
               trailing: const [],
               transientTrailing: null,
+              account: account,
             ),
           ],
         ),
@@ -135,6 +137,7 @@ void main() {
         selected: _claudeNew,
         mode: PregoInteractionMode.touch,
         onModelSelected: ({required providerID, required modelID, required variant}) => null,
+        account: null,
       ),
     );
     await _openPicker(tester: tester);
@@ -163,7 +166,12 @@ void main() {
       required SessionVariant? variant,
     }) => null;
     await tester.pumpWidget(
-      _buildApp(selected: _claudeNew, mode: PregoInteractionMode.touch, onModelSelected: onModelSelected),
+      _buildApp(
+        selected: _claudeNew,
+        mode: PregoInteractionMode.touch,
+        onModelSelected: onModelSelected,
+        account: null,
+      ),
     );
     await _openPicker(tester: tester);
     await tester.enterText(find.byType(TextField), "zeta");
@@ -174,6 +182,7 @@ void main() {
         selected: const AgentModel(providerID: "zeta", modelID: "z-1", variant: null),
         mode: PregoInteractionMode.touch,
         onModelSelected: onModelSelected,
+        account: null,
       ),
     );
     await tester.pump();
@@ -191,6 +200,7 @@ void main() {
         selected: _claudeNew,
         mode: PregoInteractionMode.touch,
         onModelSelected: ({required providerID, required modelID, required variant}) => null,
+        account: null,
       ),
     );
     await _openPicker(tester: tester);
@@ -207,7 +217,12 @@ void main() {
   testWidgets("tapping another model selects it and keeps the list open; tapping it again closes", (tester) async {
     final selected = <(String, String)>[];
     await tester.pumpWidget(
-      _buildApp(selected: _claudeNew, mode: PregoInteractionMode.touch, onModelSelected: _recording(selected)),
+      _buildApp(
+        selected: _claudeNew,
+        mode: PregoInteractionMode.touch,
+        onModelSelected: _recording(selected),
+        account: null,
+      ),
     );
     await _openPicker(tester: tester);
 
@@ -228,7 +243,12 @@ void main() {
   testWidgets("under a pointer, the keyboard and mouse move one highlight and Enter picks it", (tester) async {
     final selected = <(String, String)>[];
     await tester.pumpWidget(
-      _buildApp(selected: _claudeNew, mode: PregoInteractionMode.pointer, onModelSelected: _recording(selected)),
+      _buildApp(
+        selected: _claudeNew,
+        mode: PregoInteractionMode.pointer,
+        onModelSelected: _recording(selected),
+        account: null,
+      ),
     );
     await _openPicker(tester: tester);
 
@@ -270,7 +290,12 @@ void main() {
   testWidgets("under a pointer, Esc closes the picker without a selection", (tester) async {
     final selected = <(String, String)>[];
     await tester.pumpWidget(
-      _buildApp(selected: _claudeNew, mode: PregoInteractionMode.pointer, onModelSelected: _recording(selected)),
+      _buildApp(
+        selected: _claudeNew,
+        mode: PregoInteractionMode.pointer,
+        onModelSelected: _recording(selected),
+        account: null,
+      ),
     );
     await _openPicker(tester: tester);
 
@@ -287,11 +312,48 @@ void main() {
         selected: _claudeNew,
         mode: PregoInteractionMode.touch,
         onModelSelected: ({required providerID, required modelID, required variant}) => null,
+        account: null,
       ),
     );
     await _openPicker(tester: tester);
 
     expect(tester.state<EditableTextState>(find.byType(EditableText)).widget.focusNode.hasFocus, isFalse);
     expect(_highlighted(label: "Claude Sonnet"), findsNothing);
+  });
+
+  testWidgets("the orchestrator's picker leads with its account, which opens the chooser", (tester) async {
+    var accountsOpened = 0;
+    await tester.pumpWidget(
+      _buildApp(
+        selected: _claudeNew,
+        mode: PregoInteractionMode.touch,
+        onModelSelected: ({required providerID, required modelID, required variant}) => null,
+        account: (label: "Codex (Work)", onSwitch: () => accountsOpened++),
+      ),
+    );
+    await _openPicker(tester: tester);
+
+    expect(find.text("ACCOUNT"), findsOneWidget);
+    await tester.tap(find.text("Codex (Work)"));
+    await tester.pumpAndSettle();
+
+    expect(accountsOpened, 1);
+    expect(find.byType(ModelPicker), findsNothing);
+  });
+
+  testWidgets("a search hides the account entry", (tester) async {
+    await tester.pumpWidget(
+      _buildApp(
+        selected: _claudeNew,
+        mode: PregoInteractionMode.touch,
+        onModelSelected: ({required providerID, required modelID, required variant}) => null,
+        account: (label: "Codex (Work)", onSwitch: () {}),
+      ),
+    );
+    await _openPicker(tester: tester);
+    await tester.enterText(find.byType(EditableText), "zeta");
+    await tester.pumpAndSettle();
+
+    expect(find.text("Codex (Work)"), findsNothing);
   });
 }

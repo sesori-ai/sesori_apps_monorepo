@@ -14,6 +14,7 @@ import "../../platform/external_link_opener.dart";
 import "../../widgets/regroup_hold.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "../session_list/session_list_headings.dart";
+import "sesori_agent_account_sheet.dart";
 import "sesori_agent_harness_sheet.dart";
 import "sesori_agent_model_sheet.dart";
 import "sesori_agent_parts.dart";
@@ -189,6 +190,8 @@ class _AgentPageState() extends State<_AgentPage> {
           :final projectId,
           :final model,
           :final canSetModel,
+          :final account,
+          :final accounts,
           :final harnesses,
         ) =>
           [
@@ -242,6 +245,26 @@ class _AgentPageState() extends State<_AgentPage> {
                     leadingIcon: TablerRegular.cpu,
                     shortcutLabel: null,
                     onTap: () => unawaited(_pickModel(pluginId: agent.pluginId, current: model)),
+                  ),
+                if (accounts.isNotEmpty && agent.retiredAt == null)
+                  PregoMenuItem(
+                    key: const Key("sesori-agent-account"),
+                    title: loc.sesoriAgentAccount,
+                    subtitle: sesoriAccountText(loc: loc, pluginId: agent.pluginId, account: account),
+                    isSelected: false,
+                    isEnabled: true,
+                    leadingIcon: TablerRegular.user_circle,
+                    shortcutLabel: null,
+                    onTap: () => unawaited(
+                      switchSesoriAccount(
+                        context: context,
+                        name: agent.name,
+                        pluginId: agent.pluginId,
+                        accounts: accounts,
+                        currentAccountId: account?.id,
+                        setAccount: cubit.setAccount,
+                      ),
+                    ),
                   ),
                 if (agent.retiredAt == null && harnesses.any((harness) => harness.pluginId != agent.pluginId))
                   PregoMenuItem(

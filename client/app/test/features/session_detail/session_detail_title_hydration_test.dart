@@ -201,6 +201,7 @@ void _registerDependencies({
   getIt.registerSingleton<ProductAnalyticsService>(productAnalyticsService);
   getIt.registerSingleton<FileReferenceOpenService>(MockFileReferenceOpenService());
   getIt.registerSingleton<MessageComposerRestoreService>(MockMessageComposerRestoreService());
+  getIt.registerSingleton<SesoriAgentsService>(stubbedSesoriAgentsService());
   getIt.registerSingleton<FeedbackPromptService>(FakeFeedbackPromptService());
   getIt.registerSingleton<SesoriFunnelAnalyticsService>(FakeSesoriFunnelAnalyticsService());
 }

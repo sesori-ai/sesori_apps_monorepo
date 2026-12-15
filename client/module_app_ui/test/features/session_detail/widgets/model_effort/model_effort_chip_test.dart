@@ -93,6 +93,7 @@ Future<List<_Pick>> _pump(
                     readOnly: readOnly,
                     trailing: trailing,
                     transientTrailing: null,
+                    account: null,
                   ),
                 ),
               ),
@@ -129,6 +130,7 @@ OrbitGeometry _geometry(WidgetTester tester, {required ModelOrbits orbits}) {
     origin: Offset(chip.left + chip.height / 2, chip.center.dy),
     size: _screen,
     fastToggleRect: null,
+    accountRect: null,
     // Only dots are located through this geometry.
     nameLengths: [for (final _ in orbits.rings) 0],
   );

@@ -213,6 +213,11 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// How the transcript ends the turn a bridge stop cut off, as the cubit
     /// resolved it from [session]'s interruption.
     @Default(InterruptedTurnView.absent()) InterruptedTurnView interruptedTurn,
+
+    /// The added accounts the session's harness can switch it to, beside the
+    /// computer's own login, as the cubit resolved them. Only the
+    /// orchestrator's chat on a bridge that can switch it has any.
+    @Default(<HarnessAccountSummary>[]) List<HarnessAccountSummary> accountChoices,
   }) = SessionDetailLoaded;
 
   /// The harness is blocked *and* the bridge's store holds nothing for this

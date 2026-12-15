@@ -11,6 +11,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../../extensions/build_context_x.dart";
 import "../fast_mode_toggle.dart";
+import "../model_picker.dart" show ComposerAccountEntry;
 import "orbit_geometry.dart";
 import "orbits_painter.dart";
 
@@ -33,6 +34,7 @@ Future<void> showOrbitsPicker({
   required FastModeControl fastModeControl,
   required FastModeToggleDecision? Function() decideFastModeToggle,
   required ValueChanged<bool> onFastModeChanged,
+  required ComposerAccountEntry? account,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final overlayBox = navigator.context.findRenderObject();
@@ -53,6 +55,7 @@ Future<void> showOrbitsPicker({
         fastModeControl: fastModeControl,
         decideFastModeToggle: decideFastModeToggle,
         onFastModeChanged: onFastModeChanged,
+        account: account,
       ),
     ),
   );
@@ -175,6 +178,9 @@ class const OrbitsPicker({
   required final FastModeControl fastModeControl,
   required final FastModeToggleDecision? Function() decideFastModeToggle,
   required final ValueChanged<bool> onFastModeChanged,
+
+  /// The orchestrator's account pill in the top corner, or null for none.
+  required final ComposerAccountEntry? account,
 }) extends StatefulWidget {
   @override
   State<OrbitsPicker> createState() => _OrbitsPickerState();
@@ -182,6 +188,7 @@ class const OrbitsPicker({
 
 class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProviderStateMixin {
   static const Size _fastToggleSize = Size(88, 36);
+  static const Size _accountSize = Size(200, 36);
 
   late final AnimationController _hotFade = AnimationController(vsync: this, duration: OrbitsMotion.hotFade);
 
@@ -259,13 +266,22 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
             _fastToggleSize.height,
           )
         : null,
+    // Top corner, away from the rings that rise from the bottom-left chip.
+    accountRect: widget.account == null
+        ? null
+        : Rect.fromLTWH(
+            size.width - widget.anchorRect.left - _accountSize.width,
+            MediaQuery.paddingOf(context).top + 8,
+            _accountSize.width,
+            _accountSize.height,
+          ),
   );
 
   /// Lights up [target] under the finger, with a selection [haptic] when it
   /// is new.
   void _setHot({required OrbitTarget? target, required bool haptic}) {
     // Only things a slide can pick light up under the finger.
-    final hot = target is OrbitFastToggleTarget ? null : target;
+    final hot = target is OrbitFastToggleTarget || target is OrbitAccountTarget ? null : target;
     if (hot == _hot) return;
     setState(() {
       _previousHot = _hot;
@@ -281,8 +297,8 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
   /// plain [OrbitGeometry.hitTest].
   OrbitTarget? _hitTest({required OrbitGeometry geometry, required Offset position}) {
     final direct = geometry.hitTest(position);
-    // The fast toggle is not part of the ripple.
-    if (direct is OrbitFastToggleTarget) return direct;
+    // The fast toggle and the account pill are not part of the ripple.
+    if (direct is OrbitFastToggleTarget || direct is OrbitAccountTarget) return direct;
     OrbitTarget? drawnAt({required int stagger}) {
       final scale = OrbitsMotion.scaleOf(
         entry: widget.animation,
@@ -398,6 +414,9 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
         widget.onShowAllModels();
       case OrbitFastToggleTarget():
         unawaited(_toggleFastMode());
+      case OrbitAccountTarget():
+        _close();
+        widget.account?.onSwitch();
     }
   }
 
@@ -443,6 +462,8 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
       builder: (context, constraints) {
         final geometry = _geometry(size: constraints.biggest, labels: labels);
         final fastToggleRect = geometry.fastToggleRect;
+        final accountRect = geometry.accountRect;
+        final account = widget.account;
         return Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: (event) => _onPointerDown(event: event, geometry: geometry),
@@ -490,6 +511,14 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
                   child: FadeTransition(
                     opacity: widget.animation,
                     child: _FastToggleFace(control: _fastMode, palette: palette),
+                  ),
+                ),
+              if (accountRect != null && account != null)
+                Positioned.fromRect(
+                  rect: accountRect,
+                  child: FadeTransition(
+                    opacity: widget.animation,
+                    child: _AccountFace(label: account.label, palette: palette),
                   ),
                 ),
               ..._semanticTargets(geometry: geometry),
@@ -612,6 +641,14 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
           toggled: _fastMode == FastModeControl.on,
           onTap: const OrbitFastToggleTarget(),
         ),
+      if (geometry.accountRect case final rect?)
+        target(
+          center: rect.center,
+          size: rect.size,
+          label: loc.sesoriAgentAccount,
+          selected: false,
+          onTap: const OrbitAccountTarget(),
+        ),
     ];
   }
 }
@@ -664,6 +701,43 @@ class const _FastToggleFace({required final FastModeControl control, required fi
                 Text(
                   context.loc.orbitsPickerFastToggle,
                   style: prego.textTheme.textMd.medium.copyWith(color: foreground, height: 1),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The account pill's look: the current account beside a person glyph.
+class const _AccountFace({required final String label, required final OrbitPalette palette}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.surface,
+            border: Border.all(color: prego.colors.borderPrimary),
+            borderRadius: BorderRadius.circular(PregoRadius.full),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(TablerRegular.user_circle, size: 18, color: palette.text),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: prego.textTheme.textMd.medium.copyWith(color: palette.text, height: 1),
+                  ),
                 ),
               ],
             ),

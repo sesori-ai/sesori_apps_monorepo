@@ -65,6 +65,7 @@ void main() {
         pullRequestWatchRepository: MockPullRequestWatchRepository(),
         sessionRepository: MockSessionRepository(),
         pluginManagementService: stubbedPluginManagementService(),
+        profileService: profileService,
       ),
       connectionService: connectionService,
     );

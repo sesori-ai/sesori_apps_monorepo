@@ -10095,6 +10095,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wait for the install to finish.'**
   String get harnessWaitsForInstall;
+
+  /// Agent page ⋯ menu entry, the composer's Account entry in Sesori's chat, and the title of the sheet they open, which switches the harness account the agent or Sesori runs on.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get sesoriAgentAccount;
+
+  /// Intro of the account sheet. name is the agent's name, or Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the login {name} uses from its next turn. A running turn stops first.'**
+  String sesoriAgentAccountIntro(String name);
+
+  /// Toast after an account switch took. account is harnessAccountName or harnessAccountsComputerLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses {account} from its next turn'**
+  String sesoriAgentAccountSet(String account);
+
+  /// Toast answering an account pick while the previous switch still awaits the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'The account is still switching. Wait for it to finish.'**
+  String get sesoriAgentAccountBusy;
+
+  /// Title of the error toast when an account switch failed; its message says why.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t switch the account'**
+  String get sesoriAgentAccountSwitchFailed;
+
+  /// Why an account switch failed: the computer knows no such agent or account.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent or the account is no longer there. Refresh and try again.'**
+  String get sesoriAgentAccountNotFound;
+
+  /// Why an account switch failed: the running turn did not stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Its running turn didn\'t stop. Wait for the turn to finish, then try again.'**
+  String get sesoriAgentAccountTurnNotStopped;
+
+  /// Why an account switch failed: the agent is already moving to another harness or account.
+  ///
+  /// In en, this message translates to:
+  /// **'Another switch or move is in progress. Try again when it ends.'**
+  String get sesoriAgentAccountMoveInProgress;
+
+  /// Why an account switch failed: the harness kept the agent's process.
+  ///
+  /// In en, this message translates to:
+  /// **'Its harness is still holding its process. Try again in a moment.'**
+  String get sesoriAgentAccountProcessKept;
+
+  /// Why an account switch failed: the computer refused for a reason this app does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer refused the switch for now. Try again in a moment.'**
+  String get sesoriAgentAccountRefused;
+
+  /// Why an account switch failed: the computer could not be asked.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect and try again.'**
+  String get sesoriAgentAccountFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

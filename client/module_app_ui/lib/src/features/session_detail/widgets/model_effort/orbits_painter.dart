@@ -241,7 +241,10 @@ OrbitChoice shownOrbitChoice({required ModelOrbits orbits, required OrbitTarget?
 
   final ringIndex = switch (hot) {
     OrbitLevelTarget(:final ringIndex) || OrbitNameTarget(:final ringIndex) => ringIndex,
-    OrbitAllModelsTarget() || OrbitFastToggleTarget() || null => orbits.rings.indexOf(orbits.current),
+    OrbitAllModelsTarget() ||
+    OrbitFastToggleTarget() ||
+    OrbitAccountTarget() ||
+    null => orbits.rings.indexOf(orbits.current),
   };
   return switch (hot) {
     OrbitLevelTarget(:final levelIndex) => (ringIndex: ringIndex, levelIndex: levelIndex),

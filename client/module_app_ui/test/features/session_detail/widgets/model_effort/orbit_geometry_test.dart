@@ -15,6 +15,7 @@ OrbitGeometry _geometry({required ModelOrbits orbits, Size size = const Size(393
   origin: const Offset(33.5, 610),
   size: size,
   fastToggleRect: Rect.fromLTWH(size.width - 14 - 88, 592, 88, 36),
+  accountRect: null,
   nameLengths: [for (final _ in orbits.rings) 60],
 );
 

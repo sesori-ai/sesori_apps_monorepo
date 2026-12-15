@@ -1054,13 +1054,6 @@ extension GetItInjectableX on _i174.GetIt {
         routeDispatcher: gh<_i951.RouteDispatcher>(),
       ),
     );
-    gh.lazySingleton<_i572.CatalogRescanService>(
-      () => _i572.CatalogRescanService(
-        pluginRepository: gh<_i337.PluginRepository>(),
-        managementService: gh<_i110.PluginManagementService>(),
-        connectionService: gh<_i369.ConnectionService>(),
-      ),
-    );
     gh.lazySingleton<_i588.SesoriAgentsService>(
       () => _i588.SesoriAgentsService(
         agentsRepository: gh<_i322.AgentsRepository>(),
@@ -1068,6 +1061,14 @@ extension GetItInjectableX on _i174.GetIt {
         pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
         sessionRepository: gh<_i7.SessionRepository>(),
         pluginManagementService: gh<_i110.PluginManagementService>(),
+        profileService: gh<_i831.SesoriProfileService>(),
+      ),
+    );
+    gh.lazySingleton<_i572.CatalogRescanService>(
+      () => _i572.CatalogRescanService(
+        pluginRepository: gh<_i337.PluginRepository>(),
+        managementService: gh<_i110.PluginManagementService>(),
+        connectionService: gh<_i369.ConnectionService>(),
       ),
     );
     gh.lazySingleton<_i680.VoiceTranscriptionService>(

@@ -36,9 +36,11 @@ import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/bridge_settings_service.dart";
 import "package:sesori_dart_core/src/services/fast_mode_toggle_calculator.dart";
 import "package:sesori_dart_core/src/services/file_reference_open_service.dart";
+import "package:sesori_dart_core/src/services/models/agent_account_switch_outcome.dart";
 import "package:sesori_dart_core/src/services/models/file_reference_open_outcome.dart";
 import "package:sesori_dart_core/src/services/models/session_activity_info.dart";
 import "package:sesori_dart_core/src/services/plugin_management_service.dart";
+import "package:sesori_dart_core/src/services/sesori_agents_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_calculator.dart";
 import "package:sesori_dart_core/src/services/session_approval_service.dart";
@@ -162,6 +164,7 @@ void main() {
       BridgeSettingsService? bridgeSettingsService,
       SseEventTracker? sseEventTracker,
       FileReferenceOpenService? fileReferenceOpenService,
+      SesoriAgentsService? agentsService,
       ClockProvider clock = const ClockProvider(),
       String pageSessionId = sessionId,
     }) => SessionDetailCubit(
@@ -187,6 +190,7 @@ void main() {
       sseEventTracker: sseEventTracker ?? MockSseEventTracker(),
       fileReferenceOpenService: fileReferenceOpenService ?? MockFileReferenceOpenService(),
       composerRestore: MockMessageComposerRestoreService(),
+      agentsService: agentsService ?? stubbedSesoriAgentsService(),
       sessionLaunchService: inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),
       clock: clock,
     );
@@ -195,6 +199,70 @@ void main() {
       await sessionEvents.close();
       await globalEvents.close();
       await connectionStatus.close();
+    });
+
+    group("orchestrator account switch", () {
+      const work = HarnessAccountSummary(id: "work", label: "Work");
+
+      MockSesoriAgentsService orchestratorAgents({required String? agentId}) {
+        final agents = MockSesoriAgentsService();
+        when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) async => agentId);
+        return agents;
+      }
+
+      test("offers the harness's added accounts and shows the one a switch set", () async {
+        final agents = orchestratorAgents(agentId: "sesori");
+        when(() => agents.setAccount(agentId: "sesori", accountId: "work")).thenAnswer(
+          (_) async => ApiResponse.success(testSession(id: sessionId).copyWith(accountId: "work")),
+        );
+        final cubit = buildCubit(
+          agentsService: agents,
+          pluginManagementService: pluginManagementServiceWithAccounts(pluginId: "plugin-1", accounts: const [work]),
+        );
+        addTearDown(cubit.close);
+        await awaitState(
+          cubit: cubit,
+          predicate: (state) => state is SessionDetailLoaded && state.accountChoices.isNotEmpty,
+          description: "loaded with the account choices",
+        );
+
+        expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.done);
+        expect(cubit.state, isA<SessionDetailLoaded>().having((s) => s.session.accountId, "accountId", "work"));
+      });
+
+      test("says why the bridge refused a switch", () async {
+        final agents = orchestratorAgents(agentId: "sesori");
+        when(() => agents.setAccount(agentId: "sesori", accountId: "work")).thenAnswer(
+          (_) async => ApiResponse.error(
+            ApiError.nonSuccessCode(errorCode: 409, rawErrorString: '{"reason":"turnNotStopped"}'),
+          ),
+        );
+        final cubit = buildCubit(
+          agentsService: agents,
+          pluginManagementService: pluginManagementServiceWithAccounts(pluginId: "plugin-1", accounts: const [work]),
+        );
+        addTearDown(cubit.close);
+        await awaitState(
+          cubit: cubit,
+          predicate: (state) => state is SessionDetailLoaded && state.accountChoices.isNotEmpty,
+          description: "loaded with the account choices",
+        );
+
+        expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.turnNotStopped);
+        expect(cubit.state, isA<SessionDetailLoaded>().having((s) => s.session.accountId, "accountId", isNull));
+      });
+
+      test("offers no accounts for a session that is not a switchable orchestrator chat", () async {
+        final cubit = buildCubit(
+          agentsService: orchestratorAgents(agentId: null),
+          pluginManagementService: pluginManagementServiceWithAccounts(pluginId: "plugin-1", accounts: const [work]),
+        );
+        addTearDown(cubit.close);
+        await awaitState(cubit: cubit, predicate: (state) => state is SessionDetailLoaded, description: "loaded");
+        await pumpEventQueue();
+
+        expect(cubit.state, isA<SessionDetailLoaded>().having((s) => s.accountChoices, "accountChoices", isEmpty));
+      });
     });
 
     test("carries the last-known YOLO setting and follows its changes", () async {
@@ -3083,6 +3151,7 @@ void main() {
         sseEventTracker: MockSseEventTracker(),
         fileReferenceOpenService: MockFileReferenceOpenService(),
         composerRestore: MockMessageComposerRestoreService(),
+        agentsService: stubbedSesoriAgentsService(),
         sessionLaunchService: inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),
       );
       addTearDown(cubit.close);

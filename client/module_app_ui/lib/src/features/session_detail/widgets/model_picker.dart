@@ -14,6 +14,10 @@ typedef ModelSelectionHandler = AgentModel? Function({
   required SessionVariant? variant,
 });
 
+/// The account entry the orchestrator's model pickers lead with: the current
+/// account's [label], and [onSwitch] opening the account chooser.
+typedef ComposerAccountEntry = ({String label, VoidCallback onSwitch});
+
 /// The composer's model picker, grouped by provider: each provider's
 /// representative models, or every model with [showsEveryModel], or every
 /// model that matches the search.
@@ -35,6 +39,9 @@ class const ModelPicker({
   required final AgentModel? selected,
   required final ModelSelectionHandler onModelSelected,
   required final VoidCallback onClose,
+
+  /// Leads the list while nothing is searched, or null for no account entry.
+  required final ComposerAccountEntry? account,
 }) extends StatefulWidget {
   @override
   State<ModelPicker> createState() => _ModelPickerState();
@@ -55,7 +62,11 @@ class _ModelPickerState() extends State<ModelPicker> {
   void didUpdateWidget(ModelPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selected != widget.selected) _selected = widget.selected;
-    if (oldWidget.sections != widget.sections || oldWidget.selected != widget.selected) _rows = _buildRows();
+    if (oldWidget.sections != widget.sections ||
+        oldWidget.selected != widget.selected ||
+        oldWidget.account?.label != widget.account?.label) {
+      _rows = _buildRows();
+    }
   }
 
   bool _isSelected({required String providerID, required String modelID}) =>
@@ -84,6 +95,21 @@ class _ModelPickerState() extends State<ModelPicker> {
   List<PregoPickerSearchRow> _buildRows() {
     final query = _query;
     final rows = <PregoPickerSearchRow>[];
+    final account = widget.account;
+    if (account != null && query.isEmpty) {
+      rows
+        ..add(PregoPickerSearchHeading(text: context.loc.sesoriAgentAccount))
+        ..add(
+          PregoPickerSearchOption(
+            isSelected: false,
+            onPick: () {
+              widget.onClose();
+              account.onSwitch();
+            },
+            child: _AccountRow(key: const ValueKey("composer-account"), label: account.label),
+          ),
+        );
+    }
     for (final section in widget.sections) {
       final providerID = section.providerID;
       bool isSelected(ModelPickerModelEntry model) => _isSelected(providerID: providerID, modelID: model.modelID);
@@ -132,6 +158,30 @@ class _ModelPickerState() extends State<ModelPicker> {
       rows: _rows,
       emptyText: null,
       onClose: widget.onClose,
+    );
+  }
+}
+
+/// The current account's name, at a model row's height.
+class const _AccountRow({super.key, required final String label}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
+    final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: pointer ? 0 : PregoPickerSearchOption.touchMinHeight - PregoPickerSearchOption.touchPadding.vertical,
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary),
+        ),
+      ),
     );
   }
 }

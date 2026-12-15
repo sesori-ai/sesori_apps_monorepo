@@ -36,6 +36,12 @@ class AgentsRepository({required final AgentsApi _api}) {
     required AgentModel? model,
   }) => _api.setAgentHarness(agentId: agentId, pluginId: pluginId, model: model);
 
+  /// Puts the agent or orchestrator [agentId] on its harness's added account
+  /// [accountId], or on the computer's own login when it is null, and answers
+  /// with its session as it is now.
+  Future<ApiResponse<Session>> setAccount({required String agentId, required String? accountId}) =>
+      _api.setAgentAccount(agentId: agentId, accountId: accountId);
+
   /// [agentId]'s work list: open items oldest first, then recently completed
   /// ones, newest first.
   Future<ApiResponse<List<SesoriWorkItem>>> loadWork({required String agentId}) async {

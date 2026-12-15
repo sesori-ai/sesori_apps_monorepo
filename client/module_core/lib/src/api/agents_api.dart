@@ -59,5 +59,11 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
     timeout: _harnessMoveTimeout,
   );
 
+  Future<ApiResponse<Session>> setAgentAccount({required String agentId, required String? accountId}) => _client.post(
+    "${_agentPath(agentId: agentId)}/account",
+    fromJson: Session.fromJson,
+    body: SetAgentAccountRequest(accountId: accountId),
+  );
+
   String _agentPath({required String agentId}) => "/agents/${Uri.encodeComponent(agentId)}";
 }

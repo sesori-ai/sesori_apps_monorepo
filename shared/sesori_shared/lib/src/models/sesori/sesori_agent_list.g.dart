@@ -121,3 +121,26 @@ _SetAgentAccountRequest _$SetAgentAccountRequestFromJson(Map json) =>
 Map<String, dynamic> _$SetAgentAccountRequestToJson(
   _SetAgentAccountRequest instance,
 ) => <String, dynamic>{'accountId': ?instance.accountId};
+
+_SetAgentAccountRefusalResponse _$SetAgentAccountRefusalResponseFromJson(
+  Map json,
+) => _SetAgentAccountRefusalResponse(
+  reason: $enumDecode(
+    _$SetAgentAccountRefusalReasonEnumMap,
+    json['reason'],
+    unknownValue: SetAgentAccountRefusalReason.unknown,
+  ),
+);
+
+Map<String, dynamic> _$SetAgentAccountRefusalResponseToJson(
+  _SetAgentAccountRefusalResponse instance,
+) => <String, dynamic>{
+  'reason': _$SetAgentAccountRefusalReasonEnumMap[instance.reason]!,
+};
+
+const _$SetAgentAccountRefusalReasonEnumMap = {
+  SetAgentAccountRefusalReason.turnNotStopped: 'turnNotStopped',
+  SetAgentAccountRefusalReason.moveInProgress: 'moveInProgress',
+  SetAgentAccountRefusalReason.processKept: 'processKept',
+  SetAgentAccountRefusalReason.unknown: 'unknown',
+};

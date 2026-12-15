@@ -23,13 +23,18 @@ class PostAgentAccountHandler({required final SesoriAgentService _agents})
       return await _agents.setAccountForUser(agentId: agentId, accountId: body.accountId) ??
           (throw buildErrorResponse(request: request, status: 404, message: "agent not found"));
     } on SesoriAgentRefusedException catch (error) {
-      final message = switch (error.reason) {
-        SesoriAgentRefusal.turnNotStopped => "the agent's running turn did not stop; try again",
-        SesoriAgentRefusal.moveInProgress => "the agent is moving already",
-        SesoriAgentRefusal.processKept => "the agent's harness process is still held; try again",
+      // The app parses the 409 body as SetAgentAccountRefusalResponse JSON.
+      final reason = switch (error.reason) {
+        SesoriAgentRefusal.turnNotStopped => SetAgentAccountRefusalReason.turnNotStopped,
+        SesoriAgentRefusal.moveInProgress => SetAgentAccountRefusalReason.moveInProgress,
+        SesoriAgentRefusal.processKept => SetAgentAccountRefusalReason.processKept,
         _ => throw error,
       };
-      throw buildErrorResponse(request: request, status: 409, message: message);
+      throw buildJsonErrorResponse(
+        request: request,
+        status: 409,
+        body: SetAgentAccountRefusalResponse(reason: reason).toJson(),
+      );
     }
   }
 }

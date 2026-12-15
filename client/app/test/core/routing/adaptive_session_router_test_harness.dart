@@ -246,6 +246,7 @@ class AdaptiveSessionRouterTestHarness() {
     getIt.registerSingleton<AuthSession>(authSession);
     getIt.registerSingleton<FileReferenceOpenService>(MockFileReferenceOpenService());
     getIt.registerSingleton<MessageComposerRestoreService>(MockMessageComposerRestoreService());
+    getIt.registerSingleton<SesoriAgentsService>(stubbedSesoriAgentsService());
 
     router = GoRouter(
       navigatorKey: rootNavigatorKey,

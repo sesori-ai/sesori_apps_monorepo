@@ -58,6 +58,7 @@ import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
 import "../services/registered_bridges_service.dart";
 import "../services/selected_computer_service.dart";
+import "../services/sesori_agents_service.dart";
 import "../services/sesori_funnel_analytics_service.dart";
 import "../services/session_detail_load_service.dart";
 import "../services/session_launch_service.dart";
@@ -103,10 +104,65 @@ MockPluginManagementService stubbedPluginManagementService() {
   return mock;
 }
 
+/// A [stubbedPluginManagementService] whose snapshot lists harness
+/// [pluginId] with the added [accounts].
+MockPluginManagementService pluginManagementServiceWithAccounts({
+  required String pluginId,
+  required List<HarnessAccountSummary> accounts,
+}) {
+  final mock = stubbedPluginManagementService();
+  final result = PluginManagementLoadResult.supported(
+    response: PluginManagementResponse(
+      snapshotToken: "token",
+      bridgeId: "computer-a",
+      defaultPluginId: pluginId,
+      defaultIdleTimeoutMins: 10,
+      plugins: [
+        PluginManagementMetadata(
+          setup: PluginSetupMetadata(
+            id: pluginId,
+            displayName: pluginId,
+            state: PluginSetupState.ready,
+            runtimeVersion: null,
+            actionHint: null,
+          ),
+          runtimeState: PluginRuntimeState.dormant,
+          workState: PluginManagementWorkState.idle,
+          installActivity: PluginInstallActivity.idle,
+          installProgress: null,
+          idleTimeoutMins: 10,
+          hasIdleTimeoutOverride: false,
+          managementCapabilities: const {PluginManagementCapability.accounts},
+          mcpScopes: null,
+          actionHint: null,
+          failureReason: null,
+          accounts: accounts,
+          accountsSupport: HarnessAccountsSupport.supported,
+          accountDefaultName: null,
+        ),
+      ],
+    ),
+    refreshError: null,
+  );
+  final snapshots = Stream.value(result).shareValueSeeded(result);
+  when(() => mock.snapshots).thenAnswer((_) => snapshots);
+  return mock;
+}
+
 /// Answers a harness setup check on [service] by running [onCheck], which may
 /// publish the snapshot the inspection finds.
 void stubSetupCheck({required MockPluginManagementService service, required void Function() onCheck}) {
   when(() => service.checkSetup(pluginId: any(named: "pluginId"))).thenAnswer((_) async => onCheck());
+}
+
+class MockSesoriAgentsService() extends Mock implements SesoriAgentsService;
+
+/// A [MockSesoriAgentsService] that finds no orchestrator chat it can switch
+/// the account of, for session tests that do not exercise it.
+MockSesoriAgentsService stubbedSesoriAgentsService() {
+  final mock = MockSesoriAgentsService();
+  when(() => mock.accountSwitchAgentOf(sessionId: any(named: "sessionId"))).thenAnswer((_) async => null);
+  return mock;
 }
 
 class MockBridgeSettingsService() extends Mock implements BridgeSettingsService;

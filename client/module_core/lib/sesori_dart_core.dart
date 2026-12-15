@@ -379,6 +379,7 @@ export "src/services/mcp_sign_in_service.dart";
 export "src/services/message_composer_restore_service.dart";
 export "src/services/message_thumbnail_cache_service.dart";
 export "src/services/model_orbits_calculator.dart";
+export "src/services/models/agent_account_switch_outcome.dart";
 export "src/services/models/catalog_rescan_state.dart";
 export "src/services/models/composer_attach_outcome.dart";
 export "src/services/models/file_reference_open_outcome.dart";

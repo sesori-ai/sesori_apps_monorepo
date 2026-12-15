@@ -11,13 +11,16 @@ import "../repositories/models/session_options_repository_result.dart";
 import "../repositories/pull_request_watch_repository.dart";
 import "../repositories/session_repository.dart";
 import "models/sesori_agent_loads.dart";
+import "models/sesori_computer_state.dart";
 import "models/sesori_pull_request.dart";
 import "plugin_management_service.dart";
+import "sesori_profile_service.dart";
 
 /// Joins a profile's agents with its calendar for the agents list, an
 /// agent's page and the calendar, with its watched pull requests for its PRs
 /// and an agent's page, with an agent's session for its wake-ups, and with its
-/// skills for Settings.
+/// skills for Settings, and with its harness's added accounts for an account
+/// switch.
 @lazySingleton
 class SesoriAgentsService({
   required final AgentsRepository _agentsRepository,
@@ -25,6 +28,7 @@ class SesoriAgentsService({
   required final PullRequestWatchRepository _pullRequestWatchRepository,
   required final SessionRepository _sessionRepository,
   required final PluginManagementService _pluginManagementService,
+  required final SesoriProfileService _profileService,
 }) {
   /// [profileId]'s agents with their next scheduled fires. Without the
   /// calendar the agents still load, only without next fires.
@@ -90,7 +94,7 @@ class SesoriAgentsService({
 
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
     final agentsLoad = _agentsRepository.loadAgentList(profileId: profileId);
-    final (list, session, work, skills, calendar, watches) = await (
+    final (list, session, work, skills, calendar, watches, accounts) = await (
       agentsLoad,
       // The agent's wake-ups and model are on its session, which the roster names.
       agentsLoad.then(
@@ -106,6 +110,17 @@ class SesoriAgentsService({
       _agentsRepository.loadSkills(agentId: agentId),
       _calendarRepository.loadCalendar(profileId: profileId),
       _pullRequestWatchRepository.listProfileWatches(profileId: profileId),
+      agentsLoad.then(
+        (list) async => switch (list) {
+          SuccessResponse(data: SesoriAgentList(:final agents, supportsSetAccount: true)) => switch (agents
+              .where((agent) => agent.id == agentId)
+              .firstOrNull) {
+            final agent? => await _switchableAccounts(pluginId: agent.pluginId),
+            null => const <HarnessAccountSummary>[],
+          },
+          SuccessResponse() || ErrorResponse() => const <HarnessAccountSummary>[],
+        },
+      ),
     ).wait;
     if (list case SuccessResponse(data: final list) when !list.agents.any((agent) => agent.id == agentId)) {
       return ApiResponse.success(const SesoriAgentPage.missing());
@@ -134,6 +149,7 @@ class SesoriAgentsService({
             accountId: session.accountId,
             model: session.promptDefaults?.model,
             canSetModel: supportsSetModel,
+            accounts: accounts,
             harnesses: harnesses,
             work: work,
             wakeUps: session.wakeUps,
@@ -166,6 +182,43 @@ class SesoriAgentsService({
         SuccessResponse(data: final defaults) => ApiResponse.success(defaults.model),
         ErrorResponse(:final error) => ApiResponse.error(error),
       };
+
+  /// Puts the agent or orchestrator [agentId] on its harness's added account
+  /// [accountId], or on the computer's own login when it is null, from its
+  /// next turn, and answers with its session as it is now. Its running turn
+  /// stops first.
+  Future<ApiResponse<Session>> setAccount({required String agentId, required String? accountId}) =>
+      _agentsRepository.setAccount(agentId: agentId, accountId: accountId);
+
+  /// The agent id of the orchestrator whose chat is [sessionId], when the
+  /// bridge can switch its account; null for any other session, and when the
+  /// bridge cannot or its agents fail to load.
+  Future<String?> accountSwitchAgentOf({required String sessionId}) async {
+    final profiles = switch (_profileService.computer.value) {
+      SesoriComputerReady(:final sesori) => sesori.profiles,
+      _ => const <SesoriProfileSummary>[],
+    };
+    final profile = profiles.where((profile) => profile.orchestrator?.sessionId == sessionId).firstOrNull;
+    final orchestrator = profile?.orchestrator;
+    if (profile == null || orchestrator == null) return null;
+    switch (await _agentsRepository.loadAgentList(profileId: profile.id)) {
+      case SuccessResponse(data: SesoriAgentList(supportsSetAccount: true)):
+        return orchestrator.agentId;
+      case SuccessResponse():
+        return null;
+      case ErrorResponse(:final error):
+        logw("Could not load the agents of Sesori profile ${profile.id} for its account switch", error);
+        return null;
+    }
+  }
+
+  /// The added accounts of harness [pluginId], reading the harness snapshot
+  /// once more when none has loaded.
+  Future<List<HarnessAccountSummary>> _switchableAccounts({required String pluginId}) async {
+    final snapshots = _pluginManagementService.snapshots;
+    if (snapshots.valueOrNull is! PluginManagementLoadResultSupported) await _pluginManagementService.refresh();
+    return snapshots.valueOrNull?.harnessAccounts(pluginId: pluginId) ?? const [];
+  }
 
   /// Moves [agentId] to a new conversation on the harness [pluginId], on
   /// [model] or the harness's default. Its running turn stops first.

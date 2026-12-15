@@ -9,6 +9,7 @@ import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
+import "../../services/models/agent_account_switch_outcome.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -67,6 +68,9 @@ class AgentDetailCubit({
   /// failed one runs again after the next full load.
   bool _workChangedWhileLoading = false;
   bool _pullRequestsChangedWhileLoading = false;
+
+  /// Set while an account switch awaits the bridge.
+  bool _switchingAccount = false;
 
   /// Bumped by every full load and every cancelled wake-up, so a load that
   /// read the wake-ups before a cancel never brings the cancelled one back.
@@ -245,6 +249,34 @@ class AgentDetailCubit({
     }
   }
 
+  /// Puts the agent on its harness's added account [accountId], or on the
+  /// computer's own login when it is null, from its next turn. Its running
+  /// turn stops first. A switch while another one awaits the bridge is not
+  /// sent.
+  Future<AgentAccountSwitchOutcome> setAccount({required String? accountId}) async {
+    if (_switchingAccount) return AgentAccountSwitchOutcome.busy;
+    _switchingAccount = true;
+    try {
+      switch (await _agentsService.setAccount(agentId: _agentId, accountId: accountId)) {
+        case SuccessResponse(data: final session):
+          final latest = state;
+          if (!isClosed && latest is AgentDetailLoaded) {
+            emit(
+              latest.copyWith(
+                account: _followAccount(pluginId: session.pluginId, accountId: session.accountId),
+              ),
+            );
+          }
+          return AgentAccountSwitchOutcome.done;
+        case ErrorResponse(:final error):
+          logw("Could not switch the account of Sesori's agent $_agentId", error);
+          return AgentAccountSwitchOutcome.ofError(error: error);
+      }
+    } finally {
+      _switchingAccount = false;
+    }
+  }
+
   void _onPromptDefaults(SseEvent event) {
     final current = state;
     if (current is! AgentDetailLoaded) return;
@@ -329,6 +361,7 @@ class AgentDetailCubit({
           :final accountId,
           :final model,
           :final canSetModel,
+          :final accounts,
           :final harnesses,
           :final work,
           :final wakeUps,
@@ -366,6 +399,7 @@ class AgentDetailCubit({
               _ => model,
             },
             canSetModel: canSetModel,
+            accounts: accounts,
             harnesses: harnesses,
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
             openItems: items.open,
