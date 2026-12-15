@@ -121,6 +121,7 @@ void main() {
         sessionRepository: sessionRepository,
         pluginManagementService: pluginManagementService ?? pluginManagement,
         profileService: profileService,
+        connectionService: MockConnectionService(),
       ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,

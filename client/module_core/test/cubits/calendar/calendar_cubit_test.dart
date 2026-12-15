@@ -66,6 +66,7 @@ void main() {
         sessionRepository: MockSessionRepository(),
         pluginManagementService: stubbedPluginManagementService(),
         profileService: profileService,
+        connectionService: MockConnectionService(),
       ),
       connectionService: connectionService,
     );

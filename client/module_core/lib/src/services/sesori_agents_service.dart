@@ -3,6 +3,8 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/connection_status.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../logging/logging.dart";
 import "../repositories/agents_repository.dart";
@@ -31,6 +33,7 @@ class SesoriAgentsService({
   required final SessionRepository _sessionRepository,
   required final PluginManagementService _pluginManagementService,
   required final SesoriProfileService _profileService,
+  required final ConnectionService _connectionService,
 }) {
   /// [profileId]'s agents with their next scheduled fires. Without the
   /// calendar the agents still load, only without next fires.
@@ -193,26 +196,30 @@ class SesoriAgentsService({
       _agentsRepository.setAccount(agentId: agentId, accountId: accountId);
 
   /// The agent id of the orchestrator whose chat is [sessionId], when the
-  /// bridge can switch its account, following Sesori's profiles as they load;
-  /// null for any other session, and when the bridge cannot or its agents
-  /// fail to load.
-  Stream<String?> accountSwitchAgentOf({required String sessionId}) => _profileService.computer
-      .map(
-        (computer) => switch (computer) {
-          SesoriComputerReady(:final sesori) =>
-            sesori.profiles
-                .where((profile) => profile.orchestrator?.sessionId == sessionId)
-                .map((profile) => (profileId: profile.id, agentId: profile.orchestrator?.agentId))
-                .firstOrNull,
-          _ => null,
-        },
-      )
-      .distinct()
-      .switchMap(
-        (orchestrator) => switch (orchestrator) {
-          (:final profileId, :final String agentId) => Stream.fromFuture(
+  /// bridge can switch its account, following Sesori's profiles as they load
+  /// and asking the bridge again on each reconnect; null for any other
+  /// session, and when the bridge cannot or its agents fail to load.
+  Stream<String?> accountSwitchAgentOf({required String sessionId}) =>
+      Rx.combineLatest2(
+        _profileService.computer.map(
+          (computer) => switch (computer) {
+            SesoriComputerReady(:final sesori) =>
+              sesori.profiles
+                  .where((profile) => profile.orchestrator?.sessionId == sessionId)
+                  .map((profile) => (profileId: profile.id, agentId: profile.orchestrator?.agentId))
+                  .firstOrNull,
+            _ => null,
+          },
+        ),
+        _connectionService.status.map((status) => status is ConnectionConnected),
+        (orchestrator, connected) => (orchestrator: orchestrator, connected: connected),
+      ).distinct().switchMap(
+        (lookup) => switch (lookup) {
+          (orchestrator: (:final profileId, :final String agentId), connected: true) => Stream.fromFuture(
             _accountSwitchAgent(profileId: profileId, agentId: agentId),
           ),
+          // Offline: keep the last answer until the bridge can be asked again.
+          (orchestrator: (profileId: _, agentId: String()), connected: false) => const Stream<String?>.empty(),
           _ => Stream.value(null),
         },
       );
