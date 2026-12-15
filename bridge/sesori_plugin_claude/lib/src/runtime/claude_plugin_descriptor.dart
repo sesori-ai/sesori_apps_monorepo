@@ -68,7 +68,8 @@ final class const ClaudePluginDescriptor({
   final Duration _probeTimeout = const Duration(seconds: 10),
   final Duration _statusDebounce = const Duration(seconds: 5),
   final ClaudeBridgePluginFactory? _buildBridgePlugin,
-}) extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor {
+}) extends BridgePluginDescriptor
+    implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor, PluginSignInAgainDescriptor {
   static const String binOption = "bin";
   static const String defaultBinary = "claude";
 
@@ -167,9 +168,14 @@ final class const ClaudePluginDescriptor({
     ...super.managementCapabilities(config: config),
     // Login is a CLI action, so an explicit binary supports it too.
     PluginControlCapability.authentication,
+    PluginControlCapability.signInAgain,
     // `claude setup-token` needs a terminal, which the host opens only here.
     if (io.Platform.isMacOS || io.Platform.isLinux) PluginControlCapability.accounts,
   };
+
+  /// Each session's CLI process reads the computer's login when it is spawned.
+  @override
+  bool get restartsAfterSignInAgain => false;
 
   // `claude setup-token` reports no email to name the account by.
   @override

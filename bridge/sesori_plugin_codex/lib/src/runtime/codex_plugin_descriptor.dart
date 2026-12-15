@@ -145,7 +145,8 @@ class const CodexPluginDescriptor({
   /// enumerates them with [codexDesktopAppCliCandidates] for the current
   /// platform.
   required final List<String>? _desktopAppCliCandidates,
-}) extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor {
+}) extends BridgePluginDescriptor
+    implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor, PluginSignInAgainDescriptor {
   static CodexPluginDescriptor production() {
     return const CodexPluginDescriptor(desktopAppCliCandidates: null);
   }
@@ -309,12 +310,18 @@ class const CodexPluginDescriptor({
     return {
       ...super.managementCapabilities(config: config),
       PluginControlCapability.authentication,
+      PluginControlCapability.signInAgain,
       if (_supportsManagedInstall(config: config)) PluginControlCapability.install,
       // An account home links the shared Codex home's entries, and Windows
       // symlinks need Developer Mode or admin rights.
       if (!io.Platform.isWindows) PluginControlCapability.accounts,
     };
   }
+
+  /// The shared app-server reads the computer's `auth.json` once, when it
+  /// starts, and keeps that login for every later thread.
+  @override
+  bool get restartsAfterSignInAgain => true;
 
   // A finished Codex sign-in reports the account's email.
   @override

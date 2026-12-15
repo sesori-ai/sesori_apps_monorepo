@@ -235,6 +235,16 @@ class PluginRuntime({
           "declares the accounts capability without implementing PluginAccountsDescriptor",
         );
       }
+      if (descriptor is! PluginSignInAgainDescriptor &&
+          descriptor
+              .managementCapabilities(config: registration.config)
+              .contains(PluginControlCapability.signInAgain)) {
+        throw ArgumentError.value(
+          descriptor.id,
+          "registrations",
+          "declares the signInAgain capability without implementing PluginSignInAgainDescriptor",
+        );
+      }
     }
     _snapshotsSubject = BehaviorSubject<List<PluginRuntimeSnapshot>>.seeded(_buildSnapshots());
   }
@@ -497,6 +507,17 @@ class PluginRuntime({
     if (_slots[pluginId]?.plugin?.api case final AccountProcessesPluginApi api) {
       await api.stopAccountProcesses(accountId: accountId);
     }
+  }
+
+  /// Restarts a running plugin whose harness keeps the computer's login it
+  /// started with, so it uses the one just signed in. The restart is safe: it
+  /// is refused while work runs, and the login then applies on the next start.
+  Future<PluginRuntimeCommandResult> restartAfterSignInAgain({required String pluginId}) async {
+    final slot = _requireSlot(pluginId);
+    if (slot.registration.descriptor case PluginSignInAgainDescriptor(restartsAfterSignInAgain: true)) {
+      return await restart(pluginId: pluginId, intent: PluginStopIntent.safe);
+    }
+    return PluginRuntimeCommandCurrent(snapshot: _snapshotFor(slot));
   }
 
   PluginRuntimeAuthenticationOperation authenticate({

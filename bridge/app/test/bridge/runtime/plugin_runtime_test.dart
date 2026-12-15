@@ -272,6 +272,40 @@ void main() {
     );
   });
 
+  test("a plugin declaring sign-in again must say whether it restarts afterwards", () {
+    expect(
+      () => _runtime(
+        factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+        descriptor: const _SignInAgainWithoutDescriptor(),
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test("restartAfterSignInAgain restarts only a plugin that keeps its login, and never while it works", () async {
+    final keepsLogin = _FakeGenerationFactory(startGate: Future<void>.value());
+    final runtime = _runtime(factory: keepsLogin, descriptor: const _SignInAgainDescriptor(restarts: true));
+    addTearDown(runtime.dispose);
+    final readsLogin = _FakeGenerationFactory(startGate: Future<void>.value());
+    final perSpawn = _runtime(factory: readsLogin, descriptor: const _SignInAgainDescriptor(restarts: false));
+    addTearDown(perSpawn.dispose);
+    await runtime.startEager(pluginIds: const ["one"]);
+    await perSpawn.startEager(pluginIds: const ["one"]);
+
+    keepsLogin.plugins.single.workStates.add(PluginWorkState.busy);
+    await _waitUntil(() => runtime.snapshot.single.workState == PluginWorkState.busy);
+    expect(await runtime.restartAfterSignInAgain(pluginId: "one"), isA<PluginRuntimeCommandConflict>());
+    expect(keepsLogin.startCount, 1, reason: "a running turn is not cut off");
+
+    keepsLogin.plugins.single.workStates.add(PluginWorkState.idle);
+    await _waitUntil(() => runtime.snapshot.single.workState == PluginWorkState.idle);
+    expect(await runtime.restartAfterSignInAgain(pluginId: "one"), isA<PluginRuntimeCommandApplied>());
+    expect(runtime.snapshot.single.generation, 2);
+
+    expect(await perSpawn.restartAfterSignInAgain(pluginId: "one"), isA<PluginRuntimeCommandCurrent>());
+    expect(readsLogin.startCount, 1);
+  });
+
   test("authenticate tells the plugin whose login it is, and forgetAccount reaches only an accounts plugin", () async {
     final targets = <PluginAuthenticationTarget>[];
     final forgotten = <String>[];
@@ -2900,6 +2934,26 @@ class const _AccountsWithoutForgetDescriptor() extends _FakeDescriptor {
   @override
   Set<PluginControlCapability> managementCapabilities({required PluginConfig config}) => const {
     PluginControlCapability.accounts,
+  };
+}
+
+class const _SignInAgainDescriptor({required final bool restarts})
+    extends _FakeDescriptor
+    implements PluginSignInAgainDescriptor {
+  @override
+  Set<PluginControlCapability> managementCapabilities({required PluginConfig config}) => const {
+    PluginControlCapability.lifecycle,
+    PluginControlCapability.signInAgain,
+  };
+
+  @override
+  bool get restartsAfterSignInAgain => restarts;
+}
+
+class const _SignInAgainWithoutDescriptor() extends _FakeDescriptor {
+  @override
+  Set<PluginControlCapability> managementCapabilities({required PluginConfig config}) => const {
+    PluginControlCapability.signInAgain,
   };
 }
 

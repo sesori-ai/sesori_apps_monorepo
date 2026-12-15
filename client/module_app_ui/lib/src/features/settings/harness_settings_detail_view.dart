@@ -469,7 +469,47 @@ class const _HarnessAccounts({
         key: Key("harness_accounts_$pluginId"),
         color: context.prego.colors.bgSurface2,
         children: [
-          PregoGroupedRow(icon: TablerRegular.device_desktop, title: Text(loc.harnessAccountsComputerLogin)),
+          PregoGroupedRow(
+            key: Key("harness_computer_login_$pluginId"),
+            icon: TablerRegular.device_desktop,
+            title: Text(loc.harnessAccountsComputerLogin),
+            // A harness that is not ready signs the computer in from its setup rows.
+            trailing: plugin.supportsSignInAgain && plugin.setup.state == PluginSetupState.ready
+                ? PregoAnchorMenu(
+                    flat: true,
+                    placement: PregoMenuPlacement.belowRightAligned,
+                    menuWidth: 220,
+                    entriesBuilder: () => [
+                      PregoMenuItem(
+                        key: Key("harness_computer_login_sign_in_$pluginId"),
+                        title: loc.harnessAccountsSignInAgain,
+                        subtitle: null,
+                        leadingIcon: TablerRegular.login,
+                        isSelected: false,
+                        shortcutLabel: null,
+                        looksUnavailable: signInHold != null,
+                        onTap: signInHold != null
+                            ? () => _showSignInHold(context: context, hold: signInHold)
+                            : () => unawaited(
+                                cubit.startAuthentication(
+                                  pluginId: pluginId,
+                                  target: const PluginAuthenticationTarget.computer(),
+                                ),
+                              ),
+                      ),
+                    ],
+                    triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
+                      key: Key("harness_computer_login_actions_$pluginId"),
+                      leadingIcon: TablerRegular.dots,
+                      semanticLabel: loc.harnessAccountsActions(loc.harnessAccountsComputerLogin),
+                      showsTooltip: true,
+                      hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                      size: PregoButtonsSolidSize.sm,
+                      onPressed: openMenu,
+                    ),
+                  )
+                : null,
+          ),
           for (final account in plugin.accounts)
             PregoGroupedRow(
               key: Key("harness_account_${account.id}"),

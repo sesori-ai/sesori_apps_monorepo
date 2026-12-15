@@ -570,6 +570,85 @@ void main() {
     inspectionGate.complete();
   });
 
+  group("computer sign-in again", () {
+    late _CommandLifecycleRepository repository;
+
+    setUp(() {
+      repository = _CommandLifecycleRepository(
+        inspectionResult: const PluginSetupReady(),
+        inspectionGate: null,
+        startFailureMessage: null,
+      );
+    });
+
+    PluginLifecycleService readyService({required Set<PluginControlCapability> capabilities}) {
+      final service = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        managementCapabilities: capabilities,
+        disabledPluginIds: const {},
+        setupById: const {"one": PluginSetupReady()},
+      );
+      addTearDown(service.dispose);
+      return service;
+    }
+
+    Future<PluginAuthenticationProgress> signIn({required PluginLifecycleService service}) async {
+      final terminal = service.authenticationProgress.first;
+      final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+      repository.authenticationEvents.add(
+        PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example/oauth")),
+      );
+      await challenge;
+      repository.authenticationEvents.add(const PluginAuthenticationCompleted(suggestedLabel: null));
+      await repository.authenticationEvents.close();
+      return (await terminal).progress;
+    }
+
+    test("a ready harness refuses it without support, and reports no support", () {
+      final service = readyService(capabilities: const {PluginControlCapability.authentication});
+
+      expect(service.managementSnapshot.plugins.single.supportsSignInAgain, isFalse);
+      expect(
+        () => service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
+        throwsA(
+          isA<PluginAuthenticationConflictException>().having(
+            (error) => error.conflict.reasons,
+            "reasons",
+            [PluginAuthenticationConflictReason.setupNotRequired],
+          ),
+        ),
+      );
+      expect(repository.authenticationCalls, 0);
+    });
+
+    test("a ready harness with support signs the computer in again, then restarts a running harness", () async {
+      final service = readyService(
+        capabilities: const {PluginControlCapability.authentication, PluginControlCapability.signInAgain},
+      );
+      repository.alreadyRunning = true;
+
+      expect(service.managementSnapshot.plugins.single.supportsSignInAgain, isTrue);
+      expect(
+        service.managementSnapshot.plugins.single.managementCapabilities,
+        {PluginManagementCapability.authentication},
+      );
+      expect(await signIn(service: service), const PluginAuthenticationProgress.completed());
+      expect(repository.authenticationTargets.single, isA<PluginAuthenticationComputerTarget>());
+      expect(repository.restartAfterSignInAgainCalls, 1);
+    });
+
+    test("a harness that was not running starts on the new login without a restart", () async {
+      final service = readyService(
+        capabilities: const {PluginControlCapability.authentication, PluginControlCapability.signInAgain},
+      );
+
+      expect(await signIn(service: service), const PluginAuthenticationProgress.completed());
+      expect(repository.startCalls, 1);
+      expect(repository.restartAfterSignInAgainCalls, 0);
+    });
+  });
+
   group("account sign-in", () {
     late _CommandLifecycleRepository repository;
     late PluginLifecycleService service;
@@ -4443,9 +4522,20 @@ class _CommandLifecycleRepository({
     return {"one": inspectionResult};
   }
 
+  /// Whether a start finds the plugin running already.
+  bool alreadyRunning = false;
+  int restartAfterSignInAgainCalls = 0;
+
+  @override
+  Future<PluginRuntimeCommandResult> restartAfterSignInAgain({required String pluginId}) async {
+    restartAfterSignInAgainCalls++;
+    return PluginRuntimeCommandApplied(snapshot: _runtimeSnapshot());
+  }
+
   @override
   Future<PluginRuntimeCommandResult> start({required String pluginId}) async {
     startCalls++;
+    if (alreadyRunning) return PluginRuntimeCommandCurrent(snapshot: _runtimeSnapshot());
     final failureMessage = startFailureMessage;
     if (failureMessage != null) {
       return PluginRuntimeCommandFailed(snapshot: _runtimeSnapshot(), message: failureMessage);

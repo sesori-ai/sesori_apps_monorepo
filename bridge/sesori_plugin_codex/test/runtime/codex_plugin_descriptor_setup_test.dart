@@ -95,10 +95,16 @@ void main() {
           PluginControlCapability.setupRefresh,
           PluginControlCapability.idleTimeout,
           PluginControlCapability.authentication,
+          PluginControlCapability.signInAgain,
           PluginControlCapability.install,
           if (!Platform.isWindows) PluginControlCapability.accounts,
         },
       );
+    });
+
+    test("restarts its shared app-server after the computer signs in again", () {
+      // A running app-server keeps the auth.json login it started with.
+      expect(descriptor.restartsAfterSignInAgain, isTrue);
     });
 
     test("names an unnamed account by its email", () {
@@ -115,6 +121,7 @@ void main() {
           PluginControlCapability.setupRefresh,
           PluginControlCapability.idleTimeout,
           PluginControlCapability.authentication,
+          PluginControlCapability.signInAgain,
           if (!Platform.isWindows) PluginControlCapability.accounts,
         },
       );

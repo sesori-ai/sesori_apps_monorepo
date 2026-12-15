@@ -9982,7 +9982,7 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get harnessAccountsRemove;
 
-  /// Screen reader label of an added account's actions button.
+  /// Screen reader label of the actions button of an added account or of this computer's login.
   ///
   /// In en, this message translates to:
   /// **'Actions for {label}'**

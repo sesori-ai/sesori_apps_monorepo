@@ -22,4 +22,8 @@ enum PluginControlCapability() {
   /// Sign in and run sessions on added harness accounts beside the computer's
   /// own login. The descriptor implements `PluginAccountsDescriptor`.
   accounts,
+
+  /// Sign the computer's own login in again while the harness is ready. The
+  /// descriptor implements `PluginSignInAgainDescriptor`.
+  signInAgain,
 }

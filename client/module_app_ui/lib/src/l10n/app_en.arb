@@ -3635,7 +3635,7 @@
   "harnessAccountsSignInAgain": "Sign in again",
   "harnessAccountsRemove": "Remove",
   "harnessAccountsActions": "Actions for {label}",
-  "@harnessAccountsActions": {"description": "Screen reader label of an added account's actions button.", "placeholders": {"label": {"type": "String"}}},
+  "@harnessAccountsActions": {"description": "Screen reader label of the actions button of an added account or of this computer's login.", "placeholders": {"label": {"type": "String"}}},
   "harnessAccountsWindowsUnavailable": "Accounts aren't available on Windows yet.",
   "harnessAccountsNameLabel": "Name",
   "harnessAccountsNameHintEmail": "Leave empty to use the account's email",
