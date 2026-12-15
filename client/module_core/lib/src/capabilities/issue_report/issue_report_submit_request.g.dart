@@ -6,21 +6,20 @@ part of 'issue_report_submit_request.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_IssueReportSubmitRequest _$IssueReportSubmitRequestFromJson(Map json) =>
-    _IssueReportSubmitRequest(
-      submissionId: json['submissionId'] as String,
-      title: json['title'] as String,
-      description: json['description'] as String,
-      source: $enumDecode(_$IssueReportSourceEnumMap, json['source']),
-      platform: $enumDecode(_$DevicePlatformEnumMap, json['platform']),
-      contactAllowed: json['contactAllowed'] as bool,
-      versions: json['versions'] == null
-          ? null
-          : IssueReportVersionsAttachment.fromJson(
-              Map<String, dynamic>.from(json['versions'] as Map),
-            ),
-      excerpt: json['excerpt'] as String?,
-    );
+_IssueReportSubmitRequest _$IssueReportSubmitRequestFromJson(Map json) => _IssueReportSubmitRequest(
+  submissionId: json['submissionId'] as String,
+  title: json['title'] as String,
+  description: json['description'] as String,
+  source: $enumDecode(_$IssueReportSourceEnumMap, json['source']),
+  platform: $enumDecode(_$DevicePlatformEnumMap, json['platform']),
+  contactAllowed: json['contactAllowed'] as bool,
+  versions: json['versions'] == null
+      ? null
+      : IssueReportVersionsAttachment.fromJson(
+          Map<String, dynamic>.from(json['versions'] as Map),
+        ),
+  excerpt: json['excerpt'] as String?,
+);
 
 Map<String, dynamic> _$IssueReportSubmitRequestToJson(
   _IssueReportSubmitRequest instance,

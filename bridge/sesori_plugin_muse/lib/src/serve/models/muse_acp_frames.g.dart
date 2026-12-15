@@ -11,51 +11,47 @@ _MuseAcpRpcError _$MuseAcpRpcErrorFromJson(Map json) => _MuseAcpRpcError(
   message: json['message'] as String,
 );
 
-Map<String, dynamic> _$MuseAcpRpcErrorToJson(_MuseAcpRpcError instance) =>
-    <String, dynamic>{'code': instance.code, 'message': instance.message};
+Map<String, dynamic> _$MuseAcpRpcErrorToJson(_MuseAcpRpcError instance) => <String, dynamic>{
+  'code': instance.code,
+  'message': instance.message,
+};
 
-MuseAcpInboundRequest _$MuseAcpInboundRequestFromJson(Map json) =>
-    MuseAcpInboundRequest(
-      id: json['id'] as Object,
-      method: json['method'] as String,
-      params: (json['params'] as Map?)?.map((k, e) => MapEntry(k as String, e)),
-      $type: json['runtimeType'] as String?,
-    );
+MuseAcpInboundRequest _$MuseAcpInboundRequestFromJson(Map json) => MuseAcpInboundRequest(
+  id: json['id'] as Object,
+  method: json['method'] as String,
+  params: (json['params'] as Map?)?.map((k, e) => MapEntry(k as String, e)),
+  $type: json['runtimeType'] as String?,
+);
 
-MuseAcpInboundNotification _$MuseAcpInboundNotificationFromJson(Map json) =>
-    MuseAcpInboundNotification(
-      method: json['method'] as String,
-      params: (json['params'] as Map?)?.map((k, e) => MapEntry(k as String, e)),
-      $type: json['runtimeType'] as String?,
-    );
+MuseAcpInboundNotification _$MuseAcpInboundNotificationFromJson(Map json) => MuseAcpInboundNotification(
+  method: json['method'] as String,
+  params: (json['params'] as Map?)?.map((k, e) => MapEntry(k as String, e)),
+  $type: json['runtimeType'] as String?,
+);
 
-MuseAcpInboundError _$MuseAcpInboundErrorFromJson(Map json) =>
-    MuseAcpInboundError(
-      id: (json['id'] as num).toInt(),
-      error: MuseAcpRpcError.fromJson(
-        Map<String, dynamic>.from(json['error'] as Map),
-      ),
-      $type: json['runtimeType'] as String?,
-    );
+MuseAcpInboundError _$MuseAcpInboundErrorFromJson(Map json) => MuseAcpInboundError(
+  id: (json['id'] as num).toInt(),
+  error: MuseAcpRpcError.fromJson(
+    Map<String, dynamic>.from(json['error'] as Map),
+  ),
+  $type: json['runtimeType'] as String?,
+);
 
-MuseAcpInboundResult _$MuseAcpInboundResultFromJson(Map json) =>
-    MuseAcpInboundResult(
-      id: (json['id'] as num).toInt(),
-      result: json['result'],
-      $type: json['runtimeType'] as String?,
-    );
+MuseAcpInboundResult _$MuseAcpInboundResultFromJson(Map json) => MuseAcpInboundResult(
+  id: (json['id'] as num).toInt(),
+  result: json['result'],
+  $type: json['runtimeType'] as String?,
+);
 
-_MuseAcpClientInfo _$MuseAcpClientInfoFromJson(Map json) =>
-    _MuseAcpClientInfo(version: json['version'] as String?);
+_MuseAcpClientInfo _$MuseAcpClientInfoFromJson(Map json) => _MuseAcpClientInfo(version: json['version'] as String?);
 
-_MuseAcpInitializeParams _$MuseAcpInitializeParamsFromJson(Map json) =>
-    _MuseAcpInitializeParams(
-      clientInfo: json['clientInfo'] == null
-          ? null
-          : MuseAcpClientInfo.fromJson(
-              Map<String, dynamic>.from(json['clientInfo'] as Map),
-            ),
-    );
+_MuseAcpInitializeParams _$MuseAcpInitializeParamsFromJson(Map json) => _MuseAcpInitializeParams(
+  clientInfo: json['clientInfo'] == null
+      ? null
+      : MuseAcpClientInfo.fromJson(
+          Map<String, dynamic>.from(json['clientInfo'] as Map),
+        ),
+);
 
 _MuseAcpHttpHeader _$MuseAcpHttpHeaderFromJson(Map json) => _MuseAcpHttpHeader(
   name: json['name'] as String,
@@ -68,45 +64,41 @@ _MuseAcpMcpServer _$MuseAcpMcpServerFromJson(Map json) => _MuseAcpMcpServer(
   headers:
       (json['headers'] as List<dynamic>?)
           ?.map(
-            (e) =>
-                MuseAcpHttpHeader.fromJson(Map<String, dynamic>.from(e as Map)),
+            (e) => MuseAcpHttpHeader.fromJson(Map<String, dynamic>.from(e as Map)),
           )
           .toList() ??
       const <MuseAcpHttpHeader>[],
 );
 
-_MuseAcpSessionParams _$MuseAcpSessionParamsFromJson(Map json) =>
-    _MuseAcpSessionParams(
-      sessionId: json['sessionId'] as String?,
-      cwd: json['cwd'] as String,
-      mcpServers:
-          (json['mcpServers'] as List<dynamic>?)
-              ?.map(
-                (e) => MuseAcpMcpServer.fromJson(
-                  Map<String, dynamic>.from(e as Map),
-                ),
-              )
-              .toList() ??
-          const <MuseAcpMcpServer>[],
-    );
+_MuseAcpSessionParams _$MuseAcpSessionParamsFromJson(Map json) => _MuseAcpSessionParams(
+  sessionId: json['sessionId'] as String?,
+  cwd: json['cwd'] as String,
+  mcpServers:
+      (json['mcpServers'] as List<dynamic>?)
+          ?.map(
+            (e) => MuseAcpMcpServer.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList() ??
+      const <MuseAcpMcpServer>[],
+);
 
 _MuseAcpListParams _$MuseAcpListParamsFromJson(Map json) => _MuseAcpListParams(
   cwd: json['cwd'] as String?,
   cursor: json['cursor'] as String?,
 );
 
-MuseAcpTextPromptBlock _$MuseAcpTextPromptBlockFromJson(Map json) =>
-    MuseAcpTextPromptBlock(
-      text: json['text'] as String,
-      $type: json['type'] as String?,
-    );
+MuseAcpTextPromptBlock _$MuseAcpTextPromptBlockFromJson(Map json) => MuseAcpTextPromptBlock(
+  text: json['text'] as String,
+  $type: json['type'] as String?,
+);
 
-MuseAcpImagePromptBlock _$MuseAcpImagePromptBlockFromJson(Map json) =>
-    MuseAcpImagePromptBlock(
-      data: json['data'] as String,
-      mimeType: json['mimeType'] as String,
-      $type: json['type'] as String?,
-    );
+MuseAcpImagePromptBlock _$MuseAcpImagePromptBlockFromJson(Map json) => MuseAcpImagePromptBlock(
+  data: json['data'] as String,
+  mimeType: json['mimeType'] as String,
+  $type: json['type'] as String?,
+);
 
 MuseAcpResourceLinkPromptBlock _$MuseAcpResourceLinkPromptBlockFromJson(
   Map json,
@@ -119,20 +111,18 @@ MuseAcpResourceLinkPromptBlock _$MuseAcpResourceLinkPromptBlockFromJson(
 MuseAcpUnknownPromptBlock _$MuseAcpUnknownPromptBlockFromJson(Map json) =>
     MuseAcpUnknownPromptBlock($type: json['type'] as String?);
 
-_MuseAcpPromptParams _$MuseAcpPromptParamsFromJson(Map json) =>
-    _MuseAcpPromptParams(
-      sessionId: json['sessionId'] as String,
-      prompt: (json['prompt'] as List<dynamic>)
-          .map(
-            (e) => MuseAcpPromptBlock.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-          )
-          .toList(),
-    );
+_MuseAcpPromptParams _$MuseAcpPromptParamsFromJson(Map json) => _MuseAcpPromptParams(
+  sessionId: json['sessionId'] as String,
+  prompt: (json['prompt'] as List<dynamic>)
+      .map(
+        (e) => MuseAcpPromptBlock.fromJson(
+          Map<String, dynamic>.from(e as Map),
+        ),
+      )
+      .toList(),
+);
 
-_MuseAcpSessionRef _$MuseAcpSessionRefFromJson(Map json) =>
-    _MuseAcpSessionRef(sessionId: json['sessionId'] as String);
+_MuseAcpSessionRef _$MuseAcpSessionRefFromJson(Map json) => _MuseAcpSessionRef(sessionId: json['sessionId'] as String);
 
 _MuseAcpSetConfigOptionParams _$MuseAcpSetConfigOptionParamsFromJson(
   Map json,
@@ -142,15 +132,14 @@ _MuseAcpSetConfigOptionParams _$MuseAcpSetConfigOptionParamsFromJson(
   value: json['value'] as String,
 );
 
-_MuseAcpPermissionOutcome _$MuseAcpPermissionOutcomeFromJson(Map json) =>
-    _MuseAcpPermissionOutcome(
-      outcome: $enumDecode(
-        _$MuseAcpPermissionOutcomeKindEnumMap,
-        json['outcome'],
-        unknownValue: MuseAcpPermissionOutcomeKind.unknown,
-      ),
-      optionId: json['optionId'] as String?,
-    );
+_MuseAcpPermissionOutcome _$MuseAcpPermissionOutcomeFromJson(Map json) => _MuseAcpPermissionOutcome(
+  outcome: $enumDecode(
+    _$MuseAcpPermissionOutcomeKindEnumMap,
+    json['outcome'],
+    unknownValue: MuseAcpPermissionOutcomeKind.unknown,
+  ),
+  optionId: json['optionId'] as String?,
+);
 
 const _$MuseAcpPermissionOutcomeKindEnumMap = {
   MuseAcpPermissionOutcomeKind.selected: 'selected',
@@ -158,12 +147,11 @@ const _$MuseAcpPermissionOutcomeKindEnumMap = {
   MuseAcpPermissionOutcomeKind.unknown: 'unknown',
 };
 
-_MuseAcpPermissionResult _$MuseAcpPermissionResultFromJson(Map json) =>
-    _MuseAcpPermissionResult(
-      outcome: MuseAcpPermissionOutcome.fromJson(
-        Map<String, dynamic>.from(json['outcome'] as Map),
-      ),
-    );
+_MuseAcpPermissionResult _$MuseAcpPermissionResultFromJson(Map json) => _MuseAcpPermissionResult(
+  outcome: MuseAcpPermissionOutcome.fromJson(
+    Map<String, dynamic>.from(json['outcome'] as Map),
+  ),
+);
 
 Map<String, dynamic> _$MuseAcpPromptCapabilitiesToJson(
   _MuseAcpPromptCapabilities instance,
@@ -191,8 +179,10 @@ Map<String, dynamic> _$MuseAcpInitializeResultToJson(
   'agentCapabilities': instance.agentCapabilities.toJson(),
 };
 
-Map<String, dynamic> _$MuseAcpConfigValueToJson(_MuseAcpConfigValue instance) =>
-    <String, dynamic>{'value': instance.value, 'name': instance.name};
+Map<String, dynamic> _$MuseAcpConfigValueToJson(_MuseAcpConfigValue instance) => <String, dynamic>{
+  'value': instance.value,
+  'name': instance.name,
+};
 
 Map<String, dynamic> _$MuseAcpConfigOptionToJson(
   _MuseAcpConfigOption instance,
@@ -227,11 +217,10 @@ const _$MuseAcpStopReasonEnumMap = {
   MuseAcpStopReason.cancelled: 'cancelled',
 };
 
-Map<String, dynamic> _$MuseAcpTextContentToJson(MuseAcpTextContent instance) =>
-    <String, dynamic>{
-      'text': instance.text,
-      'type': _$MuseAcpContentTypeEnumMap[instance.type]!,
-    };
+Map<String, dynamic> _$MuseAcpTextContentToJson(MuseAcpTextContent instance) => <String, dynamic>{
+  'text': instance.text,
+  'type': _$MuseAcpContentTypeEnumMap[instance.type]!,
+};
 
 const _$MuseAcpContentTypeEnumMap = {
   MuseAcpContentType.text: 'text',
@@ -245,17 +234,16 @@ Map<String, dynamic> _$MuseAcpToolTextContentToJson(
   'type': _$MuseAcpContentTypeEnumMap[instance.type]!,
 };
 
-_MuseAcpToolMeta _$MuseAcpToolMetaFromJson(Map json) =>
-    _MuseAcpToolMeta(museTool: json['museTool'] as String?);
+_MuseAcpToolMeta _$MuseAcpToolMetaFromJson(Map json) => _MuseAcpToolMeta(museTool: json['museTool'] as String?);
 
-Map<String, dynamic> _$MuseAcpToolMetaToJson(_MuseAcpToolMeta instance) =>
-    <String, dynamic>{'museTool': ?instance.museTool};
+Map<String, dynamic> _$MuseAcpToolMetaToJson(_MuseAcpToolMeta instance) => <String, dynamic>{
+  'museTool': ?instance.museTool,
+};
 
-Map<String, dynamic> _$MuseAcpCommandToJson(_MuseAcpCommand instance) =>
-    <String, dynamic>{
-      'name': instance.name,
-      'description': instance.description,
-    };
+Map<String, dynamic> _$MuseAcpCommandToJson(_MuseAcpCommand instance) => <String, dynamic>{
+  'name': instance.name,
+  'description': instance.description,
+};
 
 Map<String, dynamic> _$MuseAcpAgentMessageChunkToJson(
   MuseAcpAgentMessageChunk instance,
@@ -281,16 +269,15 @@ Map<String, dynamic> _$MuseAcpUserMessageChunkToJson(
   'sessionUpdate': instance.$type,
 };
 
-Map<String, dynamic> _$MuseAcpToolCallToJson(MuseAcpToolCall instance) =>
-    <String, dynamic>{
-      'toolCallId': instance.toolCallId,
-      'title': instance.title,
-      'status': _$MuseAcpToolStatusEnumMap[instance.status]!,
-      'rawInput': ?instance.rawInput,
-      'content': instance.content.map((e) => e.toJson()).toList(),
-      '_meta': instance.meta.toJson(),
-      'sessionUpdate': instance.$type,
-    };
+Map<String, dynamic> _$MuseAcpToolCallToJson(MuseAcpToolCall instance) => <String, dynamic>{
+  'toolCallId': instance.toolCallId,
+  'title': instance.title,
+  'status': _$MuseAcpToolStatusEnumMap[instance.status]!,
+  'rawInput': ?instance.rawInput,
+  'content': instance.content.map((e) => e.toJson()).toList(),
+  '_meta': instance.meta.toJson(),
+  'sessionUpdate': instance.$type,
+};
 
 const _$MuseAcpToolStatusEnumMap = {
   MuseAcpToolStatus.pending: 'pending',
@@ -319,9 +306,7 @@ Map<String, dynamic> _$MuseAcpSessionInfoUpdateToJson(
 Map<String, dynamic> _$MuseAcpAvailableCommandsUpdateToJson(
   MuseAcpAvailableCommandsUpdate instance,
 ) => <String, dynamic>{
-  'availableCommands': instance.availableCommands
-      .map((e) => e.toJson())
-      .toList(),
+  'availableCommands': instance.availableCommands.map((e) => e.toJson()).toList(),
   'sessionUpdate': instance.$type,
 };
 
