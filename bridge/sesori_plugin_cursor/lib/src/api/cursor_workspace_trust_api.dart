@@ -1,3 +1,5 @@
+import "dart:io" show Directory;
+
 import "package:acp_plugin/acp_plugin.dart";
 
 import "../cursor_binary.dart";
@@ -13,6 +15,9 @@ class CursorWorkspaceTrustApi({
   required final AcpProcessFactory _processFactory,
 }) {
   static const Duration _timeout = Duration(seconds: 30);
+
+  /// The folder's resolved path, which Cursor checks a session's folder by.
+  Future<String> resolveDirectory({required String directory}) => Directory(directory).resolveSymbolicLinks();
 
   /// Trusts [directory], which must be a resolved path: Cursor keys its
   /// marker by the path it is given but checks a session's resolved path.
