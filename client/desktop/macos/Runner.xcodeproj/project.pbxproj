@@ -770,7 +770,7 @@
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
 			requirement = {
 				kind = exactVersion;
-				version = 13.2.0;
+				version = 13.3.0;
 			};
 		};
 		5E5A2C032F00A00100D1A001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
@@ -778,7 +778,7 @@
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
 			requirement = {
 				kind = exactVersion;
-				version = 2.10.1;
+				version = 2.11.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
