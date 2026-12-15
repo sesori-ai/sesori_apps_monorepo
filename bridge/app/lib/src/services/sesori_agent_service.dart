@@ -85,6 +85,9 @@ enum SesoriAgentRefusal() {
 
   /// Another move of the agent is under way.
   moveInProgress,
+
+  /// The harness kept the agent's process, so it stays on its account.
+  processKept,
   folderNotAbsolute,
   folderNotFound,
   folderNotDirectory,
@@ -788,31 +791,37 @@ class SesoriAgentService({
   /// null, for the user, from the app, and returns its session. Its running
   /// turn stops and its harness process is let go of first, so its next turn
   /// starts a process on the new account. An orchestrator's profile also
-  /// keeps the account for when it is recreated. Null when no agent or
-  /// orchestrator on a roster has that id.
+  /// keeps the account for when it is recreated, written in the same
+  /// transaction. Null when no agent or orchestrator on a roster has that id.
   Future<Session?> setAccountForUser({required String agentId, required String? accountId}) async {
-    // Unlike the other routes, the orchestrator is accepted too.
-    final agent = await _agents.agentById(agentId: agentId);
-    if (agent == null) return null;
-    if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
-    final current = await _sessions.getCatalogSession(sessionId: agent.sessionId);
-    if (current != null && current.accountId == accountId) return current;
-    if (!_moving.add(agent.id)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
+    // The whole check-then-write runs under the move lock, so a harness move
+    // or another switch never interleaves with it.
+    if (!_moving.add(agentId)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
     try {
+      // Unlike the other routes, the orchestrator is accepted too.
+      final agent = await _agents.agentById(agentId: agentId);
+      if (agent == null) return null;
+      if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
+      final current = await _sessions.getCatalogSession(sessionId: agent.sessionId);
+      if (current != null && current.accountId == accountId) return current;
       if (!await _stopTurn(agent: agent)) {
         throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
       }
+      // A process still held would keep running on the old account.
       final release = await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
-      Log.i("Harness process of agent ${agent.id} before its account change: ${release.name}");
-      final session =
-          await _sessions.setAccount(sessionId: agent.sessionId, accountId: accountId) ??
-          (throw StateError("Session ${agent.sessionId} of agent ${agent.id} is not stored"));
-      if (agent.role == SesoriAgentRole.orchestrator) {
-        await _profiles.setOrchestratorAccount(profileId: agent.profileId, accountId: accountId);
+      if (release == PluginSessionRelease.kept) {
+        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.processKept);
       }
-      return session;
+      return await _sessions.setAccount(
+            sessionId: agent.sessionId,
+            accountId: accountId,
+            alongside: agent.role == SesoriAgentRole.orchestrator
+                ? () => _profiles.setOrchestratorAccount(profileId: agent.profileId, accountId: accountId)
+                : null,
+          ) ??
+          (throw StateError("Session ${agent.sessionId} of agent ${agent.id} is not stored"));
     } finally {
-      _moving.remove(agent.id);
+      _moving.remove(agentId);
     }
   }
 

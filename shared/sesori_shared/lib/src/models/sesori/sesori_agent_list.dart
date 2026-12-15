@@ -125,7 +125,7 @@ sealed class SetAgentHarnessRequest with _$SetAgentHarnessRequest {
 /// the computer's own login when it is null, from its next turn. Its running
 /// turn stops first. The bridge answers with the agent's `Session`, 404 for
 /// an unknown agent or an account its harness does not have, and 409 when its
-/// turn did not stop or it is moving to another harness.
+/// turn did not stop, its harness kept its process, or it is moving.
 @Freezed(fromJson: true, toJson: true)
 sealed class SetAgentAccountRequest with _$SetAgentAccountRequest {
   const factory({required String? accountId}) = _SetAgentAccountRequest;

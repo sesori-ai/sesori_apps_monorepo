@@ -227,9 +227,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - The app's `POST /agents/:id/account` (body `SetAgentAccountRequest`, null for the computer's own login, answering the
   agent's `Session`; `GET /agents` sends `supportsSetAccount`, false from an older bridge) puts an agent or the
   orchestrator on another account of its harness. It checks the account first (404 for an account its harness does
-  not have, or an unknown or retired agent), then stops the running turn (409 when it does not stop, or while a
-  harness move runs), releases the session's harness process, and writes the session's account; for the orchestrator
-  also the profile's `orchestratorAccountId`. The next turn starts on the new account: Claude spawns with its token,
+  not have, or an unknown or retired agent), then stops the running turn and releases the session's harness process
+  (409 when the turn does not stop, the harness keeps the process, or a harness move or another switch runs), and
+  writes the session's account; for the orchestrator also the profile's `orchestratorAccountId`, in the same
+  transaction. The next turn starts on the new account: Claude spawns with its token,
   Codex resumes the thread on that account's app-server. The account it is on already changes nothing.
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused, and one the user paused. `pause_agent` stores `sesori` as the

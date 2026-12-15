@@ -26,6 +26,7 @@ class PostAgentAccountHandler({required final SesoriAgentService _agents})
       final message = switch (error.reason) {
         SesoriAgentRefusal.turnNotStopped => "the agent's running turn did not stop; try again",
         SesoriAgentRefusal.moveInProgress => "the agent is moving already",
+        SesoriAgentRefusal.processKept => "the agent's harness process is still held; try again",
         _ => throw error,
       };
       throw buildErrorResponse(request: request, status: 409, message: message);

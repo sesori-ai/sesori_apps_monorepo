@@ -1397,10 +1397,18 @@ class SessionRepository({
   }
 
   /// Puts [sessionId] on the harness account [accountId] (null: the
-  /// computer's own login), which its next harness process runs on, and
-  /// returns the updated catalog session, or null when it is not stored.
-  Future<Session?> setAccount({required String sessionId, required String? accountId}) async {
-    await _sessionDao.setAccount(sessionId: sessionId, accountId: accountId);
+  /// computer's own login), which its next harness process runs on, together
+  /// with [alongside] in one transaction, and returns the updated catalog
+  /// session, or null when it is not stored.
+  Future<Session?> setAccount({
+    required String sessionId,
+    required String? accountId,
+    required Future<void> Function()? alongside,
+  }) async {
+    await _sessionDao.attachedDatabase.transaction(() async {
+      await _sessionDao.setAccount(sessionId: sessionId, accountId: accountId);
+      await alongside?.call();
+    });
     return await getCatalogSession(sessionId: sessionId);
   }
 

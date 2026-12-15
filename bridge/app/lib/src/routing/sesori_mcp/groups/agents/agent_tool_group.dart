@@ -450,6 +450,8 @@ class AgentToolGroup({
       SesoriAgentRefusal.turnNotStopped =>
         "The agent's running turn did not stop, so it stays on its harness. Try again in a moment.",
       SesoriAgentRefusal.moveInProgress => "The agent is moving to another harness already.",
+      SesoriAgentRefusal.processKept =>
+        "The agent's harness process is still held, so it stays on its account. Try again in a moment.",
       SesoriAgentRefusal.targetPaused =>
         "The agent to merge into is paused; it must be resumed first (resume_agent, or the user if they paused it).",
     };

@@ -571,6 +571,36 @@ void main() {
       expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, isNull);
     });
 
+    test("a failed profile write rolls the session back, and a retry writes both", () async {
+      final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a");
+      if (orchestrator == null) fail("profile A has no orchestrator");
+      await db.customStatement(
+        "CREATE TRIGGER fail_profile BEFORE UPDATE ON sesori_profiles BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      );
+
+      await expectLater(service.setAccountForUser(agentId: orchestrator.id, accountId: "work"), throwsA(anything));
+      expect(await accountOf(sessionId: "orchestrator-a"), isNull);
+      expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, isNull);
+
+      await db.customStatement("DROP TRIGGER fail_profile");
+      expect((await post(agentId: orchestrator.id, accountId: "work")).status, 200);
+      expect(await accountOf(sessionId: "orchestrator-a"), "work");
+      expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, "work");
+    });
+
+    test("a process the harness keeps answers 409 and changes nothing", () async {
+      final agent = await createAgent(name: "Reviewer");
+      plugin.releaseOutcomes.add(PluginSessionRelease.kept);
+
+      final response = await post(agentId: agent.id, accountId: "work");
+      expect(response.status, 409);
+      expect(response.body, contains("still held"));
+      expect(await accountOf(sessionId: agent.sessionId), isNull);
+
+      expect((await post(agentId: agent.id, accountId: "work")).status, 200);
+      expect(await accountOf(sessionId: agent.sessionId), "work");
+    });
+
     test("an unknown agent, or an account its harness does not have, answers 404 and changes nothing", () async {
       final agent = await createAgent(name: "Reviewer");
       continuations.cancelledSessions.clear();
