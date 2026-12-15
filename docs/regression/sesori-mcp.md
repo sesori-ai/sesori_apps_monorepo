@@ -480,7 +480,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
   An app reads a cadence kind from a newer bridge as `unknown`.
 - Check-ins follow the global `checkIns` setting on `/settings`: `cadenceMinutes` (15 to 1440, default 120),
   optional `quietHours` as local minutes of the day that may cross midnight (default 20:00 to 08:00) and
-  `dailyCheckInCap` (0 to 1000, default 24). A PATCH out of bounds answers 400; a stored block out of bounds or
+  `dailyCheckInCap` (0 to 1000, default 24), plus `autoContinueAfterQuota` (default on; see
+  [quota auto continuation](quota-auto-continuation.md)). A PATCH out of bounds answers 400; a stored block out of bounds or
   malformed reads back as the defaults. Every 30 seconds the bridge sends a `checkIn` notice after the turn to the
   orchestrator of each profile that is not archived, one cadence after it first saw the profile and one cadence
   after its last check-in, with at most one waiting per profile. The notice carries a digest of what the work loop
@@ -523,7 +524,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - The phone's Settings shows a "Sesori · <profile>" section, under Account, while a profile is open. "Sesori's AI"
   names the harness from the profile summary's `pluginId`, read-only. Check-ins edits the global `checkIns` setting:
   "Every" steps through 15 min to 24 hours, "Only between" switches the quiet hours on (the defaults) or off, "From" and "Until"
-  are the ends of the quiet hours turned inside out, and Daily limit steps through 0 (Off) to 96. Edits show at once,
+  are the ends of the quiet hours turned inside out, and Daily limit steps through 0 (Off) to 96. "Continue after usage limits reset" switches
+  `autoContinueAfterQuota`. Edits show at once,
   save 600 ms after the last one or when the page closes, and a save that fails while the page is open puts the saved
   settings back with a note (one that fails after it closed is only logged); a From equal to Until is not saved. A
   save's answer never replaces a newer edit. It also lists each agent as running or paused by itself, with its reason.

@@ -1,7 +1,9 @@
 import "package:clock/clock.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/bridge_settings_repository.dart";
 import "../repositories/models/session_continuation_record.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/session_readiness.dart";
@@ -15,6 +17,15 @@ import "session_view_service.dart";
 
 final class const SessionAutoContinuationUnavailableException() implements Exception;
 
+/// What asks [SessionContinuationService] to act.
+enum SessionContinuationTrigger() {
+  /// The regular check for continuations whose reset is due.
+  dueCheck,
+
+  /// The computer's auto-continue switch changed.
+  computerSwitchChanged,
+}
+
 /// Owns quota scheduling policy. Every mutation and attempted send uses the
 /// existing session lane; timers and plugin-event listeners only trigger it.
 class const SessionContinuationService({
@@ -25,10 +36,32 @@ class const SessionContinuationService({
   required final SessionOperationDispatcher _operations,
   required final SessionPromptService _prompts,
   required final SessionMutationDispatcher _mutations,
+  required final BridgeSettingsRepository _settings,
   required final Duration _resetBuffer,
   required final Duration _pauseRecheckDelay,
   required final Clock _clock,
 }) {
+  static const dueCheckInterval = Duration(seconds: 30);
+
+  /// A due check right away and then every [dueCheckInterval], plus every
+  /// change of the computer's switch.
+  Stream<SessionContinuationTrigger> watchTriggers() => Rx.merge([
+    Stream.periodic(
+      dueCheckInterval,
+      (_) => SessionContinuationTrigger.dueCheck,
+    ).startWith(SessionContinuationTrigger.dueCheck),
+    _settings.settingsChanges
+        .where(
+          (change) => change.previous.checkIns.autoContinueAfterQuota != change.current.checkIns.autoContinueAfterQuota,
+        )
+        .map((_) => SessionContinuationTrigger.computerSwitchChanged),
+  ]);
+
+  Future<void> handle({required SessionContinuationTrigger trigger}) => switch (trigger) {
+    SessionContinuationTrigger.dueCheck => runDue(),
+    SessionContinuationTrigger.computerSwitchChanged => publishComputerSwitchChange(),
+  };
+
   Future<Session> setEnabled({required String sessionId, required bool enabled}) => _operations.dispatch(
     sessionId: sessionId,
     operation: SessionOperation.setAutoContinuation,
@@ -233,12 +266,35 @@ class const SessionContinuationService({
       _views.continuesAfterQuota(sessionId: record.sessionId, enabled: record.enabled);
 
   /// Republishes Sesori's sessions after the computer's switch changes, so a
-  /// card that is already showing follows it.
+  /// card that is already showing follows it. Each one is read again on its
+  /// session lane, so a continuation cancelled or finished meanwhile is never
+  /// shown again.
   Future<void> publishComputerSwitchChange() async {
     for (final record in await _continuations.readAll()) {
-      if (_views.followsComputerSetting(sessionId: record.sessionId)) await _publish(sessionId: record.sessionId);
+      if (!_views.followsComputerSetting(sessionId: record.sessionId)) continue;
+      try {
+        await _operations.dispatch(
+          sessionId: record.sessionId,
+          operation: SessionOperation.continueAfterQuota,
+          body: () async {
+            final current = await _continuations.read(sessionId: record.sessionId);
+            if (_waiting(outcome: current.outcome)) await _publish(sessionId: record.sessionId);
+          },
+        );
+      } on Object catch (error, stackTrace) {
+        Log.w("Could not republish quota continuation for session ${record.sessionId}", error, stackTrace);
+      }
     }
   }
+
+  static bool _waiting({required SessionContinuationOutcome outcome}) => switch (outcome) {
+    SessionContinuationResetKnown() || SessionContinuationResetUnknown() || SessionContinuationPaused() => true,
+    SessionContinuationNone() ||
+    SessionContinuationConsumed() ||
+    SessionContinuationSubmitted() ||
+    SessionContinuationCancelled() ||
+    SessionContinuationSubmissionFailed() => false,
+  };
 
   Future<SessionReadiness> _readiness({required String sessionId}) async {
     try {

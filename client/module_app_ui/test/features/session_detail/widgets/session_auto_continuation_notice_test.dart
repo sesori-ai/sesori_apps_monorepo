@@ -79,6 +79,9 @@ void main() {
       onChanged: (_) => fail("the session's own switch is not offered"),
     );
     expect(find.textContaining("Settings › Check-ins"), findsOneWidget);
+    // Off, the card shows the real reset, not the continuation time.
+    expect(find.textContaining("10:00"), findsOneWidget);
+    expect(find.textContaining("10:02"), findsNothing);
     expect(find.byKey(const Key("session-auto-continuation-enable")), findsNothing);
     await pumpNotice(
       tester,

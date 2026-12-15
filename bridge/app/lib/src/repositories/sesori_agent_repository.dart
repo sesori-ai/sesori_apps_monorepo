@@ -28,10 +28,12 @@ class SesoriAgentRepository._({
   required final SesoriAgentDao _dao,
   required final Clock _clock,
   required Map<String, SesoriAgentRole> rolesBySession,
+  required Set<String> retiredSessions,
 }) {
   static final Random _secureRandom = Random.secure();
 
   final Map<String, SesoriAgentRole> _rolesBySession = rolesBySession;
+  final Set<String> _retiredSessions = retiredSessions;
 
   final StreamController<({String from, String to})> _sessionMoves = StreamController.broadcast();
 
@@ -42,11 +44,14 @@ class SesoriAgentRepository._({
   Future<void> _pruning = Future<void>.value();
 
   static Future<SesoriAgentRepository> load({required SesoriAgentDao dao, required Clock clock}) async {
+    final kinds = await dao.listSessionKinds();
     final repository = SesoriAgentRepository._(
       dao: dao,
       clock: clock,
-      rolesBySession: {
-        for (final (:sessionId, :kind) in await dao.listSessionKinds()) sessionId: _roleOf(kind: kind),
+      rolesBySession: {for (final (:sessionId, :kind, retired: _) in kinds) sessionId: _roleOf(kind: kind)},
+      retiredSessions: {
+        for (final (:sessionId, kind: _, :retired) in kinds)
+          if (retired) sessionId,
       },
     );
     // The stream ends when the database closes.
@@ -59,8 +64,11 @@ class SesoriAgentRepository._({
   Future<void> _prune() async {
     final known = _rolesBySession.keys.toSet();
     try {
-      final stored = {for (final (:sessionId, kind: _) in await _dao.listSessionKinds()) sessionId};
-      known.difference(stored).forEach(_rolesBySession.remove);
+      final stored = {for (final (:sessionId, kind: _, retired: _) in await _dao.listSessionKinds()) sessionId};
+      for (final gone in known.difference(stored)) {
+        _rolesBySession.remove(gone);
+        _retiredSessions.remove(gone);
+      }
     } on Object catch (error, stackTrace) {
       Log.w("Could not drop the roles of deleted Sesori agents", error, stackTrace);
     }
@@ -115,6 +123,9 @@ class SesoriAgentRepository._({
     ];
   }
 
+  /// Whether [sessionId] is the session of a retired agent, from memory.
+  bool isRetiredPivotSession({required String sessionId}) => _retiredSessions.contains(sessionId);
+
   /// Whether [sessionId] is the session of a retired agent.
   Future<bool> isRetiredSession({required String sessionId}) => _dao.isRetiredSession(sessionId: sessionId);
 
@@ -124,8 +135,10 @@ class SesoriAgentRepository._({
 
   /// Takes the agent [agentId] off the roster now, for good. An opening
   /// notice it still waited for is never sent.
-  Future<void> retire({required String agentId}) =>
-      _dao.retire(id: agentId, retiredAt: _clock.now().millisecondsSinceEpoch);
+  Future<void> retire({required String agentId}) async {
+    await _dao.retire(id: agentId, retiredAt: _clock.now().millisecondsSinceEpoch);
+    if (await _dao.getById(id: agentId, includeRetired: true) case final row?) _retiredSessions.add(row.sessionId);
+  }
 
   /// Moves [agent] to the new session [sessionId] on [pluginId], with its
   /// wake-ups, work list, pull request watches and pages, and has its next

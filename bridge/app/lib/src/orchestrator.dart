@@ -76,7 +76,7 @@ import "listeners/secret_expiry_listener.dart";
 import "listeners/secret_run_answer_listener.dart";
 import "listeners/sesori_skill_bundle_listener.dart";
 import "listeners/session_binding_commit_listener.dart";
-import "listeners/session_continuation_timer_listener.dart";
+import "listeners/session_continuation_listener.dart";
 import "listeners/session_mutation_listener.dart";
 import "listeners/session_options_changed_refresh_listener.dart";
 import "listeners/session_options_creation_refresh_listener.dart";
@@ -868,14 +868,12 @@ class Orchestrator({
       operations: sessionOperationDispatcher,
       prompts: sessionPromptService,
       mutations: sessionMutationDispatcher,
+      settings: _bridgeSettingsRepository,
       resetBuffer: quotaResetBuffer,
       pauseRecheckDelay: const Duration(minutes: 5),
       clock: clock,
     );
-    final sessionContinuationTimer = SessionContinuationTimerListener(
-      service: sessionContinuationService,
-      settingsChanges: _bridgeSettingsRepository.settingsChanges,
-    );
+    final sessionContinuationListener = SessionContinuationListener(service: sessionContinuationService);
     final sessionAbortService = SessionAbortService(
       continuations: sessionContinuations,
       views: sessionViews,
@@ -1622,7 +1620,7 @@ class Orchestrator({
         pluginLifecycleService: _pluginLifecycleService,
       ),
       sessionContinuationService: sessionContinuationService,
-      sessionContinuationTimer: sessionContinuationTimer,
+      sessionContinuationListener: sessionContinuationListener,
       sessionWakeUpTimer: sessionWakeUpTimer,
       checkInTimer: checkInTimer,
       scheduledCommandService: scheduledCommandService,
@@ -1880,7 +1878,7 @@ class OrchestratorSession._({
   required final BridgeEventMapper _mapper,
   required final SessionPromptService _sessionPromptService,
   required final SessionContinuationService _sessionContinuationService,
-  required final SessionContinuationTimerListener _sessionContinuationTimer,
+  required final SessionContinuationListener _sessionContinuationListener,
   required final SessionWakeUpTimerListener _sessionWakeUpTimer,
   required final CheckInTimerListener _checkInTimer,
   required final ScheduledCommandService _scheduledCommandService,
@@ -2119,7 +2117,7 @@ class OrchestratorSession._({
     _sessionOptionsChangedRefreshListener.start();
     _viewedSessionPluginWarmupListener.start();
     _chatHistoryActivityListener.start();
-    _sessionContinuationTimer.start();
+    _sessionContinuationListener.start();
     _scheduledTaskTimer.start();
     _sessionWakeUpTimer.start();
     _checkInTimer.start();
@@ -2430,7 +2428,7 @@ class OrchestratorSession._({
       attempt(_subscriptions.cancel),
       attempt(_mcpAuthenticationService.dispose),
       attempt(_pluginEventListener.dispose),
-      attempt(_sessionContinuationTimer.dispose),
+      attempt(_sessionContinuationListener.dispose),
       attempt(_scheduledTaskTimer.dispose),
       attempt(_sessionWakeUpTimer.dispose),
       attempt(_checkInTimer.dispose),

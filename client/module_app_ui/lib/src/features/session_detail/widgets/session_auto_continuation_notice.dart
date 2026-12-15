@@ -126,11 +126,12 @@ class const SessionAutoContinuationNotice({
   }) => switch (status) {
     // The card is hidden for these; the model-row chip explains them.
     SessionAutoContinuationIdle() || SessionAutoContinuationSubmitted() => null,
-    SessionAutoContinuationResetKnown(:final continueAt) =>
+    SessionAutoContinuationResetKnown(:final resetAt, :final continueAt) =>
       enabled
           ? loc.sessionAutoContinuationScheduled(context.formatDateTime(ms: continueAt))
+          // Off: nothing will continue, so show when the limit really resets.
           : followsComputerSetting
-          ? loc.sessionAutoContinuationOffInSettings(context.formatDateTime(ms: continueAt))
+          ? loc.sessionAutoContinuationOffInSettings(context.formatDateTime(ms: resetAt))
           : loc.sessionAutoContinuationOffer(context.formatDateTime(ms: continueAt)),
     SessionAutoContinuationResetUnknown() => loc.sessionAutoContinuationResetUnknown,
     SessionAutoContinuationPaused(:final reason) => switch (reason) {

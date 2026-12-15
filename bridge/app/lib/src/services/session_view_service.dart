@@ -147,7 +147,9 @@ class const SessionViewService({
       ? _settings.currentSettings.checkIns.autoContinueAfterQuota
       : enabled;
 
-  bool followsComputerSetting({required String sessionId}) => _agents.isPivotSession(sessionId: sessionId);
+  /// A retired agent's session keeps its own switch, which retiring turned off.
+  bool followsComputerSetting({required String sessionId}) =>
+      _agents.isPivotSession(sessionId: sessionId) && !_agents.isRetiredPivotSession(sessionId: sessionId);
 
   SessionAutoContinuationView _view({required Session session, required SessionContinuationRecord? record}) =>
       SessionAutoContinuationView(

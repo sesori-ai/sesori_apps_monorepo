@@ -50,6 +50,7 @@ void main() {
   late DateTime now;
   late BridgeSettingsRepository bridgeSettings;
   final roles = <String, SesoriAgentRole>{};
+  final retired = <String>{};
   final observed = DateTime.utc(2026, 9, 24, 9);
   final reset = observed.add(const Duration(days: 3));
 
@@ -57,6 +58,7 @@ void main() {
     db = createTestDatabase();
     runtime = createAlwaysCurrentTestPluginRuntime();
     roles.clear();
+    retired.clear();
     bridgeSettings = await loadTestBridgeSettings(config: null);
     records = _OutcomeRepository(
       dao: SessionContinuationDao(database: db),
@@ -75,7 +77,7 @@ void main() {
       interruptions: const NoSessionInterruptions(),
       pullRequestWatches: createTestPullRequestWatches(database: db),
       settings: bridgeSettings,
-      agents: FakeSesoriAgents(roles: roles),
+      agents: FakeSesoriAgents(roles: roles, retired: retired),
       resetBuffer: const Duration(minutes: 2),
     );
     now = observed;
@@ -87,6 +89,7 @@ void main() {
       operations: operations,
       prompts: prompts,
       mutations: mutations,
+      settings: bridgeSettings,
       resetBuffer: const Duration(minutes: 2),
       pauseRecheckDelay: const Duration(minutes: 5),
       clock: Clock(() => now),
@@ -218,6 +221,37 @@ void main() {
     expect(mutations.sessions.map((session) => (session.id, session.autoContinuation?.enabled)), [
       ("session", false),
     ]);
+  });
+
+  test("a late switch change never brings back a cancelled continuation", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await observe(resetAt: reset);
+    await records.cancelCurrentObservationAlreadyReserved(sessionId: "session");
+    mutations.sessions.clear();
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(autoContinueAfterQuota: false));
+    await service.publishComputerSwitchChange();
+    expect(mutations.sessions, isEmpty);
+  });
+
+  test("the switch's changes reach the triggers", () async {
+    final changed = service.watchTriggers().firstWhere(
+      (trigger) => trigger == SessionContinuationTrigger.computerSwitchChanged,
+    );
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 3));
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(autoContinueAfterQuota: false));
+    expect(await changed, SessionContinuationTrigger.computerSwitchChanged);
+  });
+
+  test("a retired agent's session keeps its own switch, which retiring turned off", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    retired.add("session");
+    await observe(resetAt: reset);
+    final view = (await views.get(sessionId: "session")).autoContinuation;
+    expect(view?.followsComputerSetting, isFalse);
+    expect(view?.enabled, isFalse);
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, isEmpty);
   });
 
   test("toggle route returns durable state and explicitly rejects unavailable enabling", () async {
