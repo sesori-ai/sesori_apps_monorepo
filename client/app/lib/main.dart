@@ -21,6 +21,7 @@ import "core/external_link.dart";
 import "core/platform/firebase/firebase_messaging_static_adapter.dart";
 import "core/platform/firebase_analytics_startup.dart";
 import "core/platform/singular_attribution_startup.dart";
+import "core/platform/startup_failure_reporter.dart";
 import "core/routing/app_router.dart";
 import "core/sesori_test_mode.dart";
 import "core/widgets/feedback_voice_input_scope.dart";
@@ -73,26 +74,20 @@ void _startFeedbackPrompt({required bool supportsCrashlytics}) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Display setup is bounded too: a platform call that never answers here would
-  // keep the native splash up just like a stuck startup step. It is cosmetic, so
-  // startup goes on without it.
-  try {
-    await () async {
-      // Initialize standard shaders, but do not preload the unused premium tier.
-      await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.never);
-      await PregoSystemDatePatterns.load();
-      // The native splash runs in fullscreen, which leaves the status/nav bars
-      // hidden on iOS until the engine is told otherwise. Restore them and let
-      // content draw behind them so the background image still reaches the edges.
-      await SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.edgeToEdge,
-        overlays: SystemUiOverlay.values,
-      );
-    }().timeout(preFirstFrameTimeout);
-  } on Object catch (error, stackTrace) {
-    loge("Display setup before startup failed", error, stackTrace);
-  }
   await _startSesoriApp();
+}
+
+Future<void> _prepareDisplay() async {
+  // Initialize standard shaders, but do not preload the unused premium tier.
+  await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.never);
+  await PregoSystemDatePatterns.load();
+  // The native splash runs in fullscreen, which leaves the status/nav bars
+  // hidden on iOS until the engine is told otherwise. Restore them and let
+  // content draw behind them so the background image still reaches the edges.
+  await SystemChrome.setEnabledSystemUIMode(
+    SystemUiMode.edgeToEdge,
+    overlays: SystemUiOverlay.values,
+  );
 }
 
 Future<void> _startSesoriApp() {
@@ -100,6 +95,7 @@ Future<void> _startSesoriApp() {
   return bootstrapSesoriApp(
     shouldInitializeFirebase: firebaseEnabled,
     testMode: sesoriTestMode,
+    prepareDisplayFn: _prepareDisplay,
     configureDependenciesFn: () async {
       if (firebaseEnabled) {
         await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -138,13 +134,10 @@ Future<void> _startSesoriApp() {
     readAppearanceFn: () => getIt<AppearanceStore>().read(),
     readChatInputModeFn: () => getIt<ChatInputModeStore>().read(),
     runAppFn: runApp,
-    reportStartupFailureFn: ({required error, required stackTrace}) {
-      // Crashlytics' own error hooks are wired only after dependency setup,
-      // which is what may have failed, so report this one directly.
-      if (firebaseEnabled && Firebase.apps.isNotEmpty) {
-        unawaited(FirebaseCrashlytics.instance.recordError(error, stackTrace, reason: "Startup before first frame"));
-      }
-    },
+    reportStartupFailureFn: StartupFailureReporter(
+      isFirebaseReady: () => firebaseEnabled && Firebase.apps.isNotEmpty,
+      crashlytics: () => FirebaseCrashlytics.instance,
+    ).report,
     retryStartupFn: () async {
       // The failed attempt may have registered part of the graph.
       await getIt.reset(dispose: false);
@@ -171,6 +164,7 @@ const preFirstFrameTimeout = Duration(seconds: 15);
 Future<void> bootstrapSesoriApp({
   required bool shouldInitializeFirebase,
   required bool testMode,
+  required Future<void> Function() prepareDisplayFn,
   required Future<AnalyticsRuntimeBootstrap> Function() configureDependenciesFn,
   required void Function() prepareSingularAttributionFn,
   required void Function({required AnalyticsStoreCrawlGate crawlGate}) applySingularCrawlGateFn,
@@ -187,6 +181,13 @@ Future<void> bootstrapSesoriApp({
   required Future<void> Function() retryStartupFn,
 }) async {
   Future<(AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode)> prepareFirstFrame() async {
+    // Display setup shares the first-frame deadline below. It is cosmetic, so a
+    // failure or a platform call that never answers must not hold startup.
+    try {
+      await prepareDisplayFn().timeout(preFirstFrameTimeout);
+    } on Object catch (error, stackTrace) {
+      loge("Display setup before startup failed", error, stackTrace);
+    }
     final analyticsBootstrap = await configureDependenciesFn();
     prepareSingularAttributionFn();
     await startProductAnalyticsFn();

@@ -81,6 +81,7 @@ void main() {
     await bootstrapSesoriApp(
       shouldInitializeFirebase: true,
       testMode: false,
+      prepareDisplayFn: () async {},
       configureDependenciesFn: configureDependencies,
       prepareSingularAttributionFn: prepareSingularAttribution,
       applySingularCrawlGateFn: applySingularCrawlGate,
@@ -165,6 +166,7 @@ void main() {
     await bootstrapSesoriApp(
       shouldInitializeFirebase: false,
       testMode: false,
+      prepareDisplayFn: () async {},
       configureDependenciesFn: () async {
         events.add("configureDependencies");
         return AnalyticsRuntimeBootstrap(
@@ -214,6 +216,7 @@ void main() {
         bootstrapSesoriApp(
           shouldInitializeFirebase: false,
           testMode: false,
+          prepareDisplayFn: () async {},
           configureDependenciesFn: () =>
               hangs ? Completer<AnalyticsRuntimeBootstrap>().future : Future.error(StateError("DI failed")),
           prepareSingularAttributionFn: () {},
@@ -250,6 +253,7 @@ void main() {
       bootstrapSesoriApp(
         shouldInitializeFirebase: false,
         testMode: false,
+        prepareDisplayFn: () async {},
         configureDependenciesFn: () {
           configureCalls++;
           return dependencies.future;
@@ -289,6 +293,35 @@ void main() {
     expect(resetCalls, 0);
   });
 
+  testWidgets("display setup and dependency setup share one first-frame deadline", (tester) async {
+    Widget? launchedApp;
+
+    unawaited(
+      bootstrapSesoriApp(
+        shouldInitializeFirebase: false,
+        testMode: false,
+        prepareDisplayFn: () => Completer<void>().future,
+        configureDependenciesFn: () => Completer<AnalyticsRuntimeBootstrap>().future,
+        prepareSingularAttributionFn: () {},
+        applySingularCrawlGateFn: ({required crawlGate}) {},
+        startAttributionFn: () {},
+        startProductAnalyticsFn: () async {},
+        startFeedbackPromptFn: () {},
+        startFounderCallFn: () {},
+        startAnalyticsRouteListenerFn: () async {},
+        startNotificationStartupFn: () async {},
+        readAppearanceFn: () async => AppearanceMode.system,
+        readChatInputModeFn: () async => ChatInputMode.textFirst,
+        runAppFn: (app) => launchedApp = app,
+        reportStartupFailureFn: ({required error, required stackTrace}) {},
+        retryStartupFn: () async {},
+      ),
+    );
+    await tester.pump(preFirstFrameTimeout);
+
+    expect(launchedApp, isA<StartupFailedApp>());
+  });
+
   testWidgets("a startup step's own TimeoutException is a failure, so Retry restarts setup", (tester) async {
     var resetCalls = 0;
     Widget? launchedApp;
@@ -296,6 +329,7 @@ void main() {
     await bootstrapSesoriApp(
       shouldInitializeFirebase: false,
       testMode: false,
+      prepareDisplayFn: () async {},
       configureDependenciesFn: () => Future.error(TimeoutException("step timed out")),
       prepareSingularAttributionFn: () {},
       applySingularCrawlGateFn: ({required crawlGate}) {},
@@ -328,6 +362,7 @@ void main() {
       await bootstrapSesoriApp(
         shouldInitializeFirebase: false,
         testMode: testMode,
+        prepareDisplayFn: () async {},
         configureDependenciesFn: () async => AnalyticsRuntimeBootstrap(
           capability: const AnalyticsRuntimeCapability.disabled(
             reason: AnalyticsRuntimeDisabledReason.analyticsSinkUnavailable,
