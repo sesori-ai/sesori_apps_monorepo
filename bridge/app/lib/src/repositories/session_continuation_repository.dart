@@ -1,14 +1,18 @@
 import "../api/database/daos/session_continuation_dao.dart";
 import "../runtime/plugin_runtime.dart";
+import "bridge_settings_repository.dart";
 import "mappers/session_continuation_mapper.dart";
 import "models/session_continuation_record.dart";
 import "models/session_operation.dart";
+import "sesori_agent_repository.dart";
 
 /// Sole durable continuation owner. Callers serialize writes on the existing
 /// session-operation lane; the service supplies all timing policy and cutoffs.
 class const SessionContinuationRepository({
   required final SessionContinuationDao _dao,
   required final PluginRuntime _runtime,
+  required final SesoriAgentRepository _agents,
+  required final BridgeSettingsRepository _settings,
 }) {
   static const _mapper = SessionContinuationMapper();
 
@@ -27,11 +31,18 @@ class const SessionContinuationRepository({
     for (final row in await _dao.readMany(sessionIds: sessionIds)) row.sessionId: _mapper.fromDto(row: row),
   };
 
+  /// Whether [sessionId] continues by itself after a quota reset. Sesori's
+  /// and its agents' sessions follow the computer's one switch in the
+  /// check-in settings; any other session follows its own [enabled].
+  bool continues({required String sessionId, required bool enabled}) => _agents.isPivotSession(sessionId: sessionId)
+      ? _settings.currentSettings.checkIns.autoContinueAfterQuota
+      : enabled;
+
   Future<List<SessionContinuationRecord>> readEnabledReadyToCheck({
     required DateTime resetCutoff,
     required DateTime pausedRecheckCutoff,
   }) async => [
-    for (final row in await _dao.readEnabled())
+    for (final row in await _dao.readAll())
       if (_mapper.fromDto(row: row) case final record
           when _readyToCheck(record: record, resetCutoff: resetCutoff, pausedRecheckCutoff: pausedRecheckCutoff))
         record,
@@ -127,12 +138,12 @@ class const SessionContinuationRepository({
 
   Future<void> _write({required SessionContinuationRecord record}) => _dao.upsert(row: _mapper.toDto(record: record));
 
-  static bool _readyToCheck({
+  bool _readyToCheck({
     required SessionContinuationRecord record,
     required DateTime resetCutoff,
     required DateTime pausedRecheckCutoff,
   }) =>
-      record.enabled &&
+      continues(sessionId: record.sessionId, enabled: record.enabled) &&
       switch (record.outcome) {
         SessionContinuationResetKnown(:final resetAt) => !resetAt.isAfter(resetCutoff),
         SessionContinuationPaused(:final resetAt, :final recheckAt) =>

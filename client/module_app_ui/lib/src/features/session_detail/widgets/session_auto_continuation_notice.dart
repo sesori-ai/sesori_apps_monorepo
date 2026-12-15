@@ -32,7 +32,10 @@ class const SessionAutoContinuationNotice({
   required final SessionAutoContinuationView? view,
   required final bool updating,
   required final bool canInteract,
-  required final ValueChanged<bool> onEnabledChanged,
+
+  /// Turns the session's own switch on or off; null in Sesori's chat, whose
+  /// sessions follow the one switch in Settings › Check-ins.
+  required final ValueChanged<bool>? onEnabledChanged,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -45,7 +48,8 @@ class const SessionAutoContinuationNotice({
     final message = available
         ? _statusText(context: context, loc: loc, status: status, enabled: current.enabled)
         : loc.sessionAutoContinuationUnavailable;
-    final canEnable = !current.enabled && available && status is SessionAutoContinuationResetKnown;
+    final onChanged = onEnabledChanged;
+    final canEnable = onChanged != null && !current.enabled && available && status is SessionAutoContinuationResetKnown;
     final action = current.enabled ? loc.sessionAutoContinuationDisable : loc.sessionAutoContinuationEnable;
     return Semantics(
       container: true,
@@ -76,13 +80,13 @@ class const SessionAutoContinuationNotice({
                         current.enabled ? loc.sessionAutoContinuationOn : loc.sessionAutoContinuationQuotaReached,
                         style: prego.textTheme.textSm.medium,
                       ),
-                      if (current.enabled)
+                      if (current.enabled && onChanged != null)
                         PregoButtonsSolid(
                           key: const Key("session-auto-continuation-disable"),
                           label: action,
                           hierarchy: PregoButtonsSolidHierarchy.link,
                           size: PregoButtonsSolidSize.sm,
-                          onPressed: updating ? null : () => onEnabledChanged(false),
+                          onPressed: updating ? null : () => onChanged(false),
                         ),
                     ],
                   ),
@@ -97,7 +101,7 @@ class const SessionAutoContinuationNotice({
                       label: action,
                       hierarchy: PregoButtonsSolidHierarchy.secondary,
                       size: PregoButtonsSolidSize.sm,
-                      onPressed: updating ? null : () => onEnabledChanged(true),
+                      onPressed: updating ? null : () => onChanged(true),
                     ),
                   ],
                 ],
@@ -120,6 +124,8 @@ class const SessionAutoContinuationNotice({
     SessionAutoContinuationResetKnown(:final continueAt) =>
       enabled
           ? loc.sessionAutoContinuationScheduled(context.formatDateTime(ms: continueAt))
+          : onEnabledChanged == null
+          ? loc.sessionAutoContinuationOffInSettings(context.formatDateTime(ms: continueAt))
           : loc.sessionAutoContinuationOffer(context.formatDateTime(ms: continueAt)),
     SessionAutoContinuationResetUnknown() => loc.sessionAutoContinuationResetUnknown,
     SessionAutoContinuationPaused(:final reason) => switch (reason) {

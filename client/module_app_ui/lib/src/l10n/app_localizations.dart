@@ -5596,6 +5596,12 @@ abstract class AppLocalizations {
   /// **'Continues at {time}. Keep your bridge running.'**
   String sessionAutoContinuationScheduled(String time);
 
+  /// Quota card in Sesori's chat while the computer's auto-continue switch is off. Provisional copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets at {time}. Turn on Continue after usage limits reset in Settings › Check-ins to continue by itself.'**
+  String sessionAutoContinuationOffInSettings(String time);
+
   /// No description provided for @sessionAutoContinuationResetUnknown.
   ///
   /// In en, this message translates to:
@@ -9447,6 +9453,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daily limit'**
   String get settingsCheckInsDailyLimit;
+
+  /// Switch row on Settings › Check-ins: when on, Sesori and its agents send Continue by themselves once a model's usage limit resets. Provisional copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue after usage limits reset'**
+  String get settingsCheckInsContinueAfterLimit;
 
   /// Value of the Daily limit row.
   ///

@@ -364,7 +364,7 @@ void main() {
 }
 
 const _defaultJson =
-    '{\n  "sleepPrevention": "always",\n  "yolo": false,\n  "releaseTrack": "stable",\n  "pullRequestRefreshIntervalSeconds": 30,\n  "agentTools": true,\n  "checkIns": {\n    "cadenceMinutes": 120,\n    "quietHours": {\n      "startMinute": 1200,\n      "endMinute": 480\n    },\n    "dailyCheckInCap": 24\n  }\n}';
+    '{\n  "sleepPrevention": "always",\n  "yolo": false,\n  "releaseTrack": "stable",\n  "pullRequestRefreshIntervalSeconds": 30,\n  "agentTools": true,\n  "checkIns": {\n    "cadenceMinutes": 120,\n    "quietHours": {\n      "startMinute": 1200,\n      "endMinute": 480\n    },\n    "dailyCheckInCap": 24,\n    "autoContinueAfterQuota": true\n  }\n}';
 
 class FakeBridgeSettingsApi({
   required var String? readResult,

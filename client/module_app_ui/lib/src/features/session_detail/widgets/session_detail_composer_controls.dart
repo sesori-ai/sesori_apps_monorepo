@@ -410,8 +410,13 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
     required bool pointer,
   }) {
     final view = state.session.autoContinuation;
-    // Enabled with nothing due: the chip stands in for the hidden card.
-    final continuation = view != null && view.enabled && !sessionAutoContinuationNoticeVisible(view: view)
+    // Enabled with nothing due: the chip stands in for the hidden card. Sesori's
+    // chat has no chip: its sessions follow the one switch in Settings › Check-ins.
+    final continuation =
+        view != null &&
+            view.enabled &&
+            !sessionAutoContinuationNoticeVisible(view: view) &&
+            SesoriChatActions.maybeOf(context) == null
         ? view
         : null;
     return [

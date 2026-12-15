@@ -169,6 +169,15 @@ class const _CheckInRows({required final SesoriCheckIns checkIns}) extends State
             raiseLabel: loc.settingsCheckInsRaiseLimit,
             onChanged: (cap) => edit(settings.copyWith(dailyCheckInCap: cap)),
           ),
+          PregoGroupedRow(
+            icon: TablerRegular.refresh,
+            title: Text(loc.settingsCheckInsContinueAfterLimit),
+            trailing: PregoSwitch(
+              key: const Key("check-ins-continue-after-limit"),
+              value: settings.autoContinueAfterQuota,
+              onChanged: (on) => edit(settings.copyWith(autoContinueAfterQuota: on)),
+            ),
+          ),
         ],
       ),
     );

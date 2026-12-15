@@ -264,6 +264,7 @@ void main() {
         cadenceMinutes: 240,
         quietHours: CheckInQuietHours(startMinute: 22 * 60, endMinute: 7 * 60),
         dailyCheckInCap: 10,
+        autoContinueAfterQuota: false,
       );
       const update = BridgeSettingUpdate.checkIns(settings: checkIns);
       final response = await patchHandler.routeForTest(
@@ -279,6 +280,7 @@ void main() {
           "cadenceMinutes": 240,
           "quietHours": {"startMinute": 1320, "endMinute": 420},
           "dailyCheckInCap": 10,
+          "autoContinueAfterQuota": false,
         },
       );
     });

@@ -26,7 +26,7 @@ void main() {
   Future<void> pumpNotice(
     WidgetTester tester, {
     required SessionAutoContinuationView? view,
-    required ValueChanged<bool> onChanged,
+    required ValueChanged<bool>? onChanged,
     bool updating = false,
     double textScale = 1,
   }) => tester.pumpWidget(
@@ -64,6 +64,15 @@ void main() {
     expect(find.text("Auto continuation on"), findsNothing);
     await tester.tap(find.byKey(const Key("session-auto-continuation-enable")));
     expect(changed, isTrue);
+  });
+
+  testWidgets("in Sesori's chat the card points to the computer's switch instead of a session toggle", (tester) async {
+    await pumpNotice(tester, view: view(enabled: false, status: known), onChanged: null);
+    expect(find.textContaining("Settings › Check-ins"), findsOneWidget);
+    expect(find.byKey(const Key("session-auto-continuation-enable")), findsNothing);
+    await pumpNotice(tester, view: view(enabled: true, status: known), onChanged: null);
+    expect(find.text("Auto continuation on"), findsOneWidget);
+    expect(find.byKey(const Key("session-auto-continuation-disable")), findsNothing);
   });
 
   testWidgets("unknown reset explains the limit without offering to schedule", (tester) async {

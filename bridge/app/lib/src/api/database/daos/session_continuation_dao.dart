@@ -18,8 +18,7 @@ class SessionContinuationDao({required AppDatabase database})
       ? Future.value(const [])
       : (select(sessionContinuationTable)..where((row) => row.sessionId.isIn(sessionIds))).get();
 
-  Future<List<SessionContinuationDto>> readEnabled() =>
-      (select(sessionContinuationTable)..where((row) => row.enabled.equals(true))).get();
+  Future<List<SessionContinuationDto>> readAll() => select(sessionContinuationTable).get();
 
   Future<void> upsert({required SessionContinuationDto row}) async {
     await into(sessionContinuationTable).insertOnConflictUpdate(row);

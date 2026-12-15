@@ -22,7 +22,9 @@ mixin _$CheckInSettings {
 /// local time; null when they may run at any hour.
  CheckInQuietHours? get quietHours;/// How many check-ins and agent wake-ups may run in one local day, across
 /// every profile on the computer. Zero turns them all off.
-@strictIntJsonConverter int get dailyCheckInCap;
+@strictIntJsonConverter int get dailyCheckInCap;/// Whether Sesori and its agents send "Continue." by themselves once a
+/// model's usage limit resets. Other sessions keep their own switch.
+ bool get autoContinueAfterQuota;
 /// Create a copy of CheckInSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -36,20 +38,20 @@ $CheckInSettingsCopyWith<CheckInSettings> get copyWith => _$CheckInSettingsCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as CheckInSettings;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CheckInSettings&&(identical(other.cadenceMinutes, _this.cadenceMinutes) || other.cadenceMinutes == _this.cadenceMinutes)&&(identical(other.quietHours, _this.quietHours) || other.quietHours == _this.quietHours)&&(identical(other.dailyCheckInCap, _this.dailyCheckInCap) || other.dailyCheckInCap == _this.dailyCheckInCap));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CheckInSettings&&(identical(other.cadenceMinutes, _this.cadenceMinutes) || other.cadenceMinutes == _this.cadenceMinutes)&&(identical(other.quietHours, _this.quietHours) || other.quietHours == _this.quietHours)&&(identical(other.dailyCheckInCap, _this.dailyCheckInCap) || other.dailyCheckInCap == _this.dailyCheckInCap)&&(identical(other.autoContinueAfterQuota, _this.autoContinueAfterQuota) || other.autoContinueAfterQuota == _this.autoContinueAfterQuota));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CheckInSettings;
-  return Object.hash(runtimeType,_this.cadenceMinutes,_this.quietHours,_this.dailyCheckInCap);
+  return Object.hash(runtimeType,_this.cadenceMinutes,_this.quietHours,_this.dailyCheckInCap,_this.autoContinueAfterQuota);
 }
 
 @override
 String toString() {
   final _this = this as CheckInSettings;
-  return 'CheckInSettings(cadenceMinutes: ${_this.cadenceMinutes}, quietHours: ${_this.quietHours}, dailyCheckInCap: ${_this.dailyCheckInCap})';
+  return 'CheckInSettings(cadenceMinutes: ${_this.cadenceMinutes}, quietHours: ${_this.quietHours}, dailyCheckInCap: ${_this.dailyCheckInCap}, autoContinueAfterQuota: ${_this.autoContinueAfterQuota})';
 }
 
 
@@ -60,7 +62,7 @@ abstract mixin class $CheckInSettingsCopyWith<$Res>  {
   factory $CheckInSettingsCopyWith(CheckInSettings value, $Res Function(CheckInSettings) _then) = _$CheckInSettingsCopyWithImpl;
 @useResult
 $Res call({
-@strictIntJsonConverter int cadenceMinutes, CheckInQuietHours? quietHours,@strictIntJsonConverter int dailyCheckInCap
+@strictIntJsonConverter int cadenceMinutes, CheckInQuietHours? quietHours,@strictIntJsonConverter int dailyCheckInCap, bool autoContinueAfterQuota
 });
 
 
@@ -77,12 +79,13 @@ class _$CheckInSettingsCopyWithImpl<$Res>
 
 /// Create a copy of CheckInSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? cadenceMinutes = null,Object? quietHours = freezed,Object? dailyCheckInCap = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? cadenceMinutes = null,Object? quietHours = freezed,Object? dailyCheckInCap = null,Object? autoContinueAfterQuota = null,}) {
   return _then(CheckInSettings(
 cadenceMinutes: null == cadenceMinutes ? _self.cadenceMinutes : cadenceMinutes // ignore: cast_nullable_to_non_nullable
 as int,quietHours: freezed == quietHours ? _self.quietHours : quietHours // ignore: cast_nullable_to_non_nullable
 as CheckInQuietHours?,dailyCheckInCap: null == dailyCheckInCap ? _self.dailyCheckInCap : dailyCheckInCap // ignore: cast_nullable_to_non_nullable
-as int,
+as int,autoContinueAfterQuota: null == autoContinueAfterQuota ? _self.autoContinueAfterQuota : autoContinueAfterQuota // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 /// Create a copy of CheckInSettings
@@ -106,7 +109,7 @@ $CheckInQuietHoursCopyWith<$Res>? get quietHours {
 @JsonSerializable()
 
 class _CheckInSettings extends CheckInSettings {
-  const _CheckInSettings({@strictIntJsonConverter required this.cadenceMinutes, required this.quietHours, @strictIntJsonConverter required this.dailyCheckInCap}): super._();
+  const _CheckInSettings({@strictIntJsonConverter required this.cadenceMinutes, required this.quietHours, @strictIntJsonConverter required this.dailyCheckInCap, this.autoContinueAfterQuota = true}): super._();
   factory _CheckInSettings.fromJson(Map<String, dynamic> json) => _$CheckInSettingsFromJson(json);
 
 /// How long Sesori waits between check-ins, and the shortest time between
@@ -118,6 +121,9 @@ class _CheckInSettings extends CheckInSettings {
 /// How many check-ins and agent wake-ups may run in one local day, across
 /// every profile on the computer. Zero turns them all off.
 @override@strictIntJsonConverter final  int dailyCheckInCap;
+/// Whether Sesori and its agents send "Continue." by themselves once a
+/// model's usage limit resets. Other sessions keep their own switch.
+@override@JsonKey() final  bool autoContinueAfterQuota;
 
 /// Create a copy of CheckInSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -132,18 +138,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CheckInSettings&&(identical(other.cadenceMinutes, cadenceMinutes) || other.cadenceMinutes == cadenceMinutes)&&(identical(other.quietHours, quietHours) || other.quietHours == quietHours)&&(identical(other.dailyCheckInCap, dailyCheckInCap) || other.dailyCheckInCap == dailyCheckInCap));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CheckInSettings&&(identical(other.cadenceMinutes, cadenceMinutes) || other.cadenceMinutes == cadenceMinutes)&&(identical(other.quietHours, quietHours) || other.quietHours == quietHours)&&(identical(other.dailyCheckInCap, dailyCheckInCap) || other.dailyCheckInCap == dailyCheckInCap)&&(identical(other.autoContinueAfterQuota, autoContinueAfterQuota) || other.autoContinueAfterQuota == autoContinueAfterQuota));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,cadenceMinutes,quietHours,dailyCheckInCap);
+    return Object.hash(runtimeType,cadenceMinutes,quietHours,dailyCheckInCap,autoContinueAfterQuota);
 }
 
 @override
 String toString() {
-    return 'CheckInSettings(cadenceMinutes: $cadenceMinutes, quietHours: $quietHours, dailyCheckInCap: $dailyCheckInCap)';
+    return 'CheckInSettings(cadenceMinutes: $cadenceMinutes, quietHours: $quietHours, dailyCheckInCap: $dailyCheckInCap, autoContinueAfterQuota: $autoContinueAfterQuota)';
 }
 
 
@@ -154,7 +160,7 @@ abstract mixin class _$CheckInSettingsCopyWith<$Res> implements $CheckInSettings
   factory _$CheckInSettingsCopyWith(_CheckInSettings value, $Res Function(_CheckInSettings) _then) = __$CheckInSettingsCopyWithImpl;
 @override @useResult
 $Res call({
-@strictIntJsonConverter int cadenceMinutes, CheckInQuietHours? quietHours,@strictIntJsonConverter int dailyCheckInCap
+@strictIntJsonConverter int cadenceMinutes, CheckInQuietHours? quietHours,@strictIntJsonConverter int dailyCheckInCap, bool autoContinueAfterQuota
 });
 
 
@@ -171,12 +177,13 @@ class __$CheckInSettingsCopyWithImpl<$Res>
 
 /// Create a copy of CheckInSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? cadenceMinutes = null,Object? quietHours = freezed,Object? dailyCheckInCap = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? cadenceMinutes = null,Object? quietHours = freezed,Object? dailyCheckInCap = null,Object? autoContinueAfterQuota = null,}) {
   return _then(_CheckInSettings(
 cadenceMinutes: null == cadenceMinutes ? _self.cadenceMinutes : cadenceMinutes // ignore: cast_nullable_to_non_nullable
 as int,quietHours: freezed == quietHours ? _self.quietHours : quietHours // ignore: cast_nullable_to_non_nullable
 as CheckInQuietHours?,dailyCheckInCap: null == dailyCheckInCap ? _self.dailyCheckInCap : dailyCheckInCap // ignore: cast_nullable_to_non_nullable
-as int,
+as int,autoContinueAfterQuota: null == autoContinueAfterQuota ? _self.autoContinueAfterQuota : autoContinueAfterQuota // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

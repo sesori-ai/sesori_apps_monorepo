@@ -10,7 +10,9 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Plugi
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
 void main() {
@@ -27,6 +29,8 @@ void main() {
     repository = SessionContinuationRepository(
       dao: SessionContinuationDao(database: db),
       runtime: runtime,
+      agents: const FakeSesoriAgents(),
+      settings: createTestBridgeSettingsRepository(),
     );
   }
 

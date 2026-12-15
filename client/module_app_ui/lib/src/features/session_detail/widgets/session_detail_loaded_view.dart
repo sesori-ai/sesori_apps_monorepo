@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../utils/markdown_plain_text.dart";
 import "../../../widgets/composer_or_notice.dart";
+import "../../sesori/sesori_chat_actions.dart";
 import "../session_detail_presentation_scope.dart";
 import "edit_message_dialogs.dart";
 import "handoff_session_link.dart";
@@ -306,8 +307,10 @@ class SessionDetailLoadedView extends StatelessWidget {
                           view: state.session.autoContinuation,
                           updating: state.isUpdatingAutoContinuation,
                           canInteract: state.interaction.canInteract,
-                          onEnabledChanged: (enabled) =>
-                              unawaited(context.read<SessionDetailCubit>().setAutoContinuation(enabled: enabled)),
+                          onEnabledChanged: SesoriChatActions.maybeOf(context) != null
+                              ? null
+                              : (enabled) =>
+                                    unawaited(context.read<SessionDetailCubit>().setAutoContinuation(enabled: enabled)),
                         ),
                       // Fades in after Always on an edit and out on Turn off;
                       // the composer below never moves.

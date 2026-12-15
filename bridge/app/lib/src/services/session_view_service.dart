@@ -141,7 +141,7 @@ class const SessionViewService({
 
   SessionAutoContinuationView _view({required Session session, required SessionContinuationRecord? record}) =>
       SessionAutoContinuationView(
-        enabled: record?.enabled ?? false,
+        enabled: _continuations.continues(sessionId: session.id, enabled: record?.enabled ?? false),
         availability: _sessions.quotaReportingAvailability(pluginId: session.pluginId),
         status: switch (record?.outcome) {
           null ||

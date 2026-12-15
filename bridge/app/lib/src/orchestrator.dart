@@ -610,6 +610,8 @@ class Orchestrator({
     final sessionContinuations = SessionContinuationRepository(
       dao: SessionContinuationDao(database: _database),
       runtime: _pluginRuntime,
+      agents: _sesoriAgents,
+      settings: _bridgeSettingsRepository,
     );
     final scheduledTaskRepository = ScheduledTaskRepository(dao: ScheduledTaskDao(database: _database));
     final sessionInterruptions = SessionInterruptionRepository(

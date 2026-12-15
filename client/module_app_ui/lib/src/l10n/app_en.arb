@@ -2388,6 +2388,7 @@
   "sessionAutoContinuationUnavailable": "Auto continuation is unavailable for this harness or provider.",
   "sessionAutoContinuationOffer": "Continue at {time} and two minutes after each later quota reset. Keep your bridge running.",
   "sessionAutoContinuationScheduled": "Continues at {time}. Keep your bridge running.",
+  "sessionAutoContinuationOffInSettings": "Resets at {time}. Turn on Continue after usage limits reset in Settings › Check-ins to continue by itself.",
   "sessionAutoContinuationResetUnknown": "Reset time unavailable. Auto continuation cannot be scheduled.",
   "sessionAutoContinuationPausedWork": "Paused while this session has active or queued work. Checks resume automatically.",
   "sessionAutoContinuationPausedInput": "Paused until you answer the pending question or permission request.",
@@ -2468,6 +2469,14 @@
   "@pullRequestWatchStop": {"description": "Destructive row in a watched pull request's detail card: the agent stops watching it."},
   "sessionAutoContinuationAlreadySubmitted": "Auto continuation disabled. The previous continuation was already sent; future automatic sends are disabled.",
   "@sessionAutoContinuationOffer": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@sessionAutoContinuationOffInSettings": {
+    "description": "Quota card in Sesori's chat while the computer's auto-continue switch is off. Provisional copy.",
     "placeholders": {
       "time": {
         "type": "String"
@@ -3472,6 +3481,8 @@
   "@settingsCheckInsUntil": {"description": "Time row on Settings › Check-ins: the time of day check-ins stop."},
   "settingsCheckInsDailyLimit": "Daily limit",
   "@settingsCheckInsDailyLimit": {"description": "Row title on Settings › Check-ins; its value is how many check-ins and agent wake-ups may run in a day."},
+  "settingsCheckInsContinueAfterLimit": "Continue after usage limits reset",
+  "@settingsCheckInsContinueAfterLimit": {"description": "Switch row on Settings › Check-ins: when on, Sesori and its agents send Continue by themselves once a model's usage limit resets. Provisional copy."},
   "settingsCheckInsPerDay": "{count, plural, =0{Off} =1{1 a day} other{{count} a day}}",
   "@settingsCheckInsPerDay": {"description": "Value of the Daily limit row.", "placeholders": {"count": {"type": "int"}}},
   "settingsCheckInsLowerLimit": "Lower the daily limit",

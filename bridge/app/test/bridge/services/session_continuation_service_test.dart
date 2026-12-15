@@ -6,6 +6,8 @@ import "package:sesori_bridge/src/api/database/daos/session_continuation_dao.dar
 import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_wake_up_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_continuation_record.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/session_readiness.dart";
@@ -28,6 +30,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/in_memory_bridge_settings_api.dart";
+import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
@@ -46,15 +49,21 @@ void main() {
   late SessionViewService views;
   late SessionContinuationService service;
   late DateTime now;
+  late BridgeSettingsRepository bridgeSettings;
+  final roles = <String, SesoriAgentRole>{};
   final observed = DateTime.utc(2026, 9, 24, 9);
   final reset = observed.add(const Duration(days: 3));
 
   setUp(() async {
     db = createTestDatabase();
     runtime = createAlwaysCurrentTestPluginRuntime();
+    roles.clear();
+    bridgeSettings = await loadTestBridgeSettings(config: null);
     records = _OutcomeRepository(
       dao: SessionContinuationDao(database: db),
       runtime: runtime,
+      agents: FakeSesoriAgents(roles: roles),
+      settings: bridgeSettings,
     );
     sessions = _Sessions();
     history = _History();
@@ -142,6 +151,40 @@ void main() {
     );
   });
 
+  test("Sesori's sessions continue by default and follow the computer's one switch", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await observe(resetAt: reset);
+    expect((await records.read(sessionId: "session")).enabled, isFalse);
+    expect((await views.get(sessionId: "session")).autoContinuation?.enabled, isTrue);
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(autoContinueAfterQuota: false));
+    sessions.errorId = "next-quota-error";
+    await service.observeQuota(
+      sessionId: "session",
+      pluginId: "plugin",
+      generation: 1,
+      errorMessageId: sessions.errorId,
+      observedAt: now,
+      resetAt: now.add(const Duration(hours: 1)),
+    );
+    expect((await views.get(sessionId: "session")).autoContinuation?.enabled, isFalse);
+    now = now.add(const Duration(hours: 1, minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+  });
+
+  test("a plain session keeps its own switch whatever the computer's switch says", () async {
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(autoContinueAfterQuota: false));
+    await arm();
+    expect((await views.get(sessionId: "session")).autoContinuation?.enabled, isTrue);
+    now = reset.add(const Duration(minutes: 2));
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+  });
+
   test("toggle route returns durable state and explicitly rejects unavailable enabling", () async {
     final handler = SetSessionAutoContinuationHandler(service: service);
     final request = makeRequest("PATCH", "/session/auto-continuation");
@@ -222,6 +265,8 @@ void main() {
     final reloaded = SessionContinuationRepository(
       dao: SessionContinuationDao(database: db),
       runtime: runtime,
+      agents: const FakeSesoriAgents(),
+      settings: createTestBridgeSettingsRepository(),
     );
     expect((await reloaded.read(sessionId: "session")).outcome, isA<SessionContinuationSubmitted>());
   });
@@ -252,6 +297,8 @@ void main() {
     final reloaded = SessionContinuationRepository(
       dao: SessionContinuationDao(database: db),
       runtime: runtime,
+      agents: const FakeSesoriAgents(),
+      settings: createTestBridgeSettingsRepository(),
     );
     final paused = (await reloaded.read(sessionId: "session")).outcome as SessionContinuationPaused;
     expect(paused.recheckAt, now.add(const Duration(minutes: 5)));
@@ -425,7 +472,12 @@ void main() {
   });
 }
 
-class _OutcomeRepository({required super.dao, required super.runtime}) extends SessionContinuationRepository {
+class _OutcomeRepository({
+  required super.dao,
+  required super.runtime,
+  required super.agents,
+  required super.settings,
+}) extends SessionContinuationRepository {
   bool failSubmitted = false;
   @override
   Future<void> writeOutcomeAlreadyReserved({

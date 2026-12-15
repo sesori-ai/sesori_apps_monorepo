@@ -16,6 +16,7 @@ import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart" show PullReq
 import "package:test/test.dart";
 
 import "../../helpers/in_memory_bridge_settings_api.dart";
+import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
@@ -60,6 +61,8 @@ void main() {
       continuations: SessionContinuationRepository(
         dao: SessionContinuationDao(database: db),
         runtime: createAlwaysCurrentTestPluginRuntime(),
+        agents: const FakeSesoriAgents(),
+        settings: createTestBridgeSettingsRepository(),
       ),
       scheduledTasks: tasks,
       interruptions: const NoSessionInterruptions(),
@@ -104,6 +107,8 @@ void main() {
       continuations: SessionContinuationRepository(
         dao: SessionContinuationDao(database: db),
         runtime: createAlwaysCurrentTestPluginRuntime(),
+        agents: const FakeSesoriAgents(),
+        settings: createTestBridgeSettingsRepository(),
       ),
       scheduledTasks: tasks,
       interruptions: const NoSessionInterruptions(),
