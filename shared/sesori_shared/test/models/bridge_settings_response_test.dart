@@ -30,6 +30,7 @@ void main() {
         "cadenceMinutes": 120,
         "quietHours": {"startMinute": 1200, "endMinute": 480},
         "dailyCheckInCap": 24,
+        "autoContinueAfterQuota": true,
       },
     });
     expect(BridgeSettingsResponse.fromJson(response.toJson()), response);
