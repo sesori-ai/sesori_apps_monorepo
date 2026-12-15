@@ -104,26 +104,45 @@ void main() {
       );
     });
 
-    test("shortens a title and body to the auth server's 200 and 500 character limits", () {
-      final payload = contentBuilder.buildNotificationPayload(
-        category: NotificationCategory.aiInteraction,
-        eventType: NotificationEventType.permissionAsked,
-        title: "t" * 300,
-        body: "Run this command: ${"word " * 200}",
-        collapseKey: "ai_interaction-global",
-        sessionId: null,
-        projectId: null,
-        bridgeId: null,
-        taskId: null,
-        agentId: null,
-        priority: null,
-      );
+    group("auth server length limits", () {
+      SendNotificationPayload build({required String title, required String body}) =>
+          contentBuilder.buildNotificationPayload(
+            category: NotificationCategory.aiInteraction,
+            eventType: NotificationEventType.permissionAsked,
+            title: title,
+            body: body,
+            collapseKey: "ai_interaction-global",
+            sessionId: null,
+            projectId: null,
+            bridgeId: null,
+            taskId: null,
+            agentId: null,
+            priority: null,
+          );
 
-      expect(payload.title.length, lessThanOrEqualTo(200));
-      expect(payload.title, endsWith("..."));
-      expect(payload.body.length, lessThanOrEqualTo(500));
-      expect(payload.body, startsWith("Run this command: word"));
-      expect(payload.body, endsWith("word..."));
+      test("keeps a title of exactly 200 and a body of exactly 500 characters unchanged", () {
+        final title = "Ask ${"t" * 196}";
+        final body = "Run ${"a" * 496}";
+        final payload = build(title: title, body: body);
+
+        expect(payload.title, title);
+        expect(payload.body, body);
+      });
+
+      test("cuts a title of 201 and a body of 501 characters mid-word to fit with the ellipsis", () {
+        final payload = build(title: "Ask ${"t" * 197}", body: "Run ${"a" * 497}");
+
+        expect(payload.title, "Ask ${"t" * 193}...");
+        expect(payload.body, "Run ${"a" * 493}...");
+      });
+
+      test("cuts a long body at a nearby word boundary", () {
+        final payload = build(title: "Permission requested", body: "Run this command: ${"word " * 200}");
+
+        expect(payload.body.length, lessThanOrEqualTo(500));
+        expect(payload.body, startsWith("Run this command: word"));
+        expect(payload.body, endsWith("word..."));
+      });
     });
   });
 
