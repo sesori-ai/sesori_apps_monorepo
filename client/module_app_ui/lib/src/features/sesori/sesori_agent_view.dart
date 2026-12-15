@@ -129,11 +129,13 @@ class _AgentPageState() extends State<_AgentPage> {
     required SesoriAgentSummary agent,
     required HarnessAccountSummary? account,
     required List<HarnessAccountSummary> accounts,
+    required String? computerAccountEmail,
   }) => switchSesoriAccount(
     context: context,
     name: agent.name,
     pluginId: agent.pluginId,
     accounts: accounts,
+    computerAccountEmail: computerAccountEmail,
     currentAccountId: account?.id,
     setAccount: context.read<AgentDetailCubit>().setAccount,
   );
@@ -205,6 +207,7 @@ class _AgentPageState() extends State<_AgentPage> {
           :final canSetModel,
           :final account,
           :final accounts,
+          :final computerAccountEmail,
           :final harnesses,
         ) =>
           [
@@ -268,7 +271,14 @@ class _AgentPageState() extends State<_AgentPage> {
                     isEnabled: true,
                     leadingIcon: TablerRegular.user_circle,
                     shortcutLabel: null,
-                    onTap: () => unawaited(_switchAccount(agent: agent, account: account, accounts: accounts)),
+                    onTap: () => unawaited(
+                      _switchAccount(
+                        agent: agent,
+                        account: account,
+                        accounts: accounts,
+                        computerAccountEmail: computerAccountEmail,
+                      ),
+                    ),
                   ),
                 if (agent.retiredAt == null && harnesses.any((harness) => harness.pluginId != agent.pluginId))
                   PregoMenuItem(
@@ -304,7 +314,7 @@ class _AgentPageState() extends State<_AgentPage> {
         AgentDetailLoading() => const [
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
         ],
-        AgentDetailLoaded(:final agent, :final account, :final accounts) => [
+        AgentDetailLoaded(:final agent, :final account, :final accounts, :final computerAccountEmail) => [
           if (accounts.isNotEmpty && agent.retiredAt == null)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
@@ -318,7 +328,14 @@ class _AgentPageState() extends State<_AgentPage> {
                     showLabel: true,
                     isWarning: false,
                     surfaceStyle: PregoComposerSurfaceStyle.subtle,
-                    onPressed: () => unawaited(_switchAccount(agent: agent, account: account, accounts: accounts)),
+                    onPressed: () => unawaited(
+                      _switchAccount(
+                        agent: agent,
+                        account: account,
+                        accounts: accounts,
+                        computerAccountEmail: computerAccountEmail,
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -121,9 +121,9 @@ class SesoriAgentsService({
               .where((agent) => agent.id == agentId)
               .firstOrNull) {
             final agent? => await _switchableAccounts(pluginId: agent.pluginId),
-            null => const <HarnessAccountSummary>[],
+            null => (accounts: const <HarnessAccountSummary>[], computerEmail: null),
           },
-          SuccessResponse() || ErrorResponse() => const <HarnessAccountSummary>[],
+          SuccessResponse() || ErrorResponse() => (accounts: const <HarnessAccountSummary>[], computerEmail: null),
         },
       ),
     ).wait;
@@ -154,7 +154,8 @@ class SesoriAgentsService({
             accountId: session.accountId,
             model: session.promptDefaults?.model,
             canSetModel: supportsSetModel,
-            accounts: accounts,
+            accounts: accounts.accounts,
+            computerAccountEmail: accounts.computerEmail,
             harnesses: harnesses,
             work: work,
             wakeUps: session.wakeUps,
@@ -236,12 +237,18 @@ class SesoriAgentsService({
     }
   }
 
-  /// The added accounts of harness [pluginId], reading the harness snapshot
-  /// once more when none has loaded.
-  Future<List<HarnessAccountSummary>> _switchableAccounts({required String pluginId}) async {
+  /// The added accounts of harness [pluginId] and its computer login's email,
+  /// reading the harness snapshot once more when none has loaded.
+  Future<({List<HarnessAccountSummary> accounts, String? computerEmail})> _switchableAccounts({
+    required String pluginId,
+  }) async {
     final snapshots = _pluginManagementService.snapshots;
     if (snapshots.valueOrNull is! PluginManagementLoadResultSupported) await _pluginManagementService.refresh();
-    return snapshots.valueOrNull?.harnessAccounts(pluginId: pluginId) ?? const [];
+    final snapshot = snapshots.valueOrNull;
+    return (
+      accounts: snapshot?.harnessAccounts(pluginId: pluginId) ?? const <HarnessAccountSummary>[],
+      computerEmail: snapshot?.computerAccountEmail(pluginId: pluginId),
+    );
   }
 
   /// Moves [agentId] to a new conversation on the harness [pluginId], on

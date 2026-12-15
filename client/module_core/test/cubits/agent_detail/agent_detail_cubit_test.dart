@@ -212,6 +212,7 @@ void main() {
         model: _astra,
         canSetModel: true,
         accounts: const [],
+        computerAccountEmail: null,
         harnesses: const [_codex, _claude],
         activity: const SesoriAgentActivity.idle(),
         openItems: [_open],

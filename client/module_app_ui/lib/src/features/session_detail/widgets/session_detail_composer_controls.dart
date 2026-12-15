@@ -196,6 +196,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
           name: loc.sesoriTalkSesori,
           pluginId: pluginId,
           accounts: accounts,
+          computerAccountEmail: state.computerAccountEmail,
           currentAccountId: account?.id,
           setAccount: context.read<SessionDetailCubit>().setAccount,
         ),
