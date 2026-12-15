@@ -25,6 +25,10 @@ sealed class AgentDetailState with _$AgentDetailState {
     /// The project its session belongs to, which opens the session.
     required String projectId,
 
+    /// The added account its session runs on; null on the computer's own
+    /// login.
+    required HarnessAccountSummary? account,
+
     /// The model and effort its next turn runs on, or null when its session
     /// has none stored yet.
     required AgentModel? model,

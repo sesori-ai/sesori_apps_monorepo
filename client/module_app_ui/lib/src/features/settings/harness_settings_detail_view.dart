@@ -42,6 +42,7 @@ class const HarnessSettingsDetailView({
                 blocked: state.harnessControlsBlocked(pluginId: pluginId),
                 globalActionBlocked: state.globalAction.blocksControls,
                 authentication: state.authentication,
+                authenticationTarget: state.authenticationTarget,
                 install: state.installs[pluginId],
               ),
             if (plugin == null)
@@ -119,6 +120,7 @@ class const _HarnessControlCard({
   required final bool blocked,
   required final bool globalActionBlocked,
   required final PluginAuthenticationPresentationState authentication,
+  required final PluginAuthenticationTarget? authenticationTarget,
 
   /// This harness' in-flight installation or retained failure.
   required final PluginInstallState? install,
@@ -145,6 +147,9 @@ class const _HarnessControlCard({
     final showTimeout = showOperational && supportsIdleTimeout;
     final supportsAuthentication = capabilities.contains(PluginManagementCapability.authentication);
     final showAuthentication = supportsAuthentication && plugin.setup.state == PluginSetupState.authenticationRequired;
+    // A bridge that leaves accounts undeclared, or declares a newer kind, shows none.
+    final accountsSupport = plugin.accountsSupport == HarnessAccountsSupport.unknown ? null : plugin.accountsSupport;
+    final showAccounts = accountsSupport != null;
     final authenticationForThisHarness = switch (authentication) {
       PluginAuthenticationPresentationStarting(pluginId: final targetPluginId) ||
       PluginAuthenticationPresentationChallenge(pluginId: final targetPluginId) ||
@@ -196,6 +201,18 @@ class const _HarnessControlCard({
       PluginAuthenticationPresentationCancelling() ||
       PluginAuthenticationPresentationCancellingUncertain() => true,
     };
+    // What holds a sign-in or another control back, so a tap that cannot
+    // start one says why.
+    final busyHold = globalActionBlocked || action.blocksControls
+        ? _HarnessHold.actionRunning
+        : install is PluginInstallInProgress
+        ? _HarnessHold.installing
+        : null;
+    final loginHold = authenticationActive && !authenticationForThisHarness ? _HarnessHold.signInOpen : busyHold;
+    final accountHold = authenticationActive
+        ? _HarnessHold.signInOpen
+        : busyHold ?? (setupReady ? null : _HarnessHold.notReady);
+    final controlHold = busyHold ?? (authenticationForThisHarness ? _HarnessHold.signInOpen : null);
     final failureReason = _failureReason(plugin: plugin, install: install);
     // A specific start failure reason replaces the generic console hint.
     final actionHint = failureReason == null ? plugin.actionHint ?? plugin.setup.actionHint : null;
@@ -267,7 +284,10 @@ class const _HarnessControlCard({
             key: Key("harness_authentication_$pluginId"),
             icon: TablerRegular.login,
             title: Text(
-              plugin.authenticationState == PluginAuthenticationState.inProgress || authenticationForThisHarness
+              // With accounts listed, the open sign-in names the login it continues.
+              authenticationForThisHarness && showAccounts
+                  ? _continueSignInTitle(context: context, accounts: plugin.accounts, target: authenticationTarget)
+                  : plugin.authenticationState == PluginAuthenticationState.inProgress || authenticationForThisHarness
                   ? loc.harnessAuthenticationViewProgress
                   : loc.harnessAuthenticationLogIn,
             ),
@@ -275,13 +295,10 @@ class const _HarnessControlCard({
             trailing: authenticationStarting ? const PregoActivityIndicator(color: null) : null,
             // Only one authentication flow can exist. Its own row can reopen
             // a retained challenge after uncertain cancellation; every other
-            // row stays disabled until that flow settles.
-            onTap:
-                globalActionBlocked ||
-                    action.blocksControls ||
-                    (blocked && !authenticationForThisHarness) ||
-                    authenticationStarting ||
-                    (authenticationActive && !authenticationForThisHarness)
+            // row says so until that flow settles.
+            onTap: loginHold != null
+                ? () => _showSignInHold(context: context, hold: loginHold)
+                : authenticationStarting
                 ? null
                 : authenticationForThisHarness
                 ? () => unawaited(
@@ -323,16 +340,16 @@ class const _HarnessControlCard({
               ],
             ),
           ),
-          // A bridge that leaves accounts undeclared, or declares a newer kind, shows none.
-          if (plugin.accountsSupport case final support? when support != HarnessAccountsSupport.unknown) ...[
+          if (accountsSupport case final support?) ...[
             const SizedBox(height: PregoSpacing.xl),
             _HarnessAccounts(
               support: support,
               plugin: plugin,
-              blocked: blocked || globalActionBlocked || action.blocksControls || authenticationActive,
-              setupReady: setupReady,
+              removeHold: busyHold ?? (authenticationActive ? _HarnessHold.signInOpen : null),
               // A dismissed account sign-in has no other way back to its sheet.
               viewSignIn: authenticationForThisHarness && !showAuthentication,
+              signInTarget: authenticationTarget,
+              signInHold: accountHold,
               signInStarting: authenticationStarting,
             ),
           ],
@@ -351,8 +368,8 @@ class const _HarnessControlCard({
                       verticalPadding: PregoSpacing.lg,
                       title: Text(loc.harnessManagementRefreshSetup),
                       subtitle: Text(loc.harnessManagementRefreshSetupDescription),
-                      onTap: blocked
-                          ? null
+                      onTap: controlHold != null
+                          ? () => _showControlHold(context: context, hold: controlHold)
                           : () => context.read<PluginManagementCubit>().refreshSetup(pluginId: pluginId),
                     ),
                   if (showRestart)
@@ -363,7 +380,9 @@ class const _HarnessControlCard({
                       verticalPadding: PregoSpacing.lg,
                       title: Text(loc.harnessManagementRestart),
                       subtitle: Text(loc.harnessManagementRestartDescription(plugin.setup.displayName)),
-                      onTap: blocked ? null : () => context.read<PluginManagementCubit>().restart(pluginId: pluginId),
+                      onTap: controlHold != null
+                          ? () => _showControlHold(context: context, hold: controlHold)
+                          : () => context.read<PluginManagementCubit>().restart(pluginId: pluginId),
                     ),
                 ],
               ),
@@ -389,7 +408,9 @@ class const _HarnessControlCard({
                           color: context.prego.colors.textTertiary,
                         ),
                       ),
-                      onTap: blocked ? null : () => _editHarnessTimeout(context: context, plugin: plugin),
+                      onTap: controlHold != null
+                          ? () => _showControlHold(context: context, hold: controlHold)
+                          : () => _editHarnessTimeout(context: context, plugin: plugin),
                     ),
                 ],
               ),
@@ -407,18 +428,25 @@ class const _HarnessControlCard({
 class const _HarnessAccounts({
   required final HarnessAccountsSupport support,
   required final PluginManagementMetadata plugin,
-  required final bool blocked,
 
-  /// Signing in needs a ready harness; removing an account does not.
-  required final bool setupReady,
+  /// What holds removing an account back, or null when it can run.
+  required final _HarnessHold? removeHold,
   required final bool viewSignIn,
+
+  /// The login the open sign-in signs in, when this screen started it.
+  required final PluginAuthenticationTarget? signInTarget,
+
+  /// What holds a sign-in back, or null when one can start. Signing in needs
+  /// a ready harness; removing an account does not.
+  required final _HarnessHold? signInHold,
   required final bool signInStarting,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final pluginId = plugin.setup.id;
-    final canSignIn = !blocked && setupReady;
+    final signInHold = this.signInHold;
+    final removeHold = this.removeHold;
     if (support == HarnessAccountsSupport.unavailableOnThisPlatform) {
       return SettingsSection(
         title: loc.harnessAccountsTitle,
@@ -459,13 +487,15 @@ class const _HarnessAccounts({
                     leadingIcon: TablerRegular.login,
                     isSelected: false,
                     shortcutLabel: null,
-                    isEnabled: canSignIn,
-                    onTap: () => unawaited(
-                      cubit.startAuthentication(
-                        pluginId: pluginId,
-                        target: PluginAuthenticationTarget.existingAccount(accountId: account.id),
-                      ),
-                    ),
+                    looksUnavailable: signInHold != null,
+                    onTap: signInHold != null
+                        ? () => _showSignInHold(context: context, hold: signInHold)
+                        : () => unawaited(
+                            cubit.startAuthentication(
+                              pluginId: pluginId,
+                              target: PluginAuthenticationTarget.existingAccount(accountId: account.id),
+                            ),
+                          ),
                   ),
                   PregoMenuItem(
                     key: Key("harness_account_remove_${account.id}"),
@@ -474,11 +504,13 @@ class const _HarnessAccounts({
                     leadingIcon: TablerRegular.trash,
                     isSelected: false,
                     shortcutLabel: null,
-                    isEnabled: !blocked,
+                    looksUnavailable: removeHold != null,
                     isDestructive: true,
-                    onTap: () => unawaited(
-                      _confirmRemoveAccount(context: context, cubit: cubit, pluginId: pluginId, account: account),
-                    ),
+                    onTap: removeHold != null
+                        ? () => _showControlHold(context: context, hold: removeHold)
+                        : () => unawaited(
+                            _confirmRemoveAccount(context: context, cubit: cubit, pluginId: pluginId, account: account),
+                          ),
                   ),
                 ],
                 triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
@@ -496,7 +528,7 @@ class const _HarnessAccounts({
             PregoGroupedRow(
               key: Key("harness_accounts_view_sign_in_$pluginId"),
               icon: TablerRegular.login,
-              title: Text(loc.harnessAuthenticationViewProgress),
+              title: Text(_continueSignInTitle(context: context, accounts: plugin.accounts, target: signInTarget)),
               trailing: signInStarting ? const PregoActivityIndicator(color: null) : null,
               onTap: signInStarting ? null : () => unawaited(_showAuthenticationSheet(context: context, cubit: cubit)),
             )
@@ -505,7 +537,7 @@ class const _HarnessAccounts({
               key: Key("harness_accounts_add_$pluginId"),
               icon: TablerRegular.plus,
               title: Text(loc.harnessAccountsAdd),
-              onTap: canSignIn
+              onTap: signInHold == null
                   ? () => unawaited(
                       _addAccount(
                         context: context,
@@ -514,12 +546,78 @@ class const _HarnessAccounts({
                         defaultName: plugin.accountDefaultName,
                       ),
                     )
-                  : null,
+                  : () => _showSignInHold(context: context, hold: signInHold),
             ),
         ],
       ),
     );
   }
+}
+
+/// Names the login the open sign-in signs in, so its row says which one it
+/// continues.
+String _continueSignInTitle({
+  required BuildContext context,
+  required List<HarnessAccountSummary> accounts,
+  required PluginAuthenticationTarget? target,
+}) {
+  final loc = context.loc;
+  final name = switch (target) {
+    PluginAuthenticationTargetComputer() => loc.harnessAccountsComputerLogin,
+    PluginAuthenticationTargetNewAccount(:final label) => label ?? loc.harnessAccountsNewAccount,
+    PluginAuthenticationTargetExistingAccount(:final accountId) =>
+      accounts.where((account) => account.id == accountId).firstOrNull?.label,
+    null => null,
+  };
+  return switch (name) {
+    final name? => loc.harnessAccountsContinueSignIn(name),
+    null => loc.harnessAccountsContinueSignInUnnamed,
+  };
+}
+
+/// What keeps a harness from starting a sign-in or another control right now.
+enum _HarnessHold() {
+  /// Another sign-in is open; only one can run.
+  signInOpen,
+
+  /// A harness action, or one for every harness, is running.
+  actionRunning,
+
+  /// The harness is installing.
+  installing,
+
+  /// The harness's setup is not ready, which holds only a sign-in back.
+  notReady,
+}
+
+/// Answers a sign-in tap that [hold] keeps from starting with why.
+void _showSignInHold({required BuildContext context, required _HarnessHold hold}) {
+  final loc = context.loc;
+  PregoPopupAlertPresenter.of(context).show(
+    title: switch (hold) {
+      _HarnessHold.signInOpen => loc.harnessAccountsFinishSignInFirst,
+      _HarnessHold.actionRunning => loc.harnessSignInWaitsForAction,
+      _HarnessHold.installing => loc.harnessSignInWaitsForInstall,
+      _HarnessHold.notReady => loc.harnessSignInNeedsReadyHarness,
+    },
+    variant: PregoPopupAlertsNotificationsVariant.info,
+  );
+}
+
+/// Answers a tap on a harness control other than a sign-in that [hold] keeps
+/// from running with why.
+void _showControlHold({required BuildContext context, required _HarnessHold hold}) {
+  final loc = context.loc;
+  PregoPopupAlertPresenter.of(context).show(
+    title: switch (hold) {
+      _HarnessHold.signInOpen => loc.harnessAccountsFinishSignInFirst,
+      _HarnessHold.actionRunning => loc.harnessWaitsForAction,
+      _HarnessHold.installing => loc.harnessWaitsForInstall,
+      // Only a sign-in waits for a ready harness.
+      _HarnessHold.notReady => loc.harnessSignInNeedsReadyHarness,
+    },
+    variant: PregoPopupAlertsNotificationsVariant.info,
+  );
 }
 
 class const _HarnessInstallation({

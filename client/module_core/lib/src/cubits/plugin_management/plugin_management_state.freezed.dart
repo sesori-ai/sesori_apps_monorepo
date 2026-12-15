@@ -2482,7 +2482,7 @@ $ApiErrorCopyWith<$Res> get error {
 
 
 class PluginManagementReady implements PluginManagementState {
-  const PluginManagementReady({required this.response, required this.refresh, required this.globalAction, required  Map<String, PluginManagementActionState> harnessActions, required this.authentication, required  Map<String, PluginInstallState> installs}): _harnessActions = harnessActions,_installs = installs;
+  const PluginManagementReady({required this.response, required this.refresh, required this.globalAction, required  Map<String, PluginManagementActionState> harnessActions, required this.authentication, this.authenticationTarget, required  Map<String, PluginInstallState> installs}): _harnessActions = harnessActions,_installs = installs;
   
 
  final  PluginManagementResponse response;
@@ -2496,6 +2496,10 @@ class PluginManagementReady implements PluginManagementState {
 }
 
  final  PluginAuthenticationPresentationState authentication;
+/// The login the last sign-in this cubit started signs in, which names
+/// the one [authentication] shows. Null when none started here, such as
+/// for a sign-in still open from before the settings were reopened.
+ final  PluginAuthenticationTarget? authenticationTarget;
 /// In-progress installs and retained terminal failures, keyed by plugin id.
  final  Map<String, PluginInstallState> _installs;
 /// In-progress installs and retained terminal failures, keyed by plugin id.
@@ -2516,18 +2520,18 @@ $PluginManagementReadyCopyWith<PluginManagementReady> get copyWith => _$PluginMa
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginManagementReady&&(identical(other.response, response) || other.response == response)&&(identical(other.refresh, refresh) || other.refresh == refresh)&&(identical(other.globalAction, globalAction) || other.globalAction == globalAction)&&const DeepCollectionEquality().equals(other.harnessActions, _harnessActions)&&(identical(other.authentication, authentication) || other.authentication == authentication)&&const DeepCollectionEquality().equals(other.installs, _installs));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginManagementReady&&(identical(other.response, response) || other.response == response)&&(identical(other.refresh, refresh) || other.refresh == refresh)&&(identical(other.globalAction, globalAction) || other.globalAction == globalAction)&&const DeepCollectionEquality().equals(other.harnessActions, _harnessActions)&&(identical(other.authentication, authentication) || other.authentication == authentication)&&(identical(other.authenticationTarget, authenticationTarget) || other.authenticationTarget == authenticationTarget)&&const DeepCollectionEquality().equals(other.installs, _installs));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,response,refresh,globalAction,const DeepCollectionEquality().hash(_harnessActions),authentication,const DeepCollectionEquality().hash(_installs));
+    return Object.hash(runtimeType,response,refresh,globalAction,const DeepCollectionEquality().hash(_harnessActions),authentication,authenticationTarget,const DeepCollectionEquality().hash(_installs));
 }
 
 @override
 String toString() {
-    return 'PluginManagementState.ready(response: $response, refresh: $refresh, globalAction: $globalAction, harnessActions: $harnessActions, authentication: $authentication, installs: $installs)';
+    return 'PluginManagementState.ready(response: $response, refresh: $refresh, globalAction: $globalAction, harnessActions: $harnessActions, authentication: $authentication, authenticationTarget: $authenticationTarget, installs: $installs)';
 }
 
 
@@ -2538,7 +2542,7 @@ abstract mixin class $PluginManagementReadyCopyWith<$Res> implements $PluginMana
   factory $PluginManagementReadyCopyWith(PluginManagementReady value, $Res Function(PluginManagementReady) _then) = _$PluginManagementReadyCopyWithImpl;
 @useResult
 $Res call({
- PluginManagementResponse response, PluginManagementRefreshState refresh, PluginManagementActionState globalAction, Map<String, PluginManagementActionState> harnessActions, PluginAuthenticationPresentationState authentication, Map<String, PluginInstallState> installs
+ PluginManagementResponse response, PluginManagementRefreshState refresh, PluginManagementActionState globalAction, Map<String, PluginManagementActionState> harnessActions, PluginAuthenticationPresentationState authentication, PluginAuthenticationTarget? authenticationTarget, Map<String, PluginInstallState> installs
 });
 
 
@@ -2555,14 +2559,15 @@ class _$PluginManagementReadyCopyWithImpl<$Res>
 
 /// Create a copy of PluginManagementState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? response = null,Object? refresh = null,Object? globalAction = null,Object? harnessActions = null,Object? authentication = null,Object? installs = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? response = null,Object? refresh = null,Object? globalAction = null,Object? harnessActions = null,Object? authentication = null,Object? authenticationTarget = freezed,Object? installs = null,}) {
   return _then(PluginManagementReady(
 response: null == response ? _self.response : response // ignore: cast_nullable_to_non_nullable
 as PluginManagementResponse,refresh: null == refresh ? _self.refresh : refresh // ignore: cast_nullable_to_non_nullable
 as PluginManagementRefreshState,globalAction: null == globalAction ? _self.globalAction : globalAction // ignore: cast_nullable_to_non_nullable
 as PluginManagementActionState,harnessActions: null == harnessActions ? _self._harnessActions : harnessActions // ignore: cast_nullable_to_non_nullable
 as Map<String, PluginManagementActionState>,authentication: null == authentication ? _self.authentication : authentication // ignore: cast_nullable_to_non_nullable
-as PluginAuthenticationPresentationState,installs: null == installs ? _self._installs : installs // ignore: cast_nullable_to_non_nullable
+as PluginAuthenticationPresentationState,authenticationTarget: freezed == authenticationTarget ? _self.authenticationTarget : authenticationTarget // ignore: cast_nullable_to_non_nullable
+as PluginAuthenticationTarget?,installs: null == installs ? _self._installs : installs // ignore: cast_nullable_to_non_nullable
 as Map<String, PluginInstallState>,
   ));
 }

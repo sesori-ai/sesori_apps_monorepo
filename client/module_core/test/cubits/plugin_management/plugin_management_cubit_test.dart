@@ -323,6 +323,38 @@ void main() {
     ]);
   });
 
+  test("shows the login an open sign-in signs in, through a new snapshot", () async {
+    snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+    await _settle();
+    final start = Completer<PluginAuthenticationStartResult>();
+    when(
+      () => service.startAuthentication(
+        pluginId: any(named: "pluginId"),
+        target: any(named: "target"),
+      ),
+    ).thenAnswer((_) => start.future);
+
+    unawaited(
+      cubit.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.newAccount(label: "Work"),
+      ),
+    );
+    final targetLabel = isA<PluginManagementReady>().having(
+      (state) => state.authenticationTarget,
+      "authenticationTarget",
+      isA<PluginAuthenticationTargetNewAccount>().having((target) => target.label, "label", "Work"),
+    );
+    expect(cubit.state, targetLabel);
+
+    snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
+    await _settle();
+    expect(cubit.state, targetLabel);
+    start.complete(
+      const PluginAuthenticationStartResult.failed(failure: PluginAuthenticationFailure.notFound()),
+    );
+  });
+
   test("a failed account removal stays on the harness' action", () async {
     snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
     await _settle();

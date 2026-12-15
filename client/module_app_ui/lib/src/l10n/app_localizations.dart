@@ -10035,6 +10035,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t check how many sessions use this account.'**
   String get harnessAccountsRemoveCountFailed;
+
+  /// Names a session's or agent's harness with the added account it runs on, such as "Codex (Work)". One on the computer's own login shows the harness name alone.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} ({account})'**
+  String harnessAccountName(String harness, String account);
+
+  /// Row in a harness's accounts that reopens the sign-in still open, naming the login it signs in: an account's name, harnessAccountsNewAccount or harnessAccountsComputerLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue sign-in: {target}'**
+  String harnessAccountsContinueSignIn(String target);
+
+  /// Row in a harness's accounts that reopens the sign-in still open, when the app no longer knows which login it signs in, such as after the settings were reopened.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue sign-in'**
+  String get harnessAccountsContinueSignInUnnamed;
+
+  /// Fills harnessAccountsContinueSignIn for an account being added without a name.
+  ///
+  /// In en, this message translates to:
+  /// **'new account'**
+  String get harnessAccountsNewAccount;
+
+  /// Toast answering a tap on Add account, Sign in again or Log in while another sign-in is still open, and on Restart, Check setup, Idle timeout or an account's Remove while this harness's sign-in is.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish or cancel the current sign-in first.'**
+  String get harnessAccountsFinishSignInFirst;
+
+  /// Toast answering a tap on Add account, Sign in again or Log in while a harness action, such as a restart, is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the current action to finish before signing in.'**
+  String get harnessSignInWaitsForAction;
+
+  /// Toast answering a tap on Add account, Sign in again or Log in while the harness is installing.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the install to finish before signing in.'**
+  String get harnessSignInWaitsForInstall;
+
+  /// Toast answering a tap on Add account or Sign in again while the harness's setup is not ready, such as when it is missing or needs its own login.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in needs the harness set up and ready first.'**
+  String get harnessSignInNeedsReadyHarness;
+
+  /// Toast answering a tap on a harness's Restart, Check setup, Idle timeout or an account's Remove while another harness action, such as a restart, is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the current action to finish.'**
+  String get harnessWaitsForAction;
+
+  /// Toast answering a tap on a harness's Restart, Check setup, Idle timeout or an account's Remove while the harness is installing.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the install to finish.'**
+  String get harnessWaitsForInstall;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

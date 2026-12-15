@@ -6,11 +6,13 @@ import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../logging/logging.dart";
 import "../repositories/agents_repository.dart";
 import "../repositories/calendar_repository.dart";
+import "../repositories/models/plugin_management_result.dart";
 import "../repositories/models/session_options_repository_result.dart";
 import "../repositories/pull_request_watch_repository.dart";
 import "../repositories/session_repository.dart";
 import "models/sesori_agent_loads.dart";
 import "models/sesori_pull_request.dart";
+import "plugin_management_service.dart";
 
 /// Joins a profile's agents with its calendar for the agents list, an
 /// agent's page and the calendar, with its watched pull requests for its PRs
@@ -22,6 +24,7 @@ class SesoriAgentsService({
   required final CalendarRepository _calendarRepository,
   required final PullRequestWatchRepository _pullRequestWatchRepository,
   required final SessionRepository _sessionRepository,
+  required final PluginManagementService _pluginManagementService,
 }) {
   /// [profileId]'s agents with their next scheduled fires. Without the
   /// calendar the agents still load, only without next fires.
@@ -78,6 +81,13 @@ class SesoriAgentsService({
   /// [agentId]'s page in [profileId]. An agent missing from the roster is
   /// missing even when its other loads fail, since those answer 404 for it.
   /// Without its pull requests the page still loads, carrying why they failed.
+  /// The added account [accountId] of harness [pluginId], following the
+  /// harness snapshots: null until they list it, and on the computer's own login.
+  Stream<HarnessAccountSummary?> account({required String pluginId, required String? accountId}) =>
+      _pluginManagementService.snapshots
+          .map((snapshot) => snapshot.account(pluginId: pluginId, accountId: accountId))
+          .distinct();
+
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
     final agentsLoad = _agentsRepository.loadAgentList(profileId: profileId);
     final (list, session, work, skills, calendar, watches) = await (
@@ -120,6 +130,8 @@ class SesoriAgentsService({
               ErrorResponse(:final error) => ApiResponse.error(error),
             },
             projectId: session.projectID,
+            pluginId: session.pluginId,
+            accountId: session.accountId,
             model: session.promptDefaults?.model,
             canSetModel: supportsSetModel,
             harnesses: harnesses,

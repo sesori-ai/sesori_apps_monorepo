@@ -9,6 +9,7 @@ import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../services/session_interaction_calculator_test.dart" show managementFixture;
 import "../agents/sesori_agents_fixtures.dart";
 
 final _seo = agentSummary(id: "seo", pause: null);
@@ -108,7 +109,7 @@ void main() {
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
 
-  AgentDetailCubit createCubit() {
+  AgentDetailCubit createCubit({PluginManagementService? pluginManagementService}) {
     final cubit = AgentDetailCubit(
       agentId: "seo",
       profileService: profileService,
@@ -117,6 +118,7 @@ void main() {
         calendarRepository: calendarRepository,
         pullRequestWatchRepository: pullRequestWatchRepository,
         sessionRepository: sessionRepository,
+        pluginManagementService: pluginManagementService ?? stubbedPluginManagementService(),
       ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
@@ -202,6 +204,7 @@ void main() {
       AgentDetailState.loaded(
         agent: _seo,
         projectId: "project-1",
+        account: null,
         model: _astra,
         canSetModel: true,
         harnesses: const [_codex, _claude],
@@ -216,6 +219,31 @@ void main() {
         worktrees: const [_merged, _dirty],
       ),
     );
+  });
+
+  test("labels the session's account once the harness snapshots list it after the page loaded", () async {
+    when(() => sessionRepository.getSession(sessionId: "seo-session")).thenAnswer(
+      (_) async => ApiResponse.success(testSession(id: "seo-session", pluginId: "codex").copyWith(accountId: "work")),
+    );
+    final snapshots = BehaviorSubject<PluginManagementLoadResult>.seeded(const PluginManagementLoadResult.loading());
+    addTearDown(snapshots.close);
+    final management = MockPluginManagementService();
+    when(() => management.snapshots).thenAnswer((_) => snapshots);
+    final cubit = createCubit(pluginManagementService: management);
+    await pumpEventQueue();
+    expect(cubit.state, isA<AgentDetailLoaded>().having((state) => state.account, "account", isNull));
+
+    const work = HarnessAccountSummary(id: "work", label: "Work");
+    snapshots.add(
+      managementFixture(
+        pluginId: "codex",
+        setup: PluginSetupState.ready,
+        runtime: PluginRuntimeState.active,
+        accounts: const [work],
+      ),
+    );
+    await pumpEventQueue();
+    expect(cubit.state, isA<AgentDetailLoaded>().having((state) => state.account, "account", work));
   });
 
   test("loads the worktrees once when the page opens and again on a pull to refresh, not on every turn", () async {

@@ -43,6 +43,7 @@ void main() {
         calendarRepository: MockCalendarRepository(),
         pullRequestWatchRepository: pullRequestWatchRepository,
         sessionRepository: MockSessionRepository(),
+        pluginManagementService: stubbedPluginManagementService(),
       ),
       sessionRepository: sessionRepository,
       connectionService: connectionService,

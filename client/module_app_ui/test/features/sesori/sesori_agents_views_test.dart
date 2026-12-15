@@ -123,6 +123,7 @@ const _astra = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", varian
 final _page = AgentDetailState.loaded(
   agent: _seo,
   projectId: "project-1",
+  account: null,
   model: _astra,
   canSetModel: true,
   harnesses: const [
@@ -420,6 +421,34 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => cubit.setModel(model: low)).called(1);
+  });
+
+  testWidgets("an agent's page names the added account its session runs on beside its harness", (tester) async {
+    final page = switch (_page) {
+      final AgentDetailLoaded loaded => loaded,
+      _ => fail("the agent page fixture is loaded"),
+    };
+    final cubit = _MockAgentDetailCubit();
+    when(
+      () => cubit.state,
+    ).thenReturn(
+      page.copyWith(
+        account: const HarnessAccountSummary(id: "account-1", label: "Work"),
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          openSession: _noSession,
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("Codex (Work) · "), findsOneWidget);
   });
 
   testWidgets("an agent's ⋯ menu leaves out the model on a bridge that cannot set it", (tester) async {

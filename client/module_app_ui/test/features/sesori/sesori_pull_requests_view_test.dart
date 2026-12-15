@@ -68,6 +68,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
     retiredAt: null,
   ),
   projectId: "project-1",
+  account: null,
   model: null,
   canSetModel: false,
   harnesses: const [],

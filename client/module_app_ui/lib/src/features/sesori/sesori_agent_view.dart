@@ -173,8 +173,11 @@ class _AgentPageState() extends State<_AgentPage> {
       titleKeptSuffix: null,
       titleMode: PregoTopNavigationTitleMode.inline,
       subtitleText: switch (state) {
-        AgentDetailLoaded(:final agent, :final activity) => [
-          PregoBrandLogo.displayNameFor(agent.pluginId),
+        AgentDetailLoaded(:final agent, :final account, :final activity) => [
+          switch (account) {
+            final account? => loc.harnessAccountName(PregoBrandLogo.displayNameFor(agent.pluginId), account.label),
+            null => PregoBrandLogo.displayNameFor(agent.pluginId),
+          },
           sesoriAgentStateText(loc: loc, agent: agent, activity: activity),
         ].join(" · "),
         _ => null,

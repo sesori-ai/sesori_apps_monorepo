@@ -378,7 +378,8 @@ class SessionDetailCubit(
   /// The one funnel every state passes through. A loaded state that already
   /// shows what replaces the launch's first message drops its bubble here, so
   /// no emission site can keep it past its replacement. Every state leaves
-  /// with the shape of each user turn it renders.
+  /// with the shape of each user turn it renders, and a loaded one with the
+  /// added account its session runs on.
   @override
   void emit(SessionDetailState next) {
     if (next case SessionDetailLoaded(:final namesCommandInvocations)) {
@@ -387,7 +388,8 @@ class SessionDetailCubit(
     final shown = switch (next) {
       SessionDetailLoaded(launchHandoff: SessionLaunchHandoff(:final followUpIds))
           when next.showsLaunchReplacement(launchFollowUpIds: followUpIds) =>
-        next.copyWith(launchHandoff: null),
+        next.copyWith(launchHandoff: null, account: _accountOf(session: next.session)),
+      SessionDetailLoaded(:final session) => next.copyWith(account: _accountOf(session: session)),
       _ => next,
     };
     super.emit(
@@ -662,6 +664,9 @@ class SessionDetailCubit(
     );
   }
 
+  HarnessAccountSummary? _accountOf({required Session session}) =>
+      _pluginManagementService.snapshots.valueOrNull?.account(pluginId: session.pluginId, accountId: session.accountId);
+
   void _onManagementResult(PluginManagementLoadResult result) {
     if (isClosed) return;
     if (result case PluginManagementLoadResultFailure(:final error)) {
@@ -670,7 +675,12 @@ class SessionDetailCubit(
     final session = _sessionMetadata;
     if (session == null) return;
     final next = _calculateInteraction(session: session);
-    if (next == _interaction) return;
+    if (next == _interaction) {
+      // An account renamed, removed or listed late changes only its label,
+      // which the emit funnel reads again.
+      if (state case final SessionDetailLoaded current) emit(current);
+      return;
+    }
     _interaction = next;
 
     final current = state;

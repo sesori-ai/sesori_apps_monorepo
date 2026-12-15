@@ -41,6 +41,12 @@ class AgentDetailCubit({
   late final StreamSubscription<SseEvent> _workSubscription;
   late final StreamSubscription<SseEvent> _promptDefaultsSubscription;
 
+  /// Follows the added account the agent's session runs on, so its label
+  /// shows once the harness snapshots list it.
+  StreamSubscription<HarnessAccountSummary?>? _accountSubscription;
+  ({String pluginId, String? accountId})? _accountKey;
+  HarnessAccountSummary? _account;
+
   /// The open profile's id, or null while the computer has none.
   String? _profileId;
 
@@ -283,6 +289,22 @@ class AgentDetailCubit({
     _ => null,
   };
 
+  /// The account the session runs on as last seen, following it from now on.
+  HarnessAccountSummary? _followAccount({required String pluginId, required String? accountId}) {
+    final key = (pluginId: pluginId, accountId: accountId);
+    if (key == _accountKey) return _account;
+    _accountKey = key;
+    _account = null;
+    unawaited(_accountSubscription?.cancel());
+    _accountSubscription = _agentsService.account(pluginId: pluginId, accountId: accountId).listen((account) {
+      _account = account;
+      if (state case final AgentDetailLoaded loaded when loaded.account != account) {
+        emit(loaded.copyWith(account: account));
+      }
+    });
+    return null;
+  }
+
   Future<AgentDetailRefresh> _load() async {
     final profileId = _profileId;
     if (profileId == null) return AgentDetailRefresh.refreshed;
@@ -303,6 +325,8 @@ class AgentDetailCubit({
         data: SesoriAgentPageFound(
           :final agent,
           :final projectId,
+          :final pluginId,
+          :final accountId,
           :final model,
           :final canSetModel,
           :final harnesses,
@@ -335,6 +359,7 @@ class AgentDetailCubit({
               _ => agent,
             },
             projectId: projectId,
+            account: _followAccount(pluginId: pluginId, accountId: accountId),
             // A model a newer pick already set keeps showing as it is.
             model: switch (current) {
               AgentDetailLoaded(model: final shown) when modelLoad != _modelLoads => shown,
@@ -467,6 +492,7 @@ class AgentDetailCubit({
   @override
   Future<void> close() async {
     await _computerSubscription.cancel();
+    await _accountSubscription?.cancel();
     await _activitySubscription.cancel();
     await _statusSubscription.cancel();
     await _pullRequestsSubscription.cancel();

@@ -402,6 +402,18 @@ void main() {
     expect(SentBubbleLanding.of(context: tester.element(find.byType(PromptInput))), isNotNull);
   });
 
+  testWidgets("the header names the added account the session runs on", (tester) async {
+    final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
+      session: testConstSession.copyWith(pluginId: "codex", accountId: "account-1"),
+      account: const HarnessAccountSummary(id: "account-1", label: "Work"),
+    );
+    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Codex (Work)"), findsOneWidget);
+  });
+
   testWidgets("the chat menu enables auto continuation through the shared cubit", (tester) async {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       session: testConstSession.copyWith(

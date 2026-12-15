@@ -953,7 +953,18 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     ];
     return PregoGlassScaffold(
       title: title,
-      subtitleText: null,
+      // Names the added account the session runs on; the computer's own
+      // login shows no subtitle.
+      subtitleText: switch (state) {
+        SessionDetailLoaded(:final session, account: final account?) => loc.harnessAccountName(
+          PregoBrandLogo.displayNameFor(session.pluginId),
+          account.label,
+        ),
+        SessionDetailLoaded() ||
+        SessionDetailLoading() ||
+        SessionDetailHarnessUnavailable() ||
+        SessionDetailFailed() => null,
+      },
       titleKeptSuffix: sessionForkTitleSuffix,
       banner: banner,
       // A chat owns its own (reversed) scroll, so there is no top-anchored
