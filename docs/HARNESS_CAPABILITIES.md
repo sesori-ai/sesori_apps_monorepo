@@ -396,6 +396,8 @@ Other harnesses return unavailable readiness. The bridge implements durable,
 session-level opt-in through `PATCH /session/auto-continuation`, scheduled sending,
 and the authoritative setting/outcome in session responses and updates. Phone
 and desktop chat share opt-in, a persistent menu toggle and outcome notices.
+Sesori's orchestrator and agent sessions instead follow one switch for the
+whole computer in Settings › Check-ins, on by default.
 
 Audit date: **2026-09-24**. Internal terminal quota reporting is implemented for
 the Claude Code and Pi cases below. Scheduled continuation is implemented through

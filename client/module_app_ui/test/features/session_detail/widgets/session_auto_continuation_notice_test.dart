@@ -21,7 +21,13 @@ void main() {
     required bool enabled,
     required SessionAutoContinuationStatus status,
     AutoContinuationAvailability availability = AutoContinuationAvailability.conditional,
-  }) => SessionAutoContinuationView(enabled: enabled, availability: availability, status: status);
+    bool followsComputerSetting = false,
+  }) => SessionAutoContinuationView(
+    enabled: enabled,
+    availability: availability,
+    status: status,
+    followsComputerSetting: followsComputerSetting,
+  );
 
   Future<void> pumpNotice(
     WidgetTester tester, {
@@ -64,6 +70,26 @@ void main() {
     expect(find.text("Auto continuation on"), findsNothing);
     await tester.tap(find.byKey(const Key("session-auto-continuation-enable")));
     expect(changed, isTrue);
+  });
+
+  testWidgets("a session following the computer's switch points to it instead of a session toggle", (tester) async {
+    await pumpNotice(
+      tester,
+      view: view(enabled: false, status: known, followsComputerSetting: true),
+      onChanged: (_) => fail("the session's own switch is not offered"),
+    );
+    expect(find.textContaining("Settings › Check-ins"), findsOneWidget);
+    // Off, the card shows the real reset, not the continuation time.
+    expect(find.textContaining("10:00"), findsOneWidget);
+    expect(find.textContaining("10:02"), findsNothing);
+    expect(find.byKey(const Key("session-auto-continuation-enable")), findsNothing);
+    await pumpNotice(
+      tester,
+      view: view(enabled: true, status: known, followsComputerSetting: true),
+      onChanged: (_) => fail("the session's own switch is not offered"),
+    );
+    expect(find.text("Auto continuation on"), findsOneWidget);
+    expect(find.byKey(const Key("session-auto-continuation-disable")), findsNothing);
   });
 
   testWidgets("unknown reset explains the limit without offering to schedule", (tester) async {

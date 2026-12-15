@@ -7,6 +7,12 @@ void main() {
       expect(CheckInSettings.defaults.isValid, isTrue);
     });
 
+    test("settings from earlier 2.0 apps and bridges continue after a quota reset", () {
+      final settings = CheckInSettings.fromJson({"cadenceMinutes": 120, "quietHours": null, "dailyCheckInCap": 24});
+      expect(settings.autoContinueAfterQuota, isTrue);
+      expect(CheckInSettings.defaults.autoContinueAfterQuota, isTrue);
+    });
+
     test("refuses a cadence or cap out of bounds and empty quiet hours", () {
       const valid = CheckInSettings.defaults;
       for (final invalid in [

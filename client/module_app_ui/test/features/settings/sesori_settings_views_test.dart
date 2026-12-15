@@ -160,6 +160,12 @@ void main() {
 
     await tester.tap(find.byKey(const Key("check-ins-only-between")));
     verify(() => cubit.editCheckIns(settings: CheckInSettings.defaults.copyWith(quietHours: null))).called(1);
+
+    await tester.ensureVisible(find.byKey(const Key("check-ins-continue-after-limit")));
+    await tester.tap(find.byKey(const Key("check-ins-continue-after-limit")));
+    verify(
+      () => cubit.editCheckIns(settings: CheckInSettings.defaults.copyWith(autoContinueAfterQuota: false)),
+    ).called(1);
   });
 
   testWidgets("check-ins say why a change did not stick, and how each agent runs", (tester) async {

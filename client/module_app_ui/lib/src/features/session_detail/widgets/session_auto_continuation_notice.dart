@@ -43,9 +43,17 @@ class const SessionAutoContinuationNotice({
     final prego = context.prego;
     final available = current.availability == AutoContinuationAvailability.conditional && canInteract;
     final message = available
-        ? _statusText(context: context, loc: loc, status: status, enabled: current.enabled)
+        ? _statusText(
+            context: context,
+            loc: loc,
+            status: status,
+            enabled: current.enabled,
+            followsComputerSetting: current.followsComputerSetting,
+          )
         : loc.sessionAutoContinuationUnavailable;
-    final canEnable = !current.enabled && available && status is SessionAutoContinuationResetKnown;
+    // Sesori's and its agents' sessions follow the one switch in Settings › Check-ins.
+    final ownSwitch = !current.followsComputerSetting;
+    final canEnable = ownSwitch && !current.enabled && available && status is SessionAutoContinuationResetKnown;
     final action = current.enabled ? loc.sessionAutoContinuationDisable : loc.sessionAutoContinuationEnable;
     return Semantics(
       container: true,
@@ -76,7 +84,7 @@ class const SessionAutoContinuationNotice({
                         current.enabled ? loc.sessionAutoContinuationOn : loc.sessionAutoContinuationQuotaReached,
                         style: prego.textTheme.textSm.medium,
                       ),
-                      if (current.enabled)
+                      if (current.enabled && ownSwitch)
                         PregoButtonsSolid(
                           key: const Key("session-auto-continuation-disable"),
                           label: action,
@@ -114,12 +122,16 @@ class const SessionAutoContinuationNotice({
     required AppLocalizations loc,
     required SessionAutoContinuationStatus status,
     required bool enabled,
+    required bool followsComputerSetting,
   }) => switch (status) {
     // The card is hidden for these; the model-row chip explains them.
     SessionAutoContinuationIdle() || SessionAutoContinuationSubmitted() => null,
-    SessionAutoContinuationResetKnown(:final continueAt) =>
+    SessionAutoContinuationResetKnown(:final resetAt, :final continueAt) =>
       enabled
           ? loc.sessionAutoContinuationScheduled(context.formatDateTime(ms: continueAt))
+          // Off: nothing will continue, so show when the limit really resets.
+          : followsComputerSetting
+          ? loc.sessionAutoContinuationOffInSettings(context.formatDateTime(ms: resetAt))
           : loc.sessionAutoContinuationOffer(context.formatDateTime(ms: continueAt)),
     SessionAutoContinuationResetUnknown() => loc.sessionAutoContinuationResetUnknown,
     SessionAutoContinuationPaused(:final reason) => switch (reason) {

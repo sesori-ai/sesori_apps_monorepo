@@ -132,9 +132,9 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
   }
 
   /// The session and kind of every orchestrator and agent.
-  Future<List<({String sessionId, SesoriAgentKind kind})>> listSessionKinds() async {
+  Future<List<({String sessionId, SesoriAgentKind kind, bool retired})>> listSessionKinds() async {
     final rows = await select(sesoriAgentsTable).get();
-    return [for (final row in rows) (sessionId: row.sessionId, kind: row.kind)];
+    return [for (final row in rows) (sessionId: row.sessionId, kind: row.kind, retired: row.retiredAt != null)];
   }
 
   /// Marks the opening notice of the agent [id] sent.

@@ -115,6 +115,21 @@ lists the rows that stayed unexecuted.
   preference. An already-submitted prompt cannot be retracted by disabling.
 - An older bridge without the view exposes a menu entry with an update explanation
   that opens the shared bridge update steps. Read-only and archived chats do not expose mutation controls.
+- Sesori's orchestrator and agent sessions follow the computer's one switch,
+  Continue after usage limits reset in Settings › Check-ins (`autoContinueAfterQuota`,
+  on by default; a stored or sent check-in block without it reads as on). The
+  session's own preference is ignored for them, and the view says so with
+  `followsComputerSetting`. Every other session keeps its own preference.
+  A retired agent's session keeps its own preference, which retiring turned off.
+- For a session that follows the computer's switch, the card, chip and session
+  menu (phone, desktop, and an agent's session opened outside Sesori's chat) offer
+  no session Enable/Disable. While the switch is off, the card shows the real reset
+  time, not the continuation time, and points to the setting.
+- The switch is read again right before the attempt is consumed. Changing it
+  republishes Sesori's sessions whose card shows only while they continue (known
+  or unknown reset, paused, a rejected send or an unconfirmed one), each read
+  again on its session lane, so a cancelled or sent continuation never shows
+  again. A retirement that rolls back leaves the agent following the switch.
 
 ## Coverage Worth Running
 
@@ -140,6 +155,9 @@ lists the rows that stayed unexecuted.
   event/handoff test. Cover opt-in persistence, reset buffer, recheck backoff,
   disable/re-enable, future interruptions, normal prompt selection, durable
   cancellation failures, and consumed/unconfirmed attempts without resend.
+- **L1:** Bridge continuation service and listener tests for the computer's
+  switch: default on, plain sessions unaffected, retired agents, the recheck
+  before sending, republishing only sessions whose card follows the switch, and triggers that never overlap.
 - **L1:** Client service/cubit and shared notice tests: acknowledgement, failed
   mutations, legacy route errors, incoming session updates, unavailable disable,
   all outcome explanations, local dates, and enlarged text at narrow widths.
@@ -193,6 +211,9 @@ reported as a client end-to-end or live-provider pass.
 - The card floats while nothing is due, a due/paused/failed state hides it, or
   an enabled preference in an interactive chat with a composer shows neither
   the card nor the chip.
+- Turning the computer's switch off while a send is being prepared still sends,
+  an open card keeps the old switch state after it changes, or a late switch
+  change brings back a cancelled card. A retired agent continues by itself.
 - The checked menu state cannot be disabled after support becomes unavailable,
   or archived/route-read-only chat surfaces expose mutation controls. An
   unavailable-harness chat must still allow disabling an existing preference.
@@ -207,7 +228,7 @@ for the current provider/format/version scope and unverified adapters.
 - [History and recovery](session-history-and-recovery.md): replay and reconnect.
 - [Archiving and deletion](session-archiving-and-deletion.md): durable cancellation.
 - [Plugin lifecycle](plugin-setup-and-lifecycle.md): readiness and generation fences.
-- Bridge: `SessionContinuationService`, `SessionContinuationTimerListener`,
+- Bridge: `SessionContinuationService`, `SessionContinuationListener`,
   `SessionContinuationRepository`, `SessionViewService`, the setting route and
   composed event/handoff tests under `bridge/app`.
 - Client: `SessionAutoContinuationService`, `SessionDetailCubit`, shared

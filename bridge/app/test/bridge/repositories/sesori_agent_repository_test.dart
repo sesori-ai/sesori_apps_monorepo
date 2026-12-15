@@ -95,6 +95,15 @@ void main() {
     expect(reloaded.roleOfSession(sessionId: "s3"), isNull);
   });
 
+  test("knows a retired agent's session at once and after a reload", () async {
+    final agent = await add(profileId: mainId, role: SesoriAgentRole.agent, sessionId: "s2");
+    expect(agents.isRetiredPivotSession(sessionId: "s2"), isFalse);
+    await agents.retire(agentId: agent.id);
+    expect(agents.isRetiredPivotSession(sessionId: "s2"), isTrue);
+    expect(agents.isPivotSession(sessionId: "s2"), isTrue);
+    expect((await load()).isRetiredPivotSession(sessionId: "s2"), isTrue);
+  });
+
   test("looks up the role, profile and pause of a session", () async {
     final added = await agents.addAgent(
       profileId: workId,

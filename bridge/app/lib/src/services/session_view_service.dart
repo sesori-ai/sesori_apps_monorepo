@@ -139,9 +139,22 @@ class const SessionViewService({
   static SessionArming _armedByTask({required UpcomingTaskRun run}) =>
       SessionArming.armed(name: run.taskName, nextAt: run.dueAt.millisecondsSinceEpoch, repeats: run.repeats);
 
+  /// Whether [sessionId] continues by itself after a quota reset. Sesori's
+  /// and its agents' sessions follow the computer's one switch in the
+  /// check-in settings; any other session follows its own [enabled].
+  bool continuesAfterQuota({required String sessionId, required bool enabled}) =>
+      followsComputerSetting(sessionId: sessionId)
+      ? _settings.currentSettings.checkIns.autoContinueAfterQuota
+      : enabled;
+
+  /// A retired agent's session keeps its own switch, which retiring turned off.
+  bool followsComputerSetting({required String sessionId}) =>
+      _agents.isPivotSession(sessionId: sessionId) && !_agents.isRetiredPivotSession(sessionId: sessionId);
+
   SessionAutoContinuationView _view({required Session session, required SessionContinuationRecord? record}) =>
       SessionAutoContinuationView(
-        enabled: record?.enabled ?? false,
+        enabled: continuesAfterQuota(sessionId: session.id, enabled: record?.enabled ?? false),
+        followsComputerSetting: followsComputerSetting(sessionId: session.id),
         availability: _sessions.quotaReportingAvailability(pluginId: session.pluginId),
         status: switch (record?.outcome) {
           null ||

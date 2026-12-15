@@ -69,7 +69,9 @@ void main() {
   test("preference is independent of observations and pause deadlines survive database reopen", () async {
     expect((await repository.read(sessionId: "session")).enabled, isFalse);
     await observe(generation: 1, errorId: "error");
-    expect(await repository.readEnabledReadyToCheck(resetCutoff: resetAt, pausedRecheckCutoff: resetAt), isEmpty);
+    // The repository returns due records whatever their preference; the service decides.
+    final dueWhileOff = await repository.readAllReadyToCheck(resetCutoff: resetAt, pausedRecheckCutoff: resetAt);
+    expect(dueWhileOff.single.enabled, isFalse);
     await repository.setEnabledAlreadyReserved(sessionId: "session", enabled: true);
     expect(
       await repository.readReadyToCheck(sessionId: "session", resetCutoff: observedAt, pausedRecheckCutoff: resetAt),
@@ -95,12 +97,12 @@ void main() {
     await db.close();
     openDatabase();
     expect((await repository.read(sessionId: "session")).outcome, paused);
-    expect(await repository.readEnabledReadyToCheck(resetCutoff: recheckAt, pausedRecheckCutoff: resetAt), isEmpty);
+    expect(await repository.readAllReadyToCheck(resetCutoff: recheckAt, pausedRecheckCutoff: resetAt), isEmpty);
     expect(
       await repository.readReadyToCheck(sessionId: "session", resetCutoff: recheckAt, pausedRecheckCutoff: resetAt),
       isNull,
     );
-    final due = await repository.readEnabledReadyToCheck(resetCutoff: recheckAt, pausedRecheckCutoff: recheckAt);
+    final due = await repository.readAllReadyToCheck(resetCutoff: recheckAt, pausedRecheckCutoff: recheckAt);
     expect(due.single.enabled, isTrue);
     expect(due.single.outcome, paused);
   });
@@ -127,7 +129,7 @@ void main() {
     expect(await observe(generation: 1, errorId: "second-error"), isFalse);
     expect(await repository.cancelCurrentObservationAlreadyReserved(sessionId: "session"), isFalse);
     expect((await repository.read(sessionId: "session")).outcome, consumed);
-    expect(await repository.readEnabledReadyToCheck(resetCutoff: resetAt, pausedRecheckCutoff: resetAt), isEmpty);
+    expect(await repository.readAllReadyToCheck(resetCutoff: resetAt, pausedRecheckCutoff: resetAt), isEmpty);
     await repository.setEnabledAlreadyReserved(sessionId: "session", enabled: false);
     expect((await repository.read(sessionId: "session")).outcome, consumed);
   });

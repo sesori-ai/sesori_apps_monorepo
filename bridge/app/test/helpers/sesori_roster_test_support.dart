@@ -22,7 +22,10 @@ Future<SesoriAgentRepository> loadTestSesoriAgents({required AppDatabase databas
 
 /// A roster that knows only the sessions in [roles], for tests that need no
 /// stored profile.
-class const FakeSesoriAgents({final Map<String, SesoriAgentRole> roles = const {}}) implements SesoriAgentRepository {
+class const FakeSesoriAgents({
+  final Map<String, SesoriAgentRole> roles = const {},
+  final Set<String> retired = const {},
+}) implements SesoriAgentRepository {
   @override
   bool isPivotSession({required String sessionId}) => roles.containsKey(sessionId);
 
@@ -31,6 +34,9 @@ class const FakeSesoriAgents({final Map<String, SesoriAgentRole> roles = const {
 
   @override
   SesoriAgentRole? roleOfSession({required String sessionId}) => roles[sessionId];
+
+  @override
+  bool isRetiredPivotSession({required String sessionId}) => retired.contains(sessionId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

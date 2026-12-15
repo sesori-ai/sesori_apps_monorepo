@@ -27,14 +27,18 @@ class const SessionContinuationRepository({
     for (final row in await _dao.readMany(sessionIds: sessionIds)) row.sessionId: _mapper.fromDto(row: row),
   };
 
-  Future<List<SessionContinuationRecord>> readEnabledReadyToCheck({
+  Future<List<SessionContinuationRecord>> readAll() async => [
+    for (final row in await _dao.readAll()) _mapper.fromDto(row: row),
+  ];
+
+  /// Records whose reset is due, whatever their preference: the service
+  /// decides whether each one continues.
+  Future<List<SessionContinuationRecord>> readAllReadyToCheck({
     required DateTime resetCutoff,
     required DateTime pausedRecheckCutoff,
   }) async => [
-    for (final row in await _dao.readEnabled())
-      if (_mapper.fromDto(row: row) case final record
-          when _readyToCheck(record: record, resetCutoff: resetCutoff, pausedRecheckCutoff: pausedRecheckCutoff))
-        record,
+    for (final record in await readAll())
+      if (_readyToCheck(record: record, resetCutoff: resetCutoff, pausedRecheckCutoff: pausedRecheckCutoff)) record,
   ];
 
   Future<SessionContinuationRecord?> readReadyToCheck({
@@ -131,17 +135,15 @@ class const SessionContinuationRepository({
     required SessionContinuationRecord record,
     required DateTime resetCutoff,
     required DateTime pausedRecheckCutoff,
-  }) =>
-      record.enabled &&
-      switch (record.outcome) {
-        SessionContinuationResetKnown(:final resetAt) => !resetAt.isAfter(resetCutoff),
-        SessionContinuationPaused(:final resetAt, :final recheckAt) =>
-          !resetAt.isAfter(resetCutoff) && !recheckAt.isAfter(pausedRecheckCutoff),
-        SessionContinuationNone() ||
-        SessionContinuationResetUnknown() ||
-        SessionContinuationConsumed() ||
-        SessionContinuationSubmitted() ||
-        SessionContinuationCancelled() ||
-        SessionContinuationSubmissionFailed() => false,
-      };
+  }) => switch (record.outcome) {
+    SessionContinuationResetKnown(:final resetAt) => !resetAt.isAfter(resetCutoff),
+    SessionContinuationPaused(:final resetAt, :final recheckAt) =>
+      !resetAt.isAfter(resetCutoff) && !recheckAt.isAfter(pausedRecheckCutoff),
+    SessionContinuationNone() ||
+    SessionContinuationResetUnknown() ||
+    SessionContinuationConsumed() ||
+    SessionContinuationSubmitted() ||
+    SessionContinuationCancelled() ||
+    SessionContinuationSubmissionFailed() => false,
+  };
 }

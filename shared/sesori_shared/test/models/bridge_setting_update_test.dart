@@ -108,7 +108,7 @@ void main() {
 
       expect(update.toJson(), {
         "type": "checkIns",
-        "settings": {"cadenceMinutes": 60, "dailyCheckInCap": 0},
+        "settings": {"cadenceMinutes": 60, "dailyCheckInCap": 0, "autoContinueAfterQuota": true},
       });
       expect(BridgeSettingUpdate.fromJson(update.toJson()), update);
     });

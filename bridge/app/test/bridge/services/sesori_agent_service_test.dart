@@ -1772,6 +1772,22 @@ void main() {
     turnEnds.complete();
   });
 
+  test("a retirement that rolls back leaves the agent following the computer's switch", () async {
+    final seo = await createAgent(name: "SEO");
+    duties.reassignFailure = StateError("disk full");
+
+    await expectLater(
+      service.retireAgent(
+        caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+        agentId: seo.id,
+      ),
+      throwsStateError,
+    );
+
+    expect(await agents.agentById(agentId: seo.id), isNotNull);
+    expect(agents.isRetiredPivotSession(sessionId: seo.sessionId), isFalse);
+  });
+
   test("retire_agent takes an agent off the roster, hands its duties back and keeps its history", () async {
     final seo = await createAgent(name: "SEO");
     final duty = await duties.create(
@@ -3024,6 +3040,19 @@ class _Continuations() implements SessionContinuationService {
 class _Duties({required super.dao}) extends DutyRepository {
   /// When set, runs right before the next transaction starts, once.
   Future<void> Function()? beforeTransaction;
+
+  /// When set, every reassignment fails with it.
+  Object? reassignFailure;
+
+  @override
+  Future<List<SesoriDuty>> reassign({
+    required String agentId,
+    required String? toAgentId,
+    required DateTime now,
+  }) async {
+    if (reassignFailure case final failure?) throw failure;
+    return await super.reassign(agentId: agentId, toAgentId: toAgentId, now: now);
+  }
 
   @override
   Future<T> transaction<T>({required Future<T> Function() action}) async {

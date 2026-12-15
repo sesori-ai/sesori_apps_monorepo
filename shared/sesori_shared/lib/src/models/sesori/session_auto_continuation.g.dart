@@ -17,6 +17,7 @@ _SessionAutoContinuationView _$SessionAutoContinuationViewFromJson(Map json) =>
       status: SessionAutoContinuationStatus.fromJson(
         Map<String, dynamic>.from(json['status'] as Map),
       ),
+      followsComputerSetting: json['followsComputerSetting'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$SessionAutoContinuationViewToJson(
@@ -25,6 +26,7 @@ Map<String, dynamic> _$SessionAutoContinuationViewToJson(
   'enabled': instance.enabled,
   'availability': _$AutoContinuationAvailabilityEnumMap[instance.availability]!,
   'status': instance.status.toJson(),
+  'followsComputerSetting': instance.followsComputerSetting,
 };
 
 const _$AutoContinuationAvailabilityEnumMap = {

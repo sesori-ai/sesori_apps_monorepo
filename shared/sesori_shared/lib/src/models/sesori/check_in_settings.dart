@@ -19,6 +19,7 @@ sealed class const CheckInSettings._() with _$CheckInSettings {
     cadenceMinutes: 120,
     quietHours: CheckInQuietHours(startMinute: 20 * 60, endMinute: 8 * 60),
     dailyCheckInCap: 24,
+    autoContinueAfterQuota: true,
   );
 
   const factory({
@@ -33,6 +34,12 @@ sealed class const CheckInSettings._() with _$CheckInSettings {
     /// How many check-ins and agent wake-ups may run in one local day, across
     /// every profile on the computer. Zero turns them all off.
     @strictIntJsonConverter required int dailyCheckInCap,
+
+    /// Whether Sesori and its agents send "Continue." by themselves once a
+    /// model's usage limit resets. Other sessions keep their own switch.
+    // COMPATIBILITY 2026-12-15 (v2.0.0): Earlier 2.0 apps and bridges, and bridge config files written by them, omit
+    // this, which reads as on. Require it once the minimum supported app and bridge always send it.
+    @Default(true) bool autoContinueAfterQuota,
   }) = _CheckInSettings;
 
   factory fromJson(Map<String, dynamic> json) => _$CheckInSettingsFromJson(json);

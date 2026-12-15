@@ -3292,6 +3292,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sessionAutoContinuationOffInSettings(String time) {
+    return 'Resets at $time. Turn on Continue after usage limits reset in Settings › Check-ins to continue by itself.';
+  }
+
+  @override
   String get sessionAutoContinuationResetUnknown => 'Reset time unavailable. Auto continuation cannot be scheduled.';
 
   @override
@@ -5564,6 +5569,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsCheckInsDailyLimit => 'Daily limit';
+
+  @override
+  String get settingsCheckInsContinueAfterLimit => 'Continue after usage limits reset';
 
   @override
   String settingsCheckInsPerDay(int count) {

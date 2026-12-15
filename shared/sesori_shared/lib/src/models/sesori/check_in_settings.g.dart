@@ -14,6 +14,7 @@ _CheckInSettings _$CheckInSettingsFromJson(Map json) => _CheckInSettings(
           Map<String, dynamic>.from(json['quietHours'] as Map),
         ),
   dailyCheckInCap: strictIntJsonConverter.fromJson(json['dailyCheckInCap']),
+  autoContinueAfterQuota: json['autoContinueAfterQuota'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$CheckInSettingsToJson(
@@ -22,6 +23,7 @@ Map<String, dynamic> _$CheckInSettingsToJson(
   'cadenceMinutes': ?strictIntJsonConverter.toJson(instance.cadenceMinutes),
   'quietHours': ?instance.quietHours?.toJson(),
   'dailyCheckInCap': ?strictIntJsonConverter.toJson(instance.dailyCheckInCap),
+  'autoContinueAfterQuota': instance.autoContinueAfterQuota,
 };
 
 _CheckInQuietHours _$CheckInQuietHoursFromJson(Map json) => _CheckInQuietHours(
@@ -29,8 +31,7 @@ _CheckInQuietHours _$CheckInQuietHoursFromJson(Map json) => _CheckInQuietHours(
   endMinute: strictIntJsonConverter.fromJson(json['endMinute']),
 );
 
-Map<String, dynamic> _$CheckInQuietHoursToJson(_CheckInQuietHours instance) =>
-    <String, dynamic>{
-      'startMinute': ?strictIntJsonConverter.toJson(instance.startMinute),
-      'endMinute': ?strictIntJsonConverter.toJson(instance.endMinute),
-    };
+Map<String, dynamic> _$CheckInQuietHoursToJson(_CheckInQuietHours instance) => <String, dynamic>{
+  'startMinute': ?strictIntJsonConverter.toJson(instance.startMinute),
+  'endMinute': ?strictIntJsonConverter.toJson(instance.endMinute),
+};

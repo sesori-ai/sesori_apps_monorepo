@@ -844,7 +844,10 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     final menuEntriesBuilder = widget.menuEntriesBuilder;
     final session = state.hydratedSession;
     final canConfigureContinuation =
-        !widget.readOnly && session?.time?.archived == null && !(state is SessionDetailLoaded && state.isArchived);
+        !widget.readOnly &&
+        session?.time?.archived == null &&
+        !(state is SessionDetailLoaded && state.isArchived) &&
+        session?.autoContinuation?.followsComputerSetting != true;
     final isBusy = switch (state) {
       SessionDetailLoaded(:final sessionStatus, :final childStatuses) => hasActiveWork(
         sessionStatus: sessionStatus,
