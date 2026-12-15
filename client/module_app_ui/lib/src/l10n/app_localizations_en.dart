@@ -5932,4 +5932,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessAccountsRemoveCountFailed => 'Couldn\'t check how many sessions use this account.';
+
+  @override
+  String harnessAccountName(String harness, String account) {
+    return '$harness ($account)';
+  }
+
+  @override
+  String harnessAccountsContinueSignIn(String target) {
+    return 'Continue sign-in: $target';
+  }
+
+  @override
+  String get harnessAccountsContinueSignInUnnamed => 'Continue sign-in';
+
+  @override
+  String get harnessAccountsNewAccount => 'new account';
+
+  @override
+  String get harnessAccountsFinishSignInFirst => 'Finish or cancel the current sign-in first.';
 }

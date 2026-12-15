@@ -224,6 +224,7 @@ PluginManagementLoadResult managementFixture({
   String actionHint = "Open harness settings",
   String? runtimeActionHint,
   String? failureReason,
+  List<HarnessAccountSummary> accounts = const [],
 }) => PluginManagementLoadResult.supported(
   response: PluginManagementResponse(
     snapshotToken: "test",
@@ -249,6 +250,7 @@ PluginManagementLoadResult managementFixture({
         mcpScopes: null,
         actionHint: runtimeActionHint,
         failureReason: failureReason,
+        accounts: accounts,
         accountsSupport: null,
         accountDefaultName: null,
       ),

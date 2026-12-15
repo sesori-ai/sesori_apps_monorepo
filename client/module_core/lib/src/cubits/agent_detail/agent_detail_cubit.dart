@@ -303,6 +303,7 @@ class AgentDetailCubit({
         data: SesoriAgentPageFound(
           :final agent,
           :final projectId,
+          :final account,
           :final model,
           :final canSetModel,
           :final harnesses,
@@ -335,6 +336,7 @@ class AgentDetailCubit({
               _ => agent,
             },
             projectId: projectId,
+            account: account,
             // A model a newer pick already set keeps showing as it is.
             model: switch (current) {
               AgentDetailLoaded(model: final shown) when modelLoad != _modelLoads => shown,

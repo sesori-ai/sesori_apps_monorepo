@@ -1229,9 +1229,43 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("Add account"), findsNothing);
+      expect(find.text("Continue sign-in: Work"), findsOneWidget);
       await tester.tap(find.byKey(Key("harness_accounts_view_sign_in_${Harness.codex.name}")));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("harness_authentication_code")), findsOneWidget);
+    });
+
+    testWidgets("Add account says why while another harness's sign-in is open", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex, _ready]);
+      final challenge = PluginAuthenticationDeviceCodeChallenge(
+        verificationUri: Uri.parse("https://auth.example/device"),
+        userCode: "ABCD-EFGH",
+      );
+      authenticationChallenges.add({"ready": challenge});
+      const target = PluginAuthenticationTarget.computer();
+      when(
+        () => service.startAuthentication(pluginId: "ready", target: target),
+      ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(Duration.zero);
+        await cubit.startAuthentication(pluginId: "ready", target: target);
+      });
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(Key("harness_accounts_add_${Harness.codex.name}")));
+      await tester.pump();
+      expect(find.text("Finish or cancel the current sign-in first."), findsOneWidget);
+      expect(find.byKey(const Key("harness_account_name_field")), findsNothing);
+      verifyNever(
+        () => service.startAuthentication(
+          pluginId: Harness.codex.name,
+          target: any(named: "target"),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
     });
 
     testWidgets("Add account starts a sign-in for a new account with the name typed", (tester) async {

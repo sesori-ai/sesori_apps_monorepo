@@ -1135,6 +1135,57 @@ void main() {
       expect(recovered.selectedAgent, testAgentInfo().name);
     });
 
+    test("names the added account the session runs on as the harness snapshot lists it", () async {
+      PluginManagementLoadResult management({required List<HarnessAccountSummary> accounts}) => managementFixture(
+        pluginId: "plugin-1",
+        setup: PluginSetupState.ready,
+        runtime: PluginRuntimeState.dormant,
+        accounts: accounts,
+      );
+      final snapshots = BehaviorSubject<PluginManagementLoadResult>.seeded(
+        management(
+          accounts: const [HarnessAccountSummary(id: "account-1", label: "Work")],
+        ),
+      );
+      addTearDown(snapshots.close);
+      final service = MockPluginManagementService();
+      when(() => service.snapshots).thenAnswer((_) => snapshots);
+      when(service.refresh).thenAnswer((_) async {});
+      stubSessionRepositoryGetSession(
+        repository: mockSessionRepository,
+        sessionId: sessionId,
+        session: testSession(id: sessionId).copyWith(accountId: "account-1"),
+      );
+
+      final cubit = buildCubit(pluginManagementService: service);
+      addTearDown(cubit.close);
+      await awaitState(
+        cubit: cubit,
+        predicate: (state) => state is SessionDetailLoaded && state.account?.label == "Work",
+        description: "the account's label",
+      );
+
+      // A rename leaves the harness as usable as it was; only the label moves.
+      snapshots.add(
+        management(
+          accounts: const [HarnessAccountSummary(id: "account-1", label: "Personal")],
+        ),
+      );
+      await awaitState(
+        cubit: cubit,
+        predicate: (state) => state is SessionDetailLoaded && state.account?.label == "Personal",
+        description: "the renamed account's label",
+      );
+
+      // A removed account leaves the session on the computer's own login.
+      snapshots.add(management(accounts: const []));
+      await awaitState(
+        cubit: cubit,
+        predicate: (state) => state is SessionDetailLoaded && state.account == null,
+        description: "no account",
+      );
+    });
+
     test("Check setup completes only once the session it finds usable again can interact", () async {
       // Check setup shows that it is checking until this future completes, so it
       // must not complete while the notice still stands in the composer's place.

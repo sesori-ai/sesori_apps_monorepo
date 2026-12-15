@@ -104,6 +104,7 @@ void main() {
       initialState: const AgentDetailState.loaded(
         agent: seo,
         projectId: "project-1",
+        account: null,
         model: null,
         canSetModel: false,
         harnesses: [],
@@ -972,6 +973,7 @@ void main() {
       initialState: const AgentDetailState.loaded(
         agent: seo,
         projectId: "project-1",
+        account: null,
         model: null,
         canSetModel: false,
         harnesses: [],

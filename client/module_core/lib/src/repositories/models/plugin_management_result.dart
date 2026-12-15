@@ -28,6 +28,25 @@ final class const PluginManagementLoadResultUnsupported() extends PluginManageme
 
 final class const PluginManagementLoadResultFailure({required final ApiError error}) extends PluginManagementLoadResult;
 
+extension PluginManagementLoadResultAccounts on PluginManagementLoadResult {
+  /// The added account [accountId] of harness [pluginId]. Null for the
+  /// computer's own login, an account no longer listed, and a snapshot that
+  /// lists no harnesses.
+  HarnessAccountSummary? account({required String pluginId, required String? accountId}) => switch (this) {
+    PluginManagementLoadResultSupported(:final response) when accountId != null =>
+      response.plugins
+          .where((plugin) => plugin.setup.id == pluginId)
+          .firstOrNull
+          ?.accounts
+          .where((account) => account.id == accountId)
+          .firstOrNull,
+    PluginManagementLoadResultSupported() ||
+    PluginManagementLoadResultLoading() ||
+    PluginManagementLoadResultUnsupported() ||
+    PluginManagementLoadResultFailure() => null,
+  };
+}
+
 sealed class const PluginManagementMutationResult() {
   const factory success({
     required PluginManagementResponse response,

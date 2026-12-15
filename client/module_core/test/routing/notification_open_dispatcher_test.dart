@@ -78,6 +78,7 @@ void main() {
           calendarRepository: MockCalendarRepository(),
           pullRequestWatchRepository: _MockPullRequestWatchRepository(),
           sessionRepository: _MockSessionRepository(),
+          pluginManagementService: stubbedPluginManagementService(),
         ),
       );
     });

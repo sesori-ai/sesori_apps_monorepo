@@ -45,6 +45,7 @@ class PluginManagementCubit({
     emit(
       current.copyWith(
         authentication: PluginAuthenticationPresentationState.starting(pluginId: pluginId),
+        authenticationTarget: target,
       ),
     );
     final result = await _service.startAuthentication(pluginId: pluginId, target: target);
@@ -564,6 +565,7 @@ class PluginManagementCubit({
               PluginManagementUnsupported() ||
               PluginManagementFailure() => _reattachedAuthentication(),
             },
+            authenticationTarget: _lastAuthenticationStart?.target,
             installs: installs,
           ),
         );

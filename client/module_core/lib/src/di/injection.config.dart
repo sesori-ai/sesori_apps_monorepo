@@ -1054,32 +1054,20 @@ extension GetItInjectableX on _i174.GetIt {
         routeDispatcher: gh<_i951.RouteDispatcher>(),
       ),
     );
+    gh.lazySingleton<_i572.CatalogRescanService>(
+      () => _i572.CatalogRescanService(
+        pluginRepository: gh<_i337.PluginRepository>(),
+        managementService: gh<_i110.PluginManagementService>(),
+        connectionService: gh<_i369.ConnectionService>(),
+      ),
+    );
     gh.lazySingleton<_i588.SesoriAgentsService>(
       () => _i588.SesoriAgentsService(
         agentsRepository: gh<_i322.AgentsRepository>(),
         calendarRepository: gh<_i10.CalendarRepository>(),
         pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
         sessionRepository: gh<_i7.SessionRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i516.NotificationOpenDispatcher>(
-      () => _i516.NotificationOpenDispatcher(
-        authSession: gh<_i442.AuthSession>(),
-        pushMessagingSource: gh<_i330.PushMessagingSource>(),
-        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
-        routeDispatcher: gh<_i951.RouteDispatcher>(),
-        routeSource: gh<_i366.RouteSource>(),
-        selectedComputerService: gh<_i370.SelectedComputerService>(),
-        computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
-        profileService: gh<_i831.SesoriProfileService>(),
-        agentsService: gh<_i588.SesoriAgentsService>(),
-      ),
-    );
-    gh.lazySingleton<_i572.CatalogRescanService>(
-      () => _i572.CatalogRescanService(
-        pluginRepository: gh<_i337.PluginRepository>(),
-        managementService: gh<_i110.PluginManagementService>(),
-        connectionService: gh<_i369.ConnectionService>(),
+        pluginManagementService: gh<_i110.PluginManagementService>(),
       ),
     );
     gh.lazySingleton<_i680.VoiceTranscriptionService>(
@@ -1144,6 +1132,19 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i516.NotificationOpenDispatcher>(
+      () => _i516.NotificationOpenDispatcher(
+        authSession: gh<_i442.AuthSession>(),
+        pushMessagingSource: gh<_i330.PushMessagingSource>(),
+        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
+        routeDispatcher: gh<_i951.RouteDispatcher>(),
+        routeSource: gh<_i366.RouteSource>(),
+        selectedComputerService: gh<_i370.SelectedComputerService>(),
+        computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
+        profileService: gh<_i831.SesoriProfileService>(),
+        agentsService: gh<_i588.SesoriAgentsService>(),
+      ),
     );
     return this;
   }

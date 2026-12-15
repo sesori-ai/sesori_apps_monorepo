@@ -117,6 +117,7 @@ void main() {
         calendarRepository: calendarRepository,
         pullRequestWatchRepository: pullRequestWatchRepository,
         sessionRepository: sessionRepository,
+        pluginManagementService: stubbedPluginManagementService(),
       ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
@@ -202,6 +203,7 @@ void main() {
       AgentDetailState.loaded(
         agent: _seo,
         projectId: "project-1",
+        account: null,
         model: _astra,
         canSetModel: true,
         harnesses: const [_codex, _claude],

@@ -89,6 +89,11 @@ sealed class SessionDetailState with _$SessionDetailState {
     @Default(false) bool isUpdatingAutoContinuation,
     // The harness running this session, or null when it could not be resolved.
     required String? pluginId,
+
+    /// The added account [session] runs on, as the harness snapshot lists it.
+    /// Null on the computer's own login, and when the account is gone or the
+    /// snapshot has not loaded.
+    HarnessAccountSummary? account,
     // Null when the plugin metadata lookup could not resolve the capability.
     required bool? supportsPromptAttachments,
     // Whether the bridge saves prompt files that are not inline images; null

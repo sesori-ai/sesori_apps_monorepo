@@ -462,10 +462,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _showDetail(tester, "claude");
-    expect(
-      tester.widget<PregoGroupedRow>(find.byKey(const Key("harness_authentication_claude"))).onTap,
-      isNull,
-    );
+    await _expectSignInStillOpen(tester: tester, row: const Key("harness_authentication_claude"));
     verifyNever(
       () => service.startAuthentication(pluginId: "claude", target: const PluginAuthenticationTarget.computer()),
     );
@@ -525,10 +522,7 @@ void main() {
     await tester.pumpAndSettle();
     verifyNever(() => service.cancelAuthentication(pluginId: any(named: "pluginId")));
     await _showDetail(tester, "claude");
-    expect(
-      tester.widget<PregoGroupedRow>(find.byKey(const Key("harness_authentication_claude"))).onTap,
-      isNull,
-    );
+    await _expectSignInStillOpen(tester: tester, row: const Key("harness_authentication_claude"));
 
     await _showDetail(tester, "codex");
     await tester.tap(find.byKey(const Key("harness_authentication_codex")));
@@ -2269,3 +2263,13 @@ List<RouteBase> _signedInRoutes() => [
   for (final route in buildAppRoutesForTesting().whereType<ShellRoute>().single.routes)
     if (!(route is GoRoute && {AppRouteDef.sesori.path, AppRouteDef.sessionDetail.path}.contains(route.path))) route,
 ];
+
+/// Taps [row] while another harness's sign-in is open, which answers with why
+/// instead of starting a second one, and lets the toast run out.
+Future<void> _expectSignInStillOpen({required WidgetTester tester, required Key row}) async {
+  await tester.tap(find.byKey(row));
+  await tester.pump();
+  expect(find.text("Finish or cancel the current sign-in first."), findsOneWidget);
+  await tester.pump(const Duration(seconds: 10));
+  await tester.pumpAndSettle();
+}

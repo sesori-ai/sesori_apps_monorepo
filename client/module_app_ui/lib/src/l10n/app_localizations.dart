@@ -10035,6 +10035,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t check how many sessions use this account.'**
   String get harnessAccountsRemoveCountFailed;
+
+  /// Names a session's or agent's harness with the added account it runs on, such as "Codex (Work)". One on the computer's own login shows the harness name alone.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} ({account})'**
+  String harnessAccountName(String harness, String account);
+
+  /// Row in a harness's accounts that reopens the sign-in still open, naming the login it signs in: an account's name, harnessAccountsNewAccount or harnessAccountsComputerLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue sign-in: {target}'**
+  String harnessAccountsContinueSignIn(String target);
+
+  /// Row in a harness's accounts that reopens the sign-in still open, when the app no longer knows which login it signs in, such as after the settings were reopened.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue sign-in'**
+  String get harnessAccountsContinueSignInUnnamed;
+
+  /// Fills harnessAccountsContinueSignIn for an account being added without a name.
+  ///
+  /// In en, this message translates to:
+  /// **'new account'**
+  String get harnessAccountsNewAccount;
+
+  /// Toast answering a tap on Add account while another sign-in is still open.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish or cancel the current sign-in first.'**
+  String get harnessAccountsFinishSignInFirst;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

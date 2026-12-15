@@ -293,7 +293,14 @@ class const DesktopSessionDetailView({
       title: title,
       titleDetail: switch ([
         ?projectName,
-        if (session case final session?) PregoBrandLogo.displayNameFor(session.pluginId),
+        if (session case final session?)
+          switch (state) {
+            SessionDetailLoaded(account: final account?) => loc.harnessAccountName(
+              PregoBrandLogo.displayNameFor(session.pluginId),
+              account.label,
+            ),
+            _ => PregoBrandLogo.displayNameFor(session.pluginId),
+          },
       ]) {
         [] => null,
         final parts => parts.join(" · "),

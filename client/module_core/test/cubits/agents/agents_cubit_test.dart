@@ -30,6 +30,7 @@ void main() {
         calendarRepository: calendarRepository,
         pullRequestWatchRepository: MockPullRequestWatchRepository(),
         sessionRepository: MockSessionRepository(),
+        pluginManagementService: stubbedPluginManagementService(),
       ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
