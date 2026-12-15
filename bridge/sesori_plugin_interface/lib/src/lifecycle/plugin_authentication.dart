@@ -51,6 +51,14 @@ abstract interface class PluginAccountsDescriptor() {
   });
 }
 
+/// Descriptor capability of a plugin that declares
+/// `PluginControlCapability.signInAgain`.
+abstract interface class PluginSignInAgainDescriptor() {
+  /// Whether a running harness keeps the computer's login it started with, so
+  /// Sesori restarts it once the computer signs in again, when no work runs.
+  bool get restartsAfterSignInAgain;
+}
+
 /// Whose login an authentication operation signs in.
 sealed class const PluginAuthenticationTarget() {
   /// The computer's own harness login, shared with the harness's own CLI.

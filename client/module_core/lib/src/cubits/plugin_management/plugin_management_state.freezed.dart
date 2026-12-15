@@ -2095,10 +2095,11 @@ as PluginAuthenticationChallenge,
 
 
 class PluginAuthenticationPresentationSucceeded implements PluginAuthenticationPresentationState {
-  const PluginAuthenticationPresentationSucceeded({required this.pluginId});
+  const PluginAuthenticationPresentationSucceeded({required this.pluginId, required this.appliesAfterRestart});
   
 
  final  String pluginId;
+ final  bool appliesAfterRestart;
 
 /// Create a copy of PluginAuthenticationPresentationState
 /// with the given fields replaced by the non-null parameter values.
@@ -2110,18 +2111,18 @@ $PluginAuthenticationPresentationSucceededCopyWith<PluginAuthenticationPresentat
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginAuthenticationPresentationSucceeded&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginAuthenticationPresentationSucceeded&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.appliesAfterRestart, appliesAfterRestart) || other.appliesAfterRestart == appliesAfterRestart));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pluginId);
+    return Object.hash(runtimeType,pluginId,appliesAfterRestart);
 }
 
 @override
 String toString() {
-    return 'PluginAuthenticationPresentationState.succeeded(pluginId: $pluginId)';
+    return 'PluginAuthenticationPresentationState.succeeded(pluginId: $pluginId, appliesAfterRestart: $appliesAfterRestart)';
 }
 
 
@@ -2132,7 +2133,7 @@ abstract mixin class $PluginAuthenticationPresentationSucceededCopyWith<$Res> im
   factory $PluginAuthenticationPresentationSucceededCopyWith(PluginAuthenticationPresentationSucceeded value, $Res Function(PluginAuthenticationPresentationSucceeded) _then) = _$PluginAuthenticationPresentationSucceededCopyWithImpl;
 @useResult
 $Res call({
- String pluginId
+ String pluginId, bool appliesAfterRestart
 });
 
 
@@ -2149,10 +2150,11 @@ class _$PluginAuthenticationPresentationSucceededCopyWithImpl<$Res>
 
 /// Create a copy of PluginAuthenticationPresentationState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? pluginId = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? appliesAfterRestart = null,}) {
   return _then(PluginAuthenticationPresentationSucceeded(
 pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
-as String,
+as String,appliesAfterRestart: null == appliesAfterRestart ? _self.appliesAfterRestart : appliesAfterRestart // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

@@ -89,6 +89,9 @@ void main() {
       expect(descriptor.managementCapabilities(config: config), contains(PluginControlCapability.authentication));
       const explicit = PluginConfig(values: {ClaudePluginDescriptor.binOption: "/custom/claude"});
       expect(descriptor.managementCapabilities(config: explicit), contains(PluginControlCapability.authentication));
+      // Each session's CLI reads the computer's login when it spawns, so no restart is needed.
+      expect(descriptor.managementCapabilities(config: config), contains(PluginControlCapability.signInAgain));
+      expect(descriptor.restartsAfterSignInAgain, isFalse);
       expect(
         descriptor.managementCapabilities(config: config).contains(PluginControlCapability.accounts),
         Platform.isMacOS || Platform.isLinux,

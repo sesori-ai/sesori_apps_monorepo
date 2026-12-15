@@ -648,8 +648,13 @@ class PluginManagementCubit({
     if (currentPluginId != update.pluginId) return;
     _authenticationGeneration++;
     switch (update.progress) {
-      case PluginAuthenticationCompletedProgress():
-        _setAuthentication(PluginAuthenticationPresentationState.succeeded(pluginId: update.pluginId));
+      case PluginAuthenticationCompletedProgress(:final appliesAfterRestart):
+        _setAuthentication(
+          PluginAuthenticationPresentationState.succeeded(
+            pluginId: update.pluginId,
+            appliesAfterRestart: appliesAfterRestart,
+          ),
+        );
       case PluginAuthenticationCancelledProgress():
         _setAuthentication(PluginAuthenticationPresentationState.cancelled(pluginId: update.pluginId));
       case PluginAuthenticationFailedProgress(:final message):

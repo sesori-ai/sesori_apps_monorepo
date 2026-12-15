@@ -215,7 +215,7 @@ void main() {
     await _settle();
     expect(
       (cubit.state as PluginManagementReady).authentication,
-      const PluginAuthenticationPresentationState.succeeded(pluginId: "codex"),
+      const PluginAuthenticationPresentationState.succeeded(pluginId: "codex", appliesAfterRestart: false),
     );
   });
 
@@ -539,7 +539,10 @@ void main() {
 
       authenticationTerminal.add((pluginId: "codex", progress: const PluginAuthenticationProgress.completed()));
       await _settle();
-      expect(authentication(), const PluginAuthenticationPresentationState.succeeded(pluginId: "codex"));
+      expect(
+        authentication(),
+        const PluginAuthenticationPresentationState.succeeded(pluginId: "codex", appliesAfterRestart: false),
+      );
     });
 
     for (final (result, expected) in [
@@ -661,7 +664,7 @@ void main() {
 
     expect(
       (cubit.state as PluginManagementReady).authentication,
-      const PluginAuthenticationPresentationState.succeeded(pluginId: "codex"),
+      const PluginAuthenticationPresentationState.succeeded(pluginId: "codex", appliesAfterRestart: false),
     );
   });
 

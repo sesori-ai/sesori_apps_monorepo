@@ -372,11 +372,13 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
           loading: true,
           action: null,
         );
-      case PluginAuthenticationPresentationSucceeded():
+      case PluginAuthenticationPresentationSucceeded(:final pluginId, :final appliesAfterRestart):
         return _messageContent(
           context: context,
           description: loc.harnessAuthenticationSucceeded,
-          message: null,
+          message: appliesAfterRestart
+              ? loc.harnessAuthenticationAppliesAfterRestart(_harnessName(context: context, pluginId: pluginId))
+              : null,
           loading: false,
           action: (key: const Key("harness_authentication_done"), label: loc.harnessAuthenticationDone),
         );
@@ -587,11 +589,7 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
       PluginAuthenticationPresentationCancelled() ||
       PluginAuthenticationPresentationFailed() => throw StateError("Expected an active pasted-code login"),
     };
-    final harnessName = switch (context.read<PluginManagementCubit>().state) {
-      PluginManagementReady(:final response) =>
-        response.plugins.where((plugin) => plugin.setup.id == pluginId).firstOrNull?.setup.displayName ?? pluginId,
-      PluginManagementLoading() || PluginManagementUnsupported() || PluginManagementFailure() => pluginId,
-    };
+    final harnessName = _harnessName(context: context, pluginId: pluginId);
     final acceptsCode =
         presentation is PluginAuthenticationPresentationChallenge ||
         presentation is PluginAuthenticationPresentationCodeRetry ||
@@ -683,6 +681,13 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
       onPressed: cancelling ? null : context.read<PluginManagementCubit>().cancelAuthentication,
     );
   }
+
+  String _harnessName({required BuildContext context, required String pluginId}) =>
+      switch (context.read<PluginManagementCubit>().state) {
+        PluginManagementReady(:final response) =>
+          response.plugins.where((plugin) => plugin.setup.id == pluginId).firstOrNull?.setup.displayName ?? pluginId,
+        PluginManagementLoading() || PluginManagementUnsupported() || PluginManagementFailure() => pluginId,
+      };
 
   Widget _messageContent({
     required BuildContext context,

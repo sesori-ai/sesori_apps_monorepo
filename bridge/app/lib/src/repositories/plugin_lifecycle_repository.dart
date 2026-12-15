@@ -81,6 +81,9 @@ class PluginLifecycleRepository({required final PluginRuntime _runtime}) {
     required PluginStopIntent intent,
   }) => _runtime.restart(pluginId: pluginId, intent: intent);
 
+  Future<PluginRuntimeCommandResult> restartAfterSignInAgain({required String pluginId}) =>
+      _runtime.restartAfterSignInAgain(pluginId: pluginId);
+
   Stream<List<PluginRuntimeSnapshot>> get snapshots => _runtime.snapshots;
   List<PluginRuntimeSnapshot> get snapshot => _runtime.snapshot;
 }

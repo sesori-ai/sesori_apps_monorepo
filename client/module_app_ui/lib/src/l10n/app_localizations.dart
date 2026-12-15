@@ -1606,6 +1606,12 @@ abstract class AppLocalizations {
   /// **'Sign-in completed successfully.'**
   String get harnessAuthenticationSucceeded;
 
+  /// Line under a completed sign-in of this computer's login when the harness was busy, so it keeps its old login until it restarts.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} switches after it restarts.'**
+  String harnessAuthenticationAppliesAfterRestart(String harness);
+
   /// No description provided for @harnessAuthenticationCancelled.
   ///
   /// In en, this message translates to:
@@ -9982,7 +9988,7 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get harnessAccountsRemove;
 
-  /// Screen reader label of an added account's actions button.
+  /// Screen reader label of the actions button of an added account or of this computer's login.
   ///
   /// In en, this message translates to:
   /// **'Actions for {label}'**

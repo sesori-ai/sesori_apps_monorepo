@@ -58,6 +58,12 @@ enum PluginManagementCapability() {
   /// The harness can run sessions on added accounts beside the computer's
   /// own login. Older apps read it as [unknown] and show no account UI.
   accounts,
+
+  /// The computer's own login can be signed in again while the harness is
+  /// ready, replacing the login it has.
+  // COMPATIBILITY 2026-12-15 (v2.0.0): bridges before it never send it, which
+  // honestly means no sign-in again; older apps read it as [unknown].
+  signInAgain,
   unknown,
 }
 
@@ -354,8 +360,15 @@ sealed class PluginAuthenticationCodeRequest with _$PluginAuthenticationCodeRequ
   copyWith: false,
 )
 sealed class PluginAuthenticationProgress with _$PluginAuthenticationProgress {
+  /// [appliesAfterRestart] is set when the computer signed in again but the
+  /// running harness was busy, so it keeps its old login until it restarts.
   @FreezedUnionValue("completed")
-  const factory completed() = PluginAuthenticationCompletedProgress;
+  const factory completed({
+    // COMPATIBILITY 2026-12-15 (v2.0.0): bridges before sign-in again omit it,
+    // which reads as false; older apps ignore it. Remove @Default once the
+    // minimum supported bridge always sends it.
+    @Default(false) bool appliesAfterRestart,
+  }) = PluginAuthenticationCompletedProgress;
 
   @FreezedUnionValue("failed")
   const factory failed({

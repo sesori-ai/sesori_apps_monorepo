@@ -506,8 +506,8 @@ class PluginLifecycleService({
   /// Starts a sign-in of [pluginId] for [target]. One sign-in runs per
   /// harness; starting the same one again returns its challenge.
   ///
-  /// The computer's login is for a harness that requires it, and its setup is
-  /// inspected again afterwards. An added account's login needs a ready
+  /// The computer's login is for a harness that requires it, or one that is
+  /// ready and can sign in again, and its setup is inspected again afterwards. An added account's login needs a ready
   /// harness and leaves its setup alone.
   Future<PluginAuthenticationChallengeResponse> authenticate({
     required String pluginId,
@@ -554,7 +554,7 @@ class PluginLifecycleService({
       );
     }
     final setupConflict = switch (target) {
-      PluginComputerSignInTarget() when _setupOf(pluginId: pluginId) is! PluginSetupAuthenticationRequired =>
+      PluginComputerSignInTarget() when !_acceptsComputerSignIn(pluginId: pluginId) =>
         PluginAuthenticationConflictReason.setupNotRequired,
       PluginAccountSignInTarget() when _setupOf(pluginId: pluginId) is! PluginSetupReady =>
         PluginAuthenticationConflictReason.setupNotReady,
@@ -577,6 +577,17 @@ class PluginLifecycleService({
     unawaited(_executeAuthentication(pluginId: pluginId, authentication: authentication));
     return authentication.challenge.future;
   }
+
+  /// A harness that requires the computer's login, or a ready one that can
+  /// sign it in again, replacing the login it has.
+  bool _acceptsComputerSignIn({required String pluginId}) => switch (_setupOf(pluginId: pluginId)) {
+    PluginSetupAuthenticationRequired() => true,
+    PluginSetupReady() => _supportsManagementCapability(
+      pluginId: pluginId,
+      capability: PluginControlCapability.signInAgain,
+    ),
+    _ => false,
+  };
 
   Future<void> submitAuthenticationRedirect({
     required String pluginId,
@@ -785,12 +796,16 @@ class PluginLifecycleService({
     required PluginAuthenticationProgress progress,
   }) async {
     try {
-      final setup = await _inspectAfterAuthentication(pluginId: pluginId);
+      final (:setup, :restartDeferred) = await _inspectAfterAuthentication(
+        pluginId: pluginId,
+        signedIn: progress is PluginAuthenticationCompletedProgress,
+      );
       if (progress is PluginAuthenticationCompletedProgress && setup is! PluginSetupReady) {
         return const PluginAuthenticationProgress.failed(
           message: "Authentication finished, but the harness still requires setup.",
         );
       }
+      if (restartDeferred) return const PluginAuthenticationProgress.completed(appliesAfterRestart: true);
       return progress;
     } on Object catch (error, stackTrace) {
       Log.w('Plugin "$pluginId" setup inspection after authentication failed', error, stackTrace);
@@ -821,7 +836,11 @@ class PluginLifecycleService({
     return const PluginAuthenticationProgress.completed();
   }
 
-  Future<PluginSetupStatus> _inspectAfterAuthentication({required String pluginId}) async {
+  /// [restartDeferred] says the harness keeps its old login until it restarts.
+  Future<({PluginSetupStatus setup, bool restartDeferred})> _inspectAfterAuthentication({
+    required String pluginId,
+    required bool signedIn,
+  }) async {
     final inspected = await _lifecycleRepository.inspect(
       pluginIds: {pluginId},
       markUnselectedNotInspected: false,
@@ -830,12 +849,33 @@ class PluginLifecycleService({
     if (setup == null) throw StateError('Plugin "$pluginId" inspection returned no result.');
     _applyInspectedSetup(pluginId: pluginId, setup: setup);
     if (setup is PluginSetupReady && _eligiblePluginIds.contains(pluginId)) {
-      _handleRuntimeCommandResult(
-        pluginId: pluginId,
-        result: await _lifecycleRepository.start(pluginId: pluginId),
-      );
+      final started = await _lifecycleRepository.start(pluginId: pluginId);
+      _handleRuntimeCommandResult(pluginId: pluginId, result: started);
+      // A harness that was already running signed in again.
+      if (signedIn && started is PluginRuntimeCommandCurrent) {
+        return (setup: setup, restartDeferred: !await _restartAfterSignInAgain(pluginId: pluginId));
+      }
     }
-    return setup;
+    return (setup: setup, restartDeferred: false);
+  }
+
+  /// Whether the harness now uses the new login. The login is stored either
+  /// way, so a refused or failed restart leaves the sign-in done: the harness
+  /// uses the login from its next start.
+  Future<bool> _restartAfterSignInAgain({required String pluginId}) async {
+    switch (await _lifecycleRepository.restartAfterSignInAgain(pluginId: pluginId)) {
+      case PluginRuntimeCommandApplied():
+        Log.i('Plugin "$pluginId" restarted to use the computer\'s new login');
+        return true;
+      case PluginRuntimeCommandCurrent():
+        return true;
+      case PluginRuntimeCommandConflict(:final reasons):
+        Log.i('Plugin "$pluginId" uses the computer\'s new login from its next start; restart refused: $reasons');
+        return false;
+      case PluginRuntimeCommandFailed(:final message):
+        Log.w('Plugin "$pluginId" restart after signing in again failed: $message');
+        return false;
+    }
   }
 
   Future<void> _executeInstall({
@@ -1581,6 +1621,7 @@ class PluginLifecycleService({
         PluginControlCapability.install => PluginManagementCapability.install,
         PluginControlCapability.authentication => PluginManagementCapability.authentication,
         PluginControlCapability.accounts => PluginManagementCapability.accounts,
+        PluginControlCapability.signInAgain => PluginManagementCapability.signInAgain,
       };
 
   McpScopeKind _mapMcpScope({required PluginMcpScopeKind scope}) => switch (scope) {

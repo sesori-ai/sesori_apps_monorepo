@@ -165,7 +165,13 @@ sealed class PluginAuthenticationPresentationState with _$PluginAuthenticationPr
     required String pluginId,
     required PluginAuthenticationChallenge challenge,
   }) = PluginAuthenticationPresentationCancellingUncertain;
-  const factory succeeded({required String pluginId}) = PluginAuthenticationPresentationSucceeded;
+
+  /// [appliesAfterRestart] says the harness was busy and keeps its old login
+  /// until it restarts.
+  const factory succeeded({
+    required String pluginId,
+    required bool appliesAfterRestart,
+  }) = PluginAuthenticationPresentationSucceeded;
   const factory cancelled({required String pluginId}) = PluginAuthenticationPresentationCancelled;
   const factory failed({
     required String? pluginId,

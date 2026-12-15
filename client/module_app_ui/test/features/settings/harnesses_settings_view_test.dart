@@ -1491,6 +1491,124 @@ void main() {
       );
     });
 
+    final signInAgain = codex.copyWith(
+      managementCapabilities: {...codex.managementCapabilities, PluginManagementCapability.signInAgain},
+    );
+    final computerActions = find.byKey(Key("harness_computer_login_actions_${Harness.codex.name}"));
+    final computerSignIn = find.byKey(Key("harness_computer_login_sign_in_${Harness.codex.name}"));
+
+    testWidgets("the computer's login offers Sign in again only when the bridge supports it", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+      expect(computerActions, findsNothing);
+
+      publish(plugins: [signInAgain]);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(computerActions, findsOneWidget);
+
+      // A harness that is not ready signs the computer in from its setup rows.
+      publish(
+        plugins: [
+          codex.copyWith(
+            managementCapabilities: signInAgain.managementCapabilities,
+            setup: codex.setup.copyWith(state: PluginSetupState.authenticationRequired),
+          ),
+        ],
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(computerActions, findsNothing);
+    });
+
+    testWidgets("Sign in again on the computer's login targets the computer", (tester) async {
+      phone(tester: tester);
+      stubStart();
+      publish(plugins: [signInAgain]);
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      await tester.tap(computerActions);
+      await tester.pumpAndSettle();
+      await tester.tap(computerSignIn);
+      await tester.pumpAndSettle();
+
+      expect(
+        verify(
+          () => service.startAuthentication(
+            pluginId: Harness.codex.name,
+            target: captureAny(named: "target"),
+          ),
+        ).captured.single,
+        isA<PluginAuthenticationTargetComputer>(),
+      );
+    });
+
+    testWidgets("Sign in again on the computer's login says why while the harness installs", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [signInAgain]);
+      installs.add({
+        Harness.codex.name: const PluginInstallState.inProgress(
+          progress: PluginInstallProgress.downloading(percent: 40, receivedBytes: null, totalBytes: null),
+        ),
+      });
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      await tester.tap(computerActions);
+      await tester.pumpAndSettle();
+      await expectHold(
+        tester: tester,
+        tap: computerSignIn,
+        reason: "Wait for the install to finish before signing in.",
+      );
+      verifyNever(
+        () => service.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          target: any(named: "target"),
+        ),
+      );
+    });
+
+    for (final appliesAfterRestart in [true, false]) {
+      testWidgets("a finished computer sign-in again says the harness switches after it restarts: "
+          "$appliesAfterRestart", (tester) async {
+        phone(tester: tester);
+        publish(plugins: [signInAgain]);
+        final challenge = PluginAuthenticationDeviceCodeChallenge(
+          verificationUri: Uri.parse("https://auth.example/device"),
+          userCode: "ABCD-EFGH",
+        );
+        authenticationChallenges.add({Harness.codex.name: challenge});
+        const target = PluginAuthenticationTarget.computer();
+        when(
+          () => service.startAuthentication(pluginId: Harness.codex.name, target: target),
+        ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+        await tester.runAsync(() async {
+          await Future<void>.delayed(Duration.zero);
+          await cubit.startAuthentication(pluginId: Harness.codex.name, target: target);
+        });
+        await tester.pumpWidget(app(detailId: Harness.codex.name));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key("harness_accounts_view_sign_in_${Harness.codex.name}")));
+        await tester.pumpAndSettle();
+
+        await tester.runAsync(() async {
+          terminal.add((
+            pluginId: Harness.codex.name,
+            progress: PluginAuthenticationProgress.completed(appliesAfterRestart: appliesAfterRestart),
+          ));
+          await Future<void>.delayed(Duration.zero);
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.text("Sign-in completed successfully."), findsOneWidget);
+        expect(find.text("Codex switches after it restarts."), appliesAfterRestart ? findsOneWidget : findsNothing);
+      });
+    }
+
     Future<void> openRemove({required WidgetTester tester}) async {
       await tester.tap(find.byKey(const Key("harness_account_actions_work")));
       await tester.pumpAndSettle();

@@ -146,6 +146,34 @@ void main() {
     expect(future.accountDefaultName, HarnessAccountDefaultName.unknown);
   });
 
+  test("sign-in-again support round-trips, and older payloads lack it", () {
+    final json = plugin
+        .copyWith(
+          managementCapabilities: {...plugin.managementCapabilities, PluginManagementCapability.signInAgain},
+        )
+        .toJson();
+
+    expect(json["managementCapabilities"], contains("signInAgain"));
+    expect(
+      PluginManagementMetadata.fromJson(json).managementCapabilities,
+      contains(PluginManagementCapability.signInAgain),
+    );
+    expect(
+      PluginManagementMetadata.fromJson(plugin.toJson()).managementCapabilities,
+      isNot(contains(PluginManagementCapability.signInAgain)),
+    );
+  });
+
+  test("a completed sign-in says whether it applies only after a restart, and older payloads say no", () {
+    const deferred = PluginAuthenticationProgress.completed(appliesAfterRestart: true);
+
+    expect(PluginAuthenticationProgress.fromJson(deferred.toJson()), deferred);
+    expect(
+      PluginAuthenticationProgress.fromJson(const {"type": "completed"}),
+      const PluginAuthenticationProgress.completed(),
+    );
+  });
+
   test("an add-account request carries an optional label", () {
     expect(AddHarnessAccountRequest.fromJson(const {"label": "Work"}).label, "Work");
     expect(AddHarnessAccountRequest.fromJson(const {}).label, isNull);
@@ -285,7 +313,7 @@ void main() {
       "verificationUrl": "https://auth.example/device",
       "userCode": "ABCD-EFGH",
     });
-    expect(progress[0].toJson(), {"type": "completed"});
+    expect(progress[0].toJson(), {"type": "completed", "appliesAfterRestart": false});
     expect(progress[1].toJson(), {
       "type": "failed",
       "message": "Sanitized failure",

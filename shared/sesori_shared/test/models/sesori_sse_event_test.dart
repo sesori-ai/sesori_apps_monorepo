@@ -53,7 +53,7 @@ void main() {
     expect(events.first.toJson(), {
       'type': 'plugin.authentication.progress',
       'pluginId': 'codex',
-      'progress': {'type': 'completed'},
+      'progress': {'type': 'completed', 'appliesAfterRestart': false},
     });
     expect(events.first, isNot(isA<SesoriSessionEvent>()));
   });
