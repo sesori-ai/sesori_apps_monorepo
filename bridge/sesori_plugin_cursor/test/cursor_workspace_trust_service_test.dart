@@ -70,10 +70,12 @@ void main() {
   });
 
   test("never trusts the root or home folder", () async {
-    final trust = service(home: await temp.resolveSymbolicLinks());
+    // The home folder as given may differ from its resolved path (macOS
+    // temp folders sit behind the /var symlink); both name the same folder.
+    final trust = service(home: temp.path);
 
     await trust.trust(directory: p.rootPrefix(temp.path));
-    await trust.trust(directory: temp.path);
+    await trust.trust(directory: await temp.resolveSymbolicLinks());
 
     expect(spawned, isEmpty);
   });

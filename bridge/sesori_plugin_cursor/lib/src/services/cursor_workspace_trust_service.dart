@@ -40,7 +40,8 @@ class CursorWorkspaceTrustService({
     // Cursor keys its marker by the path it is given but checks a session's
     // resolved path, so trust the resolved one.
     final resolved = await Directory(directory).resolveSymbolicLinks();
-    final home = _homeDirectory;
+    final homeDirectory = _homeDirectory;
+    final home = homeDirectory == null ? null : await Directory(homeDirectory).resolveSymbolicLinks();
     if (p.rootPrefix(resolved) == resolved || (home != null && p.equals(resolved, home))) {
       Log.w("[cursor] not trusting $resolved: the root and home folders are never trusted");
       return;
