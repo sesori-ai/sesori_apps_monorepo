@@ -1,6 +1,6 @@
 # Runtime and dependency refresh, 2026-12-15
 
-Status: active.
+Status: completed.
 
 The recurring maintenance run: bring every dependency surface of the monorepo up to
 date (`.agents/skills/update-dependencies/SKILL.md`) and raise every registered harness
@@ -148,8 +148,9 @@ caps AGP at 9.4.1 (accepted); `desugar_jdk_libs` is published on Google Maven, n
 Central, so the mvnrepository link in `client/app/android/app/build.gradle.kts` misleads
 version checks. Also for step 8:
 
-- update-dependencies 7.1: name the tag each fixture digest tracks (`ubuntu:24.04`,
-  `debian:13`, `fedora:45`, `archlinux:latest`; record the Fedora tag that passed
+- update-dependencies 7.1: name the fully qualified tag each fixture digest tracks
+  (`docker.io/library/ubuntu:24.04`, `docker.io/library/debian:13`,
+  `registry.fedoraproject.org/fedora:45`, `docker.io/library/archlinux:latest`; record the Fedora tag that passed
   step 4b's qualification, 44 if 4b does not land). 7.2: a fixture moving to a new
   release runs its dispatch qualification on `main` after merge (the linux-signing
   environment only deploys from `main`): two post-merge linux-packaging runs with
@@ -185,4 +186,15 @@ version checks. Also for step 8:
 
 ## Follow-ups
 
-Filled in at retirement.
+Step 8 applied the step 8 notes above to `update-dependencies`, `update-backend-runtimes` and its harness
+reference (with a Muse Code inventory row and reference section), and recorded the run in
+`docs/regression/plugin-setup-and-lifecycle.md`.
+
+- **Antigravity 1.5.29:** held at 1.5.2 (owner decision 2026-12-15, option C) until the owner decides how sign-in
+  should work; the forum request to Google waits on the owner. Taking it needs the work listed under Harnesses.
+- **Gradle 9.9:** take it once a KGP release lists it (KGP 2.5.0 stops at 9.8.1).
+- **Fedora 45 qualification on `main`:** pending. Two internal `linux-packaging` runs plus `linux-session`, as in
+  step 4b; it must pass before the next Linux release, otherwise fix or revert to Fedora 44.
+- **Auth server `mongodb-memory-server` 12:** not yet merged; sesori_auth_server#139 deferred it under the 7-day
+  npm release age (clear from 2026-12-15 12:49 UTC).
+- Every other row in Deferrals stays deferred with its blocker as listed.

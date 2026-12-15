@@ -3,7 +3,7 @@ name: update-backend-runtimes
 description: >-
   Plan and deliver a coordinated runtime-target refresh for every supported Sesori harness:
   OpenCode, Antigravity, Codex, GitHub Copilot, Cursor, Claude Code, Hermes Agent,
-  Pi, Oh My Pi, DeepSeek, and Grok Build. Audit releases, managed assets, adapter
+  Pi, Oh My Pi, DeepSeek, Grok Build, and Muse Code. Audit releases, managed assets, adapter
   release dependencies, capability gaps, and simplifications; ask before adopting
   extra features. Use for harness target updates, runtime pins, or release audits.
 metadata:
@@ -17,6 +17,12 @@ Plan and deliver current stable targets for **every included harness**. Audit
 the actual protocol seam Sesori uses and report worthwhile upstream changes;
 ask before adding optional features, not before doing the requested update.
 Updating this skill alone does not start a runtime audit.
+
+**Hard rule (2026-12-15): refresh and dependency work never reads credential
+files** (`~/.npmrc`, `~/.netrc`, `.env*`, `~/.config/gh/hosts.yml`, token files),
+not even filtered through grep. Only targeted lookups of a known non-sensitive
+key are allowed, such as `npm config get registry` or
+`npm config get min-release-age`; no bulk config output.
 
 ## Update-first policy
 
@@ -73,6 +79,7 @@ The explicit inventory is:
 | Oh My Pi (OMP) | `sesori_plugin_omp` | `lib/src/runtime/omp_runtime_manifest.dart` |
 | DeepSeek | `sesori_plugin_deepseek` | `lib/src/runtime/deepseek_runtime_manifest.dart` |
 | Grok Build | `sesori_plugin_grok` | `lib/src/runtime/grok_plugin_descriptor.dart` |
+| Muse Code | `sesori_plugin_muse` | `lib/src/runtime/muse_runtime_manifest.dart` |
 
 Treat the registry, not this table or a capability-matrix column count, as truth.
 Count actual `knownPlugins` entries, including named `.production()` factories;
@@ -298,7 +305,8 @@ than re-asking the same decision or enforcing superseded pin-blocking language.
   installs, or the probe exercises the user's runtime (OpenCode refuses with
   "The global OpenCode runtime now takes precedence"). Resolve the repository's
   Dart with `asdf which dart` inside the worktree before restricting `PATH`; the
-  global shim can resolve an older Flutter whose Dart is too old.
+  global shim can resolve an older Flutter whose Dart is too old, and under
+  `env -i` it exits 126. Live checks run that real installed Dart path.
 - Start the trusted outer bound before fixture setup/compilation, not only the
   final probe. Bound startup, reads and shutdown; correlate responses by ID and
   distinguish server requests. Own process handles/groups or Windows Job Objects;

@@ -96,6 +96,24 @@ concrete problem can justify a documented temporary hold with a resolution path.
   to an immutable registry commit; official Google archives from `dl.google.com`.
   Read `docs/ANTIGRAVITY.md` and Google's linked terms. This is the proprietary
   official ACP server plus local harness, not `agy -p` or a community adapter.
+- **1.5.29 distribution (held, owner decision 2026-12-15):** from 1.5.29 the
+  registry package is one `antigravity` CLI on `storage.googleapis.com`:
+  tarballs on macOS and Linux, raw `cli_windows_{x64,arm64}.exe` files on
+  Windows, launched as `antigravity acp --process-per-session`. It replaces the
+  `agy-acp-server-*.zip` server/harness pair described below. Its probe is a bare
+  `--version`; state isolation uses `--gemini-dir` (`GEMINI_HOME` is ignored),
+  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` and `AGY_CLI_DISABLE_AUTO_UPDATE=1`, with a
+  new profile layout. It accepts the `AGY_LLM_GATEWAY_*` variables over the
+  openai wire. Its ACP `authenticate` (oauth-personal) opens a browser on the
+  bridge machine and prints no URL; over SSH it refuses and points at
+  `agy acp --login`, a paste-a-code flow. That breaks Sesori's mobile and remote
+  sign-in, so the target stays at 1.5.2 until the owner decides how sign-in
+  should work; check for a new decision before each refresh rather than
+  re-asking. Taking it needs both install paths (archive extraction, and direct
+  Windows executable placement with a launch check per architecture), an upgrade
+  path for existing 1.5.2 installs (the exact-version check and disabled managed
+  upgrades under `--antigravity-bin` can strand a user on the old server), and
+  replacement or recovery steps in `docs/ANTIGRAVITY.md`.
 - **Pins:** `bridge/sesori_plugin_antigravity/lib/src/foundation/antigravity_release.dart`
   and `lib/src/runtime/antigravity_runtime_manifest.dart` in that package. Record
   registry commit/package version, exact `agentVersion`, protocol version,
@@ -684,7 +702,8 @@ concrete problem can justify a documented temporary hold with a resolution path.
   exactly: delete only the `@deepseek-ai/dsh-*` entries from `package-lock.json`,
   remove `node_modules`, then run `npm install` and confirm the third-party tree
   is unchanged. The npm `min-release-age=2` gate needs an override only while
-  the RC is under two days old; record whether one was used. Audit the upstream
+  the RC is under two days old (`npm install` or `npm pack` with
+  `--min-release-age=0`); record whether one was used. Audit the upstream
   `dsh-v<old>...dsh-v<new>` delta for APIs the adapter uses. Run `npm run check`
   and the current-host packaged smoke before opening its PR. `consumerCommit` must identify an exact pushed consumer
   conformance snapshot; preserve frozen protocol baselines unless their contract
@@ -702,7 +721,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   `darwin`/`linux` arm64/x64 `.tar.gz`, `windows` arm64/x64 `.zip`, plus
   `checksums.txt`. Reconcile GitHub/list/download hashes. Preserve launchers,
   bundled Node, dependencies, protocol files and runtime assets as one package.
-  Release packaging unpacks the official Node zip with `tar -xf`;
+  The producer's pinned Node sha256s are for the official `.tar.xz` archives on
+  darwin and linux and the `.zip` on Windows. Release packaging unpacks the
+  official Node zip with `tar -xf`;
   `Expand-Archive` broke on the `windows-11-arm` runner image when Windows
   PowerShell loaded PowerShell 7's Archive module, so do not reintroduce it.
   Inspect `BUILD-METADATA.json` and embedded harness pins against producer facts.
@@ -762,10 +783,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   normalization emits the `_x.ai/...` wire namespace; compare normalized wire
   methods before treating this as drift. Versioned normalization evidence is
   [ACP 0.10.4 source](https://docs.rs/agent-client-protocol/0.10.4/src/agent_client_protocol/lib.rs.html#221-234).
-  Authenticated new/prompt/replay/model-selection/close checks require explicitly
-  authorized test credentials and endpoint scope. If unavailable, update the
-  stable target and put those checks in final follow-up; do not repeatedly ask
-  whether to hold Grok or obtain credentials before the update. Optional broad
+  Live new/prompt/list/load/close checks need no xAI account: run them in the
+  sandbox against the loopback test model configured as under Source (verified
+  on 1.0.112, 2026-12-15). Optional broad
   provider/model/child exploration remains separate. Source-to-binary association
   is useful evidence, not a routine signed/source-attestation requirement.
 - **Audit:** Grok-owned model metadata and `session/set_model`, replay, tool/
@@ -773,3 +793,35 @@ concrete problem can justify a documented temporary hold with a resolution path.
   an idle notification proves those behaviors. Preserve no-auto-update/no-leader
   launch policy. Fix demonstrated required-surface regressions as update work;
   distinguish a real severe compatibility problem from unavailable test access.
+
+## Muse Code
+
+- **Source:** `agentclientprotocol/registry` `muse-code/agent.json`, resolved to an
+  immutable registry commit, cross-checked with Meta's `muse-stable` channel
+  release manifest; both list the same files and sha256s. Meta keys downloads by
+  the full build id (`<version>-R<n>.<m>`), not the bare semantic version. The
+  registry entry launches `muse acp` with `MUSE_EXPERIMENTAL_ACP=on`; Sesori does
+  not use that launch (see Probe). Install docs: `https://dev.meta.ai/docs/muse-code`.
+- **Pin:** `bridge/sesori_plugin_muse/lib/src/runtime/muse_runtime_manifest.dart`:
+  `targetVersion`, `targetBuild` and `minPathVersion`, kept separate. Update the
+  pinned download URL test in `test/muse_runtime_manifest_test.dart` with the build id.
+- **Assets:** six raw executables (`DirectBinaryRuntimeAsset`, no archive):
+  `muse-{aarch64,x86}-{macos,linux}` and `muse-{aarch64,x86}-windows.exe` from
+  `lookaside.facebook.com`. Download and hash each one and compare it with the
+  registry and channel sha256s; those are Meta's published digests, not signed
+  provenance. The installer stores each as the canonical `muse`/`muse.exe`.
+- **Probe:** `muse --version` prints `Muse Code <version> (<build>)`; the bare
+  semver token is the version. Sesori launches `muse serve` (Muse's own JSON-RPC
+  protocol, fronted by an in-process ACP adapter) with
+  `MUSE_EXPERIMENTAL_SESSION_MCP_ADMISSION=on` and never `--trust-workspace`.
+  Re-check on each bump that the admission switch and `admitSessionMcpServers`
+  still exist, that a checkout's `.muse/hooks.json` and `.mcp.json` stay off, and
+  the `muse serve` method set the plugin drives. Setup's login check is
+  `muse usage --json`, which logged out exits 1 with "not logged in: run
+  `muse login` first"; most other subcommands refuse an untrusted workspace
+  without a terminal.
+- **Live checks:** isolated HOME under `env -i`, Muse `settings.json` pinned to
+  the 9router test model through the tool-name test proxy and `META_API_KEY` set
+  to the proxy key; no Meta account is needed. **Never run `muse login` in a
+  sandbox**, and never touch the real `~/.muse` or `~/.local/share/muse`. The
+  verification matrix is in `.plan/completed/muse-serve/PLAN.md`.
