@@ -79,6 +79,8 @@ void main() {
           pullRequestWatchRepository: _MockPullRequestWatchRepository(),
           sessionRepository: _MockSessionRepository(),
           pluginManagementService: stubbedPluginManagementService(),
+          profileService: profileService,
+          connectionService: MockConnectionService(),
         ),
       );
     });

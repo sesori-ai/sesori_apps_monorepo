@@ -32,18 +32,17 @@ extension PluginManagementLoadResultAccounts on PluginManagementLoadResult {
   /// The added account [accountId] of harness [pluginId]. Null for the
   /// computer's own login, an account no longer listed, and a snapshot that
   /// lists no harnesses.
-  HarnessAccountSummary? account({required String pluginId, required String? accountId}) => switch (this) {
-    PluginManagementLoadResultSupported(:final response) when accountId != null =>
-      response.plugins
-          .where((plugin) => plugin.setup.id == pluginId)
-          .firstOrNull
-          ?.accounts
-          .where((account) => account.id == accountId)
-          .firstOrNull,
-    PluginManagementLoadResultSupported() ||
+  HarnessAccountSummary? account({required String pluginId, required String? accountId}) =>
+      harnessAccounts(pluginId: pluginId).where((account) => account.id == accountId).firstOrNull;
+
+  /// The accounts added for harness [pluginId] beside the computer's own
+  /// login, oldest first. Empty while the snapshot lists no harnesses.
+  List<HarnessAccountSummary> harnessAccounts({required String pluginId}) => switch (this) {
+    PluginManagementLoadResultSupported(:final response) =>
+      response.plugins.where((plugin) => plugin.setup.id == pluginId).firstOrNull?.accounts ?? const [],
     PluginManagementLoadResultLoading() ||
     PluginManagementLoadResultUnsupported() ||
-    PluginManagementLoadResultFailure() => null,
+    PluginManagementLoadResultFailure() => const [],
   };
 }
 

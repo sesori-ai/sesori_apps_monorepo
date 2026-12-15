@@ -8,6 +8,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../sesori/sesori_agent_account_sheet.dart";
 import "../../sesori/sesori_chat_actions.dart";
 import "../composer_presentation_scope.dart";
 import "../session_detail_presentation_scope.dart";
@@ -16,6 +17,7 @@ import "background_tasks_bar.dart";
 import "composer_options_accordion.dart";
 import "composer_surface_style.dart";
 import "edit_message_banner.dart";
+import "model_picker.dart" show ComposerAccountEntry;
 import "prompt_input.dart";
 import "session_abort_scope_dialog.dart";
 import "session_approval_chip.dart";
@@ -97,6 +99,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
         availableCommands: composer.commands,
         stagedCommand: stagedCommand,
         composerMode: const SessionComposerMode.normal(),
+        account: null,
         // A launch is never a sub-agent. Its button waits for the load, in place.
         sideQuestion: SessionDetailPresentationScope.of(context).openSideChat == null
             ? null
@@ -174,7 +177,31 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
     stagedCommand: state.stagedCommand,
     composerMode: state.composerMode,
     sideQuestion: _sideQuestion(context: context, state: state),
+    account: _account(context: context, state: state),
   );
+
+  /// The orchestrator's account entry, or null for any other session, an
+  /// older bridge or a harness without added accounts.
+  ComposerAccountEntry? _account({required BuildContext context, required SessionDetailLoaded state}) {
+    final pluginId = state.pluginId;
+    final accounts = state.accountChoices;
+    if (pluginId == null || accounts.isEmpty) return null;
+    final loc = context.loc;
+    final account = state.account;
+    return (
+      label: sesoriAccountText(loc: loc, pluginId: pluginId, account: account),
+      onSwitch: () => unawaited(
+        switchSesoriAccount(
+          context: context,
+          name: loc.sesoriTalkSesori,
+          pluginId: pluginId,
+          accounts: accounts,
+          currentAccountId: account?.id,
+          setAccount: context.read<SessionDetailCubit>().setAccount,
+        ),
+      ),
+    );
+  }
 
   /// Null where side questions don't apply: a shell without a side chat, and
   /// sub-agent sessions, whose questions belong to their parent.
@@ -263,6 +290,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
     required CommandInfo? stagedCommand,
     required SessionComposerMode composerMode,
     required ComposerSideQuestion? sideQuestion,
+    required ComposerAccountEntry? account,
   }) {
     final composerCapabilities = ComposerPresentationScope.of(context);
     final cubit = context.read<SessionDetailCubit>();
@@ -358,6 +386,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
                   readOnly: optionsReadOnly,
                   trailing: statusChips(surfaceStyle: surfaceStyle, pointer: pointer),
                   transientTrailing: wakeUpChip(surfaceStyle: surfaceStyle, pointer: pointer),
+                  account: account,
                 ),
               ),
               composerTrailing: composerTrailing,

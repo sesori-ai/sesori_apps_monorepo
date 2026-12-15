@@ -23,6 +23,7 @@ final class _Harness() {
   final picks = <_Pick>[];
   final fastChanges = <bool>[];
   int allModelsOpened = 0;
+  int accountsOpened = 0;
   int selectionHaptics = 0;
   int pickHaptics = 0;
 }
@@ -32,6 +33,7 @@ OrbitGeometry _geometry({required ModelOrbits orbits}) => OrbitGeometry(
   origin: Offset(_anchor.left + _anchor.height / 2, _anchor.center.dy),
   size: const Size(393, 700),
   fastToggleRect: null,
+  accountRect: null,
   // Only dots are located through this geometry.
   nameLengths: [for (final _ in orbits.rings) 0],
 );
@@ -42,6 +44,7 @@ Future<_Harness> _open(
   FastModeControl fastModeControl = FastModeControl.off,
   FastModeToggleDecision decision = const FastModeToggleApply(fastMode: true),
   Duration? openFor,
+  String? accountLabel,
 }) async {
   tester.view
     ..physicalSize = const Size(393, 700)
@@ -80,6 +83,7 @@ Future<_Harness> _open(
       fastModeControl: fastModeControl,
       decideFastModeToggle: () => decision,
       onFastModeChanged: harness.fastChanges.add,
+      account: accountLabel == null ? null : (label: accountLabel, onSwitch: () => harness.accountsOpened++),
     ),
   );
   if (openFor == null) {
@@ -105,6 +109,23 @@ void main() {
     expect(harness.picks, [(providerID: "anthropic", modelID: "fable", variant: const SessionVariant(id: "xhigh"))]);
     expect(harness.pickHaptics, 1);
     expect(picker, findsNothing);
+  });
+
+  testWidgets("the orchestrator's account pill closes the picker and opens the account chooser", (tester) async {
+    final harness = await _open(tester, orbits: orbits, accountLabel: "Codex (Work)");
+
+    await tester.tap(find.text("Codex (Work)"));
+    await tester.pumpAndSettle();
+
+    expect(harness.accountsOpened, 1);
+    expect(harness.picks, isEmpty);
+    expect(picker, findsNothing);
+  });
+
+  testWidgets("without an account entry the picker shows no account pill", (tester) async {
+    await _open(tester, orbits: orbits);
+
+    expect(find.bySemanticsLabel("Account"), findsNothing);
   });
 
   testWidgets("a tap while the rings still ripple in lands on the dot as drawn", (tester) async {

@@ -108,6 +108,7 @@ void main() {
   late MockConnectionService connectionService;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
+  late MockPluginManagementService pluginManagement;
 
   AgentDetailCubit createCubit({PluginManagementService? pluginManagementService}) {
     final cubit = AgentDetailCubit(
@@ -118,7 +119,9 @@ void main() {
         calendarRepository: calendarRepository,
         pullRequestWatchRepository: pullRequestWatchRepository,
         sessionRepository: sessionRepository,
-        pluginManagementService: pluginManagementService ?? stubbedPluginManagementService(),
+        pluginManagementService: pluginManagementService ?? pluginManagement,
+        profileService: profileService,
+        connectionService: MockConnectionService(),
       ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
@@ -130,6 +133,7 @@ void main() {
 
   setUp(() {
     abortService = _MockSessionAbortService();
+    pluginManagement = stubbedPluginManagementService();
     profileService = MockSesoriProfileService();
     agentsRepository = MockAgentsRepository();
     calendarRepository = MockCalendarRepository();
@@ -207,6 +211,7 @@ void main() {
         account: null,
         model: _astra,
         canSetModel: true,
+        accounts: const [],
         harnesses: const [_codex, _claude],
         activity: const SesoriAgentActivity.idle(),
         openItems: [_open],
@@ -775,5 +780,75 @@ void main() {
     await cubit.refresh();
     await pumpEventQueue();
     verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+  });
+
+  group("account switch", () {
+    const work = HarnessAccountSummary(id: "work", label: "Work");
+
+    void bridgeSwitchesAccounts({required bool supported}) {
+      when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+        (_) async => ApiResponse.success(
+          SesoriAgentList(agents: [_seo], supportsSetModel: true, supportsSetAccount: supported),
+        ),
+      );
+      pluginManagement = pluginManagementServiceWithAccounts(pluginId: "codex", accounts: const [work]);
+    }
+
+    test("lists the harness's added accounts and shows the one a switch set", () async {
+      bridgeSwitchesAccounts(supported: true);
+      when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer(
+        (_) async => AgentAccountSwitched(
+          session: testSession(id: "seo-session", pluginId: "codex").copyWith(accountId: "work"),
+        ),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      expect(cubit.state, isA<AgentDetailLoaded>().having((s) => s.accounts, "accounts", const [work]));
+
+      expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.done);
+      await pumpEventQueue();
+      expect(cubit.state, isA<AgentDetailLoaded>().having((s) => s.account, "account", work));
+    });
+
+    test("a bridge without the account route offers no accounts", () async {
+      bridgeSwitchesAccounts(supported: false);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      expect(cubit.state, isA<AgentDetailLoaded>().having((s) => s.accounts, "accounts", isEmpty));
+    });
+
+    test("a refused switch says why and keeps the account shown", () async {
+      bridgeSwitchesAccounts(supported: true);
+      when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer(
+        (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.processKept),
+      );
+      when(() => agentsRepository.setAccount(agentId: "seo", accountId: null)).thenAnswer(
+        (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.notFound),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.processKept);
+      expect(await cubit.setAccount(accountId: null), AgentAccountSwitchOutcome.notFound);
+      expect(cubit.state, isA<AgentDetailLoaded>().having((s) => s.account, "account", isNull));
+    });
+
+    test("a switch while another one awaits the bridge is not sent", () async {
+      bridgeSwitchesAccounts(supported: true);
+      final answer = Completer<AgentAccountSwitch>();
+      when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer((_) => answer.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final first = cubit.setAccount(accountId: "work");
+      expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.busy);
+      answer.complete(
+        AgentAccountSwitched(
+          session: testSession(id: "seo-session").copyWith(accountId: "work"),
+        ),
+      );
+      expect(await first, AgentAccountSwitchOutcome.done);
+      verify(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).called(1);
+    });
   });
 }

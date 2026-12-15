@@ -102,6 +102,7 @@ void main() {
       sseEventTracker: MockSseEventTracker(),
       fileReferenceOpenService: MockFileReferenceOpenService(),
       composerRestore: MockMessageComposerRestoreService(),
+      agentsService: stubbedSesoriAgentsService(),
       sessionLaunchService: inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),
     );
     addTearDown(cubit.close);
@@ -221,6 +222,7 @@ void main() {
       sseEventTracker: MockSseEventTracker(),
       fileReferenceOpenService: MockFileReferenceOpenService(),
       composerRestore: MockMessageComposerRestoreService(),
+      agentsService: stubbedSesoriAgentsService(),
       sessionLaunchService: inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),
     );
     addTearDown(cubit.close);
@@ -305,6 +307,7 @@ void main() {
       sseEventTracker: MockSseEventTracker(),
       fileReferenceOpenService: MockFileReferenceOpenService(),
       composerRestore: MockMessageComposerRestoreService(),
+      agentsService: stubbedSesoriAgentsService(),
       sessionLaunchService: inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),
     );
     addTearDown(cubit.close);

@@ -3,6 +3,8 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/agents_api.dart";
+import "../logging/logging.dart";
+import "models/agent_account_switch.dart";
 
 /// The connected bridge predates pausing an agent from the app.
 final class SesoriAgentPauseUnavailableException({required final Object innerError}) implements Exception;
@@ -35,6 +37,42 @@ class AgentsRepository({required final AgentsApi _api}) {
     required String pluginId,
     required AgentModel? model,
   }) => _api.setAgentHarness(agentId: agentId, pluginId: pluginId, model: model);
+
+  /// Puts the agent or orchestrator [agentId] on its harness's added account
+  /// [accountId], or on the computer's own login when it is null, and answers
+  /// with its session as it is now, or why it did not switch.
+  Future<AgentAccountSwitch> setAccount({required String agentId, required String? accountId}) async {
+    switch (await _api.setAgentAccount(agentId: agentId, accountId: accountId)) {
+      case SuccessResponse(data: final session):
+        return AgentAccountSwitched(session: session);
+      case ErrorResponse(:final error):
+        logw("Could not switch the account of Sesori's agent $agentId", error);
+        return AgentAccountSwitchNotDone(
+          outcome: switch (error) {
+            NonSuccessCodeError(errorCode: 404) => AgentAccountSwitchOutcome.notFound,
+            NonSuccessCodeError(errorCode: 409, :final rawErrorString) => _refusalOf(body: rawErrorString),
+            _ => AgentAccountSwitchOutcome.failed,
+          },
+        );
+    }
+  }
+
+  /// The reason a 409 [body] gives as a [SetAgentAccountRefusalResponse];
+  /// [AgentAccountSwitchOutcome.refused] when it names none this app knows.
+  static AgentAccountSwitchOutcome _refusalOf({required String? body}) {
+    if (body == null) return AgentAccountSwitchOutcome.refused;
+    try {
+      return switch (SetAgentAccountRefusalResponse.fromJson(jsonDecodeMap(body)).reason) {
+        SetAgentAccountRefusalReason.turnNotStopped => AgentAccountSwitchOutcome.turnNotStopped,
+        SetAgentAccountRefusalReason.moveInProgress => AgentAccountSwitchOutcome.moveInProgress,
+        SetAgentAccountRefusalReason.processKept => AgentAccountSwitchOutcome.processKept,
+        SetAgentAccountRefusalReason.unknown => AgentAccountSwitchOutcome.refused,
+      };
+    } on Object catch (error, stackTrace) {
+      logw("Could not read the bridge's account switch refusal", error, stackTrace);
+      return AgentAccountSwitchOutcome.refused;
+    }
+  }
 
   /// [agentId]'s work list: open items oldest first, then recently completed
   /// ones, newest first.

@@ -43,6 +43,9 @@ final class const OrbitAllModelsTarget() extends OrbitTarget;
 /// The fast-mode toggle in the corner.
 final class const OrbitFastToggleTarget() extends OrbitTarget;
 
+/// The orchestrator's account pill in the top corner.
+final class const OrbitAccountTarget() extends OrbitTarget;
+
 /// A slice of a ring band between two radii and two angles (degrees,
 /// counter-clockwise from the positive x axis, [fromAngle] > [toAngle]).
 final class const OrbitSector({
@@ -76,6 +79,9 @@ final class OrbitGeometry({
 
   /// Where the fast-mode toggle sits, or null when there is none.
   required final Rect? fastToggleRect,
+
+  /// Where the account pill sits, or null when there is none.
+  required final Rect? accountRect,
 
   /// How long each ring's drawn name runs along its arc, by its index in
   /// [ModelOrbits.rings], so the name can be picked where it is drawn.
@@ -279,6 +285,8 @@ final class OrbitGeometry({
   OrbitTarget? hitTest(Offset point) {
     final fastToggle = fastToggleRect;
     if (fastToggle != null && fastToggle.contains(point)) return const OrbitFastToggleTarget();
+    final account = accountRect;
+    if (account != null && account.contains(point)) return const OrbitAccountTarget();
     if (showsAllModels && allModelsTouchRect.contains(point)) return const OrbitAllModelsTarget();
     final dx = point.dx - origin.dx;
     final dy = origin.dy - point.dy;

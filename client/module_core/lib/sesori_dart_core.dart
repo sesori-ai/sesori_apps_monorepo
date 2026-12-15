@@ -312,6 +312,7 @@ export "src/repositories/installed_app_build_repository.dart";
 export "src/repositories/issue_report_repository.dart";
 export "src/repositories/legal_repository.dart";
 export "src/repositories/message_image_repository.dart";
+export "src/repositories/models/agent_account_switch.dart";
 export "src/repositories/models/analytics_release_cutoff.dart";
 export "src/repositories/models/bridge_settings_result.dart";
 export "src/repositories/models/desktop_update_offer_result.dart";

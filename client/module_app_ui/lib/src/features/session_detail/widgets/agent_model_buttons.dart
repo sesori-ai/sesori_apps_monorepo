@@ -69,6 +69,9 @@ class const AgentModelButtons({
   /// up, such as the session's wake-ups, or null while there is none. It grows
   /// in and folds away with its gap, so the pickers ease rather than jump.
   required final Widget? transientTrailing,
+
+  /// The orchestrator's account entry inside the model pickers, or null.
+  required final ComposerAccountEntry? account,
 }) extends StatefulWidget {
   @override
   State<AgentModelButtons> createState() => _AgentModelButtonsState();
@@ -144,6 +147,7 @@ class _AgentModelButtonsState() extends State<AgentModelButtons> {
             fastModeControl: widget.fastModeControl,
             decideFastModeToggle: widget.decideFastModeToggle,
             onFastModeChanged: widget.onFastModeChanged,
+            account: widget.account,
           )
         : _ModelEffortMenu(
             surfaceStyle: widget.surfaceStyle,
@@ -153,6 +157,7 @@ class _AgentModelButtonsState() extends State<AgentModelButtons> {
             selected: selected,
             providers: widget.providers,
             onModelSelected: widget.onModelSelected,
+            account: widget.account,
           );
     // The orbits picker carries fast mode; any other model control leaves it
     // to its own pill.
@@ -415,6 +420,7 @@ class const _ModelEffortMenu({
   required final AgentModel? selected,
   required final List<ProviderInfo> providers,
   required final ModelSelectionHandler onModelSelected,
+  required final ComposerAccountEntry? account,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -467,6 +473,7 @@ class const _ModelEffortMenu({
         selected: selected,
         onModelSelected: onModelSelected,
         onClose: close,
+        account: account,
       ),
     );
   }
@@ -484,6 +491,7 @@ class const _OrbitsMenu({
   required final FastModeControl fastModeControl,
   required final FastModeToggleDecision? Function() decideFastModeToggle,
   required final ValueChanged<bool> onFastModeChanged,
+  required final ComposerAccountEntry? account,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -498,6 +506,7 @@ class const _OrbitsMenu({
         fastModeControl: fastModeControl,
         decideFastModeToggle: decideFastModeToggle,
         onFastModeChanged: onFastModeChanged,
+        account: account,
         onShowAllModels: () {
           // The list wants the keyboard's space, as the model pill's does.
           FocusManager.instance.primaryFocus?.unfocus();
@@ -513,6 +522,7 @@ class const _OrbitsMenu({
         selected: selected,
         onModelSelected: onModelSelected,
         onClose: close,
+        account: account,
       ),
     );
   }
@@ -533,6 +543,7 @@ class const _OrbitsChip({
   required final FastModeToggleDecision? Function() decideFastModeToggle,
   required final ValueChanged<bool> onFastModeChanged,
   required final VoidCallback onShowAllModels,
+  required final ComposerAccountEntry? account,
 }) extends StatefulWidget {
   @override
   State<_OrbitsChip> createState() => _OrbitsChipState();
@@ -562,6 +573,7 @@ class _OrbitsChipState() extends State<_OrbitsChip> {
         fastModeControl: widget.fastModeControl,
         decideFastModeToggle: widget.decideFastModeToggle,
         onFastModeChanged: widget.onFastModeChanged,
+        account: widget.account,
       ),
     );
   }

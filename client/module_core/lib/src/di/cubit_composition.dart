@@ -14,6 +14,7 @@ import "../services/file_reference_open_service.dart";
 import "../services/message_composer_restore_service.dart";
 import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
+import "../services/sesori_agents_service.dart";
 import "../services/session_abort_service.dart";
 import "../services/session_approval_service.dart";
 import "../services/session_auto_continuation_service.dart";
@@ -59,5 +60,6 @@ SessionDetailCubit createSessionDetailCubit({
     sessionLaunchService: locator<SessionLaunchService>(),
     fileReferenceOpenService: locator<FileReferenceOpenService>(),
     composerRestore: locator<MessageComposerRestoreService>(),
+    agentsService: locator<SesoriAgentsService>(),
   );
 }

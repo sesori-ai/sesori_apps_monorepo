@@ -132,3 +132,26 @@ sealed class SetAgentAccountRequest with _$SetAgentAccountRequest {
 
   factory fromJson(Map<String, dynamic> json) => _$SetAgentAccountRequestFromJson(json);
 }
+
+/// Why `POST /agents/:id/account` refused to switch the account for now.
+enum SetAgentAccountRefusalReason() {
+  /// The agent's running turn did not stop.
+  turnNotStopped,
+
+  /// The agent is moving to another harness or account already.
+  moveInProgress,
+
+  /// The harness still holds the agent's process.
+  processKept,
+  unknown,
+}
+
+/// The 409 body of `POST /agents/:id/account`: why it refused the switch.
+@Freezed(fromJson: true, toJson: true)
+sealed class SetAgentAccountRefusalResponse with _$SetAgentAccountRefusalResponse {
+  const factory({
+    @JsonKey(unknownEnumValue: SetAgentAccountRefusalReason.unknown) required SetAgentAccountRefusalReason reason,
+  }) = _SetAgentAccountRefusalResponse;
+
+  factory fromJson(Map<String, dynamic> json) => _$SetAgentAccountRefusalResponseFromJson(json);
+}

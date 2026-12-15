@@ -5971,4 +5971,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessWaitsForInstall => 'Wait for the install to finish.';
+
+  @override
+  String get sesoriAgentAccount => 'Account';
+
+  @override
+  String sesoriAgentAccountIntro(String name) {
+    return 'Pick the login $name uses from its next turn. A running turn stops first.';
+  }
+
+  @override
+  String sesoriAgentAccountSet(String account) {
+    return 'Uses $account from its next turn';
+  }
+
+  @override
+  String get sesoriAgentAccountBusy => 'The account is still switching. Wait for it to finish.';
+
+  @override
+  String get sesoriAgentAccountSwitchFailed => 'Couldn\'t switch the account';
+
+  @override
+  String get sesoriAgentAccountNotFound => 'The agent or the account is no longer there. Refresh and try again.';
+
+  @override
+  String get sesoriAgentAccountTurnNotStopped =>
+      'Its running turn didn\'t stop. Wait for the turn to finish, then try again.';
+
+  @override
+  String get sesoriAgentAccountMoveInProgress => 'Another switch or move is in progress. Try again when it ends.';
+
+  @override
+  String get sesoriAgentAccountProcessKept => 'Its harness is still holding its process. Try again in a moment.';
+
+  @override
+  String get sesoriAgentAccountRefused => 'The computer refused the switch for now. Try again in a moment.';
+
+  @override
+  String get sesoriAgentAccountFailed => 'Reconnect and try again.';
 }

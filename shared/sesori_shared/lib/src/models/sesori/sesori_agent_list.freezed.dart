@@ -1003,4 +1003,145 @@ as String?,
 
 }
 
+
+/// @nodoc
+mixin _$SetAgentAccountRefusalResponse {
+
+@JsonKey(unknownEnumValue: SetAgentAccountRefusalReason.unknown) SetAgentAccountRefusalReason get reason;
+/// Create a copy of SetAgentAccountRefusalResponse
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SetAgentAccountRefusalResponseCopyWith<SetAgentAccountRefusalResponse> get copyWith => _$SetAgentAccountRefusalResponseCopyWithImpl<SetAgentAccountRefusalResponse>(this as SetAgentAccountRefusalResponse, _$identity);
+
+  /// Serializes this SetAgentAccountRefusalResponse to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SetAgentAccountRefusalResponse;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetAgentAccountRefusalResponse&&(identical(other.reason, _this.reason) || other.reason == _this.reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SetAgentAccountRefusalResponse;
+  return Object.hash(runtimeType,_this.reason);
+}
+
+@override
+String toString() {
+  final _this = this as SetAgentAccountRefusalResponse;
+  return 'SetAgentAccountRefusalResponse(reason: ${_this.reason})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SetAgentAccountRefusalResponseCopyWith<$Res>  {
+  factory $SetAgentAccountRefusalResponseCopyWith(SetAgentAccountRefusalResponse value, $Res Function(SetAgentAccountRefusalResponse) _then) = _$SetAgentAccountRefusalResponseCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: SetAgentAccountRefusalReason.unknown) SetAgentAccountRefusalReason reason
+});
+
+
+
+
+}
+/// @nodoc
+class _$SetAgentAccountRefusalResponseCopyWithImpl<$Res>
+    implements $SetAgentAccountRefusalResponseCopyWith<$Res> {
+  _$SetAgentAccountRefusalResponseCopyWithImpl(this._self, this._then);
+
+  final SetAgentAccountRefusalResponse _self;
+  final $Res Function(SetAgentAccountRefusalResponse) _then;
+
+/// Create a copy of SetAgentAccountRefusalResponse
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? reason = null,}) {
+  return _then(SetAgentAccountRefusalResponse(
+reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as SetAgentAccountRefusalReason,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SetAgentAccountRefusalResponse implements SetAgentAccountRefusalResponse {
+  const _SetAgentAccountRefusalResponse({@JsonKey(unknownEnumValue: SetAgentAccountRefusalReason.unknown) required this.reason});
+  factory _SetAgentAccountRefusalResponse.fromJson(Map<String, dynamic> json) => _$SetAgentAccountRefusalResponseFromJson(json);
+
+@override@JsonKey(unknownEnumValue: SetAgentAccountRefusalReason.unknown) final  SetAgentAccountRefusalReason reason;
+
+/// Create a copy of SetAgentAccountRefusalResponse
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SetAgentAccountRefusalResponseCopyWith<_SetAgentAccountRefusalResponse> get copyWith => __$SetAgentAccountRefusalResponseCopyWithImpl<_SetAgentAccountRefusalResponse>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SetAgentAccountRefusalResponseToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetAgentAccountRefusalResponse&&(identical(other.reason, reason) || other.reason == reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reason);
+}
+
+@override
+String toString() {
+    return 'SetAgentAccountRefusalResponse(reason: $reason)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SetAgentAccountRefusalResponseCopyWith<$Res> implements $SetAgentAccountRefusalResponseCopyWith<$Res> {
+  factory _$SetAgentAccountRefusalResponseCopyWith(_SetAgentAccountRefusalResponse value, $Res Function(_SetAgentAccountRefusalResponse) _then) = __$SetAgentAccountRefusalResponseCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: SetAgentAccountRefusalReason.unknown) SetAgentAccountRefusalReason reason
+});
+
+
+
+
+}
+/// @nodoc
+class __$SetAgentAccountRefusalResponseCopyWithImpl<$Res>
+    implements _$SetAgentAccountRefusalResponseCopyWith<$Res> {
+  __$SetAgentAccountRefusalResponseCopyWithImpl(this._self, this._then);
+
+  final _SetAgentAccountRefusalResponse _self;
+  final $Res Function(_SetAgentAccountRefusalResponse) _then;
+
+/// Create a copy of SetAgentAccountRefusalResponse
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? reason = null,}) {
+  return _then(_SetAgentAccountRefusalResponse(
+reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as SetAgentAccountRefusalReason,
+  ));
+}
+
+
+}
+
 // dart format on

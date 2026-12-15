@@ -30,6 +30,7 @@ import "../../logging/logging.dart";
 import "../../platform/lifecycle_source.dart";
 import "../../platform/notification_canceller.dart";
 import "../../repositories/composer_draft_repository.dart";
+import "../../repositories/models/agent_account_switch.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/plugin_management_result.dart";
 import "../../repositories/models/session_abort_not_accepted_exception.dart";
@@ -51,6 +52,7 @@ import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/plugin_management_service.dart";
 import "../../services/product_analytics_service.dart";
+import "../../services/sesori_agents_service.dart";
 import "../../services/session_abort_service.dart";
 import "../../services/session_approval_calculator.dart";
 import "../../services/session_approval_service.dart";
@@ -137,6 +139,7 @@ class SessionDetailCubit(
   required final SessionLaunchService _sessionLaunchService,
   required final FileReferenceOpenService _fileReferenceOpenService,
   required final MessageComposerRestoreService _composerRestore,
+  required final SesoriAgentsService _agentsService,
 
   /// Cooldown between silent refreshes triggered by staleness events.
   /// Overridable so tests can exercise the coalescing without real waits.
@@ -169,6 +172,13 @@ class SessionDetailCubit(
   final Set<String> _staleOptionsRecoveryAttemptedPromptIds = {};
   Session? _sessionMetadata;
   SessionInteractionState _interaction = const SessionInteractionState.checking();
+
+  /// The orchestrator's agent id when this is its chat on a bridge that can
+  /// switch its account; null for any other session or until that is known.
+  String? _accountAgentId;
+
+  /// Set while an account switch awaits the bridge.
+  bool _switchingAccount = false;
 
   /// Monotonic counter stamped on parked sends, so a snapshot can settle only
   /// the parked prompts its fetch actually had a chance to observe.
@@ -359,9 +369,38 @@ class SessionDetailCubit(
       ..add(_lifecycleSource.lifecycleStateStream.listen(_onLifecycleChanged))
       ..add(_bridgeSettingsService.yoloSettings.listen(_onYoloSettings))
       ..add(_sseEventTracker.sessionActivity.listen(_onSessionActivity))
-      ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps));
+      ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps))
+      ..add(_agentsService.accountSwitchAgentOf(sessionId: _sessionId).listen(_onAccountSwitchAgent));
     unawaited(_pluginManagementService.refresh());
     unawaited(_loadMessages(isReload: false));
+  }
+
+  void _onAccountSwitchAgent(String? agentId) {
+    if (isClosed || agentId == _accountAgentId) return;
+    _accountAgentId = agentId;
+    if (state case final SessionDetailLoaded current) emit(current);
+  }
+
+  /// Puts the orchestrator whose chat this is on its harness's added account
+  /// [accountId], or on the computer's own login when it is null, from its
+  /// next turn. Its running turn stops first. A switch while another one
+  /// awaits the bridge is not sent.
+  Future<AgentAccountSwitchOutcome> setAccount({required String? accountId}) async {
+    final agentId = _accountAgentId;
+    if (agentId == null) return AgentAccountSwitchOutcome.failed;
+    if (_switchingAccount) return AgentAccountSwitchOutcome.busy;
+    _switchingAccount = true;
+    try {
+      switch (await _agentsService.setAccount(agentId: agentId, accountId: accountId)) {
+        case AgentAccountSwitched(:final session):
+          if (!isClosed) _onSessionUpdated(session);
+          return AgentAccountSwitchOutcome.done;
+        case AgentAccountSwitchNotDone(:final outcome):
+          return outcome;
+      }
+    } finally {
+      _switchingAccount = false;
+    }
   }
 
   static SessionDetailState _launchState({required SessionLaunchHandoff? launchHandoff}) => _withPromptTurnShapes(
@@ -379,7 +418,8 @@ class SessionDetailCubit(
   /// shows what replaces the launch's first message drops its bubble here, so
   /// no emission site can keep it past its replacement. Every state leaves
   /// with the shape of each user turn it renders, and a loaded one with the
-  /// added account its session runs on.
+  /// added account its session runs on and the added accounts it can switch
+  /// to.
   @override
   void emit(SessionDetailState next) {
     if (next case SessionDetailLoaded(:final namesCommandInvocations)) {
@@ -388,8 +428,15 @@ class SessionDetailCubit(
     final shown = switch (next) {
       SessionDetailLoaded(launchHandoff: SessionLaunchHandoff(:final followUpIds))
           when next.showsLaunchReplacement(launchFollowUpIds: followUpIds) =>
-        next.copyWith(launchHandoff: null, account: _accountOf(session: next.session)),
-      SessionDetailLoaded(:final session) => next.copyWith(account: _accountOf(session: session)),
+        next.copyWith(
+          launchHandoff: null,
+          account: _accountOf(session: next.session),
+          accountChoices: _accountChoices(session: next.session),
+        ),
+      SessionDetailLoaded(:final session) => next.copyWith(
+        account: _accountOf(session: session),
+        accountChoices: _accountChoices(session: session),
+      ),
       _ => next,
     };
     super.emit(
@@ -666,6 +713,13 @@ class SessionDetailCubit(
 
   HarnessAccountSummary? _accountOf({required Session session}) =>
       _pluginManagementService.snapshots.valueOrNull?.account(pluginId: session.pluginId, accountId: session.accountId);
+
+  /// The added accounts [session]'s harness can switch it to, as the harness
+  /// snapshot lists them; empty unless it is the orchestrator's chat on a
+  /// bridge that can switch it.
+  List<HarnessAccountSummary> _accountChoices({required Session session}) => _accountAgentId == null
+      ? const []
+      : _pluginManagementService.snapshots.valueOrNull?.harnessAccounts(pluginId: session.pluginId) ?? const [];
 
   void _onManagementResult(PluginManagementLoadResult result) {
     if (isClosed) return;

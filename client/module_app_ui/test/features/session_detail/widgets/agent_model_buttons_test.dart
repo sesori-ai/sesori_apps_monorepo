@@ -62,6 +62,7 @@ Widget _buildApp({
             compact: compact,
             trailing: const [],
             transientTrailing: null,
+            account: null,
           ),
         ],
       ),
@@ -148,6 +149,7 @@ class _EffortHarnessState() extends State<_EffortHarness> {
     compact: widget.compact,
     trailing: const [],
     transientTrailing: null,
+    account: null,
   );
 }
 
@@ -235,6 +237,7 @@ Widget _buildFastModeApp({
             compact: false,
             trailing: const [],
             transientTrailing: null,
+            account: null,
           ),
         ],
       ),
@@ -720,6 +723,7 @@ void main() {
             compact: true,
             trailing: const [],
             transientTrailing: null,
+            account: null,
           ),
         ),
       ),
@@ -780,6 +784,7 @@ void main() {
                 compact: compact,
                 trailing: [square("YOLO"), square("Auto-continue")].take(chips).toList(),
                 transientTrailing: null,
+                account: null,
               ),
             ),
           ),

@@ -124,6 +124,7 @@ class _AgentModelPickerState() extends State<_AgentModelPicker> {
               _pick(providers: models.providers, providerID: providerID, modelID: modelID, variant: variant),
           // ignore: no_slop_linter/avoid_navigator_of, pops the sheet showSesoriAgentModelSheet pushed
           onClose: () => Navigator.of(context).pop(),
+          account: null,
         ),
       },
     );

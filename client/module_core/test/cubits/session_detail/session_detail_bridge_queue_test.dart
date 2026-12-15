@@ -409,6 +409,7 @@ void main() {
         sseEventTracker: MockSseEventTracker(),
         fileReferenceOpenService: MockFileReferenceOpenService(),
         composerRestore: MockMessageComposerRestoreService(),
+        agentsService: stubbedSesoriAgentsService(),
         sessionLaunchService:
             sessionLaunchService ??
             inMemorySessionLaunchService(

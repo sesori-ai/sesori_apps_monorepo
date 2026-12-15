@@ -1061,15 +1061,6 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
     );
-    gh.lazySingleton<_i588.SesoriAgentsService>(
-      () => _i588.SesoriAgentsService(
-        agentsRepository: gh<_i322.AgentsRepository>(),
-        calendarRepository: gh<_i10.CalendarRepository>(),
-        pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
-        sessionRepository: gh<_i7.SessionRepository>(),
-        pluginManagementService: gh<_i110.PluginManagementService>(),
-      ),
-    );
     gh.lazySingleton<_i680.VoiceTranscriptionService>(
       () => _i680.VoiceTranscriptionService(
         repository: gh<_i107.VoiceRepository>(),
@@ -1089,6 +1080,17 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i588.SesoriAgentsService>(
+      () => _i588.SesoriAgentsService(
+        agentsRepository: gh<_i322.AgentsRepository>(),
+        calendarRepository: gh<_i10.CalendarRepository>(),
+        pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
+        sessionRepository: gh<_i7.SessionRepository>(),
+        pluginManagementService: gh<_i110.PluginManagementService>(),
+        profileService: gh<_i831.SesoriProfileService>(),
+        connectionService: gh<_i369.ConnectionService>(),
+      ),
     );
     gh.lazySingleton<_i210.McpSignInService>(
       () => _i210.McpSignInService(

@@ -36,6 +36,11 @@ sealed class AgentDetailState with _$AgentDetailState {
     /// Whether the bridge can set [model] from the app.
     required bool canSetModel,
 
+    /// The added accounts of its harness it can switch to, beside the
+    /// computer's own login; empty when there are none or the bridge cannot
+    /// switch it.
+    required List<HarnessAccountSummary> accounts,
+
     /// The harnesses the agent can move to, its own included; empty from a
     /// bridge that cannot move it.
     required List<SesoriEligibleHarness> harnesses,

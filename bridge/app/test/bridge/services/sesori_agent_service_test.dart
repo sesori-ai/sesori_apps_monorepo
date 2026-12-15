@@ -594,7 +594,10 @@ void main() {
 
       final response = await post(agentId: agent.id, accountId: "work");
       expect(response.status, 409);
-      expect(response.body, contains("still held"));
+      expect(
+        response.body,
+        jsonEncode(const SetAgentAccountRefusalResponse(reason: SetAgentAccountRefusalReason.processKept).toJson()),
+      );
       expect(await accountOf(sessionId: agent.sessionId), isNull);
 
       expect((await post(agentId: agent.id, accountId: "work")).status, 200);

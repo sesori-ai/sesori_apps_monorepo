@@ -14,6 +14,7 @@ import "../../platform/external_link_opener.dart";
 import "../../widgets/regroup_hold.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "../session_list/session_list_headings.dart";
+import "sesori_agent_account_sheet.dart";
 import "sesori_agent_harness_sheet.dart";
 import "sesori_agent_model_sheet.dart";
 import "sesori_agent_parts.dart";
@@ -124,6 +125,19 @@ class _AgentPageState() extends State<_AgentPage> {
     presenter.show(title: loc.sesoriAgentModelSetFailed, variant: PregoPopupAlertsNotificationsVariant.error);
   }
 
+  Future<void> _switchAccount({
+    required SesoriAgentSummary agent,
+    required HarnessAccountSummary? account,
+    required List<HarnessAccountSummary> accounts,
+  }) => switchSesoriAccount(
+    context: context,
+    name: agent.name,
+    pluginId: agent.pluginId,
+    accounts: accounts,
+    currentAccountId: account?.id,
+    setAccount: context.read<AgentDetailCubit>().setAccount,
+  );
+
   /// Moves the agent to the harness picked from [harnesses], on the model
   /// picked next, or that harness's default when none is, once the user
   /// confirms.
@@ -189,6 +203,8 @@ class _AgentPageState() extends State<_AgentPage> {
           :final projectId,
           :final model,
           :final canSetModel,
+          :final account,
+          :final accounts,
           :final harnesses,
         ) =>
           [
@@ -243,6 +259,17 @@ class _AgentPageState() extends State<_AgentPage> {
                     shortcutLabel: null,
                     onTap: () => unawaited(_pickModel(pluginId: agent.pluginId, current: model)),
                   ),
+                if (accounts.isNotEmpty && agent.retiredAt == null)
+                  PregoMenuItem(
+                    key: const Key("sesori-agent-account"),
+                    title: loc.sesoriAgentAccount,
+                    subtitle: sesoriAccountText(loc: loc, pluginId: agent.pluginId, account: account),
+                    isSelected: false,
+                    isEnabled: true,
+                    leadingIcon: TablerRegular.user_circle,
+                    shortcutLabel: null,
+                    onTap: () => unawaited(_switchAccount(agent: agent, account: account, accounts: accounts)),
+                  ),
                 if (agent.retiredAt == null && harnesses.any((harness) => harness.pluginId != agent.pluginId))
                   PregoMenuItem(
                     key: const Key("sesori-agent-harness"),
@@ -277,7 +304,25 @@ class _AgentPageState() extends State<_AgentPage> {
         AgentDetailLoading() => const [
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
         ],
-        AgentDetailLoaded() => [
+        AgentDetailLoaded(:final agent, :final account, :final accounts) => [
+          if (accounts.isNotEmpty && agent.retiredAt == null)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
+              sliver: SliverToBoxAdapter(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: PregoComposerChip(
+                    key: const Key("sesori-agent-account-chip"),
+                    icon: TablerRegular.user_circle,
+                    label: sesoriAccountText(loc: loc, pluginId: agent.pluginId, account: account),
+                    showLabel: true,
+                    isWarning: false,
+                    surfaceStyle: PregoComposerSurfaceStyle.subtle,
+                    onPressed: () => unawaited(_switchAccount(agent: agent, account: account, accounts: accounts)),
+                  ),
+                ),
+              ),
+            ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
             sliver: SliverToBoxAdapter(

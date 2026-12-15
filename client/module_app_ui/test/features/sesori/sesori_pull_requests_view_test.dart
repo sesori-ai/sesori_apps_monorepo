@@ -71,6 +71,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
   account: null,
   model: null,
   canSetModel: false,
+  accounts: const [],
   harnesses: const [],
   activity: const SesoriAgentActivity.idle(),
   openItems: const [],
