@@ -1197,8 +1197,8 @@ jobs:
               set -euo pipefail
               dnf install -y python3 gnupg2
               .ci-workflow/.github/scripts/qualify_desktop_linux_package.sh rpm '$package' '$bundle' \
-                '${{ matrix.arch }}' 'build/desktop-linux-packaging/fedora-44-fixture.json'
-            " 2>&1 | tee build/desktop-linux-packaging/fedora-44-fixture.log
+                '${{ matrix.arch }}' 'build/desktop-linux-packaging/fedora-45-fixture.json'
+            " 2>&1 | tee build/desktop-linux-packaging/fedora-45-fixture.log
       - name: Upload private signed packages
         uses: actions/upload-artifact@v7
         with:

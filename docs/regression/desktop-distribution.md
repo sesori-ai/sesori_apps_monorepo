@@ -234,7 +234,7 @@ the transient mount fails this row.
 
 Native Ubuntu 24.04 and Debian 13 containers install, same-version reinstall and
 remove the DEB. Their official multi-architecture base-image indexes are pinned, as is
-the Fedora 44 base that builds, installs, same-version reinstalls and removes the RPM
+the Fedora 45 base that builds, installs, same-version reinstalls and removes the RPM
 on matching native host CPUs. Package repositories and dependencies fetched by
 `apt`/`dnf` remain rolling, so these pins do not claim bit-reproducible future runs.
 Fixtures compare installed payload paths/hashes with staging,
@@ -374,7 +374,7 @@ typed at `readMasterKey`, and the signed app must still render and Quit normally
 same keyring returns, the original value must read back unchanged. Nothing may replace,
 reset or delete the encrypted row or master key while the store is absent.
 
-Debian 13 and Fedora 44 run on the same native CPU in their digest-pinned producer images.
+Debian 13 and Fedora 45 run on the same native CPU in their digest-pinned producer images.
 Each installs the previous signed package, upgrades to the current one with the distro
 package manager, and checks installed identity. An ordinary user then writes encrypted
 probe data through real GNOME Keyring, and the job repeats the absent-store refusal and

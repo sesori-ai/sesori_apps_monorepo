@@ -149,7 +149,7 @@ Verify each CPU's `desktop-linux-<arch>-checksums.txt` and `.asc` using
 `desktop-linux-public.asc` and the independently pinned primary fingerprint in
 [Linux signing guidance](linux-signing.md). This is not an APT/RPM repository key setup.
 RPMs have native signatures; DEBs are covered by signed checksums. Per-release package
-fixtures cover Ubuntu 24.04, Debian 13 and Fedora 44. Native GUI/login/keyring/tray and
+fixtures cover Ubuntu 24.04, Debian 13 and Fedora 45. Native GUI/login/keyring/tray and
 N→N+1 upgrades were qualified separately on earlier signed builds, not for every release.
 
 Each Linux producer also emits a portable `Sesori-linux-<arch>-<version>-<build>.AppImage`;
