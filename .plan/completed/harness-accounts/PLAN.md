@@ -379,6 +379,26 @@ and 8 run `architecture-implementation-review` (they change contracts or add pro
 - **Highest coverage level:** L3 sandbox bridge plus the iOS simulator; the real-account owner check is recorded as
   pending until the user runs it.
 
+### Results (step 10, 2026-12-16)
+
+Run on `main` at 1fa19ae071 (#3378), L3 sandbox with `check` all PASS (keychain untouched), Claude and Codex pointed at
+9router `test-oai`. Accounts and logins are fakes; emails are `*@sesori.com` fixtures.
+
+| Row | Result |
+|---|---|
+| Unit and widget tests | Pass, per step PR |
+| Claude: account sessions send the account token | Pass. The capture server saw the `sk-ant-oat01-ACCOUNT` token on every request of the account session (12 requests over two sessions) and the stored default `sk-ant-oat01-DEFAULT` login on the default session |
+| Claude: `.credentials.json` byte-identical | Pass, same SHA-256 before and after |
+| Codex: account home runs a turn | Pass. The account app-server ran with `CODEX_HOME=<state>/accounts/<id>/home` and `CODEX_SQLITE_HOME=<shared .codex>`; the shared server kept the shared home |
+| Codex: shared `auth.json` byte-identical | Pass, same SHA-256 after the account turn and after removal |
+| Codex: rollout lands in shared `sessions/` | Pass. The account turn's and the default turn's rollouts both landed in the shared `sessions/` |
+| Codex: removal keeps the home | Pass. `DELETE` removed the row, deleted the home's `auth.json`, nulled the session's account and stopped the account server; the home and its links stayed |
+| Account emails | Pass. Management metadata showed the Codex account email and both computer-login emails |
+| iOS simulator: Settings > Harnesses | Pass. Claude and Codex account lists with the computer email, add sheet ("Account N" default), remove with confirmation (Claude spare account removed, Codex removal cancelled) |
+| iOS simulator: new-session picker | Moot: the 2.0 app creates no plain session (Q2) |
+| iOS simulator: agent and orchestrator pick | Pass. Agent page account chip and chooser with both emails; the orchestrator's model picker shows the Account section |
+| Owner check with real accounts | Pending, needs real sign-ins |
+
 ## 6. Complexity budget
 
 - **New persistent:** `harness_accounts` table; `accountId` on two tables; one secret file per Claude account in the
