@@ -101,13 +101,6 @@ void main() {
           fail("weekly quota was not recognized: $suffix");
       expect(interruption.reset, isA<PluginQuotaResetUnknown>(), reason: suffix);
     }
-    final stale =
-        map(
-          text: "You've hit your weekly limit · resets 6pm (America/Los_Angeles)",
-          fields: {"timestamp": "2026-11-06T03:00:00Z"},
-        ) ??
-        fail("stale weekly quota was not recognized");
-    expect(stale.reset, isA<PluginQuotaResetUnknown>());
   });
 
   test("weekly quota still requires a tagged root error with a visible identity", () {
@@ -126,7 +119,7 @@ void main() {
     ]) {
       expect(map(text: text, fields: fields), isNull);
     }
-    expect(map(text: "You've hit your daily limit · resets 6pm (America/Los_Angeles)", fields: const {}), isNull);
+    expect(map(text: "You've hit your monthly spend limit · /usage-credits to raise it", fields: const {}), isNull);
   });
 
   test("whole-hour and 12-hour notation use the named zone", () {
@@ -137,20 +130,15 @@ void main() {
         fields: {"timestamp": timestamp},
       );
       if (interruption == null) fail("quota interruption was not mapped");
-      final reset = interruption.reset;
-      // A date-less midnight already passed on the observed local date.
-      if (time == "12am") {
-        expect(reset, isA<PluginQuotaResetUnknown>());
-      } else {
-        expect((reset as PluginQuotaResetKnown).resetAt, DateTime.utc(2026, 9, 23, hour));
-      }
+      // A date-less midnight already passed on the observed local date, so it is the next one.
+      final day = time == "12am" ? 22 : 23;
+      expect((interruption.reset as PluginQuotaResetKnown).resetAt, DateTime.utc(2026, 9, day, hour), reason: time);
     }
   });
 
   test("missing, stale, malformed and ambiguous reset times remain unknown", () {
     for (final reset in [
       "",
-      " · resets 4pm (Europe/Sofia)",
       " · resets tomorrow",
       " · resets 13pm (Europe/Sofia)",
       " · resets 6:80pm (Europe/Sofia)",
@@ -166,6 +154,70 @@ void main() {
         )?.reset,
         isA<PluginQuotaResetUnknown>(),
       );
+    }
+  });
+
+  test("the 5-hour limit message reads 6pm in Europe/Sofia on the observed date", () {
+    for (final separator in ["·", "•"]) {
+      final interruption =
+          map(
+            text: "You've hit your 5-hour limit $separator resets 6pm (Europe/Sofia)",
+            fields: {"timestamp": "2026-12-15T12:58:27.453Z"},
+          ) ??
+          fail("5-hour quota was not recognized: $separator");
+      expect((interruption.reset as PluginQuotaResetKnown).resetAt, DateTime.utc(2026, 12, 15, 16), reason: separator);
+    }
+  });
+
+  test("any named limit, minutes, dates and both separators are read", () {
+    const timestamp = {"timestamp": "2026-12-15T12:58:27.453Z"};
+    for (final (text, resetAt) in [
+      ("You've hit your weekly limit • resets 6pm (Europe/Sofia)", DateTime.utc(2026, 12, 15, 16)),
+      ("You've hit your Opus limit · resets 6:30pm (Europe/Sofia)", DateTime.utc(2026, 12, 15, 16, 30)),
+      ("You've hit your session limit • resets Dec 16, 6pm (Europe/Sofia)", DateTime.utc(2026, 12, 16, 16)),
+      ("You've hit your weekly limit · resets Dec 16 at 6pm (Europe/Sofia)", DateTime.utc(2026, 12, 16, 16)),
+      ("You've hit your limit · resets 6pm (Europe/Sofia)", DateTime.utc(2026, 12, 15, 16)),
+    ]) {
+      final interruption = map(text: text, fields: timestamp) ?? fail("quota was not recognized: $text");
+      expect((interruption.reset as PluginQuotaResetKnown).resetAt, resetAt, reason: text);
+    }
+  });
+
+  test("a reset without a zone is read in this computer's zone", () {
+    const timestamp = {"timestamp": "2026-12-15T12:00:00Z"};
+    final observed = DateTime.parse(timestamp["timestamp"] ?? "").toLocal();
+    final today = DateTime(observed.year, observed.month, observed.day);
+    for (final (reset, local) in [
+      ("11:59pm", today.add(const Duration(hours: 23, minutes: 59))),
+      ("Dec 20, 6pm", DateTime(2026, 12, 20, 18)),
+    ]) {
+      final interruption =
+          map(text: "You've hit your 5-hour limit • resets $reset", fields: timestamp) ??
+          fail("quota without a zone was not recognized: $reset");
+      expect((interruption.reset as PluginQuotaResetKnown).resetAt, local.toUtc(), reason: reset);
+    }
+  });
+
+  test("a date-less reset already past on the observed local date is the next day's", () {
+    for (final (text, timestamp, resetAt) in [
+      (
+        "You've hit your weekly limit · resets 4am (Europe/Sofia)",
+        "2026-12-10T09:11:24.947Z",
+        DateTime.utc(2026, 12, 11, 2),
+      ),
+      (
+        "You've hit your session limit · resets 4pm (Europe/Sofia)",
+        "2026-09-23T14:12:51Z",
+        DateTime.utc(2026, 9, 24, 13),
+      ),
+      (
+        "You've hit your weekly limit · resets 6pm (America/Los_Angeles)",
+        "2026-11-06T03:00:00Z",
+        DateTime.utc(2026, 11, 7, 2),
+      ),
+    ]) {
+      final interruption = map(text: text, fields: {"timestamp": timestamp}) ?? fail("quota was not recognized: $text");
+      expect((interruption.reset as PluginQuotaResetKnown).resetAt, resetAt, reason: text);
     }
   });
 
