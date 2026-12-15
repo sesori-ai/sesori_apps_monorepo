@@ -9,6 +9,10 @@ import "../models/auth_secret_key.dart";
 
 @lazySingleton
 class TokenStorageService({required final SecureStorageRepository _storage}) {
+  /// Lets the next read start a fresh native key read instead of waiting on
+  /// one that never returned.
+  void forgetPendingReads() => _storage.forgetPendingMasterKeyRead();
+
   Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
     try {
       await _storage.write(key: AuthSecretKey.accessToken, value: accessToken);

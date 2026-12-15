@@ -28,6 +28,7 @@ class SplashCubit({
   /// Runs the local session check again after it timed out.
   void retry() {
     if (state is! SplashTimedOut) return;
+    _authSession.forgetPendingLocalSessionReads();
     emit(const SplashState.initializing());
     _checkSession();
   }

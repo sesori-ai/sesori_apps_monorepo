@@ -13,6 +13,9 @@ import "package:sesori_persistence/sesori_persistence.dart";
 import "package:theme_prego/module_prego.dart";
 
 class _InMemorySecrets() implements SecureStorageRepository {
+  @override
+  void forgetPendingMasterKeyRead() {}
+
   final Map<SecretStorageKey, String> _values = {};
 
   @override

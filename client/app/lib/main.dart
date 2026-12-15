@@ -73,16 +73,25 @@ void _startFeedbackPrompt({required bool supportsCrashlytics}) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Initialize standard shaders, but do not preload the unused premium tier.
-  await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.never);
-  await PregoSystemDatePatterns.load();
-  // The native splash runs in fullscreen, which leaves the status/nav bars
-  // hidden on iOS until the engine is told otherwise. Restore them and let
-  // content draw behind them so the background image still reaches the edges.
-  await SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.edgeToEdge,
-    overlays: SystemUiOverlay.values,
-  );
+  // Display setup is bounded too: a platform call that never answers here would
+  // keep the native splash up just like a stuck startup step. It is cosmetic, so
+  // startup goes on without it.
+  try {
+    await () async {
+      // Initialize standard shaders, but do not preload the unused premium tier.
+      await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.never);
+      await PregoSystemDatePatterns.load();
+      // The native splash runs in fullscreen, which leaves the status/nav bars
+      // hidden on iOS until the engine is told otherwise. Restore them and let
+      // content draw behind them so the background image still reaches the edges.
+      await SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.edgeToEdge,
+        overlays: SystemUiOverlay.values,
+      );
+    }().timeout(preFirstFrameTimeout);
+  } on Object catch (error, stackTrace) {
+    loge("Display setup before startup failed", error, stackTrace);
+  }
   await _startSesoriApp();
 }
 
@@ -144,6 +153,13 @@ Future<void> _startSesoriApp() {
   );
 }
 
+/// The [preFirstFrameTimeout] deadline passed. Kept apart from a startup
+/// step's own [TimeoutException], which is a failure and needs a restart.
+class const _StartupDeadlinePassed() implements Exception {
+  @override
+  String toString() => "Startup did not reach the first frame within $preFirstFrameTimeout";
+}
+
 /// Longest wait for the work before the first frame. It normally takes well
 /// under a second; past this, startup shows a retry screen.
 @visibleForTesting
@@ -203,8 +219,8 @@ Future<void> bootstrapSesoriApp({
   Future<void> launchWhenPrepared() async {
     final (AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode) prepared;
     try {
-      prepared = await attempt.timeout(preFirstFrameTimeout);
-    } on TimeoutException catch (error, stackTrace) {
+      prepared = await attempt.timeout(preFirstFrameTimeout, onTimeout: () => throw const _StartupDeadlinePassed());
+    } on _StartupDeadlinePassed catch (error, stackTrace) {
       loge("Startup is still not ready for the first frame", error, stackTrace);
       reportStartupFailureFn(error: error, stackTrace: stackTrace);
       // The attempt may only be slow: Retry waits on it again instead of

@@ -109,6 +109,7 @@ void main() {
 
         when(authSession.hasLocallyValidSession).thenAnswer((_) async => false);
         cubit.retry();
+        verify(authSession.forgetPendingLocalSessionReads).called(1);
         expect(cubit.state, isA<SplashInitializing>());
         async.flushMicrotasks();
 

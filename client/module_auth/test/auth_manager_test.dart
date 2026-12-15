@@ -2371,6 +2371,9 @@ void main() {
 }
 
 class _MemorySecrets() implements SecureStorageRepository {
+  @override
+  void forgetPendingMasterKeyRead() {}
+
   final Map<SecretStorageKey, String> _values = {};
 
   @override

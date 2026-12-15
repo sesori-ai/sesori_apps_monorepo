@@ -132,6 +132,27 @@ void main() {
     expect(coldNative.writes, 0);
   });
 
+  test("forgetting a stalled native read lets the next read start fresh; a settled key stays cached", () async {
+    await repository.write(key: first, value: "first value");
+    final coldNative = FixtureMasterKeyStore(value: native.storedValue);
+    coldNative.readResult = Completer<String?>().future;
+    final cold = SecureStorageRepository(
+      storageApi: SecureStorageApi(database: database, masterKeyStore: coldNative),
+      cipher: cipher,
+    );
+    unawaited(cold.read(key: first));
+    await coldNative.readStarted.future;
+
+    cold.forgetPendingMasterKeyRead();
+    coldNative.readResult = null;
+    expect(await cold.read(key: first), "first value");
+    expect(coldNative.reads, 2);
+
+    cold.forgetPendingMasterKeyRead();
+    expect(await cold.read(key: first), "first value");
+    expect(coldNative.reads, 2);
+  });
+
   test("updates and deletes of independent rows cannot lose another row", () async {
     await repository.write(key: first, value: "before");
     await Future.wait([

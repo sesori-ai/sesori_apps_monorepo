@@ -289,6 +289,36 @@ void main() {
     expect(resetCalls, 0);
   });
 
+  testWidgets("a startup step's own TimeoutException is a failure, so Retry restarts setup", (tester) async {
+    var resetCalls = 0;
+    Widget? launchedApp;
+
+    await bootstrapSesoriApp(
+      shouldInitializeFirebase: false,
+      testMode: false,
+      configureDependenciesFn: () => Future.error(TimeoutException("step timed out")),
+      prepareSingularAttributionFn: () {},
+      applySingularCrawlGateFn: ({required crawlGate}) {},
+      startAttributionFn: () {},
+      startProductAnalyticsFn: () async {},
+      startFeedbackPromptFn: () {},
+      startFounderCallFn: () {},
+      startAnalyticsRouteListenerFn: () async {},
+      startNotificationStartupFn: () async {},
+      readAppearanceFn: () async => AppearanceMode.system,
+      readChatInputModeFn: () async => ChatInputMode.textFirst,
+      runAppFn: (app) => launchedApp = app,
+      reportStartupFailureFn: ({required error, required stackTrace}) {},
+      retryStartupFn: () async => resetCalls++,
+    );
+    final failedApp = launchedApp;
+    if (failedApp is! StartupFailedApp) fail("expected the retry screen, got $failedApp");
+
+    await failedApp.onRetry();
+
+    expect(resetCalls, 1);
+  });
+
   for (final testMode in [false, true]) {
     test("test mode $testMode ${testMode ? "skips" : "starts"} the automatic prompts and "
         "${testMode ? "leads with typing" : "keeps the stored input mode"}", () async {
