@@ -127,6 +127,7 @@ final _page = AgentDetailState.loaded(
   model: _astra,
   canSetModel: true,
   accounts: const [],
+  computerAccountEmail: null,
   harnesses: const [
     SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
     SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
@@ -434,7 +435,7 @@ void main() {
       () => cubit.state,
     ).thenReturn(
       page.copyWith(
-        account: const HarnessAccountSummary(id: "account-1", label: "Work"),
+        account: const HarnessAccountSummary(id: "account-1", label: "Work", email: null),
       ),
     );
     await tester.pumpWidget(
@@ -478,11 +479,11 @@ void main() {
   });
 
   group("an agent's Account entry", () {
-    const work = HarnessAccountSummary(id: "acc-work", label: "Work");
+    const work = HarnessAccountSummary(id: "acc-work", label: "Work", email: "work@example.com");
     Future<_MockAgentDetailCubit> openAccounts(WidgetTester tester, {bool viaChip = false}) async {
       final cubit = _MockAgentDetailCubit();
       when(() => cubit.state).thenReturn(switch (_page) {
-        final AgentDetailLoaded page => page.copyWith(accounts: const [work]),
+        final AgentDetailLoaded page => page.copyWith(accounts: const [work], computerAccountEmail: "me@example.com"),
         final other => other,
       });
       await tester.pumpWidget(
@@ -522,6 +523,15 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => cubit.setAccount(accountId: "acc-work")).called(1);
+    });
+
+    testWidgets("the chooser shows each login's email under it when the harness keeps one", (tester) async {
+      await openAccounts(tester, viaChip: true);
+
+      expect(find.byKey(const Key("sesori-account-email-acc-work")), findsOneWidget);
+      expect(find.text("work@example.com"), findsOneWidget);
+      expect(find.byKey(const Key("sesori-account-email-computer")), findsOneWidget);
+      expect(find.text("me@example.com"), findsOneWidget);
     });
 
     testWidgets("picking the current account closes the chooser without a switch", (tester) async {

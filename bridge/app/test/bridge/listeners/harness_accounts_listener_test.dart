@@ -7,42 +7,50 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 void main() {
-  test("publishes each account change until disposed", () async {
+  test("forwards each accounts snapshot into the management snapshot, until disposed", () async {
     final service = _FakeHarnessAccountService();
     final lifecycle = _FakePluginLifecycleService();
     final listener = HarnessAccountsListener(harnessAccountService: service, pluginLifecycleService: lifecycle)
       ..start();
-    const accounts = {
-      "codex": [HarnessAccountSummary(id: "work", label: "Work")],
-    };
 
-    service.accounts.add(accounts);
-    await Future<void>.delayed(Duration.zero);
+    service.snapshots.add((
+      accountsByPluginId: const {
+        "codex": [HarnessAccountSummary(id: "work", label: "Work", email: "work@example.com")],
+      },
+      computerAccountEmails: const {"codex": "me@example.com"},
+    ));
+    await pumpEventQueue();
     await listener.dispose();
-    service.accounts.add(const {});
-    await Future<void>.delayed(Duration.zero);
+    service.snapshots.add((accountsByPluginId: const {}, computerAccountEmails: const {}));
+    await pumpEventQueue();
 
-    expect(lifecycle.published, [accounts]);
-    await service.accounts.close();
+    expect(lifecycle.published, hasLength(1));
+    expect(lifecycle.published.single.accounts, const {
+      "codex": [HarnessAccountSummary(id: "work", label: "Work", email: "work@example.com")],
+    });
+    expect(lifecycle.published.single.computerEmails, const {"codex": "me@example.com"});
+    await service.snapshots.close();
   });
 }
 
 class _FakeHarnessAccountService() implements HarnessAccountService {
-  final StreamController<Map<String, List<HarnessAccountSummary>>> accounts = StreamController.broadcast();
+  final StreamController<HarnessAccountsSnapshot> snapshots = StreamController.broadcast();
 
   @override
-  Stream<Map<String, List<HarnessAccountSummary>>> watchAccountsByPluginId() => accounts.stream;
+  Stream<HarnessAccountsSnapshot> watchAccounts() => snapshots.stream;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakePluginLifecycleService() implements PluginLifecycleService {
-  final List<Map<String, List<HarnessAccountSummary>>> published = [];
+  final List<({Map<String, List<HarnessAccountSummary>> accounts, Map<String, String> computerEmails})> published = [];
 
   @override
-  void replaceAccounts({required Map<String, List<HarnessAccountSummary>> accountsByPluginId}) =>
-      published.add(accountsByPluginId);
+  void replaceAccounts({
+    required Map<String, List<HarnessAccountSummary>> accountsByPluginId,
+    required Map<String, String> computerAccountEmails,
+  }) => published.add((accounts: accountsByPluginId, computerEmails: computerAccountEmails));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

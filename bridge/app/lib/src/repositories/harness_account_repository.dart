@@ -13,7 +13,9 @@ class HarnessAccountRepository({required final HarnessAccountDao _dao}) {
     return _dao.watchAccounts().map((rows) {
       final accountsByPluginId = <String, List<HarnessAccountSummary>>{};
       for (final row in rows) {
-        accountsByPluginId.putIfAbsent(row.pluginId, () => []).add(HarnessAccountSummary(id: row.id, label: row.label));
+        accountsByPluginId
+            .putIfAbsent(row.pluginId, () => [])
+            .add(HarnessAccountSummary(id: row.id, label: row.label, email: null));
       }
       return accountsByPluginId;
     });

@@ -1,12 +1,20 @@
 import "dart:convert";
 import "dart:math";
 
+import "package:rxdart/rxdart.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/harness_account_repository.dart";
 import "harness_account_not_found_exception.dart";
 import "plugin_lifecycle_service.dart";
 import "plugin_sign_in_target.dart";
+
+/// The added accounts of each harness, and the email of each ready harness's
+/// computer login, as the plugin management snapshot lists them.
+typedef HarnessAccountsSnapshot = ({
+  Map<String, List<HarnessAccountSummary>> accountsByPluginId,
+  Map<String, String> computerAccountEmails,
+});
 
 /// Owns the accounts added for a harness beside the computer's own login: a
 /// session may run only on an account of its own harness, and removing an
@@ -19,8 +27,38 @@ class HarnessAccountService({
   static const int _idBytes = 16;
   static final RegExp _defaultLabel = RegExp(r"^Account (\d{1,9})$");
 
-  /// The added accounts of each harness, oldest first, again after each change.
-  Stream<Map<String, List<HarnessAccountSummary>>> watchAccountsByPluginId() => _repository.watchAccountsByPluginId();
+  /// The added accounts of each harness, oldest first, with the email each
+  /// login keeps on this computer. Again whenever the accounts or the ready
+  /// harnesses change and whenever a sign-in completes, so a login that
+  /// changed shows its new email.
+  Stream<HarnessAccountsSnapshot> watchAccounts() => Rx.combineLatest3(
+    _repository.watchAccountsByPluginId(),
+    _pluginLifecycleService.readyPluginIds,
+    _pluginLifecycleService.authenticationProgress
+        .where((update) => update.progress is PluginAuthenticationCompletedProgress)
+        .map((_) => null)
+        .startWith(null),
+    (accounts, readyPluginIds, _) => (accounts: accounts, readyPluginIds: readyPluginIds),
+  ).asyncMap((state) => _withEmails(accountsByPluginId: state.accounts, readyPluginIds: state.readyPluginIds));
+
+  Future<HarnessAccountsSnapshot> _withEmails({
+    required Map<String, List<HarnessAccountSummary>> accountsByPluginId,
+    required List<String> readyPluginIds,
+  }) async => (
+    accountsByPluginId: {
+      for (final MapEntry(key: pluginId, value: accounts) in accountsByPluginId.entries)
+        pluginId: [
+          for (final account in accounts)
+            account.copyWith(
+              email: await _pluginLifecycleService.accountEmail(pluginId: pluginId, accountId: account.id),
+            ),
+        ],
+    },
+    computerAccountEmails: {
+      for (final pluginId in readyPluginIds)
+        pluginId: ?await _pluginLifecycleService.accountEmail(pluginId: pluginId, accountId: null),
+    },
+  );
 
   /// The added accounts of [pluginId], oldest first, read once.
   Future<List<HarnessAccountSummary>> accountsOf({required String pluginId}) =>

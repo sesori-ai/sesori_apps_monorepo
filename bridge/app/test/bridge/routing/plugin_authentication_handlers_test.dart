@@ -173,6 +173,7 @@ const _metadata = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  computerAccountEmail: null,
 );
 
 const _conflict = PluginAuthenticationConflict(

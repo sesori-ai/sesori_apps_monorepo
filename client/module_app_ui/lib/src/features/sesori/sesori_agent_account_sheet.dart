@@ -19,7 +19,8 @@ String sesoriAccountText({
 };
 
 /// Lets the user put the agent [name], or Sesori, on the computer's own login
-/// or one of its harness [pluginId]'s added [accounts], then switches it
+/// or one of its harness [pluginId]'s added [accounts], each under its email
+/// when known ([computerAccountEmail] for the computer's), then switches it
 /// through [setAccount] and says how that went. A pick while an earlier
 /// switch still awaits the computer says so rather than going unanswered.
 Future<void> switchSesoriAccount({
@@ -27,6 +28,7 @@ Future<void> switchSesoriAccount({
   required String name,
   required String pluginId,
   required List<HarnessAccountSummary> accounts,
+  required String? computerAccountEmail,
   required String? currentAccountId,
   required Future<AgentAccountSwitchOutcome> Function({required String? accountId}) setAccount,
 }) async {
@@ -37,6 +39,7 @@ Future<void> switchSesoriAccount({
     name: name,
     pluginId: pluginId,
     accounts: accounts,
+    computerAccountEmail: computerAccountEmail,
     currentAccountId: currentAccountId,
   );
   // The current account needs no switch: the chooser just closes.
@@ -74,6 +77,7 @@ Future<({HarnessAccountSummary? account})?> _showSesoriAccountSheet({
   required String name,
   required String pluginId,
   required List<HarnessAccountSummary> accounts,
+  required String? computerAccountEmail,
   required String? currentAccountId,
 }) {
   final loc = context.loc;
@@ -106,6 +110,21 @@ Future<({HarnessAccountSummary? account})?> _showSesoriAccountSheet({
                 // ignore: no_slop_linter/avoid_navigator_of, pops the sheet _showSesoriAccountSheet pushed
                 onPressed: () => Navigator.of(sheetContext).pop((account: account)),
               ),
+              if (switch (account) {
+                    null => computerAccountEmail,
+                    final account => account.email == account.label ? null : account.email,
+                  }
+                  case final email?) ...[
+                const SizedBox(height: PregoSpacing.xs),
+                Text(
+                  email,
+                  key: Key("sesori-account-email-${account?.id ?? "computer"}"),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+                ),
+              ],
             ],
           ],
         ),

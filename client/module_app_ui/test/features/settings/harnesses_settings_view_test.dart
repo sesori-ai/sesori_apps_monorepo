@@ -40,6 +40,7 @@ const _ready = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  computerAccountEmail: null,
 );
 
 PluginManagementMetadata _plugin({
@@ -1123,9 +1124,10 @@ void main() {
     final codex = _ready.copyWith(
       setup: _ready.setup.copyWith(id: Harness.codex.name, displayName: "Codex"),
       managementCapabilities: {..._ready.managementCapabilities, PluginManagementCapability.accounts},
-      accounts: const [HarnessAccountSummary(id: "work", label: "Work")],
+      accounts: const [HarnessAccountSummary(id: "work", label: "Work", email: null)],
       accountsSupport: HarnessAccountsSupport.supported,
       accountDefaultName: HarnessAccountDefaultName.accountEmail,
+      computerAccountEmail: null,
     );
 
     void stubStart() =>
@@ -1262,6 +1264,30 @@ void main() {
       expect(find.text("This computer's login"), findsOneWidget);
       expect(find.text("Work"), findsOneWidget);
       expect(find.text("Add account"), findsOneWidget);
+    });
+
+    testWidgets("shows each login's email under its name when the harness keeps one", (tester) async {
+      phone(tester: tester);
+      publish(
+        plugins: [
+          codex.copyWith(
+            accounts: const [
+              HarnessAccountSummary(id: "work", label: "Work", email: "work@example.com"),
+              HarnessAccountSummary(id: "named", label: "me@example.org", email: "me@example.org"),
+              HarnessAccountSummary(id: "old", label: "Old", email: null),
+            ],
+            computerAccountEmail: "home@example.com",
+          ),
+        ],
+      );
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      expect(find.text("home@example.com"), findsOneWidget);
+      expect(find.text("work@example.com"), findsOneWidget);
+      // An account named by its email shows it once.
+      expect(find.text("me@example.org"), findsOneWidget);
+      expect(find.text("Old"), findsOneWidget);
     });
 
     for (final support in [null, HarnessAccountsSupport.unknown]) {

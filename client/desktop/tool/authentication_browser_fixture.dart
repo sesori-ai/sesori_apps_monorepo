@@ -154,6 +154,7 @@ class _FixtureService() implements PluginManagementService {
             failureReason: null,
             accountsSupport: null,
             accountDefaultName: null,
+            computerAccountEmail: null,
           ),
         ],
       ),

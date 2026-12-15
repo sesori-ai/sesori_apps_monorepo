@@ -342,6 +342,21 @@ void main() {
     expect(stateDirectories.last, stateDirectories.first);
   });
 
+  test("accountEmail asks only an accounts plugin, for an account or the computer's login", () async {
+    final runtime = _runtime(
+      factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+      descriptor: const _AccountsDescriptor(targets: [], forgotten: [], forgetStores: [], stateDirectories: []),
+    );
+    addTearDown(runtime.dispose);
+    final plain = _runtime(factory: _FakeGenerationFactory(startGate: Future<void>.value()));
+    addTearDown(plain.dispose);
+
+    expect(await runtime.accountEmail(pluginId: "one", accountId: "a1"), "a1@example.com");
+    expect(await runtime.accountEmail(pluginId: "one", accountId: null), "computer@example.com");
+    expect(await plain.accountEmail(pluginId: "one", accountId: null), isNull);
+    expect(await runtime.accountEmail(pluginId: "unregistered", accountId: null), isNull);
+  });
+
   test("forgetAccount stops the running plugin's processes on the account after its secret is gone", () async {
     final events = <String>[];
     final targets = <PluginAuthenticationTarget>[];
@@ -2900,6 +2915,13 @@ class const _AccountsDescriptor({
 }) extends _FakeDescriptor implements InteractivePluginAuthenticationDescriptor, PluginAccountsDescriptor {
   @override
   PluginAccountDefaultName get accountDefaultName => PluginAccountDefaultName.numbered;
+
+  @override
+  Future<String?> accountEmail({
+    required String? accountId,
+    required Map<String, String> environment,
+    required String stateDirectory,
+  }) async => "${accountId ?? "computer"}@example.com";
 
   @override
   PluginAuthenticationOperation authenticate({

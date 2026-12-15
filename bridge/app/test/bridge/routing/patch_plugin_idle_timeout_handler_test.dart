@@ -131,6 +131,7 @@ const _unsupportedPlugin = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  computerAccountEmail: null,
 );
 
 const _unsupportedConflict = PluginLifecycleConflict(

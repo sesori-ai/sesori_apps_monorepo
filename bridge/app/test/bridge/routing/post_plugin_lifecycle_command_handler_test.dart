@@ -99,6 +99,7 @@ const _plugin = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  computerAccountEmail: null,
 );
 
 const _response = PluginManagementResponse(

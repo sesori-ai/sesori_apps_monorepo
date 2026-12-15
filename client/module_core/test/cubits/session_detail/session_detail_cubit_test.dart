@@ -202,7 +202,7 @@ void main() {
     });
 
     group("orchestrator account switch", () {
-      const work = HarnessAccountSummary(id: "work", label: "Work");
+      const work = HarnessAccountSummary(id: "work", label: "Work", email: null);
 
       MockSesoriAgentsService orchestratorAgents({required String? agentId}) {
         final agents = MockSesoriAgentsService();
@@ -1212,7 +1212,7 @@ void main() {
       );
       final snapshots = BehaviorSubject<PluginManagementLoadResult>.seeded(
         management(
-          accounts: const [HarnessAccountSummary(id: "account-1", label: "Work")],
+          accounts: const [HarnessAccountSummary(id: "account-1", label: "Work", email: null)],
         ),
       );
       addTearDown(snapshots.close);
@@ -1236,7 +1236,7 @@ void main() {
       // A rename leaves the harness as usable as it was; only the label moves.
       snapshots.add(
         management(
-          accounts: const [HarnessAccountSummary(id: "account-1", label: "Personal")],
+          accounts: const [HarnessAccountSummary(id: "account-1", label: "Personal", email: null)],
         ),
       );
       await awaitState(

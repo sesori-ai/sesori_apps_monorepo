@@ -1,6 +1,10 @@
+import "dart:convert";
 import "dart:io" as io;
 
 import "package:path/path.dart" as p;
+import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
+
+import "models/codex_auth_file_dto.dart";
 
 /// Layer-1 filesystem boundary for Codex account homes. Makes no decisions;
 /// `CodexAccountHomeRepository` holds the rules.
@@ -18,6 +22,18 @@ class const CodexAccountHomeApi() {
       io.FileSystemEntity.typeSync(path, followLinks: false) != io.FileSystemEntityType.notFound;
 
   Future<void> createLink({required String path, required String target}) => io.Link(path).create(target);
+
+  /// The ID token claims of the login file `auth.json` at [path]. Null when
+  /// there is no file (a keychain login, or none) or it holds no ID token, as
+  /// an API key login does. Only the token's payload is decoded.
+  Future<CodexIdTokenClaimsDto?> readIdTokenClaims({required String path}) async {
+    final file = io.File(path);
+    if (!file.existsSync()) return null;
+    final idToken = CodexAuthFileDto.fromJson(jsonDecodeMap(await file.readAsString())).tokens?.idToken;
+    final payload = idToken?.split(".").elementAtOrNull(1);
+    if (payload == null) return null;
+    return CodexIdTokenClaimsDto.fromJson(jsonDecodeMap(utf8.decode(base64Url.decode(base64Url.normalize(payload)))));
+  }
 
   Future<void> deleteFileIfExists({required String path}) async {
     final file = io.File(path);

@@ -337,6 +337,17 @@ class const CodexPluginDescriptor({
     stateDirectory: stateDirectory,
   ).forget(accountId: accountId);
 
+  @override
+  Future<String?> accountEmail({
+    required String? accountId,
+    required Map<String, String> environment,
+    required String stateDirectory,
+  }) async {
+    final homes = CodexAccountHomeRepository(api: const CodexAccountHomeApi(), stateDirectory: stateDirectory);
+    final home = accountId == null ? resolveCodexHome(environment: environment) : homes.homeOf(accountId: accountId);
+    return home == null ? null : await homes.loginEmail(home: home);
+  }
+
   /// Whether the pinned managed codex runtime can be installed on request: no
   /// explicit `--codex-bin` override (that binary is authoritative) and a
   /// published release asset for this platform.

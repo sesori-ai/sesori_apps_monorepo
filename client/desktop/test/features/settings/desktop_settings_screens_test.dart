@@ -96,6 +96,7 @@ const PluginManagementMetadata _plugin = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  computerAccountEmail: null,
 );
 const PluginManagementResponse _pluginResponse = PluginManagementResponse(
   snapshotToken: "snapshot-1",

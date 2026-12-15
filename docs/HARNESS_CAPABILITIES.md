@@ -1340,6 +1340,21 @@ the bridge host's browser, and uses the same isolated profile for login and live
 sessions. Ambient Google login is not imported. Neither row is a general API-key
 entry form or a claim of support for every provider authentication method.
 
+### Account email
+
+Where a harness keeps the login's email on the bridge machine, harness settings and the account chooser
+show it under each login's name. Nothing is fetched over the network, and no token leaves the plugin.
+
+| Harness | Computer's login | Added accounts |
+|---|---|---|
+| Codex | ✅ `email` claim of `tokens.id_token` in `$CODEX_HOME/auth.json` | ✅ Same claim in the account's own home |
+| Claude | ✅ `oauthAccount.emailAddress` in `.claude.json` (`$CLAUDE_CONFIG_DIR`, else home) | 🚫 `claude setup-token` keeps no email |
+| Cursor | 🚫 No accounts capability | 🚫 No accounts capability |
+
+A Codex login kept in the keychain, or signed in with an API key, has no `auth.json` ID token and shows no
+email. The emails are read again when accounts change, a harness becomes ready, or a sign-in completes.
+See [plugin setup and lifecycle](regression/plugin-setup-and-lifecycle.md).
+
 Claude Code's Always saves the suggested allow rules for the session only, never
 to a settings file. On a file edit, whose only suggestion is switching to
 accept-edits mode, Always switches the session to accept-edits, as Claude Code's

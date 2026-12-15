@@ -1,22 +1,24 @@
 import "dart:async";
 
-import "package:sesori_shared/sesori_shared.dart";
-
 import "../services/harness_account_service.dart";
 import "../services/plugin_lifecycle_service.dart";
 
-/// Keeps each harness's added accounts in the plugin management snapshot.
+/// Keeps each harness's added accounts, and the emails their logins and the
+/// computer's login keep, in the plugin management snapshot.
 class HarnessAccountsListener({
   required final HarnessAccountService _harnessAccountService,
   required final PluginLifecycleService _pluginLifecycleService,
 }) {
-  StreamSubscription<Map<String, List<HarnessAccountSummary>>>? _subscription;
+  StreamSubscription<HarnessAccountsSnapshot>? _subscription;
   bool _disposed = false;
 
   void start() {
     if (_subscription != null || _disposed) return;
-    _subscription = _harnessAccountService.watchAccountsByPluginId().listen(
-      (accounts) => _pluginLifecycleService.replaceAccounts(accountsByPluginId: accounts),
+    _subscription = _harnessAccountService.watchAccounts().listen(
+      (snapshot) => _pluginLifecycleService.replaceAccounts(
+        accountsByPluginId: snapshot.accountsByPluginId,
+        computerAccountEmails: snapshot.computerAccountEmails,
+      ),
     );
   }
 

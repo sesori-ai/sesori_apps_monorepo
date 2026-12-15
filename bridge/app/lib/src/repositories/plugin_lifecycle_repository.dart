@@ -39,6 +39,9 @@ class PluginLifecycleRepository({required final PluginRuntime _runtime}) {
   Future<bool> needsManagedRuntimeUpgrade({required String pluginId}) =>
       _runtime.needsManagedRuntimeUpgrade(pluginId: pluginId);
 
+  Future<String?> accountEmail({required String pluginId, required String? accountId}) =>
+      _runtime.accountEmail(pluginId: pluginId, accountId: accountId);
+
   Future<void> forgetAccount({required String pluginId, required String accountId}) =>
       _runtime.forgetAccount(pluginId: pluginId, accountId: accountId);
 

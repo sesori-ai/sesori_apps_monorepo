@@ -432,10 +432,12 @@ class SessionDetailCubit(
           launchHandoff: null,
           account: _accountOf(session: next.session),
           accountChoices: _accountChoices(session: next.session),
+          computerAccountEmail: _computerAccountEmail(session: next.session),
         ),
       SessionDetailLoaded(:final session) => next.copyWith(
         account: _accountOf(session: session),
         accountChoices: _accountChoices(session: session),
+        computerAccountEmail: _computerAccountEmail(session: session),
       ),
       _ => next,
     };
@@ -720,6 +722,11 @@ class SessionDetailCubit(
   List<HarnessAccountSummary> _accountChoices({required Session session}) => _accountAgentId == null
       ? const []
       : _pluginManagementService.snapshots.valueOrNull?.harnessAccounts(pluginId: session.pluginId) ?? const [];
+
+  /// The email of [session]'s harness's computer login, beside [_accountChoices].
+  String? _computerAccountEmail({required Session session}) => _accountAgentId == null
+      ? null
+      : _pluginManagementService.snapshots.valueOrNull?.computerAccountEmail(pluginId: session.pluginId);
 
   void _onManagementResult(PluginManagementLoadResult result) {
     if (isClosed) return;

@@ -41,6 +41,9 @@ sealed class AgentDetailState with _$AgentDetailState {
     /// switch it.
     required List<HarnessAccountSummary> accounts,
 
+    /// The email the computer's own login keeps, when its harness says.
+    required String? computerAccountEmail,
+
     /// The harnesses the agent can move to, its own included; empty from a
     /// bridge that cannot move it.
     required List<SesoriEligibleHarness> harnesses,

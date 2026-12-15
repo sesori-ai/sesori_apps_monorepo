@@ -128,6 +128,7 @@ _PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) =>
         json['accountDefaultName'],
         unknownValue: HarnessAccountDefaultName.unknown,
       ),
+      computerAccountEmail: json['computerAccountEmail'] as String?,
     );
 
 Map<String, dynamic> _$PluginManagementMetadataToJson(
@@ -154,6 +155,7 @@ Map<String, dynamic> _$PluginManagementMetadataToJson(
   'accountsSupport': ?_$HarnessAccountsSupportEnumMap[instance.accountsSupport],
   'accountDefaultName':
       ?_$HarnessAccountDefaultNameEnumMap[instance.accountDefaultName],
+  'computerAccountEmail': ?instance.computerAccountEmail,
 };
 
 const _$PluginRuntimeStateEnumMap = {
@@ -220,11 +222,16 @@ _HarnessAccountSummary _$HarnessAccountSummaryFromJson(Map json) =>
     _HarnessAccountSummary(
       id: json['id'] as String,
       label: json['label'] as String,
+      email: json['email'] as String?,
     );
 
 Map<String, dynamic> _$HarnessAccountSummaryToJson(
   _HarnessAccountSummary instance,
-) => <String, dynamic>{'id': instance.id, 'label': instance.label};
+) => <String, dynamic>{
+  'id': instance.id,
+  'label': instance.label,
+  'email': ?instance.email,
+};
 
 _HarnessAccountSessionCountResponse
 _$HarnessAccountSessionCountResponseFromJson(Map json) =>

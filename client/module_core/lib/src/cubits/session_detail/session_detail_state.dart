@@ -218,6 +218,10 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// computer's own login, as the cubit resolved them. Only the
     /// orchestrator's chat on a bridge that can switch it has any.
     @Default(<HarnessAccountSummary>[]) List<HarnessAccountSummary> accountChoices,
+
+    /// The email of the computer's own login among [accountChoices]' harness,
+    /// when it keeps one.
+    String? computerAccountEmail,
   }) = SessionDetailLoaded;
 
   /// The harness is blocked *and* the bridge's store holds nothing for this

@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 import "../api/claude_account_token_storage.dart";
 import "../api/claude_auth_status_api.dart";
 import "../api/claude_command_files_api.dart";
+import "../api/claude_global_config_api.dart";
 import "../api/claude_process_factory.dart";
 import "../api/claude_project_settings_api.dart";
 import "../api/claude_sesori_mcp_config_api.dart";
@@ -25,6 +26,7 @@ import "../repositories/claude_account_token_repository.dart";
 import "../repositories/claude_authentication_repository.dart";
 import "../repositories/claude_backend_catalog_repository.dart";
 import "../repositories/claude_base_url_repository.dart";
+import "../repositories/claude_global_config_repository.dart";
 import "../repositories/claude_mcp_authentication_repository.dart";
 import "../repositories/claude_mcp_login_repository.dart";
 import "../repositories/claude_session_process_repository.dart";
@@ -187,6 +189,20 @@ final class const ClaudePluginDescriptor({
     required HostJsonStore store,
     required String stateDirectory,
   }) => ClaudeAccountTokenStorage(store: store).delete(accountId: accountId);
+
+  /// Only the computer's claude.ai login keeps an email: an added account's
+  /// `claude setup-token` token reports none.
+  @override
+  Future<String?> accountEmail({
+    required String? accountId,
+    required Map<String, String> environment,
+    required String stateDirectory,
+  }) async => switch (accountId) {
+    null => await const ClaudeGlobalConfigRepository(
+      api: ClaudeGlobalConfigApi(),
+    ).computerLoginEmail(environment: environment),
+    _ => null,
+  };
 
   /// Read from the session's transcript by the catalog's own activity rule, so
   /// neither the plugin nor a CLI process has to start.

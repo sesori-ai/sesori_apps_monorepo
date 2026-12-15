@@ -253,6 +253,7 @@ PluginManagementLoadResult managementFixture({
         accounts: accounts,
         accountsSupport: null,
         accountDefaultName: null,
+        computerAccountEmail: null,
       ),
     ],
   ),

@@ -84,4 +84,10 @@ class CodexAccountHomeRepository({
   /// stays there, unused.
   Future<void> forget({required String accountId}) =>
       _api.deleteFileIfExists(path: p.join(homeOf(accountId: accountId), "auth.json"));
+
+  /// The email claim of the login kept in the Codex home [home], the
+  /// computer's or an account's. Null when the home keeps no login file (a
+  /// keychain login, or none) or its ID token carries no email.
+  Future<String?> loginEmail({required String home}) async =>
+      (await _api.readIdTokenClaims(path: p.join(home, "auth.json")))?.email;
 }

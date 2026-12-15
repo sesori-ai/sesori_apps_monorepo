@@ -58,18 +58,18 @@ void main() {
     final updates = repository.watchAccountsByPluginId();
     expect(await updates.first, {
       "codex": const [
-        HarnessAccountSummary(id: "work", label: "Work"),
-        HarnessAccountSummary(id: "home", label: "Home"),
+        HarnessAccountSummary(id: "work", label: "Work", email: null),
+        HarnessAccountSummary(id: "home", label: "Home", email: null),
       ],
-      "claude": const [HarnessAccountSummary(id: "team", label: "Team")],
+      "claude": const [HarnessAccountSummary(id: "team", label: "Team", email: null)],
     });
 
     await service.removeAccount(pluginId: "claude", accountId: "team");
 
     expect(await updates.first, {
       "codex": const [
-        HarnessAccountSummary(id: "work", label: "Work"),
-        HarnessAccountSummary(id: "home", label: "Home"),
+        HarnessAccountSummary(id: "work", label: "Work", email: null),
+        HarnessAccountSummary(id: "home", label: "Home", email: null),
       ],
     });
   });
@@ -375,5 +375,6 @@ const _conflict = PluginAuthenticationConflict(
     failureReason: null,
     accountsSupport: null,
     accountDefaultName: null,
+    computerAccountEmail: null,
   ),
 );
