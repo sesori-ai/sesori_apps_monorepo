@@ -9,7 +9,8 @@ import "../services/plugin_lifecycle_service.dart";
 /// Keeps each harness's added accounts, and the emails their logins and the
 /// computer's login keep on this computer, in the plugin management snapshot.
 /// The emails are read again whenever the accounts or the ready harnesses
-/// change, so a finished sign-in shows its email.
+/// change and whenever a sign-in completes, so a login that changed shows its
+/// new email.
 class HarnessAccountsListener({
   required final HarnessAccountService _harnessAccountService,
   required final PluginLifecycleService _pluginLifecycleService,
@@ -20,10 +21,14 @@ class HarnessAccountsListener({
   void start() {
     if (_subscription != null || _disposed) return;
     _subscription =
-        Rx.combineLatest2(
+        Rx.combineLatest3(
               _harnessAccountService.watchAccountsByPluginId(),
               _pluginLifecycleService.readyPluginIds,
-              (accounts, readyPluginIds) => (accounts: accounts, readyPluginIds: readyPluginIds),
+              _pluginLifecycleService.authenticationProgress
+                  .where((update) => update.progress is PluginAuthenticationCompletedProgress)
+                  .map((_) => null)
+                  .startWith(null),
+              (accounts, readyPluginIds, _) => (accounts: accounts, readyPluginIds: readyPluginIds),
             )
             .asyncMap((state) => _replace(accountsByPluginId: state.accounts, readyPluginIds: state.readyPluginIds))
             .listen(null);

@@ -320,11 +320,19 @@ class PluginLifecycleService({
   /// in [pluginId]'s harness on this computer. Null when it keeps none or the
   /// read fails, which is logged without the file's contents.
   Future<String?> accountEmail({required String pluginId, required String? accountId}) async {
+    final login = accountId == null ? "the computer's login" : "account $accountId";
     try {
       return await _lifecycleRepository.accountEmail(pluginId: pluginId, accountId: accountId);
-    } on Object catch (error) {
-      // Only the type: a parse error could quote the login file.
-      Log.w('Plugin "$pluginId" account email could not be read: ${error.runtimeType}');
+    } on FormatException catch (error, stackTrace) {
+      // Its source would quote the login file, tokens included.
+      Log.w(
+        'Plugin "$pluginId" email of $login could not be read',
+        FormatException(error.message, null, error.offset),
+        stackTrace,
+      );
+      return null;
+    } on Object catch (error, stackTrace) {
+      Log.w('Plugin "$pluginId" email of $login could not be read', error, stackTrace);
       return null;
     }
   }

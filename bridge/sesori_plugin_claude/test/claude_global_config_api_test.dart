@@ -2,6 +2,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:claude_plugin/src/api/claude_global_config_api.dart";
+import "package:claude_plugin/src/repositories/claude_global_config_repository.dart";
 import "package:path/path.dart" as p;
 import "package:test/test.dart";
 
@@ -19,9 +20,11 @@ void main() {
       }),
     );
 
-    final config = await const ClaudeGlobalConfigApi().read(environment: {"HOME": root.path});
+    final email = await const ClaudeGlobalConfigRepository(
+      api: ClaudeGlobalConfigApi(),
+    ).computerLoginEmail(environment: {"HOME": root.path});
 
-    expect(config?.oauthAccount?.emailAddress, "me@example.com");
+    expect(email, "me@example.com");
   });
 
   test("reads it from CLAUDE_CONFIG_DIR when set, and is null without a file or a login", () async {

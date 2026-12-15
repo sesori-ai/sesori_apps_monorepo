@@ -26,6 +26,7 @@ import "../repositories/claude_account_token_repository.dart";
 import "../repositories/claude_authentication_repository.dart";
 import "../repositories/claude_backend_catalog_repository.dart";
 import "../repositories/claude_base_url_repository.dart";
+import "../repositories/claude_global_config_repository.dart";
 import "../repositories/claude_mcp_authentication_repository.dart";
 import "../repositories/claude_mcp_login_repository.dart";
 import "../repositories/claude_session_process_repository.dart";
@@ -197,7 +198,9 @@ final class const ClaudePluginDescriptor({
     required Map<String, String> environment,
     required String stateDirectory,
   }) async => switch (accountId) {
-    null => (await const ClaudeGlobalConfigApi().read(environment: environment))?.oauthAccount?.emailAddress,
+    null => await const ClaudeGlobalConfigRepository(
+      api: ClaudeGlobalConfigApi(),
+    ).computerLoginEmail(environment: environment),
     _ => null,
   };
 

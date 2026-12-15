@@ -57,6 +57,39 @@ void main() {
       const {"claude": "me@example.com"},
     ]);
   });
+
+  test("reads the emails again when a sign-in completes, for an account and for the computer", () async {
+    final service = _FakeHarnessAccountService();
+    final lifecycle = _FakePluginLifecycleService(
+      emails: {("codex", "work"): "old@example.com", ("codex", null): "old-me@example.com"},
+    );
+    final listener = HarnessAccountsListener(harnessAccountService: service, pluginLifecycleService: lifecycle)
+      ..start();
+    addTearDown(listener.dispose);
+
+    service.accounts.add(const {
+      "codex": [HarnessAccountSummary(id: "work", label: "Work", email: null)],
+    });
+    lifecycle.ready.add(const ["codex"]);
+    await pumpEventQueue();
+    lifecycle.emails[("codex", "work")] = "new@example.com";
+    lifecycle.authentication.add((pluginId: "codex", progress: const PluginAuthenticationProgress.completed()));
+    await pumpEventQueue();
+    lifecycle.emails[("codex", null)] = "new-me@example.com";
+    lifecycle.authentication.add((
+      pluginId: "codex",
+      progress: const PluginAuthenticationProgress.failed(message: "x"),
+    ));
+    await pumpEventQueue();
+    expect(lifecycle.published.last.computerEmails, const {"codex": "old-me@example.com"});
+    lifecycle.authentication.add((pluginId: "codex", progress: const PluginAuthenticationProgress.completed()));
+    await pumpEventQueue();
+
+    expect(lifecycle.published[1].accounts, const {
+      "codex": [HarnessAccountSummary(id: "work", label: "Work", email: "new@example.com")],
+    });
+    expect(lifecycle.published.last.computerEmails, const {"codex": "new-me@example.com"});
+  });
 }
 
 class _FakeHarnessAccountService() implements HarnessAccountService {
@@ -72,10 +105,14 @@ class _FakeHarnessAccountService() implements HarnessAccountService {
 class _FakePluginLifecycleService({required final Map<(String, String?), String> emails})
     implements PluginLifecycleService {
   final StreamController<List<String>> ready = StreamController.broadcast();
+  final StreamController<PluginAuthenticationProgressUpdate> authentication = StreamController.broadcast();
   final List<({Map<String, List<HarnessAccountSummary>> accounts, Map<String, String> computerEmails})> published = [];
 
   @override
   Stream<List<String>> get readyPluginIds => ready.stream;
+
+  @override
+  Stream<PluginAuthenticationProgressUpdate> get authenticationProgress => authentication.stream;
 
   @override
   Future<String?> accountEmail({required String pluginId, required String? accountId}) async =>
