@@ -49,7 +49,9 @@ stays untouched.
 
 1. Plan, docs-only.
 2. Flutter 3.50.3 and Dart dependencies (shared, bridge, client) with codegen, SwiftPM and Fastlane.
-3. Android toolchain (AGP, Gradle, KGP, Google plugins, app-side Gradle deps).
+3. Android toolchain: no PR. Checked 2026-12-15, everything is already the latest stable
+   (AGP 9.5.3, KGP 2.5.0, google-services 4.6.0, Crashlytics 3.0.8, app-side deps); the
+   CI JDK stays 25. The step number is kept so the other titles stay stable.
 4. GitHub Actions, CI toolchains, Docker images, Node and pinned script tools.
 5. Grok Build 1.0.104 → 1.0.112.
 6. Antigravity 1.5.2 → 1.5.29, including the new archive layout.
@@ -81,6 +83,15 @@ Fastlane 2.243.0 with fastlane#30442 already shipped in `app-stores-metadata` #3
 ## Deferrals
 
 Filled in as steps report; each names its blocker.
+
+| Item | Current | Latest | Blocker |
+|---|---|---|---|
+| Gradle wrapper | 9.8.2 | 9.9.4 | KGP 2.5.0 supports Gradle only up to 9.8.1; take 9.9 once a KGP release lists it |
+
+Notes for step 8: AGP 9.5.3 builds through AGP's built-in Kotlin although KGP 2.5.0's table
+caps AGP at 9.4.1 (accepted); `desugar_jdk_libs` is published on Google Maven, not Maven
+Central, so the mvnrepository link in `client/app/android/app/build.gradle.kts` misleads
+version checks.
 
 ## Follow-ups
 
