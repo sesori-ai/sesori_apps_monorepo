@@ -2,6 +2,7 @@ import "dart:io" as io;
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:http/http.dart" as http;
+import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show
         BinaryDownloadClient,
@@ -15,8 +16,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
+import "../api/cursor_acp_api.dart";
 import "../api/cursor_session_storage_api.dart";
-import "../api/cursor_workspace_trust_api.dart";
 import "../cursor_binary.dart";
 import "../cursor_plugin_impl.dart";
 import "../repositories/cursor_session_storage_repository.dart";
@@ -159,7 +160,10 @@ class const CursorPluginDescriptor({
   String? _explicitBin(PluginConfig config) {
     final value = config.value(binOption)?.trim();
     if (value == null || value.isEmpty || value == CursorBinary.defaultBinary) return null;
-    return value;
+    // A relative path with folders is resolved against the launch directory,
+    // since Cursor processes run in project folders. A bare name stays a
+    // PATH lookup.
+    return p.isRelative(value) && p.split(value).length > 1 ? p.absolute(value) : value;
   }
 
   @override
@@ -457,24 +461,26 @@ class const CursorPluginDescriptor({
       environment: host.environment,
     );
 
+    // The bridge seeds the launch directory as an always-present project;
+    // the bridge itself owns all project/session persistence for this
+    // derive-style plugin, so the plugin needs no store of its own.
+    final launchDirectory = io.Directory.current.path;
     final cursor = (_buildPlugin ?? _defaultBuildPlugin)(
       binaryPath: binaryPath,
-      // The bridge seeds the launch directory as an always-present project;
-      // the bridge itself owns all project/session persistence for this
-      // derive-style plugin, so the plugin needs no store of its own.
-      launchDirectory: io.Directory.current.path,
+      launchDirectory: launchDirectory,
       apiEndpoint: apiEndpoint,
       processFactory: processFactory,
       sessionCleanupService: sessionCleanupService,
       workspaceTrust: CursorWorkspaceTrustService(
         repository: CursorWorkspaceTrustRepository(
-          api: CursorWorkspaceTrustApi(
-            binaryPath: binaryPath,
-            apiEndpoint: apiEndpoint,
+          api: CursorAcpApi(
+            launchSpec: CursorBinary.launchSpec(binary: binaryPath, cwd: launchDirectory, apiEndpoint: apiEndpoint),
             processFactory: processFactory,
+            pluginId: CursorPlugin.pluginId,
           ),
         ),
         homeDirectory: resolveUserHomeDirectory(environment: host.environment),
+        pluginId: CursorPlugin.pluginId,
       ),
       sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
     );

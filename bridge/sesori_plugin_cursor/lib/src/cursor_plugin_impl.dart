@@ -4,7 +4,7 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
-import "api/cursor_catalog_probe_api.dart";
+import "api/cursor_acp_api.dart";
 import "api/models/cursor_mcp_tool_dto.dart";
 import "cursor_approval_registry.dart";
 import "cursor_binary.dart";
@@ -65,12 +65,10 @@ class CursorPlugin._({
       cwd: launchDirectory,
       apiEndpoint: apiEndpoint,
     );
-    final catalogApi = CursorCatalogProbeApi(
-      client: AcpStdioClient(
-        launchSpec: launchSpec,
-        processFactory: processFactory,
-        logTag: "$pluginId-catalog",
-      ),
+    final catalogApi = CursorAcpApi(
+      launchSpec: launchSpec,
+      processFactory: processFactory,
+      pluginId: pluginId,
     );
     final catalogRepository = CursorCatalogRepository(
       api: catalogApi,

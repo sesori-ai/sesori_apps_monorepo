@@ -37,9 +37,14 @@ void main() {
 
   CursorWorkspaceTrustService service({required String? home}) => CursorWorkspaceTrustService(
     repository: CursorWorkspaceTrustRepository(
-      api: CursorWorkspaceTrustApi(binaryPath: "cursor-agent", apiEndpoint: null, processFactory: factory),
+      api: CursorAcpApi(
+        launchSpec: CursorBinary.launchSpec(cwd: "/launch", apiEndpoint: null),
+        processFactory: factory,
+        pluginId: CursorPlugin.pluginId,
+      ),
     ),
     homeDirectory: home,
+    pluginId: CursorPlugin.pluginId,
   );
 
   setUp(() async {

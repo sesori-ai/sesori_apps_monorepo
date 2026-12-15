@@ -22,13 +22,14 @@ Future<void> main(List<String> args) async {
     processFactory: defaultAcpProcessFactory,
     workspaceTrust: CursorWorkspaceTrustService(
       repository: CursorWorkspaceTrustRepository(
-        api: CursorWorkspaceTrustApi(
-          binaryPath: CursorBinary.defaultBinary,
-          apiEndpoint: null,
+        api: CursorAcpApi(
+          launchSpec: CursorBinary.launchSpec(cwd: cwd, apiEndpoint: null),
           processFactory: defaultAcpProcessFactory,
+          pluginId: CursorPlugin.pluginId,
         ),
       ),
       homeDirectory: resolveUserHomeDirectory(environment: Platform.environment),
+      pluginId: CursorPlugin.pluginId,
     ),
     sessionCleanupService: CursorSessionCleanupService(
       repository: CursorSessionStorageRepository(

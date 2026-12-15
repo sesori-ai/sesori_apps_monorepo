@@ -13,6 +13,7 @@ import "../repositories/cursor_workspace_trust_repository.dart";
 class CursorWorkspaceTrustService({
   required final CursorWorkspaceTrustRepository _repository,
   required final String? _homeDirectory,
+  required final String _pluginId,
 }) {
   /// Folders trusted, or being trusted, this run. A failed attempt is dropped
   /// so the next session in that folder tries again.
@@ -23,7 +24,7 @@ class CursorWorkspaceTrustService({
   Future<void> trust({required String directory}) {
     return _trusted[directory] ??= _trust(directory: directory).catchError((Object error, StackTrace stack) {
       _trusted.remove(directory);
-      Log.w("[cursor] could not trust $directory", error, stack);
+      Log.w("[$_pluginId] could not trust $directory", error, stack);
     });
   }
 
@@ -33,7 +34,7 @@ class CursorWorkspaceTrustService({
     final home = homeDirectory == null ? null : await _repository.resolveDirectory(directory: homeDirectory);
     final coversHome = home != null && (p.equals(resolved, home) || p.isWithin(resolved, home));
     if (p.rootPrefix(resolved) == resolved || coversHome) {
-      Log.w("[cursor] not trusting $resolved: the root, home and its parent folders are never trusted");
+      Log.w("[$_pluginId] not trusting $resolved: the root, home and its parent folders are never trusted");
       return;
     }
     await _repository.trust(directory: resolved);
