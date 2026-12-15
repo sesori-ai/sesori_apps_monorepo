@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:io" show Directory;
 
 import "package:acp_plugin/acp_plugin.dart";
+import "package:path/path.dart" as p;
 
 import "../cursor_binary.dart";
 import "models/cursor_available_models_dto.dart";
@@ -94,7 +95,8 @@ class CursorAcpApi({
   /// The folder's resolved path, which Cursor checks a session's folder by.
   Future<String> resolveDirectory({required String directory}) => Directory(directory).resolveSymbolicLinks();
 
-  /// Trusts the resolved folder [directory] in Cursor.
+  /// Trusts the resolved folder [directory] in Cursor. The binary must be an
+  /// absolute path.
   ///
   /// `cursor-agent acp --trust`, started in a folder, writes Cursor's own trust
   /// marker for that folder before it serves, so once that short-lived process
@@ -104,6 +106,10 @@ class CursorAcpApi({
   /// a folder name as commands. Cursor keys the marker by that working
   /// directory but checks a session's resolved path.
   Future<void> trustWorkspace({required String directory}) async {
+    // A bare name would be looked up in [directory] first on Windows.
+    if (!p.isAbsolute(_launchSpec.command)) {
+      throw StateError("Cursor binary ${_launchSpec.command} was not found; not starting it in $directory");
+    }
     final client = AcpStdioClient(
       launchSpec: AcpLaunchSpec(
         command: _launchSpec.command,

@@ -27,6 +27,18 @@ void main() {
     if (temporaryDirectory.existsSync()) temporaryDirectory.deleteSync(recursive: true);
   });
 
+  test("resolves a PATH command to its absolute path, or null when absent", () {
+    final bin = Directory(p.join(temporaryDirectory.path, "bin"))..createSync();
+    final runtime = File(p.join(bin.path, "runtime"))..writeAsStringSync("runtime");
+    final environment = {"PATH": "${p.join(temporaryDirectory.path, "missing")}:${bin.path}"};
+
+    expect(
+      posixLocator.resolve(executable: "runtime", environment: environment, workingDirectory: null),
+      runtime.path,
+    );
+    expect(posixLocator.resolve(executable: "absent", environment: environment, workingDirectory: null), isNull);
+  }, skip: Platform.isWindows ? "POSIX PATH separators" : false);
+
   test("finds a PATH file even when launching it could fail", () {
     File(p.join(temporaryDirectory.path, "runtime")).writeAsStringSync("#!/missing-interpreter\n");
 

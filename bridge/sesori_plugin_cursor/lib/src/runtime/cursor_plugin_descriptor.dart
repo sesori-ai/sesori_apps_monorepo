@@ -443,7 +443,7 @@ class const CursorPluginDescriptor({
     // Precedence: an explicit --cursor-bin wins, then whatever ensureRuntime
     // resolved (a recent PATH CLI or the pinned managed runtime), then the
     // bare PATH name so a failed resolution still produces a clear spawn error.
-    final binaryPath = _explicitBin(config) ?? host.provisionedRuntimePath ?? CursorBinary.defaultBinary;
+    final configuredBinary = _explicitBin(config) ?? host.provisionedRuntimePath ?? CursorBinary.defaultBinary;
     final rawEndpoint = config.value(apiEndpointOption)?.trim();
     final apiEndpoint = (rawEndpoint == null || rawEndpoint.isEmpty) ? null : rawEndpoint;
 
@@ -465,6 +465,17 @@ class const CursorPluginDescriptor({
     // the bridge itself owns all project/session persistence for this
     // derive-style plugin, so the plugin needs no store of its own.
     final launchDirectory = io.Directory.current.path;
+    // Pin the binary to an absolute path while the launch folder is the cwd:
+    // the trust process runs in project folders, and on Windows cmd.exe looks
+    // a bare name up in the cwd first, so a repo's own cursor-agent.cmd would
+    // run instead. A binary that is not found stays as given.
+    final binaryPath =
+        const IoHostExecutableLocator(platformIsWindows: null).resolve(
+          executable: configuredBinary,
+          environment: host.environment,
+          workingDirectory: launchDirectory,
+        ) ??
+        configuredBinary;
     final cursor = (_buildPlugin ?? _defaultBuildPlugin)(
       binaryPath: binaryPath,
       launchDirectory: launchDirectory,

@@ -9,13 +9,22 @@
 import "dart:io";
 
 import "package:cursor_plugin/cursor_plugin.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show IoHostExecutableLocator, resolveUserHomeDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 Future<void> main(List<String> args) async {
   final prompt = args.isEmpty ? "Reply with exactly: hello world" : args.first;
   final cwd = Directory.current.path;
+  final binary =
+      const IoHostExecutableLocator(platformIsWindows: null).resolve(
+        executable: CursorBinary.defaultBinary,
+        environment: Platform.environment,
+        workingDirectory: cwd,
+      ) ??
+      CursorBinary.defaultBinary;
   final plugin = CursorPlugin(
+    binaryPath: binary,
     sesoriMcp: null,
     launchDirectory: cwd,
     apiEndpoint: null,
@@ -23,7 +32,7 @@ Future<void> main(List<String> args) async {
     workspaceTrust: CursorWorkspaceTrustService(
       repository: CursorWorkspaceTrustRepository(
         api: CursorAcpApi(
-          launchSpec: CursorBinary.launchSpec(cwd: cwd, apiEndpoint: null),
+          launchSpec: CursorBinary.launchSpec(binary: binary, cwd: cwd, apiEndpoint: null),
           processFactory: defaultAcpProcessFactory,
           pluginId: CursorPlugin.pluginId,
         ),

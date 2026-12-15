@@ -96,6 +96,7 @@ class CursorPlugin._({
       catalogService: catalogService,
       catalogTracker: catalogTracker,
       commandTracker: commandTracker,
+      workspaceTrust: workspaceTrust,
       launchDirectory: launchDirectory,
     );
     // The mapper needs the plugin's active-turn resolver and the plugin is

@@ -35,17 +35,18 @@ void main() {
     return process;
   }
 
-  CursorWorkspaceTrustService service({required String? home}) => CursorWorkspaceTrustService(
-    repository: CursorWorkspaceTrustRepository(
-      api: CursorAcpApi(
-        launchSpec: CursorBinary.launchSpec(cwd: "/launch", apiEndpoint: null),
-        processFactory: factory,
+  CursorWorkspaceTrustService service({required String? home, String binary = "/opt/cursor/cursor-agent"}) =>
+      CursorWorkspaceTrustService(
+        repository: CursorWorkspaceTrustRepository(
+          api: CursorAcpApi(
+            launchSpec: CursorBinary.launchSpec(binary: binary, cwd: "/launch", apiEndpoint: null),
+            processFactory: factory,
+            pluginId: CursorPlugin.pluginId,
+          ),
+        ),
+        homeDirectory: home,
         pluginId: CursorPlugin.pluginId,
-      ),
-    ),
-    homeDirectory: home,
-    pluginId: CursorPlugin.pluginId,
-  );
+      );
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp("cursor-trust-");
@@ -72,6 +73,13 @@ void main() {
     expect(spawned, hasLength(1));
     expect(spawned.single.cwd, resolved);
     expect(spawned.single.args, ["acp", "--trust"]);
+  });
+
+  test("never starts a bare binary name in the project folder", () async {
+    // On Windows cmd.exe would find a repo's own cursor-agent.cmd first.
+    await service(home: temp.path, binary: "cursor-agent").trust(directory: project);
+
+    expect(spawned, isEmpty);
   });
 
   test("passes a folder name with shell characters only as the working directory", () async {
