@@ -128,7 +128,6 @@ _PluginManagementMetadata _$PluginManagementMetadataFromJson(Map json) =>
         json['accountDefaultName'],
         unknownValue: HarnessAccountDefaultName.unknown,
       ),
-      supportsSignInAgain: json['supportsSignInAgain'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$PluginManagementMetadataToJson(
@@ -155,7 +154,6 @@ Map<String, dynamic> _$PluginManagementMetadataToJson(
   'accountsSupport': ?_$HarnessAccountsSupportEnumMap[instance.accountsSupport],
   'accountDefaultName':
       ?_$HarnessAccountDefaultNameEnumMap[instance.accountDefaultName],
-  'supportsSignInAgain': instance.supportsSignInAgain,
 };
 
 const _$PluginRuntimeStateEnumMap = {
@@ -195,6 +193,7 @@ const _$PluginManagementCapabilityEnumMap = {
   PluginManagementCapability.install: 'install',
   PluginManagementCapability.authentication: 'authentication',
   PluginManagementCapability.accounts: 'accounts',
+  PluginManagementCapability.signInAgain: 'signInAgain',
   PluginManagementCapability.unknown: 'unknown',
 };
 

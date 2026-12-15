@@ -1585,7 +1585,7 @@ class PluginLifecycleService({
       managementCapabilities: {
         for (final capability in _managementCapabilitiesForPluginId(pluginId: plugin.id))
           if (_isManagementCapabilityAvailable(pluginId: plugin.id, capability: capability))
-            ?_mapManagementCapability(capability: capability),
+            _mapManagementCapability(capability: capability),
       },
       mcpScopes: {for (final scope in plugin.mcpScopes) _mapMcpScope(scope: scope)},
       actionHint: setup.actionHint ?? _managementActionHint(snapshot.state),
@@ -1601,15 +1601,10 @@ class PluginLifecycleService({
         PluginAccountDefaultName.numbered => HarnessAccountDefaultName.numbered,
         null => null,
       },
-      supportsSignInAgain: _supportsManagementCapability(
-        pluginId: plugin.id,
-        capability: PluginControlCapability.signInAgain,
-      ),
     );
   }
 
-  /// Null for a capability the row reports in its own field.
-  PluginManagementCapability? _mapManagementCapability({required PluginControlCapability capability}) =>
+  PluginManagementCapability _mapManagementCapability({required PluginControlCapability capability}) =>
       switch (capability) {
         PluginControlCapability.lifecycle => PluginManagementCapability.lifecycle,
         PluginControlCapability.setupRefresh => PluginManagementCapability.setupRefresh,
@@ -1617,7 +1612,7 @@ class PluginLifecycleService({
         PluginControlCapability.install => PluginManagementCapability.install,
         PluginControlCapability.authentication => PluginManagementCapability.authentication,
         PluginControlCapability.accounts => PluginManagementCapability.accounts,
-        PluginControlCapability.signInAgain => null,
+        PluginControlCapability.signInAgain => PluginManagementCapability.signInAgain,
       };
 
   McpScopeKind _mapMcpScope({required PluginMcpScopeKind scope}) => switch (scope) {

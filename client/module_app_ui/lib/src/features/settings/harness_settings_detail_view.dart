@@ -474,7 +474,9 @@ class const _HarnessAccounts({
             icon: TablerRegular.device_desktop,
             title: Text(loc.harnessAccountsComputerLogin),
             // A harness that is not ready signs the computer in from its setup rows.
-            trailing: plugin.supportsSignInAgain && plugin.setup.state == PluginSetupState.ready
+            trailing:
+                plugin.managementCapabilities.contains(PluginManagementCapability.signInAgain) &&
+                    plugin.setup.state == PluginSetupState.ready
                 ? PregoAnchorMenu(
                     flat: true,
                     placement: PregoMenuPlacement.belowRightAligned,

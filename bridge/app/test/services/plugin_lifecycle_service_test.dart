@@ -608,7 +608,10 @@ void main() {
     test("a ready harness refuses it without support, and reports no support", () {
       final service = readyService(capabilities: const {PluginControlCapability.authentication});
 
-      expect(service.managementSnapshot.plugins.single.supportsSignInAgain, isFalse);
+      expect(
+        service.managementSnapshot.plugins.single.managementCapabilities,
+        isNot(contains(PluginManagementCapability.signInAgain)),
+      );
       expect(
         () => service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
         throwsA(
@@ -628,10 +631,9 @@ void main() {
       );
       repository.alreadyRunning = true;
 
-      expect(service.managementSnapshot.plugins.single.supportsSignInAgain, isTrue);
       expect(
         service.managementSnapshot.plugins.single.managementCapabilities,
-        {PluginManagementCapability.authentication},
+        {PluginManagementCapability.authentication, PluginManagementCapability.signInAgain},
       );
       expect(await signIn(service: service), const PluginAuthenticationProgress.completed());
       expect(repository.authenticationTargets.single, isA<PluginAuthenticationComputerTarget>());

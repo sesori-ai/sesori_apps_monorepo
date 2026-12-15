@@ -62,7 +62,6 @@ void main() {
         "managementCapabilities",
         "mcpScopes",
         "accounts",
-        "supportsSignInAgain",
       ]),
     );
     expect(json["snapshotToken"], "snapshot-token");
@@ -147,11 +146,22 @@ void main() {
     expect(future.accountDefaultName, HarnessAccountDefaultName.unknown);
   });
 
-  test("sign-in-again support round-trips, and older payloads read it as false", () {
-    final json = plugin.copyWith(supportsSignInAgain: true).toJson();
+  test("sign-in-again support round-trips, and older payloads lack it", () {
+    final json = plugin
+        .copyWith(
+          managementCapabilities: {...plugin.managementCapabilities, PluginManagementCapability.signInAgain},
+        )
+        .toJson();
 
-    expect(PluginManagementMetadata.fromJson(json).supportsSignInAgain, isTrue);
-    expect(PluginManagementMetadata.fromJson(json..remove("supportsSignInAgain")).supportsSignInAgain, isFalse);
+    expect(json["managementCapabilities"], contains("signInAgain"));
+    expect(
+      PluginManagementMetadata.fromJson(json).managementCapabilities,
+      contains(PluginManagementCapability.signInAgain),
+    );
+    expect(
+      PluginManagementMetadata.fromJson(plugin.toJson()).managementCapabilities,
+      isNot(contains(PluginManagementCapability.signInAgain)),
+    );
   });
 
   test("an add-account request carries an optional label", () {

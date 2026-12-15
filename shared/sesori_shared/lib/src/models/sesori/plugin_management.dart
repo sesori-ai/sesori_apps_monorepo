@@ -58,6 +58,12 @@ enum PluginManagementCapability() {
   /// The harness can run sessions on added accounts beside the computer's
   /// own login. Older apps read it as [unknown] and show no account UI.
   accounts,
+
+  /// The computer's own login can be signed in again while the harness is
+  /// ready, replacing the login it has.
+  // COMPATIBILITY 2026-12-15 (v2.0.0): bridges before it never send it, which
+  // honestly means no sign-in again; older apps read it as [unknown].
+  signInAgain,
   unknown,
 }
 
@@ -234,13 +240,6 @@ sealed class PluginManagementMetadata with _$PluginManagementMetadata {
     /// accounts; older bridges omit it, which reads the same.
     @JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown)
     required HarnessAccountDefaultName? accountDefaultName,
-
-    /// Whether the computer's own login can be signed in again while the
-    /// harness is ready, replacing the login it has.
-    // COMPATIBILITY 2026-12-15 (v2.0.0): Bridges before this field omit it and
-    // refuse a sign-in of a ready harness, so it reads as false. Remove
-    // @Default once the minimum supported bridge always sends it.
-    @Default(false) bool supportsSignInAgain,
   }) = _PluginManagementMetadata;
 
   factory fromJson(Map<String, dynamic> json) => _$PluginManagementMetadataFromJson(json);

@@ -1491,6 +1491,9 @@ void main() {
       );
     });
 
+    final signInAgain = codex.copyWith(
+      managementCapabilities: {...codex.managementCapabilities, PluginManagementCapability.signInAgain},
+    );
     final computerActions = find.byKey(Key("harness_computer_login_actions_${Harness.codex.name}"));
     final computerSignIn = find.byKey(Key("harness_computer_login_sign_in_${Harness.codex.name}"));
 
@@ -1501,7 +1504,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(computerActions, findsNothing);
 
-      publish(plugins: [codex.copyWith(supportsSignInAgain: true)]);
+      publish(plugins: [signInAgain]);
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       expect(computerActions, findsOneWidget);
@@ -1510,7 +1513,7 @@ void main() {
       publish(
         plugins: [
           codex.copyWith(
-            supportsSignInAgain: true,
+            managementCapabilities: signInAgain.managementCapabilities,
             setup: codex.setup.copyWith(state: PluginSetupState.authenticationRequired),
           ),
         ],
@@ -1523,7 +1526,7 @@ void main() {
     testWidgets("Sign in again on the computer's login targets the computer", (tester) async {
       phone(tester: tester);
       stubStart();
-      publish(plugins: [codex.copyWith(supportsSignInAgain: true)]);
+      publish(plugins: [signInAgain]);
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
 
@@ -1545,7 +1548,7 @@ void main() {
 
     testWidgets("Sign in again on the computer's login says why while the harness installs", (tester) async {
       phone(tester: tester);
-      publish(plugins: [codex.copyWith(supportsSignInAgain: true)]);
+      publish(plugins: [signInAgain]);
       installs.add({
         Harness.codex.name: const PluginInstallState.inProgress(
           progress: PluginInstallProgress.downloading(percent: 40, receivedBytes: null, totalBytes: null),
