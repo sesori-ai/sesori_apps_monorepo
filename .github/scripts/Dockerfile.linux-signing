@@ -1,4 +1,4 @@
 # Shared native Fedora 44 pin for CLI/desktop signing, RPM packaging and install fixtures.
-FROM registry.fedoraproject.org/fedora@sha256:cf8ee9c9b81ace2c8f9d8d61508bbced7deba4c98d683b5635633c2f8c796bf7
+FROM registry.fedoraproject.org/fedora@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625
 RUN dnf install -y python3 gnupg2 rpm-sign rpm-build && dnf clean all
 WORKDIR /workspace
