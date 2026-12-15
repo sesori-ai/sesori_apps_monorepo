@@ -15,4 +15,4 @@ dev_dependencies:
   freezed: ^4.0.3
   json_serializable: ^6.15.2
   build_runner: any
-  test: ^1.33.0
+  test: ^1.34.0

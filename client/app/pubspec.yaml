@@ -28,17 +28,17 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.13.0
+  material_ui: ^1.14.0
   cupertino_ui: ^1.1.8
 
-  liquid_glass_widgets: 1.26.0
-  http: ^1.6.0
+  liquid_glass_widgets: 1.29.0
+  http: ^1.7.0
   rxdart: ^0.28.0
   flutter_bloc: ^9.1.3
-  go_router: ^18.2.0
+  go_router: ^18.2.1
   get_it: ^9.3.0
   injectable: ^3.0.0
-  flutter_markdown_plus: ^1.0.12
+  flutter_markdown_plus: ^1.1.0
   sesori_shared:
     path: ../../shared/sesori_shared
   sesori_auth:
@@ -59,14 +59,14 @@ dependencies:
   package_info_plus: ^10.2.2
   path: any
   path_provider: ^2.1.6
-  firebase_core: ^5.2.0
-  firebase_analytics: ^13.1.0
-  firebase_app_installations: ^0.5.2
-  firebase_crashlytics: ^6.1.0
-  firebase_messaging: ^17.1.0
-  firebase_remote_config: ^7.1.0
+  firebase_core: ^5.3.0
+  firebase_analytics: ^13.2.0
+  firebase_app_installations: ^0.5.3
+  firebase_crashlytics: ^6.2.0
+  firebase_messaging: ^17.2.0
+  firebase_remote_config: ^7.2.0
   singular_flutter_sdk: ^1.9.1
-  flutter_local_notifications: ^23.0.4
+  flutter_local_notifications: ^23.1.0
   sign_in_with_apple: ^8.2.0
   crypto: ^3.0.8
   image_picker: ^1.2.4
@@ -81,7 +81,7 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
-  flutter_svg: ^2.5.1
+  flutter_svg: ^2.6.0
   injectable_generator: ^3.1.4
   bloc_test: ^10.0.2
   build_runner: ^2.16.2
@@ -94,7 +94,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  vector_graphics_compiler: ^1.3.8
+  vector_graphics_compiler: ^1.3.9
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
