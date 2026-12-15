@@ -25,8 +25,8 @@ covered. Release channels were checked on 2026-12-15.
 | Hermes Agent | 1.0.4 | 1.0.4 (`v1.0.4`) | 0.20.0 | None, already newest | — |
 | Pi | 1.10.0 | 1.10.0 (`v1.10.0`, npm) | 0.99.0 | None, already newest | — |
 | Oh My Pi | 19.6.1 | 19.6.1 (`v19.6.1`) | 17.2.13 | None, already newest | — |
-| DeepSeek | adapter 0.3.0 (dsh 0.2.2-rc.5) | dsh `next` 0.3.0-rc.2 | 0.1.5 | Adapter release, then step 7 | Pending |
-| Grok Build | 1.0.104 | 1.0.112 (`x.ai/cli/stable`) | 1.0.5 | Step 5 | Pending |
+| DeepSeek | adapter 0.3.0 (dsh 0.2.2-rc.5) | adapter 0.3.1 (dsh `next` 0.3.0-rc.2) | 0.1.5 | sesori-deepseek-acp#37 + step 7 (#3360) | Live pass (sandbox, 9router): managed install, initialize, new, prompt, load in a fresh process |
+| Grok Build | 1.0.104 | 1.0.112 (`x.ai/cli/stable`) | 1.0.5 | Step 5 (#3356, merged) | Live pass (sandbox, 9router): initialize, new, prompt, list, load in a fresh process, close |
 | Muse Code | 1.4.28 | 1.4.28 (ACP registry `muse-code`) | 1.4.28 | None, already newest | — |
 
 Antigravity 1.5.29 replaces the `agy-acp-server-*.zip` server/harness pair on
@@ -80,7 +80,7 @@ stays untouched.
 6. Antigravity 1.5.2 → 1.5.29: held, no PR in this run (sign-in blocker above). The
    step number is kept so the other titles stay stable.
 7. DeepSeek: pin the `sesori-deepseek-acp` release that embeds dsh 0.3.0-rc.2 (adapter
-   0.3.1 from sesori-deepseek-acp#37, released as tag `v0.3.1` after it merges).
+   0.3.1 from sesori-deepseek-acp#37, released as tag `v0.3.1` on merge commit 425147984c; #3360).
 8. Retire this plan, record the dated run in the regression doc, and correct the skills (Muse inventory and any release-channel changes found).
 
 Steps 2–7 touch separate files and run in parallel. Step 7 waits for the
@@ -174,7 +174,8 @@ version checks. Also for step 8:
   `flutter build macos --debug` and `flutter build ios --simulator --debug` to the checks.
 - harnesses.md DeepSeek: the producer's Node sha256s are for `.tar.xz` on darwin and
   linux and `.zip` on Windows; `npm pack`/install of an RC under two days old needs
-  `--min-release-age=0`.
+  `--min-release-age=0`. Under `env -i` the asdf dart shim exits 126: use the real
+  installed dart path for live checks.
 - Hard rule near the top of BOTH update-dependencies and update-backend-runtimes SKILL.md
   (Sesori rule, 2026-12-15): refresh and dependency work never reads credential files
   (`~/.npmrc`, `~/.netrc`, `.env*`, `~/.config/gh/hosts.yml`, token files), not even
