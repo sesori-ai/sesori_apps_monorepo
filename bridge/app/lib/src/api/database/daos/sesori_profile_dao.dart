@@ -26,6 +26,12 @@ class SesoriProfileDao({required AppDatabase database})
     return (select(sesoriProfilesTable)..where((row) => row.id.equals(id))).getSingleOrNull();
   }
 
+  Future<void> setOrchestratorAccount({required String id, required String? accountId}) async {
+    await (update(sesoriProfilesTable)..where((row) => row.id.equals(id))).write(
+      SesoriProfilesTableCompanion(orchestratorAccountId: Value(accountId)),
+    );
+  }
+
   Future<bool> hasProfiles() async {
     final query = selectOnly(sesoriProfilesTable)
       ..addColumns([sesoriProfilesTable.id])

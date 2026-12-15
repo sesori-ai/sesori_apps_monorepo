@@ -233,6 +233,7 @@ import "routing/open_project_handler.dart";
 import "routing/patch_bridge_settings_handler.dart";
 import "routing/patch_plugin_idle_timeout_handler.dart";
 import "routing/plugin_authentication_handlers.dart";
+import "routing/post_agent_account_handler.dart";
 import "routing/post_agent_harness_handler.dart";
 import "routing/post_agent_model_handler.dart";
 import "routing/post_agent_pause_handlers.dart";
@@ -1374,6 +1375,7 @@ class Orchestrator({
       abort: sessionAbortService,
       sends: sessionSendService,
       prompts: sessionPromptService,
+      harnessAccounts: harnessAccountService,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[
@@ -1573,6 +1575,7 @@ class Orchestrator({
         PostAgentResumeHandler(agents: sesoriAgentService),
         PostAgentModelHandler(agents: sesoriAgentService),
         PostAgentHarnessHandler(agents: sesoriAgentService),
+        PostAgentAccountHandler(agents: sesoriAgentService),
         GetAgentWorkHandler(work: workListService),
         GetCalendarHandler(duties: dutyService),
         GetAgentSkillsHandler(learning: learningService),

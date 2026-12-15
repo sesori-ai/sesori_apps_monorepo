@@ -39,7 +39,8 @@ default and keeps working unchanged.
     sessions it affects.
   - Q5 B: sessions started from the app default to the last account picked for that harness; agents use the
     computer's login unless the orchestrator names an account.
-  - Q6 A: an existing session's account is fixed in phase 1; no switching.
+  - Q6 A: an existing session's account is fixed in phase 1; no switching. Reversed by the user decision
+    2026-12-15: an agent's or the orchestrator's account can be switched from the app (`POST /agents/:id/account`).
   - Q7 B: Codex suggests the account email as the name; Claude asks the user for a name.
 - **Follow-up decisions (Sesori, 2026-12-14, from the step 1 retrospective):**
   - Scheduled tasks are deferred: phase 1 scheduled runs use the computer's login, and `ScheduledTask` gets no
@@ -263,8 +264,8 @@ all required:
 - **Routing:** `CodexAccountServerService` keeps the `threadId → accountId` map and gives the plugin a routing
   transport: a request naming a thread goes to that thread's server, everything else (and names, archiving,
   `thread/delete`, MCP sign-in) to the shared one. A thread an account server reports first (a sub-agent) lives
-  there. Invariant: a thread is resident on at most one server. A session's account is fixed (Q6 A):
-  `CodexSessionService.useAccount` resolves the account from the session's binding, which reads null once its account
+  there. Invariant: a thread is resident on at most one server. `CodexSessionService.useAccount` resolves the account
+  from the session's binding, which changes when the user switches an agent's account and reads null once its account
   is removed (Q4 A), so the session moves to the shared server and its next turn resumes there; a sub-agent follows its
   root session. Server request ids carry the server process, and a process that exits or stops withdraws its open
   questions and approvals, so no answer reaches a restarted server.
@@ -386,7 +387,7 @@ and 8 run `architecture-implementation-review` (they change contracts or add pro
   `threadId → accountId` routing entry for resident threads.
 - **Deliberately not added:** separate config dirs (a Codex account home only links the shared entries); Codex token
   handling; API-key accounts; account email lookup for Claude; renaming;
-  switching the account of an existing session (Q6 A); automatic account switching on quota; Windows Claude and Codex accounts;
+  switching the account of a plain (non-agent) session; automatic account switching on quota; Windows Claude and Codex accounts;
   any generic account provider for other harnesses.
 
 ## 7. Cleanup assessment
@@ -396,7 +397,8 @@ sets `CLAUDE_CODE_OAUTH_TOKEN` is rewritten in step 8.
 
 ## 8. Later phases (Claude Code and Codex only, rough)
 
-- Switch an existing session or agent to another account (respawn with the new credential), deferred by Q6 A.
+- Switch a plain (non-agent) session to another account. Agents and the orchestrator can already switch (user
+  decision 2026-12-15).
 - Offer another account when a turn hits a quota (pairs with quota auto-continuation).
 - Show per-account usage and plan where the harness exposes it.
 - Rename accounts; re-sign-in reminders before a Claude token's one-year expiry.

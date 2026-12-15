@@ -1396,6 +1396,22 @@ class SessionRepository({
     return stored ? await getCatalogSession(sessionId: sessionId) : null;
   }
 
+  /// Puts [sessionId] on the harness account [accountId] (null: the
+  /// computer's own login), which its next harness process runs on, together
+  /// with [alongside] in one transaction, and returns the updated catalog
+  /// session, or null when it is not stored.
+  Future<Session?> setAccount({
+    required String sessionId,
+    required String? accountId,
+    required Future<void> Function()? alongside,
+  }) async {
+    await _sessionDao.attachedDatabase.transaction(() async {
+      await _sessionDao.setAccount(sessionId: sessionId, accountId: accountId);
+      await alongside?.call();
+    });
+    return await getCatalogSession(sessionId: sessionId);
+  }
+
   /// Pins or unpins the session and returns the updated catalog session, or
   /// null when no row was written: the session is not stored, or a pin
   /// targeted a child or an archived session.

@@ -21,7 +21,9 @@ mixin _$SesoriAgentList {
 /// and effort an agent runs on.
  bool get supportsSetModel;/// The harnesses an agent can move to with `POST /agents/:id/harness`,
 /// the ones `GET /sesori` lists.
- List<SesoriEligibleHarness> get harnesses;
+ List<SesoriEligibleHarness> get harnesses;/// Whether the bridge has `POST /agents/:id/account`, which puts an agent
+/// or the orchestrator on another account of its harness.
+ bool get supportsSetAccount;
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -35,20 +37,20 @@ $SesoriAgentListCopyWith<SesoriAgentList> get copyWith => _$SesoriAgentListCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentList;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&(identical(other.supportsSetModel, _this.supportsSetModel) || other.supportsSetModel == _this.supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _this.harnesses));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&(identical(other.supportsSetModel, _this.supportsSetModel) || other.supportsSetModel == _this.supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _this.harnesses)&&(identical(other.supportsSetAccount, _this.supportsSetAccount) || other.supportsSetAccount == _this.supportsSetAccount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriAgentList;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),_this.supportsSetModel,const DeepCollectionEquality().hash(_this.harnesses));
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),_this.supportsSetModel,const DeepCollectionEquality().hash(_this.harnesses),_this.supportsSetAccount);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentList;
-  return 'SesoriAgentList(agents: ${_this.agents}, supportsSetModel: ${_this.supportsSetModel}, harnesses: ${_this.harnesses})';
+  return 'SesoriAgentList(agents: ${_this.agents}, supportsSetModel: ${_this.supportsSetModel}, harnesses: ${_this.harnesses}, supportsSetAccount: ${_this.supportsSetAccount})';
 }
 
 
@@ -59,7 +61,7 @@ abstract mixin class $SesoriAgentListCopyWith<$Res>  {
   factory $SesoriAgentListCopyWith(SesoriAgentList value, $Res Function(SesoriAgentList) _then) = _$SesoriAgentListCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses
+ List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses, bool supportsSetAccount
 });
 
 
@@ -76,12 +78,13 @@ class _$SesoriAgentListCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,Object? supportsSetAccount = null,}) {
   return _then(SesoriAgentList(
 agents: null == agents ? _self.agents : agents // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,supportsSetModel: null == supportsSetModel ? _self.supportsSetModel : supportsSetModel // ignore: cast_nullable_to_non_nullable
 as bool,harnesses: null == harnesses ? _self.harnesses : harnesses // ignore: cast_nullable_to_non_nullable
-as List<SesoriEligibleHarness>,
+as List<SesoriEligibleHarness>,supportsSetAccount: null == supportsSetAccount ? _self.supportsSetAccount : supportsSetAccount // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -93,7 +96,7 @@ as List<SesoriEligibleHarness>,
 @JsonSerializable()
 
 class _SesoriAgentList implements SesoriAgentList {
-  const _SesoriAgentList({required  List<SesoriAgentSummary> agents, this.supportsSetModel = false,  List<SesoriEligibleHarness> harnesses = const <SesoriEligibleHarness>[]}): _agents = agents,_harnesses = harnesses;
+  const _SesoriAgentList({required  List<SesoriAgentSummary> agents, this.supportsSetModel = false,  List<SesoriEligibleHarness> harnesses = const <SesoriEligibleHarness>[], this.supportsSetAccount = false}): _agents = agents,_harnesses = harnesses;
   factory _SesoriAgentList.fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
 
 /// Oldest first.
@@ -119,6 +122,9 @@ class _SesoriAgentList implements SesoriAgentList {
   return EqualUnmodifiableListView(_harnesses);
 }
 
+/// Whether the bridge has `POST /agents/:id/account`, which puts an agent
+/// or the orchestrator on another account of its harness.
+@override@JsonKey() final  bool supportsSetAccount;
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
@@ -133,18 +139,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents)&&(identical(other.supportsSetModel, supportsSetModel) || other.supportsSetModel == supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents)&&(identical(other.supportsSetModel, supportsSetModel) || other.supportsSetModel == supportsSetModel)&&const DeepCollectionEquality().equals(other.harnesses, _harnesses)&&(identical(other.supportsSetAccount, supportsSetAccount) || other.supportsSetAccount == supportsSetAccount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),supportsSetModel,const DeepCollectionEquality().hash(_harnesses));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),supportsSetModel,const DeepCollectionEquality().hash(_harnesses),supportsSetAccount);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentList(agents: $agents, supportsSetModel: $supportsSetModel, harnesses: $harnesses)';
+    return 'SesoriAgentList(agents: $agents, supportsSetModel: $supportsSetModel, harnesses: $harnesses, supportsSetAccount: $supportsSetAccount)';
 }
 
 
@@ -155,7 +161,7 @@ abstract mixin class _$SesoriAgentListCopyWith<$Res> implements $SesoriAgentList
   factory _$SesoriAgentListCopyWith(_SesoriAgentList value, $Res Function(_SesoriAgentList) _then) = __$SesoriAgentListCopyWithImpl;
 @override @useResult
 $Res call({
- List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses
+ List<SesoriAgentSummary> agents, bool supportsSetModel, List<SesoriEligibleHarness> harnesses, bool supportsSetAccount
 });
 
 
@@ -172,12 +178,13 @@ class __$SesoriAgentListCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentList
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? supportsSetModel = null,Object? harnesses = null,Object? supportsSetAccount = null,}) {
   return _then(_SesoriAgentList(
 agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,supportsSetModel: null == supportsSetModel ? _self.supportsSetModel : supportsSetModel // ignore: cast_nullable_to_non_nullable
 as bool,harnesses: null == harnesses ? _self._harnesses : harnesses // ignore: cast_nullable_to_non_nullable
-as List<SesoriEligibleHarness>,
+as List<SesoriEligibleHarness>,supportsSetAccount: null == supportsSetAccount ? _self.supportsSetAccount : supportsSetAccount // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -853,6 +860,147 @@ $AgentModelCopyWith<$Res>? get model {
     return _then(_self.copyWith(model: value));
   });
 }
+}
+
+
+/// @nodoc
+mixin _$SetAgentAccountRequest {
+
+ String? get accountId;
+/// Create a copy of SetAgentAccountRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SetAgentAccountRequestCopyWith<SetAgentAccountRequest> get copyWith => _$SetAgentAccountRequestCopyWithImpl<SetAgentAccountRequest>(this as SetAgentAccountRequest, _$identity);
+
+  /// Serializes this SetAgentAccountRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SetAgentAccountRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetAgentAccountRequest&&(identical(other.accountId, _this.accountId) || other.accountId == _this.accountId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SetAgentAccountRequest;
+  return Object.hash(runtimeType,_this.accountId);
+}
+
+@override
+String toString() {
+  final _this = this as SetAgentAccountRequest;
+  return 'SetAgentAccountRequest(accountId: ${_this.accountId})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SetAgentAccountRequestCopyWith<$Res>  {
+  factory $SetAgentAccountRequestCopyWith(SetAgentAccountRequest value, $Res Function(SetAgentAccountRequest) _then) = _$SetAgentAccountRequestCopyWithImpl;
+@useResult
+$Res call({
+ String? accountId
+});
+
+
+
+
+}
+/// @nodoc
+class _$SetAgentAccountRequestCopyWithImpl<$Res>
+    implements $SetAgentAccountRequestCopyWith<$Res> {
+  _$SetAgentAccountRequestCopyWithImpl(this._self, this._then);
+
+  final SetAgentAccountRequest _self;
+  final $Res Function(SetAgentAccountRequest) _then;
+
+/// Create a copy of SetAgentAccountRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? accountId = freezed,}) {
+  return _then(SetAgentAccountRequest(
+accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SetAgentAccountRequest implements SetAgentAccountRequest {
+  const _SetAgentAccountRequest({required this.accountId});
+  factory _SetAgentAccountRequest.fromJson(Map<String, dynamic> json) => _$SetAgentAccountRequestFromJson(json);
+
+@override final  String? accountId;
+
+/// Create a copy of SetAgentAccountRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SetAgentAccountRequestCopyWith<_SetAgentAccountRequest> get copyWith => __$SetAgentAccountRequestCopyWithImpl<_SetAgentAccountRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SetAgentAccountRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetAgentAccountRequest&&(identical(other.accountId, accountId) || other.accountId == accountId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,accountId);
+}
+
+@override
+String toString() {
+    return 'SetAgentAccountRequest(accountId: $accountId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SetAgentAccountRequestCopyWith<$Res> implements $SetAgentAccountRequestCopyWith<$Res> {
+  factory _$SetAgentAccountRequestCopyWith(_SetAgentAccountRequest value, $Res Function(_SetAgentAccountRequest) _then) = __$SetAgentAccountRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String? accountId
+});
+
+
+
+
+}
+/// @nodoc
+class __$SetAgentAccountRequestCopyWithImpl<$Res>
+    implements _$SetAgentAccountRequestCopyWith<$Res> {
+  __$SetAgentAccountRequestCopyWithImpl(this._self, this._then);
+
+  final _SetAgentAccountRequest _self;
+  final $Res Function(_SetAgentAccountRequest) _then;
+
+/// Create a copy of SetAgentAccountRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? accountId = freezed,}) {
+  return _then(_SetAgentAccountRequest(
+accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
 }
 
 // dart format on

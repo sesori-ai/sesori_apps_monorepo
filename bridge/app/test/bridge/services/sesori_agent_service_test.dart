@@ -40,6 +40,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
+import "package:sesori_bridge/src/routing/post_agent_account_handler.dart";
 import "package:sesori_bridge/src/routing/post_agent_harness_handler.dart";
 import "package:sesori_bridge/src/routing/post_agent_model_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
@@ -299,6 +300,11 @@ void main() {
       files: const FilesystemApi(),
       directoryOf: ({required profileId, required dutyId}) => p.join(learningRoot.path, "duties", profileId, dutyId),
     );
+    final harnessAccounts = HarnessAccountService(
+      repository: accounts,
+      pluginLifecycleService: lifecycle,
+      random: Random(0),
+    );
     service = SesoriAgentService(
       agents: agents,
       duties: duties,
@@ -324,7 +330,7 @@ void main() {
         sessionCreation: creation,
         notices: _UnusedNotices(),
         plugins: lifecycle,
-        accounts: HarnessAccountService(repository: accounts, pluginLifecycleService: lifecycle, random: Random(0)),
+        accounts: harnessAccounts,
         legacyTasks: _UnusedLegacyTasks(),
         work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
       ),
@@ -344,6 +350,7 @@ void main() {
       sessionMutations: mutations,
       autoApproval: approvals,
       prompts: prompts,
+      harnessAccounts: harnessAccounts,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
     tools = AgentToolGroup(agents: service, outsideSessions: outsideSessions, worktrees: _UnusedAgentWorktreeService());
@@ -481,6 +488,134 @@ void main() {
     await succeeded(tool: "create_agent", sessionId: "orchestrator-a", arguments: inFolder("/work/site"));
     expect(projects.opened, ["/work/missing", "/work/file.txt", "/work/site"]);
     expect(creation.created.single.projectId, "/work/site-id");
+  });
+
+  group("POST /agents/:id/account", () {
+    Future<String?> accountOf({required String sessionId}) async =>
+        (await sessionRepository.getCatalogSession(sessionId: sessionId))?.accountId;
+
+    Future<RelayResponse> post({required String agentId, required String? accountId}) async {
+      final handler = PostAgentAccountHandler(agents: service);
+      final path = "/agents/$agentId/account";
+      final request = makeRequest(
+        "POST",
+        path,
+        body: jsonEncode(SetAgentAccountRequest(accountId: accountId).toJson()),
+      );
+      expect(handler.canHandle(request), isTrue);
+      try {
+        return await handler.routeInternal(
+          request: request,
+          targetParams: handler.extractTargetParams(target: Uri.parse(path)),
+        );
+      } on RelayResponse catch (error) {
+        // The router answers with an error response the handler throws.
+        return error;
+      }
+    }
+
+    setUp(() async {
+      await accounts.add(accountId: "work", pluginId: "fake", label: "Work");
+      await accounts.add(accountId: "elsewhere", pluginId: "other", label: "Elsewhere");
+    });
+
+    test("puts an agent on an account and back on the computer's login", () async {
+      final agent = await createAgent(name: "Reviewer");
+
+      final response = await post(agentId: agent.id, accountId: "work");
+      expect(response.status, 200);
+      expect(Session.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>).accountId, "work");
+      expect(await accountOf(sessionId: agent.sessionId), "work");
+
+      expect((await post(agentId: agent.id, accountId: null)).status, 200);
+      expect(await accountOf(sessionId: agent.sessionId), isNull);
+      // Only an agent's own profile keeps the orchestrator's account.
+      expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, isNull);
+    });
+
+    test("stops the running turn and lets go of the process before the account changes", () async {
+      final agent = await createAgent(name: "Reviewer");
+      continuations.cancelledSessions.clear();
+      plugin.releasedSessions.clear();
+      // Recorded, not asserted, in the hook: the release logs what it throws.
+      final atRelease = <({List<String> stopped, String? account})>[];
+      plugin.onReleaseSession = ({required sessionId}) async {
+        atRelease.add((
+          stopped: [...continuations.cancelledSessions],
+          account: await accountOf(sessionId: agent.sessionId),
+        ));
+      };
+
+      await service.setAccountForUser(agentId: agent.id, accountId: "work");
+
+      expect(plugin.releasedSessions, ["backend-${agent.sessionId}"]);
+      expect(atRelease.single.stopped, [agent.sessionId]);
+      expect(atRelease.single.account, isNull);
+      expect(await accountOf(sessionId: agent.sessionId), "work");
+
+      // The account it is on already changes nothing.
+      await service.setAccountForUser(agentId: agent.id, accountId: "work");
+      expect(plugin.releasedSessions, hasLength(1));
+    });
+
+    test("switching the orchestrator also keeps the account for its profile", () async {
+      final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a");
+      if (orchestrator == null) fail("profile A has no orchestrator");
+
+      expect((await post(agentId: orchestrator.id, accountId: "work")).status, 200);
+      expect(await accountOf(sessionId: "orchestrator-a"), "work");
+      expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, "work");
+      expect((await profiles.profileById(id: profileB))?.orchestratorAccountId, isNull);
+
+      expect((await post(agentId: orchestrator.id, accountId: null)).status, 200);
+      expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, isNull);
+    });
+
+    test("a failed profile write rolls the session back, and a retry writes both", () async {
+      final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a");
+      if (orchestrator == null) fail("profile A has no orchestrator");
+      await db.customStatement(
+        "CREATE TRIGGER fail_profile BEFORE UPDATE ON sesori_profiles BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      );
+
+      await expectLater(service.setAccountForUser(agentId: orchestrator.id, accountId: "work"), throwsA(anything));
+      expect(await accountOf(sessionId: "orchestrator-a"), isNull);
+      expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, isNull);
+
+      await db.customStatement("DROP TRIGGER fail_profile");
+      expect((await post(agentId: orchestrator.id, accountId: "work")).status, 200);
+      expect(await accountOf(sessionId: "orchestrator-a"), "work");
+      expect((await profiles.profileById(id: profileA))?.orchestratorAccountId, "work");
+    });
+
+    test("a process the harness keeps answers 409 and changes nothing", () async {
+      final agent = await createAgent(name: "Reviewer");
+      plugin.releaseOutcomes.add(PluginSessionRelease.kept);
+
+      final response = await post(agentId: agent.id, accountId: "work");
+      expect(response.status, 409);
+      expect(response.body, contains("still held"));
+      expect(await accountOf(sessionId: agent.sessionId), isNull);
+
+      expect((await post(agentId: agent.id, accountId: "work")).status, 200);
+      expect(await accountOf(sessionId: agent.sessionId), "work");
+    });
+
+    test("an unknown agent, or an account its harness does not have, answers 404 and changes nothing", () async {
+      final agent = await createAgent(name: "Reviewer");
+      continuations.cancelledSessions.clear();
+      plugin.releasedSessions.clear();
+
+      expect((await post(agentId: "missing", accountId: "work")).status, 404);
+      for (final accountId in ["missing", "elsewhere"]) {
+        final response = await post(agentId: agent.id, accountId: accountId);
+        expect(response.status, 404);
+        expect(response.body, contains("account not found"));
+      }
+      expect(await accountOf(sessionId: agent.sessionId), isNull);
+      expect(continuations.cancelledSessions, isEmpty);
+      expect(plugin.releasedSessions, isEmpty);
+    });
   });
 
   group("set_agent_model", () {
@@ -1879,6 +2014,7 @@ void main() {
           SesoriEligibleHarness(pluginId: "fake", name: "fake", available: true, unavailableReason: null),
           SesoriEligibleHarness(pluginId: "other", name: "other", available: true, unavailableReason: null),
         ],
+        supportsSetAccount: true,
       ),
     );
     final other = await get("/agents?profile=$profileB");

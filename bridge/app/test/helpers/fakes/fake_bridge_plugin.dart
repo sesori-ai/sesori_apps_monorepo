@@ -34,9 +34,13 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   /// [PluginSessionRelease.released] once they ran out.
   final List<PluginSessionRelease> releaseOutcomes = [];
 
+  /// Runs as [releaseSession] is called, to see what was stored by then.
+  Future<void> Function({required String sessionId})? onReleaseSession;
+
   @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
     releasedSessions.add(sessionId);
+    await onReleaseSession?.call(sessionId: sessionId);
     return releaseOutcomes.isEmpty ? PluginSessionRelease.released : releaseOutcomes.removeAt(0);
   }
 
