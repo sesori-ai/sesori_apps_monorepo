@@ -1,3 +1,6 @@
+import "dart:async";
+
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/cubits/splash/splash_cubit.dart";
@@ -63,6 +66,29 @@ void main() {
       expect(cubit.state, isA<SplashReady>());
       expect((cubit.state as SplashReady).route, isA<AppRouteLogin>());
       verifyNever(() => authSession.restoreSession());
+    });
+
+    test("times out a session check that never returns, and retry runs it again", () {
+      fakeAsync((async) {
+        final stuckRead = Completer<bool>();
+        when(authSession.hasLocallyValidSession).thenAnswer((_) => stuckRead.future);
+
+        final cubit = SplashCubit(authSession);
+        async.elapse(SplashCubit.sessionCheckTimeout - const Duration(milliseconds: 1));
+        expect(cubit.state, isA<SplashInitializing>());
+
+        async.elapse(const Duration(milliseconds: 1));
+        expect(cubit.state, isA<SplashTimedOut>());
+
+        when(authSession.hasLocallyValidSession).thenAnswer((_) async => false);
+        cubit.retry();
+        expect(cubit.state, isA<SplashInitializing>());
+        async.flushMicrotasks();
+
+        expect((cubit.state as SplashReady).route, isA<AppRouteLogin>());
+        unawaited(cubit.close());
+        async.flushMicrotasks();
+      });
     });
   });
 }

@@ -6,6 +6,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/core/di/analytics_runtime_bootstrap.dart";
+import "package:sesori_mobile/features/splash/startup_failed_app.dart";
 import "package:sesori_mobile/main.dart";
 
 class MockLocalNotificationClient() extends Mock implements LocalNotificationClient;
@@ -92,6 +93,7 @@ void main() {
       readAppearanceFn: readAppearance,
       readChatInputModeFn: readChatInputMode,
       runAppFn: runAppFn,
+      retryStartupFn: () async {},
     );
 
     // The shipped wrapper installs the Material resolver, not the OS fallback.
@@ -186,6 +188,7 @@ void main() {
       readAppearanceFn: () async => AppearanceMode.system,
       readChatInputModeFn: () async => ChatInputMode.textFirst,
       runAppFn: (_) => events.add("runApp"),
+      retryStartupFn: () async {},
     );
     await singularGateAttempted.future.timeout(const Duration(seconds: 2));
 
@@ -198,6 +201,41 @@ void main() {
       "singularAttribution.allow",
     ]);
   });
+
+  for (final hangs in [true, false]) {
+    testWidgets("startup that ${hangs ? "never finishes" : "throws"} before the first frame shows the retry screen", (
+      tester,
+    ) async {
+      Widget? launchedApp;
+
+      unawaited(
+        bootstrapSesoriApp(
+          shouldInitializeFirebase: false,
+          testMode: false,
+          configureDependenciesFn: () =>
+              hangs ? Completer<AnalyticsRuntimeBootstrap>().future : Future.error(StateError("DI failed")),
+          prepareSingularAttributionFn: () {},
+          applySingularCrawlGateFn: ({required crawlGate}) {},
+          startAttributionFn: () {},
+          startProductAnalyticsFn: () async {},
+          startFeedbackPromptFn: () {},
+          startFounderCallFn: () {},
+          startAnalyticsRouteListenerFn: () async {},
+          startNotificationStartupFn: () async {},
+          readAppearanceFn: () async => AppearanceMode.system,
+          readChatInputModeFn: () async => ChatInputMode.textFirst,
+          runAppFn: (app) => launchedApp = app,
+          retryStartupFn: () async {},
+        ),
+      );
+      await tester.pump(preFirstFrameTimeout);
+
+      expect(launchedApp, isA<StartupFailedApp>());
+      await tester.pumpWidget(launchedApp ?? const SizedBox());
+      expect(find.text("Sesori couldn't finish starting."), findsOneWidget);
+      expect(find.text("Retry"), findsOneWidget);
+    });
+  }
 
   for (final testMode in [false, true]) {
     test("test mode $testMode ${testMode ? "skips" : "starts"} the automatic prompts and "
@@ -225,6 +263,7 @@ void main() {
         readAppearanceFn: () async => AppearanceMode.system,
         readChatInputModeFn: () async => ChatInputMode.voiceFirst,
         runAppFn: (app) => launchedApp = app,
+        retryStartupFn: () async {},
       );
 
       final app = (launchedApp as GlassAdaptiveScope).child as SesoriApp;

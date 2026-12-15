@@ -2362,6 +2362,18 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get legalDocumentRetry;
 
+  /// Shown on the launch screen when app startup failed or took too long, above a retry button
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori couldn\'t finish starting.'**
+  String get startupProblemMessage;
+
+  /// Button on the launch screen that runs app startup again after it failed or took too long
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get startupProblemRetry;
+
   /// No description provided for @settingsClose.
   ///
   /// In en, this message translates to:

@@ -24,6 +24,7 @@ import "core/platform/singular_attribution_startup.dart";
 import "core/routing/app_router.dart";
 import "core/sesori_test_mode.dart";
 import "core/widgets/feedback_voice_input_scope.dart";
+import "features/splash/startup_failed_app.dart";
 import "firebase_options.dart";
 
 const _singularSdkKeyDefine = String.fromEnvironment("SESORI_SINGULAR_SDK_KEY");
@@ -82,15 +83,18 @@ void main() async {
     SystemUiMode.edgeToEdge,
     overlays: SystemUiOverlay.values,
   );
-  final firebaseEnabled = _supportsFirebase;
-  if (firebaseEnabled) {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  }
+  await _startSesoriApp();
+}
 
-  await bootstrapSesoriApp(
+Future<void> _startSesoriApp() {
+  final firebaseEnabled = _supportsFirebase;
+  return bootstrapSesoriApp(
     shouldInitializeFirebase: firebaseEnabled,
     testMode: sesoriTestMode,
     configureDependenciesFn: () async {
+      if (firebaseEnabled) {
+        await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      }
       final analyticsBootstrap = await configureDependencies(
         scope: clientPersistenceScope,
         firebaseEnabled: firebaseEnabled,
@@ -125,8 +129,18 @@ void main() async {
     readAppearanceFn: () => getIt<AppearanceStore>().read(),
     readChatInputModeFn: () => getIt<ChatInputModeStore>().read(),
     runAppFn: runApp,
+    retryStartupFn: () async {
+      // The failed attempt may have registered part of the graph.
+      await getIt.reset(dispose: false);
+      await _startSesoriApp();
+    },
   );
 }
+
+/// Longest wait for the work before the first frame. It normally takes well
+/// under a second; past this, startup shows a retry screen.
+@visibleForTesting
+const preFirstFrameTimeout = Duration(seconds: 15);
 
 /// With [testMode] (see [sesoriTestMode]) the automatic rating prompt and
 /// founder call sheet never start, and the composer leads with typing
@@ -146,29 +160,46 @@ Future<void> bootstrapSesoriApp({
   required Future<AppearanceMode> Function() readAppearanceFn,
   required Future<ChatInputMode> Function() readChatInputModeFn,
   required void Function(Widget app) runAppFn,
+  required Future<void> Function() retryStartupFn,
 }) async {
-  final analyticsBootstrap = await configureDependenciesFn();
-  prepareSingularAttributionFn();
-  await startProductAnalyticsFn();
-  if (!testMode) {
-    startFeedbackPromptFn();
-    startFounderCallFn();
-  }
-  await startAnalyticsRouteListenerFn();
-  if (shouldInitializeFirebase) {
-    unawaited(
-      startNotificationStartupFn().catchError((Object error, StackTrace stackTrace) {
-        loge("Error bootstrapping notification startup", error, stackTrace);
-      }),
-    );
+  Future<(AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode)> prepareFirstFrame() async {
+    final analyticsBootstrap = await configureDependenciesFn();
+    prepareSingularAttributionFn();
+    await startProductAnalyticsFn();
+    if (!testMode) {
+      startFeedbackPromptFn();
+      startFounderCallFn();
+    }
+    await startAnalyticsRouteListenerFn();
+    if (shouldInitializeFirebase) {
+      unawaited(
+        startNotificationStartupFn().catchError((Object error, StackTrace stackTrace) {
+          loge("Error bootstrapping notification startup", error, stackTrace);
+        }),
+      );
+    }
+
+    // Awaited: the persisted theme has to be in place before the first frame,
+    // otherwise a pinned light/dark choice flashes the device theme on launch.
+    // The chat input mode rides along concurrently — same store, and reading it
+    // here keeps the composer preference synchronous for the rest of the app.
+    // Both reads swallow their own failures, so the parallel wait cannot throw.
+    final (appearance, chatInputMode) = await (readAppearanceFn(), readChatInputModeFn()).wait;
+    return (analyticsBootstrap, appearance, chatInputMode);
   }
 
-  // Awaited: the persisted theme has to be in place before the first frame,
-  // otherwise a pinned light/dark choice flashes the device theme on launch.
-  // The chat input mode rides along concurrently — same store, and reading it
-  // here keeps the composer preference synchronous for the rest of the app.
-  // Both reads swallow their own failures, so the parallel wait cannot throw.
-  final (appearance, storedChatInputMode) = await (readAppearanceFn(), readChatInputModeFn()).wait;
+  // Android shows its native splash until Flutter draws the first frame, so a
+  // startup step that throws or never returns would keep the logo up until the
+  // app is killed. Bound the wait and draw a retry screen instead.
+  final (AnalyticsRuntimeBootstrap, AppearanceMode, ChatInputMode) prepared;
+  try {
+    prepared = await prepareFirstFrame().timeout(preFirstFrameTimeout);
+  } on Object catch (error, stackTrace) {
+    loge("Startup did not reach the first frame", error, stackTrace);
+    runAppFn(StartupFailedApp(onRetry: retryStartupFn));
+    return;
+  }
+  final (analyticsBootstrap, appearance, storedChatInputMode) = prepared;
   final chatInputMode = testMode ? ChatInputMode.textFirst : storedChatInputMode;
 
   final isImpeller = ui.ImageFilter.isShaderFilterSupported;
