@@ -1,0 +1,178 @@
+# Harness Accounts
+
+## Capability
+
+Several Claude Code and Codex logins on one bridge machine. Beside "This computer's login" (the harness's own
+login), the user can add accounts in harness settings, sign each in again, and remove it. Sesori's orchestrator and
+its agents run on one of these logins, and the user can switch them from the app. Only the login changes per account:
+config, skills, MCP servers, instructions and history stay shared.
+
+Plugin scope: every supporting production plugin, which is a plugin that declares `PluginControlCapability.accounts`. Today
+that is Claude Code and Codex, on macOS and Linux only. Every other harness shows no account UI.
+
+## Required Behavior
+
+### Wire and compatibility
+
+- Every account field is optional or defaulted:
+  - `PluginManagementMetadata`: `accounts`, `accountsSupport`, `accountDefaultName`, `computerAccountEmail`;
+  - `HarnessAccountSummary.email`;
+  - `Session.accountId`, `CreateSessionRequest.accountId`, `SessionOptionsResponse.lastUsedAccountId`;
+  - `SesoriSetupRequest.accountId`, `SesoriAgentList.supportsSetAccount`;
+  - the completed sign-in's `appliesAfterRestart`.
+- A v1.16.0 bridge omits all of these, and the app then shows no account UI. A v1.16.0 app ignores the new fields, and
+  its requests imply the computer's login.
+- `PluginManagementCapability.accounts` and `signInAgain` decode as `unknown` in older apps, which ignore them.
+- Routes:
+  - `POST /plugin/:id/accounts {label?}` starts an account sign-in.
+  - `POST /plugin/:id/accounts/:accountId/authentication` signs an account in again.
+  - `DELETE /plugin/:id/accounts/:accountId` removes an account.
+  - `GET /plugin/:id/accounts/:accountId/sessions/count` counts the account's unarchived sessions, agents and the
+    orchestrator included.
+  - `POST /agents/:id/account {accountId}` switches an agent or the orchestrator. A null `accountId` means the
+    computer's login.
+  - An unknown account answers 404 on every route.
+  - Code submit, progress and cancel reuse the existing authentication routes and SSE event.
+
+### Harness settings
+
+- On Claude Code and Codex, Settings > Harnesses > harness detail has an "Accounts" section.
+  - "This computer's login" comes first, then each added account, oldest first.
+  - A Windows bridge shows "Accounts aren't available on Windows yet." (`accountsSupport: unavailableOnThisPlatform`).
+  - A bridge that omits the fields shows no section.
+- "Add account" opens a sheet with one optional Name field, then the usual sign-in sheet.
+  - Codex's hint reads "Leave empty to use the account's email" (`accountEmail`). Claude Code's reads "Leave empty to
+    name it Account N" (`numbered`).
+  - An empty Codex name takes the login's email. An empty Claude name takes "Account N", one past the highest N in use.
+  - Adding needs the harness to be Ready (conflict `setupNotReady` otherwise).
+- Each account's "⋯" menu offers "Sign in again" and "Remove".
+  - Signing in again keeps the account's id and label, so its sessions stay valid. Only the login is replaced.
+- "This computer's login" offers "Sign in again" in the same menu, but only while the harness is Ready and the bridge
+  declares `signInAgain`. Codex restarts once it is idle, because a running Codex keeps the login it started with.
+  Claude does not restart, because each new CLI process reads the computer's login.
+  - When the harness is busy, the restart waits, and the success sheet adds "{harness} switches after it restarts."
+- One sign-in at a time per harness. The open sign-in row reads "Continue sign-in: Work", "…: new account" or
+  "…: This computer's login". A tap on "Add account", or on the computer "Log in" row, while another sign-in is open
+  answers "Finish or cancel the current sign-in first." The tap is never ignored.
+- Remove asks `Remove "<name>"?` and shows the session count:
+  - "N sessions use this account. They'll use this computer's login from their next turn."
+  - "No sessions use this account."
+  - "Couldn't check how many sessions use this account." (the count failed, or an older bridge answered 404). Remove is
+    still offered.
+- Removing an account:
+  - The plugin forgets the login first, then the row is deleted.
+  - Sessions and the remembered default on that account fall back to the computer's login (`ON DELETE SET NULL`).
+  - A running turn on the account ends as failed, with a row saying its account was removed.
+  - Removal refuses with 409 `inFlight` while that account is signing in.
+  - A sign-in again that completes after its account was removed fails, and the plugin forgets that login.
+
+### Account email
+
+- Where the harness keeps a login's email on the bridge machine, it shows as secondary text under the login's name: in
+  the settings rows, and in the account chooser under each choice, the computer's login included. The full rules are in
+  [plugin setup and lifecycle](plugin-setup-and-lifecycle.md) (Account email). Codex reads the ID token's email claim
+  for every login. Claude reads `.claude.json` for the computer's login only.
+- The emails are read again when the accounts change, when a harness becomes ready, and when a sign-in completes.
+
+### Sessions, agents and the orchestrator
+
+- Every session row carries a nullable `accountId`. Null means the computer's login.
+  - Agents and the orchestrator are sessions, so their account is their session's.
+  - Forks inherit the parent's account.
+  - Scheduled runs use the computer's login.
+- The 2.0 app starts no plain session. Its sessions come from Sesori: the orchestrator and its agents.
+- Orchestrator:
+  - `POST /sesori/setup` and `POST /sesori/profiles` take an optional `accountId`. The app sends none, so the
+    orchestrator starts on the computer's login.
+  - The profile remembers the orchestrator's account, so a recreated orchestrator never silently switches.
+- Agents:
+  - The `create_agent` MCP tool takes an optional `account`. Without one, the agent uses the computer's login.
+  - An unknown account returns "That harness has no such account. Find account ids with list_harnesses." and creates no
+    agent.
+  - `list_harnesses` lists each harness's accounts as `; accounts: Work (account: work), ...`.
+  - Moving an agent to another harness puts it on that harness's computer login.
+- Labels: a session on an added account shows "Codex (Work)":
+  - in the phone session header subtitle;
+  - in the desktop title detail;
+  - in the agent page subtitle, as "Codex (Work) · state".
+  The computer's login adds no label.
+- Switching an account, when the bridge sets `SesoriAgentList.supportsSetAccount`:
+  - The entry points are the agent page's account chip and the orchestrator's Account pill in the orbits picker. The
+    Account row at the top of its model picker opens the same chooser.
+  - The chooser lists "This computer's login" and each added account as "Codex (Work)". The current one is highlighted.
+    Picking it again just closes the chooser.
+  - The bridge checks that the account belongs to the session's harness, stops the running turn, releases the
+    session's process and stores the account. For the orchestrator it also writes the profile's account.
+  - The result shows as a toast. Each 409 refusal has its own message: `turnNotStopped`, `moveInProgress`,
+    `processKept`, and `unknown` (refused). A second tap while a switch is in flight answers "busy".
+- Claude Code launch:
+  - Each process on an account gets the account's token as `CLAUDE_CODE_OAUTH_TOKEN`. The computer's login is never
+    touched.
+  - An idle process whose account changed is replaced on its next prompt. A process with a turn in progress is kept.
+  - The details are in [Claude Code authentication](claude-code-authentication.md).
+- Codex launch:
+  - Each account runs its own stdio `codex app-server` with `CODEX_HOME=<plugin state>/accounts/<id>/home` and
+    `CODEX_SQLITE_HOME=<shared home>`.
+  - The account home keeps only its login files and links every other shared entry, so rollouts land in the shared
+    `sessions/`.
+  - A thread is resident on one server at a time. A switched or removed account moves its thread to the right server on
+    its next turn.
+  - Removing an account deletes only its `auth.json` and keeps the home. No `thread/delete` is sent to an account server.
+
+## Regression Levels
+
+| Level | Additional coverage |
+|---|---|
+| L1 Smoke | Automated:<br>- **Shared:** wire round-trips with and without every account field (v1.16.0 payload fixtures).<br>- **Bridge:** the Drift migration; the account routes, session count and `POST /agents/:id/account` with their 404 and 409 answers; removal order and fallback to the computer's login; computer sign-in again and its deferred restart.<br>- **Claude plugin:** a fake `claude` recording the launch environment per account.<br>- **Codex plugin:** account homes built in temporary folders, and a fake app-server recording which server each thread request reaches.<br>- **App:** the account email refresh; the client settings, chooser, chip and label widget tests; the agent and session cubits' switch outcomes. |
+| L2 Routine | Headless bridge in the L3 sandbox (`l3-sandbox.sh`, `check` all PASS, models pinned to 9router):<br>- **Claude:** with a fake stored default login and one added account holding a fake `sk-ant-oat01-` token, a capture server sees the account token on account sessions and the default credential on others. The sandbox credential files stay byte-identical.<br>- **Codex:** with a fake shared `.codex` and `--with-api-key` logins, an account home's server runs a turn, the shared `auth.json` stays byte-identical, the rollout lands in the shared `sessions/`, and removal keeps the home.<br>- **Emails:** fake ID tokens and `.claude.json` show their emails in the management snapshot. |
+| L3 Release | Client end to end on a headless iOS simulator against the sandbox bridge with fixture logins:<br>- the Accounts section with emails;<br>- the add sheet up to the sign-in sheet;<br>- remove with its count;<br>- the agent chip and orchestrator Account entry switching and toasting;<br>- the "Codex (Work)" labels. |
+| L4 Extended | A Windows bridge shows the unavailable note. An older bridge shows no account UI. An older app against this bridge works on the computer's login. A switch while a turn runs. A removal while an account's turn runs. A sign-in again racing removal. |
+| L5 Full | Owner check with real accounts:<br>- a real Claude account (`claude setup-token`) and a real Codex account (device login), each running a turn beside the computer's login;<br>- the default login and other terminal sessions stay untouched;<br>- a Codex account still works after its access token expires.<br>Client end to end. |
+
+## Exploration Guidance
+
+- Vary which login a new agent starts on, then switch it while idle and while a turn runs.
+- Remove an account that has agents on it and check that they run on the computer's login on their next turn.
+- Sign the computer's login in again while the harness is busy, and check that the success sheet names the restart.
+- Try a Codex login without an ID token (API key) and a Claude account: neither shows an email.
+
+## Failure Signals
+
+- Account UI on a harness without the capability, on an older bridge, or no Windows note on a Windows bridge.
+- A session on an account that runs with the computer's login, or the reverse (capture server or rollout location).
+- A changed byte in the computer's Claude credentials or the shared Codex `auth.json`.
+- A tap on an account control that does nothing.
+- A removed account whose sessions still fail auth, or whose Codex home was deleted.
+- A token, an authorization URL or a pasted code in logs, errors or SSE.
+
+## Known Limitations
+
+- A computer login is still required for Claude Code before accounts can be added. It is the default account and the
+  fallback.
+- The app has no plain new-session account picker, because the 2.0 app creates no plain session. Plain sessions cannot
+  switch accounts. Scheduled runs use the computer's login.
+- Claude accounts added with `setup-token` keep no email.
+- A Codex login kept in the keychain shows no email and stays in the keychain after removal.
+- Accounts are not offered on Windows. There is no renaming, no per-account usage, and no automatic switch on a quota.
+- The real `claude setup-token` output and a real Codex token expiry are verified only by the owner check (L5).
+
+## Sources
+
+- Bridge app:
+  - `bridge/app/lib/src/services/harness_account_service.dart`
+  - `bridge/app/lib/src/repositories/harness_account_repository.dart`
+  - `bridge/app/lib/src/listeners/harness_accounts_listener.dart`
+  - `bridge/app/lib/src/services/plugin_lifecycle_service.dart`
+  - `bridge/app/lib/src/routing/harness_account_handlers.dart`
+  - `bridge/app/lib/src/services/sesori_agent_service.dart`
+- Plugins:
+  - `bridge/sesori_plugin_claude/lib/src/api/claude_account_token_storage.dart`
+  - `bridge/sesori_plugin_claude/lib/src/repositories/claude_account_token_repository.dart`
+  - `bridge/sesori_plugin_codex/lib/src/repositories/codex_account_home_repository.dart`
+  - `bridge/sesori_plugin_codex/lib/src/services/codex_account_server_service.dart`
+- Shared: `shared/sesori_shared/lib/src/models/sesori/plugin_management.dart`
+- Client:
+  - `client/module_app_ui/lib/src/features/settings/harness_settings_detail_view.dart`
+  - `client/module_app_ui/lib/src/features/sesori/sesori_agent_account_sheet.dart`
+  - the agent and session detail cubits in `client/module_core`
+- Plan: `.plan/active/harness-accounts/PLAN.md`

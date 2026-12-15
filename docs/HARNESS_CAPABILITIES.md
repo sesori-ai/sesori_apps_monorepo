@@ -1308,9 +1308,9 @@ it does not claim an unprobed upstream ACP/RPC login API is supported or unsuppo
 
 | Harness | Login initiated from Sesori | Current local alternative/setup |
 |---|---|---|
-| Claude | Implemented: claude.ai pasted-code login on mobile and desktop | `claude auth login` on the bridge machine remains an alternative. |
+| Claude | Implemented: claude.ai pasted-code login on mobile and desktop; "Sign in again" while ready | `claude auth login` on the bridge machine remains an alternative. |
 | OpenCode | Not implemented | Local `opencode auth login` or provider configuration. |
-| Codex | Implemented: ChatGPT device-code login | Local Codex login/configuration remains an alternative. |
+| Codex | Implemented: ChatGPT device-code login; "Sign in again" while ready | Local Codex login/configuration remains an alternative. |
 | Copilot | Not implemented | `copilot login` on the bridge machine. |
 | Cursor | Not implemented | Local Cursor CLI login, or `CURSOR_API_KEY`. |
 | Hermes | Not implemented | Configure the provider/model through `hermes setup` or `hermes model`. |
@@ -1339,6 +1339,21 @@ manual verification gap. It permits personal Google OAuth only, suppresses
 the bridge host's browser, and uses the same isolated profile for login and live
 sessions. Ambient Google login is not imported. Neither row is a general API-key
 entry form or a claim of support for every provider authentication method.
+
+### Added accounts
+
+Besides the computer's login, a harness can keep added accounts. Each Sesori session runs on one of them: an agent or
+the orchestrator can be switched from the app, and a plain session stays on the login it started with. Only the login
+changes per account; config, skills, MCP servers and history stay shared. See
+[harness accounts](regression/harness-accounts.md).
+
+| Harness | Added accounts | How an account's login is used | Computer "Sign in again" while ready |
+|---|---|---|---|
+| Claude | ✅ macOS and Linux (`claude setup-token`, pasted code); 🚫 Windows | `CLAUDE_CODE_OAUTH_TOKEN` per process; the computer's login is untouched | ✅ New processes read the new login; nothing restarts |
+| Codex | ✅ macOS and Linux (device-code login into the account's own `CODEX_HOME`); 🚫 Windows | One stdio `codex app-server` per account with `CODEX_HOME=<state>/accounts/<id>/home`, `CODEX_SQLITE_HOME=<shared home>` | ✅ Restarts once idle; a busy harness switches after it restarts |
+| Every other harness | 🚫 No accounts capability | — | 🚫 |
+
+A Claude computer login is still required before Claude accounts can be added. Accounts are not offered on Windows.
 
 ### Account email
 

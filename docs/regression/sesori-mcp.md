@@ -35,8 +35,8 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `list_wakeups` | The root session's wake-ups, soonest first: label, id, next time, how it repeats and whether it runs a command first. |
 | `cancel_wakeup` | Cancels one of the root session's wake-ups by `wakeup_id`. |
 | `get_brief` | Sesori's orchestrator or an agent: who it is, its label, whether it is paused, its saved instructions, and the open items on its own work list ("Your open work:", one line each with name and id, plus open/total subtasks where it has any; left out when none). The orchestrator's brief also carries the fixed playbook. |
-| `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`). |
-| `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
+| `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`), plus each harness's added accounts as `; accounts: Work (account: work), ...`. |
+| `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder`, `label` and `account` (an id from `list_harnesses`; without it the agent runs on the computer's login, and an unknown account is refused and creates no agent). |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
 | `set_agent_model` | Orchestrator: sets the `model` (`provider/model`) and optional `effort` (variant id; the model's default when left out) one of its profile's agents runs on from its next turn, by `agent_id`. With another `harness`, moves the agent to a new session there first (the `model` is then optional: the harness's default). |
 | `pause_agent` | Orchestrator: pauses one of its profile's agents by `agent_id` with a `reason` and stops its running turn; a paused agent keeps its first pause. |

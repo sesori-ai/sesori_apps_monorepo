@@ -100,6 +100,10 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   expand and "Show less" to collapse again, animated unless motion is reduced. Text up to 4 lines tall shows whole,
   with no toggle. A skill's sheet shows the whole skill, with no fold: tapping the skill already asked to see it.
 - An agent not in the open profile, such as one moved to another profile, shows "This agent is gone." with no Retry.
+- Account: an agent on an added account shows "Codex (Work) · <state>" under its name. When its harness has added
+  accounts and the bridge can switch them, the page shows an account chip that opens the account chooser. The chooser
+  lists the computer's login and each account, each with its email when known. The rules are in
+  [harness accounts](harness-accounts.md).
 
 ### Sesori's work list
 
