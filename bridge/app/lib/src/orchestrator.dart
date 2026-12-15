@@ -860,20 +860,6 @@ class Orchestrator({
       views: sessionViews,
       dispatcher: sessionOperationDispatcher,
     );
-    final sessionContinuationService = SessionContinuationService(
-      continuations: sessionContinuations,
-      sessions: sessionRepository,
-      history: chatHistoryService,
-      views: sessionViews,
-      operations: sessionOperationDispatcher,
-      prompts: sessionPromptService,
-      mutations: sessionMutationDispatcher,
-      settings: _bridgeSettingsRepository,
-      resetBuffer: quotaResetBuffer,
-      pauseRecheckDelay: const Duration(minutes: 5),
-      clock: clock,
-    );
-    final sessionContinuationListener = SessionContinuationListener(service: sessionContinuationService);
     final sessionAbortService = SessionAbortService(
       continuations: sessionContinuations,
       views: sessionViews,
@@ -1141,6 +1127,21 @@ class Orchestrator({
       notices: sessionNoticeService,
       clock: clock,
     );
+    final sessionContinuationService = SessionContinuationService(
+      continuations: sessionContinuations,
+      sessions: sessionRepository,
+      history: chatHistoryService,
+      views: sessionViews,
+      operations: sessionOperationDispatcher,
+      prompts: sessionPromptService,
+      mutations: sessionMutationDispatcher,
+      settings: _bridgeSettingsRepository,
+      checkIns: checkInService,
+      resetBuffer: quotaResetBuffer,
+      pauseRecheckDelay: const Duration(minutes: 5),
+      clock: clock,
+    );
+    final sessionContinuationListener = SessionContinuationListener(service: sessionContinuationService);
     final sessionWakeUpService = SessionWakeUpService(
       wakeUps: sessionWakeUps,
       sessions: sessionRepository,

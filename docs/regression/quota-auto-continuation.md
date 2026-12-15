@@ -130,6 +130,17 @@ lists the rows that stayed unexecuted.
   or unknown reset, paused, a rejected send or an unconfirmed one), each read
   again on its session lane, so a cancelled or sent continuation never shows
   again. A retirement that rolls back leaves the agent following the switch.
+- A continuation for Sesori's sessions counts toward the daily check-in cap
+  (`dailyCheckInCap`) shared with check-ins, agent wake-ups and work-loop wakes,
+  right before the send. Quiet hours never hold it (one constant,
+  `CheckInService.quotaContinuationWaitsOutQuietHours`). Plain sessions are never
+  limited by the cap and never count.
+- A used-up cap holds the continuation: the real reset stays, and the next local
+  midnight shows as its continuation time ("Continues at"), with no new pause
+  reason. Every pass checks it again, so raising the cap or the new day lets it go.
+- When recording the attempt fails before anything is sent, its slot goes back,
+  but only on the day it was taken; a slot from before midnight never frees one of
+  the new day.
 
 ## Coverage Worth Running
 
@@ -158,6 +169,8 @@ lists the rows that stayed unexecuted.
 - **L1:** Bridge continuation service and listener tests for the computer's
   switch: default on, plain sessions unaffected, retired agents, the recheck
   before sending, republishing only sessions whose card follows the switch, and triggers that never overlap.
+  For the cap: counting, the midnight hold with the real reset, quiet hours,
+  plain sessions, a raised cap, and a refund that crosses midnight.
 - **L1:** Client service/cubit and shared notice tests: acknowledgement, failed
   mutations, legacy route errors, incoming session updates, unavailable disable,
   all outcome explanations, local dates, and enlarged text at narrow widths.
@@ -214,6 +227,8 @@ reported as a client end-to-end or live-provider pass.
 - Turning the computer's switch off while a send is being prepared still sends,
   an open card keeps the old switch state after it changes, or a late switch
   change brings back a cancelled card. A retired agent continues by itself.
+- A held continuation shows its old time or a moved reset, waits past a raised
+  cap, or a failed write refunds a slot to a later day than the one it took.
 - The checked menu state cannot be disabled after support becomes unavailable,
   or archived/route-read-only chat surfaces expose mutation controls. An
   unavailable-harness chat must still allow disabling an existing preference.

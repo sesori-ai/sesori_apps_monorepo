@@ -49,6 +49,13 @@ class CheckInService({
   /// The most digest lines a check-in lists; the rest are counted.
   static const int maxDigestLines = 15;
 
+  /// Whether quiet hours hold back the "Continue." sent after a model's usage
+  /// limit resets. They don't: the user started that work, and the reset
+  /// only resumes it. Turn this on to make it wait until quiet hours end; a
+  /// held continuation shows [capStartsOverAt] as its time, so that time
+  /// would need to cover the quiet hours' end too.
+  static const bool quotaContinuationWaitsOutQuietHours = false;
+
   static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
 
   /// When each profile's orchestrator last checked in, or when the bridge
@@ -103,7 +110,7 @@ class CheckInService({
     final settings = _settings.currentSettings.checkIns;
     final last = _lastWakeUpAt[sessionId];
     if (last != null && now.difference(last) < Duration(minutes: settings.cadenceMinutes)) return false;
-    if (!_take(now: now, settings: settings)) return false;
+    if (!_take(now: now, settings: settings, quietHoursHold: true)) return false;
     _lastWakeUpAt[sessionId] = now;
     return true;
   }
@@ -112,12 +119,50 @@ class CheckInService({
   /// counts toward the daily cap at once; quiet hours and a used-up cap hold
   /// it. There is no per-agent cadence: the loop's idle grace and its
   /// no-progress stop pace each agent.
-  bool allowAutoWake() => _take(now: _clock.now(), settings: _settings.currentSettings.checkIns);
+  bool allowAutoWake() => _take(now: _clock.now(), settings: _settings.currentSettings.checkIns, quietHoursHold: true);
+
+  /// Whether the session [sessionId] may get its "Continue." now that its
+  /// model's usage limit reset. For Sesori's and its agents' sessions an
+  /// allowed one counts toward the daily cap at once, and a used-up cap holds
+  /// it; quiet hours follow [quotaContinuationWaitsOutQuietHours]. Any other
+  /// session is not limited here.
+  bool allowQuotaContinuation({required String sessionId}) =>
+      !_agents.isPivotSession(sessionId: sessionId) ||
+      _take(
+        now: _clock.now(),
+        settings: _settings.currentSettings.checkIns,
+        quietHoursHold: quotaContinuationWaitsOutQuietHours,
+      );
+
+  /// Whether [allowQuotaContinuation] would allow [sessionId] now, without
+  /// counting it.
+  bool quotaContinuationHasRoom({required String sessionId}) =>
+      !_agents.isPivotSession(sessionId: sessionId) ||
+      _hasRoom(
+        now: _clock.now(),
+        settings: _settings.currentSettings.checkIns,
+        quietHoursHold: quotaContinuationWaitsOutQuietHours,
+      );
+
+  /// When the daily cap starts over: the next local midnight.
+  DateTime capStartsOverAt() {
+    final now = _clock.now();
+    return DateTime(now.year, now.month, now.day + 1);
+  }
 
   /// Gives back the turn an allowed work-loop wake counted, when its notice
   /// was not sent after all.
   void returnAutoWake() {
     if (_countToday > 0) _countToday--;
+  }
+
+  /// Gives back the turn [allowQuotaContinuation] counted at [takenAt], when
+  /// nothing was sent after all. A turn taken on an earlier day stays used,
+  /// so it never frees a slot of the new day.
+  void returnQuotaContinuation({required String sessionId, required DateTime takenAt}) {
+    if (!_agents.isPivotSession(sessionId: sessionId)) return;
+    if (DateTime(takenAt.year, takenAt.month, takenAt.day) != _countedDay) return;
+    returnAutoWake();
   }
 
   /// Replaces the check-in settings of the whole computer; they apply from
@@ -138,7 +183,7 @@ class CheckInService({
         build: () async {
           final now = _clock.now();
           final settings = _settings.currentSettings.checkIns;
-          if (!_take(now: now, settings: settings)) return null;
+          if (!_take(now: now, settings: settings, quietHoursHold: true)) return null;
           _lastCheckInAt[profileId] = now;
           final capUsedUp = _capLeft(now: now, settings: settings) <= 0;
           return _notice(
@@ -200,13 +245,16 @@ class CheckInService({
     return [...lines.take(maxDigestLines), "- and ${lines.length - maxDigestLines} more"];
   }
 
-  /// Counts one proactive turn at [now], unless it is quiet hours or the cap
-  /// is used up.
-  bool _take({required DateTime now, required CheckInSettings settings}) {
-    if (_isQuiet(now: now, settings: settings) || _capLeft(now: now, settings: settings) <= 0) return false;
+  /// Counts one proactive turn at [now], unless the cap is used up or, when
+  /// [quietHoursHold], it is quiet hours.
+  bool _take({required DateTime now, required CheckInSettings settings, required bool quietHoursHold}) {
+    if (!_hasRoom(now: now, settings: settings, quietHoursHold: quietHoursHold)) return false;
     _countToday++;
     return true;
   }
+
+  bool _hasRoom({required DateTime now, required CheckInSettings settings, required bool quietHoursHold}) =>
+      !(quietHoursHold && _isQuiet(now: now, settings: settings)) && _capLeft(now: now, settings: settings) > 0;
 
   /// The proactive turns left today; the count starts over at local midnight.
   int _capLeft({required DateTime now, required CheckInSettings settings}) {

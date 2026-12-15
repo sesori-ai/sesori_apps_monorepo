@@ -160,9 +160,9 @@ class const SessionViewService({
           null ||
           SessionContinuationNone() ||
           SessionContinuationCancelled() => const SessionAutoContinuationStatus.idle(),
-          SessionContinuationResetKnown(:final resetAt) => SessionAutoContinuationStatus.resetKnown(
+          SessionContinuationResetKnown(:final resetAt, :final heldUntil) => SessionAutoContinuationStatus.resetKnown(
             resetAt: resetAt.millisecondsSinceEpoch,
-            continueAt: resetAt.add(_resetBuffer).millisecondsSinceEpoch,
+            continueAt: (heldUntil ?? resetAt.add(_resetBuffer)).millisecondsSinceEpoch,
           ),
           SessionContinuationResetUnknown() => const SessionAutoContinuationStatus.resetUnknown(),
           SessionContinuationPaused(:final resetAt, :final reason) => SessionAutoContinuationStatus.paused(

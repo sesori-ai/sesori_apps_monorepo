@@ -19,6 +19,7 @@ SessionContinuationResetKnown _$SessionContinuationResetKnownFromJson(
   errorMessageId: json['errorMessageId'] as String,
   observedAt: DateTime.parse(json['observedAt'] as String),
   resetAt: DateTime.parse(json['resetAt'] as String),
+  heldUntil: json['heldUntil'] == null ? null : DateTime.parse(json['heldUntil'] as String),
   $type: json['kind'] as String?,
 );
 
@@ -28,6 +29,7 @@ Map<String, dynamic> _$SessionContinuationResetKnownToJson(
   'errorMessageId': instance.errorMessageId,
   'observedAt': instance.observedAt.toIso8601String(),
   'resetAt': instance.resetAt.toIso8601String(),
+  'heldUntil': ?instance.heldUntil?.toIso8601String(),
   'kind': instance.$type,
 };
 

@@ -83,6 +83,7 @@ class const SessionContinuationRepository({
                 errorMessageId: errorMessageId,
                 observedAt: observedAt,
                 resetAt: resetAt,
+                heldUntil: null,
               ),
       );
       return true;
