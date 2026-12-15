@@ -54,7 +54,9 @@ class const IoHostExecutableLocator({required final bool? platformIsWindows}) {
   }
 
   /// The absolute path the host would run for [executable], searched the way
-  /// [locate] searches, or null when no candidate is present.
+  /// [locate] searches, or null when none is runnable. Unlike [locate], it
+  /// skips what a shell skips: dangling links, folders and, on POSIX, files
+  /// without an execute bit.
   String? resolve({
     required String executable,
     required Map<String, String>? environment,
@@ -67,9 +69,7 @@ class const IoHostExecutableLocator({required final bool? platformIsWindows}) {
       workingDirectory: workingDirectory,
     );
     for (final candidate in candidates) {
-      if (_inspectCandidate(candidate: candidate) == HostExecutablePresence.present) {
-        return _paths.normalize(_paths.absolute(candidate));
-      }
+      if (_isRunnable(candidate: candidate)) return _paths.normalize(_paths.absolute(candidate));
     }
     return null;
   }
@@ -132,6 +132,17 @@ class const IoHostExecutableLocator({required final bool? platformIsWindows}) {
       );
     }
     return (candidates: candidates, searchedPath: true);
+  }
+
+  bool _isRunnable({required String candidate}) {
+    if (candidate.contains("\u0000")) return false;
+    try {
+      final stat = FileStat.statSync(candidate);
+      // ponytail: any execute bit, not access(X_OK) for this user.
+      return stat.type == FileSystemEntityType.file && (isWindows || stat.mode & 0x49 != 0);
+    } on FileSystemException {
+      return false;
+    }
   }
 
   void _addCandidates({

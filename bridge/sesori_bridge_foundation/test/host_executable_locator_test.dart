@@ -30,6 +30,7 @@ void main() {
   test("resolves a PATH command to its absolute path, or null when absent", () {
     final bin = Directory(p.join(temporaryDirectory.path, "bin"))..createSync();
     final runtime = File(p.join(bin.path, "runtime"))..writeAsStringSync("runtime");
+    Process.runSync("chmod", ["+x", runtime.path]);
     final environment = {"PATH": "${p.join(temporaryDirectory.path, "missing")}:${bin.path}"};
 
     expect(
@@ -38,6 +39,33 @@ void main() {
     );
     expect(posixLocator.resolve(executable: "absent", environment: environment, workingDirectory: null), isNull);
   }, skip: Platform.isWindows ? "POSIX PATH separators" : false);
+
+  test("resolve skips a dangling link and a non-executable file ahead of a runnable one", () {
+    final dangling = Directory(p.join(temporaryDirectory.path, "dangling"))..createSync();
+    Link(p.join(dangling.path, "runtime")).createSync(p.join(temporaryDirectory.path, "gone"));
+    final plain = Directory(p.join(temporaryDirectory.path, "plain"))..createSync();
+    File(p.join(plain.path, "runtime")).writeAsStringSync("not executable");
+    final bin = Directory(p.join(temporaryDirectory.path, "good"))..createSync();
+    final runtime = File(p.join(bin.path, "runtime"))..writeAsStringSync("runtime");
+    Process.runSync("chmod", ["+x", runtime.path]);
+
+    expect(
+      posixLocator.resolve(
+        executable: "runtime",
+        environment: {"PATH": "${dangling.path}:${plain.path}:${bin.path}"},
+        workingDirectory: null,
+      ),
+      runtime.path,
+    );
+    expect(
+      posixLocator.resolve(
+        executable: "runtime",
+        environment: {"PATH": "${dangling.path}:${plain.path}"},
+        workingDirectory: null,
+      ),
+      isNull,
+    );
+  }, skip: Platform.isWindows ? "POSIX links and modes" : false);
 
   test("finds a PATH file even when launching it could fail", () {
     File(p.join(temporaryDirectory.path, "runtime")).writeAsStringSync("#!/missing-interpreter\n");
