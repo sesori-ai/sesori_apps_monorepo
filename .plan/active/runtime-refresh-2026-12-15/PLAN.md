@@ -67,7 +67,8 @@ stays untouched.
 3. Android toolchain: no PR. Checked 2026-12-15, everything is already the latest stable
    (AGP 9.5.3, KGP 2.5.0, google-services 4.6.0, Crashlytics 3.0.8, app-side deps); the
    CI JDK stays 25. The step number is kept so the other titles stay stable.
-4. GitHub Actions, CI toolchains, Docker images, Node and pinned script tools.
+4. a. GitHub Actions, CI toolchains, Docker images, Node and pinned script tools (#3357).
+   b. Move the Fedora qualification fixtures from 44 to 45, with a dispatch qualification run.
 5. Grok Build 1.0.104 → 1.0.112.
 6. Antigravity 1.5.2 → 1.5.29: held, no PR in this run (sign-in blocker above). The
    step number is kept so the other titles stay stable.
@@ -104,7 +105,27 @@ Filled in as steps report; each names its blocker.
 |---|---|---|---|
 | Gradle wrapper | 9.8.2 | 9.9.4 | KGP 2.5.0 supports Gradle only up to 9.8.1; take 9.9 once a KGP release lists it |
 | Antigravity | 1.5.2 | 1.5.29 | ACP sign-in opens the bridge machine's browser (breaks mobile/remote sign-in); owner decision on the sign-in flow |
-| Fedora qualification fixtures | 44 | 45 | Moving renames a documented matrix row; owner decision plus a dispatch qualification run |
+| Fedora qualification fixtures | 44 | 45 | Approved 2026-12-15; moves in step 4b with a dispatch qualification run |
+
+Other repositories (single PRs: pr-monitor-plugin#49, landingpage#170,
+sesori-figma-review#17, app-stores-metadata#14; analytics#38 merged; docs, .github and
+sesori-distribution needed nothing):
+
+| Item | Current | Latest | Blocker |
+|---|---|---|---|
+| oxlint | previous | 1.98.0 | npm 2-day release cooldown |
+| Pi / pi-ai host floor (pr-monitor) | 1.4.0 | 1.10.0 | Raising the host floor is a breaking plugin release |
+| @opencode/plugin and cli host floor (pr-monitor) | 2.1.4 | 2.5.1 | Same: host floor |
+| OMP host floor (pr-monitor) | 18.12.6 | 19.6.1 | Same: host floor |
+| TypeBox (pr-monitor) | 1.3.27 | 1.4.9 | Pinned by the host floors above |
+| @types/node (pr-monitor, figma-review) | 24.x | 26.x | Types track the Node 22 runtime floor |
+| cross-spawn override | 7.1.2 | — | Its consumers pin 7.0.6 |
+| tar | 7.x | 8 | Breaks pacote under the OpenCode 2.1.4 floor |
+| typescript (landingpage) | 6.0.3 | 7.x | typescript-eslint requires <6.1 |
+| css-what via astro → svgo (landingpage) | 7.0.0 | 8.1.0 | svgo requires ^7; 5 moderate advisories, build-time only on our own SVGs |
+| Ruby (app-stores-metadata CI) | 4.0 | 4.1 | 4.1 is still a preview |
+| CFPropertyList, atomos, colored2, json, rouge | capped | newer | Capped by fastlane 2.243.0's constraints |
+| Antigravity | 1.5.2 | 1.5.29 | Decision 2026-12-15: hold at 1.5.2 (option C); the forum request to Google waits on the owner |
 
 Notes for step 8: AGP 9.5.3 builds through AGP's built-in Kotlin although KGP 2.5.0's table
 caps AGP at 9.4.1 (accepted); `desugar_jdk_libs` is published on Google Maven, not Maven
@@ -120,6 +141,14 @@ version checks. Also for step 8:
   variables, the gateway note, and that ACP `authenticate` opens the bridge machine's
   browser.
 - Add Muse Code to the skill inventory and reference.
+- TypeScript 6+ defaults `types` to `[]`: list `"types": ["node"]` in tsconfig.
+- setup-node v7 no longer exports a dummy `NODE_AUTH_TOKEN`; OIDC publishing is unaffected.
+- "Latest stable" Ruby ignores `-preview` releases.
+- Hard rule near the top of BOTH update-dependencies and update-backend-runtimes SKILL.md
+  (Sesori rule, 2026-12-15): refresh and dependency work never reads credential files
+  (`~/.npmrc`, `~/.netrc`, `.env*`, `~/.config/gh/hosts.yml`, token files). Check config
+  with `npm config get <key>`, or pipe through
+  `grep -v -i -E 'token|auth|password|secret'` before anything prints.
 
 ## Follow-ups
 
