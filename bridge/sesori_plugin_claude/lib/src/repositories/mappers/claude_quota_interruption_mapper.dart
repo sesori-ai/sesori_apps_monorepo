@@ -15,11 +15,14 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
     tz_data.initializeTimeZones();
   }
 
-  // Claude Code formats a reset more than a day away as `Nov 19 at 6pm`, and
-  // adds the year only when it differs from the current one: `Jan 2, 2027 at 6pm`.
+  // Claude Code names the limit (`5-hour`, `session`, `weekly`, `Opus`, ...),
+  // joins the reset with `·` or `•`, and formats a reset more than a day away
+  // as `Nov 19 at 6pm` or `Dec 16, 6pm`, with the year only when it differs:
+  // `Jan 2, 2027 at 6pm`. The zone is left out when it is this computer's.
+  static final _limit = RegExp(r"^You've hit your (?:[\w-]+ )?limit\b");
   static final _reset = RegExp(
-    "^You've hit your (?:session|weekly) limit · resets "
-    r"(?:([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))? at )?(\d{1,2})(?::(\d{2}))?(am|pm) \(([^)]+)\)$",
+    r"^You've hit your (?:[\w-]+ )?limit [·•] resets "
+    r"(?:([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))?(?: at|,) )?(\d{1,2})(?::(\d{2}))?(am|pm)(?: \(([^)]+)\))?$",
   );
   static const _months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -35,9 +38,7 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
       for (final block in contentMapper.map(content: message.message["content"]))
         if (block case ClaudeMappedTextContentBlock(:final text)) text,
     ].join("\n").trim();
-    if (!text.startsWith("You've hit your session limit") && !text.startsWith("You've hit your weekly limit")) {
-      return null;
-    }
+    if (!_limit.hasMatch(text)) return null;
     final observed = (message.timestamp ?? observedAt).toUtc();
     return PluginQuotaInterruption(
       errorMessageId: id,
@@ -49,26 +50,30 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
   PluginQuotaReset _parseReset({required String text, required DateTime observedAt}) {
     final match = _reset.firstMatch(text);
     final hourText = match?[4];
-    final zoneName = match?[7];
-    if (match == null || hourText == null || zoneName == null) return const PluginQuotaResetUnknown();
+    if (match == null || hourText == null) return const PluginQuotaResetUnknown();
     final hour = int.parse(hourText);
     final minute = int.parse(match[5] ?? "0");
     if (hour < 1 || hour > 12 || minute > 59) return const PluginQuotaResetUnknown();
-    final tz.Location location;
+    final zoneName = match[7];
+    final tz.Location? location;
     try {
-      location = tz.getLocation(zoneName);
+      location = zoneName == null ? null : tz.getLocation(zoneName);
     } on tz.LocationNotFoundException {
       return const PluginQuotaResetUnknown();
     }
-    final local = tz.TZDateTime.from(observedAt, location);
+    final local = location == null ? observedAt.toLocal() : tz.TZDateTime.from(observedAt, location);
     final hour24 = hour % 12 + (match[6] == "pm" ? 12 : 0);
     final monthText = match[1];
     final dayText = match[2];
     final DateTime wallTime;
     if (monthText == null || dayText == null) {
-      // A date-less reset is usable only on the observed local date. Do not
-      // guess a next day.
-      wallTime = DateTime.utc(local.year, local.month, local.day, hour24, minute);
+      // Claude Code leaves the date out only for a reset within a day: the
+      // next occurrence of that time, today or tomorrow.
+      final today = DateTime.utc(local.year, local.month, local.day, hour24, minute);
+      final todayReset = _toUtc(wallTime: today, location: location);
+      if (todayReset == null) return const PluginQuotaResetUnknown();
+      if (todayReset.isAfter(observedAt)) return PluginQuotaResetKnown(resetAt: todayReset);
+      wallTime = today.add(const Duration(days: 1));
     } else {
       final month = _months.indexOf(monthText) + 1;
       final day = int.parse(dayText);
@@ -84,7 +89,20 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
       // `DateTime` normalizes overflow such as Feb 30 into another date.
       if (wallTime.month != month || wallTime.day != day) return const PluginQuotaResetUnknown();
     }
-    // Do not guess a normalized DST gap or one side of a repeated wall time.
+    final resetAt = _toUtc(wallTime: wallTime, location: location);
+    if (resetAt == null || !resetAt.isAfter(observedAt)) return const PluginQuotaResetUnknown();
+    return PluginQuotaResetKnown(resetAt: resetAt);
+  }
+
+  /// The UTC instant of [wallTime]'s fields in [location], or this computer's
+  /// zone when null. Null for a wall time that a DST change skips, or that a
+  /// named zone repeats: do not guess one side of it.
+  DateTime? _toUtc({required DateTime wallTime, required tz.Location? location}) {
+    if (location == null) {
+      final local = DateTime(wallTime.year, wallTime.month, wallTime.day, wallTime.hour, wallTime.minute);
+      final sameWallTime = local.day == wallTime.day && local.hour == wallTime.hour && local.minute == wallTime.minute;
+      return sameWallTime ? local.toUtc() : null;
+    }
     final candidates = <DateTime>{};
     for (final offset in location.zones.map((zone) => zone.offset).toSet()) {
       final candidate = wallTime.subtract(offset);
@@ -98,7 +116,6 @@ final class ClaudeQuotaInterruptionMapper({required final ClaudeContentMapper co
         candidates.add(candidate);
       }
     }
-    if (candidates.length != 1 || !candidates.single.isAfter(observedAt)) return const PluginQuotaResetUnknown();
-    return PluginQuotaResetKnown(resetAt: candidates.single);
+    return candidates.length == 1 ? candidates.single : null;
   }
 }
