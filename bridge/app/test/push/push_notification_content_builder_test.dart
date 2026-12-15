@@ -179,6 +179,14 @@ void main() {
       expect(bodies[TaskRunFailureReason.unknown], "Couldn't start this run.");
     });
 
+    test("keeps a task name of exactly 50 characters and cuts one of 51", () {
+      String titleFor(String taskName) =>
+          contentBuilder.scheduledTaskFailure(taskName: taskName, reason: TaskRunFailureReason.startFailed).title;
+
+      expect(titleFor("n" * 50), "n" * 50);
+      expect(titleFor("n" * 51), "${"n" * 50}...");
+    });
+
     test("shortens a long task name like a session title", () {
       final title = contentBuilder
           .scheduledTaskFailure(
