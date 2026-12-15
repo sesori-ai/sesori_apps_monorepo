@@ -198,6 +198,16 @@ class const _HarnessControlCard({
       PluginAuthenticationPresentationCancelling() ||
       PluginAuthenticationPresentationCancellingUncertain() => true,
     };
+    // What holds a sign-in back, so a tap that cannot start one says why.
+    final busyHold = globalActionBlocked || action.blocksControls
+        ? _SignInHold.actionRunning
+        : install is PluginInstallInProgress
+        ? _SignInHold.installing
+        : null;
+    final loginHold = authenticationActive && !authenticationForThisHarness ? _SignInHold.signInOpen : busyHold;
+    final accountHold = authenticationActive
+        ? _SignInHold.signInOpen
+        : busyHold ?? (setupReady ? null : _SignInHold.notReady);
     final failureReason = _failureReason(plugin: plugin, install: install);
     // A specific start failure reason replaces the generic console hint.
     final actionHint = failureReason == null ? plugin.actionHint ?? plugin.setup.actionHint : null;
@@ -278,12 +288,9 @@ class const _HarnessControlCard({
             // Only one authentication flow can exist. Its own row can reopen
             // a retained challenge after uncertain cancellation; every other
             // row says so until that flow settles.
-            onTap: authenticationActive && !authenticationForThisHarness
-                ? () => _showSignInStillOpen(context: context)
-                : globalActionBlocked ||
-                      action.blocksControls ||
-                      (blocked && !authenticationForThisHarness) ||
-                      authenticationStarting
+            onTap: loginHold != null
+                ? () => _showSignInHold(context: context, hold: loginHold)
+                : authenticationStarting
                 ? null
                 : authenticationForThisHarness
                 ? () => unawaited(
@@ -332,11 +339,10 @@ class const _HarnessControlCard({
               support: support,
               plugin: plugin,
               blocked: blocked || globalActionBlocked || action.blocksControls || authenticationActive,
-              setupReady: setupReady,
               // A dismissed account sign-in has no other way back to its sheet.
               viewSignIn: authenticationForThisHarness && !showAuthentication,
               signInTarget: authenticationTarget,
-              signInOpen: authenticationActive,
+              signInHold: accountHold,
               signInStarting: authenticationStarting,
             ),
           ],
@@ -412,24 +418,21 @@ class const _HarnessAccounts({
   required final HarnessAccountsSupport support,
   required final PluginManagementMetadata plugin,
   required final bool blocked,
-
-  /// Signing in needs a ready harness; removing an account does not.
-  required final bool setupReady,
   required final bool viewSignIn,
 
   /// The login the open sign-in signs in, when this screen started it.
   required final PluginAuthenticationTarget? signInTarget,
 
-  /// Whether a sign-in is open for any harness or login, which holds every
-  /// other sign-in back.
-  required final bool signInOpen,
+  /// What holds a sign-in back, or null when one can start. Signing in needs
+  /// a ready harness; removing an account does not.
+  required final _SignInHold? signInHold,
   required final bool signInStarting,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final pluginId = plugin.setup.id;
-    final canSignIn = !blocked && setupReady;
+    final signInHold = this.signInHold;
     if (support == HarnessAccountsSupport.unavailableOnThisPlatform) {
       return SettingsSection(
         title: loc.harnessAccountsTitle,
@@ -470,13 +473,15 @@ class const _HarnessAccounts({
                     leadingIcon: TablerRegular.login,
                     isSelected: false,
                     shortcutLabel: null,
-                    isEnabled: canSignIn,
-                    onTap: () => unawaited(
-                      cubit.startAuthentication(
-                        pluginId: pluginId,
-                        target: PluginAuthenticationTarget.existingAccount(accountId: account.id),
-                      ),
-                    ),
+                    looksUnavailable: signInHold != null,
+                    onTap: signInHold != null
+                        ? () => _showSignInHold(context: context, hold: signInHold)
+                        : () => unawaited(
+                            cubit.startAuthentication(
+                              pluginId: pluginId,
+                              target: PluginAuthenticationTarget.existingAccount(accountId: account.id),
+                            ),
+                          ),
                   ),
                   PregoMenuItem(
                     key: Key("harness_account_remove_${account.id}"),
@@ -516,7 +521,7 @@ class const _HarnessAccounts({
               key: Key("harness_accounts_add_$pluginId"),
               icon: TablerRegular.plus,
               title: Text(loc.harnessAccountsAdd),
-              onTap: canSignIn
+              onTap: signInHold == null
                   ? () => unawaited(
                       _addAccount(
                         context: context,
@@ -525,9 +530,7 @@ class const _HarnessAccounts({
                         defaultName: plugin.accountDefaultName,
                       ),
                     )
-                  : signInOpen
-                  ? () => _showSignInStillOpen(context: context)
-                  : null,
+                  : () => _showSignInHold(context: context, hold: signInHold),
             ),
         ],
       ),
@@ -556,10 +559,34 @@ String _continueSignInTitle({
   };
 }
 
-/// Answers a sign-in tap while another sign-in is open, since only one can run.
-void _showSignInStillOpen({required BuildContext context}) => PregoPopupAlertPresenter.of(
-  context,
-).show(title: context.loc.harnessAccountsFinishSignInFirst, variant: PregoPopupAlertsNotificationsVariant.info);
+/// What keeps a harness from starting a sign-in right now.
+enum _SignInHold() {
+  /// Another sign-in is open; only one can run.
+  signInOpen,
+
+  /// A harness action, or one for every harness, is running.
+  actionRunning,
+
+  /// The harness is installing.
+  installing,
+
+  /// The harness's setup is not ready.
+  notReady,
+}
+
+/// Answers a sign-in tap that [hold] keeps from starting with why.
+void _showSignInHold({required BuildContext context, required _SignInHold hold}) {
+  final loc = context.loc;
+  PregoPopupAlertPresenter.of(context).show(
+    title: switch (hold) {
+      _SignInHold.signInOpen => loc.harnessAccountsFinishSignInFirst,
+      _SignInHold.actionRunning => loc.harnessSignInWaitsForAction,
+      _SignInHold.installing => loc.harnessSignInWaitsForInstall,
+      _SignInHold.notReady => loc.harnessSignInNeedsReadyHarness,
+    },
+    variant: PregoPopupAlertsNotificationsVariant.info,
+  );
+}
 
 class const _HarnessInstallation({
   required final PluginManagementMetadata plugin,

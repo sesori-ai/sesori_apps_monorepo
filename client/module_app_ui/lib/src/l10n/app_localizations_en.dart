@@ -5951,4 +5951,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessAccountsFinishSignInFirst => 'Finish or cancel the current sign-in first.';
+
+  @override
+  String get harnessSignInWaitsForAction => 'Wait for the current action to finish before signing in.';
+
+  @override
+  String get harnessSignInWaitsForInstall => 'Wait for the install to finish before signing in.';
+
+  @override
+  String get harnessSignInNeedsReadyHarness => 'Signing in needs the harness set up and ready first.';
 }

@@ -803,7 +803,12 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
       expect((cubit.state as PluginManagementReady).globalAction, isA<PluginManagementActionInProgress>());
-      expect(tester.widget<PregoGroupedRow>(row).onTap, isNull);
+      // The update holds the sheet back and says so.
+      await tester.tap(row);
+      await tester.pump();
+      expect(find.text("Wait for the current action to finish before signing in."), findsOneWidget);
+      expect(find.byKey(const Key("harness_authentication_code")), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
       pending.complete(const PluginManagementMutationResult.uncertain());
       await updating;
       await tester.pumpAndSettle();
@@ -1135,6 +1140,83 @@ void main() {
           ),
         );
 
+    final addAccount = find.byKey(Key("harness_accounts_add_${Harness.codex.name}"));
+    const notReady = "Signing in needs the harness set up and ready first.";
+
+    /// Taps [tap], which answers with [reason] instead of starting a sign-in,
+    /// and lets the toast run out.
+    Future<void> expectHold({required WidgetTester tester, required Finder tap, required String reason}) async {
+      await tester.tap(tap);
+      await tester.pump();
+      expect(find.text(reason), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("Add account and Sign in again say why while the harness installs", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex]);
+      installs.add({
+        Harness.codex.name: const PluginInstallState.inProgress(
+          progress: PluginInstallProgress.downloading(percent: 40, receivedBytes: null, totalBytes: null),
+        ),
+      });
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      const installing = "Wait for the install to finish before signing in.";
+      await expectHold(tester: tester, tap: addAccount, reason: installing);
+      await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+      await tester.pumpAndSettle();
+      await expectHold(tester: tester, tap: find.byKey(const Key("harness_account_sign_in_work")), reason: installing);
+      expect(find.byKey(const Key("harness_account_name_field")), findsNothing);
+      verifyNever(
+        () => service.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          target: any(named: "target"),
+        ),
+      );
+    });
+
+    testWidgets("Log in and Add account say why while another action runs", (tester) async {
+      phone(tester: tester);
+      publish(
+        plugins: [
+          codex.copyWith(
+            setup: codex.setup.copyWith(state: PluginSetupState.authenticationRequired),
+            managementCapabilities: {...codex.managementCapabilities, PluginManagementCapability.authentication},
+          ),
+        ],
+      );
+      final restart = Completer<PluginManagementMutationResult>();
+      when(
+        () => service.command(
+          pluginId: Harness.codex.name,
+          request: const PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+        ),
+      ).thenAnswer((_) => restart.future);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      unawaited(cubit.restart(pluginId: Harness.codex.name));
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+
+      const actionRunning = "Wait for the current action to finish before signing in.";
+      await expectHold(
+        tester: tester,
+        tap: find.byKey(Key("harness_authentication_${Harness.codex.name}")),
+        reason: actionRunning,
+      );
+      await expectHold(tester: tester, tap: addAccount, reason: actionRunning);
+      verifyNever(
+        () => service.startAuthentication(
+          pluginId: any(named: "pluginId"),
+          target: any(named: "target"),
+        ),
+      );
+      restart.complete(const PluginManagementMutationResult.uncertain());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets("lists the computer's login and each added account", (tester) async {
       phone(tester: tester);
       publish(plugins: [codex]);
@@ -1185,14 +1267,10 @@ void main() {
       await tester.pumpWidget(app(detailId: Harness.codex.name));
       await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<PregoGroupedRow>(find.byKey(Key("harness_accounts_add_${Harness.codex.name}"))).onTap,
-        isNull,
-      );
+      await expectHold(tester: tester, tap: addAccount, reason: notReady);
       await tester.tap(find.byKey(const Key("harness_account_actions_work")));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key("harness_account_sign_in_work")));
-      await tester.pumpAndSettle();
+      await expectHold(tester: tester, tap: find.byKey(const Key("harness_account_sign_in_work")), reason: notReady);
       verifyNever(
         () => service.startAuthentication(
           pluginId: any(named: "pluginId"),
@@ -1203,7 +1281,8 @@ void main() {
       when(
         () => service.countAccountSessions(pluginId: Harness.codex.name, accountId: "work"),
       ).thenAnswer((_) async => 0);
-      // A disabled entry leaves the menu open.
+      await tester.tap(find.byKey(const Key("harness_account_actions_work")));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key("harness_account_remove_work")));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key("harness_account_remove_confirm")), findsOneWidget);
