@@ -63,7 +63,7 @@ stays untouched.
 ## Steps
 
 1. Plan, docs-only.
-2. Flutter 3.50.3 and Dart dependencies (shared, bridge, client) with codegen, SwiftPM and Fastlane.
+2. Flutter 3.50.3 and Dart dependencies (shared, bridge, client) with codegen, SwiftPM and Fastlane (#3359).
 3. Android toolchain: no PR. Checked 2026-12-15, everything is already the latest stable
    (AGP 9.5.3, KGP 2.5.0, google-services 4.6.0, Crashlytics 3.0.8, app-side deps); the
    CI JDK stays 25. The step number is kept so the other titles stay stable.
@@ -111,6 +111,11 @@ Filled in as steps report; each names its blocker.
 
 | Item | Current | Latest | Blocker |
 |---|---|---|---|
+| build_runner 2.17 / build 5 (client) | 2.16.2 / 4.0.11 | 2.17 / 5 | injectable_generator 3.1.4 requires build ^4 |
+| xml | 7.0.1 | 7.2 | vector_graphics_compiler allows at most 7.0.1 |
+| accessibility_tools | 2.8.0 | 3 | widgetbook 3.25 requires ^2.6 |
+| desktop_drop / cross_file | 0.8.0 / 0.3.5+5 | 0.9 / 0.4 | share_plus, file_selector and image_picker require cross_file ^0.3 |
+| test / test_api / material_color_utilities | SDK pins | newer | Pinned by the Flutter SDK |
 | Gradle wrapper | 9.8.2 | 9.9.4 | KGP 2.5.0 supports Gradle only up to 9.8.1; take 9.9 once a KGP release lists it |
 | Antigravity | 1.5.2 | 1.5.29 | ACP sign-in opens the bridge machine's browser (breaks mobile/remote sign-in); owner decision on the sign-in flow |
 | Fedora qualification fixtures | 44 | 45 | Approved 2026-12-15; moves in step 4b with a dispatch qualification run |
@@ -162,6 +167,11 @@ version checks. Also for step 8:
 - TypeScript 6+ defaults `types` to `[]`: list `"types": ["node"]` in tsconfig.
 - setup-node v7 no longer exports a dummy `NODE_AUTH_TOKEN`; OIDC publishing is unaffected.
 - "Latest stable" Ruby ignores `-preview` releases.
+- update-dependencies 2.5: generators now write at 80 columns while the repo uses 120;
+  commit only generated files with real changes. The verify loop starts with
+  `make pub-get` (otherwise no_slop_linter fails with `uri_does_not_exist`); run the
+  prefetch loop under `bash -c`, since `set -- $wp` doesn't split words in zsh; add
+  `flutter build macos --debug` and `flutter build ios --simulator --debug` to the checks.
 - harnesses.md DeepSeek: the producer's Node sha256s are for `.tar.xz` on darwin and
   linux and `.zip` on Windows; `npm pack`/install of an RC under two days old needs
   `--min-release-age=0`.
