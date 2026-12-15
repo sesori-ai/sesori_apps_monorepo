@@ -25,6 +25,12 @@ sealed class SesoriAgentList with _$SesoriAgentList {
     // COMPATIBILITY 2026-12-12 (v2.0.0): Older bridges omit it because they have no harness route; empty means the
     // app offers no harness change. Remove @Default and require the field once all supported bridges send it.
     @Default(<SesoriEligibleHarness>[]) List<SesoriEligibleHarness> harnesses,
+
+    /// Whether the bridge has `POST /agents/:id/account`, which puts an agent
+    /// or the orchestrator on another account of its harness.
+    // COMPATIBILITY 2026-12-15 (v2.0.0): Older bridges omit this capability because they have no account route.
+    // Remove @Default and require the field once all supported production bridges send it.
+    @Default(false) bool supportsSetAccount,
   }) = _SesoriAgentList;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
@@ -112,4 +118,17 @@ sealed class SetAgentHarnessRequest with _$SetAgentHarnessRequest {
   const factory({required String pluginId, required AgentModel? model}) = _SetAgentHarnessRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$SetAgentHarnessRequestFromJson(json);
+}
+
+/// Request body for `POST /agents/:id/account`: puts the agent or the
+/// orchestrator `:id` on the added account [accountId] of its harness, or on
+/// the computer's own login when it is null, from its next turn. Its running
+/// turn stops first. The bridge answers with the agent's `Session`, 404 for
+/// an unknown agent or an account its harness does not have, and 409 when its
+/// turn did not stop or it is moving to another harness.
+@Freezed(fromJson: true, toJson: true)
+sealed class SetAgentAccountRequest with _$SetAgentAccountRequest {
+  const factory({required String? accountId}) = _SetAgentAccountRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$SetAgentAccountRequestFromJson(json);
 }

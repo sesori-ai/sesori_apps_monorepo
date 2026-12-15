@@ -627,8 +627,9 @@ class CodexSessionService({
   }
 
   /// Routes [threadId] to the server of the account it runs on, as
-  /// [_accountFor] resolves it. A thread that moves, which only a removed
-  /// account causes, is resumed on its new server by the next turn.
+  /// [_accountFor] resolves it. A thread that moves, because its account was
+  /// removed or the user switched its session to another account, is resumed
+  /// on its new server by the next turn.
   void useAccount({required String threadId, required String? accountId}) {
     final wanted = _accountFor(threadId: threadId, binding: accountId);
     final routed = _accountServers.isRouted(threadId: threadId);
@@ -660,8 +661,9 @@ class CodexSessionService({
   }
 
   /// The one lookup from a session to its account. A session's binding is
-  /// fixed when it is created and reads null once that account is removed,
-  /// which puts it on the computer's login. A sub-agent's own binding is
+  /// set when it is created, changes when the user switches its account, and
+  /// reads null once that account is removed, which puts it on the
+  /// computer's login. A sub-agent's own binding is
   /// always null: it runs where its root session does.
   String? _accountFor({required String threadId, required String? binding}) {
     final rootId = _subAgentTracker.rootOf(sessionId: threadId);

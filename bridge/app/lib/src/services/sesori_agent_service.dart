@@ -24,6 +24,7 @@ import "../repositories/prompt_upload_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
+import "harness_account_service.dart";
 import "inbox_service.dart";
 import "learning_service.dart";
 import "outside_session_service.dart";
@@ -221,12 +222,14 @@ class SesoriAgentService({
   required final SessionAbortService _abort,
   required final SessionSendService _sends,
   required final SessionPromptService _prompts,
+  required final HarnessAccountService _harnessAccounts,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
   static const int maxLabelLength = 40;
 
-  /// The agents moving to another harness now, one move each at a time.
+  /// The agents moving to another harness or account now, one move each at a
+  /// time.
   final Set<String> _moving = {};
 
   /// The harnesses an agent can run on, as `GET /sesori` lists them, each
@@ -571,6 +574,7 @@ class SesoriAgentService({
     ],
     supportsSetModel: true,
     harnesses: _setup.eligibleHarnesses(),
+    supportsSetAccount: true,
   );
 
   Future<List<SesoriAgent>> _agentsOf({required String profileId}) async => [
@@ -777,6 +781,39 @@ class SesoriAgentService({
     final agent = await _rosterAgent(agentId: agentId);
     if (agent == null) return null;
     return await _selectModel(agent: agent, model: model, variant: variant);
+  }
+
+  /// Puts the agent or orchestrator [agentId] on the added account
+  /// [accountId] of its harness, or on the computer's own login when it is
+  /// null, for the user, from the app, and returns its session. Its running
+  /// turn stops and its harness process is let go of first, so its next turn
+  /// starts a process on the new account. An orchestrator's profile also
+  /// keeps the account for when it is recreated. Null when no agent or
+  /// orchestrator on a roster has that id.
+  Future<Session?> setAccountForUser({required String agentId, required String? accountId}) async {
+    // Unlike the other routes, the orchestrator is accepted too.
+    final agent = await _agents.agentById(agentId: agentId);
+    if (agent == null) return null;
+    if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
+    final current = await _sessions.getCatalogSession(sessionId: agent.sessionId);
+    if (current != null && current.accountId == accountId) return current;
+    if (!_moving.add(agent.id)) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.moveInProgress);
+    try {
+      if (!await _stopTurn(agent: agent)) {
+        throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
+      }
+      final release = await _sessions.releaseSessionProcess(sessionId: agent.sessionId);
+      Log.i("Harness process of agent ${agent.id} before its account change: ${release.name}");
+      final session =
+          await _sessions.setAccount(sessionId: agent.sessionId, accountId: accountId) ??
+          (throw StateError("Session ${agent.sessionId} of agent ${agent.id} is not stored"));
+      if (agent.role == SesoriAgentRole.orchestrator) {
+        await _profiles.setOrchestratorAccount(profileId: agent.profileId, accountId: accountId);
+      }
+      return session;
+    } finally {
+      _moving.remove(agent.id);
+    }
   }
 
   /// Checks [model] and [variant] against [agent]'s harness, then stores them

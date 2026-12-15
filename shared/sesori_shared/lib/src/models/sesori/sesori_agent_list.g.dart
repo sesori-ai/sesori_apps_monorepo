@@ -22,6 +22,7 @@ _SesoriAgentList _$SesoriAgentListFromJson(Map json) => _SesoriAgentList(
           )
           .toList() ??
       const <SesoriEligibleHarness>[],
+  supportsSetAccount: json['supportsSetAccount'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$SesoriAgentListToJson(_SesoriAgentList instance) =>
@@ -29,6 +30,7 @@ Map<String, dynamic> _$SesoriAgentListToJson(_SesoriAgentList instance) =>
       'agents': instance.agents.map((e) => e.toJson()).toList(),
       'supportsSetModel': instance.supportsSetModel,
       'harnesses': instance.harnesses.map((e) => e.toJson()).toList(),
+      'supportsSetAccount': instance.supportsSetAccount,
     };
 
 _SesoriAgentSummary _$SesoriAgentSummaryFromJson(Map json) =>
@@ -112,3 +114,10 @@ Map<String, dynamic> _$SetAgentHarnessRequestToJson(
   'pluginId': instance.pluginId,
   'model': ?instance.model?.toJson(),
 };
+
+_SetAgentAccountRequest _$SetAgentAccountRequestFromJson(Map json) =>
+    _SetAgentAccountRequest(accountId: json['accountId'] as String?);
+
+Map<String, dynamic> _$SetAgentAccountRequestToJson(
+  _SetAgentAccountRequest instance,
+) => <String, dynamic>{'accountId': ?instance.accountId};

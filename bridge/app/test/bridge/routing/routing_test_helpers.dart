@@ -454,6 +454,9 @@ class FakeSessionRepository({
   }) async => null;
 
   @override
+  Future<Session?> setAccount({required String sessionId, required String? accountId}) async => null;
+
+  @override
   Future<Session?> setPinned({required String sessionId, required bool pinned}) async => null;
 
   @override

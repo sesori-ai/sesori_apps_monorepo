@@ -63,6 +63,11 @@ class SesoriProfileRepository._({
     return row == null ? null : _fromRow(row: row);
   }
 
+  /// Puts the orchestrator [profileId] recreates on the account [accountId]
+  /// (null: the computer's own login).
+  Future<void> setOrchestratorAccount({required String profileId, required String? accountId}) =>
+      _dao.setOrchestratorAccount(id: profileId, accountId: accountId);
+
   static SesoriProfile _fromRow({required SesoriProfileDto row}) {
     return SesoriProfile(
       id: row.id,
