@@ -246,6 +246,18 @@ void main() {
     expect(prompts.sent, hasLength(1));
   });
 
+  test("a failed write before sending gives the daily slot back", () async {
+    roles["session"] = SesoriAgentRole.agent;
+    await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 1));
+    await observe(resetAt: reset);
+    now = reset.add(const Duration(minutes: 2));
+    records.failConsumedOnce = true;
+    await service.runDue();
+    expect(prompts.sent, isEmpty);
+    await service.runDue();
+    expect(prompts.sent, hasLength(1));
+  });
+
   test("a plain session's continuation is not limited by the daily cap", () async {
     await bridgeSettings.updateCheckIns(checkIns: CheckInSettings.defaults.copyWith(dailyCheckInCap: 0));
     await arm();
@@ -635,12 +647,17 @@ class _OutcomeRepository({
   required super.runtime,
 }) extends SessionContinuationRepository {
   bool failSubmitted = false;
+  bool failConsumedOnce = false;
   @override
   Future<void> writeOutcomeAlreadyReserved({
     required SessionContinuationRecord record,
     required SessionContinuationOutcome outcome,
   }) {
     if (failSubmitted && outcome is SessionContinuationSubmitted) throw StateError("fixture outcome write failed");
+    if (failConsumedOnce && outcome is SessionContinuationConsumed) {
+      failConsumedOnce = false;
+      throw StateError("fixture consumed write failed");
+    }
     return super.writeOutcomeAlreadyReserved(record: record, outcome: outcome);
   }
 }

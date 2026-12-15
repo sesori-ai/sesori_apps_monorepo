@@ -224,14 +224,20 @@ class const SessionContinuationService({
       return;
     }
     final promptId = SessionPromptService.generatePromptId();
-    await _continuations.writeOutcomeAlreadyReserved(
-      record: record,
-      outcome: SessionContinuationOutcome.consumed(
-        errorMessageId: errorMessageId,
-        promptId: promptId,
-        attemptedAt: _clock.now(),
-      ),
-    );
+    try {
+      await _continuations.writeOutcomeAlreadyReserved(
+        record: record,
+        outcome: SessionContinuationOutcome.consumed(
+          errorMessageId: errorMessageId,
+          promptId: promptId,
+          attemptedAt: _clock.now(),
+        ),
+      );
+    } on Object {
+      // Nothing was sent, so the reset stays due and the daily slot goes back.
+      _checkIns.returnQuotaContinuation(sessionId: sessionId);
+      rethrow;
+    }
     try {
       await _prompts.sendWithDefaults(
         sessionId: sessionId,

@@ -146,6 +146,12 @@ class CheckInService({
     if (_countToday > 0) _countToday--;
   }
 
+  /// Gives back the turn [allowQuotaContinuation] counted, when nothing was
+  /// sent after all.
+  void returnQuotaContinuation({required String sessionId}) {
+    if (_agents.isPivotSession(sessionId: sessionId)) returnAutoWake();
+  }
+
   /// Replaces the check-in settings of the whole computer; they apply from
   /// the next pass. Returns the committed settings, or null when [settings]
   /// fall outside the bounds and nothing changed.
