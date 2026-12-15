@@ -63,6 +63,15 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.15'
+      # Packaging fixtures never start a desktop session; v1.13.0-v1.16.0 shipped without one.
+      - name: Require a passing native Linux session of this exact source
+        if: inputs.channel == 'stable'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          python .github/scripts/qualify_desktop_linux_session.py admit \
+            --source-sha "$SOURCE_SHA" --downloads build/linux-session-admission
       - name: Select existing native producer
         env:
           GH_TOKEN: ${{ github.token }}
