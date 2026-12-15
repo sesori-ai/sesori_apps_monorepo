@@ -474,11 +474,12 @@ void main() {
     expect(find.byKey(const Key("sesori-agent-model")), findsNothing);
     // No added accounts, or a bridge that cannot switch them: no Account entry.
     expect(find.byKey(const Key("sesori-agent-account")), findsNothing);
+    expect(find.byKey(const Key("sesori-agent-account-chip")), findsNothing);
   });
 
-  group("an agent's ⋯ menu Account entry", () {
+  group("an agent's Account entry", () {
     const work = HarnessAccountSummary(id: "acc-work", label: "Work");
-    Future<_MockAgentDetailCubit> openAccounts(WidgetTester tester) async {
+    Future<_MockAgentDetailCubit> openAccounts(WidgetTester tester, {bool viaChip = false}) async {
       final cubit = _MockAgentDetailCubit();
       when(() => cubit.state).thenReturn(switch (_page) {
         final AgentDetailLoaded page => page.copyWith(accounts: const [work]),
@@ -495,14 +496,42 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel("More actions"));
-      await tester.pumpAndSettle();
-      // The current account is the computer's own login.
-      expect(find.text("This computer's login"), findsOneWidget);
-      await tester.tap(find.byKey(const Key("sesori-agent-account")));
+      if (viaChip) {
+        // The chip names the current account: the computer's own login.
+        expect(
+          find.descendant(
+            of: find.byKey(const Key("sesori-agent-account-chip")),
+            matching: find.text("This computer's login"),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key("sesori-agent-account-chip")));
+      } else {
+        await tester.tap(find.bySemanticsLabel("More actions"));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key("sesori-agent-account")));
+      }
       await tester.pumpAndSettle();
       return cubit;
     }
+
+    testWidgets("the chip opens the chooser and switches to the picked account", (tester) async {
+      final cubit = await openAccounts(tester, viaChip: true);
+      when(() => cubit.setAccount(accountId: "acc-work")).thenAnswer((_) async => AgentAccountSwitchOutcome.done);
+      await tester.tap(find.byKey(const Key("sesori-account-acc-work")));
+      await tester.pumpAndSettle();
+
+      verify(() => cubit.setAccount(accountId: "acc-work")).called(1);
+    });
+
+    testWidgets("picking the current account closes the chooser without a switch", (tester) async {
+      final cubit = await openAccounts(tester, viaChip: true);
+      await tester.tap(find.byKey(const Key("sesori-account-computer")));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => cubit.setAccount(accountId: any(named: "accountId")));
+      expect(find.byKey(const Key("sesori-account-computer")), findsNothing);
+    });
 
     testWidgets("switches to the picked account", (tester) async {
       final cubit = await openAccounts(tester);

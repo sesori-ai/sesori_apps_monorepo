@@ -39,7 +39,8 @@ Future<void> switchSesoriAccount({
     accounts: accounts,
     currentAccountId: currentAccountId,
   );
-  if (picked == null) return;
+  // The current account needs no switch: the chooser just closes.
+  if (picked == null || picked.account?.id == currentAccountId) return;
   final reason = switch (await setAccount(accountId: picked.account?.id)) {
     AgentAccountSwitchOutcome.done => null,
     AgentAccountSwitchOutcome.busy => loc.sesoriAgentAccountBusy,
