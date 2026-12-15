@@ -17,7 +17,7 @@ covered. Release channels were checked on 2026-12-15.
 | Harness | Target before | Candidate | Floor (unchanged) | Update | Verification |
 |---|---|---|---|---|---|
 | OpenCode | 2.5.1 | 2.5.1 (`@opencode/cli` npm, GitHub `v2.5.1`) | PATH 1.14.0 | None, already newest | — |
-| Antigravity | 1.5.2 | 1.5.29 (ACP registry `antigravity-acp`, 2026-12-11) | Exact package/server pair | Step 6 | Pending |
+| Antigravity | 1.5.2 | 1.5.29 (ACP registry `antigravity-acp`, 2026-12-11) | Exact package/server pair | Held at 1.5.2, see Deferrals | Audit only |
 | Codex | 0.177.4 | 0.177.4 (`rust-v0.177.4`, npm) | 0.139.0 | None, already newest | — |
 | GitHub Copilot | 1.0.126 | 1.0.126 (`v1.0.126`, npm) | 1.0.78 | None, already newest | — |
 | Cursor | 2026.12.10-bbb5732 | — | date 2026.09.23 | Excluded: pinned while the owner decides on workspace trust | — |
@@ -29,10 +29,25 @@ covered. Release channels were checked on 2026-12-15.
 | Grok Build | 1.0.104 | 1.0.112 (`x.ai/cli/stable`) | 1.0.5 | Step 5 | Pending |
 | Muse Code | 1.4.28 | 1.4.28 (ACP registry `muse-code`) | 1.4.28 | None, already newest | — |
 
-Antigravity 1.5.29 changes its distribution: the registry now points at
-`antigravity-cli` tarballs on `storage.googleapis.com` (command `./antigravity acp
---process-per-session`) instead of the `agy-acp-server-*.zip` archives on
-`dl.google.com`. Step 6 treats this as a compatibility change, not a pin edit.
+Antigravity 1.5.29 replaces the `agy-acp-server-*.zip` server/harness pair on
+`dl.google.com` with one `antigravity` CLI on `storage.googleapis.com`: tarballs on
+macOS and Linux, raw `cli_windows_{x64,arm64}.exe` files on Windows, launched as
+`antigravity acp --process-per-session`. Its ACP `authenticate` (oauth-personal) opens a
+browser on the bridge machine and prints no URL; over SSH it refuses and points at
+`agy acp --login`, a paste-a-code flow. That breaks Sesori's mobile and remote sign-in,
+so step 6 holds at 1.5.2 (whose archives still serve) until the owner decides how
+sign-in should work. When it is taken, the step must also cover:
+
+- both install paths: archive extraction on macOS/Linux and direct executable placement
+  plus a launch check for both Windows architectures;
+- existing 1.5.2 installs: the exact-version check in `AntigravityRuntimeService` and
+  disabled managed upgrades under `--antigravity-bin` can strand a user pointing at the
+  old server, so the upgrade checks include the old explicit path and the PATH pair, and
+  `docs/ANTIGRAVITY.md` gets the replacement or recovery steps;
+- the new isolation surface: `--gemini-dir` (GEMINI_HOME is ignored),
+  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`, `AGY_CLI_DISABLE_AUTO_UPDATE=1`, the new profile
+  layout and a bare `--version`. 1.5.29 accepts the `AGY_LLM_GATEWAY_*` variables over
+  the openai wire.
 
 Muse Code is registered but missing from the runtime skill's inventory and reference;
 step 8 adds it.
@@ -54,7 +69,8 @@ stays untouched.
    CI JDK stays 25. The step number is kept so the other titles stay stable.
 4. GitHub Actions, CI toolchains, Docker images, Node and pinned script tools.
 5. Grok Build 1.0.104 → 1.0.112.
-6. Antigravity 1.5.2 → 1.5.29, including the new archive layout.
+6. Antigravity 1.5.2 → 1.5.29: held, no PR in this run (sign-in blocker above). The
+   step number is kept so the other titles stay stable.
 7. DeepSeek: pin the `sesori-deepseek-acp` release that embeds dsh 0.3.0-rc.2.
 8. Retire this plan, record the dated run in the regression doc, and correct the skills (Muse inventory and any release-channel changes found).
 
@@ -87,11 +103,23 @@ Filled in as steps report; each names its blocker.
 | Item | Current | Latest | Blocker |
 |---|---|---|---|
 | Gradle wrapper | 9.8.2 | 9.9.4 | KGP 2.5.0 supports Gradle only up to 9.8.1; take 9.9 once a KGP release lists it |
+| Antigravity | 1.5.2 | 1.5.29 | ACP sign-in opens the bridge machine's browser (breaks mobile/remote sign-in); owner decision on the sign-in flow |
+| Fedora qualification fixtures | 44 | 45 | Moving renames a documented matrix row; owner decision plus a dispatch qualification run |
 
 Notes for step 8: AGP 9.5.3 builds through AGP's built-in Kotlin although KGP 2.5.0's table
 caps AGP at 9.4.1 (accepted); `desugar_jdk_libs` is published on Google Maven, not Maven
 Central, so the mvnrepository link in `client/app/android/app/build.gradle.kts` misleads
-version checks.
+version checks. Also for step 8:
+
+- update-dependencies 7.1: name the tag each fixture digest tracks (`ubuntu:24.04`,
+  `debian:13`, `fedora:44`, `archlinux:latest`); 6.4: `xcode-27` is a GitHub-hosted label.
+- harnesses.md Grok: live checks run on 9router with no xAI account; drop the
+  "needs authorized credentials" note.
+- harnesses.md Antigravity: the new source (storage.googleapis.com tarballs plus raw
+  Windows `.exe`), probe (bare `--version`, `--gemini-dir`), token and auto-update
+  variables, the gateway note, and that ACP `authenticate` opens the bridge machine's
+  browser.
+- Add Muse Code to the skill inventory and reference.
 
 ## Follow-ups
 
