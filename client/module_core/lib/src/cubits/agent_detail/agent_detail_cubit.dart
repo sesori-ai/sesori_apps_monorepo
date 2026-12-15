@@ -9,7 +9,7 @@ import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
-import "../../services/models/agent_account_switch_outcome.dart";
+import "../../repositories/models/agent_account_switch.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -258,7 +258,7 @@ class AgentDetailCubit({
     _switchingAccount = true;
     try {
       switch (await _agentsService.setAccount(agentId: _agentId, accountId: accountId)) {
-        case SuccessResponse(data: final session):
+        case AgentAccountSwitched(:final session):
           final latest = state;
           if (!isClosed && latest is AgentDetailLoaded) {
             emit(
@@ -268,9 +268,8 @@ class AgentDetailCubit({
             );
           }
           return AgentAccountSwitchOutcome.done;
-        case ErrorResponse(:final error):
-          logw("Could not switch the account of Sesori's agent $_agentId", error);
-          return AgentAccountSwitchOutcome.ofError(error: error);
+        case AgentAccountSwitchNotDone(:final outcome):
+          return outcome;
       }
     } finally {
       _switchingAccount = false;

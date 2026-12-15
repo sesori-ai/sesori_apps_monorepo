@@ -30,6 +30,7 @@ import "../../logging/logging.dart";
 import "../../platform/lifecycle_source.dart";
 import "../../platform/notification_canceller.dart";
 import "../../repositories/composer_draft_repository.dart";
+import "../../repositories/models/agent_account_switch.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/plugin_management_result.dart";
 import "../../repositories/models/session_abort_not_accepted_exception.dart";
@@ -47,7 +48,6 @@ import "../../services/fast_mode_toggle_calculator.dart";
 import "../../services/feedback_prompt_service.dart";
 import "../../services/file_reference_open_service.dart";
 import "../../services/message_composer_restore_service.dart";
-import "../../services/models/agent_account_switch_outcome.dart";
 import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/plugin_management_service.dart";
@@ -369,15 +369,14 @@ class SessionDetailCubit(
       ..add(_lifecycleSource.lifecycleStateStream.listen(_onLifecycleChanged))
       ..add(_bridgeSettingsService.yoloSettings.listen(_onYoloSettings))
       ..add(_sseEventTracker.sessionActivity.listen(_onSessionActivity))
-      ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps));
+      ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps))
+      ..add(_agentsService.accountSwitchAgentOf(sessionId: _sessionId).listen(_onAccountSwitchAgent));
     unawaited(_pluginManagementService.refresh());
     unawaited(_loadMessages(isReload: false));
-    unawaited(_loadAccountSwitch());
   }
 
-  Future<void> _loadAccountSwitch() async {
-    final agentId = await _agentsService.accountSwitchAgentOf(sessionId: _sessionId);
-    if (isClosed || agentId == null) return;
+  void _onAccountSwitchAgent(String? agentId) {
+    if (isClosed || agentId == _accountAgentId) return;
     _accountAgentId = agentId;
     if (state case final SessionDetailLoaded current) emit(current);
   }
@@ -393,12 +392,11 @@ class SessionDetailCubit(
     _switchingAccount = true;
     try {
       switch (await _agentsService.setAccount(agentId: agentId, accountId: accountId)) {
-        case SuccessResponse(data: final session):
+        case AgentAccountSwitched(:final session):
           if (!isClosed) _onSessionUpdated(session);
           return AgentAccountSwitchOutcome.done;
-        case ErrorResponse(:final error):
-          logw("Could not switch the account of Sesori's orchestrator $agentId", error);
-          return AgentAccountSwitchOutcome.ofError(error: error);
+        case AgentAccountSwitchNotDone(:final outcome):
+          return outcome;
       }
     } finally {
       _switchingAccount = false;

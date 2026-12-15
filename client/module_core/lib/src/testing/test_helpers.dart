@@ -161,7 +161,7 @@ class MockSesoriAgentsService() extends Mock implements SesoriAgentsService;
 /// the account of, for session tests that do not exercise it.
 MockSesoriAgentsService stubbedSesoriAgentsService() {
   final mock = MockSesoriAgentsService();
-  when(() => mock.accountSwitchAgentOf(sessionId: any(named: "sessionId"))).thenAnswer((_) async => null);
+  when(() => mock.accountSwitchAgentOf(sessionId: any(named: "sessionId"))).thenAnswer((_) => Stream.value(null));
   return mock;
 }
 

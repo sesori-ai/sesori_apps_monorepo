@@ -480,7 +480,10 @@ void main() {
     const work = HarnessAccountSummary(id: "acc-work", label: "Work");
     Future<_MockAgentDetailCubit> openAccounts(WidgetTester tester) async {
       final cubit = _MockAgentDetailCubit();
-      when(() => cubit.state).thenReturn((_page as AgentDetailLoaded).copyWith(accounts: const [work]));
+      when(() => cubit.state).thenReturn(switch (_page) {
+        final AgentDetailLoaded page => page.copyWith(accounts: const [work]),
+        final other => other,
+      });
       await tester.pumpWidget(
         _app(
           child: SesoriAgentView(

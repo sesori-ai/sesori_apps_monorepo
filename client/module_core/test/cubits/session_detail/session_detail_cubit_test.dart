@@ -25,6 +25,7 @@ import "package:sesori_dart_core/src/foundation/models/product_analytics/product
 import "package:sesori_dart_core/src/foundation/models/session_interaction_state.dart";
 import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
 import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
+import "package:sesori_dart_core/src/repositories/models/agent_account_switch.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_discovery_snapshot.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_management_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_abort_rejected_exception.dart";
@@ -36,7 +37,6 @@ import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/bridge_settings_service.dart";
 import "package:sesori_dart_core/src/services/fast_mode_toggle_calculator.dart";
 import "package:sesori_dart_core/src/services/file_reference_open_service.dart";
-import "package:sesori_dart_core/src/services/models/agent_account_switch_outcome.dart";
 import "package:sesori_dart_core/src/services/models/file_reference_open_outcome.dart";
 import "package:sesori_dart_core/src/services/models/session_activity_info.dart";
 import "package:sesori_dart_core/src/services/plugin_management_service.dart";
@@ -206,14 +206,16 @@ void main() {
 
       MockSesoriAgentsService orchestratorAgents({required String? agentId}) {
         final agents = MockSesoriAgentsService();
-        when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) async => agentId);
+        when(() => agents.accountSwitchAgentOf(sessionId: sessionId)).thenAnswer((_) => Stream.value(agentId));
         return agents;
       }
 
       test("offers the harness's added accounts and shows the one a switch set", () async {
         final agents = orchestratorAgents(agentId: "sesori");
         when(() => agents.setAccount(agentId: "sesori", accountId: "work")).thenAnswer(
-          (_) async => ApiResponse.success(testSession(id: sessionId).copyWith(accountId: "work")),
+          (_) async => AgentAccountSwitched(
+            session: testSession(id: sessionId).copyWith(accountId: "work"),
+          ),
         );
         final cubit = buildCubit(
           agentsService: agents,
@@ -233,9 +235,7 @@ void main() {
       test("says why the bridge refused a switch", () async {
         final agents = orchestratorAgents(agentId: "sesori");
         when(() => agents.setAccount(agentId: "sesori", accountId: "work")).thenAnswer(
-          (_) async => ApiResponse.error(
-            ApiError.nonSuccessCode(errorCode: 409, rawErrorString: '{"reason":"turnNotStopped"}'),
-          ),
+          (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.turnNotStopped),
         );
         final cubit = buildCubit(
           agentsService: agents,

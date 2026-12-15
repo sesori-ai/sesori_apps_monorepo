@@ -1,4 +1,5 @@
 import "package:injectable/injectable.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -6,6 +7,7 @@ import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../logging/logging.dart";
 import "../repositories/agents_repository.dart";
 import "../repositories/calendar_repository.dart";
+import "../repositories/models/agent_account_switch.dart";
 import "../repositories/models/plugin_management_result.dart";
 import "../repositories/models/session_options_repository_result.dart";
 import "../repositories/pull_request_watch_repository.dart";
@@ -187,27 +189,42 @@ class SesoriAgentsService({
   /// [accountId], or on the computer's own login when it is null, from its
   /// next turn, and answers with its session as it is now. Its running turn
   /// stops first.
-  Future<ApiResponse<Session>> setAccount({required String agentId, required String? accountId}) =>
+  Future<AgentAccountSwitch> setAccount({required String agentId, required String? accountId}) =>
       _agentsRepository.setAccount(agentId: agentId, accountId: accountId);
 
   /// The agent id of the orchestrator whose chat is [sessionId], when the
-  /// bridge can switch its account; null for any other session, and when the
-  /// bridge cannot or its agents fail to load.
-  Future<String?> accountSwitchAgentOf({required String sessionId}) async {
-    final profiles = switch (_profileService.computer.value) {
-      SesoriComputerReady(:final sesori) => sesori.profiles,
-      _ => const <SesoriProfileSummary>[],
-    };
-    final profile = profiles.where((profile) => profile.orchestrator?.sessionId == sessionId).firstOrNull;
-    final orchestrator = profile?.orchestrator;
-    if (profile == null || orchestrator == null) return null;
-    switch (await _agentsRepository.loadAgentList(profileId: profile.id)) {
+  /// bridge can switch its account, following Sesori's profiles as they load;
+  /// null for any other session, and when the bridge cannot or its agents
+  /// fail to load.
+  Stream<String?> accountSwitchAgentOf({required String sessionId}) => _profileService.computer
+      .map(
+        (computer) => switch (computer) {
+          SesoriComputerReady(:final sesori) =>
+            sesori.profiles
+                .where((profile) => profile.orchestrator?.sessionId == sessionId)
+                .map((profile) => (profileId: profile.id, agentId: profile.orchestrator?.agentId))
+                .firstOrNull,
+          _ => null,
+        },
+      )
+      .distinct()
+      .switchMap(
+        (orchestrator) => switch (orchestrator) {
+          (:final profileId, :final String agentId) => Stream.fromFuture(
+            _accountSwitchAgent(profileId: profileId, agentId: agentId),
+          ),
+          _ => Stream.value(null),
+        },
+      );
+
+  Future<String?> _accountSwitchAgent({required String profileId, required String agentId}) async {
+    switch (await _agentsRepository.loadAgentList(profileId: profileId)) {
       case SuccessResponse(data: SesoriAgentList(supportsSetAccount: true)):
-        return orchestrator.agentId;
+        return agentId;
       case SuccessResponse():
         return null;
       case ErrorResponse(:final error):
-        logw("Could not load the agents of Sesori profile ${profile.id} for its account switch", error);
+        logw("Could not load the agents of Sesori profile $profileId for its account switch", error);
         return null;
     }
   }

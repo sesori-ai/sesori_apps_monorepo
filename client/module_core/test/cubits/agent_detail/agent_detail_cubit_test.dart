@@ -796,7 +796,9 @@ void main() {
     test("lists the harness's added accounts and shows the one a switch set", () async {
       bridgeSwitchesAccounts(supported: true);
       when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer(
-        (_) async => ApiResponse.success(testSession(id: "seo-session", pluginId: "codex").copyWith(accountId: "work")),
+        (_) async => AgentAccountSwitched(
+          session: testSession(id: "seo-session", pluginId: "codex").copyWith(accountId: "work"),
+        ),
       );
       final cubit = createCubit();
       await pumpEventQueue();
@@ -817,12 +819,10 @@ void main() {
     test("a refused switch says why and keeps the account shown", () async {
       bridgeSwitchesAccounts(supported: true);
       when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer(
-        (_) async => ApiResponse.error(
-          ApiError.nonSuccessCode(errorCode: 409, rawErrorString: '{"reason":"processKept"}'),
-        ),
+        (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.processKept),
       );
       when(() => agentsRepository.setAccount(agentId: "seo", accountId: null)).thenAnswer(
-        (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "agent not found")),
+        (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.notFound),
       );
       final cubit = createCubit();
       await pumpEventQueue();
@@ -834,14 +834,18 @@ void main() {
 
     test("a switch while another one awaits the bridge is not sent", () async {
       bridgeSwitchesAccounts(supported: true);
-      final answer = Completer<ApiResponse<Session>>();
+      final answer = Completer<AgentAccountSwitch>();
       when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer((_) => answer.future);
       final cubit = createCubit();
       await pumpEventQueue();
 
       final first = cubit.setAccount(accountId: "work");
       expect(await cubit.setAccount(accountId: "work"), AgentAccountSwitchOutcome.busy);
-      answer.complete(ApiResponse.success(testSession(id: "seo-session").copyWith(accountId: "work")));
+      answer.complete(
+        AgentAccountSwitched(
+          session: testSession(id: "seo-session").copyWith(accountId: "work"),
+        ),
+      );
       expect(await first, AgentAccountSwitchOutcome.done);
       verify(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).called(1);
     });
