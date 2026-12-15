@@ -1,4 +1,3 @@
-import "package:cupertino_ui/cupertino_ui.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:theme_prego/module_prego.dart";
@@ -19,12 +18,6 @@ class const StartupFailedApp({required final Future<void> Function() onRetry, su
       theme: buildPregoThemeData(brightness: Brightness.dark),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      // Legacy UI dependencies still need the SDK theme/localization types.
-      // ignore: deprecated_member_use
-      builder: (context, child) => MaterialUiCompatibilityBridge(
-        // ignore: deprecated_member_use
-        child: CupertinoUiCompatibilityBridge(child: child ?? const SizedBox.shrink()),
-      ),
       home: ColoredBox(
         color: const Color(0xFF000000),
         child: SafeArea(
