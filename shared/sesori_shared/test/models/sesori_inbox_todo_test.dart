@@ -45,6 +45,8 @@ void main() {
     question: null,
     state: SesoriInboxTodoOpen(),
     kind: SesoriInboxTodoOrdinary(),
+    readAt: null,
+    snoozedUntil: null,
   );
 
   test("an MCP sign-in from a bridge without display names reads without one", () {
@@ -94,6 +96,7 @@ void main() {
         settledTodoCount: 0,
         olderPages: null,
         olderTodos: null,
+        unread: null,
       );
       expect(SesoriInbox.fromJson(inbox.toJson()).todos.single.kind, report);
     });

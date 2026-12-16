@@ -123,11 +123,13 @@ final class const InboxActionDecision({
   required final QuestionPageActionOption decision,
 });
 
-/// How many items wait for the user in one profile.
+/// How many items wait for the user in one profile, and how many of those
+/// are [unread] and not snoozed.
 final class const InboxCounts({
   required final String profileId,
   required final int questions,
   required final int todos,
+  required final int unread,
 });
 
 /// The user's [decision] on the approval To-do [todoId], which asked for
@@ -138,8 +140,7 @@ final class const InboxApprovalAnswered({
   required final SesoriApprovalDecision decision,
 });
 
-/// A newly filed item. It pushes at every priority: the auth server drops it
-/// on each device whose threshold is above [priority].
+/// An item to push: newly filed, or back from a snooze.
 final class const InboxItemPush({
   required final String profileName,
   required final String itemId,
@@ -211,14 +212,19 @@ class InboxService({
 
   final StreamController<InboxCounts> _countChanges = StreamController.broadcast();
   final StreamController<InboxItemPush> _filedItems = StreamController.broadcast();
+  final StreamController<InboxItemPush> _remindedItems = StreamController.broadcast();
   final StreamController<InboxActionDecision> _actionDecisions = StreamController.broadcast();
   final StreamController<InboxApprovalAnswered> _approvalAnswers = StreamController.broadcast();
 
-  /// The counts of a profile whenever an item is filed or settled.
+  /// The counts of a profile whenever an item is filed, settled, changed,
+  /// read, marked unread, snoozed or back from a snooze.
   Stream<InboxCounts> get countChanges => _countChanges.stream;
 
   /// Every item as it is filed, at any priority.
   Stream<InboxItemPush> get filedItems => _filedItems.stream;
+
+  /// Every item once, as its snooze ends: the reminder the user asked for.
+  Stream<InboxItemPush> get remindedItems => _remindedItems.stream;
 
   /// Every decided action page as the user settles it, and at
   /// [resumePending] each one decided before a restart that was never
@@ -384,6 +390,8 @@ class InboxService({
       case QuestionPageExtension.added:
         final extended = await _pages.find(id: pageId);
         if (extended == null) throw const InboxRefusedException(reason: InboxRefusal.unknownPage);
+        // The added questions make the page unread again.
+        await _emitCounts(profileId: extended.profileId);
         return InboxPageWritten(page: extended);
       case QuestionPageExtension.opened:
         refusal = InboxRefusal.pageOpened;
@@ -743,7 +751,7 @@ class InboxService({
   /// `GET /inbox`: [profileId]'s waiting items, then its [settledLimit] most
   /// recently settled ones of each kind.
   Future<SesoriInbox> inbox({required String profileId, required int settledLimit}) async {
-    final (pending, answered, open, settled, pageCount, todoCount, members) = await (
+    final (pending, answered, open, settled, pageCount, todoCount, members, unreadPages, unreadTodos) = await (
       _pages.pending(profileId: profileId, query: null),
       _pages.settled(profileId: profileId, before: null, limit: settledLimit),
       _todos.open(profileId: profileId),
@@ -751,6 +759,8 @@ class InboxService({
       _pages.countSettled(profileId: profileId),
       _todos.countSettled(profileId: profileId),
       _agents.membersOfProfile(profileId: profileId),
+      _pages.countUnread(profileId: profileId),
+      _todos.countUnread(profileId: profileId),
     ).wait;
     return SesoriInbox(
       pages: [
@@ -766,6 +776,7 @@ class InboxService({
       settledTodoCount: todoCount,
       olderPages: answered.older?.encode(),
       olderTodos: settled.older?.encode(),
+      unread: unreadPages + unreadTodos,
     );
   }
 
@@ -838,7 +849,61 @@ class InboxService({
   Future<bool> openPage({required String pageId}) async {
     if (await _pages.find(id: pageId) == null) return false;
     await _pages.markOpened(id: pageId);
+    final read = await _pages.setRead(id: pageId, read: true);
+    if (read != null) await _emitCounts(profileId: read.profileId);
     return true;
+  }
+
+  /// The user read the [kind] item [id], or marked it unread when [read] is
+  /// false. False when there is no such item.
+  Future<bool> setRead({required SesoriInboxItemKind kind, required String id, required bool read}) async {
+    final profileId = switch (kind) {
+      SesoriInboxItemKind.page => (await _pages.setRead(id: id, read: read))?.profileId,
+      SesoriInboxItemKind.todo => (await _todos.setRead(id: id, read: read))?.profileId,
+      SesoriInboxItemKind.unknown => null,
+    };
+    if (profileId == null) return false;
+    await _emitCounts(profileId: profileId);
+    return true;
+  }
+
+  /// The user snoozed the [kind] item [id] until [until], when it comes back
+  /// unread (see [resolveDueSnoozes]). False when there is no such item.
+  Future<bool> snooze({required SesoriInboxItemKind kind, required String id, required DateTime until}) async {
+    final profileId = switch (kind) {
+      SesoriInboxItemKind.page => (await _pages.snooze(id: id, until: until))?.profileId,
+      SesoriInboxItemKind.todo => (await _todos.snooze(id: id, until: until))?.profileId,
+      SesoriInboxItemKind.unknown => null,
+    };
+    if (profileId == null) return false;
+    await _emitCounts(profileId: profileId);
+    return true;
+  }
+
+  /// Ends every snooze whose time came: waiting items come back unread, each
+  /// touched profile's counts go out, and each item is reminded once. A
+  /// woken item's snooze is cleared in the same write, so a later pass never
+  /// reminds it again. An item settled during its snooze only loses it.
+  Future<void> resolveDueSnoozes() async {
+    final (pages, todos) = await (_pages.wakeSnoozed(), _todos.wakeSnoozed()).wait;
+    final woken = [
+      for (final page in pages)
+        (profileId: page.profileId, itemId: page.page.id, title: page.page.title, priority: page.priority),
+      for (final todo in todos)
+        (profileId: todo.profileId, itemId: todo.id, title: todo.title, priority: todo.priority),
+    ];
+    if (woken.isEmpty) return;
+    Log.i("${woken.length} snoozed inbox items came back");
+    for (final profileId in {for (final item in woken) item.profileId}) {
+      await _emitCounts(profileId: profileId);
+      final profile = await _profiles.profileById(id: profileId);
+      if (profile == null || _remindedItems.isClosed) continue;
+      for (final item in woken.where((item) => item.profileId == profileId)) {
+        _remindedItems.add(
+          InboxItemPush(profileName: profile.name, itemId: item.itemId, title: item.title, priority: item.priority),
+        );
+      }
+    }
   }
 
   /// The user submitted page [pageId] as they saw it at [revision]. Unlike an
@@ -1139,6 +1204,7 @@ class InboxService({
   Future<void> dispose() async {
     await _countChanges.close();
     await _filedItems.close();
+    await _remindedItems.close();
     await _actionDecisions.close();
     await _approvalAnswers.close();
   }
@@ -1274,17 +1340,23 @@ class InboxService({
   Future<void> _emitCounts({required String profileId}) async {
     final int questions;
     final int todos;
+    final int unreadPages;
+    final int unreadTodos;
     try {
-      (questions, todos) = await (
+      (questions, todos, unreadPages, unreadTodos) = await (
         _pages.countPending(profileId: profileId),
         _todos.countOpen(profileId: profileId),
+        _pages.countUnread(profileId: profileId),
+        _todos.countUnread(profileId: profileId),
       ).wait;
     } on Object catch (error, stackTrace) {
       Log.w("Refreshing the inbox counts of profile $profileId failed", error, stackTrace);
       return;
     }
     if (_countChanges.isClosed) return;
-    _countChanges.add(InboxCounts(profileId: profileId, questions: questions, todos: todos));
+    _countChanges.add(
+      InboxCounts(profileId: profileId, questions: questions, todos: todos, unread: unreadPages + unreadTodos),
+    );
   }
 
   Future<SesoriAgent> _orchestrator({required SesoriToolCaller caller}) async {

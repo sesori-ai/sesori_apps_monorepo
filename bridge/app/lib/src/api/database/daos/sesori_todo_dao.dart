@@ -178,6 +178,45 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     return value ?? 0;
   }
 
+  /// How many of [profileId]'s open To-dos are unread and not snoozed.
+  Future<int> countUnread({required String profileId}) {
+    return _count(
+      where:
+          sesoriTodosTable.profileId.equals(profileId) &
+          sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open) &
+          sesoriTodosTable.readAt.isNull() &
+          sesoriTodosTable.snoozedUntil.isNull(),
+    );
+  }
+
+  /// Sets when To-do [id] was read, or null for unread. Returns the updated
+  /// row, or null when there is no such To-do.
+  Future<SesoriTodoDto?> setReadAt({required String id, required int? readAt}) async {
+    final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id));
+    final rows = await statement.writeReturning(SesoriTodosTableCompanion(readAt: Value(readAt)));
+    return rows.firstOrNull;
+  }
+
+  /// Snoozes To-do [id] until [snoozedUntil]. Returns the updated row, or
+  /// null when there is no such To-do.
+  Future<SesoriTodoDto?> setSnoozedUntil({required String id, required int snoozedUntil}) async {
+    final statement = update(sesoriTodosTable)..where((row) => row.id.equals(id));
+    final rows = await statement.writeReturning(SesoriTodosTableCompanion(snoozedUntil: Value(snoozedUntil)));
+    return rows.firstOrNull;
+  }
+
+  /// Ends every snooze due at [now] and marks the open To-dos among them
+  /// unread. Returns those woken open rows.
+  Future<List<SesoriTodoDto>> wakeSnoozed({required int now}) => transaction(() async {
+    final open = sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open);
+    // A To-do settled during its snooze only loses it: it is neither unread nor reminded.
+    await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & open.not())).write(
+      const SesoriTodosTableCompanion(snoozedUntil: Value(null)),
+    );
+    return await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & open))
+        .writeReturning(const SesoriTodosTableCompanion(snoozedUntil: Value(null), readAt: Value(null)));
+  });
+
   /// Moves To-do [id] from open to [status] in one statement. Returns the
   /// updated row, or null when no open To-do has that id.
   Future<SesoriTodoDto?> settleOpen({
@@ -242,6 +281,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         updatedAt: Value(updatedAt),
         answeredAt: Value.absentIfNull(answeredAt),
         reply: Value.absentIfNull(reply),
+        readAt: const Value(null),
       ),
     );
     return written == 1;

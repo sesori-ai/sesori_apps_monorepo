@@ -10,5 +10,6 @@ SesoriInbox completeInbox({required List<SesoriInboxPage> pages, required List<S
     settledTodoCount: todos.where((todo) => todo.state is! SesoriInboxTodoOpen).length,
     olderPages: null,
     olderTodos: null,
+    unread: null,
   );
 }

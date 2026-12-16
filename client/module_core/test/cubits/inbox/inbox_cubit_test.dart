@@ -59,6 +59,8 @@ SesoriInboxPage _page({
   updatedAt: null,
   revision: 0,
   state: state,
+  readAt: null,
+  snoozedUntil: null,
 );
 
 SesoriInboxTodo _todo({
@@ -78,6 +80,8 @@ SesoriInboxTodo _todo({
   question: null,
   state: state,
   kind: const SesoriInboxTodoOrdinary(),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 final _answered = _page(
@@ -717,6 +721,7 @@ void main() {
         settledTodoCount: 3,
         olderPages: "pages-1",
         olderTodos: "todos-1",
+        unread: null,
       );
     });
 
@@ -811,6 +816,7 @@ void main() {
         settledTodoCount: 3,
         olderPages: "pages-1b",
         olderTodos: "todos-1",
+        unread: null,
       );
       countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
       await pumpEventQueue();
@@ -845,6 +851,7 @@ void main() {
         settledTodoCount: 3,
         olderPages: "pages-new",
         olderTodos: "todos-1",
+        unread: null,
       );
       countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
       await pumpEventQueue();

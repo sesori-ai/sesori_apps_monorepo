@@ -52,6 +52,8 @@ SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState st
       updatedAt: null,
       revision: revision,
       state: state,
+      readAt: null,
+      snoozedUntil: null,
     );
 
 void main() {
@@ -147,6 +149,8 @@ void main() {
         updatedAt: null,
         revision: 0,
         state: SesoriInboxPageState.pending(),
+        readAt: null,
+        snoozedUntil: null,
       ),
     ];
     when(

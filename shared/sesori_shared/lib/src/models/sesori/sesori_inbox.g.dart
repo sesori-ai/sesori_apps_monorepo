@@ -17,6 +17,7 @@ _SesoriInbox _$SesoriInboxFromJson(Map json) => _SesoriInbox(
   settledTodoCount: (json['settledTodoCount'] as num).toInt(),
   olderPages: json['olderPages'] as String?,
   olderTodos: json['olderTodos'] as String?,
+  unread: (json['unread'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$SesoriInboxToJson(_SesoriInbox instance) =>
@@ -27,6 +28,7 @@ Map<String, dynamic> _$SesoriInboxToJson(_SesoriInbox instance) =>
       'settledTodoCount': instance.settledTodoCount,
       'olderPages': ?instance.olderPages,
       'olderTodos': ?instance.olderTodos,
+      'unread': ?instance.unread,
     };
 
 _SesoriInboxSettledPages _$SesoriInboxSettledPagesFromJson(Map json) =>
@@ -94,6 +96,8 @@ _SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
   state: SesoriInboxPageState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
+  readAt: (json['readAt'] as num?)?.toInt(),
+  snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
@@ -106,6 +110,8 @@ Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
       'updatedAt': ?instance.updatedAt,
       'revision': instance.revision,
       'state': instance.state.toJson(),
+      'readAt': ?instance.readAt,
+      'snoozedUntil': ?instance.snoozedUntil,
     };
 
 const _$SesoriInboxPriorityEnumMap = {
@@ -204,6 +210,8 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
   state: SesoriInboxTodoState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
+  readAt: (json['readAt'] as num?)?.toInt(),
+  snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
   kind: _todoKindFromJson(_readTodoKindKeys(json, 'kind') as Map),
 );
 
@@ -219,6 +227,8 @@ Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
       'updatedAt': ?instance.updatedAt,
       'question': ?instance.question?.toJson(),
       'state': instance.state.toJson(),
+      'readAt': ?instance.readAt,
+      'snoozedUntil': ?instance.snoozedUntil,
     };
 
 _SesoriInboxIssueReport _$SesoriInboxIssueReportFromJson(Map json) =>
@@ -473,6 +483,50 @@ _OpenInboxPageRequest _$OpenInboxPageRequestFromJson(Map json) =>
 Map<String, dynamic> _$OpenInboxPageRequestToJson(
   _OpenInboxPageRequest instance,
 ) => <String, dynamic>{'pageId': instance.pageId};
+
+_SetInboxItemReadRequest _$SetInboxItemReadRequestFromJson(Map json) =>
+    _SetInboxItemReadRequest(
+      kind: $enumDecode(
+        _$SesoriInboxItemKindEnumMap,
+        json['kind'],
+        unknownValue: SesoriInboxItemKind.unknown,
+      ),
+      id: json['id'] as String,
+      read: json['read'] as bool,
+    );
+
+Map<String, dynamic> _$SetInboxItemReadRequestToJson(
+  _SetInboxItemReadRequest instance,
+) => <String, dynamic>{
+  'kind': _$SesoriInboxItemKindEnumMap[instance.kind]!,
+  'id': instance.id,
+  'read': instance.read,
+};
+
+const _$SesoriInboxItemKindEnumMap = {
+  SesoriInboxItemKind.page: 'page',
+  SesoriInboxItemKind.todo: 'todo',
+  SesoriInboxItemKind.unknown: 'unknown',
+};
+
+_SnoozeInboxItemRequest _$SnoozeInboxItemRequestFromJson(Map json) =>
+    _SnoozeInboxItemRequest(
+      kind: $enumDecode(
+        _$SesoriInboxItemKindEnumMap,
+        json['kind'],
+        unknownValue: SesoriInboxItemKind.unknown,
+      ),
+      id: json['id'] as String,
+      until: (json['until'] as num).toInt(),
+    );
+
+Map<String, dynamic> _$SnoozeInboxItemRequestToJson(
+  _SnoozeInboxItemRequest instance,
+) => <String, dynamic>{
+  'kind': _$SesoriInboxItemKindEnumMap[instance.kind]!,
+  'id': instance.id,
+  'until': instance.until,
+};
 
 _SubmitInboxPageRequest _$SubmitInboxPageRequestFromJson(Map json) =>
     _SubmitInboxPageRequest(

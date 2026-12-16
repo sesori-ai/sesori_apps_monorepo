@@ -26,6 +26,8 @@ SesoriInboxPage _page({required String id, required SesoriInboxPageState state})
   updatedAt: null,
   revision: 0,
   state: state,
+  readAt: null,
+  snoozedUntil: null,
 );
 
 SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state}) => SesoriInboxTodo(
@@ -40,6 +42,8 @@ SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state})
   question: null,
   state: state,
   kind: const SesoriInboxTodoOrdinary(),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 void main() {
@@ -122,6 +126,7 @@ void main() {
           settledTodoCount: 0,
           olderPages: "cursor-1",
           olderTodos: null,
+          unread: null,
         ),
       ),
     );
@@ -146,7 +151,16 @@ void main() {
 
     events
       ..add(SseEvent(data: const SesoriSseEvent.scheduledTasksChanged()))
-      ..add(SseEvent(data: const SesoriSseEvent.sesoriInboxCounts(profileId: "main", questions: 3, todos: 0)));
+      ..add(
+        SseEvent(
+          data: const SesoriSseEvent.sesoriInboxCounts(
+            profileId: "main",
+            questions: 3,
+            todos: 0,
+            unread: null,
+          ),
+        ),
+      );
     await pumpEventQueue();
 
     expect(counts, const [InboxCounts(profileId: "main", questions: 3, todos: 0)]);

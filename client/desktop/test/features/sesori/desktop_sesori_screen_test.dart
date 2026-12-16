@@ -1084,6 +1084,8 @@ const _dns = SesoriInboxTodo(
   question: SesoriInboxTodoQuestion.asked(question: "Which zone?", askedAt: 2),
   state: SesoriInboxTodoState.open(),
   kind: SesoriInboxTodoOrdinary(),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 const _doneMx = SesoriInboxTodo(
@@ -1098,6 +1100,8 @@ const _doneMx = SesoriInboxTodo(
   question: null,
   state: SesoriInboxTodoState.done(note: null, settledAt: 3),
   kind: SesoriInboxTodoOrdinary(),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 const _withDns = InboxState.loaded(
@@ -1129,6 +1133,8 @@ SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
   updatedAt: null,
   revision: 0,
   state: const SesoriInboxPageState.pending(),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 final _withQuestions = InboxState.loaded(

@@ -17,7 +17,7 @@ final class Schema2 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [_column_0, _column_1, _column_2, _column_3],
       attachedDatabase: database,
     ),
@@ -28,7 +28,7 @@ final class Schema2 extends i0.VersionedSchema {
       entityName: 'session_worktrees_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_4, _column_0, _column_5, _column_6],
       attachedDatabase: database,
     ),
@@ -132,7 +132,7 @@ final class Schema3 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [_column_0, _column_1, _column_2, _column_3],
       attachedDatabase: database,
     ),
@@ -143,7 +143,7 @@ final class Schema3 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_0,
@@ -245,7 +245,7 @@ final class Schema4 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [_column_0, _column_1, _column_2, _column_3],
       attachedDatabase: database,
     ),
@@ -256,7 +256,7 @@ final class Schema4 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_0,
@@ -277,7 +277,7 @@ final class Schema4 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -330,7 +330,7 @@ i1.GeneratedColumn<String> _column_13(String aliasedName) =>
       false,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NOT NULL REFERENCES projects_table(project_id)ON DELETE CASCADE',
+          'NOT NULL REFERENCES projects_table(project_id) ON DELETE CASCADE',
     );
 i1.GeneratedColumn<int> _column_14(String aliasedName) =>
     i1.GeneratedColumn<int>(
@@ -410,7 +410,7 @@ final class Schema5 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [_column_0, _column_1, _column_2, _column_3],
       attachedDatabase: database,
     ),
@@ -421,7 +421,7 @@ final class Schema5 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_13,
@@ -442,7 +442,7 @@ final class Schema5 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -475,7 +475,7 @@ final class Schema6 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [_column_0, _column_1, _column_2, _column_3],
       attachedDatabase: database,
     ),
@@ -486,7 +486,7 @@ final class Schema6 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_13,
@@ -509,7 +509,7 @@ final class Schema6 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -585,7 +585,7 @@ final class Schema7 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [_column_0, _column_1, _column_2, _column_3],
       attachedDatabase: database,
     ),
@@ -596,7 +596,7 @@ final class Schema7 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_13,
@@ -622,7 +622,7 @@ final class Schema7 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -712,7 +712,7 @@ final class Schema8 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -731,7 +731,7 @@ final class Schema8 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_13,
@@ -758,7 +758,7 @@ final class Schema8 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -877,7 +877,7 @@ final class Schema9 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -897,7 +897,7 @@ final class Schema9 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_13,
@@ -924,7 +924,7 @@ final class Schema9 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -987,7 +987,7 @@ final class Schema10 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -1007,7 +1007,7 @@ final class Schema10 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_13,
@@ -1035,7 +1035,7 @@ final class Schema10 extends i0.VersionedSchema {
       entityName: 'deleted_sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(owner_identity, plugin_id, session_id)'],
+      tableConstraints: ['PRIMARY KEY (owner_identity, plugin_id, session_id)'],
       columns: [_column_33, _column_4, _column_30, _column_34],
       attachedDatabase: database,
     ),
@@ -1046,7 +1046,7 @@ final class Schema10 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -1162,7 +1162,7 @@ final class Schema11 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -1182,7 +1182,7 @@ final class Schema11 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -1217,7 +1217,7 @@ final class Schema11 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -1229,7 +1229,7 @@ final class Schema11 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -1252,7 +1252,7 @@ final class Schema11 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -1376,7 +1376,7 @@ i1.GeneratedColumn<String> _column_37(String aliasedName) =>
       true,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NULL REFERENCES sessions_table(session_id)ON DELETE CASCADE',
+          'NULL REFERENCES sessions_table(session_id) ON DELETE CASCADE',
     );
 i1.GeneratedColumn<String> _column_38(String aliasedName) =>
     i1.GeneratedColumn<String>(
@@ -1456,7 +1456,7 @@ final class Schema12 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -1476,7 +1476,7 @@ final class Schema12 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -1511,7 +1511,7 @@ final class Schema12 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -1523,7 +1523,7 @@ final class Schema12 extends i0.VersionedSchema {
       entityName: 'pull_requests_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id, pr_number)'],
+      tableConstraints: ['PRIMARY KEY (project_id, pr_number)'],
       columns: [
         _column_13,
         _column_14,
@@ -1546,7 +1546,7 @@ final class Schema12 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -1558,8 +1558,8 @@ final class Schema12 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -1653,7 +1653,7 @@ i1.GeneratedColumn<String> _column_44(String aliasedName) =>
       true,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NULL REFERENCES projects_table(project_id)ON DELETE CASCADE',
+          'NULL REFERENCES projects_table(project_id) ON DELETE CASCADE',
     );
 i1.GeneratedColumn<String> _column_45(String aliasedName) =>
     i1.GeneratedColumn<String>(
@@ -1735,7 +1735,7 @@ final class Schema13 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -1756,7 +1756,7 @@ final class Schema13 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -1793,7 +1793,7 @@ final class Schema13 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -1806,7 +1806,7 @@ final class Schema13 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(project_id, github_repository_identity, pr_number)',
+        'PRIMARY KEY (project_id, github_repository_identity, pr_number)',
       ],
       columns: [
         _column_13,
@@ -1832,7 +1832,7 @@ final class Schema13 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -1844,8 +1844,8 @@ final class Schema13 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -2067,7 +2067,7 @@ final class Schema14 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -2088,7 +2088,7 @@ final class Schema14 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -2125,7 +2125,7 @@ final class Schema14 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -2138,7 +2138,7 @@ final class Schema14 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(project_id, github_repository_identity, pr_number)',
+        'PRIMARY KEY (project_id, github_repository_identity, pr_number)',
       ],
       columns: [
         _column_13,
@@ -2164,7 +2164,7 @@ final class Schema14 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -2176,8 +2176,8 @@ final class Schema14 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -2201,7 +2201,10 @@ final class Schema14 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58],
       attachedDatabase: database,
     ),
@@ -2288,7 +2291,7 @@ final class Schema15 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -2309,7 +2312,7 @@ final class Schema15 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -2346,7 +2349,7 @@ final class Schema15 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -2359,7 +2362,7 @@ final class Schema15 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(project_id, github_repository_identity, pr_number)',
+        'PRIMARY KEY (project_id, github_repository_identity, pr_number)',
       ],
       columns: [
         _column_13,
@@ -2385,7 +2388,7 @@ final class Schema15 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -2397,8 +2400,8 @@ final class Schema15 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -2421,7 +2424,10 @@ final class Schema15 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58],
       attachedDatabase: database,
     ),
@@ -2506,7 +2512,7 @@ final class Schema16 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -2527,7 +2533,7 @@ final class Schema16 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -2564,7 +2570,7 @@ final class Schema16 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -2577,7 +2583,7 @@ final class Schema16 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(project_id, github_repository_identity, pr_number)',
+        'PRIMARY KEY (project_id, github_repository_identity, pr_number)',
       ],
       columns: [
         _column_13,
@@ -2603,7 +2609,7 @@ final class Schema16 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -2615,8 +2621,8 @@ final class Schema16 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -2639,7 +2645,10 @@ final class Schema16 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58],
       attachedDatabase: database,
     ),
@@ -2651,9 +2660,9 @@ final class Schema16 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -2742,7 +2751,7 @@ final class Schema17 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -2763,7 +2772,7 @@ final class Schema17 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -2801,7 +2810,7 @@ final class Schema17 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -2814,7 +2823,7 @@ final class Schema17 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(project_id, github_repository_identity, pr_number)',
+        'PRIMARY KEY (project_id, github_repository_identity, pr_number)',
       ],
       columns: [
         _column_13,
@@ -2840,7 +2849,7 @@ final class Schema17 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -2852,8 +2861,8 @@ final class Schema17 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -2876,7 +2885,10 @@ final class Schema17 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -2888,9 +2900,9 @@ final class Schema17 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -3030,7 +3042,7 @@ final class Schema18 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -3051,7 +3063,7 @@ final class Schema18 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -3089,7 +3101,7 @@ final class Schema18 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -3102,7 +3114,7 @@ final class Schema18 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(project_id, github_repository_identity, pr_number)',
+        'PRIMARY KEY (project_id, github_repository_identity, pr_number)',
       ],
       columns: [
         _column_13,
@@ -3128,7 +3140,7 @@ final class Schema18 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -3140,8 +3152,8 @@ final class Schema18 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -3164,7 +3176,10 @@ final class Schema18 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -3176,9 +3191,9 @@ final class Schema18 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -3190,7 +3205,7 @@ final class Schema18 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -3243,7 +3258,7 @@ i1.GeneratedColumn<String> _column_62(String aliasedName) =>
       false,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NOT NULL REFERENCES sessions_table(session_id)ON DELETE CASCADE',
+          'NOT NULL REFERENCES sessions_table(session_id) ON DELETE CASCADE',
     );
 i1.GeneratedColumn<int> _column_63(String aliasedName) =>
     i1.GeneratedColumn<int>(
@@ -3288,7 +3303,7 @@ final class Schema19 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -3309,7 +3324,7 @@ final class Schema19 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -3348,7 +3363,7 @@ final class Schema19 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -3361,7 +3376,7 @@ final class Schema19 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(project_id, github_repository_identity, pr_number)',
+        'PRIMARY KEY (project_id, github_repository_identity, pr_number)',
       ],
       columns: [
         _column_13,
@@ -3387,7 +3402,7 @@ final class Schema19 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -3399,8 +3414,8 @@ final class Schema19 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -3423,7 +3438,10 @@ final class Schema19 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -3435,9 +3453,9 @@ final class Schema19 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -3449,7 +3467,7 @@ final class Schema19 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -3577,7 +3595,7 @@ final class Schema20 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -3598,7 +3616,7 @@ final class Schema20 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -3637,7 +3655,7 @@ final class Schema20 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -3650,7 +3668,7 @@ final class Schema20 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(project_id, github_repository_identity, pr_number)',
+        'PRIMARY KEY (project_id, github_repository_identity, pr_number)',
       ],
       columns: [
         _column_13,
@@ -3676,7 +3694,7 @@ final class Schema20 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -3688,8 +3706,8 @@ final class Schema20 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -3712,7 +3730,10 @@ final class Schema20 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -3724,9 +3745,9 @@ final class Schema20 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -3738,7 +3759,7 @@ final class Schema20 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -3798,7 +3819,7 @@ final class Schema21 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -3818,7 +3839,7 @@ final class Schema21 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -3855,7 +3876,7 @@ final class Schema21 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -3867,7 +3888,7 @@ final class Schema21 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -3879,8 +3900,8 @@ final class Schema21 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -3903,7 +3924,10 @@ final class Schema21 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -3915,9 +3939,9 @@ final class Schema21 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -3929,7 +3953,7 @@ final class Schema21 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -4036,7 +4060,7 @@ final class Schema22 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -4056,7 +4080,7 @@ final class Schema22 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -4093,7 +4117,7 @@ final class Schema22 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -4105,7 +4129,7 @@ final class Schema22 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -4117,8 +4141,8 @@ final class Schema22 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -4141,7 +4165,10 @@ final class Schema22 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -4153,9 +4180,9 @@ final class Schema22 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -4167,7 +4194,7 @@ final class Schema22 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -4217,7 +4244,7 @@ final class Schema23 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -4237,7 +4264,7 @@ final class Schema23 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -4274,7 +4301,7 @@ final class Schema23 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -4286,7 +4313,7 @@ final class Schema23 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -4298,8 +4325,8 @@ final class Schema23 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -4322,7 +4349,10 @@ final class Schema23 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -4334,9 +4364,9 @@ final class Schema23 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -4348,7 +4378,7 @@ final class Schema23 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -4394,7 +4424,7 @@ final class Schema24 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -4414,7 +4444,7 @@ final class Schema24 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -4452,7 +4482,7 @@ final class Schema24 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -4464,7 +4494,7 @@ final class Schema24 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -4476,8 +4506,8 @@ final class Schema24 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -4500,7 +4530,10 @@ final class Schema24 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -4512,9 +4545,9 @@ final class Schema24 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -4526,7 +4559,7 @@ final class Schema24 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -4638,7 +4671,7 @@ final class Schema25 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -4658,7 +4691,7 @@ final class Schema25 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -4696,7 +4729,7 @@ final class Schema25 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -4708,7 +4741,7 @@ final class Schema25 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -4720,8 +4753,8 @@ final class Schema25 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -4744,7 +4777,10 @@ final class Schema25 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -4756,9 +4792,9 @@ final class Schema25 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -4770,7 +4806,7 @@ final class Schema25 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -4781,7 +4817,7 @@ final class Schema25 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -4924,7 +4960,7 @@ final class Schema26 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -4944,7 +4980,7 @@ final class Schema26 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -4978,7 +5014,7 @@ final class Schema26 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -5017,7 +5053,7 @@ final class Schema26 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -5029,7 +5065,7 @@ final class Schema26 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -5041,8 +5077,8 @@ final class Schema26 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -5065,7 +5101,10 @@ final class Schema26 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -5077,9 +5116,9 @@ final class Schema26 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -5091,7 +5130,7 @@ final class Schema26 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -5102,7 +5141,7 @@ final class Schema26 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -5122,7 +5161,7 @@ final class Schema26 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -5333,7 +5372,7 @@ i1.GeneratedColumn<String> _column_87(String aliasedName) =>
       true,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NULL REFERENCES sessions_table(session_id)ON DELETE SET NULL',
+          'NULL REFERENCES sessions_table(session_id) ON DELETE SET NULL',
     );
 i1.GeneratedColumn<int> _column_88(String aliasedName) =>
     i1.GeneratedColumn<int>(
@@ -5407,7 +5446,7 @@ i1.GeneratedColumn<String> _column_89(String aliasedName) =>
       true,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NULL REFERENCES scheduled_tasks(id)ON DELETE SET NULL',
+          'NULL REFERENCES scheduled_tasks(id) ON DELETE SET NULL',
     );
 
 class Shape31 extends i0.VersionedTable {
@@ -5443,7 +5482,7 @@ i1.GeneratedColumn<String> _column_90(String aliasedName) =>
       false,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NOT NULL REFERENCES scheduled_tasks(id)ON DELETE CASCADE',
+          'NOT NULL REFERENCES scheduled_tasks(id) ON DELETE CASCADE',
     );
 i1.GeneratedColumn<String> _column_91(String aliasedName) =>
     i1.GeneratedColumn<String>(
@@ -5452,7 +5491,7 @@ i1.GeneratedColumn<String> _column_91(String aliasedName) =>
       true,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NULL REFERENCES sessions_table(session_id)ON DELETE SET NULL',
+          'NULL REFERENCES sessions_table(session_id) ON DELETE SET NULL',
     );
 i1.GeneratedColumn<int> _column_92(String aliasedName) =>
     i1.GeneratedColumn<int>(
@@ -5549,7 +5588,7 @@ final class Schema27 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -5569,7 +5608,7 @@ final class Schema27 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -5603,7 +5642,7 @@ final class Schema27 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -5644,7 +5683,7 @@ final class Schema27 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -5656,7 +5695,7 @@ final class Schema27 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -5668,8 +5707,8 @@ final class Schema27 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -5692,7 +5731,10 @@ final class Schema27 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -5704,9 +5746,9 @@ final class Schema27 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -5718,7 +5760,7 @@ final class Schema27 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -5729,7 +5771,7 @@ final class Schema27 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -5749,7 +5791,7 @@ final class Schema27 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -5872,7 +5914,7 @@ i1.GeneratedColumn<String> _column_100(String aliasedName) =>
       true,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NULL REFERENCES sessions_table(session_id)ON DELETE SET NULL',
+          'NULL REFERENCES sessions_table(session_id) ON DELETE SET NULL',
     );
 i1.GeneratedColumn<String> _column_101(String aliasedName) =>
     i1.GeneratedColumn<String>(
@@ -5915,7 +5957,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -5935,7 +5977,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -5969,7 +6011,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -6010,7 +6052,7 @@ final class Schema28 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -6022,7 +6064,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -6034,8 +6076,8 @@ final class Schema28 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -6058,7 +6100,10 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -6070,9 +6115,9 @@ final class Schema28 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -6084,7 +6129,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -6095,7 +6140,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -6115,7 +6160,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -6138,7 +6183,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -6149,7 +6194,7 @@ final class Schema28 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -6269,7 +6314,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -6289,7 +6334,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -6323,7 +6368,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -6364,7 +6409,7 @@ final class Schema29 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -6376,7 +6421,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -6388,8 +6433,8 @@ final class Schema29 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -6412,7 +6457,10 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -6424,9 +6472,9 @@ final class Schema29 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -6438,7 +6486,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -6449,7 +6497,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -6469,7 +6517,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -6492,7 +6540,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -6503,7 +6551,7 @@ final class Schema29 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -6648,7 +6696,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -6668,7 +6716,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -6702,7 +6750,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -6743,7 +6791,7 @@ final class Schema30 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -6755,7 +6803,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -6767,8 +6815,8 @@ final class Schema30 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -6791,7 +6839,10 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -6803,9 +6854,9 @@ final class Schema30 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -6817,7 +6868,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -6828,7 +6879,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -6848,7 +6899,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -6872,7 +6923,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -6883,7 +6934,7 @@ final class Schema30 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -6998,7 +7049,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -7018,7 +7069,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -7052,7 +7103,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -7093,7 +7144,7 @@ final class Schema31 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -7105,7 +7156,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -7117,8 +7168,8 @@ final class Schema31 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -7141,7 +7192,10 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -7153,9 +7207,9 @@ final class Schema31 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -7167,7 +7221,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -7178,7 +7232,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -7198,7 +7252,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -7222,7 +7276,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -7233,7 +7287,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -7244,7 +7298,7 @@ final class Schema31 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -7399,7 +7453,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -7419,7 +7473,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -7453,7 +7507,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -7494,7 +7548,7 @@ final class Schema32 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -7506,7 +7560,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -7518,8 +7572,8 @@ final class Schema32 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -7542,7 +7596,10 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -7554,9 +7611,9 @@ final class Schema32 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -7568,7 +7625,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -7579,7 +7636,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -7599,7 +7656,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -7623,7 +7680,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -7634,7 +7691,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -7645,7 +7702,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -7665,7 +7722,7 @@ final class Schema32 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -7809,7 +7866,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -7829,7 +7886,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -7863,7 +7920,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -7904,7 +7961,7 @@ final class Schema33 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -7916,7 +7973,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -7928,8 +7985,8 @@ final class Schema33 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -7952,7 +8009,10 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -7964,9 +8024,9 @@ final class Schema33 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -7978,7 +8038,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -7989,7 +8049,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8009,7 +8069,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -8033,7 +8093,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -8044,7 +8104,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -8055,7 +8115,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8075,7 +8135,7 @@ final class Schema33 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8217,7 +8277,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -8237,7 +8297,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -8272,7 +8332,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -8313,7 +8373,7 @@ final class Schema34 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -8325,7 +8385,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -8337,8 +8397,8 @@ final class Schema34 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -8361,7 +8421,10 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -8373,9 +8436,9 @@ final class Schema34 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -8387,7 +8450,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -8398,7 +8461,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8418,7 +8481,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -8442,7 +8505,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -8453,7 +8516,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -8464,7 +8527,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8484,7 +8547,7 @@ final class Schema34 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8640,7 +8703,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -8660,7 +8723,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -8695,7 +8758,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -8736,7 +8799,7 @@ final class Schema35 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -8748,7 +8811,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -8760,8 +8823,8 @@ final class Schema35 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -8784,7 +8847,10 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -8796,9 +8862,9 @@ final class Schema35 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -8810,7 +8876,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -8821,7 +8887,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8841,7 +8907,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -8865,7 +8931,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -8876,7 +8942,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -8887,7 +8953,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8907,7 +8973,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -8928,7 +8994,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -8939,7 +9005,7 @@ final class Schema35 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -9094,7 +9160,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -9114,7 +9180,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -9149,7 +9215,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -9190,7 +9256,7 @@ final class Schema36 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -9202,7 +9268,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -9214,8 +9280,8 @@ final class Schema36 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -9238,7 +9304,10 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -9250,9 +9319,9 @@ final class Schema36 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -9264,7 +9333,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -9275,7 +9344,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -9295,7 +9364,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -9319,7 +9388,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -9330,7 +9399,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -9341,7 +9410,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -9361,7 +9430,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -9382,7 +9451,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -9393,7 +9462,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -9404,7 +9473,7 @@ final class Schema36 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -9416,8 +9485,8 @@ final class Schema36 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -9551,7 +9620,7 @@ i1.GeneratedColumn<String> _column_121(String aliasedName) =>
       false,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NOT NULL REFERENCES sesori_profiles(id)ON DELETE CASCADE',
+          'NOT NULL REFERENCES sesori_profiles(id) ON DELETE CASCADE',
     );
 i1.GeneratedColumn<String> _column_122(String aliasedName) =>
     i1.GeneratedColumn<String>(
@@ -9634,7 +9703,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -9654,7 +9723,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -9689,7 +9758,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -9730,7 +9799,7 @@ final class Schema37 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -9742,7 +9811,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -9754,8 +9823,8 @@ final class Schema37 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -9778,7 +9847,10 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -9790,9 +9862,9 @@ final class Schema37 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -9804,7 +9876,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -9815,7 +9887,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -9835,7 +9907,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -9859,7 +9931,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -9870,7 +9942,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -9881,7 +9953,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -9901,7 +9973,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -9922,7 +9994,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -9933,7 +10005,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -9944,7 +10016,7 @@ final class Schema37 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -9956,8 +10028,8 @@ final class Schema37 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -9981,9 +10053,9 @@ final class Schema37 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -10008,9 +10080,9 @@ final class Schema37 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
       ],
       columns: [
         _column_67,
@@ -10139,7 +10211,8 @@ i1.GeneratedColumn<String> _column_127(String aliasedName) =>
       aliasedName,
       true,
       type: i1.DriftSqlType.string,
-      $customConstraints: 'NULL REFERENCES sesori_agents(id)ON DELETE SET NULL',
+      $customConstraints:
+          'NULL REFERENCES sesori_agents(id) ON DELETE SET NULL',
     );
 i1.GeneratedColumn<int> _column_128(String aliasedName) =>
     i1.GeneratedColumn<int>(
@@ -10252,7 +10325,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -10272,7 +10345,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -10307,7 +10380,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -10348,7 +10421,7 @@ final class Schema38 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -10360,7 +10433,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -10372,8 +10445,8 @@ final class Schema38 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -10396,7 +10469,10 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -10408,9 +10484,9 @@ final class Schema38 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -10422,7 +10498,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -10433,7 +10509,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -10453,7 +10529,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -10477,7 +10553,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -10488,7 +10564,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -10499,7 +10575,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -10519,7 +10595,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -10540,7 +10616,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -10551,7 +10627,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -10562,7 +10638,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -10574,8 +10650,8 @@ final class Schema38 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -10599,9 +10675,9 @@ final class Schema38 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -10626,9 +10702,9 @@ final class Schema38 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
       ],
       columns: [
         _column_67,
@@ -10652,7 +10728,7 @@ final class Schema38 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -10783,7 +10859,8 @@ i1.GeneratedColumn<String> _column_132(String aliasedName) =>
       aliasedName,
       true,
       type: i1.DriftSqlType.string,
-      $customConstraints: 'NULL REFERENCES sesori_agents(id)ON DELETE SET NULL',
+      $customConstraints:
+          'NULL REFERENCES sesori_agents(id) ON DELETE SET NULL',
     );
 i1.GeneratedColumn<String> _column_133(String aliasedName) =>
     i1.GeneratedColumn<String>(
@@ -10861,7 +10938,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -10881,7 +10958,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -10916,7 +10993,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -10957,7 +11034,7 @@ final class Schema39 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -10969,7 +11046,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -10981,8 +11058,8 @@ final class Schema39 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -11005,7 +11082,10 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -11017,9 +11097,9 @@ final class Schema39 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -11031,7 +11111,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -11042,7 +11122,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -11062,7 +11142,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -11086,7 +11166,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -11097,7 +11177,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -11108,7 +11188,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -11128,7 +11208,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -11149,7 +11229,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -11160,7 +11240,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -11171,7 +11251,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -11183,8 +11263,8 @@ final class Schema39 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -11208,9 +11288,9 @@ final class Schema39 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -11237,9 +11317,9 @@ final class Schema39 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
       ],
       columns: [
         _column_67,
@@ -11263,7 +11343,7 @@ final class Schema39 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -11459,7 +11539,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -11479,7 +11559,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -11514,7 +11594,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -11555,7 +11635,7 @@ final class Schema40 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -11567,7 +11647,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -11579,8 +11659,8 @@ final class Schema40 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -11603,7 +11683,10 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -11615,9 +11698,9 @@ final class Schema40 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -11629,7 +11712,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -11640,7 +11723,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -11660,7 +11743,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -11684,7 +11767,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -11695,7 +11778,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -11706,7 +11789,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -11726,7 +11809,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -11747,7 +11830,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -11758,7 +11841,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -11769,7 +11852,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -11781,8 +11864,8 @@ final class Schema40 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -11806,9 +11889,9 @@ final class Schema40 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -11835,12 +11918,12 @@ final class Schema40 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -11873,7 +11956,7 @@ final class Schema40 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -12130,7 +12213,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -12150,7 +12233,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -12185,7 +12268,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -12226,7 +12309,7 @@ final class Schema41 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -12238,7 +12321,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -12250,8 +12333,8 @@ final class Schema41 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -12274,7 +12357,10 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -12286,9 +12372,9 @@ final class Schema41 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -12300,7 +12386,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -12311,7 +12397,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -12331,7 +12417,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -12355,7 +12441,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -12366,7 +12452,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -12377,7 +12463,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -12397,7 +12483,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -12418,7 +12504,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -12429,7 +12515,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -12440,7 +12526,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -12452,8 +12538,8 @@ final class Schema41 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -12478,9 +12564,9 @@ final class Schema41 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -12507,12 +12593,12 @@ final class Schema41 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -12545,7 +12631,7 @@ final class Schema41 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -12729,7 +12815,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -12749,7 +12835,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -12784,7 +12870,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -12825,7 +12911,7 @@ final class Schema42 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -12837,7 +12923,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -12849,8 +12935,8 @@ final class Schema42 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -12873,7 +12959,10 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -12885,9 +12974,9 @@ final class Schema42 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -12899,7 +12988,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -12910,7 +12999,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -12930,7 +13019,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -12954,7 +13043,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -12965,7 +13054,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -12976,7 +13065,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -12996,7 +13085,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -13017,7 +13106,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -13028,7 +13117,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -13039,7 +13128,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -13051,8 +13140,8 @@ final class Schema42 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -13077,9 +13166,9 @@ final class Schema42 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -13106,12 +13195,12 @@ final class Schema42 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -13144,7 +13233,7 @@ final class Schema42 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -13341,7 +13430,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -13361,7 +13450,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -13396,7 +13485,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -13437,7 +13526,7 @@ final class Schema43 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -13449,7 +13538,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -13461,8 +13550,8 @@ final class Schema43 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -13485,7 +13574,10 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -13497,9 +13589,9 @@ final class Schema43 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -13511,7 +13603,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -13522,7 +13614,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -13542,7 +13634,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -13566,7 +13658,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -13577,7 +13669,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -13588,7 +13680,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -13608,7 +13700,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -13629,7 +13721,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -13640,7 +13732,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -13651,7 +13743,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -13663,8 +13755,8 @@ final class Schema43 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -13690,9 +13782,9 @@ final class Schema43 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -13719,12 +13811,12 @@ final class Schema43 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -13757,7 +13849,7 @@ final class Schema43 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -13943,7 +14035,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -13963,7 +14055,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -13998,7 +14090,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -14039,7 +14131,7 @@ final class Schema44 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -14051,7 +14143,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -14063,8 +14155,8 @@ final class Schema44 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -14087,7 +14179,10 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -14099,9 +14194,9 @@ final class Schema44 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -14113,7 +14208,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -14124,7 +14219,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -14144,7 +14239,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -14168,7 +14263,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -14179,7 +14274,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -14190,7 +14285,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -14210,7 +14305,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -14231,7 +14326,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -14242,7 +14337,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -14253,7 +14348,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -14265,8 +14360,8 @@ final class Schema44 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -14292,9 +14387,9 @@ final class Schema44 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -14322,12 +14417,12 @@ final class Schema44 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -14360,7 +14455,7 @@ final class Schema44 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -14550,7 +14645,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -14570,7 +14665,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -14605,7 +14700,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -14646,7 +14741,7 @@ final class Schema45 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -14658,7 +14753,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -14670,8 +14765,8 @@ final class Schema45 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -14694,7 +14789,10 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -14706,9 +14804,9 @@ final class Schema45 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -14720,7 +14818,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -14731,7 +14829,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -14751,7 +14849,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -14775,7 +14873,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -14786,7 +14884,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -14797,7 +14895,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -14817,7 +14915,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -14838,7 +14936,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -14849,7 +14947,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -14860,7 +14958,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -14872,8 +14970,8 @@ final class Schema45 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -14899,9 +14997,9 @@ final class Schema45 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -14929,12 +15027,12 @@ final class Schema45 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -14967,7 +15065,7 @@ final class Schema45 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -15116,7 +15214,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -15136,7 +15234,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -15171,7 +15269,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -15212,7 +15310,7 @@ final class Schema46 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -15224,7 +15322,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -15236,8 +15334,8 @@ final class Schema46 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -15260,7 +15358,10 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -15272,9 +15373,9 @@ final class Schema46 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -15286,7 +15387,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -15297,7 +15398,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -15317,7 +15418,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -15341,7 +15442,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -15352,7 +15453,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -15363,7 +15464,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -15383,7 +15484,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -15404,7 +15505,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -15415,7 +15516,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -15426,7 +15527,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -15438,8 +15539,8 @@ final class Schema46 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -15466,9 +15567,9 @@ final class Schema46 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -15496,12 +15597,12 @@ final class Schema46 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -15534,7 +15635,7 @@ final class Schema46 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -15723,7 +15824,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -15743,7 +15844,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -15778,7 +15879,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -15819,7 +15920,7 @@ final class Schema47 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -15831,7 +15932,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -15843,8 +15944,8 @@ final class Schema47 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -15867,7 +15968,10 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -15879,9 +15983,9 @@ final class Schema47 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -15893,7 +15997,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -15904,7 +16008,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -15924,7 +16028,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -15948,7 +16052,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -15959,7 +16063,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -15970,7 +16074,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -15990,7 +16094,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -16011,7 +16115,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -16022,7 +16126,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -16033,7 +16137,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -16045,8 +16149,8 @@ final class Schema47 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -16073,9 +16177,9 @@ final class Schema47 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -16103,12 +16207,12 @@ final class Schema47 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -16142,7 +16246,7 @@ final class Schema47 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -16349,7 +16453,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -16369,7 +16473,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -16404,7 +16508,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -16445,7 +16549,7 @@ final class Schema48 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -16457,7 +16561,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -16469,8 +16573,8 @@ final class Schema48 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -16493,7 +16597,10 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -16505,9 +16612,9 @@ final class Schema48 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -16519,7 +16626,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -16530,7 +16637,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -16550,7 +16657,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -16574,7 +16681,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -16585,7 +16692,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -16596,7 +16703,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -16616,7 +16723,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -16637,7 +16744,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -16648,7 +16755,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -16659,7 +16766,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -16671,8 +16778,8 @@ final class Schema48 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -16699,9 +16806,9 @@ final class Schema48 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -16729,12 +16836,12 @@ final class Schema48 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -16768,7 +16875,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -16793,7 +16900,7 @@ final class Schema48 extends i0.VersionedSchema {
       entityName: 'sesori_agent_worktrees',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_153,
@@ -16915,7 +17022,7 @@ i1.GeneratedColumn<String> _column_153(String aliasedName) =>
       false,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NOT NULL REFERENCES sesori_agents(id)ON DELETE CASCADE',
+          'NOT NULL REFERENCES sesori_agents(id) ON DELETE CASCADE',
     );
 i1.GeneratedColumn<String> _column_154(String aliasedName) =>
     i1.GeneratedColumn<String>(
@@ -16980,7 +17087,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -17000,7 +17107,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -17035,7 +17142,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -17076,7 +17183,7 @@ final class Schema49 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -17088,7 +17195,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -17100,8 +17207,8 @@ final class Schema49 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -17124,7 +17231,10 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -17136,9 +17246,9 @@ final class Schema49 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -17150,7 +17260,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -17161,7 +17271,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -17181,7 +17291,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -17205,7 +17315,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -17216,7 +17326,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -17227,7 +17337,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -17247,7 +17357,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -17268,7 +17378,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -17279,7 +17389,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -17290,7 +17400,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -17302,8 +17412,8 @@ final class Schema49 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -17330,9 +17440,9 @@ final class Schema49 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -17360,12 +17470,12 @@ final class Schema49 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -17400,7 +17510,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -17425,7 +17535,7 @@ final class Schema49 extends i0.VersionedSchema {
       entityName: 'sesori_agent_worktrees',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_153,
@@ -17635,7 +17745,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -17655,7 +17765,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -17690,7 +17800,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -17731,7 +17841,7 @@ final class Schema50 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -17743,7 +17853,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -17755,8 +17865,8 @@ final class Schema50 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -17779,7 +17889,10 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61],
       attachedDatabase: database,
     ),
@@ -17791,9 +17904,9 @@ final class Schema50 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -17805,7 +17918,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -17816,7 +17929,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -17836,7 +17949,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -17860,7 +17973,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -17871,7 +17984,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -17882,7 +17995,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -17902,7 +18015,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -17923,7 +18036,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -17934,7 +18047,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -17945,7 +18058,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -17957,8 +18070,8 @@ final class Schema50 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -17985,9 +18098,9 @@ final class Schema50 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -18015,12 +18128,12 @@ final class Schema50 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -18056,7 +18169,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -18081,7 +18194,7 @@ final class Schema50 extends i0.VersionedSchema {
       entityName: 'sesori_agent_worktrees',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_153,
@@ -18294,7 +18407,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -18315,9 +18428,9 @@ final class Schema51 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK(plugin_id <> \'\')',
-        'CHECK(label <> \'\')',
+        'PRIMARY KEY (id)',
+        'CHECK (plugin_id <> \'\')',
+        'CHECK (label <> \'\')',
       ],
       columns: [_column_67, _column_30, _column_112, _column_12],
       attachedDatabase: database,
@@ -18329,7 +18442,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -18364,7 +18477,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -18406,7 +18519,7 @@ final class Schema51 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -18418,7 +18531,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -18430,8 +18543,8 @@ final class Schema51 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -18454,7 +18567,10 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61, _column_157],
       attachedDatabase: database,
     ),
@@ -18466,9 +18582,9 @@ final class Schema51 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -18480,7 +18596,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -18491,7 +18607,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -18511,7 +18627,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -18535,7 +18651,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -18546,7 +18662,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -18557,7 +18673,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -18577,7 +18693,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -18598,7 +18714,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -18609,7 +18725,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -18620,7 +18736,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -18632,8 +18748,8 @@ final class Schema51 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -18660,9 +18776,9 @@ final class Schema51 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -18690,12 +18806,12 @@ final class Schema51 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -18731,7 +18847,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -18756,7 +18872,7 @@ final class Schema51 extends i0.VersionedSchema {
       entityName: 'sesori_agent_worktrees',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_153,
@@ -18936,7 +19052,7 @@ i1.GeneratedColumn<String> _column_157(String aliasedName) =>
       true,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NULL REFERENCES harness_accounts(id)ON DELETE SET NULL',
+          'NULL REFERENCES harness_accounts(id) ON DELETE SET NULL',
     );
 
 class Shape61 extends i0.VersionedTable {
@@ -19008,7 +19124,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -19029,9 +19145,9 @@ final class Schema52 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK(plugin_id <> \'\')',
-        'CHECK(label <> \'\')',
+        'PRIMARY KEY (id)',
+        'CHECK (plugin_id <> \'\')',
+        'CHECK (label <> \'\')',
       ],
       columns: [_column_67, _column_30, _column_112, _column_12],
       attachedDatabase: database,
@@ -19043,7 +19159,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -19078,7 +19194,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -19120,7 +19236,7 @@ final class Schema52 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -19132,7 +19248,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -19144,8 +19260,8 @@ final class Schema52 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -19168,7 +19284,10 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61, _column_157],
       attachedDatabase: database,
     ),
@@ -19180,9 +19299,9 @@ final class Schema52 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -19194,7 +19313,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -19205,7 +19324,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -19225,7 +19344,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -19249,7 +19368,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -19260,7 +19379,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -19271,7 +19390,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -19291,7 +19410,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -19312,7 +19431,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -19323,7 +19442,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -19334,7 +19453,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -19346,8 +19465,8 @@ final class Schema52 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -19374,9 +19493,9 @@ final class Schema52 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -19404,12 +19523,12 @@ final class Schema52 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -19446,7 +19565,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -19471,7 +19590,7 @@ final class Schema52 extends i0.VersionedSchema {
       entityName: 'sesori_agent_worktrees',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_153,
@@ -19686,7 +19805,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -19707,9 +19826,9 @@ final class Schema53 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK(plugin_id <> \'\')',
-        'CHECK(label <> \'\')',
+        'PRIMARY KEY (id)',
+        'CHECK (plugin_id <> \'\')',
+        'CHECK (label <> \'\')',
       ],
       columns: [_column_67, _column_30, _column_112, _column_12],
       attachedDatabase: database,
@@ -19721,7 +19840,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -19756,7 +19875,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -19798,7 +19917,7 @@ final class Schema53 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -19810,7 +19929,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -19822,8 +19941,8 @@ final class Schema53 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -19846,7 +19965,10 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61, _column_157],
       attachedDatabase: database,
     ),
@@ -19858,9 +19980,9 @@ final class Schema53 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -19872,7 +19994,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -19883,7 +20005,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -19903,7 +20025,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -19927,7 +20049,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -19938,7 +20060,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -19949,7 +20071,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -19969,7 +20091,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -19990,7 +20112,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -20001,7 +20123,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -20012,7 +20134,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [_column_67, _column_74, _column_120, _column_12, _column_10],
       attachedDatabase: database,
     ),
@@ -20024,8 +20146,8 @@ final class Schema53 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -20052,9 +20174,9 @@ final class Schema53 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -20082,12 +20204,12 @@ final class Schema53 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -20125,7 +20247,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -20150,7 +20272,7 @@ final class Schema53 extends i0.VersionedSchema {
       entityName: 'sesori_agent_worktrees',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_153,
@@ -20367,7 +20489,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -20388,9 +20510,9 @@ final class Schema54 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK(plugin_id <> \'\')',
-        'CHECK(label <> \'\')',
+        'PRIMARY KEY (id)',
+        'CHECK (plugin_id <> \'\')',
+        'CHECK (label <> \'\')',
       ],
       columns: [_column_67, _column_30, _column_112, _column_12],
       attachedDatabase: database,
@@ -20402,7 +20524,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -20437,7 +20559,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -20479,7 +20601,7 @@ final class Schema54 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -20491,7 +20613,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -20503,8 +20625,8 @@ final class Schema54 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -20527,7 +20649,10 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61, _column_157],
       attachedDatabase: database,
     ),
@@ -20539,9 +20664,9 @@ final class Schema54 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -20553,7 +20678,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -20564,7 +20689,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -20584,7 +20709,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -20608,7 +20733,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -20619,7 +20744,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -20630,7 +20755,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -20650,7 +20775,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -20671,7 +20796,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -20682,7 +20807,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -20693,7 +20818,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -20712,8 +20837,8 @@ final class Schema54 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -20740,9 +20865,9 @@ final class Schema54 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -20770,12 +20895,12 @@ final class Schema54 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -20813,7 +20938,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -20838,7 +20963,7 @@ final class Schema54 extends i0.VersionedSchema {
       entityName: 'sesori_agent_worktrees',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_153,
@@ -20960,7 +21085,7 @@ i1.GeneratedColumn<String> _column_160(String aliasedName) =>
       true,
       type: i1.DriftSqlType.string,
       $customConstraints:
-          'NULL REFERENCES harness_accounts(id)ON DELETE SET NULL',
+          'NULL REFERENCES harness_accounts(id) ON DELETE SET NULL',
     );
 
 final class Schema55 extends i0.VersionedSchema {
@@ -21019,7 +21144,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'projects_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(project_id)'],
+      tableConstraints: ['PRIMARY KEY (project_id)'],
       columns: [
         _column_0,
         _column_27,
@@ -21040,9 +21165,9 @@ final class Schema55 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK(plugin_id <> \'\')',
-        'CHECK(label <> \'\')',
+        'PRIMARY KEY (id)',
+        'CHECK (plugin_id <> \'\')',
+        'CHECK (label <> \'\')',
       ],
       columns: [_column_67, _column_30, _column_112, _column_12],
       attachedDatabase: database,
@@ -21054,7 +21179,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'scheduled_tasks',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -21089,7 +21214,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'sessions_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [
         _column_4,
         _column_36,
@@ -21131,7 +21256,7 @@ final class Schema55 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(owner_identity, plugin_id, backend_session_id)',
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
       ],
       columns: [_column_33, _column_36, _column_30, _column_34],
       attachedDatabase: database,
@@ -21143,7 +21268,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'catalog_hydrations_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id, projection_version)'],
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
       columns: [_column_30, _column_40, _column_41],
       attachedDatabase: database,
     ),
@@ -21155,8 +21280,8 @@ final class Schema55 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(plugin_id, scope, owner_id)',
-        'CHECK(owner_id <> \'\' AND((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL)OR(scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
       ],
       columns: [
         _column_30,
@@ -21179,7 +21304,10 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'new_session_defaults_table',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(plugin_id)', 'CHECK(plugin_id <> \'\')'],
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
       columns: [_column_30, _column_57, _column_58, _column_61, _column_157],
       attachedDatabase: database,
     ),
@@ -21191,9 +21319,9 @@ final class Schema55 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(session_id, prompt_id)',
-        'CHECK(session_id <> \'\')',
-        'CHECK(prompt_id <> \'\')',
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
       ],
       columns: [_column_4, _column_59, _column_60],
       attachedDatabase: database,
@@ -21205,7 +21333,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'session_continuations',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_63, _column_64],
       attachedDatabase: database,
     ),
@@ -21216,7 +21344,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'side_chat_exchanges',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -21236,7 +21364,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'scheduled_task_runs',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_90,
@@ -21260,7 +21388,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'session_running_turns',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_102],
       attachedDatabase: database,
     ),
@@ -21271,7 +21399,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'session_interruptions',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(session_id)'],
+      tableConstraints: ['PRIMARY KEY (session_id)'],
       columns: [_column_62, _column_103, _column_104],
       attachedDatabase: database,
     ),
@@ -21282,7 +21410,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'agent_pages',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -21302,7 +21430,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'session_wake_ups',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_62,
@@ -21323,7 +21451,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'sesori_tool_session_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, session_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
       columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -21334,7 +21462,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'sesori_tool_records',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(group_id, record_key)'],
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
       columns: [_column_117, _column_118, _column_119, _column_31],
       attachedDatabase: database,
     ),
@@ -21345,7 +21473,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'sesori_profiles',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_74,
@@ -21364,8 +21492,8 @@ final class Schema55 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((paused_at IS NULL)=(pause_reason IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
       ],
       columns: [
         _column_67,
@@ -21392,9 +21520,9 @@ final class Schema55 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'pending\')=(outcome_json IS NULL))',
-        'CHECK((status = \'pending\')=(settled_at IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
       ],
       columns: [
         _column_67,
@@ -21422,12 +21550,12 @@ final class Schema55 extends i0.VersionedSchema {
       withoutRowId: true,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY(id)',
-        'CHECK((status = \'open\')=(settled_at IS NULL))',
-        'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
-        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
-        'CHECK((question IS NULL)=(asked_at IS NULL))',
-        'CHECK((question IS NULL)=(question_revision IS NULL))',
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -21465,7 +21593,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'sesori_duties',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_121,
@@ -21490,7 +21618,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'sesori_agent_worktrees',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_153,
@@ -21508,7 +21636,7 @@ final class Schema55 extends i0.VersionedSchema {
       entityName: 'persistent_secrets',
       withoutRowId: true,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY(id)'],
+      tableConstraints: ['PRIMARY KEY (id)'],
       columns: [
         _column_67,
         _column_16,
@@ -21666,6 +21794,770 @@ i1.GeneratedColumn<int> _column_165(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: 'NULL',
     );
+
+final class Schema56 extends i0.VersionedSchema {
+  Schema56({required super.database}) : super(version: 56);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    projectsTable,
+    harnessAccounts,
+    scheduledTasks,
+    sessionsTable,
+    deletedSessionsTable,
+    catalogHydrationsTable,
+    sessionOptionsCacheTable,
+    newSessionDefaultsTable,
+    acceptedPromptsTable,
+    sessionContinuations,
+    sideChatExchanges,
+    scheduledTaskRuns,
+    sessionRunningTurns,
+    sessionInterruptions,
+    agentPages,
+    sessionWakeUps,
+    sesoriToolSessionRecords,
+    sesoriToolRecords,
+    sesoriProfiles,
+    sesoriAgents,
+    sesoriQuestionPages,
+    sesoriTodos,
+    sesoriDuties,
+    sesoriAgentWorktrees,
+    persistentSecrets,
+    idxProjectsUpdated,
+    idxSessionsPluginBackend,
+    idxSessionsRoots,
+    idxSessionsChildren,
+    idxSessionsForkedFrom,
+    idxSideChatExchangesSession,
+    idxScheduledTasksNextDue,
+    idxScheduledTaskRunsTask,
+    idxScheduledTaskRunsSession,
+    idxAgentPagesStatusRoot,
+    idxSessionWakeUpsNextDue,
+    idxSessionWakeUpsSession,
+    idxSesoriToolSessionRecordsSession,
+    idxSesoriAgentsSession,
+    idxSesoriAgentsOneOrchestrator,
+    idxSesoriQuestionPagesProfileStatus,
+    idxSesoriTodosProfileStatus,
+    idxSesoriDutiesNextDue,
+    idxSesoriDutiesProfile,
+    idxSesoriAgentWorktreesPath,
+    idxSesoriAgentWorktreesAgent,
+  ];
+  late final Shape11 projectsTable = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'projects_table',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (project_id)'],
+      columns: [
+        _column_0,
+        _column_27,
+        _column_1,
+        _column_2,
+        _column_28,
+        _column_12,
+        _column_31,
+        _column_35,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape59 harnessAccounts = Shape59(
+    source: i0.VersionedTable(
+      entityName: 'harness_accounts',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY (id)',
+        'CHECK (plugin_id <> \'\')',
+        'CHECK (label <> \'\')',
+      ],
+      columns: [_column_67, _column_30, _column_112, _column_12],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape40 scheduledTasks = Shape40(
+    source: i0.VersionedTable(
+      entityName: 'scheduled_tasks',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_74,
+        _column_75,
+        _column_0,
+        _column_30,
+        _column_57,
+        _column_76,
+        _column_77,
+        _column_78,
+        _column_79,
+        _column_80,
+        _column_81,
+        _column_82,
+        _column_83,
+        _column_84,
+        _column_85,
+        _column_63,
+        _column_115,
+        _column_86,
+        _column_87,
+        _column_88,
+        _column_12,
+        _column_31,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape60 sessionsTable = Shape60(
+    source: i0.VersionedTable(
+      entityName: 'sessions_table',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (session_id)'],
+      columns: [
+        _column_4,
+        _column_36,
+        _column_13,
+        _column_37,
+        _column_38,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_2,
+        _column_11,
+        _column_22,
+        _column_23,
+        _column_61,
+        _column_12,
+        _column_31,
+        _column_35,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_30,
+        _column_32,
+        _column_39,
+        _column_65,
+        _column_105,
+        _column_100,
+        _column_101,
+        _column_89,
+        _column_157,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 deletedSessionsTable = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'deleted_sessions_table',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY (owner_identity, plugin_id, backend_session_id)',
+      ],
+      columns: [_column_33, _column_36, _column_30, _column_34],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 catalogHydrationsTable = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'catalog_hydrations_table',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (plugin_id, projection_version)'],
+      columns: [_column_30, _column_40, _column_41],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape20 sessionOptionsCacheTable = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'session_options_cache_table',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id, scope, owner_id)',
+        'CHECK (owner_id <> \'\' AND ((scope = \'plugin\' AND project_id IS NULL AND captured_project_path IS NULL) OR (scope = \'project\' AND project_id IS NOT NULL AND owner_id = project_id AND captured_project_path IS NOT NULL AND captured_project_path <> \'\')))',
+      ],
+      columns: [
+        _column_30,
+        _column_42,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_49,
+        _column_50,
+        _column_51,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape61 newSessionDefaultsTable = Shape61(
+    source: i0.VersionedTable(
+      entityName: 'new_session_defaults_table',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY (plugin_id)',
+        'CHECK (plugin_id <> \'\')',
+      ],
+      columns: [_column_30, _column_57, _column_58, _column_61, _column_157],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape21 acceptedPromptsTable = Shape21(
+    source: i0.VersionedTable(
+      entityName: 'accepted_prompts_table',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY (session_id, prompt_id)',
+        'CHECK (session_id <> \'\')',
+        'CHECK (prompt_id <> \'\')',
+      ],
+      columns: [_column_4, _column_59, _column_60],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape24 sessionContinuations = Shape24(
+    source: i0.VersionedTable(
+      entityName: 'session_continuations',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (session_id)'],
+      columns: [_column_62, _column_63, _column_64],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape28 sideChatExchanges = Shape28(
+    source: i0.VersionedTable(
+      entityName: 'side_chat_exchanges',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_62,
+        _column_68,
+        _column_69,
+        _column_70,
+        _column_71,
+        _column_72,
+        _column_73,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape36 scheduledTaskRuns = Shape36(
+    source: i0.VersionedTable(
+      entityName: 'scheduled_task_runs',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_90,
+        _column_91,
+        _column_92,
+        _column_93,
+        _column_94,
+        _column_95,
+        _column_96,
+        _column_106,
+        _column_97,
+        _column_98,
+        _column_99,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape33 sessionRunningTurns = Shape33(
+    source: i0.VersionedTable(
+      entityName: 'session_running_turns',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (session_id)'],
+      columns: [_column_62, _column_102],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape34 sessionInterruptions = Shape34(
+    source: i0.VersionedTable(
+      entityName: 'session_interruptions',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (session_id)'],
+      columns: [_column_62, _column_103, _column_104],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape37 agentPages = Shape37(
+    source: i0.VersionedTable(
+      entityName: 'agent_pages',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_62,
+        _column_107,
+        _column_108,
+        _column_109,
+        _column_110,
+        _column_12,
+        _column_111,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape39 sessionWakeUps = Shape39(
+    source: i0.VersionedTable(
+      entityName: 'session_wake_ups',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_62,
+        _column_112,
+        _column_113,
+        _column_115,
+        _column_116,
+        _column_80,
+        _column_114,
+        _column_12,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape41 sesoriToolSessionRecords = Shape41(
+    source: i0.VersionedTable(
+      entityName: 'sesori_tool_session_records',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (group_id, session_id, record_key)'],
+      columns: [_column_117, _column_62, _column_118, _column_119, _column_31],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape42 sesoriToolRecords = Shape42(
+    source: i0.VersionedTable(
+      entityName: 'sesori_tool_records',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (group_id, record_key)'],
+      columns: [_column_117, _column_118, _column_119, _column_31],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape64 sesoriProfiles = Shape64(
+    source: i0.VersionedTable(
+      entityName: 'sesori_profiles',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_74,
+        _column_120,
+        _column_160,
+        _column_12,
+        _column_10,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape54 sesoriAgents = Shape54(
+    source: i0.VersionedTable(
+      entityName: 'sesori_agents',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY (id)',
+        'CHECK ((paused_at IS NULL) = (pause_reason IS NULL))',
+      ],
+      columns: [
+        _column_67,
+        _column_121,
+        _column_122,
+        _column_74,
+        _column_123,
+        _column_62,
+        _column_30,
+        _column_124,
+        _column_125,
+        _column_151,
+        _column_12,
+        _column_146,
+        _column_149,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape66 sesoriQuestionPages = Shape66(
+    source: i0.VersionedTable(
+      entityName: 'sesori_question_pages',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'pending\') = (outcome_json IS NULL))',
+        'CHECK ((status = \'pending\') = (settled_at IS NULL))',
+      ],
+      columns: [
+        _column_67,
+        _column_121,
+        _column_108,
+        _column_126,
+        _column_127,
+        _column_109,
+        _column_110,
+        _column_12,
+        _column_128,
+        _column_111,
+        _column_129,
+        _column_136,
+        _column_137,
+        _column_150,
+        _column_166,
+        _column_167,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape67 sesoriTodos = Shape67(
+    source: i0.VersionedTable(
+      entityName: 'sesori_todos',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY (id)',
+        'CHECK ((status = \'open\') = (settled_at IS NULL))',
+        'CHECK (status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK ((status = \'withdrawn\') = (withdraw_reason IS NOT NULL))',
+        'CHECK ((question IS NULL) = (asked_at IS NULL))',
+        'CHECK ((question IS NULL) = (question_revision IS NULL))',
+      ],
+      columns: [
+        _column_67,
+        _column_121,
+        _column_16,
+        _column_130,
+        _column_138,
+        _column_126,
+        _column_127,
+        _column_109,
+        _column_131,
+        _column_12,
+        _column_111,
+        _column_129,
+        _column_136,
+        _column_139,
+        _column_140,
+        _column_141,
+        _column_142,
+        _column_143,
+        _column_144,
+        _column_145,
+        _column_152,
+        _column_159,
+        _column_155,
+        _column_156,
+        _column_158,
+        _column_166,
+        _column_167,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape51 sesoriDuties = Shape51(
+    source: i0.VersionedTable(
+      entityName: 'sesori_duties',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_121,
+        _column_132,
+        _column_74,
+        _column_147,
+        _column_148,
+        _column_133,
+        _column_134,
+        _column_63,
+        _column_86,
+        _column_135,
+        _column_12,
+        _column_31,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape56 sesoriAgentWorktrees = Shape56(
+    source: i0.VersionedTable(
+      entityName: 'sesori_agent_worktrees',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_153,
+        _column_0,
+        _column_27,
+        _column_154,
+        _column_12,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape65 persistentSecrets = Shape65(
+    source: i0.VersionedTable(
+      entityName: 'persistent_secrets',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_67,
+        _column_16,
+        _column_161,
+        _column_162,
+        _column_163,
+        _column_164,
+        _column_165,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index idxProjectsUpdated = i1.Index(
+    'idx_projects_updated',
+    'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
+  );
+  final i1.Index idxSessionsPluginBackend = i1.Index(
+    'idx_sessions_plugin_backend',
+    'CREATE UNIQUE INDEX idx_sessions_plugin_backend ON sessions_table (plugin_id, backend_session_id)',
+  );
+  final i1.Index idxSessionsRoots = i1.Index(
+    'idx_sessions_roots',
+    'CREATE INDEX idx_sessions_roots ON sessions_table (project_id, parent_session_id, updated_at, session_id)',
+  );
+  final i1.Index idxSessionsChildren = i1.Index(
+    'idx_sessions_children',
+    'CREATE INDEX idx_sessions_children ON sessions_table (parent_session_id, updated_at, session_id)',
+  );
+  final i1.Index idxSessionsForkedFrom = i1.Index(
+    'idx_sessions_forked_from',
+    'CREATE INDEX idx_sessions_forked_from ON sessions_table (forked_from_session_id)',
+  );
+  final i1.Index idxSideChatExchangesSession = i1.Index(
+    'idx_side_chat_exchanges_session',
+    'CREATE INDEX idx_side_chat_exchanges_session ON side_chat_exchanges (session_id, side_chat_id, answered_at)',
+  );
+  final i1.Index idxScheduledTasksNextDue = i1.Index(
+    'idx_scheduled_tasks_next_due',
+    'CREATE INDEX idx_scheduled_tasks_next_due ON scheduled_tasks (next_due_at)',
+  );
+  final i1.Index idxScheduledTaskRunsTask = i1.Index(
+    'idx_scheduled_task_runs_task',
+    'CREATE INDEX idx_scheduled_task_runs_task ON scheduled_task_runs (task_id, fired_at)',
+  );
+  final i1.Index idxScheduledTaskRunsSession = i1.Index(
+    'idx_scheduled_task_runs_session',
+    'CREATE INDEX idx_scheduled_task_runs_session ON scheduled_task_runs (session_id)',
+  );
+  final i1.Index idxAgentPagesStatusRoot = i1.Index(
+    'idx_agent_pages_status_root',
+    'CREATE INDEX idx_agent_pages_status_root ON agent_pages (status, root_session_id)',
+  );
+  final i1.Index idxSessionWakeUpsNextDue = i1.Index(
+    'idx_session_wake_ups_next_due',
+    'CREATE INDEX idx_session_wake_ups_next_due ON session_wake_ups (next_due_at)',
+  );
+  final i1.Index idxSessionWakeUpsSession = i1.Index(
+    'idx_session_wake_ups_session',
+    'CREATE INDEX idx_session_wake_ups_session ON session_wake_ups (session_id)',
+  );
+  final i1.Index idxSesoriToolSessionRecordsSession = i1.Index(
+    'idx_sesori_tool_session_records_session',
+    'CREATE INDEX idx_sesori_tool_session_records_session ON sesori_tool_session_records (session_id)',
+  );
+  final i1.Index idxSesoriAgentsSession = i1.Index(
+    'idx_sesori_agents_session',
+    'CREATE UNIQUE INDEX idx_sesori_agents_session ON sesori_agents (session_id)',
+  );
+  final i1.Index idxSesoriAgentsOneOrchestrator = i1.Index(
+    'idx_sesori_agents_one_orchestrator',
+    'CREATE UNIQUE INDEX idx_sesori_agents_one_orchestrator ON sesori_agents (profile_id) WHERE kind = \'orchestrator\'',
+  );
+  final i1.Index idxSesoriQuestionPagesProfileStatus = i1.Index(
+    'idx_sesori_question_pages_profile_status',
+    'CREATE INDEX idx_sesori_question_pages_profile_status ON sesori_question_pages (profile_id, status)',
+  );
+  final i1.Index idxSesoriTodosProfileStatus = i1.Index(
+    'idx_sesori_todos_profile_status',
+    'CREATE INDEX idx_sesori_todos_profile_status ON sesori_todos (profile_id, status)',
+  );
+  final i1.Index idxSesoriDutiesNextDue = i1.Index(
+    'idx_sesori_duties_next_due',
+    'CREATE INDEX idx_sesori_duties_next_due ON sesori_duties (next_due_at)',
+  );
+  final i1.Index idxSesoriDutiesProfile = i1.Index(
+    'idx_sesori_duties_profile',
+    'CREATE INDEX idx_sesori_duties_profile ON sesori_duties (profile_id, created_at)',
+  );
+  final i1.Index idxSesoriAgentWorktreesPath = i1.Index(
+    'idx_sesori_agent_worktrees_path',
+    'CREATE UNIQUE INDEX idx_sesori_agent_worktrees_path ON sesori_agent_worktrees (path)',
+  );
+  final i1.Index idxSesoriAgentWorktreesAgent = i1.Index(
+    'idx_sesori_agent_worktrees_agent',
+    'CREATE INDEX idx_sesori_agent_worktrees_agent ON sesori_agent_worktrees (agent_id, created_at)',
+  );
+}
+
+class Shape66 extends i0.VersionedTable {
+  Shape66({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get profileId =>
+      columnsByName['profile_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get pageJson =>
+      columnsByName['page_json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get priority =>
+      columnsByName['priority']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get forAgentId =>
+      columnsByName['for_agent_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get status =>
+      columnsByName['status']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get outcomeJson =>
+      columnsByName['outcome_json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get openedAt =>
+      columnsByName['opened_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get settledAt =>
+      columnsByName['settled_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get notifiedAt =>
+      columnsByName['notified_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get revision =>
+      columnsByName['revision']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get actionJson =>
+      columnsByName['action_json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get readAt =>
+      columnsByName['read_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get snoozedUntil =>
+      columnsByName['snoozed_until']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_166(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'read_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_167(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'snoozed_until',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+
+class Shape67 extends i0.VersionedTable {
+  Shape67({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get profileId =>
+      columnsByName['profile_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get details =>
+      columnsByName['details']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get summary =>
+      columnsByName['summary']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get priority =>
+      columnsByName['priority']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get forAgentId =>
+      columnsByName['for_agent_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get status =>
+      columnsByName['status']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get note =>
+      columnsByName['note']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get settledAt =>
+      columnsByName['settled_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get notifiedAt =>
+      columnsByName['notified_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get question =>
+      columnsByName['question']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get askedAt =>
+      columnsByName['asked_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get questionRevision =>
+      columnsByName['question_revision']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get questionNotifiedAt =>
+      columnsByName['question_notified_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get answeredAt =>
+      columnsByName['answered_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get reply =>
+      columnsByName['reply']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get withdrawReason =>
+      columnsByName['withdraw_reason']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get mcpServerKey =>
+      columnsByName['mcp_server_key']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get mcpServerName =>
+      columnsByName['mcp_server_name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get issueReport =>
+      columnsByName['issue_report']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get notification =>
+      columnsByName['notification']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get approval =>
+      columnsByName['approval']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get readAt =>
+      columnsByName['read_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get snoozedUntil =>
+      columnsByName['snoozed_until']! as i1.GeneratedColumn<int>;
+}
+
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -21721,6 +22613,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema53 schema) from52To53,
   required Future<void> Function(i1.Migrator m, Schema54 schema) from53To54,
   required Future<void> Function(i1.Migrator m, Schema55 schema) from54To55,
+  required Future<void> Function(i1.Migrator m, Schema56 schema) from55To56,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -21994,6 +22887,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from54To55(migrator, schema);
         return 55;
+      case 55:
+        final schema = Schema56(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from55To56(migrator, schema);
+        return 56;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -22055,6 +22953,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema53 schema) from52To53,
   required Future<void> Function(i1.Migrator m, Schema54 schema) from53To54,
   required Future<void> Function(i1.Migrator m, Schema55 schema) from54To55,
+  required Future<void> Function(i1.Migrator m, Schema56 schema) from55To56,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -22111,5 +23010,6 @@ i1.OnUpgrade stepByStep({
     from52To53: from52To53,
     from53To54: from53To54,
     from54To55: from54To55,
+    from55To56: from55To56,
   ),
 );

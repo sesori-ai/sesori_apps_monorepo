@@ -42,6 +42,12 @@ sealed class SesoriInbox with _$SesoriInbox {
     /// Null when the lists already hold every settled item of that kind.
     required String? olderPages,
     required String? olderTodos,
+
+    /// How many waiting pages and To-dos are unread and not snoozed, as
+    /// `sesori.inbox.counts` counts them.
+    // COMPATIBILITY 2026-12-16 (v2.0.0): bridges before read state omit it, which reads as null; apps then
+    // show no read state. Remove the nullability once no supported bridge predates read state.
+    required int? unread,
   }) = _SesoriInbox;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxFromJson(json);
@@ -109,6 +115,15 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     /// every added question moves it on. A submit sends the one it shows.
     required int revision,
     required SesoriInboxPageState state,
+
+    /// When the user last read the page, in UTC milliseconds: opening it reads
+    /// it. Null while unread: filed, marked unread, changed by Sesori or back
+    /// from a snooze since. Older bridges never send it.
+    required int? readAt,
+
+    /// When a snoozed page comes back unread, in UTC milliseconds; null when
+    /// it is not snoozed.
+    required int? snoozedUntil,
   }) = _SesoriInboxPage;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);
@@ -178,6 +193,15 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
     /// The user's latest question about the To-do; null if they never asked.
     required SesoriInboxTodoQuestion? question,
     required SesoriInboxTodoState state,
+
+    /// When the user last read the To-do, in UTC milliseconds. Null while
+    /// unread: filed, marked unread, changed by Sesori or back from a snooze
+    /// since. Older bridges never send it.
+    required int? readAt,
+
+    /// When a snoozed To-do comes back unread, in UTC milliseconds; null when
+    /// it is not snoozed.
+    required int? snoozedUntil,
 
     /// What the To-do asks of the user besides Done or Can't do. On the wire an
     /// ordinary To-do has none of the kind keys, an MCP sign-in has
@@ -445,12 +469,50 @@ sealed class SesoriInboxTodoQuestion with _$SesoriInboxTodoQuestion {
 }
 
 /// `POST /inbox/page/open`: the user opened a page, so Sesori can no longer
-/// add questions to it.
+/// add questions to it, and the page reads as read.
 @Freezed(fromJson: true, toJson: true)
 sealed class OpenInboxPageRequest with _$OpenInboxPageRequest {
   const factory({required String pageId}) = _OpenInboxPageRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$OpenInboxPageRequestFromJson(json);
+}
+
+/// Which list an inbox item is in, for the routes that act on either.
+enum SesoriInboxItemKind() {
+  @JsonValue("page")
+  page,
+  @JsonValue("todo")
+  todo,
+  // Forward-compatible fallback for kinds added by newer apps.
+  @JsonValue("unknown")
+  unknown,
+}
+
+/// `POST /inbox/item/read`: the user read the page or To-do [id], or marked
+/// it unread. Every surface follows through `sesoriInboxCounts`.
+@Freezed(fromJson: true, toJson: true)
+sealed class SetInboxItemReadRequest with _$SetInboxItemReadRequest {
+  const factory({
+    @JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) required SesoriInboxItemKind kind,
+    required String id,
+    required bool read,
+  }) = _SetInboxItemReadRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$SetInboxItemReadRequestFromJson(json);
+}
+
+/// `POST /inbox/item/snooze`: the user put the page or To-do [id] away until
+/// [until], in UTC milliseconds, chosen by the app in the user's time zone.
+/// It comes back unread then.
+@Freezed(fromJson: true, toJson: true)
+sealed class SnoozeInboxItemRequest with _$SnoozeInboxItemRequest {
+  const factory({
+    @JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) required SesoriInboxItemKind kind,
+    required String id,
+    required int until,
+  }) = _SnoozeInboxItemRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$SnoozeInboxItemRequestFromJson(json);
 }
 
 /// `POST /inbox/page/submit`: the answers of `/page/submit`, for a page in

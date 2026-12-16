@@ -278,6 +278,7 @@ import "routing/sesori_mcp/groups/wake_ups/wake_up_tool_group.dart";
 import "routing/sesori_mcp/groups/work/work_tool_group.dart";
 import "routing/sesori_mcp/sesori_mcp_request_dispatcher.dart";
 import "routing/set_base_branch_handler.dart";
+import "routing/set_inbox_item_read_handler.dart";
 import "routing/set_pull_request_watch_auto_merge_handler.dart";
 import "routing/set_scheduled_task_enabled_handler.dart";
 import "routing/set_secret_always_allowed_handler.dart";
@@ -285,6 +286,7 @@ import "routing/set_session_approval_override_handler.dart";
 import "routing/set_session_auto_continuation_handler.dart";
 import "routing/set_session_pinned_handler.dart";
 import "routing/settle_todo_handler.dart";
+import "routing/snooze_inbox_item_handler.dart";
 import "routing/start_catalog_import_handler.dart";
 import "routing/start_session_process_handler.dart";
 import "routing/stop_accepting_edits_handler.dart";
@@ -1173,21 +1175,6 @@ class Orchestrator({
     );
     final sessionWakeUpTimer = SessionWakeUpTimerListener(service: sessionWakeUpService);
     final networkReachability = NetworkReachabilityRepository(api: const NetworkReachabilityApi());
-    final checkInTimer = CheckInTimerListener(
-      service: checkInService,
-      work: workListService,
-      loop: AgentWorkLoopService(
-        profiles: _sesoriProfiles,
-        agents: _sesoriAgents,
-        work: workListRepository,
-        interruptions: sessionInterruptions,
-        continuations: sessionContinuations,
-        checkIns: checkInService,
-        notices: sessionNoticeService,
-        network: networkReachability,
-        clock: clock,
-      ),
-    );
     final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
     final legacyTaskAdoptionService = LegacyTaskAdoptionService(
       duties: dutyRepository,
@@ -1316,6 +1303,22 @@ class Orchestrator({
       secrets: secretService,
       mcp: mcpRepository,
     );
+    final checkInTimer = CheckInTimerListener(
+      service: checkInService,
+      work: workListService,
+      inbox: inboxService,
+      loop: AgentWorkLoopService(
+        profiles: _sesoriProfiles,
+        agents: _sesoriAgents,
+        work: workListRepository,
+        interruptions: sessionInterruptions,
+        continuations: sessionContinuations,
+        checkIns: checkInService,
+        notices: sessionNoticeService,
+        network: networkReachability,
+        clock: clock,
+      ),
+    );
     final secretRunService = SecretRunService(
       secrets: secretService,
       commands: SecretCommandRepository(shell: shellCommandApi),
@@ -1339,9 +1342,21 @@ class Orchestrator({
       push: pushDispatcher,
     );
     final inboxPushListener = InboxPushListener(
-      source: inboxService.filedItems.map(
-        (item) => (profileName: item.profileName, itemId: item.itemId, title: item.title, priority: item.priority),
-      ),
+      source: Rx.merge([
+        for (final (kind, items) in [
+          (InboxPushKind.filed, inboxService.filedItems),
+          (InboxPushKind.reminder, inboxService.remindedItems),
+        ])
+          items.map(
+            (item) => (
+              kind: kind,
+              profileName: item.profileName,
+              itemId: item.itemId,
+              title: item.title,
+              priority: item.priority,
+            ),
+          ),
+      ]),
       contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,
     );
@@ -1589,6 +1604,8 @@ class Orchestrator({
         GetInboxSettledPagesHandler(inbox: inboxService),
         GetInboxSettledTodosHandler(inbox: inboxService),
         OpenInboxPageHandler(inbox: inboxService),
+        SetInboxItemReadHandler(inbox: inboxService),
+        SnoozeInboxItemHandler(inbox: inboxService),
         SubmitInboxPageHandler(inbox: inboxService),
         RejectInboxPageHandler(inbox: inboxService),
         SettleTodoHandler(inbox: inboxService),
@@ -1976,6 +1993,7 @@ class OrchestratorSession._({
               profileId: counts.profileId,
               questions: counts.questions,
               todos: counts.todos,
+              unread: counts.unread,
             ),
           ),
         )

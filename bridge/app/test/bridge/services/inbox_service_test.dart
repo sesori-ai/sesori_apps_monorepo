@@ -30,7 +30,9 @@ import "package:sesori_bridge/src/routing/reject_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/request_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_draft_arguments_mapper.dart";
+import "package:sesori_bridge/src/routing/set_inbox_item_read_handler.dart";
 import "package:sesori_bridge/src/routing/settle_todo_handler.dart";
+import "package:sesori_bridge/src/routing/snooze_inbox_item_handler.dart";
 import "package:sesori_bridge/src/routing/submit_inbox_page_handler.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
@@ -2673,6 +2675,192 @@ void main() {
         reason: "Needs the user",
         waitingOn: [WorkLinkRequestQuestionPage(pageId: untagged)],
       );
+    });
+  });
+
+  group("read and snooze state", () {
+    Future<Todo> fileTodo() => service.fileTodo(
+      caller: _orchestrator,
+      title: "Sign",
+      details: "The contract",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+      mcpServerKey: null,
+    );
+
+    Future<int?> unreadAfterEvents() async {
+      await pumpEventQueue();
+      return counts.last.unread;
+    }
+
+    test("a new item is unread until opened or read, and marking it unread keeps the page's lock", () async {
+      final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      final todo = await fileTodo();
+      expect(await unreadAfterEvents(), 2);
+      expect(((await pages.find(id: pageId))?.readAt, (await todos.find(id: todo.id))?.readAt), (null, null));
+
+      expect(await service.openPage(pageId: pageId), isTrue);
+      expect(await unreadAfterEvents(), 1, reason: "opening a page reads it, on every surface");
+      expect(await service.setRead(kind: SesoriInboxItemKind.todo, id: todo.id, read: true), isTrue);
+      expect(await unreadAfterEvents(), 0);
+      expect((await todos.find(id: todo.id))?.readAt, isNotNull);
+
+      expect(await service.setRead(kind: SesoriInboxItemKind.page, id: pageId, read: false), isTrue);
+      expect(await unreadAfterEvents(), 1);
+      final unread = await pages.find(id: pageId);
+      expect((unread?.readAt, unread?.openedAt == null), (null, false));
+      await expectLater(
+        addQuestion(pageId: pageId, questionId: "q2"),
+        throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageOpened)),
+      );
+
+      for (final (kind, id) in [
+        (SesoriInboxItemKind.page, "question-page-missing"),
+        (SesoriInboxItemKind.todo, "todo-missing"),
+        (SesoriInboxItemKind.unknown, todo.id),
+      ]) {
+        expect(
+          await service.setRead(kind: kind, id: id, read: true),
+          isFalse,
+          reason: "$kind $id",
+        );
+      }
+    });
+
+    test("Sesori changing a page or a To-do makes it unread again", () async {
+      final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      final todo = await fileTodo();
+      await service.openPage(pageId: pageId);
+      await service.setRead(kind: SesoriInboxItemKind.todo, id: todo.id, read: true);
+      expect(await unreadAfterEvents(), 0);
+
+      final updated = await service.updatePage(
+        caller: _orchestrator,
+        pageId: pageId,
+        draft: PageDraft(
+          title: "Launch, revised",
+          intro: null,
+          sections: [
+            _section(questions: [_question(id: "q1", isRequired: false)]),
+          ],
+        ),
+      );
+      expect(updated, isA<InboxPageWritten>().having((w) => w.page.readAt, "readAt", isNull));
+      final changed = await service.updateTodo(
+        caller: _orchestrator,
+        todoId: todo.id,
+        details: const TodoDetailsReplaced(details: "The new contract"),
+        summary: null,
+        reply: null,
+        questionRevision: null,
+      );
+      expect(changed.readAt, isNull);
+      expect(await unreadAfterEvents(), 2);
+    });
+
+    test("a snoozed item leaves the unread count and comes back unread once its time came", () async {
+      final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      final todo = await fileTodo();
+      await service.setRead(kind: SesoriInboxItemKind.todo, id: todo.id, read: true);
+      final past = DateTime.utc(2026, 12, 8, 8);
+      final future = DateTime.utc(2030);
+      expect(await service.snooze(kind: SesoriInboxItemKind.todo, id: todo.id, until: past), isTrue);
+      expect(await service.snooze(kind: SesoriInboxItemKind.page, id: pageId, until: future), isTrue);
+      expect(await unreadAfterEvents(), 0, reason: "a snoozed page is not counted as unread");
+      expect(await service.snooze(kind: SesoriInboxItemKind.todo, id: "todo-missing", until: future), isFalse);
+
+      final reminders = <InboxItemPush>[];
+      final reminded = service.remindedItems.listen(reminders.add);
+      addTearDown(reminded.cancel);
+      final countsBefore = counts.length;
+      await service.resolveDueSnoozes();
+      await pumpEventQueue();
+      expect(
+        [for (final reminder in reminders) (reminder.profileName, reminder.itemId, reminder.title, reminder.priority)],
+        [("Work", todo.id, "Sign", SesoriInboxPriority.normal)],
+      );
+      final woken = await todos.find(id: todo.id);
+      expect((woken?.snoozedUntil, woken?.readAt), (null, null));
+      expect((await pages.find(id: pageId))?.snoozedUntil, future);
+      expect(await unreadAfterEvents(), 1);
+      expect(counts.length, countsBefore + 1, reason: "one profile woke");
+
+      await service.resolveDueSnoozes();
+      await pumpEventQueue();
+      expect(counts.length, countsBefore + 1, reason: "nothing else was due");
+      expect(reminders, hasLength(1), reason: "an item is reminded once");
+    });
+
+    test("Sesori adding questions to a read page makes it unread and says so", () async {
+      final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      await service.setRead(kind: SesoriInboxItemKind.page, id: pageId, read: true);
+      expect(await unreadAfterEvents(), 0);
+
+      expect(await addQuestion(pageId: pageId, questionId: "q2"), isA<InboxPageWritten>());
+      expect((await pages.find(id: pageId))?.readAt, isNull);
+      expect(await unreadAfterEvents(), 1, reason: "the counts go out as for any change");
+    });
+
+    test("an item settled during its snooze loses the snooze without a reminder or turning unread", () async {
+      final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      final todo = await fileTodo();
+      await service.openPage(pageId: pageId);
+      await service.setRead(kind: SesoriInboxItemKind.todo, id: todo.id, read: true);
+      final past = DateTime.utc(2026, 12, 8, 8);
+      await service.snooze(kind: SesoriInboxItemKind.page, id: pageId, until: past);
+      await service.snooze(kind: SesoriInboxItemKind.todo, id: todo.id, until: past);
+      await service.rejectPage(pageId: pageId, note: null);
+      await service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
+
+      final reminders = <InboxItemPush>[];
+      final reminded = service.remindedItems.listen(reminders.add);
+      addTearDown(reminded.cancel);
+      await pumpEventQueue();
+      final countsBefore = counts.length;
+      await service.resolveDueSnoozes();
+      await pumpEventQueue();
+
+      expect(reminders, isEmpty);
+      expect(counts.length, countsBefore, reason: "no waiting item woke");
+      final page = await pages.find(id: pageId);
+      final settled = await todos.find(id: todo.id);
+      expect((page?.snoozedUntil, settled?.snoozedUntil), (null, null));
+      expect([page?.readAt, settled?.readAt], everyElement(isNotNull), reason: "neither turned unread");
+    });
+
+    test("the read and snooze routes act on either kind and refuse unknown items", () async {
+      final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      final todo = await fileTodo();
+      Future<int> post(RequestHandlerBase handler, String path, Map<String, Object?> body) async {
+        return (await handler.routeForTest(makeRequest("POST", path, body: jsonEncode(body)))).status;
+      }
+
+      final read = SetInboxItemReadHandler(inbox: service);
+      expect(await post(read, "/inbox/item/read", {"kind": "todo", "id": todo.id, "read": true}), 200);
+      expect(await post(read, "/inbox/item/read", {"kind": "page", "id": pageId, "read": true}), 200);
+      expect(await post(read, "/inbox/item/read", {"kind": "page", "id": "question-page-missing", "read": true}), 404);
+      expect(await post(read, "/inbox/item/read", {"kind": "thread", "id": todo.id, "read": true}), 404);
+      expect(await post(read, "/inbox/item/read", {"kind": "todo", "id": "", "read": true}), 400);
+
+      final snooze = SnoozeInboxItemHandler(inbox: service);
+      final until = DateTime.utc(2030).millisecondsSinceEpoch;
+      expect(await post(snooze, "/inbox/item/snooze", {"kind": "page", "id": pageId, "until": until}), 200);
+      expect(await post(snooze, "/inbox/item/snooze", {"kind": "todo", "id": "todo-missing", "until": until}), 404);
+
+      final inbox = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
+      expect(
+        (
+          inbox.pages.single.snoozedUntil,
+          inbox.pages.single.readAt == null,
+          inbox.todos.single.readAt == null,
+          inbox.unread,
+        ),
+        (until, false, false, 0),
+      );
+      await post(read, "/inbox/item/read", {"kind": "todo", "id": todo.id, "read": false});
+      final unread = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
+      expect(unread.unread, 1, reason: "the To-do is unread again; the snoozed page is not counted");
     });
   });
 }

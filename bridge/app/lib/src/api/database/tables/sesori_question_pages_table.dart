@@ -66,6 +66,16 @@ class SesoriQuestionPagesTable() extends Table {
   /// pages. Sesori cannot change or withdraw a page that has one.
   TextColumn get actionJson => text().nullable()();
 
+  /// When the user last read the page, in UTC milliseconds; opening it reads
+  /// it. Null while unread: Sesori changing the page, the user marking it
+  /// unread and a snooze ending all clear it. Separate from [openedAt], which
+  /// marking it unread leaves alone.
+  IntColumn get readAt => integer().nullable()();
+
+  /// When the snoozed page comes back unread, in UTC milliseconds; null when
+  /// it is not snoozed.
+  IntColumn get snoozedUntil => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
