@@ -1330,9 +1330,8 @@ class CodexPlugin._({
   @override
   Future<bool> historyConflatesModels({required String modelId, required String otherModelId}) async => false;
 
-  /// Codex reconnects a thread's MCP servers on `thread/resume`, even while
-  /// the thread is still loaded within its unload delay (live-checked on
-  /// Codex 0.174.0), so the next turn's resume lists Sesori's tools afresh.
+  /// The release unloads the thread, so the next turn's resume loads it
+  /// afresh and lists Sesori's tools again.
   @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _idleThreads.releaseNow(threadId: sessionId, holdsWork: _threadTreeHoldsWork);

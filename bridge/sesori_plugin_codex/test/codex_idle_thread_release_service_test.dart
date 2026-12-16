@@ -511,5 +511,10 @@ class _FakeAppServer({required final HttpServer _server}) {
         if (error != null) "error": {"code": error.code, "message": error.message} else "result": result,
       }),
     );
+    // The bridge's threads unload as soon as they are idle with no
+    // subscriber, and Codex tells every connection.
+    if (method == "thread/unsubscribe" && error == null) {
+      pushNotification(method: "thread/closed", params: {"threadId": threadId});
+    }
   }
 }

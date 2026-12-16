@@ -515,6 +515,7 @@ void main() {
       }
       group("Sesori MCP server", () {
         Map<String, Object> config({required String token}) => {
+          "thread_unload_delay_secs": 0,
           "mcp_servers.sesori_bridge.url": "http://127.0.0.1:4100/mcp",
           "mcp_servers.sesori_bridge.http_headers": {"Authorization": "Bearer $token"},
           "mcp_servers.sesori_bridge.default_tools_approval_mode": "approve",

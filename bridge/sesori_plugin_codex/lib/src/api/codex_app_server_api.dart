@@ -164,7 +164,7 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
     // The first turn/start (below) always carries an explicit tier, so this
     // only matters for a thread created without an immediate turn.
     if (fastMode) params["serviceTier"] = CodexServiceTier.fast;
-    if (sesoriMcp != null) params["config"] = _sesoriMcpConfig(launch: sesoriMcp);
+    params["config"] = _threadConfig(sesoriMcp: sesoriMcp);
     final result = await _client.request(method: "thread/start", params: params, timeout: codexRequestTimeout);
     return _decodeResponse(result: result, operation: "thread/start");
   }
@@ -182,12 +182,26 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
       params: {
         "threadId": threadId,
         "developerInstructions": developerInstructions,
-        if (sesoriMcp != null) "config": _sesoriMcpConfig(launch: sesoriMcp),
+        "config": _threadConfig(sesoriMcp: sesoriMcp),
       },
       timeout: codexRequestTimeout,
     );
     return _decodeResponse(result: result, operation: "thread/resume");
   }
+
+  /// A thread's per-thread config overrides. `thread_unload_delay_secs: 0`
+  /// makes Codex unload the thread, and free its writer lock, as soon as it
+  /// is idle with no subscriber. The bridge is the only subscriber of its
+  /// app-servers' threads and unsubscribes only to let go of one (an idle
+  /// release, an account switch, a harness move), so the default 60 s delay
+  /// only kept the thread locked: another account's server or Codex Desktop
+  /// could not resume it until then. A dropped connection unloads idle
+  /// threads at once too, which the reconnect already expects: it resumes
+  /// every thread afresh.
+  static Map<String, Object> _threadConfig({required SesoriMcpLaunch? sesoriMcp}) => {
+    "thread_unload_delay_secs": 0,
+    if (sesoriMcp != null) ..._sesoriMcpConfig(launch: sesoriMcp),
+  };
 
   /// One thread's Sesori MCP server as per-thread config overrides. Dotted
   /// keys merge into the user's `mcp_servers` table; a nested `mcp_servers`
@@ -364,7 +378,7 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
         "threadId": threadId,
         "lastTurnId": lastTurnId,
         "developerInstructions": developerInstructions,
-        if (sesoriMcp != null) "config": _sesoriMcpConfig(launch: sesoriMcp),
+        "config": _threadConfig(sesoriMcp: sesoriMcp),
         // Codex deprecates returning a paginated thread's whole history here.
         "excludeTurns": true,
       },
@@ -418,7 +432,8 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
 
   /// Stops this connection's events for [threadId]. Codex unloads a thread
   /// that has no subscriber and no activity for `thread_unload_delay_secs`
-  /// (60 s by default), and only then releases its writer lock.
+  /// (0 for the bridge's threads, see [_threadConfig]), then releases its
+  /// writer lock and sends `thread/closed` to every connection.
   Future<void> unsubscribeThread({required String threadId}) async {
     await _client.request(method: "thread/unsubscribe", params: {"threadId": threadId}, timeout: codexRequestTimeout);
   }

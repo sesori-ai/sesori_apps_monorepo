@@ -398,12 +398,33 @@ Run on `main` at 1fa19ae071 (#3378), L3 sandbox with `check` all PASS (keychain 
 | iOS simulator: new-session picker | Moot: the 2.0 app creates no plain session (Q2) |
 | iOS simulator: agent switch | Pass. A Codex agent on "This computer's login" switched to "Codex (Account 1)" from the chip; toast "Uses Codex (Account 1) from its next turn"; chip and subtitle then read "Codex (Account 1)"; the bridge stored the account on the agent's session |
 | iOS simulator: orchestrator switch | Pass. The orchestrator on the computer's Claude login switched to "Claude Code (Account 1)" from the model picker's Account entry; toast "Uses Claude Code (Account 1) from its next turn"; the session subtitle and the Account entry then read "Claude Code (Account 1)"; its next turn sent the account token (capture server) |
-| First Codex turn after a switch to an account | Fail, bug found. Within about 60 s of switching a Codex session from the computer's login to an account, the next prompt is refused with 409 `sessionOpenElsewhere` ("This session is open in another Codex app on this computer"): `thread/resume` on the account server finds the thread still loaded by the shared server, which only unloads it after Codex's `thread_unload_delay_secs` (60 s). Reproduced twice; a prompt after 65 s ran on the account server. Switching back to the computer's login and prompting at once worked. Fixed in step 11 (TRACKER row 11) |
+| First Codex turn after a switch to an account | Fail, bug found. Within about 60 s of switching a Codex session from the computer's login to an account, the next prompt is refused with 409 `sessionOpenElsewhere` ("This session is open in another Codex app on this computer"): `thread/resume` on the account server finds the thread still loaded by the shared server, which only unloads it after Codex's `thread_unload_delay_secs` (60 s). Reproduced twice; a prompt after 65 s ran on the account server. Switching back to the computer's login and prompting at once worked. Fixed in step 11 (TRACKER row 11): Pass after the fix, see below |
 | Owner check with real accounts | Pending, needs real sign-ins |
 
 The switch rows come from a second run with default labels ("Account 1") and fixture logins. Screenshots are on the
 `pr-media` branch at 914a64bd72, folder `harness-accounts/retire-plan/`: `01`–`04` agent before, chooser, toast,
 after; `05`–`10` orchestrator before, Account entry, chooser, toast, after, Account entry after.
+
+### Results (step 11, 2026-12-16)
+
+Fresh L3 sandbox, bridge built from the step 11 branch at 7b58afeebd, Codex 0.177.3 (the sandbox's installed Codex;
+the managed runtime pins 0.177.4, same protocol), two fixture Codex accounts ("Account 1", "Account 2") signed in
+with the 9router key. A Codex agent "Docs Helper" ran a warm-up turn on the computer's login, so the shared server
+held its thread. Each row switched the agent with `POST /agents/:id/account`, then sent a prompt; "Holder" is the
+process that held the thread's writer lock (`thread-writer-locks/<thread>.lock`, via `lsof`) after the turn, and the
+reply is the rollout's last assistant message.
+
+| Switch | Switch took | Prompt sent after the switch | Prompt | Holder | Reply |
+|---|---|---|---|---|---|
+| Computer's login to Account 1 | 0.014 s | 1.08 s | 200 | account server, `CODEX_HOME=…/accounts/2222…/home` | `two` |
+| Account 1 to Account 2 | 0.041 s | 1.07 s | 200 | account server, `CODEX_HOME=…/accounts/3333…/home` | `three` |
+| Account 2 to the computer's login | 0.041 s | 1.06 s | 200 | shared server (the bridge's `ws://` app-server, `CODEX_HOME=$HOME/.codex`) | `four` |
+| Computer's login to Account 1 | 0.014 s | 0.04 s | 200 | account server, `CODEX_HOME=…/accounts/2222…/home` | `five` |
+| Account 1 to the computer's login | 0.041 s | 0.04 s | 200 | shared server | `six` |
+
+No 409, no `sessionOpenElsewhere` and no "still loaded" warning in the bridge log: every release got `thread/closed`
+well inside its 5 s wait, which also shows Codex honours the per-thread `thread_unload_delay_secs = 0` and sends
+`thread/closed` to the connection that unsubscribed.
 
 ## 6. Complexity budget
 
