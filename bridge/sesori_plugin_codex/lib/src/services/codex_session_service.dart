@@ -117,6 +117,12 @@ class CodexSessionService({
     _loadedThreads.clear();
     _unconfirmedUnsubscribes.clear();
     _pendingResumes.clear();
+    // The dropped connection unloads what it held, so no release waits for a
+    // `thread/closed` it will never get.
+    for (final closing in _closingThreads.values) {
+      closing.complete();
+    }
+    _closingThreads.clear();
     // An unsubscribe still in flight is kept: a resume waits for it to settle
     // even across a reconnect. The dropped connection fails it promptly.
     _threadModels.clear();
@@ -1108,10 +1114,11 @@ class CodexSessionService({
 
   /// Lets go of [threadId] and waits until Codex unloaded it, so another
   /// account's server or another Codex app can write to it as soon as this
-  /// returns. The next turn resumes it, which subscribes this connection again. A refused unsubscribe leaves
-  /// the thread as it was before, and an unanswered one leaves it to resume
-  /// afresh; either way a later release retries it. A thread being resumed is
-  /// skipped. Answers whether the next turn resumes the thread afresh.
+  /// returns. The next turn resumes it, which subscribes this connection
+  /// again. A refused unsubscribe leaves the thread as it was before, and an
+  /// unanswered one leaves it to resume afresh; either way a later release
+  /// retries it. A thread being resumed is skipped. Answers whether the next
+  /// turn resumes the thread afresh.
   Future<PluginSessionRelease> releaseThread({required String threadId}) async {
     final repository = _threadRepository;
     if (repository == null) return PluginSessionRelease.notHeld;

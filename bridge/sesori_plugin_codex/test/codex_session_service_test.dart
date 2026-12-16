@@ -205,6 +205,8 @@ void main() {
     expect(service.releasableThreadIds, isEmpty);
   });
 
+  // Shorter than the release's unload wait: a release that registered its
+  // wait after the unsubscribe would miss the stub's `thread/closed`.
   group("releaseThread", () {
     late CodexSessionService service;
     late _StubThreadRepository threadRepository;
@@ -364,7 +366,7 @@ void main() {
       expect(await ordinary, isNull);
       expect(threadRepository.resumeCount, 2);
     });
-  });
+  }, timeout: const Timeout(Duration(seconds: 2)));
 
   group("askSideQuestion", () {
     late CodexSessionService service;

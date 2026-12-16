@@ -11,8 +11,8 @@ import "codex_session_service.dart";
 /// A Codex app-server is the "active writer" of every thread it has loaded,
 /// and another app-server's `thread/resume` of that thread fails until it
 /// unloads it. Codex unloads a thread once no client is subscribed and the
-/// thread has been inactive for its `thread_unload_delay_secs` (60 s by
-/// default). The bridge stays subscribed to every thread it starts or resumes,
+/// thread has been inactive for its `thread_unload_delay_secs`, which the
+/// bridge sets to 0 for its threads. The bridge stays subscribed to every thread it starts or resumes,
 /// so without a release a session it wrote to stays locked to it until the
 /// app-server exits.
 ///
@@ -38,7 +38,7 @@ class CodexIdleThreadReleaseService({
   /// its agents, keeps the thread warm, so the next prompt skips a resume and
   /// keeps the subscription that delivers its live events. Short enough that
   /// a session left alone in Sesori opens for writing in Codex Desktop within
-  /// a coffee break: Codex unloads the thread one minute after the release.
+  /// a coffee break: Codex unloads the thread as soon as it is released.
   /// Needs `thread/backgroundTerminals/list`, added in Codex 0.140.0; on an
   /// older app-server no thread is released.
   static const Duration idleTimeout = Duration(minutes: 10);
