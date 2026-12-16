@@ -12,7 +12,7 @@ void main() {
     expect(manifest.binaryFileName, "cursor-agent");
     // The publisher's exact strings survive: a normalized 2026.8.4 would 404
     // the download and mis-name the on-disk version directory.
-    expect(CursorRuntimeManifest.targetVersion, "2026.12.14-b001b4d");
+    expect(CursorRuntimeManifest.targetVersion, "2026.12.15-99da7c2");
     expect(manifest.bundledVersion.raw, CursorRuntimeManifest.targetVersion);
     expect(manifest.minPathVersion.raw, "2026.09.23");
   });
@@ -66,7 +66,7 @@ void main() {
 
     expect(
       manifest.downloadUrlFor(asset: asset),
-      "https://downloads.cursor.com/lab/2026.12.14-b001b4d/darwin/arm64/agent-cli-package.tar.gz",
+      "https://downloads.cursor.com/lab/2026.12.15-99da7c2/darwin/arm64/agent-cli-package.tar.gz",
     );
     expect(manifest.downloadUrlFor(asset: asset), isNot(contains("2026.8.4")));
   });
@@ -74,7 +74,7 @@ void main() {
   test("managed binaries live under a version-scoped directory", () {
     expect(
       manifest.managedBinaryPath(stateDirectory: "/state", version: manifest.bundledVersion),
-      "/state/cursor/2026.12.14-b001b4d/cursor-agent",
+      "/state/cursor/2026.12.15-99da7c2/cursor-agent",
     );
   });
 }
