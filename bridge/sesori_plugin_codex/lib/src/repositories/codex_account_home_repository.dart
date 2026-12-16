@@ -7,7 +7,7 @@ import "../api/codex_account_home_api.dart";
 /// An account home is a real folder at `<stateDirectory>/accounts/<id>/home`
 /// that keeps its own login and links every other entry of the computer's
 /// shared Codex home, so settings, MCP servers, skills and threads stay shared.
-/// The rules come from `.plan/completed/harness-accounts/PLAN.md` (Codex path):
+/// The rules come from `.plan/active/harness-accounts/PLAN.md` (Codex path):
 ///
 /// - The databases are never linked: account servers get `CODEX_SQLITE_HOME`
 ///   pointing at the shared home.

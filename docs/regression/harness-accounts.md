@@ -182,4 +182,4 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
   - `client/module_app_ui/lib/src/features/settings/harness_settings_detail_view.dart`
   - `client/module_app_ui/lib/src/features/sesori/sesori_agent_account_sheet.dart`
   - the agent and session detail cubits in `client/module_core`
-- Plan: `.plan/completed/harness-accounts/PLAN.md`
+- Plan: `.plan/active/harness-accounts/PLAN.md`
