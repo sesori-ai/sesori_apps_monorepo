@@ -84,7 +84,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 55;
+  int get schemaVersion => 56;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -597,6 +597,17 @@ class AppDatabase(super.e) extends _$AppDatabase {
       },
       from54To55: (m, schema) async {
         await m.createTable(schema.persistentSecrets);
+      },
+      from55To56: (m, schema) async {
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.readAt);
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.snoozedUntil);
+        await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.readAt);
+        await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.snoozedUntil);
+        // Everything filed before v56 reads as read, so the unread badge does not flood on upgrade. Open
+        // approvals stay unread: nothing marks them read, and the badge counted them before.
+        final now = DateTime.now().millisecondsSinceEpoch;
+        await customStatement("UPDATE sesori_question_pages SET read_at = ?", [now]);
+        await customStatement("UPDATE sesori_todos SET read_at = ? WHERE approval IS NULL", [now]);
       },
     ),
     beforeOpen: (details) async {

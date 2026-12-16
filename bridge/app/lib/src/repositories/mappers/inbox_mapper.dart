@@ -29,6 +29,8 @@ extension QuestionPageMapper on QuestionPage {
     openedAt: openedAt?.millisecondsSinceEpoch,
     updatedAt: updatedAt?.millisecondsSinceEpoch,
     revision: revision,
+    readAt: readAt?.millisecondsSinceEpoch,
+    snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
     state: switch (state) {
       QuestionPagePending() => const SesoriInboxPageState.pending(),
       QuestionPageAnswered(:final answers, :final settledAt) => SesoriInboxPageState.answered(
@@ -64,6 +66,8 @@ extension TodoMapper on Todo {
     forAgent: forAgent,
     createdAt: createdAt.millisecondsSinceEpoch,
     updatedAt: updatedAt?.millisecondsSinceEpoch,
+    readAt: readAt?.millisecondsSinceEpoch,
+    snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
     question: switch (question) {
       TodoQuestionOpen(:final text, :final askedAt) => SesoriInboxTodoQuestion.asked(
         question: text,

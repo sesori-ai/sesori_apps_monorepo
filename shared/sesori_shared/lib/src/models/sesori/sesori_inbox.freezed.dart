@@ -652,7 +652,12 @@ mixin _$SesoriInboxPage {
 /// for a page Sesori never updated.
  int? get updatedAt;/// Counts the changes to the page's content, 0 as filed: every update and
 /// every added question moves it on. A submit sends the one it shows.
- int get revision; SesoriInboxPageState get state;
+ int get revision; SesoriInboxPageState get state;/// When the user last read the page, in UTC milliseconds: opening it reads
+/// it. Null while unread: filed, marked unread, changed by Sesori or back
+/// from a snooze since. Older bridges never send it.
+ int? get readAt;/// When a snoozed page comes back unread, in UTC milliseconds; null when
+/// it is not snoozed.
+ int? get snoozedUntil;
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -666,20 +671,20 @@ $SesoriInboxPageCopyWith<SesoriInboxPage> get copyWith => _$SesoriInboxPageCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInboxPage;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPage&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.revision, _this.revision) || other.revision == _this.revision)&&(identical(other.state, _this.state) || other.state == _this.state));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPage&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.revision, _this.revision) || other.revision == _this.revision)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt)&&(identical(other.snoozedUntil, _this.snoozedUntil) || other.snoozedUntil == _this.snoozedUntil));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInboxPage;
-  return Object.hash(runtimeType,_this.page,_this.priority,_this.forAgent,_this.createdAt,_this.openedAt,_this.updatedAt,_this.revision,_this.state);
+  return Object.hash(runtimeType,_this.page,_this.priority,_this.forAgent,_this.createdAt,_this.openedAt,_this.updatedAt,_this.revision,_this.state,_this.readAt,_this.snoozedUntil);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInboxPage;
-  return 'SesoriInboxPage(page: ${_this.page}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, openedAt: ${_this.openedAt}, updatedAt: ${_this.updatedAt}, revision: ${_this.revision}, state: ${_this.state})';
+  return 'SesoriInboxPage(page: ${_this.page}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, openedAt: ${_this.openedAt}, updatedAt: ${_this.updatedAt}, revision: ${_this.revision}, state: ${_this.state}, readAt: ${_this.readAt}, snoozedUntil: ${_this.snoozedUntil})';
 }
 
 
@@ -690,7 +695,7 @@ abstract mixin class $SesoriInboxPageCopyWith<$Res>  {
   factory $SesoriInboxPageCopyWith(SesoriInboxPage value, $Res Function(SesoriInboxPage) _then) = _$SesoriInboxPageCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state
+ PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state, int? readAt, int? snoozedUntil
 });
 
 
@@ -707,7 +712,7 @@ class _$SesoriInboxPageCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,Object? readAt = freezed,Object? snoozedUntil = freezed,}) {
   return _then(SesoriInboxPage(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
@@ -717,7 +722,9 @@ as int,openedAt: freezed == openedAt ? _self.openedAt : openedAt // ignore: cast
 as int?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int?,revision: null == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
 as int,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
-as SesoriInboxPageState,
+as SesoriInboxPageState,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
+as int?,snoozedUntil: freezed == snoozedUntil ? _self.snoozedUntil : snoozedUntil // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 /// Create a copy of SesoriInboxPage
@@ -750,7 +757,7 @@ $SesoriInboxPageStateCopyWith<$Res> get state {
 @JsonSerializable()
 
 class _SesoriInboxPage implements SesoriInboxPage {
-  const _SesoriInboxPage({required this.page, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.openedAt, required this.updatedAt, required this.revision, required this.state});
+  const _SesoriInboxPage({required this.page, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.openedAt, required this.updatedAt, required this.revision, required this.state, required this.readAt, required this.snoozedUntil});
   factory _SesoriInboxPage.fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);
 
 /// The page, shown with the same screen as an agent's page. Its
@@ -771,6 +778,13 @@ class _SesoriInboxPage implements SesoriInboxPage {
 /// every added question moves it on. A submit sends the one it shows.
 @override final  int revision;
 @override final  SesoriInboxPageState state;
+/// When the user last read the page, in UTC milliseconds: opening it reads
+/// it. Null while unread: filed, marked unread, changed by Sesori or back
+/// from a snooze since. Older bridges never send it.
+@override final  int? readAt;
+/// When a snoozed page comes back unread, in UTC milliseconds; null when
+/// it is not snoozed.
+@override final  int? snoozedUntil;
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
@@ -785,18 +799,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxPage&&(identical(other.page, page) || other.page == page)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.state, state) || other.state == state));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxPage&&(identical(other.page, page) || other.page == page)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.state, state) || other.state == state)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&(identical(other.snoozedUntil, snoozedUntil) || other.snoozedUntil == snoozedUntil));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,priority,forAgent,createdAt,openedAt,updatedAt,revision,state);
+    return Object.hash(runtimeType,page,priority,forAgent,createdAt,openedAt,updatedAt,revision,state,readAt,snoozedUntil);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxPage(page: $page, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, openedAt: $openedAt, updatedAt: $updatedAt, revision: $revision, state: $state)';
+    return 'SesoriInboxPage(page: $page, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, openedAt: $openedAt, updatedAt: $updatedAt, revision: $revision, state: $state, readAt: $readAt, snoozedUntil: $snoozedUntil)';
 }
 
 
@@ -807,7 +821,7 @@ abstract mixin class _$SesoriInboxPageCopyWith<$Res> implements $SesoriInboxPage
   factory _$SesoriInboxPageCopyWith(_SesoriInboxPage value, $Res Function(_SesoriInboxPage) _then) = __$SesoriInboxPageCopyWithImpl;
 @override @useResult
 $Res call({
- PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state
+ PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state, int? readAt, int? snoozedUntil
 });
 
 
@@ -824,7 +838,7 @@ class __$SesoriInboxPageCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,Object? readAt = freezed,Object? snoozedUntil = freezed,}) {
   return _then(_SesoriInboxPage(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
@@ -834,7 +848,9 @@ as int,openedAt: freezed == openedAt ? _self.openedAt : openedAt // ignore: cast
 as int?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int?,revision: null == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
 as int,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
-as SesoriInboxPageState,
+as SesoriInboxPageState,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
+as int?,snoozedUntil: freezed == snoozedUntil ? _self.snoozedUntil : snoozedUntil // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -1256,7 +1272,12 @@ mixin _$SesoriInboxTodo {
  int get createdAt;/// When Sesori last changed the To-do in place, in UTC milliseconds. Null
 /// for a To-do Sesori never updated.
  int? get updatedAt;/// The user's latest question about the To-do; null if they never asked.
- SesoriInboxTodoQuestion? get question; SesoriInboxTodoState get state;/// What the To-do asks of the user besides Done or Can't do. On the wire an
+ SesoriInboxTodoQuestion? get question; SesoriInboxTodoState get state;/// When the user last read the To-do, in UTC milliseconds. Null while
+/// unread: filed, marked unread, changed by Sesori or back from a snooze
+/// since. Older bridges never send it.
+ int? get readAt;/// When a snoozed To-do comes back unread, in UTC milliseconds; null when
+/// it is not snoozed.
+ int? get snoozedUntil;/// What the To-do asks of the user besides Done or Can't do. On the wire an
 /// ordinary To-do has none of the kind keys, an MCP sign-in has
 /// `mcpSignIn`, an issue report `issueReport`, a notification
 /// `notification` and an approval `approval`, so apps that only know
@@ -1273,20 +1294,20 @@ $SesoriInboxTodoCopyWith<SesoriInboxTodo> get copyWith => _$SesoriInboxTodoCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInboxTodo;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodo&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.details, _this.details) || other.details == _this.details)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.question, _this.question) || other.question == _this.question)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.kind, _this.kind) || other.kind == _this.kind));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodo&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.details, _this.details) || other.details == _this.details)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.question, _this.question) || other.question == _this.question)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt)&&(identical(other.snoozedUntil, _this.snoozedUntil) || other.snoozedUntil == _this.snoozedUntil)&&(identical(other.kind, _this.kind) || other.kind == _this.kind));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInboxTodo;
-  return Object.hash(runtimeType,_this.id,_this.title,_this.details,_this.summary,_this.priority,_this.forAgent,_this.createdAt,_this.updatedAt,_this.question,_this.state,_this.kind);
+  return Object.hash(runtimeType,_this.id,_this.title,_this.details,_this.summary,_this.priority,_this.forAgent,_this.createdAt,_this.updatedAt,_this.question,_this.state,_this.readAt,_this.snoozedUntil,_this.kind);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInboxTodo;
-  return 'SesoriInboxTodo(id: ${_this.id}, title: ${_this.title}, details: ${_this.details}, summary: ${_this.summary}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, question: ${_this.question}, state: ${_this.state}, kind: ${_this.kind})';
+  return 'SesoriInboxTodo(id: ${_this.id}, title: ${_this.title}, details: ${_this.details}, summary: ${_this.summary}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, question: ${_this.question}, state: ${_this.state}, readAt: ${_this.readAt}, snoozedUntil: ${_this.snoozedUntil}, kind: ${_this.kind})';
 }
 
 
@@ -1297,7 +1318,7 @@ abstract mixin class $SesoriInboxTodoCopyWith<$Res>  {
   factory $SesoriInboxTodoCopyWith(SesoriInboxTodo value, $Res Function(SesoriInboxTodo) _then) = _$SesoriInboxTodoCopyWithImpl;
 @useResult
 $Res call({
- String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state,@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind kind
+ String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state, int? readAt, int? snoozedUntil,@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind kind
 });
 
 
@@ -1314,7 +1335,7 @@ class _$SesoriInboxTodoCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,Object? kind = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,Object? readAt = freezed,Object? snoozedUntil = freezed,Object? kind = null,}) {
   return _then(SesoriInboxTodo(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -1326,7 +1347,9 @@ as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : created
 as int,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int?,question: freezed == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
 as SesoriInboxTodoQuestion?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
-as SesoriInboxTodoState,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxTodoState,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
+as int?,snoozedUntil: freezed == snoozedUntil ? _self.snoozedUntil : snoozedUntil // ignore: cast_nullable_to_non_nullable
+as int?,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as SesoriInboxTodoKind,
   ));
 }
@@ -1372,7 +1395,7 @@ $SesoriInboxTodoStateCopyWith<$Res> get state {
 
 @JsonSerializable(createToJson: true)
 class _SesoriInboxTodo extends SesoriInboxTodo {
-  const _SesoriInboxTodo({required this.id, required this.title, required this.details, required this.summary, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.updatedAt, required this.question, required this.state, @JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) required this.kind}): super._();
+  const _SesoriInboxTodo({required this.id, required this.title, required this.details, required this.summary, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.updatedAt, required this.question, required this.state, required this.readAt, required this.snoozedUntil, @JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) required this.kind}): super._();
   factory _SesoriInboxTodo.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoFromJson(json);
 
 @override final  String id;
@@ -1393,6 +1416,13 @@ class _SesoriInboxTodo extends SesoriInboxTodo {
 /// The user's latest question about the To-do; null if they never asked.
 @override final  SesoriInboxTodoQuestion? question;
 @override final  SesoriInboxTodoState state;
+/// When the user last read the To-do, in UTC milliseconds. Null while
+/// unread: filed, marked unread, changed by Sesori or back from a snooze
+/// since. Older bridges never send it.
+@override final  int? readAt;
+/// When a snoozed To-do comes back unread, in UTC milliseconds; null when
+/// it is not snoozed.
+@override final  int? snoozedUntil;
 /// What the To-do asks of the user besides Done or Can't do. On the wire an
 /// ordinary To-do has none of the kind keys, an MCP sign-in has
 /// `mcpSignIn`, an issue report `issueReport`, a notification
@@ -1410,18 +1440,18 @@ _$SesoriInboxTodoCopyWith<_SesoriInboxTodo> get copyWith => __$SesoriInboxTodoCo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodo&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.details, details) || other.details == details)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.question, question) || other.question == question)&&(identical(other.state, state) || other.state == state)&&(identical(other.kind, kind) || other.kind == kind));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodo&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.details, details) || other.details == details)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.question, question) || other.question == question)&&(identical(other.state, state) || other.state == state)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&(identical(other.snoozedUntil, snoozedUntil) || other.snoozedUntil == snoozedUntil)&&(identical(other.kind, kind) || other.kind == kind));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,title,details,summary,priority,forAgent,createdAt,updatedAt,question,state,kind);
+    return Object.hash(runtimeType,id,title,details,summary,priority,forAgent,createdAt,updatedAt,question,state,readAt,snoozedUntil,kind);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxTodo(id: $id, title: $title, details: $details, summary: $summary, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, updatedAt: $updatedAt, question: $question, state: $state, kind: $kind)';
+    return 'SesoriInboxTodo(id: $id, title: $title, details: $details, summary: $summary, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, updatedAt: $updatedAt, question: $question, state: $state, readAt: $readAt, snoozedUntil: $snoozedUntil, kind: $kind)';
 }
 
 
@@ -1432,7 +1462,7 @@ abstract mixin class _$SesoriInboxTodoCopyWith<$Res> implements $SesoriInboxTodo
   factory _$SesoriInboxTodoCopyWith(_SesoriInboxTodo value, $Res Function(_SesoriInboxTodo) _then) = __$SesoriInboxTodoCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state,@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind kind
+ String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state, int? readAt, int? snoozedUntil,@JsonKey(readValue: _readTodoKindKeys, fromJson: _todoKindFromJson, includeToJson: false) SesoriInboxTodoKind kind
 });
 
 
@@ -1449,7 +1479,7 @@ class __$SesoriInboxTodoCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,Object? kind = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,Object? readAt = freezed,Object? snoozedUntil = freezed,Object? kind = null,}) {
   return _then(_SesoriInboxTodo(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -1461,7 +1491,9 @@ as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : created
 as int,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int?,question: freezed == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
 as SesoriInboxTodoQuestion?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
-as SesoriInboxTodoState,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxTodoState,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
+as int?,snoozedUntil: freezed == snoozedUntil ? _self.snoozedUntil : snoozedUntil // ignore: cast_nullable_to_non_nullable
+as int?,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as SesoriInboxTodoKind,
   ));
 }
@@ -3148,6 +3180,300 @@ class __$OpenInboxPageRequestCopyWithImpl<$Res>
   return _then(_OpenInboxPageRequest(
 pageId: null == pageId ? _self.pageId : pageId // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SetInboxItemReadRequest {
+
+@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) SesoriInboxItemKind get kind; String get id; bool get read;
+/// Create a copy of SetInboxItemReadRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SetInboxItemReadRequestCopyWith<SetInboxItemReadRequest> get copyWith => _$SetInboxItemReadRequestCopyWithImpl<SetInboxItemReadRequest>(this as SetInboxItemReadRequest, _$identity);
+
+  /// Serializes this SetInboxItemReadRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SetInboxItemReadRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetInboxItemReadRequest&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.read, _this.read) || other.read == _this.read));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SetInboxItemReadRequest;
+  return Object.hash(runtimeType,_this.kind,_this.id,_this.read);
+}
+
+@override
+String toString() {
+  final _this = this as SetInboxItemReadRequest;
+  return 'SetInboxItemReadRequest(kind: ${_this.kind}, id: ${_this.id}, read: ${_this.read})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SetInboxItemReadRequestCopyWith<$Res>  {
+  factory $SetInboxItemReadRequestCopyWith(SetInboxItemReadRequest value, $Res Function(SetInboxItemReadRequest) _then) = _$SetInboxItemReadRequestCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) SesoriInboxItemKind kind, String id, bool read
+});
+
+
+
+
+}
+/// @nodoc
+class _$SetInboxItemReadRequestCopyWithImpl<$Res>
+    implements $SetInboxItemReadRequestCopyWith<$Res> {
+  _$SetInboxItemReadRequestCopyWithImpl(this._self, this._then);
+
+  final SetInboxItemReadRequest _self;
+  final $Res Function(SetInboxItemReadRequest) _then;
+
+/// Create a copy of SetInboxItemReadRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? id = null,Object? read = null,}) {
+  return _then(SetInboxItemReadRequest(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxItemKind,id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,read: null == read ? _self.read : read // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SetInboxItemReadRequest implements SetInboxItemReadRequest {
+  const _SetInboxItemReadRequest({@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) required this.kind, required this.id, required this.read});
+  factory _SetInboxItemReadRequest.fromJson(Map<String, dynamic> json) => _$SetInboxItemReadRequestFromJson(json);
+
+@override@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) final  SesoriInboxItemKind kind;
+@override final  String id;
+@override final  bool read;
+
+/// Create a copy of SetInboxItemReadRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SetInboxItemReadRequestCopyWith<_SetInboxItemReadRequest> get copyWith => __$SetInboxItemReadRequestCopyWithImpl<_SetInboxItemReadRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SetInboxItemReadRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetInboxItemReadRequest&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.id, id) || other.id == id)&&(identical(other.read, read) || other.read == read));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,kind,id,read);
+}
+
+@override
+String toString() {
+    return 'SetInboxItemReadRequest(kind: $kind, id: $id, read: $read)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SetInboxItemReadRequestCopyWith<$Res> implements $SetInboxItemReadRequestCopyWith<$Res> {
+  factory _$SetInboxItemReadRequestCopyWith(_SetInboxItemReadRequest value, $Res Function(_SetInboxItemReadRequest) _then) = __$SetInboxItemReadRequestCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) SesoriInboxItemKind kind, String id, bool read
+});
+
+
+
+
+}
+/// @nodoc
+class __$SetInboxItemReadRequestCopyWithImpl<$Res>
+    implements _$SetInboxItemReadRequestCopyWith<$Res> {
+  __$SetInboxItemReadRequestCopyWithImpl(this._self, this._then);
+
+  final _SetInboxItemReadRequest _self;
+  final $Res Function(_SetInboxItemReadRequest) _then;
+
+/// Create a copy of SetInboxItemReadRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? id = null,Object? read = null,}) {
+  return _then(_SetInboxItemReadRequest(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxItemKind,id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,read: null == read ? _self.read : read // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SnoozeInboxItemRequest {
+
+@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) SesoriInboxItemKind get kind; String get id; int get until;
+/// Create a copy of SnoozeInboxItemRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SnoozeInboxItemRequestCopyWith<SnoozeInboxItemRequest> get copyWith => _$SnoozeInboxItemRequestCopyWithImpl<SnoozeInboxItemRequest>(this as SnoozeInboxItemRequest, _$identity);
+
+  /// Serializes this SnoozeInboxItemRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SnoozeInboxItemRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnoozeInboxItemRequest&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.until, _this.until) || other.until == _this.until));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SnoozeInboxItemRequest;
+  return Object.hash(runtimeType,_this.kind,_this.id,_this.until);
+}
+
+@override
+String toString() {
+  final _this = this as SnoozeInboxItemRequest;
+  return 'SnoozeInboxItemRequest(kind: ${_this.kind}, id: ${_this.id}, until: ${_this.until})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SnoozeInboxItemRequestCopyWith<$Res>  {
+  factory $SnoozeInboxItemRequestCopyWith(SnoozeInboxItemRequest value, $Res Function(SnoozeInboxItemRequest) _then) = _$SnoozeInboxItemRequestCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) SesoriInboxItemKind kind, String id, int until
+});
+
+
+
+
+}
+/// @nodoc
+class _$SnoozeInboxItemRequestCopyWithImpl<$Res>
+    implements $SnoozeInboxItemRequestCopyWith<$Res> {
+  _$SnoozeInboxItemRequestCopyWithImpl(this._self, this._then);
+
+  final SnoozeInboxItemRequest _self;
+  final $Res Function(SnoozeInboxItemRequest) _then;
+
+/// Create a copy of SnoozeInboxItemRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? id = null,Object? until = null,}) {
+  return _then(SnoozeInboxItemRequest(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxItemKind,id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,until: null == until ? _self.until : until // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SnoozeInboxItemRequest implements SnoozeInboxItemRequest {
+  const _SnoozeInboxItemRequest({@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) required this.kind, required this.id, required this.until});
+  factory _SnoozeInboxItemRequest.fromJson(Map<String, dynamic> json) => _$SnoozeInboxItemRequestFromJson(json);
+
+@override@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) final  SesoriInboxItemKind kind;
+@override final  String id;
+@override final  int until;
+
+/// Create a copy of SnoozeInboxItemRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SnoozeInboxItemRequestCopyWith<_SnoozeInboxItemRequest> get copyWith => __$SnoozeInboxItemRequestCopyWithImpl<_SnoozeInboxItemRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SnoozeInboxItemRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnoozeInboxItemRequest&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.id, id) || other.id == id)&&(identical(other.until, until) || other.until == until));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,kind,id,until);
+}
+
+@override
+String toString() {
+    return 'SnoozeInboxItemRequest(kind: $kind, id: $id, until: $until)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SnoozeInboxItemRequestCopyWith<$Res> implements $SnoozeInboxItemRequestCopyWith<$Res> {
+  factory _$SnoozeInboxItemRequestCopyWith(_SnoozeInboxItemRequest value, $Res Function(_SnoozeInboxItemRequest) _then) = __$SnoozeInboxItemRequestCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) SesoriInboxItemKind kind, String id, int until
+});
+
+
+
+
+}
+/// @nodoc
+class __$SnoozeInboxItemRequestCopyWithImpl<$Res>
+    implements _$SnoozeInboxItemRequestCopyWith<$Res> {
+  __$SnoozeInboxItemRequestCopyWithImpl(this._self, this._then);
+
+  final _SnoozeInboxItemRequest _self;
+  final $Res Function(_SnoozeInboxItemRequest) _then;
+
+/// Create a copy of SnoozeInboxItemRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? id = null,Object? until = null,}) {
+  return _then(_SnoozeInboxItemRequest(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxItemKind,id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,until: null == until ? _self.until : until // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

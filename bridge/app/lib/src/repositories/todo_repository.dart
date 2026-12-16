@@ -63,6 +63,8 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         TodoApproval(:final approval) => approval,
         TodoOrdinary() || TodoMcpSignIn() || TodoIssueReport() || TodoNotification() => null,
       },
+      readAt: null,
+      snoozedUntil: null,
     );
     await _dao.insertTodo(row: row);
     return _fromRow(row: row);
@@ -148,6 +150,26 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   Future<int> countSettled({required String profileId}) => _dao.countSettled(profileId: profileId);
 
   Future<int> countOpen({required String profileId}) => _dao.countOpen(profileId: profileId);
+
+  /// How many of [profileId]'s open To-dos are unread and not snoozed.
+  Future<int> countUnread({required String profileId}) => _dao.countUnread(profileId: profileId);
+
+  /// Marks the To-do [id] read now, or unread. Null when there is no such To-do.
+  Future<Todo?> setRead({required String id, required bool read}) async {
+    final row = await _dao.setReadAt(id: id, readAt: read ? _clock.now().millisecondsSinceEpoch : null);
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// Snoozes the To-do [id] until [until]. Null when there is no such To-do.
+  Future<Todo?> snooze({required String id, required DateTime until}) async {
+    final row = await _dao.setSnoozedUntil(id: id, snoozedUntil: until.millisecondsSinceEpoch);
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// Ends every snooze that is due and marks those To-dos unread. Returns them.
+  Future<List<Todo>> wakeSnoozed() async {
+    return [for (final row in await _dao.wakeSnoozed(now: _clock.now().millisecondsSinceEpoch)) _fromRow(row: row)];
+  }
 
   /// [profileId]'s settled To-dos its orchestrator has not been told about,
   /// in the order they were settled. Notifications are never told.
@@ -367,6 +389,14 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         (null, null, final notification?, _) => TodoNotification(notification: notification),
         (null, null, null, final approval?) => TodoApproval(approval: approval),
         (null, null, null, null) => const TodoOrdinary(),
+      },
+      readAt: switch (row.readAt) {
+        final readAt? => _time(readAt),
+        null => null,
+      },
+      snoozedUntil: switch (row.snoozedUntil) {
+        final snoozedUntil? => _time(snoozedUntil),
+        null => null,
       },
     );
   }

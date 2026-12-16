@@ -62,6 +62,8 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       updatedAt: null,
       revision: 0,
       actionJson: action == null ? null : jsonEncode(action.toJson()),
+      readAt: null,
+      snoozedUntil: null,
     );
     await _dao.insertPage(row: row);
     return _fromRow(row: row);
@@ -162,6 +164,26 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   }
 
   Future<int> countPending({required String profileId}) => _dao.countPending(profileId: profileId);
+
+  /// How many of [profileId]'s pending pages are unread and not snoozed.
+  Future<int> countUnread({required String profileId}) => _dao.countUnread(profileId: profileId);
+
+  /// Marks the page [id] read now, or unread. Null when there is no such page.
+  Future<QuestionPage?> setRead({required String id, required bool read}) async {
+    final row = await _dao.setReadAt(id: id, readAt: read ? _clock.now().millisecondsSinceEpoch : null);
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// Snoozes the page [id] until [until]. Null when there is no such page.
+  Future<QuestionPage?> snooze({required String id, required DateTime until}) async {
+    final row = await _dao.setSnoozedUntil(id: id, snoozedUntil: until.millisecondsSinceEpoch);
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// Ends every snooze that is due and marks those pages unread. Returns them.
+  Future<List<QuestionPage>> wakeSnoozed() async {
+    return [for (final row in await _dao.wakeSnoozed(now: _clock.now().millisecondsSinceEpoch)) _fromRow(row: row)];
+  }
 
   /// [profileId]'s settled pages its orchestrator has not been told about,
   /// in the order they settled.
@@ -326,6 +348,14 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       state: _state(row: row),
       action: switch (row.actionJson) {
         final actionJson? => QuestionPageAction.fromJson(jsonDecodeMap(actionJson)),
+        null => null,
+      },
+      readAt: switch (row.readAt) {
+        final readAt? => _time(readAt),
+        null => null,
+      },
+      snoozedUntil: switch (row.snoozedUntil) {
+        final snoozedUntil? => _time(snoozedUntil),
         null => null,
       },
     );

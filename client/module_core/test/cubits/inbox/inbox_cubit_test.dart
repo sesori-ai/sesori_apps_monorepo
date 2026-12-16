@@ -59,6 +59,8 @@ SesoriInboxPage _page({
   updatedAt: null,
   revision: 0,
   state: state,
+  readAt: null,
+  snoozedUntil: null,
 );
 
 SesoriInboxTodo _todo({
@@ -78,6 +80,8 @@ SesoriInboxTodo _todo({
   question: null,
   state: state,
   kind: const SesoriInboxTodoOrdinary(),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 final _answered = _page(

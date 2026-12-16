@@ -84,11 +84,20 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
   const factory workListChanged({required String agentId}) = SesoriWorkListChanged;
 
   /// How many question pages and To-dos wait for the user in one Sesori
-  /// profile, sent whenever one is filed or settled. Open inbox screens
-  /// refetch `GET /inbox`.
+  /// profile, sent whenever one is filed, settled, changed, read, marked
+  /// unread, snoozed or back from a snooze. Open inbox screens refetch
+  /// `GET /inbox`.
   @FreezedUnionValue("sesori.inbox.counts")
-  const factory sesoriInboxCounts({required String profileId, required int questions, required int todos}) =
-      SesoriInboxCounts;
+  const factory sesoriInboxCounts({
+    required String profileId,
+    required int questions,
+    required int todos,
+
+    /// How many of those are unread and not snoozed.
+    // COMPATIBILITY 2026-12-16 (v2.0.0): bridges before read state omit it, which reads as null; apps then
+    // count the waiting items. Remove the nullability once no supported bridge predates read state.
+    required int? unread,
+  }) = SesoriInboxCounts;
 
   /// The Desktop-supervised bridge's update offer changed. Only supervised
   /// bridges emit it.

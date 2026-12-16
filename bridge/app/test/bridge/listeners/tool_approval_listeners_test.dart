@@ -158,6 +158,8 @@ Todo _todo({required String id, required SesoriInboxApproval approval}) => Todo(
   question: null,
   state: const TodoOpen(),
   kind: TodoApproval(approval: approval),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 class _FakeToolApprovals({required final List<String> _events}) implements ToolGroupApprovalService {

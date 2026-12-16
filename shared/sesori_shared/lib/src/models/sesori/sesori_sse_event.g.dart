@@ -121,6 +121,7 @@ SesoriInboxCounts _$SesoriInboxCountsFromJson(Map json) => SesoriInboxCounts(
   profileId: json['profileId'] as String,
   questions: (json['questions'] as num).toInt(),
   todos: (json['todos'] as num).toInt(),
+  unread: (json['unread'] as num?)?.toInt(),
   $type: json['type'] as String?,
 );
 
@@ -129,6 +130,7 @@ Map<String, dynamic> _$SesoriInboxCountsToJson(SesoriInboxCounts instance) =>
       'profileId': instance.profileId,
       'questions': instance.questions,
       'todos': instance.todos,
+      'unread': ?instance.unread,
       'type': instance.$type,
     };
 

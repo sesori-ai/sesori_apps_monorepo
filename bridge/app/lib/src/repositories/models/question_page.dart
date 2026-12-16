@@ -31,6 +31,12 @@ final class const QuestionPage({
   /// What the bridge does once the user decides the page, for a page the
   /// bridge filed itself; null for Sesori's pages.
   required final QuestionPageAction? action,
+
+  /// When the user last read it; null while unread.
+  required final DateTime? readAt,
+
+  /// When it comes back from a snooze, unread; null when not snoozed.
+  required final DateTime? snoozedUntil,
 });
 
 /// What the bridge does once the user decides a page it filed, stored as

@@ -868,12 +868,14 @@ as String,
 @JsonSerializable()
 
 class SesoriInboxCounts implements SesoriSseEvent {
-  const SesoriInboxCounts({required this.profileId, required this.questions, required this.todos,  String? $type}): $type = $type ?? 'sesori.inbox.counts';
+  const SesoriInboxCounts({required this.profileId, required this.questions, required this.todos, required this.unread,  String? $type}): $type = $type ?? 'sesori.inbox.counts';
   factory SesoriInboxCounts.fromJson(Map<String, dynamic> json) => _$SesoriInboxCountsFromJson(json);
 
  final  String profileId;
  final  int questions;
  final  int todos;
+/// How many of those are unread and not snoozed.
+ final  int? unread;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -892,18 +894,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxCounts&&(identical(other.profileId, profileId) || other.profileId == profileId)&&(identical(other.questions, questions) || other.questions == questions)&&(identical(other.todos, todos) || other.todos == todos));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxCounts&&(identical(other.profileId, profileId) || other.profileId == profileId)&&(identical(other.questions, questions) || other.questions == questions)&&(identical(other.todos, todos) || other.todos == todos)&&(identical(other.unread, unread) || other.unread == unread));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,profileId,questions,todos);
+    return Object.hash(runtimeType,profileId,questions,todos,unread);
 }
 
 @override
 String toString() {
-    return 'SesoriSseEvent.sesoriInboxCounts(profileId: $profileId, questions: $questions, todos: $todos)';
+    return 'SesoriSseEvent.sesoriInboxCounts(profileId: $profileId, questions: $questions, todos: $todos, unread: $unread)';
 }
 
 
@@ -914,7 +916,7 @@ abstract mixin class $SesoriInboxCountsCopyWith<$Res> implements $SesoriSseEvent
   factory $SesoriInboxCountsCopyWith(SesoriInboxCounts value, $Res Function(SesoriInboxCounts) _then) = _$SesoriInboxCountsCopyWithImpl;
 @useResult
 $Res call({
- String profileId, int questions, int todos
+ String profileId, int questions, int todos, int? unread
 });
 
 
@@ -931,12 +933,13 @@ class _$SesoriInboxCountsCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSseEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? profileId = null,Object? questions = null,Object? todos = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? profileId = null,Object? questions = null,Object? todos = null,Object? unread = freezed,}) {
   return _then(SesoriInboxCounts(
 profileId: null == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
 as String,questions: null == questions ? _self.questions : questions // ignore: cast_nullable_to_non_nullable
 as int,todos: null == todos ? _self.todos : todos // ignore: cast_nullable_to_non_nullable
-as int,
+as int,unread: freezed == unread ? _self.unread : unread // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 

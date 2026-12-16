@@ -45,6 +45,8 @@ void main() {
     question: null,
     state: SesoriInboxTodoOpen(),
     kind: SesoriInboxTodoOrdinary(),
+    readAt: null,
+    snoozedUntil: null,
   );
 
   test("an MCP sign-in from a bridge without display names reads without one", () {

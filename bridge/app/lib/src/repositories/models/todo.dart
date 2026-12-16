@@ -28,6 +28,12 @@ final class const Todo({
   required final TodoState state,
 
   required final TodoKind kind,
+
+  /// When the user last read it; null while unread.
+  required final DateTime? readAt,
+
+  /// When it comes back from a snooze, unread; null when not snoozed.
+  required final DateTime? snoozedUntil,
 });
 
 /// What a To-do asks of the user besides Done or Can't do.

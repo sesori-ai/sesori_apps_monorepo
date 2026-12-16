@@ -123,11 +123,13 @@ final class const InboxActionDecision({
   required final QuestionPageActionOption decision,
 });
 
-/// How many items wait for the user in one profile.
+/// How many items wait for the user in one profile, and how many of those
+/// are [unread] and not snoozed.
 final class const InboxCounts({
   required final String profileId,
   required final int questions,
   required final int todos,
+  required final int unread,
 });
 
 /// The user's [decision] on the approval To-do [todoId], which asked for
@@ -214,7 +216,8 @@ class InboxService({
   final StreamController<InboxActionDecision> _actionDecisions = StreamController.broadcast();
   final StreamController<InboxApprovalAnswered> _approvalAnswers = StreamController.broadcast();
 
-  /// The counts of a profile whenever an item is filed or settled.
+  /// The counts of a profile whenever an item is filed, settled, changed,
+  /// read, marked unread, snoozed or back from a snooze.
   Stream<InboxCounts> get countChanges => _countChanges.stream;
 
   /// Every item as it is filed, at any priority.
@@ -838,7 +841,47 @@ class InboxService({
   Future<bool> openPage({required String pageId}) async {
     if (await _pages.find(id: pageId) == null) return false;
     await _pages.markOpened(id: pageId);
+    final read = await _pages.setRead(id: pageId, read: true);
+    if (read != null) await _emitCounts(profileId: read.profileId);
     return true;
+  }
+
+  /// The user read the [kind] item [id], or marked it unread when [read] is
+  /// false. False when there is no such item.
+  Future<bool> setRead({required SesoriInboxItemKind kind, required String id, required bool read}) async {
+    final profileId = switch (kind) {
+      SesoriInboxItemKind.page => (await _pages.setRead(id: id, read: read))?.profileId,
+      SesoriInboxItemKind.todo => (await _todos.setRead(id: id, read: read))?.profileId,
+      SesoriInboxItemKind.unknown => null,
+    };
+    if (profileId == null) return false;
+    await _emitCounts(profileId: profileId);
+    return true;
+  }
+
+  /// The user snoozed the [kind] item [id] until [until], when it comes back
+  /// unread (see [resolveDueSnoozes]). False when there is no such item.
+  Future<bool> snooze({required SesoriInboxItemKind kind, required String id, required DateTime until}) async {
+    final profileId = switch (kind) {
+      SesoriInboxItemKind.page => (await _pages.snooze(id: id, until: until))?.profileId,
+      SesoriInboxItemKind.todo => (await _todos.snooze(id: id, until: until))?.profileId,
+      SesoriInboxItemKind.unknown => null,
+    };
+    if (profileId == null) return false;
+    await _emitCounts(profileId: profileId);
+    return true;
+  }
+
+  /// Ends every snooze whose time came: those items come back unread, and
+  /// each touched profile's counts go out.
+  Future<void> resolveDueSnoozes() async {
+    final (pages, todos) = await (_pages.wakeSnoozed(), _todos.wakeSnoozed()).wait;
+    final profileIds = {for (final page in pages) page.profileId, for (final todo in todos) todo.profileId};
+    if (profileIds.isEmpty) return;
+    Log.i("${pages.length + todos.length} snoozed inbox items came back");
+    for (final profileId in profileIds) {
+      await _emitCounts(profileId: profileId);
+    }
   }
 
   /// The user submitted page [pageId] as they saw it at [revision]. Unlike an
@@ -1274,17 +1317,23 @@ class InboxService({
   Future<void> _emitCounts({required String profileId}) async {
     final int questions;
     final int todos;
+    final int unreadPages;
+    final int unreadTodos;
     try {
-      (questions, todos) = await (
+      (questions, todos, unreadPages, unreadTodos) = await (
         _pages.countPending(profileId: profileId),
         _todos.countOpen(profileId: profileId),
+        _pages.countUnread(profileId: profileId),
+        _todos.countUnread(profileId: profileId),
       ).wait;
     } on Object catch (error, stackTrace) {
       Log.w("Refreshing the inbox counts of profile $profileId failed", error, stackTrace);
       return;
     }
     if (_countChanges.isClosed) return;
-    _countChanges.add(InboxCounts(profileId: profileId, questions: questions, todos: todos));
+    _countChanges.add(
+      InboxCounts(profileId: profileId, questions: questions, todos: todos, unread: unreadPages + unreadTodos),
+    );
   }
 
   Future<SesoriAgent> _orchestrator({required SesoriToolCaller caller}) async {

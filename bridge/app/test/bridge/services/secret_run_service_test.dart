@@ -321,6 +321,8 @@ Todo _todo({required String id, required String sessionId, required SesoriInboxA
           sessionTitle: null,
         ),
   ),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 class _FakeInbox() implements InboxService {

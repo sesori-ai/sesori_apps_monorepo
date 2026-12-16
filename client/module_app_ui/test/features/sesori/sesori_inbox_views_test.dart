@@ -45,6 +45,8 @@ SesoriInboxPage _page({
   updatedAt: null,
   revision: 0,
   state: state,
+  readAt: null,
+  snoozedUntil: null,
 );
 
 final _refund = _page(
@@ -105,6 +107,8 @@ const _dns = SesoriInboxTodo(
   question: null,
   state: SesoriInboxTodoState.open(),
   kind: SesoriInboxTodoOrdinary(),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 const _approval = SesoriInboxTodo(
@@ -128,6 +132,8 @@ const _approval = SesoriInboxTodo(
     sessionId: "ses",
     sessionTitle: "Release notes",
   ),
+  readAt: null,
+  snoozedUntil: null,
 );
 
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;

@@ -107,6 +107,15 @@ class SesoriTodosTable() extends Table {
   /// settles. Null for any other To-do.
   TextColumn get approval => text().nullable().map(const TodoApprovalConverter())();
 
+  /// When the user last read the To-do, in UTC milliseconds. Null while
+  /// unread: Sesori changing the To-do, the user marking it unread and a
+  /// snooze ending all clear it.
+  IntColumn get readAt => integer().nullable()();
+
+  /// When the snoozed To-do comes back unread, in UTC milliseconds; null when
+  /// it is not snoozed.
+  IntColumn get snoozedUntil => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 

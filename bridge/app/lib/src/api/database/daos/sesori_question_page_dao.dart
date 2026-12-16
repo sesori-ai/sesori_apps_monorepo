@@ -102,6 +102,47 @@ class SesoriQuestionPageDao({required AppDatabase database})
     return value ?? 0;
   }
 
+  /// How many of [profileId]'s pending pages are unread and not snoozed.
+  Future<int> countUnread({required String profileId}) async {
+    final count = sesoriQuestionPagesTable.id.count();
+    final query = selectOnly(sesoriQuestionPagesTable)
+      ..addColumns([count])
+      ..where(
+        sesoriQuestionPagesTable.profileId.equals(profileId) &
+            sesoriQuestionPagesTable.status.equalsValue(SesoriQuestionPageStatus.pending) &
+            sesoriQuestionPagesTable.readAt.isNull() &
+            sesoriQuestionPagesTable.snoozedUntil.isNull(),
+      );
+    final row = await query.getSingle();
+    final value = row.read(count);
+    return value ?? 0;
+  }
+
+  /// Sets when page [id] was read, or null for unread. Returns the updated
+  /// row, or null when there is no such page.
+  Future<SesoriQuestionPageDto?> setReadAt({required String id, required int? readAt}) async {
+    final statement = update(sesoriQuestionPagesTable)..where((row) => row.id.equals(id));
+    final rows = await statement.writeReturning(SesoriQuestionPagesTableCompanion(readAt: Value(readAt)));
+    return rows.firstOrNull;
+  }
+
+  /// Snoozes page [id] until [snoozedUntil]. Returns the updated row, or null
+  /// when there is no such page.
+  Future<SesoriQuestionPageDto?> setSnoozedUntil({required String id, required int snoozedUntil}) async {
+    final statement = update(sesoriQuestionPagesTable)..where((row) => row.id.equals(id));
+    final rows = await statement.writeReturning(SesoriQuestionPagesTableCompanion(snoozedUntil: Value(snoozedUntil)));
+    return rows.firstOrNull;
+  }
+
+  /// Ends every snooze due at [now] and marks those pages unread. Returns the
+  /// woken rows.
+  Future<List<SesoriQuestionPageDto>> wakeSnoozed({required int now}) {
+    final statement = update(sesoriQuestionPagesTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now));
+    return statement.writeReturning(
+      const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null), readAt: Value(null)),
+    );
+  }
+
   /// Replaces the content of page [id] while it is pending, unopened and
   /// still at [revision], and moves it to the next revision. Returns whether
   /// it did.
@@ -115,7 +156,11 @@ class SesoriQuestionPageDao({required AppDatabase database})
             row.revision.equals(revision),
       );
     final written = await statement.write(
-      SesoriQuestionPagesTableCompanion(pageJson: Value(page), revision: Value(revision + 1)),
+      SesoriQuestionPagesTableCompanion(
+        pageJson: Value(page),
+        revision: Value(revision + 1),
+        readAt: const Value(null),
+      ),
     );
     return written == 1;
   }
@@ -147,6 +192,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
         pageJson: Value(page),
         updatedAt: Value(updatedAt),
         revision: Value(revision + 1),
+        readAt: const Value(null),
       ),
     );
     return written == 1;
