@@ -210,6 +210,7 @@ void main() {
     List<SesoriInboxTodo> open = const [_dns],
     List<SesoriInboxTodo> settled = const [],
     InboxOlder olderTodos = const InboxOlder.none(),
+    bool tracksRead = false,
   }) => InboxLoaded(
     settledPageCount: 0,
     olderPages: const InboxOlder.none(),
@@ -221,6 +222,7 @@ void main() {
     openTodos: open,
     settledTodos: settled,
     todoOutcomes: const {},
+    tracksRead: tracksRead,
   );
 
   final home = find.text("home");
@@ -228,6 +230,7 @@ void main() {
 
   setUp(() {
     cubit = _MockInboxCubit();
+    when(() => cubit.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
     when(
       () => cubit.state,
     ).thenReturn(
@@ -242,6 +245,7 @@ void main() {
         openTodos: const [_dns],
         settledTodos: const [],
         todoOutcomes: const {},
+        tracksRead: false,
       ),
     );
   });
@@ -284,6 +288,32 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-answered-logo")));
     expect(openedPages, ["refund", "logo"]);
     expect(openedTodos, ["dns"]);
+  });
+
+  testWidgets("an unread To-do shows a dot and a bold title; read ones and old bridges show neither", (tester) async {
+    final unread = _dns.copyWith(title: "Unread one");
+    final read = _dns.copyWith(id: "read", title: "Read one", readAt: 5);
+    final dot = find.byKey(const Key("prego-grouped-row-icon-dot"));
+    FontWeight? weight(String title) => tester.widget<Text>(find.text(title)).style?.fontWeight;
+
+    when(() => cubit.state).thenReturn(loaded(open: [unread, read], tracksRead: true));
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+    );
+    expect(find.descendant(of: find.byKey(Key("sesori-todo-${_dns.id}")), matching: dot), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key("sesori-todo-read")), matching: dot), findsNothing);
+    expect(weight("Unread one"), FontWeight.w700);
+    expect(weight("Read one"), isNot(FontWeight.w700));
+
+    when(() => cubit.state).thenReturn(loaded(open: [unread, read]));
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+    );
+    await tester.pumpAndSettle();
+    expect(dot, findsNothing, reason: "a bridge without read state shows no cues");
+    expect(weight("Unread one"), isNot(FontWeight.w700));
   });
 
   testWidgets("open items group under coloured priority headings, with a bar for urgent and high", (tester) async {
@@ -367,6 +397,7 @@ void main() {
         openTodos: const [],
         settledTodos: const [],
         todoOutcomes: const {},
+        tracksRead: false,
       ),
     );
     await pump(
@@ -449,6 +480,7 @@ void main() {
         openTodos: const [],
         settledTodos: const [],
         todoOutcomes: const {},
+        tracksRead: false,
       ),
     );
     await pump(
@@ -479,6 +511,7 @@ void main() {
         olderTodos: const InboxOlder.none(),
         expandedSections: const {},
         todoOutcomes: const {},
+        tracksRead: false,
       ),
     );
     await pump(
@@ -506,6 +539,7 @@ void main() {
       olderTodos: const InboxOlder.none(),
       expandedSections: const {InboxSettledSection.answeredPages},
       todoOutcomes: const {},
+      tracksRead: false,
     );
     Widget view() =>
         SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true);
@@ -571,6 +605,7 @@ void main() {
           ),
         ],
         todoOutcomes: const {},
+        tracksRead: false,
       ),
     );
     final opened = <String>[];
@@ -662,6 +697,7 @@ void main() {
         openTodos: [answered],
         settledTodos: const [],
         todoOutcomes: const {},
+        tracksRead: false,
       ),
     );
     final links = <Uri>[];
@@ -695,6 +731,7 @@ void main() {
         openTodos: const [],
         settledTodos: [withdrawn],
         todoOutcomes: const {},
+        tracksRead: false,
       ),
     );
     await pumpDetail(tester, todo: _dns);

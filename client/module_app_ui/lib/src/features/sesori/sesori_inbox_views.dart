@@ -343,6 +343,7 @@ class const _InboxItems({
           isLast: isLast(index: index, sameGroup: (next) => next is _OpenEntry),
           child: _InboxRow(
             item: item,
+            unread: loaded.isUnread(item: item),
             onTap: () => switch (item) {
               InboxOpenPage(:final page) => onOpenPage(page: page),
               InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
@@ -538,10 +539,15 @@ String _answerSummary({required PendingPage page, required List<PageAnswer> answ
 }
 
 /// An open page or To-do in the list: a glyph for its kind, its title, a
-/// one-line summary and its tags. An urgent or high item has a bar in its
-/// priority's colour at its leading edge; a Whenever one is dimmed. The row
-/// opens the item.
-class const _InboxRow({required final InboxOpenItem item, required final VoidCallback onTap}) extends StatelessWidget {
+/// one-line summary and its tags. An unread item has a red dot on its glyph
+/// and a bold title. An urgent or high item has a bar in its priority's
+/// colour at its leading edge; a Whenever one is dimmed. The row opens the
+/// item.
+class const _InboxRow({
+  required final InboxOpenItem item,
+  required final bool unread,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -567,7 +573,14 @@ class const _InboxRow({required final InboxOpenItem item, required final VoidCal
       key: key,
       selectableText: true,
       icon: icon,
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      // Red stands for unread only; urgent is orange.
+      iconDot: unread ? context.prego.colors.fgErrorPrimary : null,
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: unread ? const TextStyle(fontWeight: FontWeight.w700) : null,
+      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -928,6 +941,12 @@ const _maxNoteLength = 4000;
 class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   final _formKey = GlobalKey<FormState>();
   final _note = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(context.read<InboxCubit>().markTodoRead(todoId: widget.todo.id));
+  }
 
   @override
   void dispose() {

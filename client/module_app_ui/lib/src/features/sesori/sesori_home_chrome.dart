@@ -238,7 +238,7 @@ class _SesoriTabBarState() extends State<SesoriTabBar> with RegroupHold<SesoriTa
               count: switch (tab) {
                 SesoriTab.chat || SesoriTab.pullRequests => 0,
                 SesoriTab.inbox => switch (widget.counts) {
-                  final counts? => counts.questions + counts.todos,
+                  final counts? => counts.badge,
                   null => 0,
                 },
               },

@@ -80,6 +80,7 @@ const _withSettledMx = InboxState.loaded(
     ),
   ],
   todoOutcomes: {},
+  tracksRead: false,
 );
 
 const _pullRequest = SesoriPullRequest(
@@ -123,6 +124,7 @@ void main() {
       initialState: const ProfileSwitcherState.ready(profiles: [_profile], openProfileId: "main"),
     );
     inbox = _MockInboxCubit();
+    when(() => inbox.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
     pullRequestStates = StreamController<SesoriPullRequestsState>();
     addTearDown(pullRequestStates.close);
@@ -470,6 +472,7 @@ void main() {
         ],
         settledTodos: [],
         todoOutcomes: {},
+        tracksRead: false,
       ),
     );
     await tester.pumpWidget(app);
@@ -535,6 +538,7 @@ void main() {
         ],
         settledTodos: [],
         todoOutcomes: {},
+        tracksRead: false,
       ),
     );
     await tester.pumpWidget(app);

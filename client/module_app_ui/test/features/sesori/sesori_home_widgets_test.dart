@@ -137,7 +137,16 @@ void main() {
       await tester.pumpWidget(bar(counts: null));
       final before = layout();
 
-      await tester.pumpWidget(bar(counts: const InboxCounts(profileId: "main", questions: 3, todos: 120)));
+      await tester.pumpWidget(
+        bar(
+          counts: const InboxCounts(
+            profileId: "main",
+            questions: 3,
+            todos: 120,
+            unread: null,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text("99+"), findsWidgets, reason: "the Inbox counts pages and To-dos together");

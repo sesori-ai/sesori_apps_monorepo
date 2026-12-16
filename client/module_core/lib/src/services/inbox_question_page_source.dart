@@ -39,26 +39,39 @@ class InboxQuestionPageSource({
 
   @override
   Future<QuestionPageLookup> lookup() async {
-    final entry = await _entry();
-    if (entry case SesoriInboxPage(state: SesoriInboxPagePending(), openedAt: null, page: final unopened)) {
-      if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
-      // Opening freezes the page, so load it again: an agent may have added
-      // questions since the load above.
-      final SesoriInboxPage? opened;
-      try {
-        opened = await _entry();
-      } on Object {
-        // The bridge opened it, so a later lookup won't open it again.
-        _reportOpened(page: unopened);
-        rethrow;
-      }
-      _reportOpened(page: opened?.page ?? unopened);
-      return _respond(entry: opened);
+    final found = await _found();
+    switch (found) {
+      case (
+        page: SesoriInboxPage(state: SesoriInboxPagePending(), openedAt: null, page: final unopened),
+        tracksRead: _,
+      ):
+        if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
+        // Opening freezes the page, so load it again: an agent may have added
+        // questions since the load above.
+        final SesoriInboxPage? opened;
+        try {
+          opened = (await _found())?.page;
+        } on Object {
+          // The bridge opened it, so a later lookup won't open it again.
+          _reportOpened(page: unopened);
+          rethrow;
+        }
+        _reportOpened(page: opened?.page ?? unopened);
+        return _respond(entry: opened);
+      case (page: SesoriInboxPage(state: SesoriInboxPagePending(), readAt: null), tracksRead: true):
+        // An opened page that is unread again: Sesori changed it, or the user
+        // marked it unread. Opening it again reads it on every surface; the
+        // lock stays as it was. The page shows either way.
+        if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) {
+          logw("Could not mark question page $pageId read", error);
+        }
+      case _:
+        break;
     }
-    return _respond(entry: entry);
+    return _respond(entry: found?.page);
   }
 
-  Future<SesoriInboxPage?> _entry() async => switch (await _repository.findPage(
+  Future<InboxPageFound?> _found() async => switch (await _repository.findPage(
     profileId: profileId,
     pageId: pageId,
   )) {

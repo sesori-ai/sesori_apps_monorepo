@@ -107,8 +107,22 @@ void main() {
     final cubit = createCubit();
 
     countChanges
-      ..add(const InboxCounts(profileId: "game", questions: 3, todos: 1))
-      ..add(const InboxCounts(profileId: "main", questions: 1, todos: 0));
+      ..add(
+        const InboxCounts(
+          profileId: "game",
+          questions: 3,
+          todos: 1,
+          unread: null,
+        ),
+      )
+      ..add(
+        const InboxCounts(
+          profileId: "main",
+          questions: 1,
+          todos: 0,
+          unread: null,
+        ),
+      );
     await pumpEventQueue();
 
     expect(
@@ -123,7 +137,14 @@ void main() {
   test("keeps sent counts across a switch and reloads, and drops them on reconnect", () async {
     computer.add(_ready(sesori: _sesori, open: _main));
     final cubit = createCubit();
-    countChanges.add(const InboxCounts(profileId: "game", questions: 0, todos: 0));
+    countChanges.add(
+      const InboxCounts(
+        profileId: "game",
+        questions: 0,
+        todos: 0,
+        unread: null,
+      ),
+    );
     await pumpEventQueue();
 
     computer.add(_ready(sesori: _sesori, open: _game));
@@ -156,7 +177,14 @@ void main() {
   test("keeps sent counts when a new profile joins the list", () async {
     computer.add(_ready(sesori: _sesori, open: _main));
     final cubit = createCubit();
-    countChanges.add(const InboxCounts(profileId: "game", questions: 1, todos: 0));
+    countChanges.add(
+      const InboxCounts(
+        profileId: "game",
+        questions: 1,
+        todos: 0,
+        unread: null,
+      ),
+    );
     await pumpEventQueue();
 
     const added = SesoriProfileSummary(

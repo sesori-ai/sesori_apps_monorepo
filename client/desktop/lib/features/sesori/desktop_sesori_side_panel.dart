@@ -373,7 +373,7 @@ class const _TabStrip({
         DesktopSidePanelTab.pullRequests => TablerLight.git_pull_request,
       },
       count: switch ((tab, counts)) {
-        (DesktopSidePanelTab.inbox, final counts?) => counts.questions + counts.todos,
+        (DesktopSidePanelTab.inbox, final counts?) => counts.badge,
         _ => 0,
       },
       isSelected: tab == selected,

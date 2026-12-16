@@ -35,6 +35,10 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   bridge's 30-second check-in pass brings it back unread once that time came (an item settled meanwhile only loses its snooze), and pushes "Reminder: <title>" once, as urgent under the Questions and To-dos notification setting, so only a device set to Off misses it. Every such change sends
   `sesori.inbox.counts`; it and `GET /inbox` carry `unread`, the waiting items that are unread and not snoozed. Items from before
   read state (schema v56) read as read, except open approvals.
+- The app shows an unread waiting page or To-do with a red dot on its glyph and a bold title; approvals and settled
+  rows never do. Opening a To-do's detail reads it (approvals stay unread), and opening an unread page reads it too.
+  The phone tab and desktop panel badges count `unread`. With a bridge that has no read state (`unread` missing),
+  rows show no cues, the app sends no read calls and the badges count every waiting page and To-do.
 - With nothing waiting, the Inbox says "Nothing waits for you."; the line stays above the Answered and Closed
   sections when settled items exist. Rows grow in and out as items come and go, and a page or To-do that settles
   leaves its waiting row and appears as a new settled row.

@@ -435,6 +435,32 @@ class InboxCubit({
     );
   }
 
+  /// The user opened the To-do [todoId]: an unread open one is read from
+  /// now on, here at once and on every surface once the bridge has it. An
+  /// approval stays unread: it waits on the user until answered. Nothing
+  /// happens with a bridge that keeps no read state.
+  Future<void> markTodoRead({required String todoId}) async {
+    final loaded = state;
+    if (loaded is! InboxLoaded) return;
+    final todo = loaded.openTodos.where((todo) => todo.id == todoId).firstOrNull;
+    if (todo == null || todo.kind is SesoriInboxApproval || !loaded.isUnread(item: InboxOpenTodo(todo: todo))) return;
+    final readAt = DateTime.now().millisecondsSinceEpoch;
+    _update(
+      change: (loaded) => loaded.copyWith(
+        openTodos: [
+          for (final open in loaded.openTodos) open.id == todoId ? open.copyWith(readAt: readAt) : open,
+        ],
+      ),
+    );
+    if (await _inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: todoId, read: true) case ErrorResponse(
+      :final error,
+    )) {
+      logw("Could not mark To-do $todoId read", error);
+      // Shows it unread again, as the bridge still has it.
+      unawaited(_load());
+    }
+  }
+
   /// Opens the file [raw] names in a Question's or To-do's Markdown, which
   /// must be an absolute path: the lists have no directory to resolve a
   /// relative one against. Returns how it opened, or `null` when [raw] is not
@@ -512,6 +538,7 @@ InboxLoaded _loaded({
       for (final MapEntry(:key, :value) in (shown?.todoOutcomes ?? const {}).entries)
         if (openTodoIds.contains(key)) key: value,
     },
+    tracksRead: inbox.unread != null,
   );
 }
 

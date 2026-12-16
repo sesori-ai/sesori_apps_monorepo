@@ -73,7 +73,12 @@ void main() {
       homeStates.stream,
       initialState: const SesoriHomeState.chat(
         profile: profile,
-        counts: InboxCounts(profileId: "main", questions: 2, todos: 1),
+        counts: InboxCounts(
+          profileId: "main",
+          questions: 2,
+          todos: 1,
+          unread: null,
+        ),
       ),
     );
     switcher = _MockProfileSwitcherCubit();
@@ -83,6 +88,7 @@ void main() {
       initialState: const ProfileSwitcherState.ready(profiles: [profile], openProfileId: "main"),
     );
     inbox = _MockInboxCubit();
+    when(() => inbox.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
     // Not disposed: the page releases it as the test tears the tree down.
     cover = DesktopTrailingPanelCover();
@@ -1115,6 +1121,7 @@ const _withDns = InboxState.loaded(
   openTodos: [_dns],
   settledTodos: [_doneMx],
   todoOutcomes: {},
+  tracksRead: false,
 );
 
 SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
@@ -1148,6 +1155,7 @@ final _withQuestions = InboxState.loaded(
   openTodos: const [_dns],
   settledTodos: const [],
   todoOutcomes: const {},
+  tracksRead: false,
 );
 
 const _pullRequest = SesoriPullRequest(

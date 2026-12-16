@@ -137,6 +137,7 @@ void main() {
     registerAllFallbackValues();
     registerFallbackValue(const SesoriTodoOutcome.done(note: null));
     registerFallbackValue(InboxSettledSection.answeredPages);
+    registerFallbackValue(SesoriInboxItemKind.todo);
   });
 
   List<ProductAnalyticsEvent> reported() => verify(
@@ -220,6 +221,7 @@ void main() {
         olderTodos: const InboxOlder.none(),
         expandedSections: const {},
         todoOutcomes: const {},
+        tracksRead: false,
       ),
     );
   });
@@ -239,6 +241,7 @@ void main() {
       olderTodos: const InboxOlder.none(),
       expandedSections: const {},
       todoOutcomes: const {},
+      tracksRead: false,
     );
 
     expect(
@@ -258,11 +261,25 @@ void main() {
     await pumpEventQueue();
     clearInteractions(inboxRepository);
 
-    countChanges.add(const InboxCounts(profileId: "work", questions: 1, todos: 0));
+    countChanges.add(
+      const InboxCounts(
+        profileId: "work",
+        questions: 1,
+        todos: 0,
+        unread: null,
+      ),
+    );
     await pumpEventQueue();
     verifyNever(() => inboxRepository.loadInbox(profileId: any(named: "profileId")));
 
-    countChanges.add(const InboxCounts(profileId: "main", questions: 1, todos: 0));
+    countChanges.add(
+      const InboxCounts(
+        profileId: "main",
+        questions: 1,
+        todos: 0,
+        unread: null,
+      ),
+    );
     await pumpEventQueue();
     status.add(_connected());
     await pumpEventQueue();
@@ -286,6 +303,7 @@ void main() {
         olderTodos: InboxOlder.none(),
         expandedSections: {},
         todoOutcomes: {},
+        tracksRead: false,
       ),
     ]);
   });
@@ -300,13 +318,27 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+    countChanges.add(
+      const InboxCounts(
+        profileId: "main",
+        questions: 0,
+        todos: 0,
+        unread: null,
+      ),
+    );
     await pumpEventQueue();
     inboxes["main"] = completeInbox(
       pages: [],
       todos: [],
     );
-    countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+    countChanges.add(
+      const InboxCounts(
+        profileId: "main",
+        questions: 0,
+        todos: 0,
+        unread: null,
+      ),
+    );
     await pumpEventQueue();
     slow.complete(
       ApiResponse.success(
@@ -419,7 +451,14 @@ void main() {
           _high.copyWith(state: const SesoriInboxTodoState.done(note: null, settledAt: 9)),
         ],
       );
-      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 1));
+      countChanges.add(
+        const InboxCounts(
+          profileId: "main",
+          questions: 0,
+          todos: 1,
+          unread: null,
+        ),
+      );
       await pumpEventQueue();
       settle.complete(ApiResponse.success(const TodoSettleResult.accepted()));
 
@@ -638,7 +677,14 @@ void main() {
           _high.copyWith(question: answer),
         ],
       );
-      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 2));
+      countChanges.add(
+        const InboxCounts(
+          profileId: "main",
+          questions: 0,
+          todos: 2,
+          unread: null,
+        ),
+      );
       await pumpEventQueue();
       ask.complete(ApiResponse.success(const TodoSettleResult.accepted()));
 
@@ -696,6 +742,99 @@ void main() {
       expect(loaded.openTodos.every((todo) => todo.question == null), isTrue);
       expect(loaded.todoOutcomes, {"whenever": const InboxSendFailed(choice: TodoOutcomeKind.refine)});
       expectNothingReported();
+    });
+  });
+
+  group("read state", () {
+    final approval = _todo(id: "approval", priority: SesoriInboxPriority.high, createdAt: 3).copyWith(
+      kind: const SesoriInboxApproval.replyTokenCommand(command: "gh auth token", sessionId: "s", sessionTitle: null),
+    );
+    final read = _todo(id: "read", priority: SesoriInboxPriority.normal, createdAt: 4).copyWith(readAt: 9);
+
+    void inboxWithReadState({required int? unread}) {
+      inboxes["main"] = completeInbox(pages: [_normalOld], todos: [_high, approval, read]).copyWith(unread: unread);
+    }
+
+    test("an item shows unread only from a bridge that keeps read state", () async {
+      inboxWithReadState(unread: 2);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.tracksRead, isTrue);
+      expect(
+        [for (final item in loaded.openItems) loaded.isUnread(item: item)],
+        [true, true, false],
+        reason: "high, normal-old, read: unread unless read",
+      );
+
+      inboxWithReadState(unread: null);
+      await cubit.refresh();
+      final older = cubit.state as InboxLoaded;
+      expect(older.tracksRead, isFalse);
+      expect(older.openItems.any((item) => older.isUnread(item: item)), isFalse);
+    });
+
+    test("opening an unread To-do reads it at once and on the bridge; approvals and read ones are left", () async {
+      inboxWithReadState(unread: 2);
+      when(
+        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+      ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      await cubit.markTodoRead(todoId: "high");
+      final loaded = cubit.state as InboxLoaded;
+      expect(
+        loaded.isUnread(
+          item: InboxOpenTodo(todo: loaded.todoById(id: "high") ?? fail("gone")),
+        ),
+        isFalse,
+      );
+      verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true)).called(1);
+
+      await cubit.markTodoRead(todoId: "approval");
+      await cubit.markTodoRead(todoId: "read");
+      await cubit.markTodoRead(todoId: "high");
+      verifyNever(
+        () => inboxRepository.setRead(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          read: any(named: "read"),
+        ),
+      );
+    });
+
+    test("nothing is marked read on a bridge without read state", () async {
+      inboxWithReadState(unread: null);
+      final cubit = createCubit();
+      await pumpEventQueue();
+      await cubit.markTodoRead(todoId: "high");
+      verifyNever(
+        () => inboxRepository.setRead(
+          kind: any(named: "kind"),
+          id: any(named: "id"),
+          read: any(named: "read"),
+        ),
+      );
+    });
+
+    test("a failed read reloads, so the To-do shows unread again as the bridge has it", () async {
+      inboxWithReadState(unread: 2);
+      when(
+        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      await cubit.markTodoRead(todoId: "high");
+      await pumpEventQueue();
+      final loaded = cubit.state as InboxLoaded;
+      expect(
+        loaded.isUnread(
+          item: InboxOpenTodo(todo: loaded.todoById(id: "high") ?? fail("gone")),
+        ),
+        isTrue,
+      );
     });
   });
 
@@ -759,7 +898,14 @@ void main() {
       ).called(1);
 
       // A reload keeps the sections as the user left them.
-      countChanges.add(const InboxCounts(profileId: "main", questions: 1, todos: 0));
+      countChanges.add(
+        const InboxCounts(
+          profileId: "main",
+          questions: 1,
+          todos: 0,
+          unread: null,
+        ),
+      );
       await pumpEventQueue();
       expect((cubit.state as InboxLoaded).expandedSections, {InboxSettledSection.answeredPages});
       verify(() => sectionsStore.readExpanded(bridgeId: "computer-a", profileId: "main")).called(1);
@@ -818,7 +964,14 @@ void main() {
         olderTodos: "todos-1",
         unread: null,
       );
-      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+      countChanges.add(
+        const InboxCounts(
+          profileId: "main",
+          questions: 0,
+          todos: 0,
+          unread: null,
+        ),
+      );
       await pumpEventQueue();
 
       final loaded = cubit.state as InboxLoaded;
@@ -853,7 +1006,14 @@ void main() {
         olderTodos: "todos-1",
         unread: null,
       );
-      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+      countChanges.add(
+        const InboxCounts(
+          profileId: "main",
+          questions: 0,
+          todos: 0,
+          unread: null,
+        ),
+      );
       await pumpEventQueue();
 
       final loaded = cubit.state as InboxLoaded;

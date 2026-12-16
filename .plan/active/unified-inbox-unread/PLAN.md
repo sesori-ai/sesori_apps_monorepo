@@ -92,14 +92,16 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
 ### Step 2/3: unread dot, bold title, unread badge, mark read on open
 
 - `module_core`: `InboxCounts` gains `unread`, from the event or from `SesoriInbox.unread` in `loadCounts`; the client
-  never recomputes it. The badge (phone tab, desktop side panel, profile switcher) shows `unread`; with an older
+  never recomputes it. The badge (phone tab, desktop side panel) shows `unread`; with an older
   bridge (`unread == null`) it keeps `questions + todos`, the rows show no unread cues and the app sends no read
-  calls.
+  calls. The profile switcher keeps the profile list's open count: other profiles' counts come from the bridge's
+  profile list, which has no unread count, so a switcher badge on unread would need a wire change for little value.
 - Repository/API: `setRead({kind, id, read})`. Opening an unread To-do detail calls it with `read: true`; approvals
   never do, so they stay counted while they wait. A page calls `POST /inbox/page/open` whenever it is unopened or
   unread: that route locks a first-opened page and reads it, and works on older bridges too.
 - Rows: a red dot on the type glyph and a bold title for an unread waiting row; approvals unchanged; settled rows
-  never show unread. The red is a Prego danger token per brightness, kept in the views' existing colour helper.
+  never show unread. The red is Prego's `fgErrorPrimary`, which already differs per brightness; `PregoGroupedRow`
+  gains an optional `iconDot` colour for it.
 - Tests: cubit (unread counts, mark read on open), views (dot and bold per state), shells (badge source).
   Fixture screenshots, dark and light, phone and desktop.
 - Complexity: ⚙️.

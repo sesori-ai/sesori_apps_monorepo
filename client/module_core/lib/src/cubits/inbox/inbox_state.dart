@@ -46,10 +46,23 @@ sealed class InboxState with _$InboxState {
     /// To-do outcomes sent from the list, by To-do id, until the bridge takes
     /// them.
     required Map<String, InboxSend> todoOutcomes,
+
+    /// Whether the bridge keeps read state. One that doesn't sends no
+    /// `readAt`, so nothing shows unread and nothing is marked read.
+    required bool tracksRead,
   }) = InboxLoaded;
 }
 
 extension InboxLoadedTodos on InboxLoaded {
+  /// Whether [item] shows as unread: the bridge keeps read state and the user
+  /// has not read it since it was filed, changed or back from a snooze.
+  bool isUnread({required InboxOpenItem item}) =>
+      tracksRead &&
+      switch (item) {
+        InboxOpenPage(:final page) => page.readAt == null,
+        InboxOpenTodo(:final todo) => todo.readAt == null,
+      };
+
   /// The To-do [id], open or recently settled, or null when neither list has it.
   SesoriInboxTodo? todoById({required String id}) =>
       [...openTodos, ...settledTodos].where((todo) => todo.id == id).firstOrNull;

@@ -6,6 +6,10 @@ import "../api/inbox_api.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "models/inbox_counts.dart";
 
+/// A page [InboxRepository.findPage] found, and whether its bridge keeps read
+/// state.
+typedef InboxPageFound = ({SesoriInboxPage page, bool tracksRead});
+
 /// How many settled items of a kind each load brings: the newest slice with
 /// the inbox, then one more per "Show older".
 const _settledSlice = 20;
@@ -19,8 +23,8 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
   /// not replayed, so a reconnect calls [loadCounts] again.
   Stream<InboxCounts> get countChanges => _connectionService.events.expand(
     (event) => switch (event.data) {
-      SesoriInboxCounts(:final profileId, :final questions, :final todos) => [
-        InboxCounts(profileId: profileId, questions: questions, todos: todos),
+      SesoriInboxCounts(:final profileId, :final questions, :final todos, :final unread) => [
+        InboxCounts(profileId: profileId, questions: questions, todos: todos, unread: unread),
       ],
       _ => const <InboxCounts>[],
     },
@@ -39,23 +43,26 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
   Future<ApiResponse<SesoriInboxSettledTodos>> loadOlderTodos({required String profileId, required String before}) =>
       _api.getSettledTodos(profileId: profileId, before: before, limit: _settledSlice);
 
-  /// Page [pageId] in [profileId]'s inbox, or null when it has none. A
-  /// settled page older than the inbox's newest slice is found in the older
-  /// slices, as "Show older" lists them.
-  Future<ApiResponse<SesoriInboxPage?>> findPage({required String profileId, required String pageId}) async {
+  /// Page [pageId] in [profileId]'s inbox, or null when it has none, and
+  /// whether the bridge keeps read state. A settled page older than the
+  /// inbox's newest slice is found in the older slices, as "Show older" lists
+  /// them.
+  Future<ApiResponse<InboxPageFound?>> findPage({required String profileId, required String pageId}) async {
     List<SesoriInboxPage> pages;
     String? older;
+    final bool tracksRead;
     switch (await loadInbox(profileId: profileId)) {
       case SuccessResponse(:final data):
         pages = data.pages;
         older = data.olderPages;
+        tracksRead = data.unread != null;
       case ErrorResponse(:final error):
         return ApiResponse.error(error);
     }
     var current = pages;
     while (true) {
       final entry = current.where((page) => page.page.id == pageId).firstOrNull;
-      if (entry != null) return ApiResponse.success(entry);
+      if (entry != null) return ApiResponse.success((page: entry, tracksRead: tracksRead));
       final before = older;
       if (before == null) return ApiResponse.success(null);
       switch (await loadOlderPages(profileId: profileId, before: before)) {
@@ -108,6 +115,16 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     request: AskTodoRequest(todoId: todoId, question: question),
   );
 
+  /// Marks the [kind] item [id] read, or unread when [read] is false, on
+  /// every surface. Only a bridge that keeps read state has the route.
+  Future<ApiResponse<SuccessEmptyResponse>> setRead({
+    required SesoriInboxItemKind kind,
+    required String id,
+    required bool read,
+  }) => _api.setItemRead(
+    request: SetInboxItemReadRequest(kind: kind, id: id, read: read),
+  );
+
   /// How many of [profileId]'s question pages and To-dos wait for the user.
   Future<ApiResponse<InboxCounts>> loadCounts({required String profileId}) async {
     return switch (await loadInbox(profileId: profileId)) {
@@ -116,6 +133,7 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
           profileId: profileId,
           questions: data.pages.where((page) => page.state is SesoriInboxPagePending).length,
           todos: data.todos.where((todo) => todo.state is SesoriInboxTodoOpen).length,
+          unread: data.unread,
         ),
       ),
       ErrorResponse(:final error) => ApiResponse.error(error),

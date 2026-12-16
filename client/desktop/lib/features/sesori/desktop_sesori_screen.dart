@@ -292,7 +292,7 @@ class const DesktopSesoriView({
                             key: const ValueKey("toggle"),
                             autoHidden: autoHidden,
                             waiting: switch (counts) {
-                              final counts? => counts.questions + counts.todos > 0,
+                              final counts? => counts.badge > 0,
                               null => false,
                             },
                             onPressed: togglePanel,
