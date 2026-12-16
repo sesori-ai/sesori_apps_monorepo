@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/rendering.dart" show Selectable, SelectionRegistrar;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -333,12 +334,24 @@ class _TabPageState() extends State<_TabPage> {
             opacity: isSelected ? 1 : 0,
             duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180),
             curve: Curves.easeOut,
-            child: isSelected ? child : SelectionContainer.disabled(child: child),
+            child: isSelected ? child : SelectionRegistrarScope(registrar: const _NoSelection(), child: child),
           ),
         ),
       ),
     );
   }
+}
+
+/// Where a hidden tab's text registers, so it joins no selection. Unlike
+/// [SelectionContainer.disabled], it leaves the text a registrar: a lazy
+/// list's rows throw in Flutter's selection keep-alive when theirs goes away
+/// as they let go of their text, which left the list unable to take a click.
+final class const _NoSelection() implements SelectionRegistrar {
+  @override
+  void add(Selectable selectable) {}
+
+  @override
+  void remove(Selectable selectable) {}
 }
 
 /// Questions and To-dos by name with what waits in each, then Calendar,
