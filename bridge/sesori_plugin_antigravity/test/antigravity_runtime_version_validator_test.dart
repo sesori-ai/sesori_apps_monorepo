@@ -9,7 +9,8 @@ import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "package:test/test.dart";
 
 class _ValidationCall({
-  required final String serverPath,
+  required final String binaryPath,
+  required final String geminiHome,
   required final Map<String, String> environment,
   required final String workingDirectory,
   required final PlatformTarget target,
@@ -22,7 +23,8 @@ class _RuntimeService({required final AntigravityRuntimeResolution result}) impl
 
   @override
   Future<AntigravityRuntimeResolution> validateManagedCandidate({
-    required String serverPath,
+    required String binaryPath,
+    required String geminiHome,
     required Map<String, String> probeEnvironment,
     required String workingDirectory,
     required PlatformTarget target,
@@ -30,7 +32,8 @@ class _RuntimeService({required final AntigravityRuntimeResolution result}) impl
     required StartAbortSignal abortSignal,
   }) async {
     call = _ValidationCall(
-      serverPath: serverPath,
+      binaryPath: binaryPath,
+      geminiHome: geminiHome,
       environment: probeEnvironment,
       workingDirectory: workingDirectory,
       target: target,
@@ -46,14 +49,15 @@ class _RuntimeService({required final AntigravityRuntimeResolution result}) impl
 
 RuntimeCandidateValidationContext _context({required StartAbortSignal abortSignal}) =>
     RuntimeCandidateValidationContext(
-      executablePath: "/managed/staging/candidate/agy_acp_server.par",
+      executablePath: "/managed/staging/candidate/antigravity",
       workingDirectory: "/managed/staging/validation-cwd",
       stateDirectory: "/managed/staging/validation-state",
       environment: const {
         "PATH": "/usr/bin:/bin",
         "GOOGLE_API_KEY": "ambient-google-secret",
         "gemini_token": "ambient-gemini-secret",
-        "ANTIGRAVITY_HARNESS_PATH": "/ambient/harness",
+        "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "0",
+        "ANTIGRAVITY_HOME": "/ambient/antigravity",
         "BROWSER": "/ambient/browser",
         "PYTHONPATH": "/ambient/python",
         "SAFE_VALUE": "retained",
@@ -62,9 +66,8 @@ RuntimeCandidateValidationContext _context({required StartAbortSignal abortSigna
     );
 
 void main() {
-  const pair = AntigravityRuntimePair(
-    serverPath: "/managed/staging/candidate/agy_acp_server.par",
-    harnessPath: "/managed/staging/candidate/localharness_external",
+  const binary = AntigravityRuntimeBinary(
+    path: "/managed/staging/candidate/antigravity",
     target: PlatformTarget(os: PlatformOs.macos, arch: PlatformArch.arm64),
   );
 
@@ -74,12 +77,8 @@ void main() {
       final service = _RuntimeService(
         result: const AntigravityRuntimeSelected(
           source: AntigravityRuntimeSource.managed,
-          pair: pair,
-          contract: AntigravityRuntimeContract(
-            version: AntigravityRelease.agentVersion,
-            listsSessions: true,
-            closesSessions: false,
-          ),
+          binary: binary,
+          contract: AntigravityRuntimeContract(version: AntigravityRelease.agentVersion, listsSessions: true),
         ),
       );
       final validator = AntigravityRuntimeVersionValidator(
@@ -89,7 +88,8 @@ void main() {
 
       expect(await validator.validate(context: _context(abortSignal: StartAbortSignal.never)), isTrue);
       final call = service.call ?? fail("validator did not probe the runtime");
-      expect(call.serverPath, pair.serverPath);
+      expect(call.binaryPath, binary.path);
+      expect(call.geminiHome, "/managed/staging/validation-state");
       expect(call.workingDirectory, "/managed/staging/validation-cwd");
       expect(call.target, PlatformTarget.current());
       expect(call.timeout, const Duration(seconds: 7));
@@ -97,8 +97,8 @@ void main() {
       expect(call.environment, {
         "PATH": "/usr/bin:/bin",
         "SAFE_VALUE": "retained",
-        "GEMINI_HOME": "/managed/staging/validation-state",
-        "AGY_ACP_FORCE_FILE_STORAGE": "1",
+        "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1",
+        "AGY_CLI_DISABLE_AUTO_UPDATE": "1",
       });
       expect(() => call.environment["late"] = "value", throwsUnsupportedError);
     },
@@ -108,7 +108,7 @@ void main() {
     final service = _RuntimeService(
       result: AntigravityRuntimeContractRejected(
         source: AntigravityRuntimeSource.managed,
-        pair: pair,
+        binary: binary,
         violations: const [AntigravityRuntimeContractViolation.agentVersion],
       ),
     );
@@ -135,7 +135,7 @@ void main() {
     final service = _RuntimeService(
       result: AntigravityRuntimeProbeFailed(
         source: AntigravityRuntimeSource.managed,
-        pair: pair,
+        binary: binary,
         cause: failure,
         stackTrace: stackTrace,
       ),
@@ -163,10 +163,7 @@ void main() {
   test("preserves abort before and after the initialize boundary", () async {
     final before = StartAbortController()..abort();
     final unused = _RuntimeService(
-      result: const AntigravityRuntimeMissing(
-        source: AntigravityRuntimeSource.managed,
-        component: AntigravityRuntimeComponent.server,
-      ),
+      result: const AntigravityRuntimeMissing(source: AntigravityRuntimeSource.managed),
     );
     await expectLater(
       AntigravityRuntimeVersionValidator(runtimeService: unused)
@@ -179,12 +176,8 @@ void main() {
     final completed = _RuntimeService(
       result: const AntigravityRuntimeSelected(
         source: AntigravityRuntimeSource.managed,
-        pair: pair,
-        contract: AntigravityRuntimeContract(
-          version: AntigravityRelease.agentVersion,
-          listsSessions: true,
-          closesSessions: false,
-        ),
+        binary: binary,
+        contract: AntigravityRuntimeContract(version: AntigravityRelease.agentVersion, listsSessions: true),
       ),
     );
     final future = AntigravityRuntimeVersionValidator(runtimeService: completed).validate(

@@ -25,69 +25,50 @@ class _VersionApi({required final Future<AntigravityVersionDto> Function() outco
 
   @override
   Future<AntigravityVersionDto> version({
-    required String serverPath,
+    required String binaryPath,
     required Map<String, String> environment,
     required Duration timeout,
   }) => outcome();
 }
 
 void main() {
-  const source = AntigravityRuntimeSource.path;
+  const source = AntigravityRuntimeSource.explicit;
 
   Future<AntigravityRuntimeVersionProbeResult> probe({
     required Future<AntigravityVersionDto> Function() outcome,
   }) => AntigravityRuntimeVersionRepository(api: _VersionApi(outcome: outcome)).probe(
     source: source,
-    serverPath: "/runtime/agy_acp_server.par",
-    environment: const {"GEMINI_HOME": "/isolated"},
+    binaryPath: "/runtime/antigravity",
+    environment: const {},
     timeout: const Duration(seconds: 1),
   );
 
   test("maps a usable API DTO into a runtime-domain success", () async {
     final result = await probe(
-      outcome: () async => const AntigravityVersionDto(
-        exitCode: 0,
-        buildLabel: AntigravityRelease.agentVersion,
-      ),
+      outcome: () async => const AntigravityVersionDto(exitCode: 0, version: AntigravityRelease.agentVersion),
     );
 
-    expect(result, isA<AntigravityRuntimeVersionProbeSucceeded>());
-    final success = result as AntigravityRuntimeVersionProbeSucceeded;
-    expect((success.source, success.version.buildLabel), (source, AntigravityRelease.agentVersion));
+    expect(
+      result,
+      isA<AntigravityRuntimeVersionProbeSucceeded>()
+          .having((success) => success.source, "source", source)
+          .having((success) => success.version, "version", AntigravityRelease.agentVersion),
+    );
   });
 
-  test("maps legacy and semantic labels into comparable domain versions", () async {
-    final versions = <AntigravityRuntimeVersion>[];
-    for (final label in const [
-      "agy_acp_server_20260818_01_RC01",
-      "agy_acp_server_1.1.1",
-      AntigravityRelease.agentVersion,
-      "1.6.0",
-    ]) {
-      final result = await probe(
-        outcome: () async => AntigravityVersionDto(exitCode: 0, buildLabel: label),
-      );
-      versions.add((result as AntigravityRuntimeVersionProbeSucceeded).version);
-    }
-
-    expect(versions[0].compareTo(versions[1]), isNegative);
-    expect(versions[1].compareTo(versions[2]), isNegative);
-    expect(versions[2].compareTo(versions[3]), isNegative);
-  });
-
-  test("maps nonzero and missing-label DTOs without exposing command output", () async {
+  test("maps nonzero and missing-version DTOs without exposing command output", () async {
     for (final dto in const [
-      AntigravityVersionDto(exitCode: 23, buildLabel: AntigravityRelease.agentVersion),
-      AntigravityVersionDto(exitCode: 0, buildLabel: null),
-      AntigravityVersionDto(exitCode: 0, buildLabel: "agy_acp_server_not-a-version"),
-      AntigravityVersionDto(exitCode: 0, buildLabel: "20260818_01_RC01"),
-      AntigravityVersionDto(exitCode: 0, buildLabel: "private@example.com"),
+      AntigravityVersionDto(exitCode: 23, version: AntigravityRelease.agentVersion),
+      AntigravityVersionDto(exitCode: 0, version: null),
     ]) {
       final result = await probe(outcome: () async => dto);
 
-      expect(result, isA<AntigravityRuntimeVersionProbeRejected>());
-      final rejected = result as AntigravityRuntimeVersionProbeRejected;
-      expect((rejected.source, rejected.exitCode), (source, dto.exitCode));
+      expect(
+        result,
+        isA<AntigravityRuntimeVersionProbeRejected>()
+            .having((rejected) => rejected.source, "source", source)
+            .having((rejected) => rejected.exitCode, "exitCode", dto.exitCode),
+      );
     }
   });
 
@@ -106,12 +87,14 @@ void main() {
       Log.level = previousLevel;
     }
 
-    expect(result, isA<AntigravityRuntimeVersionProbeFailed>());
-    final failed = result as AntigravityRuntimeVersionProbeFailed;
-    expect(failed.source, source);
-    expect(failed.cause, same(failure));
-    expect(failed.stackTrace.toString(), isNotEmpty);
+    expect(
+      result,
+      isA<AntigravityRuntimeVersionProbeFailed>()
+          .having((failed) => failed.source, "source", source)
+          .having((failed) => failed.cause, "cause", same(failure))
+          .having((failed) => failed.stackTrace.toString(), "stackTrace", isNotEmpty),
+    );
     expect(logs.text, contains("synthetic version failure"));
-    expect(logs.text, contains("/runtime/agy_acp_server.par"));
+    expect(logs.text, contains("/runtime/antigravity"));
   });
 }

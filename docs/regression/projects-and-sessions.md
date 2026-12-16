@@ -103,9 +103,9 @@ project, folder, session-list and import routes so v1.16 apps keep working (comp
   bridge-known directories; headers and explicit `session_info` names only, with resolvable parent lineage, never
   transcript text as a title.
 - DeepSeek: only adapter-owned headers under the isolated plugin state, projects from normalized `cwd`, never the
-  normal `DSH_HOME/sessions`. Antigravity: only UUID ids and absolute working directories from valid `.meta` records
-  in its isolated profile, once per cold connection, never SQLite, brain or token content; bridge tombstones keep
-  deleted rows out.
+  normal `DSH_HOME/sessions`. Antigravity: standard ACP `session/list` from the isolated profile, with the hidden
+  catalog-discovery session excluded; Sesori never reads Google's profile files; bridge tombstones keep deleted rows
+  out. Conversations made with the earlier `1.5.2` pin are not migrated.
 - GitHub Copilot: standard ACP `session/list` pages up to the bounded limit, attributed to `copilot`; a first-page
   failure or a cancel leaves the catalog intact, a later-page failure is logged and commits the pages gathered.
 - Muse Code: the same shared ACP `session/list` import, attributed to `muse`, with bridge-derived projects. Muse's
@@ -261,8 +261,7 @@ Delete disposable sessions and projects and restore hidden-state changes afterwa
 - A bridge-derived backend only rediscovers sessions in directories the bridge already knows.
 - A Windows process keeps its working directory as spelled, so a folder reached through a junction or a mapped or
   `subst` drive and its target stay separate projects.
-- Antigravity discovery is limited to valid `.meta` records in its isolated profile; Copilot and Grok to roots their
-  public ACP catalog reports. A Copilot failure after the first page completes the import with the pages gathered.
+- Antigravity, Copilot and Grok discovery is limited to what their public ACP catalog reports. A Copilot failure after the first page completes the import with the pages gathered.
 - User-side activity is an ordering heuristic, and markers use each backend's clock, so skew can misorder sessions
   across backends.
 - The project inventory loads a list nothing shows, only to serve as the computer's status; CLEANUP.md logs replacing

@@ -143,7 +143,7 @@ Your laptop and phone perform an ephemeral X25519 key exchange, then encrypt eve
 | [OpenCode](https://opencode.ai) | Deep native integration with a bridge-managed runtime. |
 | [OpenAI Codex CLI](https://github.com/openai/codex) | Native integration over Codex's local protocol. |
 | [GitHub Copilot CLI](https://github.com/github/copilot-cli) | ACP-based integration with managed installation of official CLI releases. |
-| [Google Antigravity](https://antigravity.google) | Official ACP runtime pair, managed installation and personal Google browser login. |
+| [Google Antigravity](https://antigravity.google) | Official Antigravity CLI over ACP, managed installation and personal Google login with a pasted code. |
 | [Cursor](https://cursor.com) | ACP-based integration. |
 | [Claude Code](https://claude.com) | Native stream-json integration. |
 | [Hermes Agent](https://github.com/NousResearch/hermes-agent) | ACP-based integration with Nous Research's coding agent. |
@@ -176,24 +176,21 @@ Every integration ships enabled by default — pick your assistant when you star
 <details>
 <summary><strong>Google Antigravity notes</strong></summary>
 
-- **Runtime and license:** uses Google's proprietary official ACP pair, pinned to registry package `1.5.2` /
-  exact runtime identity `1.5.2`. Review [Google's terms](https://antigravity.google/terms) and
+- **Runtime and license:** uses Google's proprietary official Antigravity CLI in ACP mode, pinned to `1.5.29`.
+  Review [Google's terms](https://antigravity.google/terms) and
   [documentation](https://antigravity.google/docs/) before downloading or authenticating.
 - **Hosts:** macOS x64/arm64, Linux x64/arm64 and Windows x64/arm64.
-  Linux managed installation requires Info-ZIP `unzip`.
-- **Setup:** choose Install in Antigravity's harness detail after reviewing its guidance, or provide the official matching
-  server/harness siblings locally. `--antigravity-bin <path>` is authoritative and disables managed installation. Setup
-  runs only a bounded sanitized `--version` probe; it does not initialize ACP or validate a login.
-- **Login:** personal Google OAuth from a current mobile/desktop client, separate from Sesori account login.
-  Sesori captures the issued loopback callback automatically; mobile returns through a nonce-only native app callback.
-  The bridge validates and exchanges the captured callback. There is no copy/paste or CLI login fallback; credentials
-  live in an isolated bridge-side profile.
+- **Setup:** choose Install in Antigravity's harness detail after reviewing its guidance, or download the official
+  `antigravity` binary yourself and pass `--antigravity-bin <path>`, which is authoritative and disables managed
+  installation. An `antigravity` on PATH is never used. Setup runs only a bounded sanitized `--version` probe; it does
+  not initialize ACP or validate a login.
+- **Login:** personal Google OAuth from a mobile/desktop client, separate from Sesori account login. Sesori shows the
+  Google sign-in link; sign in in any browser and paste the code back into Sesori. Credentials live in an isolated
+  bridge-side profile. Upgrading from `1.5.2` requires a fresh login, and `1.5.2` conversations are not migrated.
 - **Sessions:** supervised `default` mode only, no persistent approvals. Before a real session supplies model choices,
   a new session in a fresh process uses the account default. Local deletion does not erase Google's retained history.
-- **Evidence:** package `1.5.2` has independently verified hashes, sibling layouts and permissions for all six archives.
-  On macOS arm64 the production managed installation (including its initialize-only validation) and a network-denied
-  `--version` run passed. Real OAuth and authenticated sessions remain unverified, as does native execution on Intel
-  Macs and Linux/Windows. Earlier `1.2.1` native evidence is historical.
+- **Evidence:** all six `1.5.29` asset hashes and sizes are pinned, and the version, initialize identity and login
+  prompts were checked live. Authenticated sessions and native managed installs on each target remain unverified.
   See the [Antigravity guide](docs/ANTIGRAVITY.md) for setup, images/history behavior, safety boundaries and verification
   limits.
 

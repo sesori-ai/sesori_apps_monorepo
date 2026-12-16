@@ -135,7 +135,7 @@ Keep independent `minPathVersion` / `minVersion` backing values unchanged unless
 raising them is separately approved. Targets identify the selected stable
 release; verification is recorded separately. They are not permission to reject
 otherwise-compatible PATH installs. Antigravity currently
-has an exact identity/pair contract rather than an independent semantic floor;
+has an exact-version contract rather than an independent semantic floor;
 report that exception and its replacement impact, never claim an unchanged
 independent minimum. Ask before broadening or tightening its compatibility policy.
 

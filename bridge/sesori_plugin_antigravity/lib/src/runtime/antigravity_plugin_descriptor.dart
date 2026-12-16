@@ -12,6 +12,7 @@ import "../builders/antigravity_environment_builder.dart";
 import "../builders/antigravity_launch_spec_builder.dart";
 import "../foundation/antigravity_authentication_budget.dart";
 import "../foundation/antigravity_identity.dart";
+import "../foundation/antigravity_release.dart";
 import "../models/antigravity_profile.dart";
 import "../models/antigravity_runtime_resolution.dart";
 import "../repositories/antigravity_profile_inspection_repository.dart";
@@ -22,7 +23,6 @@ import "../repositories/mappers/antigravity_stderr_mapper.dart";
 import "../services/antigravity_managed_runtime_path_authority.dart";
 import "../services/antigravity_profile_inspection_service.dart";
 import "../services/antigravity_profile_service.dart";
-import "../services/antigravity_runtime_path_authority_calculator.dart";
 import "../services/antigravity_runtime_service.dart";
 import "../services/antigravity_setup_service.dart";
 import "../storage/antigravity_profile_inspection_storage.dart";
@@ -33,29 +33,25 @@ import "antigravity_plugin_composer.dart";
 import "antigravity_runtime_manifest.dart";
 import "antigravity_runtime_version_validator.dart";
 
-/// Composition root for Google's official local or Sesori-managed ACP pair.
+/// Composition root for Google's official local or Sesori-managed Antigravity CLI.
 class const AntigravityPluginDescriptor({
   final PlatformTarget? target,
-  final String? browserExecutable,
-  final List<String>? browserPrefixArguments,
   final String? launchDirectory,
-  required final HttpClient Function() callbackHttpClientFactory,
   required final http.Client Function() runtimeDownloadHttpClientFactory,
   final Duration operationTimeout = const Duration(minutes: 2),
   required final Duration versionProbeTimeout,
   final Duration connectBudget = const Duration(seconds: 15),
 }) extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor {
   factory production() => AntigravityPluginDescriptor(
-    callbackHttpClientFactory: HttpClient.new,
     runtimeDownloadHttpClientFactory: http.Client.new,
-    // agy_acp_server.exe cold-starts in ~17 s on Windows, so `--version` needs more headroom there.
+    // Windows cold starts were slow (~17 s on 1.5.2); keep that headroom for `--version` there.
     versionProbeTimeout: Duration(seconds: Platform.isWindows ? 60 : 10),
   );
   static const binOption = "bin";
   static const cliOptions = [
     PluginValueOption(
       name: binOption,
-      help: "Path to Google's official Antigravity ACP server",
+      help: "Path to Google's official Antigravity CLI (version ${AntigravityRelease.agentVersion})",
       defaultsTo: null,
       allowedValues: null,
       valueHelp: "path",
@@ -101,7 +97,7 @@ class const AntigravityPluginDescriptor({
   };
 
   bool _supportsManagedInstall({required PluginConfig config}) {
-    if (_explicitServerPath(config: config) != null) return false;
+    if (_explicitBinaryPath(config: config) != null) return false;
     return const AntigravityRuntimeManifest().supportsManagedInstallOn(target: _target());
   }
 
@@ -113,49 +109,21 @@ class const AntigravityPluginDescriptor({
     required String stateDirectory,
   }) async {
     if (!_supportsManagedInstall(config: config)) return false;
-    final selectedTarget = _target();
     return await ManagedRuntimeUpgradeService(
-      pathAuthority: _pathAuthority(
-        processes: processes,
-        environment: environment,
-        target: selectedTarget,
-      ),
+      pathAuthority: const AntigravityManagedRuntimePathAuthority(),
       inventory: const ManagedRuntimeInventory(manifest: AntigravityRuntimeManifest()),
     ).shouldUpgrade(environment: environment, stateDirectory: stateDirectory);
   }
 
-  String? _explicitServerPath({required PluginConfig config}) {
+  String? _explicitBinaryPath({required PluginConfig config}) {
     final value = config.value(binOption)?.trim();
     return value == null || value.isEmpty ? null : value;
   }
 
   PlatformTarget _target() => target ?? PlatformTarget.current();
   String _geminiHome({required String stateDirectory}) => p.join(stateDirectory, "profile");
-  String _managedServerPath({required String stateDirectory, required PlatformTarget target}) {
-    return const AntigravityRuntimeManifest().managedServerPath(
-      stateDirectory: stateDirectory,
-      target: target,
-    );
-  }
-
-  ({String executable, List<String> arguments}) _browserInvocation() {
-    final injectedExecutable = browserExecutable;
-    if (injectedExecutable != null) {
-      return (executable: injectedExecutable, arguments: List.unmodifiable(browserPrefixArguments ?? const []));
-    }
-    final packageConfig = Platform.packageConfig;
-    final packageConfigPath = packageConfig == null ? null : Uri.parse(packageConfig).toFilePath();
-    // Package discovery may be implicit in Dart-hosted source/snapshot runs.
-    // Native bundles use their invoked executable as the script, including
-    // relative/PATH invocations; do not compare with the resolved symlink path.
-    final executableScript = Uri.base.resolveUri(Uri.file(Platform.executable));
-    return (
-      executable: Platform.resolvedExecutable,
-      arguments: List.unmodifiable([
-        if (packageConfigPath != null) "--packages=$packageConfigPath",
-        if (Platform.script != executableScript) Platform.script.toFilePath(),
-      ]),
-    );
+  String _managedBinaryPath({required String stateDirectory, required PlatformTarget target}) {
+    return const AntigravityRuntimeManifest().managedBinaryPathFor(stateDirectory: stateDirectory, target: target);
   }
 
   AntigravityAcpApi _api({
@@ -188,39 +156,22 @@ class const AntigravityPluginDescriptor({
     launchSpecBuilder: const AntigravityLaunchSpecBuilder(),
   );
 
-  AntigravityRuntimePathAuthorityCalculator _pathAuthorityCalculator() =>
-      const AntigravityRuntimePathAuthorityCalculator();
-
   AntigravityRuntimeService _runtime({
     required HostProcessService processes,
     required Map<String, String> environment,
   }) => AntigravityRuntimeService(
     runtimeRepository: _runtimeRepository(processes: processes, environment: environment),
-    pathAuthorityCalculator: _pathAuthorityCalculator(),
-  );
-
-  AntigravityManagedRuntimePathAuthority _pathAuthority({
-    required HostProcessService processes,
-    required Map<String, String> environment,
-    required PlatformTarget target,
-  }) => AntigravityManagedRuntimePathAuthority(
-    runtimeRepository: _runtimeRepository(processes: processes, environment: environment),
-    pathAuthorityCalculator: _pathAuthorityCalculator(),
-    target: target,
   );
 
   AntigravityProfileService _profile({
     required HostProcessService processes,
-    required HostJsonStore store,
     required String stateDirectory,
     required PlatformTarget target,
   }) {
-    final browser = _browserInvocation();
     return AntigravityProfileService(
       repository: AntigravityProfileRepository(
         storage: AntigravityProfileStorage(
           geminiHome: _geminiHome(stateDirectory: stateDirectory),
-          settingsStore: store.scope(directoryName: "profile").scope(directoryName: "antigravity-acp"),
           commands: HostProcessCommandExecutor(
             processes: processes,
             runInShell: false,
@@ -230,9 +181,6 @@ class const AntigravityPluginDescriptor({
           target: target,
         ),
       ),
-      target: target,
-      browserExecutable: browser.executable,
-      browserPrefixArguments: browser.arguments,
     );
   }
 
@@ -253,7 +201,6 @@ class const AntigravityPluginDescriptor({
     }
 
     const manifest = AntigravityRuntimeManifest();
-    final selectedTarget = _target();
     final commandExecutor = HostProcessCommandExecutor(
       processes: processes,
       runInShell: Platform.isWindows,
@@ -261,18 +208,6 @@ class const AntigravityPluginDescriptor({
       maxCapturedOutputCharactersPerStream: null,
     );
     if (startAborted.isAborted) throw const PluginStartAbortedException();
-    if (selectedTarget.os == PlatformOs.linux) {
-      final extractorAvailable = await _hasLinuxZipExtractor(commands: commandExecutor, environment: environment);
-      if (startAborted.isAborted) throw const PluginStartAbortedException();
-      if (!extractorAvailable) {
-        yield const ProvisionFailed(
-          message:
-              "Antigravity installation requires Info-ZIP unzip with ZipInfo support on Linux. "
-              "Install your distribution's unzip package, then retry.",
-        );
-        return;
-      }
-    }
     final httpClient = runtimeDownloadHttpClientFactory();
     try {
       final runtimeService = _runtime(processes: processes, environment: environment);
@@ -281,11 +216,7 @@ class const AntigravityPluginDescriptor({
         commandExecutor: commandExecutor,
         downloadClient: BinaryDownloadClient(httpClient: httpClient),
         candidateValidator: AntigravityRuntimeVersionValidator(runtimeService: runtimeService),
-        pathAuthority: _pathAuthority(
-          processes: processes,
-          environment: environment,
-          target: selectedTarget,
-        ),
+        pathAuthority: const AntigravityManagedRuntimePathAuthority(),
         assetResolver: ({required target}) async => manifest.assetFor(target: target),
       );
       yield* installer.install(
@@ -296,29 +227,6 @@ class const AntigravityPluginDescriptor({
       );
     } finally {
       httpClient.close();
-    }
-  }
-
-  Future<bool> _hasLinuxZipExtractor({
-    required CommandExecutor commands,
-    required Map<String, String> environment,
-  }) async {
-    try {
-      final result = await commands.run(
-        executable: "unzip",
-        arguments: const ["-Z", "-h"],
-        workingDirectory: null,
-        environment: environment,
-        timeout: const Duration(seconds: 10),
-      );
-      if (result.exitCode == 0) return true;
-      Log.w("[antigravity] Linux unzip ZipInfo preflight failed", result);
-      return false;
-    } on PluginStartAbortedException {
-      rethrow;
-    } on Object catch (error, stackTrace) {
-      Log.w("[antigravity] Linux unzip ZipInfo preflight failed", error, stackTrace);
-      return false;
     }
   }
 
@@ -342,14 +250,9 @@ class const AntigravityPluginDescriptor({
         ),
       ),
     ).inspect(
-      explicitServerPath: _explicitServerPath(config: config),
-      managedServerPath: _managedServerPath(stateDirectory: stateDirectory, target: selectedTarget),
-      pathEnvironment: environment,
-      probeEnvironment: const AntigravityEnvironmentBuilder().build(
-        hostEnvironment: environment,
-        geminiHome: geminiHome,
-        additions: const {},
-      ),
+      explicitBinaryPath: _explicitBinaryPath(config: config),
+      managedBinaryPath: _managedBinaryPath(stateDirectory: stateDirectory, target: selectedTarget),
+      probeEnvironment: const AntigravityEnvironmentBuilder().build(hostEnvironment: environment, additions: const {}),
       target: selectedTarget,
       geminiHome: geminiHome,
       managedInstallAvailable: _supportsManagedInstall(config: config),
@@ -360,26 +263,22 @@ class const AntigravityPluginDescriptor({
   Future<({AntigravityPreparedProfile profile, AntigravityRuntimeSelected runtime})> _prepareAndResolve({
     required PluginConfig config,
     required HostProcessService processes,
-    required HostJsonStore store,
     required Map<String, String> environment,
     required String stateDirectory,
     required StartAbortSignal aborted,
-    required String? selectedServerPath,
+    required String? selectedBinaryPath,
   }) async {
     final selectedTarget = _target();
     final budget = AntigravityAuthenticationBudget(timeout: operationTimeout, abortSignal: aborted);
     final profile = await _profile(
       processes: processes,
-      store: store,
       stateDirectory: stateDirectory,
       target: selectedTarget,
     ).prepare(hostEnvironment: environment, budget: budget);
     final resolution = await _runtime(processes: processes, environment: profile.environment).resolve(
-      explicitServerPath: selectedServerPath ?? _explicitServerPath(config: config),
-      managedServerPath: selectedServerPath == null
-          ? _managedServerPath(stateDirectory: stateDirectory, target: selectedTarget)
-          : null,
-      pathEnvironment: profile.environment,
+      explicitBinaryPath: selectedBinaryPath ?? _explicitBinaryPath(config: config),
+      managedBinaryPath: _managedBinaryPath(stateDirectory: stateDirectory, target: selectedTarget),
+      geminiHome: profile.geminiHome,
       probeEnvironment: profile.environment,
       target: selectedTarget,
       timeout: budget.remaining,
@@ -393,9 +292,8 @@ class const AntigravityPluginDescriptor({
     final error = PluginStartException.userFacing(switch (resolution) {
       AntigravityRuntimeMissing() =>
         "Sesori could not find the Antigravity runtime. Install the official runtime, then restart the harness.",
-      AntigravityRuntimePairRejected() =>
-        "The Antigravity runtime files are not a valid official pair. Install the official runtime again, then "
-            "restart the harness.",
+      AntigravityRuntimeBinaryRejected() =>
+        "The Antigravity runtime is not a file. Install the official runtime again, then restart the harness.",
       AntigravityRuntimeContractRejected() =>
         "This Antigravity runtime version is not supported. Install the version Sesori supports, then restart "
             "the harness.",
@@ -412,7 +310,7 @@ class const AntigravityPluginDescriptor({
         Error.throwWithStackTrace(error, stackTrace);
       case AntigravityRuntimeSelected() ||
           AntigravityRuntimeMissing() ||
-          AntigravityRuntimePairRejected() ||
+          AntigravityRuntimeBinaryRejected() ||
           AntigravityRuntimeContractRejected():
         throw error;
     }
@@ -425,19 +323,18 @@ class const AntigravityPluginDescriptor({
       final prepared = await _prepareAndResolve(
         config: host.config,
         processes: host.processes,
-        store: host.store,
         environment: host.environment,
         stateDirectory: host.stateDirectory,
         aborted: host.startAborted,
-        selectedServerPath: null,
+        selectedBinaryPath: null,
       );
-      yield ProvisionReady(binaryPath: prepared.runtime.pair.serverPath);
+      yield ProvisionReady(binaryPath: prepared.runtime.binary.path);
     } on PluginStartAbortedException {
       rethrow;
     } on Object catch (error, stackTrace) {
       _logPreparationFailure(error: error, stackTrace: stackTrace);
       yield const ProvisionFailed(
-        message: "Antigravity runtime validation failed. Check the official runtime pair and retry.",
+        message: "Antigravity runtime validation failed. Check the official runtime and retry.",
       );
     }
   }
@@ -466,18 +363,13 @@ class const AntigravityPluginDescriptor({
     required StartAbortSignal aborted,
   }) {
     final selectedTarget = _target();
-    final browser = _browserInvocation();
     return const AntigravityAuthenticationComposer().compose(
       processes: processes,
-      store: store,
-      callbackHttpClient: callbackHttpClientFactory(),
       stateDirectory: stateDirectory,
       environment: environment,
       target: selectedTarget,
-      browserExecutable: browser.executable,
-      browserPrefixArguments: browser.arguments,
-      explicitServerPath: _explicitServerPath(config: config),
-      managedServerPath: _managedServerPath(stateDirectory: stateDirectory, target: selectedTarget),
+      explicitBinaryPath: _explicitBinaryPath(config: config),
+      managedBinaryPath: _managedBinaryPath(stateDirectory: stateDirectory, target: selectedTarget),
       aborted: aborted,
       timeout: operationTimeout,
     );
@@ -489,14 +381,13 @@ class const AntigravityPluginDescriptor({
     final prepared = await _prepareAndResolve(
       config: host.config,
       processes: host.processes,
-      store: host.store,
       environment: host.environment,
       stateDirectory: host.stateDirectory,
       aborted: host.startAborted,
-      selectedServerPath: host.provisionedRuntimePath,
+      selectedBinaryPath: host.provisionedRuntimePath,
     );
     final plugin = const AntigravityPluginComposer().compose(
-      pair: prepared.runtime.pair,
+      binary: prepared.runtime.binary,
       profile: prepared.profile,
       launchDirectory: launchDirectory ?? Directory.current.path,
       processFactory: hostProcessAcpFactory(

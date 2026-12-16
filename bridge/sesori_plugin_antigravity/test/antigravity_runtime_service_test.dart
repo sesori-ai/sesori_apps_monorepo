@@ -1,67 +1,34 @@
 import "dart:async";
-import "dart:io";
 
 import "package:acp_plugin/acp_plugin.dart";
 import "package:antigravity_plugin/antigravity_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
-import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
 const target = PlatformTarget(os: PlatformOs.linux, arch: PlatformArch.x64);
-const pathPair = AntigravityRuntimePair(
-  serverPath: "/path/agy_acp_server.par",
-  harnessPath: "/path/localharness_external",
-  target: target,
-);
-const managedPair = AntigravityRuntimePair(
-  serverPath: "/managed/agy_acp_server.par",
-  harnessPath: "/managed/localharness_external",
-  target: target,
-);
+const explicitBinary = AntigravityRuntimeBinary(path: "/explicit/antigravity", target: target);
+const managedBinary = AntigravityRuntimeBinary(path: "/managed/antigravity", target: target);
 
 AntigravityInitializeDto initializeResult({required String agentVersion}) => AntigravityInitializeDto(
   protocolVersion: 1,
-  agentInfo: AntigravityAgentInfoDto(name: "antigravity-acp", title: "Google Antigravity", version: agentVersion),
+  agentInfo: AntigravityAgentInfoDto(name: AntigravityIdentity.upstreamAgentName, title: null, version: agentVersion),
   agentCapabilities: const AntigravityAgentCapabilitiesDto(
     loadSession: true,
-    sessionCapabilities: AntigravitySessionCapabilitiesDto(list: true, resume: true, close: false),
+    sessionCapabilities: AntigravitySessionCapabilitiesDto(list: true, resume: true, close: true),
     auth: AntigravityAuthCapabilitiesDto(logout: true),
   ),
   authMethods: const [AntigravityAuthMethodDto(id: "oauth-personal")],
 );
 
-class _FakeStorage({
-  required final Map<String, AntigravityRuntimePairReadResult> pairResults,
-  required final AntigravityRuntimePairReadResult pathResult,
-  final HostExecutablePresence pathServerPresence = HostExecutablePresence.absent,
-}) extends AntigravityRuntimeStorage {
-  int pathInspections = 0;
-  int pathPresenceInspections = 0;
+class _FakeStorage({required final Map<String, AntigravityRuntimeBinaryReadResult> results})
+    extends AntigravityRuntimeStorage {
   final List<String> inspectedPaths = [];
 
   @override
-  AntigravityRuntimePairReadResult inspectPair({required String serverPath, required PlatformTarget target}) {
-    inspectedPaths.add(serverPath);
-    return pairResults[serverPath] ?? fail("no pair result configured for $serverPath");
-  }
-
-  @override
-  AntigravityRuntimePairReadResult findOnPath({
-    required Map<String, String> environment,
-    required PlatformTarget target,
-  }) {
-    pathInspections++;
-    return pathResult;
-  }
-
-  @override
-  HostExecutablePresence inspectPathServerPresence({
-    required Map<String, String> environment,
-    required PlatformTarget target,
-  }) {
-    pathPresenceInspections++;
-    return pathServerPresence;
+  AntigravityRuntimeBinaryReadResult inspectBinary({required String path, required PlatformTarget target}) {
+    inspectedPaths.add(path);
+    return results[path] ?? fail("no binary result configured for $path");
   }
 }
 
@@ -104,148 +71,107 @@ AntigravityRuntimeService _service({required _FakeStorage storage, required _Fak
         acpApi: api,
         launchSpecBuilder: const AntigravityLaunchSpecBuilder(),
       ),
-      pathAuthorityCalculator: const AntigravityRuntimePathAuthorityCalculator(),
     );
 
 Future<AntigravityRuntimeResolution> _resolve({
   required AntigravityRuntimeService service,
-  required String? explicitServerPath,
-  required String? managedServerPath,
+  required String? explicitBinaryPath,
   required StartAbortSignal abortSignal,
 }) => service.resolve(
-  explicitServerPath: explicitServerPath,
-  managedServerPath: managedServerPath,
-  pathEnvironment: const {"PATH": "/path"},
-  probeEnvironment: const {"GEMINI_HOME": "/isolated"},
+  explicitBinaryPath: explicitBinaryPath,
+  managedBinaryPath: managedBinary.path,
+  geminiHome: "/isolated",
+  probeEnvironment: const {"AGY_CLI_DISABLE_AUTO_UPDATE": "1"},
   target: target,
   timeout: const Duration(seconds: 5),
   abortSignal: abortSignal,
 );
 
 void main() {
-  test("static inspection keeps a PATH storage failure authoritative", () {
-    final failure = StateError("synthetic PATH storage failure");
-    final stackTrace = StackTrace.fromString("synthetic-path-storage-stack");
-    final storage = _FakeStorage(
-      pairResults: const {"/managed/agy_acp_server.par": AntigravityRuntimePairFound(pair: managedPair)},
-      pathResult: AntigravityRuntimeStorageFailure(cause: failure, stackTrace: stackTrace),
-    );
-    final api = _FakeAcpApi(outcomes: []);
-    late AntigravityRuntimeCandidateResult result;
-    final logs = _captureWarningLog(
-      action: () => result = _service(storage: storage, api: api).inspect(
-        explicitServerPath: null,
-        managedServerPath: managedPair.serverPath,
-        pathEnvironment: const {"PATH": "/path"},
-        target: target,
-      ),
-    );
-
-    expect(result, isA<AntigravityRuntimeCandidateStorageFailed>());
-    expect(storage.inspectedPaths, isEmpty);
-    expect(api.launches, isEmpty);
-    expect(logs, contains("[antigravity] PATH runtime inspection failed"));
-    expect(logs, contains("synthetic PATH storage failure"));
-    expect(logs, contains("synthetic-path-storage-stack"));
-  });
-
-  test("static inspection keeps ordinary PATH pair rejection authoritative without error logging", () {
-    final storage = _FakeStorage(
-      pairResults: const {
-        "/managed/agy_acp_server.par": AntigravityRuntimePairMissing(
-          component: AntigravityRuntimeComponent.server,
-        ),
-      },
-      pathResult: const AntigravityRuntimePairInvalid(
-        component: AntigravityRuntimeComponent.harness,
-        reason: AntigravityRuntimePairInvalidReason.notSiblings,
-      ),
-    );
-    late AntigravityRuntimeCandidateResult result;
-    final logs = _captureWarningLog(
-      action: () => result =
-          _service(
-            storage: storage,
-            api: _FakeAcpApi(outcomes: []),
-          ).inspect(
-            explicitServerPath: null,
-            managedServerPath: managedPair.serverPath,
-            pathEnvironment: const {"PATH": "/path"},
-            target: target,
-          ),
-    );
-
-    expect(result, isA<AntigravityRuntimeCandidateRejected>());
-    expect(logs, isEmpty);
-    expect(storage.inspectedPaths, isEmpty);
-  });
-
-  test("managed fallback requires physical absence of the missing PATH server", () {
-    for (final presence in HostExecutablePresence.values) {
-      final storage = _FakeStorage(
-        pairResults: const {"/managed/agy_acp_server.par": AntigravityRuntimePairFound(pair: managedPair)},
-        pathResult: const AntigravityRuntimePairMissing(component: AntigravityRuntimeComponent.server),
-        pathServerPresence: presence,
-      );
-
-      final result =
-          _service(
-            storage: storage,
-            api: _FakeAcpApi(outcomes: []),
-          ).inspect(
-            explicitServerPath: null,
-            managedServerPath: managedPair.serverPath,
-            pathEnvironment: const {"PATH": "/path"},
-            target: target,
-          );
-
-      expect(
-        result,
-        presence == HostExecutablePresence.absent
-            ? isA<AntigravityRuntimeCandidateFound>()
-            : isA<AntigravityRuntimeCandidateMissing>(),
-        reason: presence.name,
-      );
-      expect(storage.inspectedPaths, presence == HostExecutablePresence.absent ? [managedPair.serverPath] : isEmpty);
-      expect(storage.pathPresenceInspections, 1);
-    }
-  });
-
   test("an explicit path is authoritative and maps its storage failure", () async {
     final failure = StateError("storage failed");
     final stackTrace = StackTrace.current;
     final storage = _FakeStorage(
-      pairResults: {
-        "/explicit/agy_acp_server.par": AntigravityRuntimeStorageFailure(
-          cause: failure,
-          stackTrace: stackTrace,
-        ),
+      results: {
+        explicitBinary.path: AntigravityRuntimeStorageFailure(cause: failure, stackTrace: stackTrace),
+        managedBinary.path: const AntigravityRuntimeBinaryFound(binary: managedBinary),
       },
-      pathResult: const AntigravityRuntimePairFound(pair: pathPair),
     );
     final result = await _resolve(
       service: _service(
         storage: storage,
         api: _FakeAcpApi(outcomes: []),
       ),
-      explicitServerPath: "/explicit/agy_acp_server.par",
-      managedServerPath: managedPair.serverPath,
+      explicitBinaryPath: explicitBinary.path,
       abortSignal: StartAbortSignal.never,
-    ) as AntigravityRuntimeStorageFailed;
+    );
 
-    expect(result.source, AntigravityRuntimeSource.explicit);
-    expect(result.cause, same(failure));
-    expect(result.stackTrace, same(stackTrace));
-    expect(storage.pathInspections, 0);
+    expect(
+      result,
+      isA<AntigravityRuntimeStorageFailed>()
+          .having((failed) => failed.source, "source", AntigravityRuntimeSource.explicit)
+          .having((failed) => failed.cause, "cause", same(failure))
+          .having((failed) => failed.stackTrace, "stackTrace", same(stackTrace)),
+    );
+    expect(storage.inspectedPaths, [explicitBinary.path]);
+  });
+
+  test("maps a missing binary and a non-file without probing", () async {
+    final storage = _FakeStorage(
+      results: const {
+        "/explicit/antigravity": AntigravityRuntimeBinaryNotAFile(),
+        "/managed/antigravity": AntigravityRuntimeBinaryMissing(),
+      },
+    );
+    final api = _FakeAcpApi(outcomes: []);
+    final service = _service(storage: storage, api: api);
+
+    expect(
+      await _resolve(service: service, explicitBinaryPath: explicitBinary.path, abortSignal: StartAbortSignal.never),
+      isA<AntigravityRuntimeBinaryRejected>().having(
+        (rejected) => rejected.source,
+        "source",
+        AntigravityRuntimeSource.explicit,
+      ),
+    );
+    expect(
+      await _resolve(service: service, explicitBinaryPath: null, abortSignal: StartAbortSignal.never),
+      isA<AntigravityRuntimeMissing>().having((missing) => missing.source, "source", AntigravityRuntimeSource.managed),
+    );
+    expect(api.launches, isEmpty);
+  });
+
+  test("selects the managed binary and launches it in the isolated profile", () async {
+    final storage = _FakeStorage(
+      results: const {"/managed/antigravity": AntigravityRuntimeBinaryFound(binary: managedBinary)},
+    );
+    final api = _FakeAcpApi(
+      outcomes: [() async => initializeResult(agentVersion: AntigravityRelease.agentVersion)],
+    );
+    final result = await _resolve(
+      service: _service(storage: storage, api: api),
+      explicitBinaryPath: null,
+      abortSignal: StartAbortSignal.never,
+    );
+
+    expect(
+      result,
+      isA<AntigravityRuntimeSelected>()
+          .having((selected) => selected.source, "source", AntigravityRuntimeSource.managed)
+          .having((selected) => selected.binary, "binary", managedBinary)
+          .having((selected) => selected.contract.version, "version", AntigravityRelease.agentVersion)
+          .having((selected) => selected.contract.listsSessions, "listsSessions", isTrue),
+    );
+    final launch = api.launches.single;
+    expect(launch.command, managedBinary.path);
+    expect(launch.args, ["acp", "--process-per-session", "--gemini-dir", "/isolated"]);
+    expect(launch.environment, {"AGY_CLI_DISABLE_AUTO_UPDATE": "1"});
   });
 
   test("preserves an explicit probe timeout as control flow", () async {
     final timeoutFailure = TimeoutException("probe timed out");
     final storage = _FakeStorage(
-      pairResults: const {
-        "/explicit/agy_acp_server.par": AntigravityRuntimePairFound(pair: pathPair),
-      },
-      pathResult: const AntigravityRuntimePairMissing(component: AntigravityRuntimeComponent.server),
+      results: const {"/explicit/antigravity": AntigravityRuntimeBinaryFound(binary: explicitBinary)},
     );
 
     await expectLater(
@@ -254,180 +180,23 @@ void main() {
           storage: storage,
           api: _FakeAcpApi(outcomes: [() async => throw timeoutFailure]),
         ),
-        explicitServerPath: "/explicit/agy_acp_server.par",
-        managedServerPath: managedPair.serverPath,
+        explicitBinaryPath: explicitBinary.path,
         abortSignal: StartAbortSignal.never,
       ),
       throwsA(same(timeoutFailure)),
     );
-    expect(storage.pathInspections, 0);
   });
 
-  test("selects PATH before managed and forwards only the prepared environment", () async {
-    final storage = _FakeStorage(
-      pairResults: const {},
-      pathResult: const AntigravityRuntimePairFound(pair: pathPair),
-    );
-    final api = _FakeAcpApi(
-      outcomes: [() async => initializeResult(agentVersion: AntigravityRelease.agentVersion)],
-    );
-    final result = await _resolve(
-      service: _service(storage: storage, api: api),
-      explicitServerPath: null,
-      managedServerPath: managedPair.serverPath,
-      abortSignal: StartAbortSignal.never,
-    ) as AntigravityRuntimeSelected;
-
-    expect((result.source, result.pair), (AntigravityRuntimeSource.path, pathPair));
-    expect(storage.inspectedPaths, isEmpty);
-    expect(api.launches.single.environment, {
-      "GEMINI_HOME": "/isolated",
-      AntigravityRelease.harnessPathEnvironmentKey: pathPair.harnessPath,
-    });
-  });
-
-  test("a PATH contract rejection blocks managed fallback", () async {
-    final storage = _FakeStorage(
-      pairResults: const {"/managed/agy_acp_server.par": AntigravityRuntimePairFound(pair: managedPair)},
-      pathResult: const AntigravityRuntimePairFound(pair: pathPair),
-    );
-    final api = _FakeAcpApi(
-      outcomes: [
-        () async => initializeResult(agentVersion: "different-release"),
-        () async => initializeResult(agentVersion: AntigravityRelease.agentVersion),
-      ],
-    );
-    final result = await _resolve(
-      service: _service(storage: storage, api: api),
-      explicitServerPath: null,
-      managedServerPath: managedPair.serverPath,
-      abortSignal: StartAbortSignal.never,
-    ) as AntigravityRuntimeContractRejected;
-
-    expect(result.source, AntigravityRuntimeSource.path);
-    expect(api.launches.map((launch) => launch.command), [pathPair.serverPath]);
-    expect(storage.inspectedPaths, isEmpty);
-  });
-
-  test("observable PATH boundary failures block managed fallback", () async {
-    final storageFailure = StateError("PATH storage failed");
-    final storage = _FakeStorage(
-      pairResults: const {"/managed/agy_acp_server.par": AntigravityRuntimePairFound(pair: managedPair)},
-      pathResult: AntigravityRuntimeStorageFailure(
-        cause: storageFailure,
-        stackTrace: StackTrace.current,
-      ),
-    );
-    final storageApi = _FakeAcpApi(
-      outcomes: [() async => initializeResult(agentVersion: AntigravityRelease.agentVersion)],
-    );
-    final storageResult = await _resolve(
-      service: _service(storage: storage, api: storageApi),
-      explicitServerPath: null,
-      managedServerPath: managedPair.serverPath,
-      abortSignal: StartAbortSignal.never,
-    ) as AntigravityRuntimeStorageFailed;
-    expect(storageResult.source, AntigravityRuntimeSource.path);
-    expect(storageApi.launches, isEmpty);
-    expect(storage.inspectedPaths, isEmpty);
-
-    final probeFailure = StateError("PATH probe failed");
-    final probeApi = _FakeAcpApi(
-      outcomes: [
-        () async => throw probeFailure,
-        () async => initializeResult(agentVersion: AntigravityRelease.agentVersion),
-      ],
-    );
-    final probeResult = await _resolve(
-      service: _service(
-        storage: _FakeStorage(
-          pairResults: const {"/managed/agy_acp_server.par": AntigravityRuntimePairFound(pair: managedPair)},
-          pathResult: const AntigravityRuntimePairFound(pair: pathPair),
-        ),
-        api: probeApi,
-      ),
-      explicitServerPath: null,
-      managedServerPath: managedPair.serverPath,
-      abortSignal: StartAbortSignal.never,
-    ) as AntigravityRuntimeProbeFailed;
-    expect(probeResult.source, AntigravityRuntimeSource.path);
-    expect(probeApi.launches.map((launch) => launch.command), [pathPair.serverPath]);
-  });
-
-  test("enforces the timeout budget on the authoritative PATH probe", () async {
-    final storage = _FakeStorage(
-      pairResults: const {"/managed/agy_acp_server.par": AntigravityRuntimePairFound(pair: managedPair)},
-      pathResult: const AntigravityRuntimePairFound(pair: pathPair),
-    );
-    final api = _FakeAcpApi(
-      outcomes: [
-        () async {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-          return initializeResult(agentVersion: "different-release");
-        },
-        () async => initializeResult(agentVersion: AntigravityRelease.agentVersion),
-      ],
-    );
-
-    await expectLater(
-      _service(storage: storage, api: api).resolve(
-        explicitServerPath: null,
-        managedServerPath: managedPair.serverPath,
-        pathEnvironment: const {"PATH": "/path"},
-        probeEnvironment: const {"GEMINI_HOME": "/isolated"},
-        target: target,
-        timeout: const Duration(milliseconds: 50),
-        abortSignal: StartAbortSignal.never,
-      ),
-      throwsA(isA<TimeoutException>()),
-    );
-    expect(api.launches.map((launch) => launch.command), [pathPair.serverPath]);
-    expect(storage.inspectedPaths, isEmpty);
-  });
-
-  test("rejects a final explicit probe result that arrives after the shared deadline", () async {
-    final storage = _FakeStorage(
-      pairResults: const {
-        "/explicit/agy_acp_server.par": AntigravityRuntimePairFound(pair: pathPair),
-      },
-      pathResult: const AntigravityRuntimePairMissing(component: AntigravityRuntimeComponent.server),
-    );
-    final api = _FakeAcpApi(
-      outcomes: [
-        () async {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-          return initializeResult(agentVersion: AntigravityRelease.agentVersion);
-        },
-      ],
-    );
-
-    await expectLater(
-      _service(storage: storage, api: api).resolve(
-        explicitServerPath: "/explicit/agy_acp_server.par",
-        managedServerPath: null,
-        pathEnvironment: const {"PATH": "/path"},
-        probeEnvironment: const {"GEMINI_HOME": "/isolated"},
-        target: target,
-        timeout: const Duration(milliseconds: 50),
-        abortSignal: StartAbortSignal.never,
-      ),
-      throwsA(isA<TimeoutException>()),
-    );
-    expect(api.launches.map((launch) => launch.command), [pathPair.serverPath]);
-    expect(storage.pathInspections, 0);
-  });
-
-  test("does not inspect managed storage after cancellation at a probe boundary", () async {
+  test("rechecks cancellation after the probe returns", () async {
     final controller = StartAbortController();
     final storage = _FakeStorage(
-      pairResults: const {"/managed/agy_acp_server.par": AntigravityRuntimePairFound(pair: managedPair)},
-      pathResult: const AntigravityRuntimePairFound(pair: pathPair),
+      results: const {"/managed/antigravity": AntigravityRuntimeBinaryFound(binary: managedBinary)},
     );
     final api = _FakeAcpApi(
       outcomes: [
         () async {
           controller.abort();
-          return initializeResult(agentVersion: "different-release");
+          return initializeResult(agentVersion: AntigravityRelease.agentVersion);
         },
       ],
     );
@@ -435,49 +204,43 @@ void main() {
     await expectLater(
       _resolve(
         service: _service(storage: storage, api: api),
-        explicitServerPath: null,
-        managedServerPath: managedPair.serverPath,
+        explicitBinaryPath: null,
         abortSignal: controller.signal,
       ),
       throwsA(isA<PluginStartAbortedException>()),
     );
-    expect(api.launches.map((launch) => launch.command), [pathPair.serverPath]);
-    expect(storage.inspectedPaths, isEmpty);
   });
 
   test("managed candidate inspection and initialize stay in the supplied validation context", () async {
-    const candidatePair = AntigravityRuntimePair(
-      serverPath: "/staging/candidate/agy_acp_server.par",
-      harnessPath: "/staging/candidate/localharness_external",
-      target: target,
-    );
+    const candidate = AntigravityRuntimeBinary(path: "/staging/candidate/antigravity", target: target);
     final storage = _FakeStorage(
-      pairResults: const {
-        "/staging/candidate/agy_acp_server.par": AntigravityRuntimePairFound(pair: candidatePair),
-      },
-      pathResult: const AntigravityRuntimePairMissing(component: AntigravityRuntimeComponent.server),
+      results: const {"/staging/candidate/antigravity": AntigravityRuntimeBinaryFound(binary: candidate)},
     );
     final api = _FakeAcpApi(
       outcomes: [() async => initializeResult(agentVersion: AntigravityRelease.agentVersion)],
     );
 
     final result = await _service(storage: storage, api: api).validateManagedCandidate(
-      serverPath: candidatePair.serverPath,
-      probeEnvironment: const {"GEMINI_HOME": "/staging/validation-state"},
+      binaryPath: candidate.path,
+      geminiHome: "/staging/validation-state",
+      probeEnvironment: const {},
       workingDirectory: "/staging/validation-cwd",
       target: target,
       timeout: const Duration(seconds: 5),
       abortSignal: StartAbortSignal.never,
-    ) as AntigravityRuntimeSelected;
+    );
 
-    expect(result.source, AntigravityRuntimeSource.managed);
-    expect(storage.inspectedPaths, [candidatePair.serverPath]);
-    expect(storage.pathInspections, 0);
+    expect(
+      result,
+      isA<AntigravityRuntimeSelected>().having(
+        (selected) => selected.source,
+        "source",
+        AntigravityRuntimeSource.managed,
+      ),
+    );
+    expect(storage.inspectedPaths, [candidate.path]);
     expect(api.launches.single.cwd, "/staging/validation-cwd");
-    expect(api.launches.single.environment, {
-      "GEMINI_HOME": "/staging/validation-state",
-      AntigravityRelease.harnessPathEnvironmentKey: candidatePair.harnessPath,
-    });
+    expect(api.launches.single.args, ["acp", "--process-per-session", "--gemini-dir", "/staging/validation-state"]);
   });
 
   test("reports every exact contract violation", () async {
@@ -486,49 +249,52 @@ void main() {
       agentInfo: AntigravityAgentInfoDto(name: "other", title: null, version: "other"),
       agentCapabilities: AntigravityAgentCapabilitiesDto(
         loadSession: false,
-        sessionCapabilities: AntigravitySessionCapabilitiesDto(list: false, resume: false, close: true),
+        sessionCapabilities: AntigravitySessionCapabilitiesDto(list: false, resume: false, close: false),
         auth: AntigravityAuthCapabilitiesDto(logout: false),
       ),
       authMethods: [],
     );
-    final api = _FakeAcpApi(outcomes: [() async => invalid]);
     final result =
         await _service(
-              storage: _FakeStorage(
-                pairResults: const {},
-                pathResult: const AntigravityRuntimePairMissing(component: AntigravityRuntimeComponent.server),
-              ),
-              api: api,
-            ).validatePair(
-              source: AntigravityRuntimeSource.explicit,
-              pair: pathPair,
-              probeEnvironment: const {},
-              workingDirectory: null,
-              timeout: const Duration(seconds: 5),
-              abortSignal: StartAbortSignal.never,
-            )
-            as AntigravityRuntimeContractRejected;
+          storage: _FakeStorage(results: const {}),
+          api: _FakeAcpApi(outcomes: [() async => invalid]),
+        ).validateBinary(
+          source: AntigravityRuntimeSource.explicit,
+          binary: explicitBinary,
+          geminiHome: "/isolated",
+          probeEnvironment: const {},
+          workingDirectory: null,
+          timeout: const Duration(seconds: 5),
+          abortSignal: StartAbortSignal.never,
+        );
 
-    expect(result.violations, AntigravityRuntimeContractViolation.values);
+    expect(
+      result,
+      isA<AntigravityRuntimeContractRejected>().having(
+        (rejected) => rejected.violations,
+        "violations",
+        AntigravityRuntimeContractViolation.values,
+      ),
+    );
   });
 
   test("preserves probe failures and aborts before touching boundaries", () async {
     final failure = StateError("probe failed");
-    final storage = _FakeStorage(
-      pairResults: const {},
-      pathResult: const AntigravityRuntimePairFound(pair: pathPair),
-    );
-    final api = _FakeAcpApi(outcomes: [() async => throw failure]);
-    final failed = await _service(storage: storage, api: api).validatePair(
-      source: AntigravityRuntimeSource.explicit,
-      pair: pathPair,
-      probeEnvironment: const {},
-      workingDirectory: null,
-      timeout: const Duration(seconds: 5),
-      abortSignal: StartAbortSignal.never,
-    ) as AntigravityRuntimeProbeFailed;
-    expect(failed.cause, same(failure));
-    expect(failed.stackTrace, isNotNull);
+    final storage = _FakeStorage(results: const {});
+    final failed =
+        await _service(
+          storage: storage,
+          api: _FakeAcpApi(outcomes: [() async => throw failure]),
+        ).validateBinary(
+          source: AntigravityRuntimeSource.explicit,
+          binary: explicitBinary,
+          geminiHome: "/isolated",
+          probeEnvironment: const {},
+          workingDirectory: null,
+          timeout: const Duration(seconds: 5),
+          abortSignal: StartAbortSignal.never,
+        );
+    expect(failed, isA<AntigravityRuntimeProbeFailed>().having((failed) => failed.cause, "cause", same(failure)));
 
     final controller = StartAbortController()..abort();
     await expectLater(
@@ -537,24 +303,11 @@ void main() {
           storage: storage,
           api: _FakeAcpApi(outcomes: []),
         ),
-        explicitServerPath: null,
-        managedServerPath: null,
+        explicitBinaryPath: null,
         abortSignal: controller.signal,
       ),
       throwsA(isA<PluginStartAbortedException>()),
     );
-    expect(storage.pathInspections, 0);
+    expect(storage.inspectedPaths, isEmpty);
   });
-}
-
-String _captureWarningLog({required void Function() action}) {
-  final previousLevel = Log.level;
-  final stderr = BufferingStdout();
-  try {
-    Log.level = LogLevel.debug;
-    IOOverrides.runZoned(action, stderr: () => stderr);
-  } finally {
-    Log.level = previousLevel;
-  }
-  return stderr.text;
 }

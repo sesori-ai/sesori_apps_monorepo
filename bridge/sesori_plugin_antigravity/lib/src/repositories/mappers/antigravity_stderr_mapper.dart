@@ -17,8 +17,6 @@ class const AntigravityStderrMapper() {
 
   bool consumeLine({required List<int> line}) {
     final text = utf8.decode(line, allowMalformed: true);
-    return _oauthUrl.hasMatch(text) ||
-        _credentialField.hasMatch(text) ||
-        text.contains("Open the following link to authenticate the ACP server: ");
+    return _oauthUrl.hasMatch(text) || _credentialField.hasMatch(text);
   }
 }

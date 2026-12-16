@@ -9,65 +9,66 @@ import "package:test/test.dart";
 void main() {
   const manifest = AntigravityRuntimeManifest();
   const macArm = PlatformTarget(os: PlatformOs.macos, arch: PlatformArch.arm64);
-  const macX64 = PlatformTarget(os: PlatformOs.macos, arch: PlatformArch.x64);
-  const supportedTargets = [
+  const windowsX64 = PlatformTarget(os: PlatformOs.windows, arch: PlatformArch.x64);
+  const posixTargets = [
     macArm,
-    macX64,
+    PlatformTarget(os: PlatformOs.macos, arch: PlatformArch.x64),
     PlatformTarget(os: PlatformOs.linux, arch: PlatformArch.x64),
     PlatformTarget(os: PlatformOs.linux, arch: PlatformArch.arm64),
-    PlatformTarget(os: PlatformOs.windows, arch: PlatformArch.x64),
-    PlatformTarget(os: PlatformOs.windows, arch: PlatformArch.arm64),
   ];
+  const windowsTargets = [windowsX64, PlatformTarget(os: PlatformOs.windows, arch: PlatformArch.arm64)];
 
   test("uses the official registry package version and managed directory layout", () {
     expect(manifest.runtimeId, AntigravityIdentity.pluginId);
     expect(manifest.displayName, AntigravityIdentity.displayName);
     expect(manifest.bundledVersion.raw, AntigravityRelease.registryPackageVersion);
     expect(manifest.minPathVersion, manifest.bundledVersion);
-    expect(manifest.parseInstalledVersion(value: "1.0.0")?.raw, "1.0.0");
+    expect(manifest.parseInstalledVersion(value: "1.5.29")?.raw, "1.5.29");
     expect(manifest.parseInstalledVersion(value: "agy_acp_server_1.1.1"), isNull);
-    expect(manifest.parseInstalledVersion(value: AntigravityRelease.agentVersion)?.raw, "1.5.2");
     expect(
-      manifest.managedServerPath(stateDirectory: "/state", target: macArm),
-      p.join(
-        "/state",
-        AntigravityIdentity.pluginId,
-        AntigravityRelease.registryPackageVersion,
-        AntigravityRelease.posixServerFileName,
-      ),
+      manifest.managedBinaryPathFor(stateDirectory: "/state", target: macArm),
+      p.join("/state", AntigravityIdentity.pluginId, AntigravityRelease.registryPackageVersion, "antigravity"),
     );
     expect(
-      manifest.binaryFileName,
-      Platform.isWindows ? AntigravityRelease.windowsServerFileName : AntigravityRelease.posixServerFileName,
+      manifest.managedBinaryPathFor(stateDirectory: "/state", target: windowsX64),
+      p.join("/state", AntigravityIdentity.pluginId, AntigravityRelease.registryPackageVersion, "antigravity.exe"),
     );
+    expect(manifest.binaryFileName, Platform.isWindows ? "antigravity.exe" : "antigravity");
   });
 
-  test("maps all six official archives as sibling-preserving packages", () {
-    for (final target in supportedTargets) {
+  test("maps macOS and Linux to single-binary tar.gz archives", () {
+    for (final target in posixTargets) {
       final release = AntigravityRelease.artifactFor(target: target);
-      final asset = manifest.assetFor(target: target);
-      expect(asset.assetName, Uri.parse(release.archiveUrl).pathSegments.last);
-      expect(asset.sha256, release.archiveSha256);
-      expect(asset.format, ArchiveFormat.zip);
+      final asset = switch (manifest.assetFor(target: target)) {
+        final ArchiveRuntimeAsset archive => archive,
+        final other => throw TestFailure("Expected an archive asset, got $other"),
+      };
+      expect(asset.assetName, Uri.parse(release.url).pathSegments.last);
+      expect(asset.sha256, release.sha256);
+      expect(asset.format, ArchiveFormat.tarGz);
       expect(asset.archiveCommandTimeout, const Duration(minutes: 2));
-      expect(asset.archiveBinaryName, AntigravityRelease.serverFileName(target: target));
-      expect(asset.layout, RuntimeArchiveLayout.packageDirectory);
-      expect(manifest.downloadUrlFor(asset: asset), release.archiveUrl);
+      expect(asset.archiveBinaryName, "antigravity");
+      expect(asset.layout, RuntimeArchiveLayout.singleBinary);
+      expect(manifest.downloadUrlFor(asset: asset), release.url);
       expect(manifest.supportsManagedInstallOn(target: target), isTrue);
     }
   });
 
-  test("does not accept an unknown archive", () {
+  test("maps Windows to the bare executable", () {
+    for (final target in windowsTargets) {
+      final release = AntigravityRelease.artifactFor(target: target);
+      final asset = manifest.assetFor(target: target);
+      expect(asset, isA<DirectBinaryRuntimeAsset>());
+      expect(asset.assetName, Uri.parse(release.url).pathSegments.last);
+      expect(asset.sha256, release.sha256);
+      expect(manifest.downloadUrlFor(asset: asset), release.url);
+    }
+  });
+
+  test("does not accept an unknown asset", () {
     expect(
       () => manifest.downloadUrlFor(
-        asset: const ArchiveRuntimeAsset(
-          assetName: "not-official.zip",
-          format: ArchiveFormat.zip,
-          archiveCommandTimeout: Duration(minutes: 2),
-          sha256: "unused",
-          archiveBinaryName: "unused",
-          layout: RuntimeArchiveLayout.packageDirectory,
-        ),
+        asset: const DirectBinaryRuntimeAsset(assetName: "not-official.exe", sha256: "unused"),
       ),
       throwsArgumentError,
     );
