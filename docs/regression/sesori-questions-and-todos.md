@@ -32,7 +32,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   `POST /inbox/page/open` reads a page (and still locks it against added questions), and `POST /inbox/item/read`
   reads an item or marks it unread without touching that lock. Sesori replacing or adding to a page, or changing a
   To-do, makes it unread again. `POST /inbox/item/snooze` puts an item away until a UTC time the app chose; the
-  bridge's 30-second check-in pass brings it back unread once that time came, and pushes "Reminder: <title>" once, as urgent under the Questions and To-dos notification setting, so only a device set to Off misses it. Every such change sends
+  bridge's 30-second check-in pass brings it back unread once that time came (an item settled meanwhile only loses its snooze), and pushes "Reminder: <title>" once, as urgent under the Questions and To-dos notification setting, so only a device set to Off misses it. Every such change sends
   `sesori.inbox.counts`; it and `GET /inbox` carry `unread`, the waiting items that are unread and not snoozed. Items from before
   read state (schema v56) read as read, except open approvals.
 - With nothing waiting, the Inbox says "Nothing waits for you."; the line stays above the Answered and Closed

@@ -2792,6 +2792,43 @@ void main() {
       expect(reminders, hasLength(1), reason: "an item is reminded once");
     });
 
+    test("Sesori adding questions to a read page makes it unread and says so", () async {
+      final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      await service.setRead(kind: SesoriInboxItemKind.page, id: pageId, read: true);
+      expect(await unreadAfterEvents(), 0);
+
+      expect(await addQuestion(pageId: pageId, questionId: "q2"), isA<InboxPageWritten>());
+      expect((await pages.find(id: pageId))?.readAt, isNull);
+      expect(await unreadAfterEvents(), 1, reason: "the counts go out as for any change");
+    });
+
+    test("an item settled during its snooze loses the snooze without a reminder or turning unread", () async {
+      final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      final todo = await fileTodo();
+      await service.openPage(pageId: pageId);
+      await service.setRead(kind: SesoriInboxItemKind.todo, id: todo.id, read: true);
+      final past = DateTime.utc(2026, 12, 8, 8);
+      await service.snooze(kind: SesoriInboxItemKind.page, id: pageId, until: past);
+      await service.snooze(kind: SesoriInboxItemKind.todo, id: todo.id, until: past);
+      await service.rejectPage(pageId: pageId, note: null);
+      await service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
+
+      final reminders = <InboxItemPush>[];
+      final reminded = service.remindedItems.listen(reminders.add);
+      addTearDown(reminded.cancel);
+      await pumpEventQueue();
+      final countsBefore = counts.length;
+      await service.resolveDueSnoozes();
+      await pumpEventQueue();
+
+      expect(reminders, isEmpty);
+      expect(counts.length, countsBefore, reason: "no waiting item woke");
+      final page = await pages.find(id: pageId);
+      final settled = await todos.find(id: todo.id);
+      expect((page?.snoozedUntil, settled?.snoozedUntil), (null, null));
+      expect([page?.readAt, settled?.readAt], everyElement(isNotNull), reason: "neither turned unread");
+    });
+
     test("the read and snooze routes act on either kind and refuse unknown items", () async {
       final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
       final todo = await fileTodo();

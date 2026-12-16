@@ -134,14 +134,18 @@ class SesoriQuestionPageDao({required AppDatabase database})
     return rows.firstOrNull;
   }
 
-  /// Ends every snooze due at [now] and marks those pages unread. Returns the
-  /// woken rows.
-  Future<List<SesoriQuestionPageDto>> wakeSnoozed({required int now}) {
-    final statement = update(sesoriQuestionPagesTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now));
-    return statement.writeReturning(
-      const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null), readAt: Value(null)),
-    );
-  }
+  /// Ends every snooze due at [now] and marks the pending pages among them
+  /// unread. Returns those woken pending rows.
+  Future<List<SesoriQuestionPageDto>> wakeSnoozed({required int now}) => transaction(() async {
+    final pending = sesoriQuestionPagesTable.status.equalsValue(SesoriQuestionPageStatus.pending);
+    // A page settled during its snooze only loses it: it is neither unread nor reminded.
+    await (update(sesoriQuestionPagesTable)
+          ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & pending.not()))
+        .write(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null)));
+    return await (update(sesoriQuestionPagesTable)
+          ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & pending))
+        .writeReturning(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null), readAt: Value(null)));
+  });
 
   /// Replaces the content of page [id] while it is pending, unopened and
   /// still at [revision], and moves it to the next revision. Returns whether

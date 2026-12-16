@@ -390,6 +390,8 @@ class InboxService({
       case QuestionPageExtension.added:
         final extended = await _pages.find(id: pageId);
         if (extended == null) throw const InboxRefusedException(reason: InboxRefusal.unknownPage);
+        // The added questions make the page unread again.
+        await _emitCounts(profileId: extended.profileId);
         return InboxPageWritten(page: extended);
       case QuestionPageExtension.opened:
         refusal = InboxRefusal.pageOpened;
@@ -878,10 +880,10 @@ class InboxService({
     return true;
   }
 
-  /// Ends every snooze whose time came: those items come back unread, each
+  /// Ends every snooze whose time came: waiting items come back unread, each
   /// touched profile's counts go out, and each item is reminded once. A
   /// woken item's snooze is cleared in the same write, so a later pass never
-  /// reminds it again.
+  /// reminds it again. An item settled during its snooze only loses it.
   Future<void> resolveDueSnoozes() async {
     final (pages, todos) = await (_pages.wakeSnoozed(), _todos.wakeSnoozed()).wait;
     final woken = [
