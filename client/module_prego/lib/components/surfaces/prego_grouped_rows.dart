@@ -30,6 +30,9 @@ const double _pointerRowMinHeight = 44.0;
 const double _pointerTallRowMinHeight = 56.0;
 const double _pointerLeadingIconSize = 16.0;
 
+/// The [PregoGroupedRow.iconDot]'s diameter.
+const double _iconDotSize = 8.0;
+
 /// How long the leading glyph and the busy spinner take to swap.
 const Duration _busySwapDuration = Duration(milliseconds: 180);
 
@@ -109,6 +112,10 @@ class const PregoGroupedRow({
   /// action is under way. The row keeps its size and stays tappable.
   final bool busy = false,
 
+  /// A small dot in this colour on [icon]'s top end corner, such as an unread
+  /// mark; none when null. Ignored when [leading] is provided.
+  required final Color? iconDot,
+
   /// Custom leading widget (e.g. an avatar). Takes precedence over [icon].
   final Widget? leading,
 
@@ -142,14 +149,37 @@ class const PregoGroupedRow({
         switch (icon) {
           final glyph? => SizedBox(
             width: _leadingSlotWidth,
-            child: AnimatedSwitcher(
-              duration: prefersReducedMotion(context) ? Duration.zero : _busySwapDuration,
-              child: busy
-                  ? SizedBox.square(
-                      dimension: glyphSize,
-                      child: const PregoActivityIndicator(color: null),
-                    )
-                  : Icon(glyph, size: glyphSize, color: prego.colors.textTertiary),
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                AnimatedSwitcher(
+                  duration: prefersReducedMotion(context) ? Duration.zero : _busySwapDuration,
+                  child: busy
+                      ? SizedBox.square(
+                          dimension: glyphSize,
+                          child: const PregoActivityIndicator(color: null),
+                        )
+                      : Icon(glyph, size: glyphSize, color: prego.colors.textTertiary),
+                ),
+                PositionedDirectional(
+                  top: 0,
+                  end: 0,
+                  child: AnimatedSwitcher(
+                    duration: prefersReducedMotion(context) ? Duration.zero : _busySwapDuration,
+                    child: switch (iconDot) {
+                      final dot? => SizedBox.square(
+                        key: const Key("prego-grouped-row-icon-dot"),
+                        dimension: _iconDotSize,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                        ),
+                      ),
+                      null => const SizedBox.square(dimension: _iconDotSize),
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
           null => null,

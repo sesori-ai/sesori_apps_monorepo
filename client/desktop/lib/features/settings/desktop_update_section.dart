@@ -24,6 +24,7 @@ class const DesktopUpdateSection({super.key}) extends StatelessWidget {
         DesktopUpdateUnavailable(reason: DesktopUpdateUnavailableReason.developmentBuild) => PregoGroupedRows(
           children: [
             PregoGroupedRow(
+              iconDot: null,
               icon: TablerRegular.download,
               title: Text(loc.desktopUpdatesDevelopmentBuild),
               subtitle: Text(loc.desktopUpdatesDevelopmentBuildDescription),
@@ -52,6 +53,7 @@ class const _AutomaticUpdateRows({required final DesktopUpdateReady? ready}) ext
       children: [
         MergeSemantics(
           child: PregoGroupedRow(
+            iconDot: null,
             icon: TablerRegular.refresh,
             title: Text(loc.desktopUpdatesAutomatic),
             subtitle: Text(loc.desktopUpdatesAutomaticDescription),
@@ -107,6 +109,7 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
     };
     final Duration duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180);
     return PregoGroupedRow(
+      iconDot: null,
       icon: TablerRegular.cloud_download,
       title: Text(loc.desktopUpdatesCheck),
       subtitle: PregoAnimatedSize(
@@ -178,6 +181,7 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
       // An empty message shows no tooltip while the restart can run.
       message: lockedReason ?? "",
       child: PregoGroupedRow(
+        iconDot: null,
         icon: TablerRegular.rotate_clockwise,
         title: Text(loc.desktopUpdatesRestart),
         subtitle: Text(loc.desktopUpdatesRestartDescription(version)),

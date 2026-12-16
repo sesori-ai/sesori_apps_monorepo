@@ -122,6 +122,7 @@ class const _SecretRow({required final SesoriSecretSummary secret, required fina
               ),
     ].join(" · ");
     return PregoGroupedRow(
+      iconDot: null,
       key: ValueKey("secret-${secret.id}"),
       icon: icon,
       title: Row(

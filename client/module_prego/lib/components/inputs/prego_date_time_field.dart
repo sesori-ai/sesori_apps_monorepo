@@ -40,6 +40,7 @@ class const PregoDateTimeField({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PregoGroupedRow(
+    iconDot: null,
     icon: icon,
     title: Text(label),
     trailing: Text(

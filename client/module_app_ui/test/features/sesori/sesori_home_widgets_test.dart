@@ -137,12 +137,31 @@ void main() {
       await tester.pumpWidget(bar(counts: null));
       final before = layout();
 
-      await tester.pumpWidget(bar(counts: const InboxCounts(profileId: "main", questions: 3, todos: 120)));
+      await tester.pumpWidget(
+        bar(
+          counts: const InboxCounts(
+            profileId: "main",
+            questions: 3,
+            todos: 120,
+            unread: null,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text("99+"), findsWidgets, reason: "the Inbox counts pages and To-dos together");
       expect(layout(), before);
       expect(find.bySemanticsLabel("Inbox, 123 waiting"), findsOneWidget);
+    });
+
+    testWidgets("a badge of unread items says unread, not waiting", (tester) async {
+      await tester.pumpWidget(
+        bar(counts: const InboxCounts(profileId: "main", questions: 3, todos: 4, unread: 2)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsLabel("Inbox, 2 unread"), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp("waiting")), findsNothing);
     });
 
     testWidgets("reports the tapped tab", (tester) async {

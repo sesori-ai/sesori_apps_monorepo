@@ -373,9 +373,10 @@ class const _TabStrip({
         DesktopSidePanelTab.pullRequests => TablerLight.git_pull_request,
       },
       count: switch ((tab, counts)) {
-        (DesktopSidePanelTab.inbox, final counts?) => counts.questions + counts.todos,
+        (DesktopSidePanelTab.inbox, final counts?) => counts.badge,
         _ => 0,
       },
+      countsUnread: tab == DesktopSidePanelTab.inbox && counts?.unread != null,
       isSelected: tab == selected,
       onPressed: () => onSelect(tab),
     );
@@ -408,6 +409,9 @@ class const _TabButton({
   /// Shown instead of [label], which becomes its tooltip.
   required final IconData? icon,
   required final int count,
+
+  /// Whether [count] is of unread items rather than every waiting one.
+  required final bool countsUnread,
   required final bool isSelected,
   required final VoidCallback onPressed,
 }) extends StatelessWidget {
@@ -443,7 +447,11 @@ class const _TabButton({
       child: Semantics(
         button: true,
         selected: isSelected,
-        label: count > 0 ? loc.sesoriTabWaiting(label, count) : label,
+        label: switch ((count > 0, countsUnread)) {
+          (false, _) => label,
+          (true, true) => loc.sesoriTabUnread(label, count),
+          (true, false) => loc.sesoriTabWaiting(label, count),
+        },
         onTap: onPressed,
         excludeSemantics: true,
         child: InkWell(

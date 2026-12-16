@@ -70,6 +70,7 @@ class const BridgeSettingsSection({
         (
           "harnesses",
           PregoGroupedRow(
+            iconDot: null,
             icon: TablerRegular.plug,
             title: Text(context.loc.settingsHarnessesTitle),
             trailing: const Icon(TablerRegular.chevron_right),
@@ -79,6 +80,7 @@ class const BridgeSettingsSection({
       (
         "secrets",
         PregoGroupedRow(
+          iconDot: null,
           key: const Key("bridge-settings-secrets"),
           icon: TablerRegular.key,
           title: Text(context.loc.settingsSecretsTitle),
@@ -153,6 +155,7 @@ class const _YoloSettingsRow() extends StatelessWidget {
 
     return MergeSemantics(
       child: PregoGroupedRow(
+        iconDot: null,
         key: const Key("yolo_setting"),
         icon: YoloChip.icon,
         title: Text(context.loc.settingsYoloTitle),
@@ -210,6 +213,7 @@ class const _PreventSleepSettingsRow() extends StatelessWidget {
 
     return MergeSemantics(
       child: PregoGroupedRow(
+        iconDot: null,
         key: const Key("prevent_sleep_setting"),
         icon: TablerRegular.coffee,
         title: Text(context.loc.settingsPreventSleepTitle),
@@ -287,6 +291,7 @@ class const _ReleaseTrackSettingsRow() extends StatelessWidget {
 
     return MergeSemantics(
       child: PregoGroupedRow(
+        iconDot: null,
         key: const Key("release_track_setting"),
         icon: TablerRegular.flask,
         title: Text(context.loc.settingsReleaseTrackTitle),

@@ -20,6 +20,7 @@ class const DesktopAttentionPreferenceSection({super.key}) extends StatelessWidg
       child: PregoGroupedRows(
         children: [
           PregoGroupedRow(
+            iconDot: null,
             icon: TablerRegular.bell,
             title: Text(context.loc.notificationCategoryAiInteraction),
             subtitle: Text(context.loc.notificationCategoryAiInteractionDescription),

@@ -252,6 +252,7 @@ class const _NotificationToggleRow({
     // description, state) instead of an unlabelled switch beside plain text.
     return MergeSemantics(
       child: PregoGroupedRow(
+        iconDot: null,
         title: Text(title),
         subtitle: subtitle != null ? Text(subtitle) : null,
         trailing: trailing,
@@ -275,6 +276,7 @@ class const _InboxThresholdRow({
 
     return MergeSemantics(
       child: PregoGroupedRow(
+        iconDot: null,
         key: const Key("notification_inbox_threshold"),
         title: Text(loc.notificationInboxThreshold),
         subtitle: label != null ? Text(label) : null,
@@ -328,6 +330,7 @@ class const _InboxThresholdOptions({
             for (final (:threshold, :label) in _inboxThresholdChoices(loc: loc))
               MergeSemantics(
                 child: PregoGroupedRow(
+                  iconDot: null,
                   key: Key("notification_inbox_threshold_${threshold.name}"),
                   title: Text(label),
                   subtitle: threshold == NotificationInboxThreshold.high

@@ -25,6 +25,7 @@ class const AccountRow({
     final hasUsername = username != null && username.isNotEmpty;
 
     return PregoGroupedRow(
+      iconDot: null,
       leading: const PregoAvatarUser(),
       leadingWidth: 40,
       title: hasUsername ? Text(username, overflow: TextOverflow.ellipsis) : provider,

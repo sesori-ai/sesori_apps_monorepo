@@ -88,7 +88,17 @@ void main() {
 
     final response = await repository.loadCounts(profileId: "main");
 
-    expect(response, ApiResponse.success(const InboxCounts(profileId: "main", questions: 2, todos: 1)));
+    expect(
+      response,
+      ApiResponse.success(
+        const InboxCounts(
+          profileId: "main",
+          questions: 2,
+          todos: 1,
+          unread: null,
+        ),
+      ),
+    );
   });
 
   test("passes a failed load on", () async {
@@ -139,9 +149,9 @@ void main() {
 
     expect(
       await repository.findPage(profileId: "main", pageId: "old"),
-      ApiResponse<SesoriInboxPage?>.success(rejected),
+      ApiResponse<InboxPageFound?>.success((page: rejected, tracksRead: false)),
     );
-    expect(await repository.findPage(profileId: "main", pageId: "gone"), ApiResponse<SesoriInboxPage?>.success(null));
+    expect(await repository.findPage(profileId: "main", pageId: "gone"), ApiResponse<InboxPageFound?>.success(null));
   });
 
   test("turns the bridge's count events into counts and ignores other events", () async {
@@ -163,6 +173,29 @@ void main() {
       );
     await pumpEventQueue();
 
-    expect(counts, const [InboxCounts(profileId: "main", questions: 3, todos: 0)]);
+    expect(counts, const [
+      InboxCounts(
+        profileId: "main",
+        questions: 3,
+        todos: 0,
+        unread: null,
+      ),
+    ]);
+  });
+
+  test("the badge counts unread items, or every waiting one from a bridge without read state", () {
+    expect(const InboxCounts(profileId: "main", questions: 3, todos: 2, unread: 1).badge, 1);
+    expect(const InboxCounts(profileId: "main", questions: 3, todos: 2, unread: 0).badge, 0);
+    expect(const InboxCounts(profileId: "main", questions: 3, todos: 2, unread: null).badge, 5);
+  });
+
+  test("marks an item read or unread through the bridge's read route", () async {
+    const request = SetInboxItemReadRequest(kind: SesoriInboxItemKind.page, id: "p1", read: false);
+    when(() => api.setItemRead(request: request))
+        .thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    expect(
+      await repository.setRead(kind: SesoriInboxItemKind.page, id: "p1", read: false),
+      ApiResponse.success(const SuccessEmptyResponse()),
+    );
   });
 }

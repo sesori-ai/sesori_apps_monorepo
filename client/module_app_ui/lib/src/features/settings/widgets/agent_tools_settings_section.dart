@@ -111,6 +111,7 @@ class const _AgentToolsCard({
     const master = AgentToolsMasterSwitch();
     final masterRow = MergeSemantics(
       child: PregoGroupedRow(
+        iconDot: null,
         key: const Key("agent_tools_setting"),
         icon: TablerRegular.tools,
         title: Text(loc.settingsAgentToolsTitle),
@@ -180,6 +181,7 @@ class const _AgentToolsCard({
       curve: transcriptMotionCurve,
       child: MergeSemantics(
         child: PregoGroupedRow(
+          iconDot: null,
           title: Text(group.title),
           subtitle: Text(subtitle),
           trailing: IgnorePointer(ignoring: !masterOn, child: trailing),

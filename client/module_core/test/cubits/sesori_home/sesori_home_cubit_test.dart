@@ -73,8 +73,18 @@ void main() {
     status = BehaviorSubject.seeded(_connected());
     countChanges = StreamController<InboxCounts>.broadcast();
     storedCounts = {
-      "main": const InboxCounts(profileId: "main", questions: 2, todos: 1),
-      "work": const InboxCounts(profileId: "work", questions: 0, todos: 4),
+      "main": const InboxCounts(
+        profileId: "main",
+        questions: 2,
+        todos: 1,
+        unread: null,
+      ),
+      "work": const InboxCounts(
+        profileId: "work",
+        questions: 0,
+        todos: 4,
+        unread: null,
+      ),
     };
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
     when(() => profileService.refresh()).thenAnswer((_) async {});
@@ -146,15 +156,34 @@ void main() {
     await pumpEventQueue();
 
     countChanges
-      ..add(const InboxCounts(profileId: "work", questions: 9, todos: 9))
-      ..add(const InboxCounts(profileId: "main", questions: 3, todos: 0));
+      ..add(
+        const InboxCounts(
+          profileId: "work",
+          questions: 9,
+          todos: 9,
+          unread: null,
+        ),
+      )
+      ..add(
+        const InboxCounts(
+          profileId: "main",
+          questions: 3,
+          todos: 0,
+          unread: null,
+        ),
+      );
     await pumpEventQueue();
 
     expect(
       cubit.state,
       const SesoriHomeState.chat(
         profile: _main,
-        counts: InboxCounts(profileId: "main", questions: 3, todos: 0),
+        counts: InboxCounts(
+          profileId: "main",
+          questions: 3,
+          todos: 0,
+          unread: null,
+        ),
       ),
     );
   });
@@ -164,7 +193,12 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
-    storedCounts["main"] = const InboxCounts(profileId: "main", questions: 5, todos: 2);
+    storedCounts["main"] = const InboxCounts(
+      profileId: "main",
+      questions: 5,
+      todos: 2,
+      unread: null,
+    );
     status
       ..add(
         const ConnectionStatus.reconnecting(
@@ -275,16 +309,37 @@ void main() {
     computer.add(_ready(profile: _main));
     final cubit = createCubit();
 
-    countChanges.add(const InboxCounts(profileId: "main", questions: 7, todos: 7));
+    countChanges.add(
+      const InboxCounts(
+        profileId: "main",
+        questions: 7,
+        todos: 7,
+        unread: null,
+      ),
+    );
     await pumpEventQueue();
-    load.complete(ApiResponse.success(const InboxCounts(profileId: "main", questions: 1, todos: 1)));
+    load.complete(
+      ApiResponse.success(
+        const InboxCounts(
+          profileId: "main",
+          questions: 1,
+          todos: 1,
+          unread: null,
+        ),
+      ),
+    );
     await pumpEventQueue();
 
     expect(
       cubit.state,
       const SesoriHomeState.chat(
         profile: _main,
-        counts: InboxCounts(profileId: "main", questions: 7, todos: 7),
+        counts: InboxCounts(
+          profileId: "main",
+          questions: 7,
+          todos: 7,
+          unread: null,
+        ),
       ),
     );
   });

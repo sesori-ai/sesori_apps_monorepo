@@ -51,6 +51,7 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
                   child: PregoGroupedRows(
                     children: [
                       PregoGroupedRow(
+                        iconDot: null,
                         icon: TablerRegular.palette,
                         // A wrap rather than a trailing slot: at large text sizes the
                         // segments drop below the label instead of overflowing.
@@ -66,6 +67,7 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
                         ),
                       ),
                       PregoGroupedRow(
+                        iconDot: null,
                         icon: TablerRegular.typography,
                         title: SizedBox(
                           width: double.infinity,
@@ -87,6 +89,7 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
                     children: [
                       MergeSemantics(
                         child: PregoGroupedRow(
+                          iconDot: null,
                           icon: TablerRegular.power,
                           title: Text(loc.desktopSettingsLaunchAtLogin),
                           subtitle: Text(loc.desktopSettingsLaunchAtLoginDescription),

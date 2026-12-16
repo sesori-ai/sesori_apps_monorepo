@@ -187,6 +187,7 @@ class const _Catalog({required final McpInventorySnapshot inventory}) extends St
           itemBuilder: (context, index) {
             final server = servers[index];
             return PregoGroupedRow(
+              iconDot: null,
               key: ValueKey(server.serverTarget),
               title: Text(server.name),
               subtitle: Text(_connection(connection: server.connection, loc: loc)),
@@ -219,6 +220,7 @@ class const _Catalog({required final McpInventorySnapshot inventory}) extends St
                   McpConnectorOfferAvailability.unavailable => loc.mcpUnavailable,
                 };
                 final row = PregoGroupedRow(
+                  iconDot: null,
                   title: Text(offer.name),
                   subtitle: stacked && button != null
                       ? Column(
@@ -420,10 +422,12 @@ class const _ServerDetails({required final McpServerTarget target, required fina
           color: context.prego.colors.bgSurface2,
           children: [
             PregoGroupedRow(
+              iconDot: null,
               title: Text(loc.mcpConnection),
               subtitle: Text(_connection(connection: server.connection, loc: loc)),
             ),
             PregoGroupedRow(
+              iconDot: null,
               title: Text(loc.mcpAuthorization),
               subtitle: Text(switch (server.authorization) {
                 McpAuthorizationState.unknown => loc.mcpUnknown,
@@ -433,8 +437,9 @@ class const _ServerDetails({required final McpServerTarget target, required fina
               }),
             ),
             if (server.endpointOrigin case final origin?)
-              PregoGroupedRow(title: Text(loc.mcpOrigin), subtitle: Text(origin)),
+              PregoGroupedRow(iconDot: null, title: Text(loc.mcpOrigin), subtitle: Text(origin)),
             PregoGroupedRow(
+              iconDot: null,
               title: Text(loc.mcpConfiguration),
               subtitle: Text(switch (server.configuration?.scope) {
                 null || McpConfigurationScope.unknown => loc.mcpUnknown,
@@ -444,6 +449,7 @@ class const _ServerDetails({required final McpServerTarget target, required fina
               }),
             ),
             PregoGroupedRow(
+              iconDot: null,
               title: Text(loc.mcpConfigurationAccess),
               subtitle: Text(switch (server.configuration?.mutability) {
                 null || McpConfigurationMutability.unknown => loc.mcpUnknown,
@@ -462,6 +468,7 @@ class const _ServerDetails({required final McpServerTarget target, required fina
               children: [
                 for (final tool in tools)
                   PregoGroupedRow(
+                    iconDot: null,
                     title: Text(tool.name),
                     subtitle: switch (tool.description) {
                       final description? => Text(description),

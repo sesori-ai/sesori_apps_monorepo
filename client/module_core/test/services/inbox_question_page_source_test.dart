@@ -42,19 +42,30 @@ const _page = PendingPage(
   ],
 );
 
-SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState state, int revision = 0}) =>
-    SesoriInboxPage(
-      page: _page,
-      priority: SesoriInboxPriority.normal,
-      forAgent: null,
-      createdAt: 1,
-      openedAt: openedAt,
-      updatedAt: null,
-      revision: revision,
-      state: state,
-      readAt: null,
-      snoozedUntil: null,
-    );
+SesoriInboxPage _entry({
+  required int? openedAt,
+  required SesoriInboxPageState state,
+  int revision = 0,
+  int? readAt,
+}) => SesoriInboxPage(
+  page: _page,
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  openedAt: openedAt,
+  updatedAt: null,
+  revision: revision,
+  state: state,
+  readAt: readAt,
+  snoozedUntil: null,
+);
+
+/// [page] as the repository finds it, from a bridge that keeps read state
+/// when [tracksRead].
+InboxPageFound? _found({required SesoriInboxPage? page, required bool tracksRead}) => switch (page) {
+  final page? => (page: page, tracksRead: tracksRead),
+  null => null,
+};
 
 void main() {
   late _MockInboxRepository repository;
@@ -75,9 +86,9 @@ void main() {
     ),
   );
 
-  void inboxHas({required List<SesoriInboxPage> pages}) => when(
+  void inboxHas({required List<SesoriInboxPage> pages, bool tracksRead = false}) => when(
     () => repository.findPage(profileId: "main", pageId: "page"),
-  ).thenAnswer((_) async => ApiResponse.success(pages.firstOrNull));
+  ).thenAnswer((_) async => ApiResponse.success(_found(page: pages.firstOrNull, tracksRead: tracksRead)));
 
   setUpAll(registerAllFallbackValues);
 
@@ -108,12 +119,31 @@ void main() {
     expectNothingReported();
   });
 
+  test("reads an opened page that is unread again, without reporting a new open", () async {
+    inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())], tracksRead: true);
+    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
+    verify(() => repository.openPage(pageId: "page")).called(1);
+    expectNothingReported();
+
+    inboxHas(pages: [_entry(openedAt: 2, readAt: 3, state: const SesoriInboxPageState.pending())], tracksRead: true);
+    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
+    verifyNever(() => repository.openPage(pageId: "page"));
+  });
+
+  test("still shows an unread page when reading it fails", () async {
+    inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())], tracksRead: true);
+    when(() => repository.openPage(pageId: "page")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
+  });
+
   test("reports the open even when the load after opening fails", () async {
     var loads = 0;
     when(() => repository.findPage(profileId: "main", pageId: "page")).thenAnswer((_) async {
       loads++;
       return loads == 1
-          ? ApiResponse.success(_entry(openedAt: null, state: const SesoriInboxPageState.pending()))
+          ? ApiResponse.success(
+              _found(page: _entry(openedAt: null, state: const SesoriInboxPageState.pending()), tracksRead: false),
+            )
           : ApiResponse.error(ApiError.generic());
     });
     await expectLater(source.lookup(), throwsA(isA<ApiError>()));
@@ -155,7 +185,7 @@ void main() {
     ];
     when(
       () => repository.findPage(profileId: "main", pageId: "page"),
-    ).thenAnswer((_) async => ApiResponse.success(loads.removeAt(0)));
+    ).thenAnswer((_) async => ApiResponse.success(_found(page: loads.removeAt(0), tracksRead: false)));
     expect(await source.lookup(), const QuestionPageLookup.pending(page: frozen));
     // It counts the questions of the page the user sees.
     expect(reported(), [

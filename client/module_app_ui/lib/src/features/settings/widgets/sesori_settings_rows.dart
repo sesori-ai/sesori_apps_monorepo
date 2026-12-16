@@ -12,6 +12,7 @@ import "../../../extensions/build_context_x.dart";
 class const SesoriSettingsLoadingRow({super.key, required final String title}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PregoGroupedRow(
+    iconDot: null,
     icon: TablerRegular.loader_2,
     title: Text(title),
     trailing: const PregoActivityIndicator(color: null),
@@ -22,6 +23,7 @@ class const SesoriSettingsLoadingRow({super.key, required final String title}) e
 class const SesoriSettingsFailedRow({super.key, required final String title}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PregoGroupedRow(
+    iconDot: null,
     icon: TablerRegular.alert_circle,
     title: Text(title),
     trailing: PregoButtonsSolid(

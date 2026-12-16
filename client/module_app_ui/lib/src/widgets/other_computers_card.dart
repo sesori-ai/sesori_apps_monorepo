@@ -57,6 +57,7 @@ class const OtherComputersCard({
     if (online.isEmpty) {
       return [
         PregoGroupedRow(
+          iconDot: null,
           title: Text(
             context.loc.projectsBridgeOfflineNoOtherComputersOnline,
             style: TextStyle(color: context.prego.colors.textTertiary),
@@ -68,6 +69,7 @@ class const OtherComputersCard({
     return [
       for (final computer in online.take(_listedLimit))
         PregoGroupedRow(
+          iconDot: null,
           key: ValueKey("other-computer-${computer.id}"),
           icon: ComputerMenu.platformIcon(platform: computer.platform),
           title: Text(computer.name),
@@ -82,6 +84,7 @@ class const OtherComputersCard({
           onManageComputers: null,
           currentFirst: false,
           triggerBuilder: (context, toggle) => PregoGroupedRow(
+            iconDot: null,
             title: Text(context.loc.projectsBridgeOfflineMoreComputers(unlisted)),
             trailing: const Icon(TablerRegular.chevron_down),
             onTap: toggle,

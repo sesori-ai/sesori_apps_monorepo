@@ -111,6 +111,7 @@ class _SesoriDoneWorkSectionState() extends State<SesoriDoneWorkSection> {
                   children: [
                     for (final item in widget.doneItems)
                       PregoGroupedRow(
+                        iconDot: null,
                         key: Key("sesori-agent-done-${item.id}"),
                         icon: TablerRegular.circle_check,
                         title: Text(item.name),

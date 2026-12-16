@@ -12,7 +12,7 @@ class const PregoGroupedNoticeRow({
   @override
   Widget build(BuildContext context) {
     return PregoGroupedRows(
-      children: [PregoGroupedRow(icon: icon, title: title, subtitle: subtitle, trailing: trailing)],
+      children: [PregoGroupedRow(iconDot: null, icon: icon, title: title, subtitle: subtitle, trailing: trailing)],
     );
   }
 }

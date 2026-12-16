@@ -248,6 +248,7 @@ class const _SesoriPullRequestDetail({
         PregoGroupedRows(
           children: [
             PregoGroupedRow(
+              iconDot: null,
               key: const Key("sesori-pull-request-open-on-github"),
               icon: TablerRegular.brand_github,
               title: Text(loc.pullRequestWatchOpenOnGitHub),
@@ -257,6 +258,7 @@ class const _SesoriPullRequestDetail({
             // A merged pull request has nothing left to merge.
             if (stage != PullRequestWatchStage.merged)
               PregoGroupedRow(
+                iconDot: null,
                 key: const Key("sesori-pull-request-auto-merge"),
                 icon: TablerRegular.arrows_join,
                 title: Text(loc.pullRequestWatchAutoMergeSwitch),
@@ -282,6 +284,7 @@ class const _SesoriPullRequestDetail({
           PregoGroupedRows(
             children: [
               PregoGroupedRow(
+                iconDot: null,
                 key: const Key("sesori-pull-request-stop"),
                 leading: Icon(
                   TablerRegular.eye_off,

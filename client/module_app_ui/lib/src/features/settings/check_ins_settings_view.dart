@@ -132,6 +132,7 @@ class const _CheckInRows({required final SesoriCheckIns checkIns}) extends State
             onChanged: (minutes) => edit(settings.copyWith(cadenceMinutes: minutes)),
           ),
           PregoGroupedRow(
+            iconDot: null,
             icon: TablerRegular.moon,
             title: Text(loc.settingsCheckInsOnlyBetween),
             trailing: PregoSwitch(
@@ -170,6 +171,7 @@ class const _CheckInRows({required final SesoriCheckIns checkIns}) extends State
             onChanged: (cap) => edit(settings.copyWith(dailyCheckInCap: cap)),
           ),
           PregoGroupedRow(
+            iconDot: null,
             icon: TablerRegular.refresh,
             title: Text(loc.settingsCheckInsContinueAfterLimit),
             trailing: PregoSwitch(
@@ -203,6 +205,7 @@ class const _StepperRow({
     final lower = steps.reversed.where((step) => step < current).firstOrNull;
     final higher = steps.where((step) => step > current).firstOrNull;
     return PregoGroupedRow(
+      iconDot: null,
       icon: icon,
       title: Text(title),
       trailing: Row(
@@ -264,11 +267,12 @@ class const _AgentRows({
         SesoriSettingsAgentsLoading() => [SesoriSettingsLoadingRow(title: loc.settingsCheckInsAgents)],
         SesoriSettingsAgentsLoadFailed() => [SesoriSettingsFailedRow(title: loc.settingsCheckInsAgentsLoadFailed)],
         SesoriSettingsAgentsLoaded(skills: SesoriProfileSkills(agents: [])) => [
-          PregoGroupedRow(icon: TablerRegular.robot, title: Text(loc.settingsCheckInsNoAgents)),
+          PregoGroupedRow(iconDot: null, icon: TablerRegular.robot, title: Text(loc.settingsCheckInsNoAgents)),
         ],
         SesoriSettingsAgentsLoaded(skills: SesoriProfileSkills(:final agents)) => [
           for (final agent in agents)
             PregoGroupedRow(
+              iconDot: null,
               key: ValueKey("check-ins-agent-${agent.id}"),
               icon: TablerRegular.robot,
               title: Text(agent.name, maxLines: 1, overflow: TextOverflow.ellipsis),
