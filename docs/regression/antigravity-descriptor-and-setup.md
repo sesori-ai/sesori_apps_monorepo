@@ -10,46 +10,33 @@ contract, see [Google Antigravity in Sesori](../ANTIGRAVITY.md).
 - Shared client harness presentation shows Antigravity's official full-colour mark in both themes and the display
   name `Antigravity`. Asset provenance lives in `client/module_prego/BRAND_ASSETS.md`; brand-logo widget tests cover
   bundled image loading, sizing and decorative semantics. Harness behavior still uses the opaque plugin ID.
-- Setup inspection is bounded and inert. It checks the official sibling filenames, runs only the selected server's
-  `--version` command with a ten-second budget in the sanitized false-inheritance environment, and reads isolated
-  token-file presence without reading token contents. It does not create files, initialize ACP, prepare a browser
-  command or authenticate.
-- Runtime precedence is authoritative explicit pair, then PATH, then the installed managed-layout location. Empty POSIX
-  PATH entries continue to mean the current directory; Windows pair scans and executable-presence checks both inspect
-  the working directory before PATH and trim/unquote PATH entries when PATH is supplied. A missing PATH value never
-  consults ambient working-directory state. Managed selection requires both a missing PATH server candidate and separate
-  physical-absence evidence mapped through storage and repository layers. A harness-only directory does not shadow a
-  later server pair, but harness-only, incomplete, broken, unreadable or invalid final PATH evidence remains
-  authoritative. The current exact pair is package/server `1.5.2`, ACP 1. Setup recognizes the plain semantic
-  `Build label: 1.5.2` output and older `agy_acp_server_`-prefixed labels without exposing other build diagnostics.
-  Only the byte-exact current label reports ready; equal-precedence labels remain unknown. Documented pre-semver official
-  labels and earlier semantic releases order below that pin, while newer versions remain incompatible/unknown. Outdated PATH
-  setup uses the dedicated runtime-outdated state. PATH-authoritative unknown and managed storage, profile or probe
-  uncertainty use an install-blocked marker that suppresses Install in snapshots, direct command admission, and
-  startup-upgrade admission. Explicit pairs never fall through to managed.
-- Missing/rejected/boundary outcomes map to honest setup statuses and current-client authentication hints.
-  Both macOS architectures support inert inspection of explicit, PATH and managed pairs, with missing-runtime or
-  authentication guidance as appropriate.
-  A PATH storage failure retains its cause, stack and PATH context in local logs and blocks managed fallback. Version
-  API failures likewise retain their original cause and stack in the repository-domain outcome without crossing the
-  wire. Only verified server absence may select the managed pair; pair rejection and a missing sibling remain
-  non-error but authoritative. Install is advertised only without an explicit
-  override on macOS x64/arm64, Linux x64/arm64 and Windows x64/arm64. Eligible missing or
-  invalid PATH/managed setup guidance discloses the proprietary Google download and provides terms/documentation URLs.
-  The overview download icon opens detail; detail keeps that guidance visible before the explicit Install button. The
+- Setup inspection is bounded and inert. It resolves the binary, runs only its `--version` command (ten seconds, 60 on
+  Windows) in the sanitized false-inheritance environment, and checks that
+  `<stateDir>/profile/antigravity-cli/antigravity-oauth-token` exists without reading it. It does not create files,
+  initialize ACP or authenticate.
+- Runtime precedence is the authoritative explicit `bin`, else the managed binary at
+  `<stateDir>/antigravity/1.5.29/antigravity` (`antigravity.exe` on Windows). PATH is never searched: an `antigravity`
+  there is usually the Antigravity IDE launcher. Explicit binaries never fall through to managed.
+- The pin is `1.5.29`, ACP 1. `--version` prints bare `1.5.29`; only an exact match reports ready. Any other version or
+  a `--version` that exits non-zero is invalid ("The configured Antigravity runtime is not version 1.5.29. Fix it, then restart the
+  bridge." for an explicit binary, "The managed Antigravity runtime is invalid." for managed, plus reinstall guidance
+  when Install is available). A version probe that cannot run leaves managed setup install-blocked unknown ("The managed Antigravity runtime
+  could not be verified. Restart the bridge and retry."), which
+  suppresses Install in snapshots, direct command admission and startup-upgrade admission.
+- Setup states and hints: a missing explicit binary reports "Fix the configured Antigravity runtime, then restart the
+  bridge."; a missing managed binary offers Install with Google's terms and documentation links, or "Configure the
+  official Antigravity CLI binary, then retry setup detection." where Install is unavailable; storage failures report
+  "Antigravity setup could not be determined. Check the local runtime and retry."; a valid runtime without the token
+  file reports sign-in required with "Log in from Sesori."
+- Install is advertised only without an explicit override on macOS x64/arm64, Linux x64/arm64 and Windows x64/arm64.
+  The overview download icon opens detail; detail keeps the guidance visible before the explicit Install button. The
   app registry exposes `Antigravity` and namespaces the descriptor's bare `bin` option as `--antigravity-bin`; OpenCode
   remains the preferred default.
-- Linux installation checks `unzip -Z -h` for Info-ZIP/ZipInfo support before creating the download client or staging
-  files. A missing/incompatible extractor or preflight failure reports package-installation guidance locally and to the
-  client without downloading the archive. The command is bounded; abort is observed before and after it. Setup inspection
-  remains inert. macOS and Windows retain their existing extraction paths.
-- Provisioning and start prepare the same isolated profile before exact runtime probing. Every profile helper, probe and
-  live ACP process receives the sanitized environment with parent inheritance disabled. No ambient Google/Gemini
-  credential or browser override reaches those processes.
-- Authentication and live preparation receive scopes from the same plugin-root `HostJsonStore`, retaining its atomic
-  lock owner. Browser suppression invokes the backend-neutral `--internal-browser-noop` entrypoint; there is no CLI,
-  hidden-login or host-browser fallback. Callback HTTP construction is explicitly injected; production deliberately
-  uses `HttpClient.new`, while tests cannot fall through to a real loopback client.
+- Provisioning and start prepare the same isolated profile before exact runtime probing. Every probe, login and live
+  process receives the sanitized environment with parent inheritance disabled, plus
+  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` and `AGY_CLI_DISABLE_AUTO_UPDATE=1`. No ambient Google/Gemini credential or
+  browser override reaches those processes. The profile is passed as `--gemini-dir`, since `1.5.29` ignores
+  `GEMINI_HOME`.
 - The descriptor reuses the existing ACP bridge lifecycle. Agent exit resets the connection and pending state, lazy
   reconnect re-arms the existing exit watch, and shutdown awaits process cleanup. No second manager or lock is added.
 - The existing ACP configuration tracker is shared by options and the event mapper. Fresh sessions establish process
@@ -63,7 +50,8 @@ contract, see [Google Antigravity in Sesori](../ANTIGRAVITY.md).
 ## Failure signals and coverage
 
 Setup inspection writing state, reading token contents, launching anything except bounded `--version`, initializing ACP,
-weakening PATH or explicit-pair authority, inheriting ambient credentials, opening a browser, silently authenticating,
+selecting an `antigravity` from PATH, weakening explicit-binary authority, inheriting ambient credentials, silently
+authenticating,
 retaining stale configuration after reset,
 terminating best-effort provisioning on timeout, or omitting Antigravity from inventory are regressions. Advertising
 managed install with an explicit override, first installation without an explicit action,
@@ -74,31 +62,24 @@ preserve local diagnostics and settle as `ProvisionFailed`; explicit startup abo
 - **L1/L2:** app `plugin_registry_test.dart` and `run_command_catalog_import_test.dart` cover the exact registered ID,
   display name, plugin-owned identity, current-target management capabilities, OpenCode default, inert
   declaration and namespaced CLI option. `antigravity_plugin_descriptor_test.dart` owns target/override gating.
-  Active-runtime descriptor/authentication tests use a synthetic current-release initialize fixture; the historical
-  `1.0.0` capture remains a decoder observation, not evidence that the old runtime identity is currently accepted.
+  Active-runtime tests use a synthetic current-release initialize fixture; `antigravity_initialize_fixture_test.dart`
+  decodes the captured `official_initialize_1_5_29.json`.
   Client `harnesses_settings_screen_test.dart` covers overview-to-detail navigation without an install request and
   visible missing/invalid-runtime guidance before explicit installation. `antigravity_runtime_manifest_test.dart` covers
-  all six official assets, checksums, package-directory layout, conservative two-minute archive-command budget and
-  version directory. Release tests require an artifact for every host OS/architecture and verify both macOS launch specs.
+  all six official assets (single-binary `.tar.gz` on macOS/Linux, raw `.exe` on Windows), checksums, conservative
+  two-minute archive-command budget and version directory. Release tests require an artifact for every host
+  OS/architecture and verify the live and login launch arguments.
   `antigravity_profile_service_test.dart` covers read-only token-presence inspection and isolated preparation. `antigravity_session_options_service_test.dart` covers exact opaque fresh/existing defaults, acknowledged
   selection stamping, contradictory replies and atomic catalog/configuration reset. Shared ACP tracker coverage retains
   blank-as-absent behavior without normalizing valid opaque values.
-- **L3/L4:** `antigravity_plugin_descriptor_test.dart` covers inert explicit/PATH/managed inspection, shared root store,
-  sanitized setup/profile/probe/live inputs, PATH-pair authority, typed legacy/semantic version ordering, the short
-  setup-probe budget, exact-label readiness, and version metadata through profile failure,
-  managed capability/override/failure behavior, Linux extractor preflight failure, abort and download ordering, source
-  browser-noop invocation, abort, exit reset/reconnect and shutdown. The API, version-repository, setup-service, managed
-  authority and runtime-service suites cover inert version parsing, domain mapping, physical absence, PATH diagnostics,
-  and managed fallback. `antigravity_plugin_test.dart` covers exact
-  whitespace-bearing live/replay stamping and cold-reset resume before strict dispatch.
-- **L5 Full:** package `1.5.2` has independently computed hashes (matching the registry's published checksums), sibling
-  layouts and archived permissions for all six archives. A 2026-11-21 macOS arm64 run of the production managed install
-  pipeline (fresh HOME, no login, child processes network-denied) reached `ProvisionReady` with the archive digest
-  sentinel after its initialize-only validation accepted the exact `1.5.2` identity. A separate network-denied
-  initialize-only validation accepted the installed pair and rejected a `1.5.0` pair for its agent version; a
-  network-denied `--version` reported `Build label: 1.5.2`.
-  Earlier `1.2.1` macOS arm64 evidence passed native version/initialize/teardown in isolated, network-denied state;
-  that release's x64 archive passed hardened extraction and member/header checks. Those observations do not prove
-  current-target native execution. Native Intel/Linux/Windows managed installs, real personal OAuth, cross-target
-  launch/permissions, bridge import and tombstone behavior remain unverified. Automated registration/composition
+- **L3/L4:** `antigravity_plugin_descriptor_test.dart` covers inert explicit/managed inspection, sanitized
+  setup/profile/probe/live inputs, the short setup-probe budget, exact-version readiness, managed
+  capability/override/failure behavior, abort and download ordering, exit reset/reconnect and shutdown. The API,
+  version-repository, setup-service, managed authority and runtime-service suites cover bare version parsing, domain
+  mapping, explicit-over-managed precedence and that PATH is never consulted. `antigravity_plugin_test.dart` covers
+  exact whitespace-bearing live/replay stamping and cold-reset resume before strict dispatch.
+- **L5 Full:** all six `1.5.29` assets were downloaded and their sha256 and sizes pinned. Live `1.5.29` checks
+  confirmed bare `--version` output, the initialize identity and capabilities (`official_initialize_1_5_29.json`), and
+  `-32000` on an unauthenticated `session/new`. Native Linux/Windows managed installs, a completed personal sign-in,
+  cross-target launch/permissions, bridge import and tombstone behavior remain unverified. Automated registration/composition
   evidence does not replace them.

@@ -17,7 +17,7 @@ Claude Code sessions, Codex threads and Pi, Oh My Pi, Grok, GitHub Copilot, Anti
 sessions get the server. On Antigravity, a user session's `session/new`, `session/load` and `session/resume` also name
 it under `_meta.antigravity.eagerMcpServers`, so no lazy MCP config read asks an extra permission. The hidden
 catalog-discovery session gets neither the server nor the meta. The short-lived history process gets the meta with
-no server, and 1.5.2 skips an eager name it was not given. Hermes (0.22.3 and newer) sessions get it only while the
+no server, and Antigravity skips an eager name it was not given (seen on 1.5.2; 1.5.29 still honours the meta). Hermes (0.22.3 and newer) sessions get it only while the
 active Hermes profile has no MCP servers of its own, because a session given one breaks the profile's own servers
 ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), and DeepSeek sessions get it from adapter 0.3.0; their checks run headlessly against the endpoint. Per-harness status is in [harness capabilities](../HARNESS_CAPABILITIES.md).
 
@@ -1040,8 +1040,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 - The ACP release relies on the agent reconnecting a session's servers when a `session/load` changes their config.
   Oh My Pi 19.4.9 and Grok 1.0.30 were checked live: both relist with a fresh token, and both keep the old list on a
   reload with the same one. GitHub Copilot 1.0.124 was checked live: it refuses the reload, and after the close and
-  second load it relists. Antigravity 1.5.2 is not checked: it advertises no `session/close`, so if it refuses the
-  reload or keeps the old servers, the notice's turn runs on the old tool list. An agent that keeps a loaded session's
+  second load it relists. Antigravity 1.5.29 is not checked: it advertises `session/close`, so a refused reload takes the same close-and-load
+  path, but if it keeps the old servers, the notice's turn runs on the old tool list. An agent that keeps a loaded session's
   servers keeps its old tool list.
 - The OpenCode v2 socket swap was checked live once on OpenCode 2.4.6, driving `V2SesoriToolsService` with a stub
   grant and MCP server rather than a full bridge: a folder socket opened on a pre-setup grant was swapped, the

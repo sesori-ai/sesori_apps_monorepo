@@ -26,7 +26,6 @@ void main() {
       "Authorization: Bearer synthetic",
       "authorization_response=https://example.invalid",
       "state%3Dsynthetic",
-      "Open the following link to authenticate the ACP server: malformed",
       "token endpoint https://oauth2.googleapis.com/token?client_id=synthetic",
       "refresh-token: synthetic-secret",
     ]) {
@@ -36,7 +35,7 @@ void main() {
 
   test("retains useful non-sensitive auth, path, stack and process diagnostics", () {
     for (final line in [
-      "Runtime failed at /opt/antigravity/localharness_external: permission denied",
+      "Runtime failed at /opt/antigravity/antigravity: permission denied",
       "Traceback (most recent call last):",
       '  File "/agent/oauth.py", line 123, in refresh',
       "Failed to refresh token. Interactive login required.",

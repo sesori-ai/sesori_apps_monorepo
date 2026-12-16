@@ -4,33 +4,27 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
-import "../foundation/antigravity_authentication_budget.dart";
 import "../foundation/antigravity_identity.dart";
-import "../foundation/antigravity_release.dart";
+import "antigravity_login_process.dart";
 import "models/antigravity_initialize_dto.dart";
 import "models/antigravity_version_dto.dart";
 
-/// Layer-1 process boundary for the official Antigravity server.
+/// Layer-1 process boundary for the official Antigravity CLI.
 class AntigravityAcpApi({
   required final AcpProcessFactory _processFactory,
   required final AcpOutputInterceptor _stderrInterceptor,
   required final CommandExecutor _commands,
+  required final HostProcessService _processes,
+  final Duration _loginKillGrace = const Duration(seconds: 5),
 }) {
-  static final _buildLabelPattern = RegExp(
-    "^(?:(?:${RegExp.escape(AntigravityRelease.serverBuildLabelPrefix)})?"
-    r"[0-9]+(?:\.[0-9]+){2}(?:[-+][0-9A-Za-z.-]+)?|"
-    "${RegExp.escape(AntigravityRelease.serverBuildLabelPrefix)}"
-    r"[0-9]{8}_[0-9]{2}_RC[0-9]{2})$",
-  );
-
-  /// Reads a sanitized official build label without starting ACP or initializing state.
+  /// Reads the official semantic version without starting ACP or initializing state.
   Future<AntigravityVersionDto> version({
-    required String serverPath,
+    required String binaryPath,
     required Map<String, String> environment,
     required Duration timeout,
   }) async {
     final command = await _commands.run(
-      executable: serverPath,
+      executable: binaryPath,
       arguments: const ["--version"],
       workingDirectory: null,
       environment: environment,
@@ -38,8 +32,32 @@ class AntigravityAcpApi({
     );
     return AntigravityVersionDto(
       exitCode: command.exitCode,
-      buildLabel: _parseBuildLabel(output: command.stdout),
+      version: _parseVersion(output: command.stdout),
     );
+  }
+
+  /// Spawns `antigravity acp --login` for one sign-in attempt.
+  Future<AntigravityLoginProcess> startLogin({
+    required String binaryPath,
+    required List<String> arguments,
+    required Map<String, String> environment,
+  }) async {
+    final process = await _processes.spawn(
+      executable: binaryPath,
+      arguments: arguments,
+      environment: environment,
+      workingDirectory: null,
+      runInShell: false,
+      includeParentEnvironment: false,
+      lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: {}),
+    );
+    // A broken pipe surfaces here; the exit code reports the failure itself.
+    unawaited(
+      process.stdin.done.catchError(
+        (Object error, StackTrace stackTrace) => Log.w("[antigravity] login stdin closed", error, stackTrace),
+      ),
+    );
+    return AntigravityLoginProcess(process: process, processes: _processes, killGrace: _loginKillGrace);
   }
 
   Future<AntigravityInitializeDto> initializeOnly({
@@ -85,53 +103,6 @@ class AntigravityAcpApi({
     }
   }
 
-  /// Owns one interactive scratch process until authenticate settles or aborts.
-  Future<void> authenticate({
-    required AcpLaunchSpec launchSpec,
-    required AcpOutputInterceptor stdoutInterceptor,
-    required AntigravityAuthenticationBudget budget,
-  }) async {
-    budget.remaining;
-    final client = AcpStdioClient(
-      launchSpec: launchSpec,
-      processFactory: _processFactory,
-      stdoutInterceptor: stdoutInterceptor,
-      stderrInterceptor: _stderrInterceptor,
-      logTag: "antigravity-auth",
-    );
-    Future<void> run() async {
-      await client.connect();
-      final agent = AcpAgentApi(client: client);
-      await agent.initialize(
-        clientIdentity: AntigravityIdentity.acpClientIdentity,
-        formElicitation: false,
-        capabilityMeta: null,
-        authMethodId: null,
-        authMethodAllowlist: const {AntigravityRelease.personalOauthMethodId},
-        timeout: budget.remaining,
-      );
-    }
-
-    // Retain settlement even when abort wins during process spawn. Disposal
-    // makes a late connect reap its child, and completion must wait for that.
-    final settled = run().then<AsyncError?>(
-      (_) => null,
-      onError: AsyncError.new,
-    );
-    try {
-      final failure = await Future.any<AsyncError?>([
-        settled,
-        budget.abortSignal.whenAborted.then<AsyncError?>((_) => throw const PluginStartAbortedException()),
-      ]).timeout(budget.remaining);
-      if (failure != null) Error.throwWithStackTrace(failure.error, failure.stackTrace);
-    } finally {
-      await client.dispose();
-      // A closure-induced failure is secondary to the controlling abort/timeout.
-      await settled;
-    }
-    budget.remaining;
-  }
-
   Future<T> _awaitPhase<T>({
     required Future<T> operation,
     required Duration timeout,
@@ -149,15 +120,9 @@ class AntigravityAcpApi({
     );
   }
 
-  String? _parseBuildLabel({required String output}) {
-    const prefix = "Build label:";
-    for (final line in output.split("\n")) {
-      final trimmed = line.trim();
-      if (!trimmed.startsWith(prefix)) continue;
-      final buildLabel = trimmed.substring(prefix.length).trim();
-      return _buildLabelPattern.hasMatch(buildLabel) ? buildLabel : null;
-    }
-    return null;
+  String? _parseVersion({required String output}) {
+    final firstLine = output.trimLeft().split("\n").first.trim();
+    return SemanticVersion.tryParse(value: firstLine) == null ? null : firstLine;
   }
 
   Duration _remaining({required Duration timeout, required Stopwatch deadline}) {

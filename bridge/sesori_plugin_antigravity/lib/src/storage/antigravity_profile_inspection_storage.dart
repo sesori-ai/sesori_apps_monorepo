@@ -6,5 +6,5 @@ import "package:path/path.dart" as p;
 /// are never opened or decoded.
 class const AntigravityProfileInspectionStorage() {
   bool tokenExists({required String geminiHome}) =>
-      File(p.join(geminiHome, "antigravity-acp", "acp_token.json")).existsSync();
+      File(p.join(geminiHome, "antigravity-cli", "antigravity-oauth-token")).existsSync();
 }

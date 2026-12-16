@@ -7,12 +7,11 @@ import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "../foundation/antigravity_identity.dart";
 import "../foundation/antigravity_release.dart";
 
-/// Pinned managed-install facts for Google's official Antigravity ACP pair.
+/// Pinned managed-install facts for Google's official Antigravity CLI.
 ///
-/// Google's registry versions the package separately from the ACP server's
-/// initialize identity. Managed version directories use the registry package
-/// version, while [AntigravityRuntimeVersionValidator] validates the exact
-/// server identity and release through ACP initialize before placement.
+/// Managed version directories use the registry package version, while
+/// [AntigravityRuntimeVersionValidator] validates the exact server identity
+/// and release through ACP initialize before placement.
 class const AntigravityRuntimeManifest() extends RuntimeManifest {
   static final SemanticRuntimeVersion _version = SemanticRuntimeVersion.parse(
     value: AntigravityRelease.registryPackageVersion,
@@ -32,9 +31,11 @@ class const AntigravityRuntimeManifest() extends RuntimeManifest {
   @override
   String get installDocsUrl => "https://antigravity.google/docs/";
 
+  /// Sesori never selects an `antigravity` from PATH (that name is usually the
+  /// Antigravity IDE launcher); this name only places the managed binary.
   @override
   String get pathExecutableName =>
-      Platform.isWindows ? AntigravityRelease.windowsServerFileName : AntigravityRelease.posixServerFileName;
+      Platform.isWindows ? AntigravityRelease.windowsBinaryFileName : AntigravityRelease.posixBinaryFileName;
 
   @override
   String get binaryFileName => pathExecutableName;
@@ -49,15 +50,17 @@ class const AntigravityRuntimeManifest() extends RuntimeManifest {
   RuntimeVersion? parseVersion({required String value}) => SemanticRuntimeVersion.tryParse(value: value);
 
   @override
-  ArchiveRuntimeAsset assetFor({required PlatformTarget target}) {
+  RuntimeAsset assetFor({required PlatformTarget target}) {
     final artifact = AntigravityRelease.artifactFor(target: target);
+    final assetName = Uri.parse(artifact.url).pathSegments.last;
+    if (target.os == PlatformOs.windows) return DirectBinaryRuntimeAsset(assetName: assetName, sha256: artifact.sha256);
     return ArchiveRuntimeAsset(
-      assetName: Uri.parse(artifact.archiveUrl).pathSegments.last,
-      format: ArchiveFormat.zip,
+      assetName: assetName,
+      format: ArchiveFormat.tarGz,
       archiveCommandTimeout: archiveCommandTimeout,
-      sha256: artifact.archiveSha256,
-      archiveBinaryName: AntigravityRelease.serverFileName(target: target),
-      layout: RuntimeArchiveLayout.packageDirectory,
+      sha256: artifact.sha256,
+      archiveBinaryName: AntigravityRelease.posixBinaryFileName,
+      layout: RuntimeArchiveLayout.singleBinary,
     );
   }
 
@@ -65,20 +68,20 @@ class const AntigravityRuntimeManifest() extends RuntimeManifest {
   String downloadUrlFor({required RuntimeAsset asset}) {
     for (final byArchitecture in AntigravityRelease.artifacts.values) {
       for (final artifact in byArchitecture.values) {
-        if (Uri.parse(artifact.archiveUrl).pathSegments.last == asset.assetName) return artifact.archiveUrl;
+        if (Uri.parse(artifact.url).pathSegments.last == asset.assetName) return artifact.url;
       }
     }
-    throw ArgumentError.value(asset.assetName, "asset", "not an official Antigravity release archive");
+    throw ArgumentError.value(asset.assetName, "asset", "not an official Antigravity release asset");
   }
 
-  /// Exact managed server path for [target], including cross-target tests where
+  /// Exact managed binary path for [target], including cross-target tests where
   /// the process platform differs from the selected target.
-  String managedServerPath({required String stateDirectory, required PlatformTarget target}) {
+  String managedBinaryPathFor({required String stateDirectory, required PlatformTarget target}) {
     return p.join(
       stateDirectory,
       runtimeId,
       bundledVersion.raw,
-      AntigravityRelease.serverFileName(target: target),
+      AntigravityRelease.binaryFileName(target: target),
     );
   }
 }

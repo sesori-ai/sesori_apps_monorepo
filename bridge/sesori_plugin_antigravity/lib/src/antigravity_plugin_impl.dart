@@ -2,13 +2,11 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "foundation/antigravity_identity.dart";
-import "foundation/antigravity_release.dart";
 import "models/antigravity_model_catalog.dart";
 import "repositories/antigravity_catalog_repository.dart";
 import "repositories/mappers/antigravity_protocol_mapper.dart";
 import "runtime/antigravity_interaction_composer.dart";
 import "runtime/antigravity_output_composer.dart";
-import "services/antigravity_session_metadata_service.dart";
 import "services/antigravity_session_options_service.dart";
 
 /// Persistent ACP plugin. All processes, turns and pending input stay
@@ -22,26 +20,22 @@ class AntigravityPlugin({
   required super.processFactory,
   required super.sesoriMcp,
   required final AntigravitySessionOptionsService _options,
-  required final AntigravitySessionMetadataService _metadata,
-  required final String _geminiHome,
   required final AntigravityInteractionComposer _interactions,
   required final AntigravityOutputComposer _output,
 }) extends AcpPlugin {
   this : super(id: AntigravityIdentity.pluginId, agentDisplayName: AntigravityIdentity.displayName);
 
+  /// The only usable sign-in is interactive (`acp --login`, driven by Sesori's
+  /// pasted-code flow), so the handshake never calls `authenticate`; a
+  /// logged-out CLI refuses `session/new` instead.
   @override
-  Set<String> get authMethodAllowlist => const {AntigravityRelease.personalOauthMethodId};
+  bool get authenticatesOnConnect => false;
   @override
   AcpClientIdentity get initializeClientIdentity => AntigravityIdentity.acpClientIdentity;
   @override
   AcpResidencyPreference get residencyPreference => AcpResidencyPreference.resumeFirst;
   @override
-  String? get authenticationFailureActionHint =>
-      super.authenticationFailureActionHint == null ? null : AntigravityOutputComposer.authenticationHint;
-  @override
   AcpOutputInterceptors createOutputInterceptors() => _output.compose();
-  @override
-  Object mapInitializationFailure({required Object error}) => _output.mapInitializationFailure(error: error);
   @override
   AcpPendingRegistry<Object> buildApprovalRegistry({required AcpStdioClient client}) =>
       _interactions.compose(client: client, emit: emitActivityEvent);
@@ -52,7 +46,7 @@ class AntigravityPlugin({
   /// which asks the user for one more permission. Naming Sesori's server under
   /// `_meta.antigravity.eagerMcpServers` connects it with the session instead.
   /// Naming it when the session got no Sesori server (agent tools off) is
-  /// harmless: 1.5.2 skips an eager name that is not in `mcpServers`.
+  /// harmless: Antigravity skips an eager name that is not in `mcpServers`.
   @override
   Map<String, dynamic>? sessionActivationMeta({required SesoriSkillBundle? skills}) => const {
     "antigravity": {
@@ -118,6 +112,26 @@ class AntigravityPlugin({
     return _options.getSessionOptions().agents;
   }
 
+  static const int _sessionNotFoundCode = -32002;
+  static const int _internalErrorCode = -32603;
+  static const String _resumeReadFailurePrefix = "Failed to read session ";
+  static const String _unrestorableMessage =
+      "Couldn't load this conversation. Try again, or start a new one if it was made with an older Antigravity version.";
+
+  /// 1.5.29 keeps conversations in a new store and cannot read those of
+  /// 1.5.2, and there is no migration. Opening one fails `session/load` with
+  /// -32002 "Session not found" and `session/resume` with -32603 "Failed to
+  /// read session …; retry, or load it with session/load" (checked live).
+  /// A missing or unreadable 1.5.29 session fails the same way, so the text
+  /// stays neutral.
+  @override
+  String? unrestorableSessionMessage({required AcpRpcException error}) => switch (error) {
+    AcpRpcException(code: _sessionNotFoundCode) => _unrestorableMessage,
+    AcpRpcException(code: _internalErrorCode, :final message) when message.startsWith(_resumeReadFailurePrefix) =>
+      _unrestorableMessage,
+    _ => null,
+  };
+
   @override
   Future<PluginProvidersResult> getProviders({required String projectId}) async {
     final result = await _discover(discoveryMode: PluginSessionOptionsDiscoveryMode.reuse);
@@ -147,17 +161,4 @@ class AntigravityPlugin({
     for (final session in sessions)
       if (!_options.isDiscoverySession(sessionId: session.id, directory: session.directory)) session,
   ];
-
-  @override
-  Future<void> recoverSessionDirectories() async {
-    final recovered = await _metadata.recover(geminiHome: _geminiHome);
-    registerRecoveredSessionDirectories(
-      batch: AcpSessionDirectoryBatch(
-        directories: {
-          for (final entry in recovered.directories.entries)
-            if (!_options.isDiscoverySession(sessionId: entry.key, directory: entry.value)) entry.key: entry.value,
-        },
-      ),
-    );
-  }
 }

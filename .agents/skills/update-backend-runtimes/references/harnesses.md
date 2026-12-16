@@ -93,102 +93,93 @@ concrete problem can justify a documented temporary hold with a resolution path.
 ## Antigravity
 
 - **Source:** `agentclientprotocol/registry`, `antigravity-acp/agent.json`, resolved
-  to an immutable registry commit; official Google archives from `dl.google.com`.
-  Read `docs/ANTIGRAVITY.md` and Google's linked terms. This is the proprietary
-  official ACP server plus local harness, not `agy -p` or a community adapter.
-- **1.5.29 distribution (held, owner decision 2026-12-15):** from 1.5.29 the
-  registry package is one `antigravity` CLI on `storage.googleapis.com`:
-  tarballs on macOS and Linux, raw `cli_windows_{x64,arm64}.exe` files on
-  Windows, launched as `antigravity acp --process-per-session`. It replaces the
-  `agy-acp-server-*.zip` server/harness pair described below. Its probe is a bare
-  `--version`; state isolation uses `--gemini-dir` (`GEMINI_HOME` is ignored),
-  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` and `AGY_CLI_DISABLE_AUTO_UPDATE=1`, with a
-  new profile layout. It accepts the `AGY_LLM_GATEWAY_*` variables over the
-  openai wire. Its ACP `authenticate` (oauth-personal) opens a browser on the
-  bridge machine and prints no URL; over SSH it refuses and points at
-  `agy acp --login`, a paste-a-code flow. That breaks Sesori's mobile and remote
-  sign-in, so the target stays at 1.5.2 until the owner decides how sign-in
-  should work; check for a new decision before each refresh rather than
-  re-asking. Taking it needs both install paths (archive extraction, and direct
-  Windows executable placement with a launch check per architecture), an upgrade
-  path for existing 1.5.2 installs (the exact-version check and disabled managed
-  upgrades under `--antigravity-bin` can strand a user on the old server), and
-  replacement or recovery steps in `docs/ANTIGRAVITY.md`.
+  to an immutable registry commit (currently `3947e4d039bd5bcd1f250516161bdf7d98dff1a2`,
+  package `1.5.29`). Assets come from Google's bucket
+  `https://storage.googleapis.com/antigravity-public/antigravity-cli/<version>-<build>/`
+  (currently `1.5.29-4984632496750592`). Read `docs/ANTIGRAVITY.md` and Google's
+  linked terms. This is Google's proprietary `antigravity` CLI in ACP mode, not
+  `agy -p` or a community adapter.
 - **Pins:** `bridge/sesori_plugin_antigravity/lib/src/foundation/antigravity_release.dart`
-  and `lib/src/runtime/antigravity_runtime_manifest.dart` in that package. Record
-  registry commit/package version, exact `agentVersion`, protocol version,
-  artifact URLs/hashes/sizes, and server/harness member facts separately.
-  Extracted-member hashes are not additional platform mappings.
+  (registry commit, package version, exact `agentVersion`, protocol version, and
+  each asset's URL, sha256 and byte size) and
+  `lib/src/runtime/antigravity_runtime_manifest.dart`. Update the base URL, all six
+  URLs, hashes and sizes together; the managed path is
+  `<stateDir>/antigravity/<version>/antigravity(.exe)`.
+- **Assets:** one self-contained binary per target. macOS arm64/x64
+  (`darwin-{arm,x64}/cli_mac_{arm64,x64}.tar.gz`) and Linux x64/arm64
+  (`linux-{x64,arm}/cli_linux_{x64,arm64}.tar.gz`) are `.tar.gz` archives whose
+  only entry is `antigravity`; Windows x64/arm64
+  (`windows-{x64,arm}/cli_windows_{x64,arm64}.exe`) are raw executables.
+  Download all six, hash them and compare with the registry's published `sha256`;
+  neither is Google's signed provenance. Confirm each archive still holds exactly
+  one `antigravity` entry. No `unzip` is involved.
 - **Compatibility exception:** the manifest aliases `minPathVersion` and
-  `bundledVersion` to the registry package version; the validator accepts an
-  exact ACP identity/pair, not a free-standing semantic floor. Identify effects
-  on previously accepted explicit/PATH pairs in the plan. Do not manufacture
-  an independent minimum or silently change this exact-pin policy.
-- **Assets:** Sesori selects all six ZIPs from the
-  [official registry](https://github.com/agentclientprotocol/registry/blob/02b460362cfedf4d43b03df7aad6d79a353fe064/antigravity-acp/agent.json):
-  macOS arm64/x64, Linux arm64/x64 and Windows arm64/x64. Independently hash official downloads and compare them
-  with the registry's published per-archive `sha256` (present since 1.4.3); neither is Google's signed provenance. Preserve sibling
-  `agy_acp_server.par` + `localharness_external` (Windows `.exe` counterparts),
-  launch environment, Linux `--uid=`, permissions and archive limits.
-- **Probe:** `--version` prints a `Build label:` among unrelated build diagnostics;
-  setup consumes only the sanitized label. The 2026-09-24 native probe established
-  plain semantic labels and ACP identity for package 1.2.1, replacing the earlier
-  `agy_acp_server_` prefix. Do not derive an identity from the archive filename.
-  Use the owning `AntigravityRuntimeVersionValidator` / runtime service's
-  initialize-only ACP contract with candidate release facts and isolated state.
-  Confirm exact identity, protocol, capabilities, auth-method set and process
-  teardown before placement; create no session and initiate no OAuth. Linux
-  extraction requires Info-ZIP `unzip` with ZipInfo support. Never substitute
-  normal Google profiles.
+  `bundledVersion` to the package version, and both setup and the validator
+  accept only the exact version. PATH is never searched (an `antigravity` there
+  is usually the IDE launcher), and an explicit `--antigravity-bin` disables
+  managed upgrades, so a user with an explicit binary must replace it by hand.
+  Do not manufacture an independent minimum or silently change this exact-pin
+  policy.
+- **Probe:** `antigravity --version` prints the bare version (`1.5.29`); setup
+  requires an exact match. The installer's `AntigravityRuntimeVersionValidator`
+  runs an initialize-only ACP probe with isolated state and checks `agentInfo`
+  (`Antigravity ACP Server`, exact version), protocol `1`, `loadSession`, session
+  `list`/`resume`/`close`/`fork`, and auth methods (`oauth-personal`,
+  `gemini-api-key`, `agent-platform` on 1.5.29); it creates no session and
+  starts no login. Capture a new `test/fixtures/official_initialize_<version>.json`
+  on each bump. An unauthenticated `session/new` returns `-32000`.
+- **Launch and profile:** live sessions run
+  `antigravity acp --process-per-session --gemini-dir <stateDir>/profile`.
+  `GEMINI_HOME` is ignored, so `--gemini-dir` is the only isolation. The plugin
+  strips `GOOGLE_*`/`GEMINI_*`/`AGY_*`/`ANTIGRAVITY_*`/browser/Python variables,
+  disables parent inheritance and adds `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` and
+  `AGY_CLI_DISABLE_AUTO_UPDATE=1`. The token lands at
+  `<profile>/antigravity-cli/antigravity-oauth-token`; setup reports sign-in
+  required until it exists. The CLI also reads
+  `$HOME/.config/antigravity/credential-user-scope` from the real home. Re-check
+  the flag, the variables and the token path on each bump.
+- **Login:** the bridge spawns `antigravity acp --login --gemini-dir <profile>`. It
+  prints "Open this link in a browser to log in with Google:", the
+  `accounts.google.com` URL (redirect `antigravity.google/oauth-callback`), then
+  "Then paste the authorization code, or the full URL of the page you land on,
+  and press Enter:". The bridge sends the URL as the `pastedCode` challenge and
+  writes the pasted code to stdin; exit 0 is success, non-zero (for example
+  `couldn't log in: token exchange failed`) is failure, stdin EOF cancels. ACP
+  `authenticate` is never called (`authenticatesOnConnect` is false): on 1.5.29
+  it opens a browser on the bridge machine and prints no URL. On each bump,
+  re-check the prompt lines, the URL host, the exit codes and the token path.
 - **Opportunities:** inspect account/model discovery, auth, history, deletion and
   subagent gaps against the current matrix. The 2026-09-12 matrix assessment found
   only generic parent-local subagent tool calls, not child identity/lifecycle or
   scoped-stop authority. Reassess on new evidence; do not infer support from
   native delegation or generic ACP features. Closed source limits remain explicit.
-  Inspect model selection's client-identity gates too: the official 1.3.0–1.4.5 packages
-  keep non-Gemini models only for recognized Zed/JetBrains/Android Studio/Xcode identities
-  (1.4.5 adds JetBrains Air; 1.5.0 adds Android Performance Analyzer and T3 Code and
-  matches Zed only as the exact name `zed`; 1.5.2 is unchanged). Antigravity CLI 1.5.1+ also ships its own `agy acp`, which
-  offers every account model to every ACP client; the registry package does not.
-  Account entitlement alone does not prove what ACP advertises. Any explicitly
-  approved compatibility identity stays inside the Antigravity plugin and must
-  reach live, replay, login and validation initialization consistently; preserve
-  the standard Sesori identity for other ACP harnesses. Verify this gate again
-  on future releases rather than inferring it from product model documentation.
-- **Quick diffs:** `strings` on the macOS server binary exposes readable embedded
-  Python source (`client_info.py`, `model_selection.py`, `settings.py`,
-  `telemetry.py`), so diffing it between versions is a cheap audit of the identity
-  gate, settings and telemetry. Each embedded module's source starts at a line containing
-  `acp_server/<module>.py"""`; splitting both `strings` dumps on that marker gives a
-  per-module diff (most churn is in `server.py`). Marshalled-bytecode noise differs only
-  in trailing bytes. The registry's `.protocol-matrix/latest.json` is
-  independent third-party initialize evidence (Linux x64).
-- **Telemetry:** 1.5.0 and 1.5.2 (`telemetry.py` and `settings.py` unchanged) send telemetry only for business (Gemini Enterprise)
-  OAuth with a project; Sesori allows only `oauth-personal`, and the parsed
-  `telemetry.*` settings block is unused. Recheck both on each bump.
+  Inspect model selection's client-identity gate too: from 1.3.0 the official
+  packages keep non-Gemini models only for recognized Zed/JetBrains/Android
+  Studio/Xcode/T3 Code identities, matching Zed only as the exact name `zed`.
+  Sesori sends `zed` (title `Sesori Bridge (Zed compatibility)`); keep it inside the
+  Antigravity plugin, consistent across live, replay and validation
+  initialization, and verify the gate again on each release rather than
+  inferring it from product model documentation.
+- **Telemetry:** up to 1.5.2 telemetry was sent only for business (Gemini
+  Enterprise) OAuth with a project; Sesori allows only `oauth-personal`. Recheck on
+  each bump.
 - **Sesori tools:** sessions get Sesori's MCP server with no version gate, since
   the bridge accepts only the exact pin. Verified live on 1.5.2, 2026-12-10, for
-  live sessions only: the server, the eager meta, Sesori tool calls and the
-  live tool title (`docs/HARNESS_CAPABILITIES.md`). The title on a replayed
-  session and the takeover reload are not checked live. Re-check on each bump that the runtime still
-  takes a streamable HTTP `mcpServers` entry, still honors
-  `_meta.antigravity.eagerMcpServers` (otherwise a lazy MCP config read adds a
-  permission prompt; grep `eagerMcpServers` in the `strings` dump), still skips
-  an eager name missing from `mcpServers`, and still titles MCP calls
-  `<server>_<tool>` (the Sesori-tool mark). That title has one underscore and
-  no server field, so the plugin marks only a title whose rest is exactly one
-  of `sesoriToolNames`. A user or repository server named `sesori_bridge`, or
-  one whose name and tool join into such a title, still reads as Sesori's. The mark is for display
-  only; it grants no permission. If a bump adds a server field to `tool_call`,
-  mark by that field instead. A live run needs no Google sign-in:
-  the par has no `AGY_LLM_GATEWAY_WIRE_PROTOCOL`, so it speaks only the genai
-  wire, and `auth.type: "gateway"` in `$GEMINI_HOME/antigravity-acp/settings.json`
-  plus `AGY_LLM_GATEWAY_URL/_API_KEY/_MODELS` select it. The plugin strips
-  `AGY_*`, rewrites `settings.json` and always sends `authenticate(oauth-personal)`,
-  so a bridge-level test needs a throwaway `--antigravity-bin` wrapper that sets
-  both and answers `authenticate` itself, plus a placeholder `acp_token.json` for
-  the setup check. Point the gateway at a genai endpoint that keeps
-  `functionDeclarations`; the local test proxy's own genai path drops them.
+  live sessions only; 1.5.29 still honours `_meta.antigravity.eagerMcpServers`.
+  Re-check on each bump that the runtime still takes a streamable HTTP
+  `mcpServers` entry, still honors `_meta.antigravity.eagerMcpServers` (otherwise
+  a lazy MCP config read adds a permission prompt), still skips an eager name
+  missing from `mcpServers`, and still titles MCP calls `<server>_<tool>` (the
+  Sesori-tool mark). That title has one underscore and no server field, so the
+  plugin marks only a title whose rest is exactly one of `sesoriToolNames`. A
+  user or repository server named `sesori_bridge`, or one whose name and tool
+  join into such a title, still reads as Sesori's. The mark is for display only;
+  it grants no permission. If a bump adds a server field to `tool_call`, mark by
+  that field instead. A live run without Google sign-in uses the
+  `AGY_LLM_GATEWAY_*` variables (1.5.29 accepts them over the openai wire). The
+  plugin strips `AGY_*`, so a bridge-level test needs a throwaway
+  `--antigravity-bin` wrapper that sets them, plus a placeholder
+  `<profile>/antigravity-cli/antigravity-oauth-token` for the setup check.
 
 ## Codex
 

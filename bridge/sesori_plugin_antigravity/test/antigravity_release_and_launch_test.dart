@@ -18,83 +18,50 @@ void main() {
         AntigravityRelease.registryCommit,
         AntigravityRelease.registryPackageVersion,
         AntigravityRelease.agentVersion,
+        AntigravityRelease.personalOauthMethodId,
       ),
       (
         "antigravity",
-        "antigravity-acp",
-        "e29b5bf3bfd8756db5d901690b43dc31e926ccd5",
-        "1.5.2",
-        "1.5.2",
+        "Antigravity ACP Server",
+        "3947e4d039bd5bcd1f250516161bdf7d98dff1a2",
+        "1.5.29",
+        "1.5.29",
+        "oauth-personal",
       ),
-    );
-    final macArtifact = AntigravityRelease.artifactFor(target: macArm);
-    expect(
-      (macArtifact.archiveBytes, macArtifact.serverBytes, macArtifact.harnessBytes),
-      (100309778, 179921328, 129208672),
-    );
-    expect(
-      macArtifact.archiveUrl,
-      "https://dl.google.com/agy-extensions/releases/macos/"
-      "agy-acp-server-1.5.2-darwin-arm64.zip",
-    );
-    expect(macArtifact.archiveSha256, "123a16d5c40a8ac99e20f01a62b68dd860fd96b1c528dfb8eaa37ca8733d4845");
-    expect(
-      AntigravityRelease.macosArm64ServerSha256,
-      "4cea3c96875a4bb66a1c136d972b5cfdc5f7c91579ff7b9cbfc158a4358270bc",
-    );
-    expect(
-      AntigravityRelease.macosArm64HarnessSha256,
-      "31ec5f444b8c849ddb14da1c0893a87dddab60f1d5e282b79db36dc41b2521ab",
-    );
-    expect(
-      AntigravityRelease.advertisedAuthenticationMethodIds,
-      {"oauth-personal", "oauth-business", "gemini-api-key", "agent-platform"},
     );
   });
 
-  test("maps an independently verified archive for every host target", () {
-    final expected = <PlatformTarget, (String, String, int, int, int)>{
+  test("maps an independently verified artifact for every host target", () {
+    final expected = <PlatformTarget, (String, String, int)>{
       macX64: (
-        "darwin-x86_64.zip",
-        "92addb5580577b5356d35484d72d1a113d9c5312ad766bcb304983aa8e3fbb06",
-        106351992,
-        184312784,
-        134350320,
+        "darwin-x64/cli_mac_x64.tar.gz",
+        "3a7daf4897fca675e52cba96a81a94feb8f62d78812b22c27d80621f3acecf5d",
+        103991761,
       ),
       macArm: (
-        "darwin-arm64.zip",
-        "123a16d5c40a8ac99e20f01a62b68dd860fd96b1c528dfb8eaa37ca8733d4845",
-        100309778,
-        179921328,
-        129208672,
+        "darwin-arm/cli_mac_arm64.tar.gz",
+        "66fd36a9d337ab7328d1c5fc617724c2bc1e4cd42918c4cb59dcaa8e4c26e664",
+        97139070,
       ),
       linuxX64: (
-        "linux-x86_64.zip",
-        "99dd8612450805011619d7b8447ce374c289e00549d8557f36790e1dd6256852",
-        273964075,
-        714384320,
-        139194456,
+        "linux-x64/cli_linux_x64.tar.gz",
+        "617ab53be8c77ad6c496ca9d3d108f569612b82785d639c69c45b0075b263555",
+        117410993,
       ),
       linuxArm: (
-        "linux-arm64.zip",
-        "e729e05ef54ef0763e48900032466b47fa7c9939cde257f93ba49410ab577acb",
-        264270419,
-        721649155,
-        132598576,
+        "linux-arm/cli_linux_arm64.tar.gz",
+        "b9669b72775e0fe604ae71389b2b4fd34bf4a0dc8ed4edae7806349a677a6a20",
+        107400959,
       ),
       winX64: (
-        "windows-x86_64.zip",
-        "5cbadd4f4df698572473d8890fc26ec2dc1724501f06e3a963941daec2bd21d6",
-        105407645,
-        58368800,
-        155357336,
+        "windows-x64/cli_windows_x64.exe",
+        "1e6bc614f11310a6c6e9c6d643d3309f071d7d9f099e7e24c9007f0fea59e88c",
+        297797400,
       ),
       winArm: (
-        "windows-arm64.zip",
-        "8a4b2ea8df2ffefae33309348752e9119d21a6d36090c0eb48631c2e8f5781ab",
-        108049351,
-        65130848,
-        146707096,
+        "windows-arm/cli_windows_arm64.exe",
+        "be5ea15ffb58c82f7f59ee028b0d59bde28e9ef18287671c6325810d4573fb59",
+        279774016,
       ),
     };
     expect(
@@ -104,79 +71,37 @@ void main() {
           for (final arch in PlatformArch.values) PlatformTarget(os: os, arch: arch),
       ]),
     );
-    for (final entry in expected.entries) {
-      final target = entry.key;
-      final facts = entry.value;
+    for (final MapEntry(key: target, value: facts) in expected.entries) {
       final artifact = AntigravityRelease.artifactFor(target: target);
-      expect(artifact.archiveUrl, endsWith(facts.$1));
       expect(
-        (artifact.archiveSha256, artifact.archiveBytes, artifact.serverBytes, artifact.harnessBytes),
-        (facts.$2, facts.$3, facts.$4, facts.$5),
+        artifact.url,
+        "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29-4984632496750592/${facts.$1}",
       );
+      expect((artifact.sha256, artifact.bytes), (facts.$2, facts.$3));
     }
-    expect(AntigravityRelease.serverFileName(target: macX64), "agy_acp_server.par");
-    expect(AntigravityRelease.harnessFileName(target: macX64), "localharness_external");
-    expect(AntigravityRelease.serverFileName(target: winArm), "agy_acp_server.exe");
-    expect(AntigravityRelease.harnessFileName(target: winArm), "localharness_external.exe");
-    expect(AntigravityRelease.serverFileName(target: linuxArm), "agy_acp_server.par");
-    expect(AntigravityRelease.harnessFileName(target: linuxArm), "localharness_external");
+    expect(AntigravityRelease.binaryFileName(target: macX64), "antigravity");
+    expect(AntigravityRelease.binaryFileName(target: linuxArm), "antigravity");
+    expect(AntigravityRelease.binaryFileName(target: winArm), "antigravity.exe");
   });
 
-  test("builds exact macOS launch specs for both architectures", () {
-    for (final target in [macArm, macX64]) {
-      final pair = AntigravityRuntimePair(
-        serverPath: "/runtime/agy_acp_server.par",
-        harnessPath: "/runtime/localharness_external",
-        target: target,
-      );
-      final launch = const AntigravityLaunchSpecBuilder().build(
-        pair: pair,
-        cwd: "/workspace",
-        environment: const {"GEMINI_HOME": "/profile"},
-      );
-      expect((launch.command, launch.cwd), (pair.serverPath, "/workspace"));
-      expect(launch.args, isEmpty);
-      expect(launch.includeParentEnvironment, isFalse);
-      expect(launch.environment, {
-        "GEMINI_HOME": "/profile",
-        "ANTIGRAVITY_HARNESS_PATH": pair.harnessPath,
-      });
-    }
-  });
-
-  test("builds exact Linux and Windows launch specs", () {
-    const linuxPair = AntigravityRuntimePair(
-      serverPath: "/runtime/agy_acp_server.par",
-      harnessPath: "/runtime/localharness_external",
-      target: linuxArm,
-    );
-    final linux = const AntigravityLaunchSpecBuilder().build(
-      pair: linuxPair,
+  test("launches ACP with one process per session in the isolated profile", () {
+    const binary = AntigravityRuntimeBinary(path: "/runtime/antigravity", target: linuxArm);
+    final launch = const AntigravityLaunchSpecBuilder().build(
+      binary: binary,
+      geminiHome: "/profile",
       cwd: "/workspace",
-      environment: const {"GEMINI_HOME": "/profile"},
+      environment: const {"AGY_CLI_DISABLE_AUTO_UPDATE": "1"},
     );
-    expect((linux.command, linux.cwd), (linuxPair.serverPath, "/workspace"));
-    expect(linux.args, ["--uid="]);
-    expect(linux.includeParentEnvironment, isFalse);
-    expect(linux.environment, {
-      "GEMINI_HOME": "/profile",
-      "ANTIGRAVITY_HARNESS_PATH": linuxPair.harnessPath,
-    });
-    expect(() => linux.environment["ambient"] = "value", throwsUnsupportedError);
+    expect((launch.command, launch.cwd), (binary.path, "/workspace"));
+    expect(launch.args, ["acp", "--process-per-session", "--gemini-dir", "/profile"]);
+    expect(launch.includeParentEnvironment, isFalse);
+    expect(launch.environment, {"AGY_CLI_DISABLE_AUTO_UPDATE": "1"});
+  });
 
-    const windowsPair = AntigravityRuntimePair(
-      serverPath: r"C:\runtime\agy_acp_server.exe",
-      harnessPath: r"C:\runtime\localharness_external.exe",
-      target: winArm,
+  test("builds login arguments for the same profile", () {
+    expect(
+      const AntigravityLaunchSpecBuilder().loginArguments(geminiHome: "/profile"),
+      ["acp", "--login", "--gemini-dir", "/profile"],
     );
-    final windows = const AntigravityLaunchSpecBuilder().build(
-      pair: windowsPair,
-      cwd: null,
-      environment: const {},
-    );
-    expect(windows.command, windowsPair.serverPath);
-    expect(windows.args, isEmpty);
-    expect(windows.includeParentEnvironment, isFalse);
-    expect(windows.environment[AntigravityRelease.harnessPathEnvironmentKey], windowsPair.harnessPath);
   });
 }

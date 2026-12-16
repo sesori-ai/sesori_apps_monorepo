@@ -208,7 +208,7 @@ send an empty list.
 | Oh My Pi | ✅ No native prompt before a Sesori tool. One OMP process serves every session, and two concurrent runs each got their own task. ACP mode skips OMP's on-disk MCP discovery on purpose; its opt-in is `mcp.acpServers` (19.4.3). The live `omp acp` process gets a `--config` overlay in the plugin's state directory that names every server in the default profile's `~/.omp/agent/mcp.json`, so those servers load next to Sesori's and OMP resolves each entry itself. If the user's `~/.omp/agent/config.yml` sets `mcp.acpServers` at all (even `[]`), no overlay is written and their selection stands. When the bridge's environment selects a named profile or another config dir (`OMP_PROFILE`, `PI_PROFILE`, `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR`), no overlay is written and that profile's own `mcp.acpServers` stands; the other profile's files are never resolved. Project `.omp/` config and other tools' configs are not read. Catalog, cleanup and history-replay processes get no overlay. A config that cannot be read logs its error type and OMP starts without the overlay. Verified live on 19.4.11, 2026-12-12. OMP's config is unchanged and its session files hold only the transcript. Verified live on 18.21.0, 2026-11-17. |
 | Grok | ✅ Grok asks its own permission before every MCP tool. The plugin answers allow-once for a `use_tool` call named `sesori_bridge__<tool>` in a session it gave the server, so only the bridge asks, once per proposal. Two concurrent runs each got their own task. Sesori's server replaces a user server of the same name for the session. Grok's `events.jsonl` keeps the server URL but not the header, and its config is unchanged. Verified live on 1.0.30, 2026-11-17. Since 2026-12-10 the allow-once also needs Sesori's endpoint to have answered `initialize` for the session's current launch (reset on each load or resume), so a failed load asks instead; covered by tests, not re-run live on Grok. |
 | GitHub Copilot | ✅ Read tools run without a prompt. Copilot asks its own permission before each proposing tool and then the bridge asks too, so an unattended run waits for the user twice: Copilot's permission request names only the bare tool and its arguments, with no server, so the plugin cannot tell Sesori's tool from another server's. Two concurrent runs each got their own task. A user server of the same name wins over Sesori's. With an OpenAI-compatible test provider, `update_task` now raises the Sesori approval, and Allow changed the prompt the next run sent. That model still fills every field: empty strings read as left out, but it also guessed a schedule and a model (the bridge now refuses a model the harness does not offer), and the errors it got named the field (`model must be provider/model`, `schedule.at must be in the future`). Unverified with a GitHub-hosted model. Verified live on 1.0.113, 2026-11-17. |
-| Antigravity | ✅ Every runtime the bridge accepts is the pinned 1.5.2, which takes the `mcpServers` entry, so there is no version gate. `session/new`, `session/load` and `session/resume` also send `_meta.antigravity.eagerMcpServers: ["sesori_bridge"]`, so Antigravity connects the server with the session instead of first reading an MCP config file, which would ask one more permission; a name missing from `mcpServers` (agent tools off) is skipped. Antigravity asks its own permission before every MCP tool and the bridge answers it for Sesori's tools, so the user sees no prompt for them. Verified live on 1.5.2, 2026-12-10, with no Google sign-in: the runtime reached a test model through its `gateway` auth (`auth.type: gateway` plus `AGY_LLM_GATEWAY_*`, set only by the test wrapper; the plugin itself still signs in with Google). Sesori setup on Antigravity started the orchestrator, which called `get_brief`, `list_harnesses` (listing Antigravity as startable) and `create_agent` on Antigravity; the new agent's own Antigravity session called `get_brief` and `pause_self`. All 11 tool permissions were answered by the bridge. |
+| Antigravity | ✅ Every runtime the bridge accepts is the pinned 1.5.29, which takes the `mcpServers` entry and still honours `eagerMcpServers`, so there is no version gate. `session/new`, `session/load` and `session/resume` also send `_meta.antigravity.eagerMcpServers: ["sesori_bridge"]`, so Antigravity connects the server with the session instead of first reading an MCP config file, which would ask one more permission; a name missing from `mcpServers` (agent tools off) is skipped. Antigravity asks its own permission before every MCP tool and the bridge answers it for Sesori's tools, so the user sees no prompt for them. Verified live on 1.5.2, 2026-12-10, with no Google sign-in: the runtime reached a test model through its `gateway` auth (`auth.type: gateway` plus `AGY_LLM_GATEWAY_*`, set only by the test wrapper; the plugin itself still signs in with Google). Sesori setup on Antigravity started the orchestrator, which called `get_brief`, `list_harnesses` (listing Antigravity as startable) and `create_agent` on Antigravity; the new agent's own Antigravity session called `get_brief` and `pause_self`. All 11 tool permissions were answered by the bridge. Not re-run live on 1.5.29. |
 | Hermes | ⚠️ From 0.22.3, and only when the active Hermes profile has no MCP servers of its own. On 1.0.2 and older a session that gets any `mcpServers` entry breaks the profile's own servers: their tools stay listed, but calls fail ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502), fix in the open [#166305](https://github.com/NousResearch/hermes-agent/pull/166305)). Verified live on 1.0.0, 2026-12-10, for `config.yaml` `mcp_servers` and for an enabled Agent Plugin's `mcp.json` server. Forwarding the user's servers in `mcpServers` does not help (0.23.4): Hermes adds a working copy under an `editor_` name and the original stays broken. So the plugin reads the active profile read-only (`HERMES_HOME`, `active_profile`, `profiles/<name>`) and counts its enabled `config.yaml` `mcp_servers`, with the managed overlay (`HERMES_MANAGED_DIR` or `/etc/hermes`) merged on top as Hermes does (`enabled: false` or `disabled: true` do not count), plus the `mcp.json` servers of Agent Plugins listed in `plugins.enabled` and not in `plugins.disabled`. With any such server, a config it cannot read, or project plugins turned on (`HERMES_ENABLE_PROJECT_PLUGINS` in the bridge's environment or the profile's or managed `.env`, since those plugins come from each session's folder), Hermes is not offered for Sesori setup, `list_harnesses` or `create_agent`, its sessions get no Sesori server, an existing Sesori profile on Hermes does not start, and its scheduled runs get no tool note. It logs counts and error types only. The check runs again at each setup, listing, agent creation and new session, so a server added later takes Hermes out from the next one on; a session already running keeps Sesori's server until it is loaded again, and that load sends no Sesori server. Since 0.22.1 each ACP session's MCP servers are scoped to it, and since 0.22.3 a load with a changed entry rebinds it; on 0.23.4 two concurrent sessions each reached Sesori with their own token, a reload after a bridge restart used the new token, and neither token nor URL was stored under the Hermes home. Verified live on 1.0.0 through a real bridge, 2026-12-10: with no servers of its own, Sesori set up on Hermes called `get_brief`, `list_harnesses` and `create_agent`, and the Hermes agent it created called `get_brief`, `add_work_item` and `message_sesori`; after a `config.yaml` server was added, Hermes left the eligible list, setup answered "this harness cannot run Sesori", `create_agent` refused it, and a new Hermes session got no Sesori server, while the running orchestrator kept its own. When a release contains the fix, set `HermesPluginDescriptor.sessionMcpKeepsProfileServersVersion` so that version and newer skip the check. |
 | Cursor | ✅ Verified live on 2026-12-10 on `2026.12.04-3564be9` and on the `2026.09.23-86fc751` floor, signed in through an isolated HOME (Cursor needs its own account; it has no custom OpenAI-compatible endpoint). Sesori set up on Cursor, created a Cursor agent and the two exchanged messages; a normal session called `list_tasks`. Cursor asks its own permission before every MCP tool and names the tool only in the title `<server>-<tool>: <tool>`. The plugin names Sesori's server per launch (`sesori_bridge_<12 random hex>`) and answers allow-once only for a title with the session's own name, once Sesori's endpoint answered `initialize` for that launch, so only the bridge asks (a proposing `create_task` showed just Sesori's approval). A user or project `mcp.json` server can't carry that name, so its calls always ask. The transcript mark accepts `sesori_bridge` and any launch name, so a configured server of that shape would be marked too; that is cosmetic and grants nothing. The token is not in the agent shell's environment. |
 | DeepSeek | ✅ From adapter 0.3.0 (older adapters get neither the tools nor a scheduled run's tool note), as a streamable-HTTP `mcpServers` entry on `session/new` and every load. The adapter mounts it per session, and each sub-agent gets its own connection that closes when the sub-agent ends. The token travels only in that request's `Authorization` header; the adapter keeps it in memory, and DeepSeek's stored transcript and the bridge's cache hold neither token nor URL. Calls appear as `mcp__sesori_bridge__<tool>` and are marked as Sesori tools. Verified live on adapter 0.3.0 with a test model, 2026-12-10: `list_wakeups` ran and the agent answered from its result. |
@@ -773,19 +773,16 @@ only the process itself is signalled. After `kill -9` of the bridge nothing is c
 | Sesori-managed runtime installed on request | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | Superseded managed runtime upgraded automatically on bridge start | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
 
-Antigravity can explicitly download Google's proprietary official runtime pair directly from `dl.google.com`. Before
-choosing Install, review [Google's terms](https://antigravity.google/terms) and
-[Antigravity documentation](https://antigravity.google/docs/). Sesori independently pins and verifies six
-archives: macOS x64/arm64, Linux x64/arm64, and Windows x64/arm64. macOS x64 support is **implemented** for
-package `1.5.2`, including managed installation and explicit/PATH pair selection. Every archive keeps the server
-and local harness as siblings, uses a conservative two-minute bound for each archive listing/extraction command,
-and must pass the isolated initialize-only
-identity check before placement. A configured `--antigravity-bin` remains authoritative and removes Install.
-A 2026-11-21 macOS arm64 run of package `1.5.2` passed the production managed installation (including its
-initialize-only validation), a separate network-denied initialize-only validation and a network-denied `--version`;
-other native targets and authenticated behavior have not been run on `1.5.2`.
-Linux requires Info-ZIP `unzip` with ZipInfo support, checked before download.
-The [Antigravity operator guide](ANTIGRAVITY.md) covers the exact pair, manual setup, remote personal login and
+Antigravity can explicitly download Google's proprietary official CLI `1.5.29` directly from Google's
+`storage.googleapis.com/antigravity-public` bucket. Before choosing Install, review
+[Google's terms](https://antigravity.google/terms) and
+[Antigravity documentation](https://antigravity.google/docs/). Sesori pins and verifies six assets: macOS
+x64/arm64 and Linux x64/arm64 as `.tar.gz` archives holding only the `antigravity` binary, and Windows x64/arm64 as a
+bare `.exe`. Archive listing/extraction commands use a conservative two-minute bound, and the binary must pass the
+isolated initialize-only identity check before placement at `<stateDir>/antigravity/1.5.29/`. A configured
+`--antigravity-bin` remains authoritative and removes Install; otherwise only the managed binary is used, never PATH.
+Linux needs no extra extractor. Native runs of the managed installation on each target have not been recorded for
+`1.5.29`. The [Antigravity operator guide](ANTIGRAVITY.md) covers the exact version, manual setup, pasted-code login and
 retained-history behavior. Implemented marks here do not claim completed authenticated end-to-end verification.
 
 Muse Code is installed as one of six pinned raw executables from Meta's `muse-stable` channel at
@@ -939,7 +936,7 @@ cannot be waiting on the user; this covers requests abandoned silently.
 | Hermes | 🚫 `0.23.1` sends no withdrawal. Verified live (2026-11-12): after `session/cancel` it fails the real tool call and the prompt ends `cancelled`; Sesori's own Stop already retires the card. When its own approval timeout fires (`approvals.timeout`, default 300 s) or another Hermes viewer answers, it only fails the tool call, whose id differs from the permission's synthetic `perm-check-N` id, and the turn goes on. That card stays until the turn ends, which retires it through the shared ACP turn-end rule, or until Stop, delete, archive or disposal; an answer before then is dropped. |
 | Grok | 🚫 `1.0.77` sends no `$/cancel_request`. Verified live (2026-11-12): `session/cancel` sends its own `interaction_resolved` for the tool call and the prompt ends `cancelled`; Sesori's own Stop already retires the card. Its 600 s client-permission backstop did not fire on Sesori's `--no-leader stdio` launch in 660 s. |
 | Cursor | 🚫 `2026.11.11-b912975` has no request withdrawal or permission timeout. Source only, not run live: its ACP client (and the `2026.11.13-eacade1`, `2026.11.17-f532c45`, `2026.11.19-f005e9d`, `2026.11.22-e9042b2`, `2026.12.01-2cce722`, `2026.12.02-8b70b6c` and `2026.12.04-3564be9` bundles) has no `$/cancel_request`, and a cancelled prompt leaves the request open. Sesori's own Stop retires the card, and any card still pending closes when the turn ends (shared ACP turn-end rule). |
-| Antigravity | 🚫 `1.5.2` has no request withdrawal or permission timeout. Source only, not run live: a cancelled turn drops its pending request without a message (`1.5.2` source says ACP withdraws a request only by cancelling the turn). Sesori's own Stop retires the card, and any card still pending closes when the turn ends (shared ACP turn-end rule). |
+| Antigravity | 🚫 `1.5.2` has no request withdrawal or permission timeout. Source only, not run live: a cancelled turn drops its pending request without a message (`1.5.2` source says ACP withdraws a request only by cancelling the turn; not re-checked on 1.5.29). Sesori's own Stop retires the card, and any card still pending closes when the turn ends (shared ACP turn-end rule). |
 
 ## Stop on archive
 
@@ -1055,10 +1052,10 @@ variants only when labels carry the matching suffix. Its pre-chat catalog uses
 one retained hidden no-prompt native session because the pinned runtime exposes
 models only from new/resume responses and has no deletion capability.
 
-Antigravity uses the official `1.5.2` pair and a plugin-owned Zed compatibility
+Antigravity uses the official `1.5.29` CLI and a plugin-owned Zed compatibility
 identity (`clientInfo.name: zed`, title `Sesori Bridge (Zed compatibility)`) for
-live, replay, personal-login and validation processes. Google's packaged model
-selection filters non-Gemini models in `1.2.1`; `1.3.0` through `1.5.2` retain them only for
+live, replay and validation processes. Google's packaged model
+selection filters non-Gemini models in `1.2.1`; from `1.3.0` it retains them only for
 recognized client identities. Every account-advertised Gemini, Claude or GPT
 model is mapped under the existing Antigravity OAuth provider and dispatched
 with its exact native ID. Synthetic mixed-provider catalogs and initialize
@@ -1321,25 +1318,18 @@ it does not claim an unprobed upstream ACP/RPC login API is supported or unsuppo
 | DeepSeek | Not implemented | Local provider setup; adapter `check` verifies readiness. |
 | Grok | Not implemented | `grok login` on the bridge machine. |
 | Muse | Not implemented | `muse login` on the bridge machine. |
-| Antigravity | Implemented: automatic personal Google browser OAuth on mobile and desktop | No copy/paste fallback; current client required. |
+| Antigravity | Implemented: personal Google sign-in with a pasted code on mobile and desktop | None needed; the login runs on the bridge. |
 
 Claude, Codex, and Antigravity implement `InteractivePluginAuthenticationDescriptor.authenticate`.
 Claude drives `claude auth login --claudeai` on the bridge: the user opens the sign-in page from the app and pastes the
 code it shows, for claude.ai subscription accounts only. The login sets `BROWSER=true` to keep the host browser closed,
 which is verified on macOS but not on Windows, where the host may still open a sign-in tab. See
 [Claude Code authentication](regression/claude-code-authentication.md).
-Codex uses the existing Sesori device-code UI; Antigravity implements automatic browser return. Current iOS/Android
-clients use a system authentication browser and nonce-only app return; remote desktop uses exact loopback capture and
-a static return page, while desktop connected to its exact supervised bridge lets the bridge receive callback directly.
-Browser kickoff survives settings dismissal, retained phases replay on reopening, and the one callback-listener lifetime
-is bounded to five minutes. Browser operations use identity handles bound to their bridge connection and provider/MCP
-purpose. A competing flow returns busy without replacing the first listener; retry and cleanup require its owner.
-A busy provider challenge remains available for explicit retry. Launch failure can reuse its own live listener;
-local direct-browser ownership lasts until native settlement or bounded expiry.
-Synthetic iOS Simulator and Android emulator coverage proves raw loopback-to-app return; real Google OAuth remains a
-manual verification gap. It permits personal Google OAuth only, suppresses
-the bridge host's browser, and uses the same isolated profile for login and live
-sessions. Ambient Google login is not imported. Neither row is a general API-key
+Codex uses the existing Sesori device-code UI. Antigravity uses the same pasted-code UI as Claude: the bridge runs
+`antigravity acp --login --gemini-dir <profile>`, sends the `accounts.google.com` URL it prints as the challenge, and
+writes the code the user pastes to the CLI's stdin; exit 0 completes the login. See
+[Antigravity personal authentication](regression/antigravity-personal-authentication.md). It permits personal Google
+OAuth only and uses the same isolated profile for login and live sessions. Ambient Google login is not imported. Neither row is a general API-key
 entry form or a claim of support for every provider authentication method.
 
 ### Added accounts
@@ -1545,7 +1535,7 @@ plugin's answer is authoritative.
 | OMP | ✅ `/compact`, handled natively on 18.20.2. A compaction with real history was not exercised; an empty session answers "Nothing to compact". |
 | Grok | ✅ `/compact`, verified on an idle session on 1.0.30. |
 | DeepSeek | ✅ `compact` from `deepseek/catalog` on 0.2.2. A compaction with real history was not exercised; an empty session answers "No compactable history yet." |
-| Antigravity | 🚫 1.5.2 advertises only `logout`, `plan` and `usage` (packaged source, unchanged since 1.4.5), so the request answers unsupported and sends nothing (a typed `/compact` reaches the model as plain text). A signed-in account was not probed. |
+| Antigravity | 🚫 1.5.2 advertises only `logout`, `plan` and `usage` (packaged source, unchanged since 1.4.5), so the request answers unsupported and sends nothing (a typed `/compact` reaches the model as plain text). A signed-in account was not probed, and 1.5.29 was not re-checked. |
 
 The ACP plugins (Copilot, Cursor, Hermes, OMP, Grok, DeepSeek, Antigravity)
 send the command only when the session's command list advertises it, and
@@ -2053,7 +2043,7 @@ history, descendant busy state, or scoped stop from call order, prompt text, or
 replay's contradictory status. Standard turn-wide `session/cancel` remains
 available, but it cannot implement any sub-agent-specific stop row above. This
 is a limitation of the ACP projection Sesori drives, not a claim that native
-Antigravity lacks delegation. Not re-probed on the current `1.5.2` pair; the
+Antigravity lacks delegation. Not re-probed on the current `1.5.29` CLI; the
 plugin still maps no sub-agent data. Details:
 [completed probe record](../.plan/completed/claude-inline-subtasks/followups/antigravity-probe.md).
 

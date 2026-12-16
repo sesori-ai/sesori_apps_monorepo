@@ -2,114 +2,77 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 
 /// One immutable artifact from Google's official ACP registry release.
 final class const AntigravityReleaseArtifact({
-  required final String archiveUrl,
-  required final String archiveSha256,
-  required final int archiveBytes,
-  required final int serverBytes,
-  required final int harnessBytes,
+  required final String url,
+  required final String sha256,
+  required final int bytes,
 });
 
 /// Public facts pinned from Google's official ACP registry release.
 abstract final class AntigravityRelease() {
-  static const String registryCommit = "e29b5bf3bfd8756db5d901690b43dc31e926ccd5";
-  static const String registryPackageVersion = "1.5.2";
+  static const String registryCommit = "3947e4d039bd5bcd1f250516161bdf7d98dff1a2";
+  static const String registryPackageVersion = "1.5.29";
   static const int protocolVersion = 1;
-  static const String serverBuildLabelPrefix = "agy_acp_server_";
-  static const String agentVersion = "1.5.2";
+  static const String agentVersion = "1.5.29";
+  static final SemanticVersion pinnedAgentVersion = SemanticVersion.parse(value: agentVersion);
+
+  /// Only the official pinned build qualifies, so build metadata must match too.
+  static bool isPinnedAgentVersion({required SemanticVersion version}) =>
+      version.compareTo(pinnedAgentVersion) == 0 && version.buildMetadataIdentifiers.isEmpty;
 
   static const String personalOauthMethodId = "oauth-personal";
-  static const Set<String> advertisedAuthenticationMethodIds = {
-    personalOauthMethodId,
-    "oauth-business",
-    "gemini-api-key",
-    "agent-platform",
-  };
 
-  static const String posixServerFileName = "agy_acp_server.par";
-  static const String posixHarnessFileName = "localharness_external";
-  static const String windowsServerFileName = "agy_acp_server.exe";
-  static const String windowsHarnessFileName = "localharness_external.exe";
-  static const String harnessPathEnvironmentKey = "ANTIGRAVITY_HARNESS_PATH";
-  static const String linuxUidArgument = "--uid=";
+  /// The release is one self-contained CLI; macOS and Linux ship it as the
+  /// only entry of a `.tar.gz`, Windows as a bare `.exe`.
+  static const String posixBinaryFileName = "antigravity";
+  static const String windowsBinaryFileName = "antigravity.exe";
 
-  /// Immutable facts independently verified from all six official archives.
+  static const String _base =
+      "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29-4984632496750592";
+
+  /// Immutable facts taken from the registry and checked against all six downloads.
   static const Map<PlatformOs, Map<PlatformArch, AntigravityReleaseArtifact>> artifacts = {
     PlatformOs.macos: {
       PlatformArch.x64: AntigravityReleaseArtifact(
-        archiveUrl:
-            "https://dl.google.com/agy-extensions/releases/macos/"
-            "agy-acp-server-1.5.2-darwin-x86_64.zip",
-        archiveSha256: "92addb5580577b5356d35484d72d1a113d9c5312ad766bcb304983aa8e3fbb06",
-        archiveBytes: 106351992,
-        serverBytes: 184312784,
-        harnessBytes: 134350320,
+        url: "$_base/darwin-x64/cli_mac_x64.tar.gz",
+        sha256: "3a7daf4897fca675e52cba96a81a94feb8f62d78812b22c27d80621f3acecf5d",
+        bytes: 103991761,
       ),
       PlatformArch.arm64: AntigravityReleaseArtifact(
-        archiveUrl:
-            "https://dl.google.com/agy-extensions/releases/macos/"
-            "agy-acp-server-1.5.2-darwin-arm64.zip",
-        archiveSha256: "123a16d5c40a8ac99e20f01a62b68dd860fd96b1c528dfb8eaa37ca8733d4845",
-        archiveBytes: 100309778,
-        serverBytes: 179921328,
-        harnessBytes: 129208672,
+        url: "$_base/darwin-arm/cli_mac_arm64.tar.gz",
+        sha256: "66fd36a9d337ab7328d1c5fc617724c2bc1e4cd42918c4cb59dcaa8e4c26e664",
+        bytes: 97139070,
       ),
     },
     PlatformOs.linux: {
       PlatformArch.x64: AntigravityReleaseArtifact(
-        archiveUrl:
-            "https://dl.google.com/agy-extensions/releases/linux/"
-            "agy-acp-server-1.5.2-linux-x86_64.zip",
-        archiveSha256: "99dd8612450805011619d7b8447ce374c289e00549d8557f36790e1dd6256852",
-        archiveBytes: 273964075,
-        serverBytes: 714384320,
-        harnessBytes: 139194456,
+        url: "$_base/linux-x64/cli_linux_x64.tar.gz",
+        sha256: "617ab53be8c77ad6c496ca9d3d108f569612b82785d639c69c45b0075b263555",
+        bytes: 117410993,
       ),
       PlatformArch.arm64: AntigravityReleaseArtifact(
-        archiveUrl:
-            "https://dl.google.com/agy-extensions/releases/linux/"
-            "agy-acp-server-1.5.2-linux-arm64.zip",
-        archiveSha256: "e729e05ef54ef0763e48900032466b47fa7c9939cde257f93ba49410ab577acb",
-        archiveBytes: 264270419,
-        serverBytes: 721649155,
-        harnessBytes: 132598576,
+        url: "$_base/linux-arm/cli_linux_arm64.tar.gz",
+        sha256: "b9669b72775e0fe604ae71389b2b4fd34bf4a0dc8ed4edae7806349a677a6a20",
+        bytes: 107400959,
       ),
     },
     PlatformOs.windows: {
       PlatformArch.x64: AntigravityReleaseArtifact(
-        archiveUrl:
-            "https://dl.google.com/agy-extensions/releases/windows/"
-            "agy-acp-server-1.5.2-windows-x86_64.zip",
-        archiveSha256: "5cbadd4f4df698572473d8890fc26ec2dc1724501f06e3a963941daec2bd21d6",
-        archiveBytes: 105407645,
-        serverBytes: 58368800,
-        harnessBytes: 155357336,
+        url: "$_base/windows-x64/cli_windows_x64.exe",
+        sha256: "1e6bc614f11310a6c6e9c6d643d3309f071d7d9f099e7e24c9007f0fea59e88c",
+        bytes: 297797400,
       ),
       PlatformArch.arm64: AntigravityReleaseArtifact(
-        archiveUrl:
-            "https://dl.google.com/agy-extensions/releases/windows/"
-            "agy-acp-server-1.5.2-windows-arm64.zip",
-        archiveSha256: "8a4b2ea8df2ffefae33309348752e9119d21a6d36090c0eb48631c2e8f5781ab",
-        archiveBytes: 108049351,
-        serverBytes: 65130848,
-        harnessBytes: 146707096,
+        url: "$_base/windows-arm/cli_windows_arm64.exe",
+        sha256: "be5ea15ffb58c82f7f59ee028b0d59bde28e9ef18287671c6325810d4573fb59",
+        bytes: 279774016,
       ),
     },
   };
-
-  // The extracted macOS ARM64 siblings are also independently hashed.
-  static const String macosArm64ServerSha256 = "4cea3c96875a4bb66a1c136d972b5cfdc5f7c91579ff7b9cbfc158a4358270bc";
-  static const String macosArm64HarnessSha256 = "31ec5f444b8c849ddb14da1c0893a87dddab60f1d5e282b79db36dc41b2521ab";
 
   static AntigravityReleaseArtifact artifactFor({required PlatformTarget target}) =>
       artifacts[target.os]?[target.arch] ??
       (throw StateError("Missing Antigravity release artifact for ${target.key}"));
 
-  static String serverFileName({required PlatformTarget target}) =>
-      target.os == PlatformOs.windows ? windowsServerFileName : posixServerFileName;
-
-  static String harnessFileName({required PlatformTarget target}) =>
-      target.os == PlatformOs.windows ? windowsHarnessFileName : posixHarnessFileName;
-
-  static List<String> launchArguments({required PlatformTarget target}) =>
-      target.os == PlatformOs.linux ? const [linuxUidArgument] : const [];
+  static String binaryFileName({required PlatformTarget target}) =>
+      target.os == PlatformOs.windows ? windowsBinaryFileName : posixBinaryFileName;
 }

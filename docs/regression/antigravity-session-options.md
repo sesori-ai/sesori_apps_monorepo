@@ -5,18 +5,18 @@
 Antigravity discovers account models before the first user chat through one retained, hidden, no-prompt native
 session. Model families expose High/Medium/Low through the model list's level strip. No database or wire-schema change
 is required. Authenticated native discovery remains unverified; automated evidence uses composed fake ACP processes.
-The official `1.5.2` runtime (Zed gate unchanged since `1.3.0`) enables account-advertised third-party models through the explicitly approved
-Zed compatibility identity. Native authenticated Claude/GPT discovery and execution remain unverified.
+The official `1.5.29` runtime enables account-advertised third-party models through the explicitly approved Zed
+compatibility identity (the gate exists since `1.3.0`). Native authenticated Claude/GPT discovery and execution remain
+unverified.
 
 ## Required behavior
 
-- Antigravity live, replay, personal-login and validation connections send `clientInfo.name: zed` with title
-  `Sesori Bridge (Zed compatibility)`. This plugin-owned identity enables Google's non-Gemini catalog gate (`1.3.0` through `1.5.2`);
-  other ACP harnesses retain their ordinary Sesori identity. Use the exact supported runtime pair rather than
-  assuming the older `1.2.1` runtime can advertise third-party models.
-- Cold options reads use standard ACP `session/list` to recover a discovery session whose cwd is the private
-  `<GEMINI_HOME>/antigravity-acp/conversations` directory. Create one with `session/new` only when none exists.
-  Send no prompt. The owner accepts native session artifacts because the pinned runtime has no delete capability.
+- Antigravity live, replay and validation ACP connections send `clientInfo.name: zed` with title
+  `Sesori Bridge (Zed compatibility)`. This plugin-owned identity passes Google's non-Gemini catalog gate; other ACP
+  harnesses retain their ordinary Sesori identity.
+- Cold options reads use standard ACP `session/list` to recover a discovery session whose cwd is
+  `<stateDir>/profile/discovery` (the directory need not exist). Create one with `session/new` only when none exists.
+  Send no prompt. The owner accepts native session artifacts because the runtime has no delete capability.
 - Cached reuse performs no ACP work. Explicit refresh resumes the same reserved session to obtain a fresh catalog.
   Concurrent discovery requests coalesce. A list/resume failure never creates a replacement. No credential copying,
   private API access, secondary probe process, or private history deletion is involved.
@@ -26,8 +26,7 @@ Zed compatibility identity. Native authenticated Claude/GPT discovery and execut
   valid responses replace the last-good catalog. Failures are logged and returned as failed discovery; `/providers`
   surfaces a typed operation failure rather than an apparently successful empty catalog. Failures do not erase the
   previous snapshot. Reset clears catalog/configuration state and fences late discovery results.
-- Reserved-cwd sessions are excluded from global/project session enumeration and recovered directory attribution,
-  including after a plugin restart. Their native artifacts remain untouched and are reused, not imported as chats.
+- Reserved-cwd sessions are excluded from global/project session enumeration and import, including after a plugin restart. Their native artifacts remain untouched and are reused, not imported as chats.
 - The Layer-2 protocol mapper decodes flat and one-level grouped model entries through generated DTOs. Preserve exact
   opaque native IDs and advertised order. Ignore unrelated config selectors without assuming their schemas.
   Preserve every advertised vendor, including Gemini, Claude and GPT groups, under the single Antigravity OAuth

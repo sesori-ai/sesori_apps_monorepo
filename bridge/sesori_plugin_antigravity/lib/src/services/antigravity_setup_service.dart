@@ -9,17 +9,17 @@ import "../repositories/antigravity_runtime_version_repository.dart";
 import "antigravity_profile_inspection_service.dart";
 import "antigravity_runtime_service.dart";
 
-/// Combines bounded runtime validation with read-only isolated-profile
-/// inspection. Any PATH runtime evidence is authoritative over managed copies.
+/// Combines bounded runtime validation with read-only isolated-profile inspection.
 class AntigravitySetupService({
   required final AntigravityRuntimeService _runtime,
   required final AntigravityRuntimeVersionRepository _runtimeVersions,
   required final AntigravityProfileInspectionService _profile,
 }) {
+  static const _undetermined = "Antigravity setup could not be determined. Check the local runtime and retry.";
+
   Future<PluginSetupStatus> inspect({
-    required String? explicitServerPath,
-    required String? managedServerPath,
-    required Map<String, String> pathEnvironment,
+    required String? explicitBinaryPath,
+    required String managedBinaryPath,
     required Map<String, String> probeEnvironment,
     required PlatformTarget target,
     required String geminiHome,
@@ -27,55 +27,47 @@ class AntigravitySetupService({
     required Duration timeout,
   }) async {
     final runtime = _runtime.inspect(
-      explicitServerPath: explicitServerPath,
-      managedServerPath: managedServerPath,
-      pathEnvironment: pathEnvironment,
+      explicitBinaryPath: explicitBinaryPath,
+      managedBinaryPath: managedBinaryPath,
       target: target,
     );
     switch (runtime) {
-      case AntigravityRuntimeCandidateFound(:final source, :final pair):
+      case AntigravityRuntimeCandidateFound(:final source, :final binary):
         return await _inspectFoundRuntime(
           source: source,
-          serverPath: pair.serverPath,
+          binaryPath: binary.path,
           probeEnvironment: probeEnvironment,
           geminiHome: geminiHome,
           managedInstallAvailable: managedInstallAvailable,
           timeout: timeout,
         );
       case AntigravityRuntimeCandidateMissing(:final source):
-        if (source == AntigravityRuntimeSource.path) return _pathRuntimeUnknown(runtimeVersion: null);
         return PluginSetupRuntimeMissing(
           actionHint: source == AntigravityRuntimeSource.explicit
-              ? "Fix the configured Antigravity runtime pair, then restart the bridge."
+              ? "Fix the configured Antigravity runtime, then restart the bridge."
               : managedInstallAvailable
               ? "Install Google's official proprietary Antigravity runtime from Sesori after reviewing Google's "
                     "terms (https://antigravity.google/terms) and documentation (https://antigravity.google/docs/), "
-                    "or provide the official pair locally."
-              : "Provide the official Antigravity ACP runtime pair, then retry setup detection.",
+                    "or configure the official binary locally."
+              : "Configure the official Antigravity CLI binary, then retry setup detection.",
         );
       case AntigravityRuntimeCandidateRejected(:final source):
-        if (source == AntigravityRuntimeSource.path) return _pathRuntimeUnknown(runtimeVersion: null);
-        return _invalidPair(source: source, managedInstallAvailable: managedInstallAvailable);
+        return _invalidRuntime(source: source, managedInstallAvailable: managedInstallAvailable);
       case AntigravityRuntimeCandidateStorageFailed(:final source, :final cause, :final stackTrace):
-        if (source != AntigravityRuntimeSource.path) {
-          Log.w("[antigravity] setup runtime inspection failed", cause, stackTrace);
-        }
+        Log.w("[antigravity] setup runtime inspection failed", cause, stackTrace);
         return switch (source) {
-          AntigravityRuntimeSource.path => _pathRuntimeUnknown(runtimeVersion: null),
           AntigravityRuntimeSource.managed => const PluginSetupManagedInstallBlockedUnknown(
-            actionHint: "Antigravity setup could not be determined. Check the local runtime pair and retry.",
+            actionHint: _undetermined,
             runtimeVersion: null,
           ),
-          AntigravityRuntimeSource.explicit => const PluginSetupUnknown(
-            actionHint: "Antigravity setup could not be determined. Check the local runtime pair and retry.",
-          ),
+          AntigravityRuntimeSource.explicit => const PluginSetupUnknown(actionHint: _undetermined),
         };
     }
   }
 
   Future<PluginSetupStatus> _inspectFoundRuntime({
     required AntigravityRuntimeSource source,
-    required String serverPath,
+    required String binaryPath,
     required Map<String, String> probeEnvironment,
     required String geminiHome,
     required bool managedInstallAvailable,
@@ -83,44 +75,30 @@ class AntigravitySetupService({
   }) async {
     final probe = await _runtimeVersions.probe(
       source: source,
-      serverPath: serverPath,
+      binaryPath: binaryPath,
       environment: probeEnvironment,
       timeout: timeout,
     );
-    switch (probe) {
-      case AntigravityRuntimeVersionProbeSucceeded(:final version):
-        final supported = AntigravityRuntimeVersion.tryParse(buildLabel: AntigravityRelease.agentVersion);
-        if (supported == null) throw StateError("The pinned Antigravity build label is invalid.");
-        if (version.buildLabel == supported.buildLabel) {
-          return _inspectProfile(
-            source: source,
-            geminiHome: geminiHome,
-            runtimeVersion: version.buildLabel,
-          );
-        }
-        final comparison = version.compareTo(supported);
-        if (source == AntigravityRuntimeSource.path) {
-          if (comparison < 0) return _pathRuntimeOutdated(runtimeVersion: version.buildLabel);
-          if (comparison > 0) return _pathRuntimeNewer(runtimeVersion: version.buildLabel);
-          return _pathRuntimeUnknown(runtimeVersion: version.buildLabel);
-        }
-        return _invalidPair(source: source, managedInstallAvailable: managedInstallAvailable);
-      case AntigravityRuntimeVersionProbeRejected():
-        return source == AntigravityRuntimeSource.path
-            ? _pathRuntimeUnknown(runtimeVersion: null)
-            : _invalidPair(source: source, managedInstallAvailable: managedInstallAvailable);
-      case AntigravityRuntimeVersionProbeFailed():
-        return switch (source) {
-          AntigravityRuntimeSource.path => _pathRuntimeUnknown(runtimeVersion: null),
-          AntigravityRuntimeSource.managed => const PluginSetupManagedInstallBlockedUnknown(
-            actionHint: "The managed Antigravity runtime could not be verified. Restart the bridge and retry.",
-            runtimeVersion: null,
-          ),
-          AntigravityRuntimeSource.explicit => const PluginSetupUnknown(
-            actionHint: "Antigravity setup could not be determined. Check the local runtime pair and retry.",
-          ),
-        };
-    }
+    return switch (probe) {
+      AntigravityRuntimeVersionProbeSucceeded(:final version)
+          when AntigravityRelease.isPinnedAgentVersion(version: version) =>
+        _inspectProfile(
+          source: source,
+          geminiHome: geminiHome,
+          runtimeVersion: version.toString(),
+        ),
+      AntigravityRuntimeVersionProbeSucceeded() || AntigravityRuntimeVersionProbeRejected() => _invalidRuntime(
+        source: source,
+        managedInstallAvailable: managedInstallAvailable,
+      ),
+      AntigravityRuntimeVersionProbeFailed() => switch (source) {
+        AntigravityRuntimeSource.managed => const PluginSetupManagedInstallBlockedUnknown(
+          actionHint: "The managed Antigravity runtime could not be verified. Restart the bridge and retry.",
+          runtimeVersion: null,
+        ),
+        AntigravityRuntimeSource.explicit => const PluginSetupUnknown(actionHint: _undetermined),
+      },
+    };
   }
 
   PluginSetupStatus _inspectProfile({
@@ -132,8 +110,7 @@ class AntigravitySetupService({
       return switch (_profile.inspect(geminiHome: geminiHome)) {
         AntigravityAuthenticationHint.tokenPresent => PluginSetupReady.versioned(runtimeVersion: runtimeVersion),
         AntigravityAuthenticationHint.authenticationRequired => PluginSetupAuthenticationRequired.versioned(
-          actionHint:
-              "Authenticate Antigravity from a current Sesori mobile or desktop app. Older clients must update.",
+          actionHint: "Log in from Sesori.",
           runtimeVersion: runtimeVersion,
         ),
       };
@@ -141,7 +118,7 @@ class AntigravitySetupService({
       Log.w("[antigravity] setup profile inspection failed", error, stackTrace);
       const actionHint = "Antigravity setup could not be determined. Check the isolated profile and retry.";
       return switch (source) {
-        AntigravityRuntimeSource.path || AntigravityRuntimeSource.managed => PluginSetupManagedInstallBlockedUnknown(
+        AntigravityRuntimeSource.managed => PluginSetupManagedInstallBlockedUnknown(
           actionHint: actionHint,
           runtimeVersion: runtimeVersion,
         ),
@@ -153,34 +130,19 @@ class AntigravitySetupService({
     }
   }
 
-  PluginSetupStatus _invalidPair({
+  PluginSetupStatus _invalidRuntime({
     required AntigravityRuntimeSource source,
     required bool managedInstallAvailable,
   }) => PluginSetupUnavailable(
-    actionHint: source == AntigravityRuntimeSource.explicit
-        ? "Fix the configured Antigravity runtime pair, then restart the bridge."
-        : managedInstallAvailable
-        ? "The managed Antigravity runtime pair is invalid. Reinstall Google's official proprietary runtime "
-              "after reviewing Google's terms (https://antigravity.google/terms) and documentation "
-              "(https://antigravity.google/docs/), or replace the local pair."
-        : "The discovered Antigravity runtime pair is invalid. Replace it with the official pair.",
+    actionHint: switch (source) {
+      AntigravityRuntimeSource.explicit =>
+        "The configured Antigravity runtime is not version ${AntigravityRelease.agentVersion}. Fix it, then restart "
+            "the bridge.",
+      AntigravityRuntimeSource.managed when managedInstallAvailable =>
+        "The managed Antigravity runtime is invalid. Reinstall Google's official proprietary runtime after "
+            "reviewing Google's terms (https://antigravity.google/terms) and documentation "
+            "(https://antigravity.google/docs/).",
+      AntigravityRuntimeSource.managed => "The managed Antigravity runtime is invalid.",
+    },
   );
-
-  PluginSetupRuntimeOutdated _pathRuntimeOutdated({required String runtimeVersion}) => PluginSetupRuntimeOutdated(
-    actionHint:
-        "The global Antigravity runtime is incompatible. Update it using Google's installation method, then retry.",
-    runtimeVersion: runtimeVersion,
-  );
-
-  PluginSetupManagedInstallBlockedUnknown _pathRuntimeNewer({required String runtimeVersion}) =>
-      PluginSetupManagedInstallBlockedUnknown(
-        actionHint: "The global Antigravity runtime is newer than the supported build. Update Sesori, then retry.",
-        runtimeVersion: runtimeVersion,
-      );
-
-  PluginSetupManagedInstallBlockedUnknown _pathRuntimeUnknown({required String? runtimeVersion}) =>
-      PluginSetupManagedInstallBlockedUnknown(
-        actionHint: "The global Antigravity runtime could not be verified. Check its installation, then retry.",
-        runtimeVersion: runtimeVersion,
-      );
 }

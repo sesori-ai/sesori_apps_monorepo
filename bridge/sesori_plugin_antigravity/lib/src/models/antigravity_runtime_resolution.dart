@@ -1,22 +1,10 @@
-import "antigravity_runtime_pair.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
+
+import "antigravity_runtime_binary.dart";
 
 enum AntigravityRuntimeSource() {
   explicit,
-  path,
   managed,
-}
-
-enum AntigravityPathServerPresence() {
-  present,
-  absent,
-  unknown,
-}
-
-enum AntigravityRuntimePairIssue() {
-  wrongName,
-  notAFile,
-  notSiblings,
-  notDistinct,
 }
 
 enum AntigravityRuntimeContractViolation() {
@@ -26,7 +14,6 @@ enum AntigravityRuntimeContractViolation() {
   loadSession,
   listSessions,
   resumeSession,
-  closeSession,
   authLogout,
   personalOauth,
 }
@@ -35,41 +22,35 @@ enum AntigravityRuntimeContractViolation() {
 final class AntigravityRuntimeProbeSnapshot({
   required final int? protocolVersion,
   required final String? agentName,
-  required final String? agentVersion,
+  required final SemanticVersion? agentVersion,
   required final bool loadsSessions,
   required final bool listsSessions,
   required final bool resumesSessions,
-  required final bool closesSessions,
   required final bool logsOutAuthentication,
   required Set<String> authenticationMethodIds,
 }) {
   final Set<String> authenticationMethodIds = Set<String>.unmodifiable(authenticationMethodIds);
 }
 
-/// Exact validated contract retained with a selected pair.
+/// Exact validated contract retained with a selected binary.
 final class const AntigravityRuntimeContract({
   required final String version,
   required final bool listsSessions,
-  required final bool closesSessions,
 });
 
 sealed class const AntigravityRuntimeCandidateResult();
 
 final class const AntigravityRuntimeCandidateFound({
   required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimePair pair,
+  required final AntigravityRuntimeBinary binary,
 }) extends AntigravityRuntimeCandidateResult;
 
-final class const AntigravityRuntimeCandidateMissing({
-  required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimeComponent component,
-}) extends AntigravityRuntimeCandidateResult;
+final class const AntigravityRuntimeCandidateMissing({required final AntigravityRuntimeSource source})
+    extends AntigravityRuntimeCandidateResult;
 
-final class const AntigravityRuntimeCandidateRejected({
-  required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimeComponent component,
-  required final AntigravityRuntimePairIssue issue,
-}) extends AntigravityRuntimeCandidateResult;
+/// The path exists but is not a regular file.
+final class const AntigravityRuntimeCandidateRejected({required final AntigravityRuntimeSource source})
+    extends AntigravityRuntimeCandidateResult;
 
 final class const AntigravityRuntimeCandidateStorageFailed({
   required final AntigravityRuntimeSource source,
@@ -81,13 +62,13 @@ sealed class const AntigravityRuntimeProbeResult();
 
 final class const AntigravityRuntimeProbeCompleted({
   required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimePair pair,
+  required final AntigravityRuntimeBinary binary,
   required final AntigravityRuntimeProbeSnapshot snapshot,
 }) extends AntigravityRuntimeProbeResult;
 
 final class const AntigravityRuntimeProbeBoundaryFailed({
   required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimePair pair,
+  required final AntigravityRuntimeBinary binary,
   required final Object cause,
   required final StackTrace stackTrace,
 }) extends AntigravityRuntimeProbeResult;
@@ -96,24 +77,19 @@ sealed class const AntigravityRuntimeResolution();
 
 final class const AntigravityRuntimeSelected({
   required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimePair pair,
+  required final AntigravityRuntimeBinary binary,
   required final AntigravityRuntimeContract contract,
 }) extends AntigravityRuntimeResolution;
 
-final class const AntigravityRuntimeMissing({
-  required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimeComponent component,
-}) extends AntigravityRuntimeResolution;
+final class const AntigravityRuntimeMissing({required final AntigravityRuntimeSource source})
+    extends AntigravityRuntimeResolution;
 
-final class const AntigravityRuntimePairRejected({
-  required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimeComponent component,
-  required final AntigravityRuntimePairIssue issue,
-}) extends AntigravityRuntimeResolution;
+final class const AntigravityRuntimeBinaryRejected({required final AntigravityRuntimeSource source})
+    extends AntigravityRuntimeResolution;
 
 final class AntigravityRuntimeContractRejected({
   required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimePair pair,
+  required final AntigravityRuntimeBinary binary,
   required List<AntigravityRuntimeContractViolation> violations,
 }) extends AntigravityRuntimeResolution {
   final List<AntigravityRuntimeContractViolation> violations = List<AntigravityRuntimeContractViolation>.unmodifiable(
@@ -123,7 +99,7 @@ final class AntigravityRuntimeContractRejected({
 
 final class const AntigravityRuntimeProbeFailed({
   required final AntigravityRuntimeSource source,
-  required final AntigravityRuntimePair pair,
+  required final AntigravityRuntimeBinary binary,
   required final Object cause,
   required final StackTrace stackTrace,
 }) extends AntigravityRuntimeResolution;

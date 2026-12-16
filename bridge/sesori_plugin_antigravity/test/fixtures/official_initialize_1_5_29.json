@@ -1,0 +1,26 @@
+{
+  "protocolVersion": 1,
+  "agentInfo": {
+    "name": "Antigravity ACP Server",
+    "version": "1.5.29"
+  },
+  "agentCapabilities": {
+    "loadSession": true,
+    "sessionCapabilities": {
+      "resume": {},
+      "close": {},
+      "load": {},
+      "list": {},
+      "additionalDirectories": {},
+      "fork": {}
+    },
+    "auth": {
+      "logout": {}
+    }
+  },
+  "authMethods": [
+    {"id": "oauth-personal"},
+    {"id": "gemini-api-key"},
+    {"id": "agent-platform"}
+  ]
+}

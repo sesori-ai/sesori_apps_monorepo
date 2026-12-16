@@ -2,26 +2,14 @@
 
 ## Status and scope
 
-Registered local-runtime behavior over the Step 8 recovery and ACP seams, consumed once per cold live connection.
-No ordinary-read scan, database migration, history deletion, token inspection, ambient credential access or managed
-installation is introduced by activation.
+Registered local-runtime behavior over the shared ACP seams. No ordinary-read scan, database migration, history
+deletion, token inspection, ambient credential access or managed installation is introduced by activation.
 
 ## Supported behavior
 
-- Metadata storage only lists the prepared profile's `antigravity-acp/conversations` directory, without recursion or
-  following listed links. Only listed regular `.meta` candidates are opened; SQLite, brain files, and token files
-  are not selected.
-- A service scan processes at most 10,000 directory entries (one lookahead detects truncation); each metadata read
-  is bounded to 64 KiB before decoding.
-  The generated DTO consumes only string `cwd`. The repository canonicalizes UUID filename case and path syntax
-  without turning a relative cwd into the bridge's working directory.
-- The service accepts UUID filenames and absolute, NUL-free cwds of at most 4,096 characters, deduplicates IDs, and
-  returns one immutable typed directory batch. Duplicates retain the first normalized entry. Bounds, duplicates,
-  per-file failures and listing failures remain observable locally. Decode errors retain original cause/stack but
-  never render ignored JSON values; diagnostics identify the path and JSON location or cwd/type.
-- Missing history creates no directories. Recovery never writes metadata or replaces existing bridge attribution.
-  The existing ACP owner keeps recovered fallbacks separate from authoritative DB/live bindings. Persisted primes
-  win regardless of arrival order, live bindings stay authoritative, and deletion forgets both sources.
+- Antigravity reads no profile files for session metadata. It does not override the generic cold-connection
+  `recoverSessionDirectories` seam, so session cwds come only from Sesori's database, live bindings and standard
+  `session/list`. Sesori never opens Google's SQLite, brain or token files.
 - `AcpPendingRegistry` supplies only neutral pending lifecycle and attribution routing. Stock/Cursor/DeepSeek keep
   their existing policy; Antigravity continues through its service/repository. Ambiguous requests cannot use an
   active-turn guess, create pending UI or approve a tool. Antigravity declines ambiguous permission requests with a
@@ -35,13 +23,9 @@ installation is introduced by activation.
 
 ## Failure signals and coverage
 
-- Metadata reaching SQLite/brain/token content, modifying files, manufacturing an absolute cwd, replacing live/DB
-  attribution, exposing malformed JSON contents in logs, or scanning on ordinary reads is a regression.
+- Reading Google profile files for session metadata, or scanning on ordinary reads, is a regression.
 - A non-stock registry bypassing attribution/cancellation, a resume preference changing replay, error-triggered
   alternate-RPC retry, or any process skipping its pre-log output policy is a regression.
-- `antigravity_session_metadata_service_test.dart`: isolated temporary profiles, missing history, UUID/cwd mapping,
-  malformed/oversized records, relative cwd, byte/entry bounds, link exclusion, duplicate handling, immutable batch
-  and privacy-safe decoder presentation. Windows link creation is skipped when host privilege would be required.
 - `antigravity_interaction_service_test.dart`: neutral ambiguous-attribution rejection through actual ACP response
   encoding, plus existing permission/question/cancellation coverage.
 - `acp_recovery_seams_test.dart`: all preference/capability combinations, no alternate retry after an error, directory

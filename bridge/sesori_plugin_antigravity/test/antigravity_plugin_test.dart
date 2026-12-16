@@ -11,11 +11,9 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
 const _old = "00000000-0000-4000-8000-000000000001";
-const _secret = "synthetic-private-state";
 
 enum _Auth() {
   personal,
-  challenge,
   enterprise,
   failure,
 }
@@ -36,6 +34,9 @@ class _Process() implements AcpProcessHandle {
   final held = <Map<String, dynamic>>[];
   final updates = <Map<String, dynamic>>[];
   final listedSessions = <Map<String, dynamic>>[];
+
+  /// Sessions this CLI cannot read, as 1.5.29 treats a 1.5.2 conversation.
+  final unreadableSessions = <String>{};
   _Auth auth = _Auth.personal;
   bool resume = true;
   bool holdPrompts = false;
@@ -75,6 +76,14 @@ class _Process() implements AcpProcessHandle {
   void reply({required Map<String, dynamic> request, required Map<String, dynamic> result}) =>
       emit(frame: {"jsonrpc": "2.0", "id": request["id"], "result": result});
 
+  void _fail({required Map<String, dynamic> request, required int code, required String message}) => emit(
+    frame: {
+      "jsonrpc": "2.0",
+      "id": request["id"],
+      "error": {"code": code, "message": message},
+    },
+  );
+
   void _receive({required Map<String, dynamic> frame}) {
     requests.add(frame);
     final params = frame["params"] as Map<String, dynamic>? ?? {};
@@ -109,17 +118,7 @@ class _Process() implements AcpProcessHandle {
         }
       case "authenticate":
         expect(params["methodId"], "oauth-personal");
-        if (auth == _Auth.challenge) {
-          final bytes = utf8.encode(
-            "${AntigravityAuthorizationMapper.prefix}https://accounts.google.com/o/oauth2/v2/auth?state=$_secret\r\n",
-          );
-          for (final byte in bytes) {
-            out.add([byte]);
-          }
-          err.add(utf8.encode("state=$_secret\nuseful diagnostic\n"));
-        } else {
-          reply(request: frame, result: {});
-        }
+        reply(request: frame, result: {});
       case "session/new":
         final sessionId = "new-${++created}";
         listedSessions.add({"sessionId": sessionId, "cwd": params["cwd"]});
@@ -144,6 +143,14 @@ class _Process() implements AcpProcessHandle {
                 if (cwd == null || session["cwd"] == cwd) session,
             ],
           },
+        );
+      case "session/load" || "session/prompt" when unreadableSessions.contains(params["sessionId"]):
+        _fail(request: frame, code: -32002, message: "Session not found: ${params["sessionId"]}");
+      case "session/resume" when unreadableSessions.contains(params["sessionId"]):
+        _fail(
+          request: frame,
+          code: -32603,
+          message: "Failed to read session ${params["sessionId"]}; retry, or load it with session/load",
         );
       case "session/load":
       case "session/resume":
@@ -230,14 +237,13 @@ class _Harness({
   final events = <BridgeSseEvent>[];
   late final plugin = const AntigravityPluginComposer().compose(
     sesoriMcp: sesoriMcp,
-    pair: const AntigravityRuntimePair(
-      serverPath: "/synthetic/antigravity-acp",
-      harnessPath: "/synthetic/localharness_external",
+    binary: const AntigravityRuntimeBinary(
+      path: "/synthetic/antigravity",
       target: PlatformTarget(os: PlatformOs.macos, arch: PlatformArch.arm64),
     ),
     profile: AntigravityPreparedProfile(
       geminiHome: directory.path,
-      environment: {"GEMINI_CLI_HOME": directory.path, "BROWSER": "prepared-noop"},
+      environment: {"GEMINI_CLI_HOME": directory.path, "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1"},
     ),
     launchDirectory: "/launch",
     processFactory: (spec) async {
@@ -358,7 +364,7 @@ void main() {
       final h = await _harness(processes: [process], sesoriMcp: RecordingSesoriMcpAccess(enabled: true));
       await h.plugin.getProviders(projectId: "/launch");
 
-      final params = sessionNewFor(process: process, cwd: "${h.directory.path}/antigravity-acp/conversations");
+      final params = sessionNewFor(process: process, cwd: "${h.directory.path}/discovery");
       expect(params["mcpServers"], isEmpty);
       expect(params.containsKey("_meta"), isFalse);
     });
@@ -371,7 +377,7 @@ void main() {
 
       final params = sessionNewFor(process: process, cwd: "/new-cwd");
       expect(params["mcpServers"], isEmpty);
-      // 1.5.2 skips an eager name missing from `mcpServers` (checked live).
+      // Antigravity skips an eager name missing from `mcpServers` (checked live).
       expect(params["_meta"], {
         "antigravity": {
           "eagerMcpServers": [sesoriMcpServerName],
@@ -393,7 +399,7 @@ void main() {
   test("cold discovery resumes the stable reserved session reported by ACP", () async {
     final process = _Process();
     final h = await _harness(processes: [process], sesoriMcp: null);
-    final reservedDirectory = "${h.directory.path}/antigravity-acp/conversations";
+    final reservedDirectory = "${h.directory.path}/discovery";
     process.listedSessions.addAll([
       {"sessionId": "z", "cwd": reservedDirectory},
       {"sessionId": "real", "cwd": "/real-project"},
@@ -422,7 +428,7 @@ void main() {
     final discoveryNew = process.stdin.frames.singleWhere((frame) => frame["method"] == "session/new");
     expect(
       (discoveryNew["params"] as Map)["cwd"],
-      "${h.directory.path}/antigravity-acp/conversations",
+      "${h.directory.path}/discovery",
     );
     expect(process.stdin.frames.where((frame) => frame["method"] == "session/prompt"), isEmpty);
     await h.start();
@@ -478,7 +484,7 @@ void main() {
     final visible = await h.plugin.listAllSessions(knownDirectories: const {"/new-cwd"});
     expect(visible.map((entry) => entry.id), [session.id]);
     expect(
-      await h.plugin.getSessions(projectId: "${h.directory.path}/antigravity-acp/conversations"),
+      await h.plugin.getSessions(projectId: "${h.directory.path}/discovery"),
       isEmpty,
     );
     expect(
@@ -597,52 +603,6 @@ void main() {
     final replayed = history.where((message) => message.info is PluginMessageAssistant).single.info;
     expect(((replayed as PluginMessageAssistant).modelID, replayed.variant), ("gemini-3.7-flash", "low"));
   });
-
-  for (final resume in [true, false]) {
-    test(
-      "cold metadata recovery drives ${resume ? 'resume' : 'load'}; DB hint wins and replay stays load-based",
-      () async {
-        final live = _Process()..resume = resume;
-        final replay = _Process();
-        final h = await _harness(processes: [live, replay], sesoriMcp: null);
-        final metadata = File("${h.directory.path}/antigravity-acp/conversations/$_old.meta");
-        await metadata.create(recursive: true);
-        await metadata.writeAsString(jsonEncode({"cwd": "/recovered-cwd"}));
-        const hidden = "00000000-0000-4000-8000-000000000003";
-        await File("${h.directory.path}/antigravity-acp/conversations/$hidden.meta").writeAsString(
-          jsonEncode({"cwd": "${h.directory.path}/antigravity-acp/conversations"}),
-        );
-        await h.start();
-        expect(h.plugin.directoryForSession(sessionId: hidden), "/launch");
-        const later = "00000000-0000-4000-8000-000000000002";
-        await File("${h.directory.path}/antigravity-acp/conversations/$later.meta").writeAsString(
-          jsonEncode({"cwd": "/late-metadata"}),
-        );
-        await h.plugin.listAllSessions(knownDirectories: const {});
-        expect(
-          h.plugin.directoryForSession(sessionId: later),
-          "/launch",
-          reason: "Ordinary enumeration does not rescan",
-        );
-        await h.send(session: _old, model: null);
-        final activation = await live.frame(method: resume ? "session/resume" : "session/load");
-        expect((activation["params"] as Map)["cwd"], "/recovered-cwd");
-        await live.frame(method: "session/prompt");
-        expect((await h.plugin.getProviders(projectId: "/launch")).providers.single.defaultModelID, isNull);
-        h.plugin.primeSessionDirectory(sessionId: _old, directory: "/database-cwd");
-        await h.plugin.getSessionMessages(_old);
-        expect((await replay.frame(method: "session/load"))["params"], containsPair("cwd", "/database-cwd"));
-        expect(replay.stdin.frames.where((f) => f["method"] == "session/resume"), isEmpty);
-        expect(replay.kills, 1);
-        await h.plugin.deleteSession(_old);
-        expect(
-          metadata.existsSync(),
-          isTrue,
-          reason: "Local delete never deletes Google history; bridge tombstones own reimport exclusion",
-        );
-      },
-    );
-  }
 
   test("two sessions and long replay share native normalization without replay events leaking live", () async {
     final live = _Process();
@@ -773,46 +733,39 @@ void main() {
     expect(replacement.kills, 1);
   });
 
-  for (final replay in [false, true]) {
-    test(
-      "${replay ? 'replay' : 'live'} stale authentication preserves typed cause and cleanup without URL logging",
-      () async {
-        final logs = BufferingStdout();
-        final previous = Log.level;
-        Log.level = LogLevel.debug;
-        addTearDown(() => Log.level = previous);
-        await IOOverrides.runZoned(() async {
-          final process = _Process()..auth = _Auth.challenge;
-          final h = await _harness(processes: [process], sesoriMcp: null);
-          h.plugin.primeSessionDirectory(sessionId: _old, directory: "/known");
-          final failure = replay ? null : h.plugin.onAuthenticationFailure.first;
-          final Future<Object?> operation = replay ? h.plugin.getSessionMessages(_old) : h.create();
-          await operation.then<void>(
-            (_) => fail("Expected authentication failure"),
-            onError: (Object error, StackTrace stack) {
-              expect(
-                error,
-                isA<PluginAuthenticationRequiredException>().having(
-                  (e) => e.cause,
-                  "original wrapper",
-                  isA<AcpOutputInterceptionException>(),
-                ),
-              );
-              expect(stack.toString(), contains("AntigravityOutputComposer._consumeStdout"));
-            },
-          );
-          if (failure != null) {
-            expect(await failure, AntigravityOutputComposer.authenticationHint);
-            expect(h.plugin.authenticationFailureActionHint, AntigravityOutputComposer.authenticationHint);
-          }
-          expect(process.kills, 1);
-          expect(process.created, 0);
-        }, stderr: () => logs);
-        expect(logs.text, isNot(contains(_secret)));
-        expect(logs.text, isNot(contains("accounts.google.com")));
-      },
-    );
-  }
+  group("a conversation from Antigravity 1.5.2", () {
+    const reason =
+        "Couldn't load this conversation. Try again, or start a new one if it was made with an older Antigravity version.";
+
+    test("fails its history with the reason instead of a bare replay failure", () async {
+      final process = _Process()..unreadableSessions.add(_old);
+      final h = await _harness(processes: [process], sesoriMcp: null);
+      h.plugin.primeSessionDirectory(sessionId: _old, directory: "/known");
+      await expectLater(
+        h.plugin.getSessionMessages(_old),
+        throwsA(isA<PluginSessionUnrestorableException>().having((e) => e.message, "message", reason)),
+      );
+    });
+
+    for (final resume in [true, false]) {
+      test("fails a new message with the reason when ${resume ? 'resume' : 'load'} cannot read it", () async {
+        final process = _Process()
+          ..resume = resume
+          ..unreadableSessions.add(_old);
+        final h = await _harness(processes: [process], sesoriMcp: null);
+        h.plugin.primeSessionDirectory(sessionId: _old, directory: "/known");
+        await h.start();
+        await h.send(session: _old, model: null);
+        for (var i = 0; i < 200 && h.events.whereType<BridgeSseSessionError>().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(process.stdin.frames.where((f) => f["method"] == "session/prompt"), isEmpty);
+        final errors = h.events.whereType<BridgeSseMessageUpdated>().map((e) => e.info).whereType<PluginMessageError>();
+        expect(errors.single.errorMessage, reason);
+        expect(h.events.whereType<BridgeSseSessionError>().single.sessionID, _old);
+      });
+    }
+  });
 
   test("dispose during a pending spawn fences initialization and reaps the late process", () async {
     final process = _Process();
@@ -840,13 +793,12 @@ void main() {
     expect(h.plugin.authenticationFailureActionHint, isNull);
   });
 
-  test("enterprise-only initialize cannot launch invisible login and non-auth failure remains non-auth", () async {
-    for (final auth in [_Auth.enterprise, _Auth.failure]) {
+  test("connect never authenticates; sign-in is a separate pasted-code login", () async {
+    for (final auth in [_Auth.enterprise, _Auth.personal]) {
       final process = _Process()..auth = auth;
       final h = await _harness(processes: [process], sesoriMcp: null);
-      expect(await h.plugin.ensureConnected(), isFalse);
+      expect(await h.plugin.ensureConnected(), isTrue);
       expect(process.stdin.frames.where((f) => f["method"] == "authenticate"), isEmpty);
-      expect(process.kills, 1);
     }
     const error = FormatException("synthetic ordinary failure");
     final h = await _harness(processes: [], sesoriMcp: null);

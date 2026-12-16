@@ -236,27 +236,25 @@ another import or a live event updates it.
 
 ### Antigravity boundaries
 
-`sesori_plugin_antigravity` owns Google's runtime pair, release pin, isolated
-profile, personal OAuth validation, metadata recovery and provider normalization.
+`sesori_plugin_antigravity` owns Google's Antigravity CLI release pin, isolated
+profile, the `acp --login` pasted-code sign-in and provider normalization.
 Its descriptor composes the existing shared managed installer with an
 initialize-only candidate validator; it does not introduce another installer.
 Inspection is read-only, while installation owns disposable candidate state and
-validates before placement. Linux extractor preflight belongs to the explicit
-installation path, never inspection.
+validates before placement.
 
 Runtime/profile Storage → Repository → Service boundaries separate filesystem
-access, normalized outcomes and policy. Authentication uses the plugin's ACP
-and loopback clients through repositories/services; the shared lifecycle owns
-the attempt and neutral client challenge. Raw OAuth output is intercepted before
-NDJSON/logging. Actual runtime processes disable parent-environment inheritance;
+access, normalized outcomes and policy. Authentication drives the CLI's own
+`acp --login` process through a repository/service; the shared lifecycle owns
+the attempt and the neutral pasted-code challenge. OAuth-bearing stderr is
+filtered before logging. Actual runtime processes disable parent-environment inheritance;
 archive helpers retain the existing host command-execution policy.
 
 The connection-scoped interaction composer binds repositories/services to the
 real lazy/reconnected ACP client. Shared ACP code owns transport, pending
 interaction lifecycle and session residency; Google-specific fields are
-normalized inside the plugin before live/replay retention. Recovered `.meta`
-directory bindings remain fallbacks beneath bridge/live authority. Google
-history is never a second normal catalog database or a deletion target.
+normalized inside the plugin before live/replay retention. Sesori reads no
+Google profile files for session metadata. Google history is never a second normal catalog database or a deletion target.
 
 Mobile and desktop share settings, login presentation and chooser widgets.
 They consume `Antigravity` metadata or the raw `antigravity`/plug fallback, not

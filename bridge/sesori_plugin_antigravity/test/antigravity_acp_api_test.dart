@@ -7,6 +7,8 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+import "support/unused_host_processes.dart";
+
 class const _UnusedCommands() implements CommandExecutor {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -54,6 +56,7 @@ void main() {
     launchSpecs = [];
     api = AntigravityAcpApi(
       commands: const _UnusedCommands(),
+      processes: const UnusedHostProcesses(),
       stderrInterceptor: AcpOutputInterceptor(
         maxLineBytes: 65536,
         consumeLine: const AntigravityStderrMapper().consumeLine,
@@ -66,119 +69,89 @@ void main() {
   });
   tearDown(() => process.close());
 
-  test("version runs only the bounded helper command and sanitizes its build label", () async {
+  test("version runs only the bounded --version command and reads its semantic version", () async {
     const timeout = Duration(seconds: 1);
     final commands = _VersionCommands(
-      result: const CommandResult(
-        exitCode: 0,
-        stdout: "diagnostic\nBuild label: ${AntigravityRelease.agentVersion}\n",
-        stderr: "ignored",
-      ),
+      result: const CommandResult(exitCode: 0, stdout: "${AntigravityRelease.agentVersion}\n", stderr: "ignored"),
     );
     api = AntigravityAcpApi(
       commands: commands,
+      processes: const UnusedHostProcesses(),
       stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
       processFactory: (_) async => process,
     );
 
     final version = await api.version(
-      serverPath: "/runtime/agy_acp_server.par",
-      environment: const {"GEMINI_HOME": "/isolated"},
+      binaryPath: "/runtime/antigravity",
+      environment: const {"AGY_CLI_DISABLE_AUTO_UPDATE": "1"},
       timeout: timeout,
     );
 
-    expect((version.exitCode, version.buildLabel), (0, AntigravityRelease.agentVersion));
-    expect(commands.executable, "/runtime/agy_acp_server.par");
+    expect((version.exitCode, version.version), (0, AntigravityRelease.agentVersion));
+    expect(commands.executable, "/runtime/antigravity");
     expect(commands.arguments, const ["--version"]);
-    expect(commands.environment, const {"GEMINI_HOME": "/isolated"});
+    expect(commands.environment, const {"AGY_CLI_DISABLE_AUTO_UPDATE": "1"});
     expect(commands.timeout, timeout);
     expect(launchSpecs, isEmpty);
   });
 
-  for (final label in const ["1.2.1", "agy_acp_server_1.1.1", "agy_acp_server_20260818_01_RC01"]) {
-    test("version accepts the official build label $label", () async {
-      api = AntigravityAcpApi(
-        commands: _VersionCommands(
-          result: CommandResult(exitCode: 0, stdout: "Build label: $label\n", stderr: ""),
-        ),
-        stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
-        processFactory: (_) async => process,
-      );
-
-      final version = await api.version(
-        serverPath: "/runtime/agy_acp_server.par",
-        environment: const {},
-        timeout: const Duration(seconds: 1),
-      );
-
-      expect(version.buildLabel, label);
-    });
-  }
-
-  test("version rejects blank and unsafe build labels", () async {
+  test("version rejects output whose first line is not a bare semantic version", () async {
     for (final output in [
-      "Build label:   \n",
-      "Build label: private@example.com\n",
-      "Build label: 1.2.1 private@example.com\n",
-      "Build label: 20260818_01_RC01\n",
-      "development build\n",
+      "",
+      "Build label: 1.5.29\n",
+      "1.5.29 private@example.com\n",
+      "development build\n1.5.29\n",
     ]) {
       api = AntigravityAcpApi(
         commands: _VersionCommands(
           result: CommandResult(exitCode: 0, stdout: output, stderr: ""),
         ),
+        processes: const UnusedHostProcesses(),
         stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
         processFactory: (_) async => process,
       );
 
       final version = await api.version(
-        serverPath: "/runtime/agy_acp_server.par",
+        binaryPath: "/runtime/antigravity",
         environment: const {},
         timeout: const Duration(seconds: 1),
       );
 
-      expect(version.buildLabel, isNull, reason: output);
+      expect(version.version, isNull, reason: output);
     }
   });
 
-  for (final authenticating in [false, true]) {
-    test("${authenticating ? 'authentication' : 'probe'} abort awaits and reaps a late spawn", () async {
-      final spawn = Completer<AcpProcessHandle>();
-      final spawning = Completer<void>();
-      final abort = StartAbortController();
-      api = AntigravityAcpApi(
-        commands: const _UnusedCommands(),
-        processFactory: (_) {
-          spawning.complete();
-          return spawn.future;
-        },
-        stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
-      );
-      var settled = false;
-      final assertion = expectLater(
-        authenticating
-            ? api.authenticate(
-                launchSpec: const AcpLaunchSpec(command: "/synthetic/agent", args: [], includeParentEnvironment: false),
-                stdoutInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
-                budget: AntigravityAuthenticationBudget(timeout: const Duration(seconds: 2), abortSignal: abort.signal),
-              )
-            : api.initializeOnly(
-                launchSpec: const AcpLaunchSpec(command: "/synthetic/agent", args: [], includeParentEnvironment: false),
-                timeout: const Duration(seconds: 2),
-                abortSignal: abort.signal,
-              ),
-        throwsA(isA<PluginStartAbortedException>()),
-      ).then((_) => settled = true);
-      await spawning.future;
-      abort.abort();
-      await Future<void>(() {});
-      expect(settled, isFalse);
-      spawn.complete(process);
-      await assertion;
-      expect(await process.exitCode, -15);
-      expect(process.written, isEmpty);
-    });
-  }
+  test("probe abort awaits and reaps a late spawn", () async {
+    final spawn = Completer<AcpProcessHandle>();
+    final spawning = Completer<void>();
+    final abort = StartAbortController();
+    api = AntigravityAcpApi(
+      commands: const _UnusedCommands(),
+      processes: const UnusedHostProcesses(),
+      processFactory: (_) {
+        spawning.complete();
+        return spawn.future;
+      },
+      stderrInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
+    );
+    var settled = false;
+    final assertion = expectLater(
+      api.initializeOnly(
+        launchSpec: const AcpLaunchSpec(command: "/synthetic/agent", args: [], includeParentEnvironment: false),
+        timeout: const Duration(seconds: 2),
+        abortSignal: abort.signal,
+      ),
+      throwsA(isA<PluginStartAbortedException>()),
+    ).then((_) => settled = true);
+    await spawning.future;
+    abort.abort();
+    await Future<void>(() {});
+    expect(settled, isFalse);
+    spawn.complete(process);
+    await assertion;
+    expect(await process.exitCode, -15);
+    expect(process.written, isEmpty);
+  });
 
   Future<Map<String, dynamic>> waitForRequest({required String method}) async {
     for (var attempt = 0; attempt < 400; attempt++) {
@@ -193,7 +166,7 @@ void main() {
       api.initializeOnly(
         launchSpec: const AcpLaunchSpec(
           includeParentEnvironment: true,
-          command: "/runtime/agy_acp_server.par",
+          command: "/runtime/antigravity",
           args: [],
         ),
         timeout: timeout,
@@ -202,14 +175,14 @@ void main() {
 
   Map<String, dynamic> initializeResult() => {
     "protocolVersion": 1,
-    "agentInfo": {
-      "name": "antigravity-acp",
-      "title": "Google Antigravity",
-      "version": AntigravityRelease.agentVersion,
-    },
+    "agentInfo": {"name": AntigravityIdentity.upstreamAgentName, "version": AntigravityRelease.agentVersion},
     "agentCapabilities": {
       "loadSession": true,
-      "sessionCapabilities": {"list": <String, dynamic>{}, "resume": <String, dynamic>{}},
+      "sessionCapabilities": {
+        "resume": <String, dynamic>{},
+        "close": <String, dynamic>{},
+        "list": <String, dynamic>{},
+      },
       "auth": {"logout": <String, dynamic>{}},
     },
     "authMethods": [
@@ -228,33 +201,12 @@ void main() {
     process.emit({"jsonrpc": "2.0", "id": initialize["id"], "result": initializeResult()});
 
     final result = await probing;
-    expect(launchSpecs.single.command, "/runtime/agy_acp_server.par");
-    expect((result.agentInfo?.name, result.authMethods?.single.id), ("antigravity-acp", "oauth-personal"));
-    expect(process.written.where((frame) => frame["method"] == "authenticate"), isEmpty);
-    expect(await process.exitCode, -15);
-  });
-
-  test("personal authentication uses the same compatibility identity as live and probe connections", () async {
-    final authenticating = api.authenticate(
-      launchSpec: const AcpLaunchSpec(
-        command: "/runtime/agy_acp_server.par",
-        args: [],
-        includeParentEnvironment: false,
-      ),
-      stdoutInterceptor: AcpOutputInterceptor(maxLineBytes: 65536, consumeLine: ({required line}) => false),
-      budget: AntigravityAuthenticationBudget(timeout: const Duration(seconds: 2), abortSignal: StartAbortSignal.never),
+    expect(launchSpecs.single.command, "/runtime/antigravity");
+    expect(
+      (result.agentInfo?.name, result.authMethods?.single.id),
+      (AntigravityIdentity.upstreamAgentName, "oauth-personal"),
     );
-    final initialize = await waitForRequest(method: "initialize");
-    expect((initialize["params"] as Map)["clientInfo"], {
-      "name": "zed",
-      "title": "Sesori Bridge (Zed compatibility)",
-      "version": bridgeVersion,
-    });
-    process.emit({"jsonrpc": "2.0", "id": initialize["id"], "result": initializeResult()});
-    final authenticate = await waitForRequest(method: "authenticate");
-    expect(authenticate["params"], {"methodId": "oauth-personal"});
-    process.emit({"jsonrpc": "2.0", "id": authenticate["id"], "result": <String, dynamic>{}});
-    await authenticating;
+    expect(process.written.where((frame) => frame["method"] == "authenticate"), isEmpty);
     expect(await process.exitCode, -15);
   });
 

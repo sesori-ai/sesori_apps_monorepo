@@ -117,31 +117,30 @@ and a PR monitor call says how to install or sign in. See
 
 ### Antigravity official runtime
 
-Antigravity support uses Google's proprietary official ACP runtime pair. Review
+Antigravity support uses Google's proprietary official Antigravity CLI in ACP mode. Review
 [Google's terms](https://antigravity.google/terms) and
 [Antigravity documentation](https://antigravity.google/docs/) before using it.
-The pin is ACP registry package `1.5.2`, with exact runtime identity
-`1.5.2`. Sesori can install the official pair from
-harness detail after showing download guidance, then update existing managed
-installations on bridge start. Linux requires Info-ZIP `unzip` with ZipInfo;
-installation checks it before downloading. See [INSTALL.md](INSTALL.md).
+The pin is `1.5.29` (`antigravity --version` must print exactly `1.5.29`). Sesori
+can install the official binary from harness detail after showing download
+guidance, then update existing managed installations on bridge start. No extra
+system packages are needed.
 
-For manual setup, place `agy_acp_server.par` and `localharness_external`
-together on macOS x64/arm64 or Linux x64/arm64; on Windows x64/arm64 use
-`agy_acp_server.exe` and `localharness_external.exe`. Both POSIX files must be
-executable.
-Either make the server discoverable on PATH or pass
-`--antigravity-bin <path-to-server>`. The sibling harness is mandatory; an
-explicit server path is authoritative and disables managed Install/upgrade.
-Otherwise resolution prefers a validated PATH pair, then an installed managed
-pair. Setup inspection runs only a bounded, sanitized `--version` process probe;
-it does not initialize ACP, mutate the isolated profile or validate a login.
+For manual setup, download the official `1.5.29` asset (a `.tar.gz` holding the
+single `antigravity` binary on macOS/Linux, a bare `.exe` on Windows), make it
+executable, and pass `--antigravity-bin <path-to-antigravity>`. An explicit path
+is authoritative and disables managed Install/upgrade. Otherwise only the
+managed binary is used; PATH is never searched, because an `antigravity` there
+is usually the Antigravity IDE launcher. Setup inspection runs only a bounded,
+sanitized `--version` process probe; it does not initialize ACP, mutate the
+isolated profile or validate a login.
 
-Authentication supports personal Google OAuth only and must be started from a
-current Sesori mobile or desktop app; there is no bridge-CLI fallback. For a
-remote browser, submit its final loopback return URL through the active Sesori
-challenge. Sesori uses an isolated Antigravity profile below bridge plugin
-state and never imports ambient Google credentials.
+Authentication supports personal Google OAuth only and is started from a Sesori
+mobile or desktop app. The bridge runs `antigravity acp --login`, the app shows
+the Google sign-in URL, and the user pastes the resulting code back into Sesori,
+the same flow as the Claude setup-token login. Sesori uses an isolated
+Antigravity profile (`<stateDir>/profile`, passed as `--gemini-dir`) and never
+imports ambient Google credentials. Upgrading from `1.5.2` requires a fresh
+login; `1.5.2` conversations are not migrated.
 
 Prompts stay in supervised `default` mode; persistent and warning-bearing
 approvals are excluded. One primary agent is available; until a real
@@ -152,12 +151,9 @@ boundaries. Provider-local image paths are never fetched. Local session deletion
 removes Sesori's record but not Google's retained conversation/profile files.
 
 The [Antigravity operator guide](../docs/ANTIGRAVITY.md) covers complete setup,
-remote login, retained history and limits. Package `1.5.2` has independently
-verified hashes, sibling layouts and permissions for all six archives. On
-macOS arm64 the production managed installation (including its
-initialize-only validation) and a network-denied `--version` run passed. Other
-native targets and authenticated end-to-end behavior remain unverified. Earlier `1.2.1` native evidence is historical. Do not confuse implemented
-capabilities with completed L5 QA.
+login, retained history and limits. All six `1.5.29` asset hashes and sizes are
+pinned. Native managed installs per target and authenticated end-to-end behavior
+remain unverified. Do not confuse implemented capabilities with completed L5 QA.
 
 ### Catalog reads
 

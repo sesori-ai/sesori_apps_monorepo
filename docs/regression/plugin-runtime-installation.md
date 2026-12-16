@@ -20,10 +20,9 @@ from the app or management API, or at bridge start when Sesori manages an older 
 - A positively identified outdated default PATH runtime reports `runtimeOutdated` with only its sanitized parsed version
   and descriptor-authored guidance. Updating a PATH runtime stays with the user: the bridge never exposes or runs a
   harness updater.
-- Antigravity managed selection, install, and startup mutation require both a missing PATH server candidate and
-  physical absence. Incomplete, invalid, broken, unreadable, or ambiguous PATH pair evidence remains authoritative.
-  Setup runs only bounded sanitized `--version`; it never initializes ACP and retains verified version metadata when
-  isolated profile inspection fails.
+- Antigravity never consults PATH: without an explicit `--antigravity-bin`, only the managed binary is used, since an
+  `antigravity` on PATH is usually the Antigravity IDE launcher. Setup runs only bounded sanitized `--version`; it
+  never initializes ACP and retains verified version metadata when isolated profile inspection fails.
 - Artifact installation writes the pinned version into the harness's own managed state
   area; placement preserves a published bare executable, an archived executable, or its
   required package directory, never installs system-wide, touches files elsewhere, or starts the backend.
@@ -48,14 +47,14 @@ from the app or management API, or at bridge start when Sesori manages an older 
   Muse Code installs Meta's raw `muse`/`muse.exe` executable for `1.4.28` (build `1.4.28-R10562.1`) from
   `lookaside.facebook.com`, with six sha256-pinned direct-binary mappings for macOS, Linux, and Windows on arm64 and
   x64. `1.4.28` is also the minimum PATH version. A configured `--muse-bin` remains authoritative and removes Install.
-  Antigravity installs Google's proprietary official server and local-harness pair as one package directory on macOS
-  x64/arm64, Linux x64/arm64, and Windows x64/arm64. The user must review
+  Antigravity installs Google's proprietary official `antigravity`/`antigravity.exe` CLI on macOS x64/arm64, Linux
+  x64/arm64, and Windows x64/arm64 (single-binary `.tar.gz` on macOS/Linux, bare `.exe` on Windows). The user must
+  review
   [Google's terms](https://antigravity.google/terms) and
   [Antigravity documentation](https://antigravity.google/docs/) before explicitly choosing Install. A configured
   `--antigravity-bin` remains authoritative and removes the managed action. In the client, the overview download icon
   opens harness detail without issuing Install; detail presents setup guidance before its explicit installation button.
-  Linux Antigravity installation requires Info-ZIP/ZipInfo, checked before download-client creation; missing or incompatible
-  tooling reports package-installation guidance without staging writes. See [operator setup](../ANTIGRAVITY.md).
+  See [operator setup](../ANTIGRAVITY.md).
   Artifacts are checksum-verified, and no partial binary or package is adopted.
 - Every downloaded candidate is validated before placement or sentinel creation. The shared installer first completes
   checksum verification, archive traversal/symlink checks, extraction and executable hardening, then invokes the
@@ -75,7 +74,7 @@ from the app or management API, or at bridge start when Sesori manages an older 
 - Every archive asset declares a required per-command extraction budget. The same value bounds
   member listing and extraction for tar.gz/POSIX zip; Windows zip passes it to `Expand-Archive`,
   whose existing traversal validation remains in use. This is not a total install deadline.
-  Existing archived runtimes and all six Antigravity archives declare a conservative two-minute per-command budget:
+  Existing archived runtimes and the four Antigravity `.tar.gz` archives declare a conservative two-minute per-command budget:
   extraction keeps its previous bound while listing uses that same explicit budget instead of the former fixed
   30 seconds. The policy is bounded and intentionally not derived from host timings. Bare binaries are unaffected. A
   larger budget never skips traversal or symlink checks; command timeouts remain observable failures with rejected
@@ -227,13 +226,13 @@ home directory: managed runtimes install under `~/.local/share/sesori/`
   installation, version, ACP initialize and teardown have not been
   exercised; they remain required coverage rather than inferred from metadata,
   simulated platform tests or macOS/x64 runs.
-- Antigravity's managed manifest uses registry package version `1.5.2` for its version directory and separately
-  validates the exact ACP runtime identity `1.5.2`. The initialize-only validator uses
-  disposable managed state, a sanitized false-inheritance environment, and the shared abort signal; it neither
-  authenticates nor creates a session. All six `1.5.2` archive hashes, layouts and permissions are independently
-  verified. A 2026-11-21 macOS arm64 run of the complete managed pipeline (hardened extraction, initialize-only
-  validation, `ProvisionReady` and the digest sentinel) passed for `1.5.2`; other native targets and authenticated
-  behavior remain unverified. Earlier `1.2.1` and `1.3.0` native observations do not verify this pin.
+- Antigravity's managed manifest pins CLI `1.5.29` from Google's
+  `storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29-4984632496750592` bucket: macOS and Linux assets
+  are `.tar.gz` archives whose only entry is `antigravity`, Windows assets are a bare `.exe`. The binary lands at
+  `<stateDir>/antigravity/1.5.29/antigravity(.exe)`; no Linux `unzip` is needed. The initialize-only validator uses
+  disposable managed state, a sanitized false-inheritance environment, and the shared abort signal, requires
+  `agentInfo.version` `1.5.29`, and neither authenticates nor creates a session. All six asset hashes and sizes are
+  pinned; native managed runs per target and authenticated behavior remain unverified.
 - Muse Code's managed install of `1.4.28` ran on macOS arm64 in an isolated HOME on 2026-12-11. Other native
   targets have not been run; the full regression pass is pending the step 7 live run.
 - Startup upgrade replaces only an existing Sesori-managed runtime; otherwise Install remains explicit. A PATH runtime
@@ -272,5 +271,4 @@ home directory: managed runtimes install under `~/.local/share/sesori/`
   managed-install and version-validator suites cover cache reuse and the existing exact-version adapter. Antigravity's
   release, manifest, descriptor, runtime-service and candidate-validator suites cover all six immutable artifact
   mappings, install availability/override/failure, and isolated initialize-only environment, cwd, exact-contract,
-  timeout and abort forwarding. Earlier package `1.2.1` macOS x64 archive integrity, hardened extraction, sibling permissions
-  and x86_64 headers are verified; native Intel installation and initialize validation remain unverified.
+  timeout and abort forwarding.

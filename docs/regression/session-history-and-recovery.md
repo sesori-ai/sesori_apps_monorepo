@@ -261,9 +261,9 @@ reconnect or restart.
   envelope, so database import cannot collapse separated runs.
 - Antigravity history uses standard ACP `session/load` for replay and resume-first residency for live continuation when
   the exact capability is advertised, falling back to load only when resume is unavailable. Both paths run through the
-  same bounded update normalizer and isolated profile. Cold metadata recovery reads only bounded `.meta` session/cwd
-  records once per live connection; it does not parse SQLite/brain content or mutate Google-owned history. Bridge/live
-  directory bindings stay authoritative over recovered fallbacks.
+  same bounded update normalizer and isolated profile. Session cwds come only from bridge/live bindings and standard
+  `session/list`; Sesori reads no Google profile files and never mutates Google-owned history. Conversations made with
+  the earlier `1.5.2` pin are not migrated.
 - GitHub Copilot history uses standard ACP `session/load` on a dedicated
   short-lived connection. Replayed updates backfill the bridge transcript, while
   reopening a prior session after plugin, process, or bridge restart loads it
@@ -682,8 +682,8 @@ Vary transcript size relative to page size and how far back you page. Vary the
 disruption: stop the plugin, restart the bridge, drop the client link briefly and
 then beyond the replay window, or advance the session from the backend's own CLI
 between reads. For Antigravity, compare load replay with resume-first live
-residency, plugin/process/bridge restart, metadata fallback against bridge/live
-attribution, and a malformed or absent `.meta` record. For Copilot and Grok,
+residency, plugin/process/bridge restart, and import through `session/list`. For
+Copilot and Grok,
 compare ordinary reopen, plugin restart,
 bridge restart, and forced ACP process replacement for the same imported
 session. For Grok, also vary a changed loaded model/effort and confirm replay
@@ -819,9 +819,8 @@ rules where supported.
   ordinary history read of an idle session (a store-only read skips the sweep,
   as it does for tools), or the sweep rewrites a completed or failed
   compaction.
-- Antigravity scans private SQLite/brain/token content, writes Google history, recovers metadata more than once per live
-  connection, lets fallback attribution replace bridge/live data, retries an arbitrary resume failure through load, or
-  normalizes live and replay differently.
+- Antigravity reads Google profile files for session metadata, scans private SQLite/brain/token content, writes Google
+  history, retries an arbitrary resume failure through load, or normalizes live and replay differently.
 - A Copilot restart prompts before `session/load`, duplicates replay as new live
   output, or reads private history files instead of the ACP replay boundary.
 - Grok replay mutates live defaults or child state, stamps messages from an
@@ -886,7 +885,7 @@ rules where supported.
 - Client session-detail refresh triggers are still under diagnosis; only the
   diagnostic logging is in place and any refresh correction is unfinished.
 - Antigravity's native personal-authenticated history beyond the bounded 2026-09-12 ACP sub-agent replay probe, cold
-  bridge restart, retained-history import/tombstone behavior, and cross-target pairs remain unverified. That probe found
+  bridge restart, retained-history import/tombstone behavior, and cross-target runtimes remain unverified. That probe found
   contradictory generic live/replay invocation status and no child history seam; it is not bridge-history coverage.
 - The final DeepSeek phone gate did not cold-reload a root or child, open a
   read-only child transcript, restart the bridge/plugin, or test reconnect
