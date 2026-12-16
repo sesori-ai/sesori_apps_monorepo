@@ -10,7 +10,7 @@ import "../copilot_identity.dart";
 class const CopilotRuntimeManifest() extends RuntimeManifest {
   static final SemanticRuntimeVersion _minPathVersion = SemanticRuntimeVersion.parse(value: "1.0.78");
 
-  static const String targetVersion = "1.0.127";
+  static const String targetVersion = "1.0.128";
 
   static final SemanticRuntimeVersion _bundledVersion = SemanticRuntimeVersion.parse(value: targetVersion);
 
@@ -20,7 +20,7 @@ class const CopilotRuntimeManifest() extends RuntimeManifest {
         assetName: "copilot-darwin-arm64.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "5d01215b726bb229f5ae2963837024a2a965b05adb100d139d9ff762b22627e1",
+        sha256: "0f3b25a8bb122d748a3ed09338be6aac849530ab58484966e80c72e33c7504e6",
         archiveBinaryName: "copilot",
         layout: RuntimeArchiveLayout.singleBinary,
       ),
@@ -28,7 +28,7 @@ class const CopilotRuntimeManifest() extends RuntimeManifest {
         assetName: "copilot-darwin-x64.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "30b9bede5c914aebee37e7c2ca213dc85026b60234fab60be1ff63341c5b058b",
+        sha256: "c22316ec422fb52788f48f85816225f265cde20cc89d8f6101cdc6855591d466",
         archiveBinaryName: "copilot",
         layout: RuntimeArchiveLayout.singleBinary,
       ),
@@ -38,7 +38,7 @@ class const CopilotRuntimeManifest() extends RuntimeManifest {
         assetName: "copilot-linux-arm64.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "ea3888daf6943926314b7ea8f95bfd7eea0a71b2d584390d75c5673ce328936a",
+        sha256: "0577f2192cd971085c6dbedd503c8b31430168c939baaf55437489dcf3680789",
         archiveBinaryName: "copilot",
         layout: RuntimeArchiveLayout.singleBinary,
       ),
@@ -46,7 +46,7 @@ class const CopilotRuntimeManifest() extends RuntimeManifest {
         assetName: "copilot-linux-x64.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "45b89ba5c4ccb245998b6fd389598772dbf2bb74438de1100602bac64dd1b797",
+        sha256: "9447e637f62009e9147de6708f147a90104d61bbc1fc8a1ace9de5bea32922db",
         archiveBinaryName: "copilot",
         layout: RuntimeArchiveLayout.singleBinary,
       ),
@@ -56,7 +56,7 @@ class const CopilotRuntimeManifest() extends RuntimeManifest {
         assetName: "copilot-win32-arm64.zip",
         format: ArchiveFormat.zip,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "4adf62256a93eb8e483d4a3398c6b198ef949092040c90467b73834267a25f15",
+        sha256: "0190e44c74fa3db35f86763f9436124322e224d2326e00b07fece6b0b43fb579",
         archiveBinaryName: "copilot.exe",
         layout: RuntimeArchiveLayout.singleBinary,
       ),
@@ -64,7 +64,7 @@ class const CopilotRuntimeManifest() extends RuntimeManifest {
         assetName: "copilot-win32-x64.zip",
         format: ArchiveFormat.zip,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "f69c2f743bb9ae99e8b7b6fc6af4d756c0067c96160119264fe4b037598e9355",
+        sha256: "1ae82eb2df4861f198b94fab2c4293fff50ea54a2c212d11698019ce3b32c034",
         archiveBinaryName: "copilot.exe",
         layout: RuntimeArchiveLayout.singleBinary,
       ),
