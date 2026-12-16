@@ -47,7 +47,8 @@ void main() {
   late SessionDetailCubit cubit;
   late List<SessionDetailNotice> notices;
 
-  Future<void> openSession({required SessionStatus status}) async {
+  /// Opens the session; a null [status] is a status read that failed.
+  Future<void> openSession({required SessionStatus? status}) async {
     final loadService = MockSessionDetailLoadService();
     final connectionService = MockConnectionService();
     sessionRepository = MockSessionRepository();
@@ -373,6 +374,25 @@ void main() {
     );
   });
 
+  test("Resend goes through after a failed status read, which leaves the session's status unknown", () async {
+    await openSession(status: null);
+    answerRewind(const SessionRewindAccepted());
+    await cubit.editMessage(message: edited);
+
+    await cubit.resendEdit(text: "first prompt, edited", attachments: const []);
+
+    expect(loaded().sessionStatus, isNull);
+    expect(notices.whereType<SessionDetailEditBusy>(), isEmpty);
+    verifyNever(
+      () => sessionRepository.abortSession(
+        sessionId: any(named: "sessionId"),
+        subAgents: any(named: "subAgents"),
+      ),
+    );
+    expect(rewoundPromptIds(), hasLength(1));
+    expect(loaded().composerMode, const SessionComposerMode.normal());
+  });
+
   test("Resend during a turn offers to stop first, and Stop and resend sends once the session is idle", () async {
     await openSession(status: const SessionStatus.busy(since: null));
     answerRewind(const SessionRewindAccepted());
@@ -426,7 +446,7 @@ MessageWithParts _message({required String id, required String text}) => Message
   ],
 );
 
-SessionDetailSnapshot _snapshot({required List<MessageWithParts> messages, required SessionStatus status}) =>
+SessionDetailSnapshot _snapshot({required List<MessageWithParts> messages, required SessionStatus? status}) =>
     SessionDetailSnapshot(
       areOptionsStale: false,
       bridgeQueuedPrompts: const [],
@@ -443,7 +463,7 @@ SessionDetailSnapshot _snapshot({required List<MessageWithParts> messages, requi
       pendingPermissions: const [],
       editsAutoAccepted: false,
       childSessions: const [],
-      statuses: {_sessionId: status},
+      statuses: status == null ? null : {_sessionId: status},
       agents: const [],
       providerData: null,
       commands: const [],

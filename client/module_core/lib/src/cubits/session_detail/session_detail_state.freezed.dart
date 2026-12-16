@@ -287,7 +287,11 @@ class SessionDetailLoaded implements SessionDetailState {
   return EqualUnmodifiableMapView(_streamingText);
 }
 
- final  SessionStatus sessionStatus;
+/// The session's status as the bridge last said it, by a status event or
+/// a status read that covered the session's harness. Null while unknown,
+/// as after a failed read; views show that as idle
+/// ([SessionDetailLoadedX.shownSessionStatus]).
+ final  SessionStatus? sessionStatus;
  final  List<SesoriQuestionAsked> _pendingQuestions;
  List<SesoriQuestionAsked> get pendingQuestions {
   if (_pendingQuestions is EqualUnmodifiableListView) return _pendingQuestions;
@@ -507,11 +511,11 @@ abstract mixin class $SessionDetailLoadedCopyWith<$Res> implements $SessionDetai
   factory $SessionDetailLoadedCopyWith(SessionDetailLoaded value, $Res Function(SessionDetailLoaded) _then) = _$SessionDetailLoadedCopyWithImpl;
 @override @useResult
 $Res call({
- SessionInteractionState interaction, List<MessageWithParts> messages, int? olderMessagesCursor, int? userMessagesBeforeOldest, bool isLoadingOlderMessages, List<SessionPromptIndexEntry>? promptIndex, Map<ToolOutputKey, ToolOutputFetch> toolOutputs, Map<String, String> streamingText, SessionStatus sessionStatus, List<SesoriQuestionAsked> pendingQuestions, List<SesoriPermissionAsked> pendingPermissions, String? sessionTitle, Session session, bool isUpdatingAutoContinuation, String? pluginId, HarnessAccountSummary? account, bool? supportsPromptAttachments, bool? supportsFileUploads, bool offersSessionMcp, bool namesCommandInvocations, SideQuestionAvailability sideQuestions, bool supportsRewind, SessionComposerMode composerMode, AgentModel? assistantAgentModel, List<Session> children, Map<String, SessionStatus> childStatuses, bool? isRootSession, bool isArchived, int archivedSideChatCount, String? cannotContinueMessage, List<QueuedSessionSubmission> queuedMessages, LocalSendPhase localSend, List<QueuedSessionPrompt> bridgeQueuedPrompts, Map<String, List<ComposerAttachment>> bridgePromptAttachments, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<LaunchFollowUp> launchFollowUps, List<AgentInfo> availableAgents, List<ProviderInfo> availableProviders, List<CommandInfo> availableCommands, String selectedAgent, AgentModel? selectedAgentModel, SessionPromptDefaults? promptDefaults, bool fastMode, CommandInfo? stagedCommand, int composerRestorations, bool isRefreshing, YoloSettingsResponse bridgeYolo, bool mainAgentRunning, List<ActiveSessionBackgroundCommand> backgroundCommands, Set<String> stoppingBackgroundCommandIds, bool isUpdatingApproval, bool editsAutoAccepted, SessionLaunchHandoff? launchHandoff, PromptTurnShapes promptTurnShapes, InterruptedTurnView interruptedTurn, List<HarnessAccountSummary> accountChoices, String? computerAccountEmail
+ SessionInteractionState interaction, List<MessageWithParts> messages, int? olderMessagesCursor, int? userMessagesBeforeOldest, bool isLoadingOlderMessages, List<SessionPromptIndexEntry>? promptIndex, Map<ToolOutputKey, ToolOutputFetch> toolOutputs, Map<String, String> streamingText, SessionStatus? sessionStatus, List<SesoriQuestionAsked> pendingQuestions, List<SesoriPermissionAsked> pendingPermissions, String? sessionTitle, Session session, bool isUpdatingAutoContinuation, String? pluginId, HarnessAccountSummary? account, bool? supportsPromptAttachments, bool? supportsFileUploads, bool offersSessionMcp, bool namesCommandInvocations, SideQuestionAvailability sideQuestions, bool supportsRewind, SessionComposerMode composerMode, AgentModel? assistantAgentModel, List<Session> children, Map<String, SessionStatus> childStatuses, bool? isRootSession, bool isArchived, int archivedSideChatCount, String? cannotContinueMessage, List<QueuedSessionSubmission> queuedMessages, LocalSendPhase localSend, List<QueuedSessionPrompt> bridgeQueuedPrompts, Map<String, List<ComposerAttachment>> bridgePromptAttachments, List<AwaitingBridgeSubmission> awaitingBridgeSubmissions, List<LaunchFollowUp> launchFollowUps, List<AgentInfo> availableAgents, List<ProviderInfo> availableProviders, List<CommandInfo> availableCommands, String selectedAgent, AgentModel? selectedAgentModel, SessionPromptDefaults? promptDefaults, bool fastMode, CommandInfo? stagedCommand, int composerRestorations, bool isRefreshing, YoloSettingsResponse bridgeYolo, bool mainAgentRunning, List<ActiveSessionBackgroundCommand> backgroundCommands, Set<String> stoppingBackgroundCommandIds, bool isUpdatingApproval, bool editsAutoAccepted, SessionLaunchHandoff? launchHandoff, PromptTurnShapes promptTurnShapes, InterruptedTurnView interruptedTurn, List<HarnessAccountSummary> accountChoices, String? computerAccountEmail
 });
 
 
-$SessionStatusCopyWith<$Res> get sessionStatus;$SessionCopyWith<$Res> get session;$HarnessAccountSummaryCopyWith<$Res>? get account;$SessionComposerModeCopyWith<$Res> get composerMode;$AgentModelCopyWith<$Res>? get assistantAgentModel;$AgentModelCopyWith<$Res>? get selectedAgentModel;$SessionPromptDefaultsCopyWith<$Res>? get promptDefaults;$CommandInfoCopyWith<$Res>? get stagedCommand;$YoloSettingsResponseCopyWith<$Res> get bridgeYolo;$SessionLaunchHandoffCopyWith<$Res>? get launchHandoff;@override $PromptTurnShapesCopyWith<$Res> get promptTurnShapes;$InterruptedTurnViewCopyWith<$Res> get interruptedTurn;
+$SessionStatusCopyWith<$Res>? get sessionStatus;$SessionCopyWith<$Res> get session;$HarnessAccountSummaryCopyWith<$Res>? get account;$SessionComposerModeCopyWith<$Res> get composerMode;$AgentModelCopyWith<$Res>? get assistantAgentModel;$AgentModelCopyWith<$Res>? get selectedAgentModel;$SessionPromptDefaultsCopyWith<$Res>? get promptDefaults;$CommandInfoCopyWith<$Res>? get stagedCommand;$YoloSettingsResponseCopyWith<$Res> get bridgeYolo;$SessionLaunchHandoffCopyWith<$Res>? get launchHandoff;@override $PromptTurnShapesCopyWith<$Res> get promptTurnShapes;$InterruptedTurnViewCopyWith<$Res> get interruptedTurn;
 
 }
 /// @nodoc
@@ -524,7 +528,7 @@ class _$SessionDetailLoadedCopyWithImpl<$Res>
 
 /// Create a copy of SessionDetailState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? interaction = null,Object? messages = null,Object? olderMessagesCursor = freezed,Object? userMessagesBeforeOldest = freezed,Object? isLoadingOlderMessages = null,Object? promptIndex = freezed,Object? toolOutputs = null,Object? streamingText = null,Object? sessionStatus = null,Object? pendingQuestions = null,Object? pendingPermissions = null,Object? sessionTitle = freezed,Object? session = null,Object? isUpdatingAutoContinuation = null,Object? pluginId = freezed,Object? account = freezed,Object? supportsPromptAttachments = freezed,Object? supportsFileUploads = freezed,Object? offersSessionMcp = null,Object? namesCommandInvocations = null,Object? sideQuestions = null,Object? supportsRewind = null,Object? composerMode = null,Object? assistantAgentModel = freezed,Object? children = null,Object? childStatuses = null,Object? isRootSession = freezed,Object? isArchived = null,Object? archivedSideChatCount = null,Object? cannotContinueMessage = freezed,Object? queuedMessages = null,Object? localSend = null,Object? bridgeQueuedPrompts = null,Object? bridgePromptAttachments = null,Object? awaitingBridgeSubmissions = null,Object? launchFollowUps = null,Object? availableAgents = null,Object? availableProviders = null,Object? availableCommands = null,Object? selectedAgent = null,Object? selectedAgentModel = freezed,Object? promptDefaults = freezed,Object? fastMode = null,Object? stagedCommand = freezed,Object? composerRestorations = null,Object? isRefreshing = null,Object? bridgeYolo = null,Object? mainAgentRunning = null,Object? backgroundCommands = null,Object? stoppingBackgroundCommandIds = null,Object? isUpdatingApproval = null,Object? editsAutoAccepted = null,Object? launchHandoff = freezed,Object? promptTurnShapes = null,Object? interruptedTurn = null,Object? accountChoices = null,Object? computerAccountEmail = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? interaction = null,Object? messages = null,Object? olderMessagesCursor = freezed,Object? userMessagesBeforeOldest = freezed,Object? isLoadingOlderMessages = null,Object? promptIndex = freezed,Object? toolOutputs = null,Object? streamingText = null,Object? sessionStatus = freezed,Object? pendingQuestions = null,Object? pendingPermissions = null,Object? sessionTitle = freezed,Object? session = null,Object? isUpdatingAutoContinuation = null,Object? pluginId = freezed,Object? account = freezed,Object? supportsPromptAttachments = freezed,Object? supportsFileUploads = freezed,Object? offersSessionMcp = null,Object? namesCommandInvocations = null,Object? sideQuestions = null,Object? supportsRewind = null,Object? composerMode = null,Object? assistantAgentModel = freezed,Object? children = null,Object? childStatuses = null,Object? isRootSession = freezed,Object? isArchived = null,Object? archivedSideChatCount = null,Object? cannotContinueMessage = freezed,Object? queuedMessages = null,Object? localSend = null,Object? bridgeQueuedPrompts = null,Object? bridgePromptAttachments = null,Object? awaitingBridgeSubmissions = null,Object? launchFollowUps = null,Object? availableAgents = null,Object? availableProviders = null,Object? availableCommands = null,Object? selectedAgent = null,Object? selectedAgentModel = freezed,Object? promptDefaults = freezed,Object? fastMode = null,Object? stagedCommand = freezed,Object? composerRestorations = null,Object? isRefreshing = null,Object? bridgeYolo = null,Object? mainAgentRunning = null,Object? backgroundCommands = null,Object? stoppingBackgroundCommandIds = null,Object? isUpdatingApproval = null,Object? editsAutoAccepted = null,Object? launchHandoff = freezed,Object? promptTurnShapes = null,Object? interruptedTurn = null,Object? accountChoices = null,Object? computerAccountEmail = freezed,}) {
   return _then(SessionDetailLoaded(
 interaction: null == interaction ? _self.interaction : interaction // ignore: cast_nullable_to_non_nullable
 as SessionInteractionState,messages: null == messages ? _self._messages : messages // ignore: cast_nullable_to_non_nullable
@@ -534,8 +538,8 @@ as int?,isLoadingOlderMessages: null == isLoadingOlderMessages ? _self.isLoading
 as bool,promptIndex: freezed == promptIndex ? _self._promptIndex : promptIndex // ignore: cast_nullable_to_non_nullable
 as List<SessionPromptIndexEntry>?,toolOutputs: null == toolOutputs ? _self._toolOutputs : toolOutputs // ignore: cast_nullable_to_non_nullable
 as Map<ToolOutputKey, ToolOutputFetch>,streamingText: null == streamingText ? _self._streamingText : streamingText // ignore: cast_nullable_to_non_nullable
-as Map<String, String>,sessionStatus: null == sessionStatus ? _self.sessionStatus : sessionStatus // ignore: cast_nullable_to_non_nullable
-as SessionStatus,pendingQuestions: null == pendingQuestions ? _self._pendingQuestions : pendingQuestions // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,sessionStatus: freezed == sessionStatus ? _self.sessionStatus : sessionStatus // ignore: cast_nullable_to_non_nullable
+as SessionStatus?,pendingQuestions: null == pendingQuestions ? _self._pendingQuestions : pendingQuestions // ignore: cast_nullable_to_non_nullable
 as List<SesoriQuestionAsked>,pendingPermissions: null == pendingPermissions ? _self._pendingPermissions : pendingPermissions // ignore: cast_nullable_to_non_nullable
 as List<SesoriPermissionAsked>,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
 as String?,session: null == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
@@ -591,9 +595,12 @@ as String?,
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$SessionStatusCopyWith<$Res> get sessionStatus {
-  
-  return $SessionStatusCopyWith<$Res>(_self.sessionStatus, (value) {
+$SessionStatusCopyWith<$Res>? get sessionStatus {
+    if (_self.sessionStatus == null) {
+    return null;
+  }
+
+  return $SessionStatusCopyWith<$Res>(_self.sessionStatus!, (value) {
     return _then(_self.copyWith(sessionStatus: value));
   });
 }/// Create a copy of SessionDetailState

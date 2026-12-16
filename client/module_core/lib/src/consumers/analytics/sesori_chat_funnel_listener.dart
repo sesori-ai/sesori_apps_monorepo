@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:sesori_shared/sesori_shared.dart";
+
 import "../../cubits/session_detail/session_detail_cubit.dart";
 import "../../cubits/session_detail/session_detail_state.dart";
 import "../../services/sesori_funnel_analytics_service.dart";
@@ -19,8 +21,14 @@ class SesoriChatFunnelListener({
   }
 
   void _observe({required SessionDetailState state}) {
-    if (state case SessionDetailLoaded(:final session, :final messages)) {
-      _funnelService.observeTranscript(sessionId: session.id, messages: messages);
+    if (state case SessionDetailLoaded(:final session, :final messages, :final sessionStatus)) {
+      _funnelService.observeTranscript(
+        sessionId: session.id,
+        messages: messages,
+        // Only a status the bridge said: an unknown one may hide a turn still
+        // running.
+        isIdle: sessionStatus is SessionStatusIdle,
+      );
     }
   }
 

@@ -62,8 +62,8 @@ class SesoriFunnelAnalyticsService({
   /// id, null until Sesori first loads.
   Map<String, String>? _chatProfiles;
 
-  /// The latest transcript seen before the sent prompts and Sesori's state were
-  /// both loaded, looked at again once they are.
+  /// The latest idle transcript seen before the sent prompts and Sesori's
+  /// state were both loaded, looked at again once they are.
   ({String sessionId, List<MessageWithParts> messages})? _earlyTranscript;
 
   StreamSubscription<SesoriComputerState>? _computerSubscription;
@@ -92,12 +92,21 @@ class SesoriFunnelAnalyticsService({
 
   /// Looks for Sesori's first reply in the transcript [messages] of the
   /// session [sessionId], which counts only when it is one of Sesori's chats.
-  void observeTranscript({required String sessionId, required List<MessageWithParts> messages}) {
+  ///
+  /// Only a transcript seen while the session [isIdle] counts: its turns are
+  /// all finished then. Most harnesses never mark a message's completion, so
+  /// the session's status is what tells a finished reply from one still being
+  /// written.
+  void observeTranscript({
+    required String sessionId,
+    required List<MessageWithParts> messages,
+    required bool isIdle,
+  }) {
     final replySeen =
         _reported.contains(SesoriFunnelMilestone.firstReplyReceived) ||
         _pending.containsKey(SesoriFunnelMilestone.firstReplyReceived);
     final attributionWanted = !_activationAttributed && _attributionRepository.isReady;
-    if (replySeen && !attributionWanted) return;
+    if (!isIdle || (replySeen && !attributionWanted)) return;
     final chatProfiles = _chatProfiles;
     if (!_sentPromptIdsLoaded || chatProfiles == null) {
       _earlyTranscript = (sessionId: sessionId, messages: messages);
@@ -140,7 +149,7 @@ class SesoriFunnelAnalyticsService({
     if (!_sentPromptIdsLoaded || _chatProfiles == null) return;
     if (_earlyTranscript case (:final sessionId, :final messages)) {
       _earlyTranscript = null;
-      observeTranscript(sessionId: sessionId, messages: messages);
+      observeTranscript(sessionId: sessionId, messages: messages, isIdle: true);
     }
   }
 
@@ -200,8 +209,8 @@ class SesoriFunnelAnalyticsService({
     _pending[milestone] = seenAt;
   }
 
-  /// Whether [messages] hold a finished message of Sesori's with text that
-  /// answers a prompt in [sentPromptIds], one this installation sent. Replies
+  /// Whether the finished turns [messages] hold a message of Sesori's with
+  /// text that answers a prompt in [sentPromptIds], one this installation sent. Replies
   /// to other prompts, such as old history or another device's, don't count,
   /// nor do replies to Sesori's own notices, such as its opening brief.
   static bool _hasReplyToSentPrompt({
@@ -217,15 +226,15 @@ class SesoriFunnelAnalyticsService({
     return false;
   }
 
-  /// Whether the messages after a prompt, [turn], hold a finished answer of
-  /// Sesori's before the turn ends at the next user message, an error or any
-  /// assistant message not from the agent, such as one of Sesori's notices. A
-  /// step that only calls tools is no answer yet.
+  /// Whether the messages after a prompt, [turn], hold an answer of Sesori's
+  /// before the turn ends at the next user message, an error or any assistant
+  /// message not from the agent, such as one of Sesori's notices. A step that
+  /// only calls tools is no answer.
   static bool _isAnswered({required Iterable<MessageWithParts> turn}) {
     for (final MessageWithParts(:info, :parts) in turn) {
       switch (info) {
-        case MessageAssistant(sender: MessageSender.agent, :final time):
-          if (time?.completed != null && parts.any(_isAnswerText)) return true;
+        case MessageAssistant(sender: MessageSender.agent):
+          if (parts.any(_isAnswerText)) return true;
         case MessageUser() || MessageAssistant() || MessageError():
           return false;
       }

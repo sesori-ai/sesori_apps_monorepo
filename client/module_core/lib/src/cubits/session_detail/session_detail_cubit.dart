@@ -245,6 +245,10 @@ class SessionDetailCubit(
   /// renderable through its envelope and then each of its parts, so without
   /// this every update would settle another prompt.
   final Set<({String messageId, String? promptId})> _accountedUserMessages = {};
+
+  /// Live status events seen, so a refresh can tell that one arrived while
+  /// its snapshot was in flight.
+  int _liveStatusCount = 0;
   final DeferredPartEventBuffer _deferredPartEvents = DeferredPartEventBuffer();
 
   final CompositeSubscription _subscriptions = CompositeSubscription();
@@ -452,7 +456,7 @@ class SessionDetailCubit(
     SessionDetailLoaded(
       :final messages,
       :final session,
-      :final sessionStatus,
+      :final shownSessionStatus,
       :final launchHandoff,
       :final localSend,
       :final queuedMessages,
@@ -465,7 +469,7 @@ class SessionDetailCubit(
         interruptedTurn: _turnEnds.interruptedTurn(
           messages: messages,
           interruption: session.interruption,
-          sessionStatus: sessionStatus,
+          sessionStatus: shownSessionStatus,
           editPhase: switch (composerMode) {
             SessionComposerEditing(:final phase) => phase,
             SessionComposerNormal() => null,
@@ -770,6 +774,13 @@ class SessionDetailCubit(
   /// turn reports its end, so the turn ends here and its Working or Retrying
   /// row stops. A status the harness sends after that, such as a retry still in
   /// flight, keeps it stopped while the block lasts.
+  /// The session's status in [snapshot], null when the snapshot's read
+  /// could not say. A session the read covered but did not list is idle.
+  SessionStatus? _snapshotSessionStatus({required SessionDetailSnapshot snapshot}) => switch (snapshot.statuses) {
+    final statuses? => statuses[_sessionId] ?? const SessionStatus.idle(),
+    null => null,
+  };
+
   SessionDetailLoaded _endTurnInHarnessBlock({required SessionDetailLoaded current}) {
     if (!_isHarnessBlock(interaction: current.interaction)) return current;
     return current.copyWith(
@@ -1539,6 +1550,7 @@ class SessionDetailCubit(
     );
 
     final parkEpochAtFetch = _parkEpoch;
+    final liveStatusCountAtFetch = _liveStatusCount;
     try {
       final metadata = await _loadMetadata();
       if (isClosed) return _SessionRefreshResult.closed;
@@ -1650,7 +1662,10 @@ class SessionDetailCubit(
           // while the fetch was in flight is newer than the fetched metadata.
           final refreshedSession = identical(latest.session, current.session) ? session : latest.session;
           _sessionMetadata = refreshedSession;
-          final refreshedSessionStatus = snapshot.statuses[_sessionId] ?? const SessionStatus.idle();
+          // A live status that arrived while the snapshot was in flight is newer.
+          final refreshedSessionStatus = _liveStatusCount == liveStatusCountAtFetch
+              ? _snapshotSessionStatus(snapshot: snapshot)
+              : latest.sessionStatus;
           final queue = _queueView(bridgePrompts: bridgeQueuedPrompts);
 
           _deferredPartEvents.discardForMessagesThrough(
@@ -2593,6 +2608,7 @@ class SessionDetailCubit(
   }
 
   void _onSessionStatus({required SessionStatus status}) {
+    _liveStatusCount++;
     final current = state;
     if (current is! SessionDetailLoaded || isClosed) return;
     emit(_endTurnInHarnessBlock(current: current.copyWith(sessionStatus: status)));
@@ -3699,7 +3715,7 @@ class SessionDetailCubit(
     final current = state;
     if (edit == null || edit.phase != SessionEditPhase.composing || current is! SessionDetailLoaded) return;
     if (!_editCanGo(current: current, text: text, attachments: attachments)) return;
-    if (current.sessionStatus is! SessionStatusIdle) {
+    if (current.shownSessionStatus is! SessionStatusIdle) {
       _noticeStream.add(const SessionDetailEditBusy());
       return;
     }
@@ -3754,7 +3770,8 @@ class SessionDetailCubit(
   }
 
   Future<bool> _becomesIdle() async {
-    bool idle(SessionDetailState state) => state is SessionDetailLoaded && state.sessionStatus is SessionStatusIdle;
+    bool idle(SessionDetailState state) =>
+        state is SessionDetailLoaded && state.shownSessionStatus is SessionStatusIdle;
     if (idle(state)) return true;
     try {
       // A cubit closed meanwhile ends its stream, which finds no idle state.
@@ -4644,7 +4661,9 @@ class SessionDetailCubit(
     final childIds = children.map((child) => child.id).toSet();
     return (
       children: children,
-      childStatuses: Map.fromEntries(snapshot.statuses.entries.where((entry) => childIds.contains(entry.key))),
+      childStatuses: Map.fromEntries(
+        (snapshot.statuses ?? const {}).entries.where((entry) => childIds.contains(entry.key)),
+      ),
       agents: _selection.selectableAgents(agents: snapshot.agents),
       providers: snapshot.providerData?.items ?? <ProviderInfo>[],
     );
@@ -4714,7 +4733,7 @@ class SessionDetailCubit(
       retainedModel: _sessionModel(promptDefaults: snapshot.promptDefaults, assistantAgentModel: assistantAgentModel),
     );
 
-    final initialSessionStatus = snapshot.statuses[_sessionId] ?? const SessionStatus.idle();
+    final initialSessionStatus = _snapshotSessionStatus(snapshot: snapshot);
     final queue = _queueView(bridgePrompts: snapshot.bridgeQueuedPrompts);
 
     _transcriptGeneration++;

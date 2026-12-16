@@ -849,8 +849,8 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         !(state is SessionDetailLoaded && state.isArchived) &&
         session?.autoContinuation?.followsComputerSetting != true;
     final isBusy = switch (state) {
-      SessionDetailLoaded(:final sessionStatus, :final childStatuses) => hasActiveWork(
-        sessionStatus: sessionStatus,
+      SessionDetailLoaded(:final shownSessionStatus, :final childStatuses) => hasActiveWork(
+        sessionStatus: shownSessionStatus,
         childStatuses: childStatuses,
       ),
       SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => false,
