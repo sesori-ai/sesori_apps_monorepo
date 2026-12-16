@@ -124,6 +124,9 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
     - SQLite files and their sidecars (`*.sqlite`, `-wal`, `-shm`, `-journal`).
   - A thread is resident on one server at a time. A switched or removed account moves its thread to the right server on
     its next turn.
+  - Every thread the bridge starts, resumes or forks sets `thread_unload_delay_secs = 0`. A switch unsubscribes the
+    thread on its old server and waits, up to 5 s, for `thread/closed`, so the first prompt sent right after the switch
+    runs on the new server, in both directions, never refused as open in another Codex app.
   - Removing an account deletes only its `auth.json` and keeps the home. No `thread/delete` is sent to an account server.
 
 ## Regression Levels
@@ -182,4 +185,4 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
   - `client/module_app_ui/lib/src/features/settings/harness_settings_detail_view.dart`
   - `client/module_app_ui/lib/src/features/sesori/sesori_agent_account_sheet.dart`
   - the agent and session detail cubits in `client/module_core`
-- Plan: `.plan/active/harness-accounts/PLAN.md`
+- Plan: `.plan/completed/harness-accounts/PLAN.md`

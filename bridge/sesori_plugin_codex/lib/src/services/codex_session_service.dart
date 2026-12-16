@@ -77,6 +77,15 @@ class CodexSessionService({
   /// any released thread, and a later release retries the unsubscribe.
   final Set<String> _unconfirmedUnsubscribes = {};
 
+  /// Released threads whose `thread/closed` a release waits for, so the
+  /// thread's writer lock is free when the release returns.
+  final Map<String, Completer<void>> _closingThreads = {};
+
+  /// How long a release waits for Codex to unload the thread it let go of.
+  /// Codex unloads an idle thread at once (see `thread_unload_delay_secs`);
+  /// this only bounds a slow shutdown.
+  static const Duration _unloadTimeout = Duration(seconds: 5);
+
   /// The `thread/resume` in flight per thread. A second caller shares it
   /// instead of resuming again, and a release skips the thread, so the
   /// unsubscribe never races the resume.
@@ -1082,8 +1091,11 @@ class CodexSessionService({
     parentSessionId: parentSessionId,
   );
 
+  /// Codex unloaded [threadId] (`thread/closed`), which also frees its
+  /// writer lock for a release waiting on it.
   void markThreadUnloaded({required String threadId}) {
     _loadedThreads.remove(threadId);
+    _closingThreads.remove(threadId)?.complete();
   }
 
   /// The threads this connection may still be subscribed to: the ones it
@@ -1094,9 +1106,9 @@ class CodexSessionService({
   Future<CodexBackgroundTerminals> backgroundTerminals({required String threadId}) =>
       _connectedThreadRepository.backgroundTerminals(threadId: threadId);
 
-  /// Lets go of [threadId], so Codex unloads it once its own unload delay
-  /// passes and other Codex apps can write to it again. The next turn resumes
-  /// it, which subscribes this connection again. A refused unsubscribe leaves
+  /// Lets go of [threadId] and waits until Codex unloaded it, so another
+  /// account's server or another Codex app can write to it as soon as this
+  /// returns. The next turn resumes it, which subscribes this connection again. A refused unsubscribe leaves
   /// the thread as it was before, and an unanswered one leaves it to resume
   /// afresh; either way a later release retries it. A thread being resumed is
   /// skipped. Answers whether the next turn resumes the thread afresh.
@@ -1136,6 +1148,9 @@ class CodexSessionService({
     required String threadId,
     required bool wasLoaded,
   }) async {
+    // Registered before the unsubscribe: Codex may unload the thread before
+    // it answers.
+    final closing = _closingThreads[threadId] = Completer<void>();
     try {
       final result = await repository.unsubscribeThread(threadId: threadId);
       // A dropped connection already lost its subscription.
@@ -1143,9 +1158,18 @@ class CodexSessionService({
         (wasLoaded ? _loadedThreads : _unconfirmedUnsubscribes).add(threadId);
         return true;
       }
+      if (result == CodexUnsubscribeResult.unsubscribed) {
+        await closing.future.timeout(
+          _unloadTimeout,
+          onTimeout: () =>
+              Log.w("[codex] thread $threadId still loaded ${_unloadTimeout.inSeconds} s after its release"),
+        );
+      }
     } on Object catch (error, stackTrace) {
       Log.w("[codex] unsubscribe from idle thread $threadId got no answer", error, stackTrace);
       if (identical(_threadRepository, repository)) _unconfirmedUnsubscribes.add(threadId);
+    } finally {
+      if (identical(_closingThreads[threadId], closing)) _closingThreads.remove(threadId);
     }
     return false;
   }

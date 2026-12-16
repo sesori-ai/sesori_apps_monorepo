@@ -62,6 +62,8 @@ void main() {
       account = _StubThreadRepository();
       subAgents = CodexSubAgentTracker();
       service = _newService(accountServers: accountServers, subAgentTracker: subAgents);
+      shared.unloadsTo = service;
+      account.unloadsTo = service;
       service.attachAppServerRepositories(
         threadRepository: shared,
         accountThreadRepository: ({required accountId}) => account,
@@ -209,7 +211,7 @@ void main() {
 
     setUp(() async {
       service = _newService();
-      threadRepository = _StubThreadRepository();
+      threadRepository = _StubThreadRepository()..unloadsTo = service;
       service.attachAppServerRepositories(
         accountThreadRepository: unusedAccountThreadRepository,
         threadRepository: threadRepository,
@@ -217,6 +219,25 @@ void main() {
         skillRepository: _StubSkillRepository(),
       );
       await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+    });
+
+    test("returns only once Codex unloaded the thread, so its writer lock is free", () async {
+      threadRepository.unloadsTo = null;
+      var returned = false;
+      final release = service.releaseThread(threadId: "thread-id").whenComplete(() => returned = true);
+
+      await pumpEventQueue();
+      expect(threadRepository.unsubscribeCount, 1);
+      expect(returned, isFalse);
+      // The next turn's resume, on whichever server, waits for the unload too.
+      final resume = service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+      await pumpEventQueue();
+      expect(threadRepository.resumeCount, 1);
+
+      service.markThreadUnloaded(threadId: "thread-id");
+      expect(await release, PluginSessionRelease.released);
+      await resume;
+      expect(threadRepository.resumeCount, 2);
     });
 
     test("keeps a thread loaded when Codex refuses the unsubscribe", () async {
@@ -1125,6 +1146,10 @@ class _StubThreadRepository() extends CodexThreadRepository {
   int unsubscribeCount = 0;
   CodexUnsubscribeResult unsubscribeResult = CodexUnsubscribeResult.unsubscribed;
   Object? unsubscribeError;
+
+  /// Gets `thread/closed` for a thread this connection unsubscribed from, as
+  /// Codex sends it once the idle thread unloads. Null leaves it unsent.
+  CodexSessionService? unloadsTo;
   Future<void>? resumeGate;
   Object? resumeError;
   List<PluginPromptPart> lastParts = const [];
@@ -1142,6 +1167,7 @@ class _StubThreadRepository() extends CodexThreadRepository {
     unsubscribeCount += 1;
     final error = unsubscribeError;
     if (error != null) throw error;
+    if (unsubscribeResult == CodexUnsubscribeResult.unsubscribed) unloadsTo?.markThreadUnloaded(threadId: threadId);
     return unsubscribeResult;
   }
 
