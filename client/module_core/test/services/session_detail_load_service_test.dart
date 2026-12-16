@@ -95,6 +95,30 @@ void main() {
       expect(snapshot.supportsRewind, isFalse);
     });
 
+    test("leaves statuses unknown when their read fails or skips the session's harness", () async {
+      connectionStatus.add(connectedStatus);
+      _stubRepositorySnapshot(repository: repository);
+      Future<Map<String, SessionStatus>?> statusesAfter(ApiResponse<SessionStatusResponse> response) async {
+        when(() => repository.getSessionStatuses()).thenAnswer((_) async => response);
+        final result = await _load(service: service, projectId: "project-1");
+        return (result as SessionDetailLoadResultLoaded).snapshot.statuses;
+      }
+
+      expect(await statusesAfter(ApiResponse.error(ApiError.generic())), isNull);
+      expect(
+        await statusesAfter(
+          ApiResponse.success(const SessionStatusResponse(statuses: {}, unavailablePluginIds: ["plugin-1"])),
+        ),
+        isNull,
+      );
+      expect(
+        await statusesAfter(
+          ApiResponse.success(const SessionStatusResponse(statuses: {}, unavailablePluginIds: ["another"])),
+        ),
+        isEmpty,
+      );
+    });
+
     test("load returns exactly one typed outcome without emitting ui state", () async {
       connectionStatus.add(connectedStatus);
       _stubRepositorySnapshot(repository: repository);

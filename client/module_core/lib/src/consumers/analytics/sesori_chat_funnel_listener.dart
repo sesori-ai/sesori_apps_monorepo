@@ -21,11 +21,18 @@ class SesoriChatFunnelListener({
   }
 
   void _observe({required SessionDetailState state}) {
-    if (state case SessionDetailLoaded(:final session, :final messages, :final sessionStatus)) {
+    if (state case SessionDetailLoaded(
+      :final session,
+      :final messages,
+      :final sessionStatus,
+      :final isSessionStatusKnown,
+    )) {
       _funnelService.observeTranscript(
         sessionId: session.id,
         messages: messages,
-        isIdle: sessionStatus is SessionStatusIdle,
+        // A failed status read leaves an idle default that may hide a turn
+        // still running.
+        isIdle: isSessionStatusKnown && sessionStatus is SessionStatusIdle,
       );
     }
   }

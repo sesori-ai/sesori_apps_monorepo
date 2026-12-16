@@ -261,10 +261,11 @@ class SessionDetailLoadService({
         }(),
       };
       final statuses = switch (statusesResponse) {
-        SuccessResponse(:final data) => data.statuses,
+        SuccessResponse(:final data) when !data.unavailablePluginIds.contains(pluginId) => data.statuses,
+        SuccessResponse() => null,
         ErrorResponse(:final error) => () {
-          logw("Failed to load session statuses; falling back to none", error);
-          return <String, SessionStatus>{};
+          logw("Failed to load session statuses; leaving them unknown", error);
+          return null;
         }(),
       };
       return SessionDetailLoadResult.loaded(
@@ -539,7 +540,11 @@ class const SessionDetailSnapshot({
   /// session. False when the bridge could not say.
   required final bool editsAutoAccepted,
   required final List<Session> childSessions,
-  required final Map<String, SessionStatus> statuses,
+
+  /// The bridge's statuses by session id, where a session missing is idle.
+  /// Null when the read failed or skipped this session's harness, so its
+  /// status is unknown.
+  required final Map<String, SessionStatus>? statuses,
   required final List<AgentInfo> agents,
   required final ProviderListResponse? providerData,
   required final List<CommandInfo> commands,

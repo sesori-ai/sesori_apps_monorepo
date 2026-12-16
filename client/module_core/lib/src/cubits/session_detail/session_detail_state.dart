@@ -195,6 +195,11 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// stop fails or the command leaves [backgroundCommands].
     @Default({}) Set<String> stoppingBackgroundCommandIds,
 
+    /// Whether the bridge said what [sessionStatus] is, by a status event or a
+    /// status read that covered the session's harness. False while it is only
+    /// the idle default a failed or partial read leaves.
+    @Default(false) bool isSessionStatusKnown,
+
     /// Whether a change to the session's approval mode awaits the bridge.
     @Default(false) bool isUpdatingApproval,
 

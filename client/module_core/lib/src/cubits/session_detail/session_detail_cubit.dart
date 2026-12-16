@@ -1650,7 +1650,7 @@ class SessionDetailCubit(
           // while the fetch was in flight is newer than the fetched metadata.
           final refreshedSession = identical(latest.session, current.session) ? session : latest.session;
           _sessionMetadata = refreshedSession;
-          final refreshedSessionStatus = snapshot.statuses[_sessionId] ?? const SessionStatus.idle();
+          final refreshedSessionStatus = snapshot.statuses?[_sessionId] ?? const SessionStatus.idle();
           final queue = _queueView(bridgePrompts: bridgeQueuedPrompts);
 
           _deferredPartEvents.discardForMessagesThrough(
@@ -1672,6 +1672,7 @@ class SessionDetailCubit(
               promptIndex: null,
               streamingText: _streamingBuffer.snapshot(),
               sessionStatus: refreshedSessionStatus,
+              isSessionStatusKnown: snapshot.statuses != null,
               pendingQuestions: _mapPendingQuestions(snapshot.pendingQuestions),
               pendingPermissions: _mapPendingPermissions(snapshot.pendingPermissions),
               // A live change that landed during the fetch is newer.
@@ -2595,7 +2596,7 @@ class SessionDetailCubit(
   void _onSessionStatus({required SessionStatus status}) {
     final current = state;
     if (current is! SessionDetailLoaded || isClosed) return;
-    emit(_endTurnInHarnessBlock(current: current.copyWith(sessionStatus: status)));
+    emit(_endTurnInHarnessBlock(current: current.copyWith(sessionStatus: status, isSessionStatusKnown: true)));
   }
 
   // ---------------------------------------------------------------------------
@@ -4644,7 +4645,9 @@ class SessionDetailCubit(
     final childIds = children.map((child) => child.id).toSet();
     return (
       children: children,
-      childStatuses: Map.fromEntries(snapshot.statuses.entries.where((entry) => childIds.contains(entry.key))),
+      childStatuses: Map.fromEntries(
+        (snapshot.statuses ?? const {}).entries.where((entry) => childIds.contains(entry.key)),
+      ),
       agents: _selection.selectableAgents(agents: snapshot.agents),
       providers: snapshot.providerData?.items ?? <ProviderInfo>[],
     );
@@ -4714,7 +4717,7 @@ class SessionDetailCubit(
       retainedModel: _sessionModel(promptDefaults: snapshot.promptDefaults, assistantAgentModel: assistantAgentModel),
     );
 
-    final initialSessionStatus = snapshot.statuses[_sessionId] ?? const SessionStatus.idle();
+    final initialSessionStatus = snapshot.statuses?[_sessionId] ?? const SessionStatus.idle();
     final queue = _queueView(bridgePrompts: snapshot.bridgeQueuedPrompts);
 
     _transcriptGeneration++;
@@ -4727,6 +4730,7 @@ class SessionDetailCubit(
       promptIndex: null,
       streamingText: const {},
       sessionStatus: initialSessionStatus,
+      isSessionStatusKnown: snapshot.statuses != null,
       pendingQuestions: _mapPendingQuestions(snapshot.pendingQuestions),
       pendingPermissions: _mapPendingPermissions(snapshot.pendingPermissions),
       editsAutoAccepted: snapshot.editsAutoAccepted,
