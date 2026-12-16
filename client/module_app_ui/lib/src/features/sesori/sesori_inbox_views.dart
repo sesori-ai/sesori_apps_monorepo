@@ -23,35 +23,6 @@ import "sesori_status_view.dart";
 
 part "sesori_approval_views.dart";
 
-/// The Inbox tab: the approvals pinned on top, then every question page and
-/// To-do that waits on the user, most urgent first, then what the user
-/// answered and closed lately. A page's row opens it through [onOpenPage]; a
-/// To-do's row or approval card opens it through [onOpenTodo].
-class const SesoriInboxView({
-  super.key,
-  required final void Function({required SesoriInboxPage page}) onOpenPage,
-  required final void Function({required SesoriInboxTodo todo}) onOpenTodo,
-
-  /// Whether the tab names itself over its list; a host whose tab strip
-  /// already names it and counts what waits leaves it out.
-  required final bool showsHeading,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<InboxCubit>().state;
-    return _InboxTab(
-      title: showsHeading ? context.loc.sesoriTabInbox : null,
-      openCount: switch (state) {
-        InboxLoaded(:final waitingPages, :final openTodos) => waitingPages.length + openTodos.length,
-        InboxLoading() || InboxLoadFailed() => null,
-      },
-      state: state,
-      loaded: ({required loaded, required heading}) =>
-          _InboxItems(loaded: loaded, heading: heading, onOpenPage: onOpenPage, onOpenTodo: onOpenTodo),
-    );
-  }
-}
-
 /// Links in the lists' Markdown open as on a page, a file through the
 /// [InboxCubit].
 MarkdownTapLinkCallback _inboxLinkTapHandler({
@@ -65,30 +36,43 @@ MarkdownTapLinkCallback _inboxLinkTapHandler({
   createFilePreviewCubit: createFilePreviewCubit,
 );
 
-/// A tab's heading with its open count, when it has a [title], over its list.
-/// The list scrolls the heading away with it, behind whatever its host lays
-/// over its top. Loading, failing and the list cross-fade into each other.
-class const _InboxTab({
-  required final String? title,
-  required final int? openCount,
-  required final InboxState state,
-  required final Widget Function({required InboxLoaded loaded, required Widget? heading}) loaded,
+/// The Inbox tab: the approvals pinned on top, then every question page and
+/// To-do that waits on the user, most urgent first, then what the user
+/// answered and closed lately. A page's row opens it through [onOpenPage]; a
+/// To-do's row or approval card opens it through [onOpenTodo]. Its heading,
+/// with the open count, scrolls away with the list, behind whatever its host
+/// lays over its top. Loading, failing and the list cross-fade into each
+/// other.
+class const SesoriInboxView({
+  super.key,
+  required final void Function({required SesoriInboxPage page}) onOpenPage,
+  required final void Function({required SesoriInboxTodo todo}) onOpenTodo,
+
+  /// Whether the tab names itself over its list; a host whose tab strip
+  /// already names it and counts what waits leaves it out.
+  required final bool showsHeading,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
-    final title = this.title;
-    final openCount = this.openCount;
+    final state = context.watch<InboxCubit>().state;
+    final openCount = switch (state) {
+      InboxLoaded(:final waitingPages, :final openTodos) => waitingPages.length + openTodos.length,
+      InboxLoading() || InboxLoadFailed() => null,
+    };
     final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
-    final heading = title == null
+    final heading = !showsHeading
         ? null
         : Padding(
             padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, PregoSpacing.md),
             child: Row(
               children: [
                 Expanded(
-                  child: Text(title, style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary)),
+                  child: Text(
+                    loc.sesoriTabInbox,
+                    style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+                  ),
                 ),
                 AnimatedOpacity(
                   opacity: openCount == null ? 0 : 1,
@@ -137,7 +121,7 @@ class const _InboxTab({
         ),
         final InboxLoaded state => KeyedSubtree(
           key: const ValueKey("loaded"),
-          child: loaded(loaded: state, heading: heading),
+          child: _InboxItems(loaded: state, heading: heading, onOpenPage: onOpenPage, onOpenTodo: onOpenTodo),
         ),
       },
     );
@@ -165,11 +149,11 @@ class const _Pill({required final String label}) extends StatelessWidget {
 /// open and close as they come and go, with [empty] fading in once the last
 /// row has closed. It starts below the host's top safe area and scrolls
 /// behind it.
-class const _InboxList<T>({
+class const _InboxList({
   required final Widget? heading,
-  required final List<T> entries,
-  required final Key Function(T entry) entryKey,
-  required final Widget Function(BuildContext context, int index, T entry) entryBuilder,
+  required final List<_InboxEntry> entries,
+  required final Key Function(_InboxEntry entry) entryKey,
+  required final Widget Function(BuildContext context, int index, _InboxEntry entry) entryBuilder,
   required final String empty,
 }) extends StatelessWidget {
   @override
@@ -190,7 +174,7 @@ class const _InboxList<T>({
           ),
           sliver: SliverMainAxisGroup(
             slivers: [
-              PregoAnimatedSliverList<T>(
+              PregoAnimatedSliverList<_InboxEntry>(
                 items: entries,
                 itemKey: entryKey,
                 itemBuilder: entryBuilder,
@@ -313,7 +297,7 @@ class const _InboxItems({
     ];
     bool isLast({required int index, required bool Function(_InboxEntry entry) sameGroup}) =>
         index == entries.length - 1 || !sameGroup(entries[index + 1]);
-    return _InboxList<_InboxEntry>(
+    return _InboxList(
       heading: heading,
       entries: entries,
       empty: loc.sesoriInboxEmpty,
