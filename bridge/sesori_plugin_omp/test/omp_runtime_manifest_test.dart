@@ -8,12 +8,12 @@ import "package:test/test.dart";
 void main() {
   const manifest = OmpRuntimeManifest();
 
-  test("keeps the PATH floor and targets v19.6.1", () {
+  test("keeps the PATH floor and targets v19.7.0", () {
     expect(manifest.runtimeId, "omp");
     expect(manifest.pathExecutableName, "omp");
     expect(manifest.binaryFileName, Platform.isWindows ? "omp.exe" : "omp");
     expect(manifest.minPathVersion.raw, "17.2.13");
-    expect(OmpRuntimeManifest.targetVersion, "19.6.1");
+    expect(OmpRuntimeManifest.targetVersion, "19.7.0");
     expect(manifest.bundledVersion.raw, OmpRuntimeManifest.targetVersion);
     expect(manifest.parseVersion(value: "omp/17.3.8")?.raw, "17.3.8");
     expect(manifest.parseVersion(value: "17.3.8"), isNull);
@@ -72,10 +72,10 @@ void main() {
     expect(manifest.supportsManagedInstallOn(target: target), isTrue);
     expect(asset, isA<DirectBinaryRuntimeAsset>());
     expect(asset.assetName, "omp-windows-arm64.exe");
-    expect(asset.sha256, "fa4025d3dc478eef6000906596f3e241d8f447aff529a19ab16cbb5d585b2f3c");
+    expect(asset.sha256, "a19785e80c0b8e1a8aadae70c5ee5ded3cc245ee21d5efe0a55a08fdc3a287ac");
     expect(
       manifest.downloadUrlFor(asset: asset),
-      "https://github.com/can1357/oh-my-pi/releases/download/v19.6.1/omp-windows-arm64.exe",
+      "https://github.com/can1357/oh-my-pi/releases/download/v19.7.0/omp-windows-arm64.exe",
     );
   });
 
@@ -87,7 +87,7 @@ void main() {
         fail("missing macOS arm64 asset");
     expect(
       manifest.downloadUrlFor(asset: asset),
-      "https://github.com/can1357/oh-my-pi/releases/download/v19.6.1/omp-darwin-arm64",
+      "https://github.com/can1357/oh-my-pi/releases/download/v19.7.0/omp-darwin-arm64",
     );
   });
 }

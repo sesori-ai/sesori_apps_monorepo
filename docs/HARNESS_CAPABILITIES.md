@@ -904,7 +904,7 @@ once per folder per bridge run. That writes Cursor's own trust marker
 trusted folder also lets Cursor load that folder's own `.cursor` project
 configuration. The filesystem root, the home folder and folders above home are
 never trusted.
-Verified live on `2026.12.14-b001b4d` (2026-12-15) in an isolated HOME.
+Verified live on `2026.12.14-b001b4d` (2026-12-15) and `2026.12.15-99da7c2` (2026-12-16) in an isolated HOME.
 
 ## Pending requests on archive
 
@@ -1933,7 +1933,7 @@ subagent IDs since 1.0.81; Sesori has not re-probed on the 1.0.127 pin and maps
 no Copilot sub-agent data, so these cells stay 🚫 until a probe confirms usable
 sub-agent identity, lifecycle and per-child stop.
 
-⁵ Cursor (PATH minimum `2026.09.23`, managed target `2026.12.14-b001b4d`;
+⁵ Cursor (PATH minimum `2026.09.23`, managed target `2026.12.15-99da7c2`;
 shapes derived from the CLI bundle on 2026-10-06 and not yet confirmed on the
 wire) runs each sub-agent as a native child session once the client sends
 `clientCapabilities._meta.subagents: true`, which Sesori always does. A Task
