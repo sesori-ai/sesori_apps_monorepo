@@ -16,9 +16,9 @@ import "../services/first_session_milestone_service.dart";
 ///   when the chat goes idle: most harnesses never mark a message completed,
 ///   so the session's status is what tells a finished reply. A partial reply
 ///   that errors or is stopped does not count.
-/// - The turn ends at the next user row, an error, or any assistant row not
-///   from the agent, such as one of Sesori's notices, so a reply to a notice
-///   does not count.
+/// - The turn ends at the next user row, an error row, a session error, or
+///   any assistant row not from the agent, such as one of Sesori's notices,
+///   so a reply to a notice does not count.
 ///
 /// Every answered prompt asks again; the service skips an account it already
 /// recorded.
@@ -56,6 +56,9 @@ class FirstSessionTurnListener({
         if (turn != null && turn.textPartIds.contains(partID) && delta.trim().isNotEmpty) {
           turn.answeredMessageIds.add(messageID);
         }
+      case SesoriSessionError(:final sessionID?):
+        // A failed turn is no answer, whatever text it showed.
+        _turns.remove(sessionID);
       case SesoriSessionStatus(:final sessionID, status: SessionStatusIdle()):
         // The turn is over: it counts when one of the agent's messages showed text.
         final turn = _turns.remove(sessionID);

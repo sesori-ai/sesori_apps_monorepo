@@ -105,6 +105,20 @@ void main() {
     );
   });
 
+  test("ignores a partial reply whose session failed before going idle", () async {
+    const failed = SesoriSseEvent.sessionError(sessionID: _chatId);
+    expect(
+      await requestsAfter([
+        ...prompt,
+        _reply(),
+        _part(messageId: "reply", text: "Part"),
+        failed,
+        _idle(sessionId: _chatId),
+      ]),
+      0,
+    );
+  });
+
   test("a notice ends the prompt's turn, so the reply to the notice does not count", () async {
     final events = [
       ...prompt,
