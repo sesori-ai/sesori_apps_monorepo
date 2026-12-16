@@ -379,6 +379,32 @@ and 8 run `architecture-implementation-review` (they change contracts or add pro
 - **Highest coverage level:** L3 sandbox bridge plus the iOS simulator; the real-account owner check is recorded as
   pending until the user runs it.
 
+### Results (step 10, 2026-12-16)
+
+Run on `main` at 1fa19ae071 (#3378), L3 sandbox with `check` all PASS (keychain untouched), Claude and Codex pointed at
+9router `test-oai`. Accounts and logins are fakes; emails are `*@sesori.com` fixtures.
+
+| Row | Result |
+|---|---|
+| Unit and widget tests | Pass, per step PR |
+| Claude: account sessions send the account token | Pass. The capture server saw the `sk-ant-oat01-ACCOUNT` token on every request of the account session (12 requests over two sessions) and the stored default `sk-ant-oat01-DEFAULT` login on the default session |
+| Claude: `.credentials.json` byte-identical | Pass, same SHA-256 before and after |
+| Codex: account home runs a turn | Pass. The account app-server ran with `CODEX_HOME=<state>/accounts/<id>/home` and `CODEX_SQLITE_HOME=<shared .codex>`; the shared server kept the shared home |
+| Codex: shared `auth.json` byte-identical | Pass, same SHA-256 after the account turn and after removal |
+| Codex: rollout lands in shared `sessions/` | Pass. The account turn's and the default turn's rollouts both landed in the shared `sessions/` |
+| Codex: removal keeps the home | Pass. `DELETE` removed the row, deleted the home's `auth.json`, nulled the session's account and stopped the account server; the home and its links stayed |
+| Account emails | Pass. Management metadata showed the Codex account email and both computer-login emails |
+| iOS simulator: Settings > Harnesses | Pass. Claude and Codex account lists with the computer email, add sheet ("Account N" default), remove with confirmation (Claude spare account removed, Codex removal cancelled) |
+| iOS simulator: new-session picker | Moot: the 2.0 app creates no plain session (Q2) |
+| iOS simulator: agent switch | Pass. A Codex agent on "This computer's login" switched to "Codex (Account 1)" from the chip; toast "Uses Codex (Account 1) from its next turn"; chip and subtitle then read "Codex (Account 1)"; the bridge stored the account on the agent's session |
+| iOS simulator: orchestrator switch | Pass. The orchestrator on the computer's Claude login switched to "Claude Code (Account 1)" from the model picker's Account entry; toast "Uses Claude Code (Account 1) from its next turn"; the session subtitle and the Account entry then read "Claude Code (Account 1)"; its next turn sent the account token (capture server) |
+| First Codex turn after a switch to an account | Fail, bug found. Within about 60 s of switching a Codex session from the computer's login to an account, the next prompt is refused with 409 `sessionOpenElsewhere` ("This session is open in another Codex app on this computer"): `thread/resume` on the account server finds the thread still loaded by the shared server, which only unloads it after Codex's `thread_unload_delay_secs` (60 s). Reproduced twice; a prompt after 65 s ran on the account server. Switching back to the computer's login and prompting at once worked. Fixed in step 11 (TRACKER row 11) |
+| Owner check with real accounts | Pending, needs real sign-ins |
+
+The switch rows come from a second run with default labels ("Account 1") and fixture logins. Screenshots are on the
+`pr-media` branch at 914a64bd72, folder `harness-accounts/retire-plan/`: `01`–`04` agent before, chooser, toast,
+after; `05`–`10` orchestrator before, Account entry, chooser, toast, after, Account entry after.
+
 ## 6. Complexity budget
 
 - **New persistent:** `harness_accounts` table; `accountId` on two tables; one secret file per Claude account in the
