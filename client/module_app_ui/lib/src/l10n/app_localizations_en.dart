@@ -4476,7 +4476,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriWorkListEmpty => 'Sesori\'s list is empty.';
 
   @override
-  String get sesoriWorkListFooter => 'Only Sesori changes this list. Your own To-dos are in the To-dos tab.';
+  String get sesoriWorkListFooter => 'Only Sesori changes this list. Your own To-dos are in the Inbox.';
 
   @override
   String get sesoriWorkListLoadFailed => 'Couldn\'t load Sesori\'s work list.';

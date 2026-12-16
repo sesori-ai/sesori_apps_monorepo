@@ -6,7 +6,7 @@ import "package:sesori_mobile/core/sesori_test_mode.dart";
 import "package:sesori_mobile/main.dart" as app;
 
 /// Simulator walk through Sesori's home: the first run on a computer without
-/// Sesori, the hand-off to the chat, and the Questions and To-dos tabs. Needs
+/// Sesori, the hand-off to the chat, and the Inbox tab. Needs
 /// a running 2.0 bridge signed in to the same account, with an available
 /// harness whose plugin id is `SESORI_TEST_HARNESS` (default `codex`).
 const _email = String.fromEnvironment("SESORI_TEST_EMAIL");
@@ -48,10 +48,8 @@ void main() {
         "the chat composer",
       );
       await _step("chat");
-      await tester.tap(find.byKey(const Key("sesori-tab-questions")).first);
-      await _step("questions");
-      await tester.tap(find.byKey(const Key("sesori-tab-todos")).first);
-      await _step("todos");
+      await tester.tap(find.byKey(const Key("sesori-tab-inbox")).first);
+      await _step("inbox");
       await tester.tap(chatTab.first);
       await _step("chat-again");
       final startTyping = find.byKey(PromptInput.startTypingKey);

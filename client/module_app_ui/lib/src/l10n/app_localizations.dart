@@ -190,7 +190,7 @@ abstract class AppLocalizations {
   /// **'Commands'**
   String get desktopCommandPaletteCommands;
 
-  /// Desktop command palette heading over the tabs of the side panel beside Sesori's chat (Questions, To-dos, Calendar, Agents, Pull requests).
+  /// Desktop command palette heading over the tabs of the side panel beside Sesori's chat (Inbox, Calendar, Agents, Pull requests).
   ///
   /// In en, this message translates to:
   /// **'Panel'**
@@ -7663,7 +7663,7 @@ abstract class AppLocalizations {
   /// Note under Sesori's read-only work list, telling it apart from the user's To-dos.
   ///
   /// In en, this message translates to:
-  /// **'Only Sesori changes this list. Your own To-dos are in the To-dos tab.'**
+  /// **'Only Sesori changes this list. Your own To-dos are in the Inbox.'**
   String get sesoriWorkListFooter;
 
   /// Sesori's work list page when its first load fails.
@@ -8914,7 +8914,7 @@ abstract class AppLocalizations {
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
 
-  /// Heading over the approvals pinned on top of the To-dos tab.
+  /// Heading over the approvals pinned on top of the Inbox.
   ///
   /// In en, this message translates to:
   /// **'Waiting for your approval'**

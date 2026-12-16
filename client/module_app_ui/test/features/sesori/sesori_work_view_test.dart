@@ -69,7 +69,7 @@ void main() {
     expect(find.byKey(const Key("sesori-agent-work-launch")), findsOneWidget);
     expect(find.text("Blocked · 1"), findsOneWidget);
     expect(find.text("Needs the API key"), findsOneWidget);
-    expect(find.text("Only Sesori changes this list. Your own To-dos are in the To-dos tab."), findsOneWidget);
+    expect(find.text("Only Sesori changes this list. Your own To-dos are in the Inbox."), findsOneWidget);
     // Nothing on the list completes or edits it: no checkbox and no button
     // beyond the Done fold.
     expect(find.byType(Checkbox), findsNothing);
