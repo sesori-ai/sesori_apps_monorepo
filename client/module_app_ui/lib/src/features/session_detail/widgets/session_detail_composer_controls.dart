@@ -126,7 +126,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
         state.bridgeQueuedPrompts.isNotEmpty,
     attachmentsSupported: state.supportsPromptAttachments,
     fileUploadsSupported: state.supportsFileUploads,
-    isBusy: hasActiveWork(sessionStatus: state.sessionStatus, childStatuses: state.childStatuses),
+    isBusy: hasActiveWork(sessionStatus: state.shownSessionStatus, childStatuses: state.childStatuses),
     // Only a restored composer holds images of its own to take up.
     initialAttachments: state.composerRestorations == 0
         ? const []

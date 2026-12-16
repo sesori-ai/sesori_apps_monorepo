@@ -439,7 +439,7 @@ class SessionDetailLoadedView extends StatelessWidget {
 
 /// A session waiting on the user is not working; its card says so.
 bool _isBusy({required SessionDetailLoaded state}) =>
-    hasActiveWork(sessionStatus: state.sessionStatus, childStatuses: state.childStatuses) &&
+    hasActiveWork(sessionStatus: state.shownSessionStatus, childStatuses: state.childStatuses) &&
     state.pendingQuestions.isEmpty &&
     state.pendingPermissions.isEmpty;
 

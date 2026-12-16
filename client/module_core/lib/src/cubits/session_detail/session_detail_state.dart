@@ -78,7 +78,12 @@ sealed class SessionDetailState with _$SessionDetailState {
     @Default({}) Map<ToolOutputKey, ToolOutputFetch> toolOutputs,
 
     required Map<String, String> streamingText,
-    required SessionStatus sessionStatus,
+
+    /// The session's status as the bridge last said it, by a status event or
+    /// a status read that covered the session's harness. Null while unknown,
+    /// as after a failed read; views show that as idle
+    /// ([SessionDetailLoadedX.shownSessionStatus]).
+    required SessionStatus? sessionStatus,
     required List<SesoriQuestionAsked> pendingQuestions,
     required List<SesoriPermissionAsked> pendingPermissions,
     // Session title — updated reactively via SSE `session.updated` events.
@@ -194,11 +199,6 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// The [backgroundCommands] a stop was sent for. An id leaves when its
     /// stop fails or the command leaves [backgroundCommands].
     @Default({}) Set<String> stoppingBackgroundCommandIds,
-
-    /// Whether the bridge said what [sessionStatus] is, by a status event or a
-    /// status read that covered the session's harness. False while it is only
-    /// the idle default a failed or partial read leaves.
-    @Default(false) bool isSessionStatusKnown,
 
     /// Whether a change to the session's approval mode awaits the bridge.
     @Default(false) bool isUpdatingApproval,
@@ -322,6 +322,9 @@ extension SessionLaunchComposerX on SessionLaunchComposer {
 }
 
 extension SessionDetailLoadedX on SessionDetailLoaded {
+  /// [sessionStatus], with an unknown status shown as idle.
+  SessionStatus get shownSessionStatus => sessionStatus ?? const SessionStatus.idle();
+
   static const SessionSelectionCalculator _selection = SessionSelectionCalculator();
   static const FastModeToggleCalculator _fastModeToggle = FastModeToggleCalculator();
   static const SessionApprovalCalculator _approval = SessionApprovalCalculator();
@@ -329,7 +332,7 @@ extension SessionDetailLoadedX on SessionDetailLoaded {
 
   String? get retryErrorMessage => switch (sessionStatus) {
     SessionStatusRetry(:final message) => message,
-    SessionStatusIdle() || SessionStatusBusy() => null,
+    SessionStatusIdle() || SessionStatusBusy() || null => null,
   };
 
   /// The selected model's fast mode, or null when it has none.

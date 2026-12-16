@@ -67,33 +67,37 @@ class _FakeStore() extends Fake implements SesoriFunnelStore {
 
 /// A reconnect mid-turn: the prompt this installation sent, and the start of
 /// Sesori's reply, as Claude Code sends it, with no completion time.
-const _partialTurn = [
-  MessageWithParts(
-    info: Message.user(
-      id: "u",
-      sessionID: _sessionId,
-      agent: null,
-      time: null,
-      promptId: _promptId,
-      invocation: null,
-      handoff: null,
-    ),
-    parts: [MessagePart.text(id: "up", sessionID: _sessionId, messageID: "u", text: "Hi")],
+final _partialTurn = [_prompt, _replyStart];
+
+/// The prompt this installation sent, not yet answered.
+final _promptOnly = [_prompt];
+
+const _prompt = MessageWithParts(
+  info: Message.user(
+    id: "u",
+    sessionID: _sessionId,
+    agent: null,
+    time: null,
+    promptId: _promptId,
+    invocation: null,
+    handoff: null,
   ),
-  MessageWithParts(
-    info: Message.assistant(
-      id: "a",
-      sessionID: _sessionId,
-      agent: null,
-      modelID: null,
-      providerID: null,
-      sender: MessageSender.agent,
-      time: MessageTime(created: 1, completed: null),
-      notice: null,
-    ),
-    parts: [MessagePart.text(id: "ap", sessionID: _sessionId, messageID: "a", text: "Let me")],
+  parts: [MessagePart.text(id: "up", sessionID: _sessionId, messageID: "u", text: "Hi")],
+);
+
+const _replyStart = MessageWithParts(
+  info: Message.assistant(
+    id: "a",
+    sessionID: _sessionId,
+    agent: null,
+    modelID: null,
+    providerID: null,
+    sender: MessageSender.agent,
+    time: MessageTime(created: 1, completed: null),
+    notice: null,
   ),
-];
+  parts: [MessagePart.text(id: "ap", sessionID: _sessionId, messageID: "a", text: "Let me")],
+);
 
 void main() {
   setUpAll(() {
@@ -106,7 +110,104 @@ void main() {
     registerFallbackValue(DateTime.utc(2026));
   });
 
+  const firstReply = ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived);
+
   test("counts no reply on a reconnect whose status read failed, and one once the chat goes idle", () async {
+    final harness = await _Harness.load(messages: _partialTurn, statuses: null);
+    // The page shows an unknown status as idle, which says nothing about the turn.
+    expect(harness.loaded.sessionStatus, isNull);
+    expect(harness.loaded.shownSessionStatus, isA<SessionStatusIdle>());
+    expect(harness.logged, isEmpty);
+    expect(harness.attribution.events, isEmpty);
+
+    await harness.liveStatus(const SessionStatus.idle());
+    expect(harness.logged, [firstReply]);
+    expect(harness.attribution.events, [AttributionEvent.sesoriFirstReply]);
+  });
+
+  test("keeps a live busy status over a refresh whose idle read came first", () async {
+    final harness = await _Harness.load(messages: _promptOnly, statuses: const {});
+    final refresh = harness.startRefresh();
+    await harness.liveStatus(const SessionStatus.busy(since: null));
+    refresh.complete(_Harness.loadedResult(messages: _partialTurn, statuses: const {}));
+    await pumpEventQueue();
+    expect(harness.loaded.sessionStatus, isA<SessionStatusBusy>());
+    expect(harness.logged, isEmpty);
+    expect(harness.attribution.events, isEmpty);
+
+    await harness.liveStatus(const SessionStatus.idle());
+    expect(harness.logged, [firstReply]);
+    expect(harness.attribution.events, [AttributionEvent.sesoriFirstReply]);
+  });
+
+  test("keeps a live idle status over a refresh whose read failed, and counts the reply it brings", () async {
+    final harness = await _Harness.load(messages: _promptOnly, statuses: null);
+    final refresh = harness.startRefresh();
+    await harness.liveStatus(const SessionStatus.idle());
+    expect(harness.logged, isEmpty);
+
+    refresh.complete(_Harness.loadedResult(messages: _partialTurn, statuses: null));
+    await pumpEventQueue();
+    expect(harness.loaded.sessionStatus, isA<SessionStatusIdle>());
+    expect(harness.logged, [firstReply]);
+    expect(harness.attribution.events, [AttributionEvent.sesoriFirstReply]);
+  });
+}
+
+/// Sesori's chat page with its real cubit, funnel listener and funnel
+/// service, over a load service the test answers.
+class _Harness({
+  required final SessionDetailCubit cubit,
+  required final StreamController<SesoriSessionEvent> sessionEvents,
+  required final MockSessionDetailLoadService loadService,
+  required final List<ProductAnalyticsEvent> logged,
+  required final _FakeAttributionRepository attribution,
+}) {
+  SessionDetailLoaded get loaded => switch (cubit.state) {
+    final SessionDetailLoaded loaded => loaded,
+    final other => throw StateError("Expected a loaded page, got $other"),
+  };
+
+  static SessionDetailLoadResult loadedResult({
+    required List<MessageWithParts> messages,
+    required Map<String, SessionStatus>? statuses,
+  }) => SessionDetailLoadResult.loaded(
+    snapshot: SessionDetailSnapshot(
+      areOptionsStale: false,
+      bridgeQueuedPrompts: const [],
+      pluginId: "claude",
+      supportsPromptAttachments: false,
+      supportsFileUploads: false,
+      offersSessionMcp: true,
+      sideQuestions: SideQuestionAvailability.unresolved,
+      messages: messages,
+      olderMessagesCursor: null,
+      userMessagesBefore: null,
+      awaitingHarnessSync: false,
+      pendingQuestions: const <PendingQuestion>[],
+      pendingPermissions: const <PendingPermission>[],
+      editsAutoAccepted: false,
+      childSessions: const <Session>[],
+      statuses: statuses,
+      agents: const <AgentInfo>[],
+      providerData: null,
+      commands: const <CommandInfo>[],
+      canonicalSessionTitle: null,
+      promptDefaults: null,
+      isRootSession: true,
+      isArchived: false,
+      cannotContinueMessage: null,
+      namesCommandInvocations: false,
+      supportsRewind: false,
+    ),
+  );
+
+  /// Opens the page on [messages], with [statuses] from its status read
+  /// (null when the read failed).
+  static Future<_Harness> load({
+    required List<MessageWithParts> messages,
+    required Map<String, SessionStatus>? statuses,
+  }) async {
     // Funnel analytics, active, with Sesori's chat loaded.
     final analytics = _MockProductAnalyticsService();
     final profiles = _MockSesoriProfileService();
@@ -128,17 +229,19 @@ void main() {
       hasCompletedAgentWork: false,
       orchestrator: SesoriOrchestratorSummary(agentId: "sesori", projectId: "global", sessionId: _sessionId),
     );
-    when(() => profiles.computer).thenAnswer(
-      (_) => BehaviorSubject.seeded(
-        const SesoriComputerState.ready(
-          bridgeId: "laptop",
-          sesori: SesoriState(profiles: [profile], eligibleHarnesses: []),
-          openProfile: profile,
-        ),
+    final computer = BehaviorSubject<SesoriComputerState>.seeded(
+      const SesoriComputerState.ready(
+        bridgeId: "laptop",
+        sesori: SesoriState(profiles: [profile], eligibleHarnesses: []),
+        openProfile: profile,
       ),
     );
+    final analyticsState = BehaviorSubject<ProductAnalyticsState>.seeded(active);
+    addTearDown(computer.close);
+    addTearDown(analyticsState.close);
+    when(() => profiles.computer).thenAnswer((_) => computer);
     when(() => funnelSessions.acceptedMessages).thenAnswer((_) => const Stream.empty());
-    when(() => analytics.stateStream).thenAnswer((_) => BehaviorSubject.seeded(active));
+    when(() => analytics.stateStream).thenAnswer((_) => analyticsState);
     when(() => analytics.state).thenReturn(active);
     when(
       () => analytics.logEvent(
@@ -158,7 +261,6 @@ void main() {
     )..start();
     addTearDown(funnel.dispose);
 
-    // The session page reconnects mid-turn; its status read failed.
     final loadService = MockSessionDetailLoadService();
     final sessionRepository = MockSessionRepository();
     final connectionService = MockConnectionService();
@@ -181,43 +283,13 @@ void main() {
     when(
       () => notificationCanceller.cancelForSession(sessionId: any(named: "sessionId")),
     ).thenAnswer((_) async {});
+    stubSessionRepositoryGetSession(repository: sessionRepository, sessionId: _sessionId);
     when(
       () => loadService.load(
         session: any(named: "session"),
         projectId: any(named: "projectId"),
       ),
-    ).thenAnswer(
-      (_) async => const SessionDetailLoadResult.loaded(
-        snapshot: SessionDetailSnapshot(
-          areOptionsStale: false,
-          bridgeQueuedPrompts: [],
-          pluginId: "claude",
-          supportsPromptAttachments: false,
-          supportsFileUploads: false,
-          offersSessionMcp: true,
-          sideQuestions: SideQuestionAvailability.unresolved,
-          messages: _partialTurn,
-          olderMessagesCursor: null,
-          userMessagesBefore: null,
-          awaitingHarnessSync: false,
-          pendingQuestions: <PendingQuestion>[],
-          pendingPermissions: <PendingPermission>[],
-          editsAutoAccepted: false,
-          childSessions: <Session>[],
-          statuses: null,
-          agents: <AgentInfo>[],
-          providerData: null,
-          commands: <CommandInfo>[],
-          canonicalSessionTitle: null,
-          promptDefaults: null,
-          isRootSession: true,
-          isArchived: false,
-          cannotContinueMessage: null,
-          namesCommandInvocations: false,
-          supportsRewind: false,
-        ),
-      ),
-    );
+    ).thenAnswer((_) async => loadedResult(messages: messages, statuses: statuses));
     final cubit = SessionDetailCubit(
       connectionService,
       pluginManagementService: stubbedPluginManagementService(),
@@ -254,14 +326,31 @@ void main() {
       description: "SessionDetailLoaded",
     );
     await pumpEventQueue();
-    // The page shows the idle default, which says nothing about the turn.
-    expect(cubit.state, isA<SessionDetailLoaded>().having((s) => s.sessionStatus, "status", isA<SessionStatusIdle>()));
-    expect(logged, isEmpty);
-    expect(attribution.events, isEmpty);
+    return _Harness(
+      cubit: cubit,
+      sessionEvents: sessionEvents,
+      loadService: loadService,
+      logged: logged,
+      attribution: attribution,
+    );
+  }
 
-    sessionEvents.add(const SesoriSessionStatus(sessionID: _sessionId, status: SessionStatus.idle()));
+  /// Has the bridge refresh the history, and holds the refresh's read until
+  /// the returned completer completes.
+  Completer<SessionDetailLoadResult> startRefresh() {
+    final read = Completer<SessionDetailLoadResult>();
+    when(
+      () => loadService.reload(
+        session: any(named: "session"),
+        projectId: any(named: "projectId"),
+      ),
+    ).thenAnswer((_) => read.future);
+    sessionEvents.add(const SesoriSessionHistoryRefreshed(sessionID: _sessionId));
+    return read;
+  }
+
+  Future<void> liveStatus(SessionStatus status) async {
+    sessionEvents.add(SesoriSessionStatus(sessionID: _sessionId, status: status));
     await pumpEventQueue();
-    expect(logged, [const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived)]);
-    expect(attribution.events, [AttributionEvent.sesoriFirstReply]);
-  });
+  }
 }
