@@ -155,7 +155,9 @@ void main() {
       expect(visibility.last, isFalse);
       expect(events, 0);
       // Every transcript goes to the funnel, which knows Sesori's chats.
-      verify(() => funnel.observeTranscript(sessionId: testConstSession.id, messages: const [])).called(1);
+      verify(
+        () => funnel.observeTranscript(sessionId: testConstSession.id, messages: const [], isIdle: true),
+      ).called(1);
       expect(routes.hasListener, isTrue);
       expect(states.hasListener, isTrue);
       expect(lifecycle.hasListener, isTrue);

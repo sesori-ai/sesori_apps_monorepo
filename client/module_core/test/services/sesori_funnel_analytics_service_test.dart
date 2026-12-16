@@ -129,22 +129,23 @@ const _error = MessageWithParts(
   parts: [],
 );
 
-MessageWithParts _assistant({required MessageSender sender, required bool completed, String text = "Done."}) =>
-    MessageWithParts(
-      info: Message.assistant(
-        id: "a",
-        sessionID: _chatSessionId,
-        agent: null,
-        modelID: null,
-        providerID: null,
-        sender: sender,
-        time: MessageTime(created: 1, completed: completed ? 2 : null),
-        notice: null,
-      ),
-      parts: [
-        if (text.isNotEmpty) MessagePart.text(id: "p", sessionID: _chatSessionId, messageID: "a", text: text),
-      ],
-    );
+/// An assistant message as Claude Code's plugin and most other harnesses send
+/// it: with no completion time, even once its turn has ended.
+MessageWithParts _assistant({required MessageSender sender, String text = "Done."}) => MessageWithParts(
+  info: Message.assistant(
+    id: "a",
+    sessionID: _chatSessionId,
+    agent: null,
+    modelID: null,
+    providerID: null,
+    sender: sender,
+    time: const MessageTime(created: 1, completed: null),
+    notice: null,
+  ),
+  parts: [
+    if (text.isNotEmpty) MessagePart.text(id: "p", sessionID: _chatSessionId, messageID: "a", text: text),
+  ],
+);
 
 void main() {
   setUpAll(() {
@@ -257,16 +258,26 @@ void main() {
     computer.add(_ready(profile: _profile()));
     await settle();
 
-    // The opening brief and its reply, then a reply still being written.
+    // The opening brief and its reply.
     service.observeTranscript(
       sessionId: _chatSessionId,
       messages: [
-        _assistant(sender: MessageSender.sesori, completed: true),
-        _assistant(sender: MessageSender.agent, completed: true),
-        _user(),
-        _assistant(sender: MessageSender.agent, completed: false),
+        _assistant(sender: MessageSender.sesori),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
+    await settle();
+    expect(logged, isEmpty);
+
+    // A reply still being written: the session is busy.
+    final reply = [
+      _assistant(sender: MessageSender.sesori),
+      _assistant(sender: MessageSender.agent),
+      _user(),
+      _assistant(sender: MessageSender.agent),
+    ];
+    service.observeTranscript(sessionId: _chatSessionId, messages: reply, isIdle: false);
     await settle();
     expect(logged, isEmpty);
 
@@ -275,20 +286,17 @@ void main() {
       sessionId: "agent-session",
       messages: [
         _user(),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, isEmpty);
     expect(attribution.events, isEmpty);
 
-    service.observeTranscript(
-      sessionId: _chatSessionId,
-      messages: [
-        _user(),
-        _assistant(sender: MessageSender.agent, completed: true),
-      ],
-    );
+    // The same reply once the session is idle, though no message carries a
+    // completion time, as Claude Code's do not.
+    service.observeTranscript(sessionId: _chatSessionId, messages: reply, isIdle: true);
     await settle();
     expect(logged, [step(SesoriFunnelMilestone.firstReplyReceived)]);
     expect(attribution.events, [AttributionEvent.sesoriFirstReply]);
@@ -302,8 +310,9 @@ void main() {
       sessionId: _chatSessionId,
       messages: [
         _user(),
-        _assistant(sender: MessageSender.agent, completed: true, text: ""),
+        _assistant(sender: MessageSender.agent, text: ""),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, isEmpty);
@@ -313,9 +322,10 @@ void main() {
       sessionId: _chatSessionId,
       messages: [
         _user(),
-        _assistant(sender: MessageSender.agent, completed: true, text: ""),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent, text: ""),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, [step(SesoriFunnelMilestone.firstReplyReceived)]);
@@ -331,10 +341,11 @@ void main() {
       messages: [
         _user(),
         _error,
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
         _user(text: ""),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, isEmpty);
@@ -346,8 +357,9 @@ void main() {
         _user(),
         _error,
         _user(),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, [step(SesoriFunnelMilestone.firstReplyReceived)]);
@@ -364,8 +376,9 @@ void main() {
         _user(),
         _error,
         _user(promptId: "from-another-device"),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, isEmpty);
@@ -398,8 +411,9 @@ void main() {
       sessionId: _chatSessionId,
       messages: [
         _user(promptId: "to-work"),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, [step(SesoriFunnelMilestone.firstMessageSent), step(SesoriFunnelMilestone.firstReplyReceived)]);
@@ -417,8 +431,9 @@ void main() {
       sessionId: _chatSessionId,
       messages: [
         _user(),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, isEmpty);
@@ -435,8 +450,9 @@ void main() {
       sessionId: _chatSessionId,
       messages: [
         _user(),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, isEmpty);
@@ -451,14 +467,14 @@ void main() {
   test("offers activation's attribution at each sighting until the sink takes it", () async {
     computer.add(_ready(profile: _profile()));
     await settle();
-    final reply = [_user(), _assistant(sender: MessageSender.agent, completed: true)];
+    final reply = [_user(), _assistant(sender: MessageSender.agent)];
 
     attribution.result = AnalyticsDeliveryResult.failed;
-    service.observeTranscript(sessionId: _chatSessionId, messages: reply);
+    service.observeTranscript(sessionId: _chatSessionId, messages: reply, isIdle: true);
     await settle();
     attribution.result = AnalyticsDeliveryResult.acceptedBySdk;
     for (var i = 0; i < 2; i++) {
-      service.observeTranscript(sessionId: _chatSessionId, messages: reply);
+      service.observeTranscript(sessionId: _chatSessionId, messages: reply, isIdle: true);
       await settle();
     }
 
@@ -495,10 +511,10 @@ void main() {
     // History from before this installation: an earlier prompt and its answer.
     final history = [
       _user(promptId: "older"),
-      _assistant(sender: MessageSender.agent, completed: true),
+      _assistant(sender: MessageSender.agent),
     ];
 
-    service.observeTranscript(sessionId: _chatSessionId, messages: history);
+    service.observeTranscript(sessionId: _chatSessionId, messages: history, isIdle: true);
     await settle();
     expect(logged, isEmpty);
 
@@ -507,7 +523,7 @@ void main() {
     expect(store.added, [(profileKey: "laptop/work", promptId: _sentPromptId)]);
 
     // The new prompt is still unanswered: the old answer doesn't count.
-    service.observeTranscript(sessionId: _chatSessionId, messages: [...history, _user()]);
+    service.observeTranscript(sessionId: _chatSessionId, messages: [...history, _user()], isIdle: true);
     await settle();
     expect(logged, [step(SesoriFunnelMilestone.firstMessageSent)]);
     expect(attribution.events, isEmpty);
@@ -517,8 +533,9 @@ void main() {
       messages: [
         ...history,
         _user(),
-        _assistant(sender: MessageSender.agent, completed: true),
+        _assistant(sender: MessageSender.agent),
       ],
+      isIdle: true,
     );
     await settle();
     expect(logged, [step(SesoriFunnelMilestone.firstMessageSent), step(SesoriFunnelMilestone.firstReplyReceived)]);
@@ -545,16 +562,16 @@ void main() {
     attribution.isReady = false;
     computer.add(_ready(profile: _profile()));
     await settle();
-    final reply = [_user(), _assistant(sender: MessageSender.agent, completed: true)];
+    final reply = [_user(), _assistant(sender: MessageSender.agent)];
     for (var i = 0; i < 3; i++) {
-      service.observeTranscript(sessionId: _chatSessionId, messages: reply);
+      service.observeTranscript(sessionId: _chatSessionId, messages: reply, isIdle: true);
       await settle();
     }
     expect(attribution.events, isEmpty);
     expect(logged, [step(SesoriFunnelMilestone.firstReplyReceived)]);
 
     attribution.isReady = true;
-    service.observeTranscript(sessionId: _chatSessionId, messages: reply);
+    service.observeTranscript(sessionId: _chatSessionId, messages: reply, isIdle: true);
     await settle();
     expect(attribution.events, [AttributionEvent.sesoriFirstReply]);
   });

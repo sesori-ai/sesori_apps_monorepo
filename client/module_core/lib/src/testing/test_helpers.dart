@@ -300,7 +300,11 @@ class MockFounderCallService() extends Mock implements FounderCallService;
 /// nothing.
 class FakeSesoriFunnelAnalyticsService() extends Fake implements SesoriFunnelAnalyticsService {
   @override
-  void observeTranscript({required String sessionId, required List<MessageWithParts> messages}) {}
+  void observeTranscript({
+    required String sessionId,
+    required List<MessageWithParts> messages,
+    required bool isIdle,
+  }) {}
 }
 
 /// Records what the automatic rating prompt was told, without storing anything.
