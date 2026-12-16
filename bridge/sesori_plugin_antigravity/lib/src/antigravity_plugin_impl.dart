@@ -115,18 +115,20 @@ class AntigravityPlugin({
   static const int _sessionNotFoundCode = -32002;
   static const int _internalErrorCode = -32603;
   static const String _resumeReadFailurePrefix = "Failed to read session ";
-  static const String _olderVersionSessionMessage =
-      "This conversation is from an older Antigravity version and can't be resumed. Start a new one.";
+  static const String _unrestorableMessage =
+      "Couldn't load this conversation. Try again, or start a new one if it was made with an older Antigravity version.";
 
   /// 1.5.29 keeps conversations in a new store and cannot read those of
   /// 1.5.2, and there is no migration. Opening one fails `session/load` with
   /// -32002 "Session not found" and `session/resume` with -32603 "Failed to
   /// read session …; retry, or load it with session/load" (checked live).
+  /// A missing or unreadable 1.5.29 session fails the same way, so the text
+  /// stays neutral.
   @override
   String? unrestorableSessionMessage({required AcpRpcException error}) => switch (error) {
-    AcpRpcException(code: _sessionNotFoundCode) => _olderVersionSessionMessage,
+    AcpRpcException(code: _sessionNotFoundCode) => _unrestorableMessage,
     AcpRpcException(code: _internalErrorCode, :final message) when message.startsWith(_resumeReadFailurePrefix) =>
-      _olderVersionSessionMessage,
+      _unrestorableMessage,
     _ => null,
   };
 

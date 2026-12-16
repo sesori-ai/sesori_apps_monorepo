@@ -734,7 +734,8 @@ void main() {
   });
 
   group("a conversation from Antigravity 1.5.2", () {
-    const reason = "This conversation is from an older Antigravity version and can't be resumed. Start a new one.";
+    const reason =
+        "Couldn't load this conversation. Try again, or start a new one if it was made with an older Antigravity version.";
 
     test("fails its history with the reason instead of a bare replay failure", () async {
       final process = _Process()..unreadableSessions.add(_old);
