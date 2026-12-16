@@ -396,8 +396,14 @@ Run on `main` at 1fa19ae071 (#3378), L3 sandbox with `check` all PASS (keychain 
 | Account emails | Pass. Management metadata showed the Codex account email and both computer-login emails |
 | iOS simulator: Settings > Harnesses | Pass. Claude and Codex account lists with the computer email, add sheet ("Account N" default), remove with confirmation (Claude spare account removed, Codex removal cancelled) |
 | iOS simulator: new-session picker | Moot: the 2.0 app creates no plain session (Q2) |
-| iOS simulator: agent and orchestrator pick | Pass. Agent page account chip and chooser with both emails; the orchestrator's model picker shows the Account section |
+| iOS simulator: agent switch | Pass. A Codex agent on "This computer's login" switched to "Codex (Account 1)" from the chip; toast "Uses Codex (Account 1) from its next turn"; chip and subtitle then read "Codex (Account 1)"; the bridge stored the account on the agent's session |
+| iOS simulator: orchestrator switch | Pass. The orchestrator on the computer's Claude login switched to "Claude Code (Account 1)" from the model picker's Account entry; toast "Uses Claude Code (Account 1) from its next turn"; the session subtitle and the Account entry then read "Claude Code (Account 1)"; its next turn sent the account token (capture server) |
+| First Codex turn after a switch to an account | Fail, bug found. Within about 60 s of switching a Codex session from the computer's login to an account, the next prompt is refused with 409 `sessionOpenElsewhere` ("This session is open in another Codex app on this computer"): `thread/resume` on the account server finds the thread still loaded by the shared server, which only unloads it after Codex's `thread_unload_delay_secs` (60 s). Reproduced twice; a prompt after 65 s ran on the account server. Switching back to the computer's login and prompting at once worked. Reported for a fix; not covered by this step |
 | Owner check with real accounts | Pending, needs real sign-ins |
+
+The switch rows come from a second run with default labels ("Account 1") and fixture logins. Screenshots are on the
+`pr-media` branch at 914a64bd72, folder `harness-accounts/retire-plan/`: `01`–`04` agent before, chooser, toast,
+after; `05`–`10` orchestrator before, Account entry, chooser, toast, after, Account entry after.
 
 ## 6. Complexity budget
 
