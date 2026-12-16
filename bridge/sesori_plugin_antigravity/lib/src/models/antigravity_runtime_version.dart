@@ -1,10 +1,12 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
+
 import "antigravity_runtime_resolution.dart";
 
 sealed class const AntigravityRuntimeVersionProbeResult();
 
 final class const AntigravityRuntimeVersionProbeSucceeded({
   required final AntigravityRuntimeSource source,
-  required final String version,
+  required final SemanticVersion version,
 }) extends AntigravityRuntimeVersionProbeResult;
 
 final class const AntigravityRuntimeVersionProbeRejected({

@@ -1,3 +1,5 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
+
 import "antigravity_runtime_binary.dart";
 
 enum AntigravityRuntimeSource() {
@@ -20,7 +22,7 @@ enum AntigravityRuntimeContractViolation() {
 final class AntigravityRuntimeProbeSnapshot({
   required final int? protocolVersion,
   required final String? agentName,
-  required final String? agentVersion,
+  required final SemanticVersion? agentVersion,
   required final bool loadsSessions,
   required final bool listsSessions,
   required final bool resumesSessions,

@@ -281,6 +281,34 @@ void main() {
     );
   });
 
+  test("rejects an initialize version other than the pinned build", () async {
+    for (final version in ["1.5.3", "1.5.30", "${AntigravityRelease.agentVersion}+local"]) {
+      final result =
+          await _service(
+            storage: _FakeStorage(results: const {}),
+            api: _FakeAcpApi(outcomes: [() async => initializeResult(agentVersion: version)]),
+          ).validateBinary(
+            source: AntigravityRuntimeSource.explicit,
+            binary: explicitBinary,
+            geminiHome: "/isolated",
+            probeEnvironment: const {},
+            workingDirectory: null,
+            timeout: const Duration(seconds: 5),
+            abortSignal: StartAbortSignal.never,
+          );
+
+      expect(
+        result,
+        isA<AntigravityRuntimeContractRejected>().having(
+          (rejected) => rejected.violations,
+          "violations",
+          [AntigravityRuntimeContractViolation.agentVersion],
+        ),
+        reason: version,
+      );
+    }
+  });
+
   test("preserves probe failures and aborts before touching boundaries", () async {
     final failure = StateError("probe failed");
     final storage = _FakeStorage(results: const {});

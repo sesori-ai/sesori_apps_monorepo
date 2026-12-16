@@ -13,6 +13,11 @@ abstract final class AntigravityRelease() {
   static const String registryPackageVersion = "1.5.29";
   static const int protocolVersion = 1;
   static const String agentVersion = "1.5.29";
+  static final SemanticVersion pinnedAgentVersion = SemanticVersion.parse(value: agentVersion);
+
+  /// Only the official pinned build qualifies, so build metadata must match too.
+  static bool isPinnedAgentVersion({required SemanticVersion version}) =>
+      version.compareTo(pinnedAgentVersion) == 0 && version.buildMetadataIdentifiers.isEmpty;
 
   static const String personalOauthMethodId = "oauth-personal";
 

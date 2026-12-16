@@ -55,8 +55,18 @@ void main() {
       result,
       isA<AntigravityRuntimeVersionProbeSucceeded>()
           .having((success) => success.source, "source", source)
-          .having((success) => success.version, "version", AntigravityRelease.agentVersion),
+          .having((success) => success.version.toString(), "version", AntigravityRelease.agentVersion),
     );
+  });
+
+  test("maps the printed version to a typed value that orders numerically", () async {
+    final result = await probe(outcome: () async => const AntigravityVersionDto(exitCode: 0, version: "1.5.29"));
+
+    expect(result, isA<AntigravityRuntimeVersionProbeSucceeded>());
+    final version = (result as AntigravityRuntimeVersionProbeSucceeded).version;
+    // As strings, "1.5.29" sorts before "1.5.3".
+    expect(version.compareTo(SemanticVersion.parse(value: "1.5.3")), greaterThan(0));
+    expect(version.compareTo(AntigravityRelease.pinnedAgentVersion), 0);
   });
 
   test("maps nonzero and missing-version DTOs without exposing command output", () async {

@@ -156,7 +156,11 @@ class AntigravityRuntimeService({required final AntigravityRuntimeRepository _ru
       if (snapshot.protocolVersion != AntigravityRelease.protocolVersion)
         AntigravityRuntimeContractViolation.protocolVersion,
       if (snapshot.agentName != AntigravityIdentity.upstreamAgentName) AntigravityRuntimeContractViolation.agentName,
-      if (snapshot.agentVersion != AntigravityRelease.agentVersion) AntigravityRuntimeContractViolation.agentVersion,
+      if (!switch (snapshot.agentVersion) {
+        final SemanticVersion version => AntigravityRelease.isPinnedAgentVersion(version: version),
+        null => false,
+      })
+        AntigravityRuntimeContractViolation.agentVersion,
       if (!snapshot.loadsSessions) AntigravityRuntimeContractViolation.loadSession,
       if (!snapshot.listsSessions) AntigravityRuntimeContractViolation.listSessions,
       if (!snapshot.resumesSessions) AntigravityRuntimeContractViolation.resumeSession,

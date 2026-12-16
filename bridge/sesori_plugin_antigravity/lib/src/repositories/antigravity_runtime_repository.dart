@@ -58,7 +58,10 @@ class AntigravityRuntimeRepository({
         snapshot: AntigravityRuntimeProbeSnapshot(
           protocolVersion: dto.protocolVersion,
           agentName: dto.agentInfo?.name,
-          agentVersion: dto.agentInfo?.version,
+          agentVersion: switch (dto.agentInfo?.version) {
+            final String version => SemanticVersion.tryParse(value: version),
+            null => null,
+          },
           loadsSessions: capabilities?.loadSession ?? false,
           listsSessions: capabilities?.sessionCapabilities?.list ?? false,
           resumesSessions: capabilities?.sessionCapabilities?.resume ?? false,

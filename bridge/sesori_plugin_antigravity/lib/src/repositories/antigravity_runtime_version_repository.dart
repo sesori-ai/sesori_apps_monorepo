@@ -1,3 +1,4 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/antigravity_acp_api.dart";
@@ -14,7 +15,8 @@ class AntigravityRuntimeVersionRepository({required final AntigravityAcpApi _api
   }) async {
     try {
       final dto = await _api.version(binaryPath: binaryPath, environment: environment, timeout: timeout);
-      final version = dto.version;
+      final printed = dto.version;
+      final version = printed == null ? null : SemanticVersion.tryParse(value: printed);
       if (dto.exitCode == 0 && version != null) {
         return AntigravityRuntimeVersionProbeSucceeded(source: source, version: version);
       }

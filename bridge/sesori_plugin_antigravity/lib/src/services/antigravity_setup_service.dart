@@ -80,8 +80,13 @@ class AntigravitySetupService({
       timeout: timeout,
     );
     return switch (probe) {
-      AntigravityRuntimeVersionProbeSucceeded(:final version) when version == AntigravityRelease.agentVersion =>
-        _inspectProfile(source: source, geminiHome: geminiHome, runtimeVersion: version),
+      AntigravityRuntimeVersionProbeSucceeded(:final version)
+          when AntigravityRelease.isPinnedAgentVersion(version: version) =>
+        _inspectProfile(
+          source: source,
+          geminiHome: geminiHome,
+          runtimeVersion: version.toString(),
+        ),
       AntigravityRuntimeVersionProbeSucceeded() || AntigravityRuntimeVersionProbeRejected() => _invalidRuntime(
         source: source,
         managedInstallAvailable: managedInstallAvailable,

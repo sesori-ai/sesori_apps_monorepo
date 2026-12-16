@@ -27,7 +27,10 @@ class const _ReportedVersion({required final String version}) implements Antigra
     required String binaryPath,
     required Map<String, String> environment,
     required Duration timeout,
-  }) async => AntigravityRuntimeVersionProbeSucceeded(source: source, version: version);
+  }) async => AntigravityRuntimeVersionProbeSucceeded(
+    source: source,
+    version: SemanticVersion.parse(value: version),
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -94,7 +97,7 @@ void main() {
   });
 
   test("any other version is unavailable", () async {
-    for (final version in ["1.5.30", "${AntigravityRelease.agentVersion}+local"]) {
+    for (final version in ["1.5.3", "1.5.30", "1.5.29-rc.1", "${AntigravityRelease.agentVersion}+local"]) {
       final setup = await _inspect(
         source: AntigravityRuntimeSource.explicit,
         version: version,
