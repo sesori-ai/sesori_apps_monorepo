@@ -197,7 +197,7 @@ class const _ApprovalActions({
     final loc = context.loc;
     final sending = switch (send) {
       InboxSending(:final choice) => choice,
-      InboxSendFailed() || InboxSendChanged() || null => null,
+      InboxSendFailed() || null => null,
     };
     final enabled = sending == null && blocked == null;
     PregoButtonsSolid button({

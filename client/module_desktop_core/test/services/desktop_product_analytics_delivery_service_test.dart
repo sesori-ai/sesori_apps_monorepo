@@ -181,11 +181,11 @@ void main() {
       (
         event: const ProductAnalyticsEvent.inboxQuestionPageFinished(
           outcome: AnalyticsQuestionPageOutcome.answered,
-          surface: AnalyticsInboxPageSurface.oneTap,
+          surface: AnalyticsInboxPageSurface.page,
           questionCount: AnalyticsQuestionCountBucket.one,
         ),
         name: "inbox_question_page_finished",
-        params: const {"outcome": "answered", "surface": "one_tap", "question_count": "1"},
+        params: const {"outcome": "answered", "surface": "page", "question_count": "1"},
       ),
       (
         event: const ProductAnalyticsEvent.inboxTodoFinished(outcome: AnalyticsInboxTodoOutcome.dismissed),

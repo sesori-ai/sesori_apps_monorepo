@@ -215,7 +215,6 @@ void main() {
         settledTodoCount: 2,
         olderTodos: const InboxOlder.none(),
         expandedSections: const {},
-        quickAnswers: const {},
         todoOutcomes: const {},
       ),
     );
@@ -235,7 +234,6 @@ void main() {
       settledTodoCount: 0,
       olderTodos: const InboxOlder.none(),
       expandedSections: const {},
-      quickAnswers: const {},
       todoOutcomes: const {},
     );
 
@@ -283,7 +281,6 @@ void main() {
         settledTodoCount: 0,
         olderTodos: InboxOlder.none(),
         expandedSections: {},
-        quickAnswers: {},
         todoOutcomes: {},
       ),
     ]);
@@ -376,105 +373,6 @@ void main() {
     expect(cubit.state, const InboxState.loading());
     await refresh;
     expect(cubit.state, isA<InboxLoaded>());
-  });
-
-  group("quickAnswer", () {
-    test("an accepted answer moves the page to Answered", () async {
-      final reply = Completer<ApiResponse<PageSubmitResult>>();
-      when(
-        () => inboxRepository.submitPage(
-          pageId: "normal-old",
-          revision: 0,
-          answers: any(named: "answers"),
-          note: null,
-        ),
-      ).thenAnswer((_) => reply.future);
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      unawaited(cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "yes"));
-      expect((cubit.state as InboxLoaded).quickAnswers, {"normal-old": const InboxSending(choice: "yes")});
-
-      inboxes["main"] = completeInbox(
-        pages: [_urgentNew],
-        todos: const [],
-      );
-      reply.complete(ApiResponse.success(const PageSubmitResult.accepted()));
-      await pumpEventQueue();
-
-      final loaded = cubit.state as InboxLoaded;
-      expect(loaded.quickAnswers, isEmpty);
-      expect(loaded.waitingPages, [_urgentNew]);
-      final answers = verify(
-        () => inboxRepository.submitPage(
-          pageId: "normal-old",
-          revision: 0,
-          answers: captureAny(named: "answers"),
-          note: null,
-        ),
-      ).captured.single;
-      expect(answers, [
-        const PageAnswer(
-          questionId: "q",
-          value: PageAnswerValue.choice(optionId: "yes"),
-          note: null,
-        ),
-      ]);
-      expect(reported(), [
-        const ProductAnalyticsEvent.inboxQuestionPageFinished(
-          outcome: AnalyticsQuestionPageOutcome.answered,
-          surface: AnalyticsInboxPageSurface.oneTap,
-          questionCount: AnalyticsQuestionCountBucket.none,
-        ),
-      ]);
-    });
-
-    test("a refused or unsent answer marks the page failed and keeps it waiting", () async {
-      when(
-        () => inboxRepository.submitPage(
-          pageId: any(named: "pageId"),
-          revision: any(named: "revision"),
-          answers: any(named: "answers"),
-          note: null,
-        ),
-      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      await cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "no");
-      await pumpEventQueue();
-
-      final loaded = cubit.state as InboxLoaded;
-      expect(loaded.quickAnswers, {"normal-old": const InboxSendFailed(choice: "no")});
-      expect(loaded.waitingPages, contains(_normalOld));
-      expectNothingReported();
-    });
-
-    test("an answer to a page Sesori changed meanwhile marks it changed, not failed, and shows the new one", () async {
-      when(
-        () => inboxRepository.submitPage(
-          pageId: any(named: "pageId"),
-          revision: any(named: "revision"),
-          answers: any(named: "answers"),
-          note: null,
-        ),
-      ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.changed()));
-      final cubit = createCubit();
-      await pumpEventQueue();
-
-      final changed = _normalOld.copyWith(revision: 1);
-      inboxes["main"] = completeInbox(
-        pages: [changed],
-        todos: const [],
-      );
-      await cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "no");
-      await pumpEventQueue();
-
-      final loaded = cubit.state as InboxLoaded;
-      expect(loaded.quickAnswers, {"normal-old": const InboxSendChanged(choice: "no")});
-      expect(loaded.waitingPages, [changed]);
-      expectNothingReported();
-    });
   });
 
   group("To-dos", () {

@@ -979,7 +979,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     };
     final sending = switch (send) {
       InboxSending(:final choice) => choice,
-      InboxSendFailed() || InboxSendChanged() || null => null,
+      InboxSendFailed() || null => null,
     };
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     final issueReport = switch (todo.kind) {

@@ -376,7 +376,6 @@ void main() {
         (AnalyticsQuestionPageOutcome.dismissed, "dismissed"),
       ])
         for (final (surface, surfaceWire) in [
-          (AnalyticsInboxPageSurface.oneTap, "one_tap"),
           (AnalyticsInboxPageSurface.page, "page"),
         ])
           (

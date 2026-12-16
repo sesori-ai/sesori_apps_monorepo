@@ -159,101 +159,6 @@ class InboxCubit({
     );
   }
 
-  /// Answers [page]'s only question with [optionId] and sends the page.
-  Future<void> quickAnswer({
-    required SesoriInboxPage page,
-    required String questionId,
-    required String optionId,
-  }) async {
-    final pageId = page.page.id;
-    final current = state;
-    if (current is! InboxLoaded || current.quickAnswers[pageId] is InboxSending) return;
-    emit(
-      current.copyWith(
-        quickAnswers: {
-          ...current.quickAnswers,
-          pageId: InboxSending(choice: optionId),
-        },
-      ),
-    );
-    final answers = [
-      PageAnswer(
-        questionId: questionId,
-        value: PageChoiceAnswer(optionId: optionId),
-        note: null,
-      ),
-    ];
-    final response = await _inboxRepository.submitPage(
-      pageId: pageId,
-      revision: page.revision,
-      answers: answers,
-      note: null,
-    );
-    // Reported before the disposal check: an accepted answer counts even when the user left the screen.
-    if (response case SuccessResponse(data: PageSubmitAccepted())) {
-      _report(
-        event: ProductAnalyticsEvent.inboxQuestionPageFinished(
-          outcome: AnalyticsQuestionPageOutcome.answered,
-          surface: AnalyticsInboxPageSurface.oneTap,
-          questionCount: AnalyticsQuestionCountBucket.ofPage(page: page.page),
-        ),
-      );
-    }
-    if (isClosed) return;
-    switch (response) {
-      case SuccessResponse(data: PageSubmitAccepted()):
-        _update(
-          change: (loaded) => loaded.copyWith(
-            waitingPages: [
-              for (final waiting in loaded.waitingPages)
-                if (waiting.page.id != pageId) waiting,
-            ],
-            answeredPages: [
-              page.copyWith(
-                state: SesoriInboxPageState.answered(
-                  answers: answers,
-                  note: null,
-                  settledAt: DateTime.now().millisecondsSinceEpoch,
-                ),
-              ),
-              ...loaded.answeredPages,
-            ],
-            quickAnswers: _without(map: loaded.quickAnswers, id: pageId),
-          ),
-        );
-      // Answered on another surface: the next load shows how.
-      case SuccessResponse(data: PageSubmitAlreadySettled()):
-        _update(
-          change: (loaded) => loaded.copyWith(
-            quickAnswers: _without(map: loaded.quickAnswers, id: pageId),
-          ),
-        );
-      // Sesori changed the page since it was shown: the load below shows the
-      // new one, and the card says why the tap was not sent.
-      case SuccessResponse(data: PageSubmitChanged()):
-        logi("Sesori's page $pageId changed before the one-tap answer reached it");
-        _mark(
-          pageId: pageId,
-          send: InboxSendChanged(choice: optionId),
-        );
-      case SuccessResponse(
-        data: PageSubmitInvalid() || PageSubmitUnknown() || PageSubmitSecretNotKept() || PageSubmitSecretTooLong(),
-      ):
-        logw("Sesori's page $pageId refused the one-tap answer: ${response.data}");
-        _mark(
-          pageId: pageId,
-          send: InboxSendFailed(choice: optionId),
-        );
-      case ErrorResponse(:final error):
-        logw("Could not send the one-tap answer to Sesori's page $pageId", error);
-        _mark(
-          pageId: pageId,
-          send: InboxSendFailed(choice: optionId),
-        );
-    }
-    unawaited(_load());
-  }
-
   /// Marks To-do [todoId] done, with the user's optional [note]; a blank one
   /// is none.
   Future<TodoOutcomeResult> markDone({required String todoId, required String note}) {
@@ -507,12 +412,6 @@ class InboxCubit({
     }
   }
 
-  void _mark({required String pageId, required InboxSend<String> send}) => _update(
-    change: (loaded) => loaded.copyWith(
-      quickAnswers: {...loaded.quickAnswers, pageId: send},
-    ),
-  );
-
   /// Changes the shown lists. A send ends after the bridge answers, so a load
   /// started before it may still land; the load that follows every send
   /// brings the lists up to date.
@@ -597,7 +496,6 @@ InboxLoaded _loaded({
     idOf: (todo) => todo.id,
     settledAtOf: (todo) => _settledAt(state: todo.state),
   );
-  final waitingPageIds = {for (final page in waitingPages) page.page.id};
   final openTodoIds = {for (final todo in openTodos) todo.id};
   return InboxLoaded(
     waitingPages: waitingPages
@@ -610,10 +508,6 @@ InboxLoaded _loaded({
     settledTodoCount: inbox.settledTodoCount,
     olderTodos: olderTodos,
     expandedSections: shown?.expandedSections ?? storedSections ?? const {},
-    quickAnswers: {
-      for (final MapEntry(:key, :value) in (shown?.quickAnswers ?? const {}).entries)
-        if (waitingPageIds.contains(key)) key: value,
-    },
     todoOutcomes: {
       for (final MapEntry(:key, :value) in (shown?.todoOutcomes ?? const {}).entries)
         if (openTodoIds.contains(key)) key: value,
