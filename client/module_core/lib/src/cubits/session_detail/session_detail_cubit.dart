@@ -456,7 +456,7 @@ class SessionDetailCubit(
     SessionDetailLoaded(
       :final messages,
       :final session,
-      :final sessionStatus,
+      :final shownSessionStatus,
       :final launchHandoff,
       :final localSend,
       :final queuedMessages,
@@ -469,7 +469,7 @@ class SessionDetailCubit(
         interruptedTurn: _turnEnds.interruptedTurn(
           messages: messages,
           interruption: session.interruption,
-          sessionStatus: sessionStatus ?? const SessionStatus.idle(),
+          sessionStatus: shownSessionStatus,
           editPhase: switch (composerMode) {
             SessionComposerEditing(:final phase) => phase,
             SessionComposerNormal() => null,
@@ -3715,7 +3715,7 @@ class SessionDetailCubit(
     final current = state;
     if (edit == null || edit.phase != SessionEditPhase.composing || current is! SessionDetailLoaded) return;
     if (!_editCanGo(current: current, text: text, attachments: attachments)) return;
-    if (current.sessionStatus is! SessionStatusIdle) {
+    if (current.shownSessionStatus is! SessionStatusIdle) {
       _noticeStream.add(const SessionDetailEditBusy());
       return;
     }
@@ -3770,7 +3770,8 @@ class SessionDetailCubit(
   }
 
   Future<bool> _becomesIdle() async {
-    bool idle(SessionDetailState state) => state is SessionDetailLoaded && state.sessionStatus is SessionStatusIdle;
+    bool idle(SessionDetailState state) =>
+        state is SessionDetailLoaded && state.shownSessionStatus is SessionStatusIdle;
     if (idle(state)) return true;
     try {
       // A cubit closed meanwhile ends its stream, which finds no idle state.
