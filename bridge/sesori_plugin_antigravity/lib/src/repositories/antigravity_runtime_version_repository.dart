@@ -16,7 +16,9 @@ class AntigravityRuntimeVersionRepository({required final AntigravityAcpApi _api
     try {
       final dto = await _api.version(binaryPath: binaryPath, environment: environment, timeout: timeout);
       final printed = dto.version;
-      final version = printed == null ? null : SemanticVersion.tryParse(value: printed);
+      final parsed = printed == null ? null : SemanticVersion.tryParse(value: printed);
+      // Only the canonical spelling counts: "1.5.029" and "1.5.0x1d" also parse as 1.5.29.
+      final version = parsed?.toString() == printed ? parsed : null;
       if (dto.exitCode == 0 && version != null) {
         return AntigravityRuntimeVersionProbeSucceeded(source: source, version: version);
       }

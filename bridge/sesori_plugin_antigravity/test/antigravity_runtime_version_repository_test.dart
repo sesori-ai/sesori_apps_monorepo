@@ -69,6 +69,14 @@ void main() {
     expect(version.compareTo(AntigravityRelease.pinnedAgentVersion), 0);
   });
 
+  test("rejects non-canonical spellings that parse to the pinned version", () async {
+    for (final printed in ["1.5.029", "1.5.0x1d"]) {
+      final result = await probe(outcome: () async => AntigravityVersionDto(exitCode: 0, version: printed));
+
+      expect(result, isA<AntigravityRuntimeVersionProbeRejected>(), reason: printed);
+    }
+  });
+
   test("maps nonzero and missing-version DTOs without exposing command output", () async {
     for (final dto in const [
       AntigravityVersionDto(exitCode: 23, version: AntigravityRelease.agentVersion),

@@ -282,7 +282,7 @@ void main() {
   });
 
   test("rejects an initialize version other than the pinned build", () async {
-    for (final version in ["1.5.3", "1.5.30", "${AntigravityRelease.agentVersion}+local"]) {
+    for (final version in ["1.5.3", "1.5.30", "1.5.029", "1.5.0x1d", "${AntigravityRelease.agentVersion}+local"]) {
       final result =
           await _service(
             storage: _FakeStorage(results: const {}),

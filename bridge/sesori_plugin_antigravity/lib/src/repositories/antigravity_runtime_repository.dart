@@ -59,7 +59,11 @@ class AntigravityRuntimeRepository({
           protocolVersion: dto.protocolVersion,
           agentName: dto.agentInfo?.name,
           agentVersion: switch (dto.agentInfo?.version) {
-            final String version => SemanticVersion.tryParse(value: version),
+            // Only the canonical spelling counts: "1.5.029" and "1.5.0x1d" also parse as 1.5.29.
+            final String version => switch (SemanticVersion.tryParse(value: version)) {
+              final SemanticVersion parsed when parsed.toString() == version => parsed,
+              _ => null,
+            },
             null => null,
           },
           loadsSessions: capabilities?.loadSession ?? false,
