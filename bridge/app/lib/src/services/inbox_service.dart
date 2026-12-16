@@ -140,8 +140,7 @@ final class const InboxApprovalAnswered({
   required final SesoriApprovalDecision decision,
 });
 
-/// A newly filed item. It pushes at every priority: the auth server drops it
-/// on each device whose threshold is above [priority].
+/// An item to push: newly filed, or back from a snooze.
 final class const InboxItemPush({
   required final String profileName,
   required final String itemId,
@@ -213,6 +212,7 @@ class InboxService({
 
   final StreamController<InboxCounts> _countChanges = StreamController.broadcast();
   final StreamController<InboxItemPush> _filedItems = StreamController.broadcast();
+  final StreamController<InboxItemPush> _remindedItems = StreamController.broadcast();
   final StreamController<InboxActionDecision> _actionDecisions = StreamController.broadcast();
   final StreamController<InboxApprovalAnswered> _approvalAnswers = StreamController.broadcast();
 
@@ -222,6 +222,9 @@ class InboxService({
 
   /// Every item as it is filed, at any priority.
   Stream<InboxItemPush> get filedItems => _filedItems.stream;
+
+  /// Every item once, as its snooze ends: the reminder the user asked for.
+  Stream<InboxItemPush> get remindedItems => _remindedItems.stream;
 
   /// Every decided action page as the user settles it, and at
   /// [resumePending] each one decided before a restart that was never
@@ -875,15 +878,29 @@ class InboxService({
     return true;
   }
 
-  /// Ends every snooze whose time came: those items come back unread, and
-  /// each touched profile's counts go out.
+  /// Ends every snooze whose time came: those items come back unread, each
+  /// touched profile's counts go out, and each item is reminded once. A
+  /// woken item's snooze is cleared in the same write, so a later pass never
+  /// reminds it again.
   Future<void> resolveDueSnoozes() async {
     final (pages, todos) = await (_pages.wakeSnoozed(), _todos.wakeSnoozed()).wait;
-    final profileIds = {for (final page in pages) page.profileId, for (final todo in todos) todo.profileId};
-    if (profileIds.isEmpty) return;
-    Log.i("${pages.length + todos.length} snoozed inbox items came back");
-    for (final profileId in profileIds) {
+    final woken = [
+      for (final page in pages)
+        (profileId: page.profileId, itemId: page.page.id, title: page.page.title, priority: page.priority),
+      for (final todo in todos)
+        (profileId: todo.profileId, itemId: todo.id, title: todo.title, priority: todo.priority),
+    ];
+    if (woken.isEmpty) return;
+    Log.i("${woken.length} snoozed inbox items came back");
+    for (final profileId in {for (final item in woken) item.profileId}) {
       await _emitCounts(profileId: profileId);
+      final profile = await _profiles.profileById(id: profileId);
+      if (profile == null || _remindedItems.isClosed) continue;
+      for (final item in woken.where((item) => item.profileId == profileId)) {
+        _remindedItems.add(
+          InboxItemPush(profileName: profile.name, itemId: item.itemId, title: item.title, priority: item.priority),
+        );
+      }
     }
   }
 
@@ -1185,6 +1202,7 @@ class InboxService({
   Future<void> dispose() async {
     await _countChanges.close();
     await _filedItems.close();
+    await _remindedItems.close();
     await _actionDecisions.close();
     await _approvalAnswers.close();
   }

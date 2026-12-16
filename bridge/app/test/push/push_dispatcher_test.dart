@@ -233,12 +233,14 @@ void main() {
       final pageId = "question-page-${"a" * 32}";
       items
         ..add((
+          kind: InboxPushKind.filed,
           profileName: "Work",
           itemId: pageId,
           title: "Pick the launch date",
           priority: SesoriInboxPriority.urgent,
         ))
         ..add((
+          kind: InboxPushKind.filed,
           profileName: "Home",
           itemId: "todo-b",
           title: "Renew the domain",
@@ -272,6 +274,39 @@ void main() {
       expect(payloads.first.data?.eventType, NotificationEventType.inboxItem);
       expect(payloads.first.data?.sessionId, isNull);
       expect(payloads.first.data?.taskId, isNull);
+    });
+
+    test("a reminder says so and goes out as urgent whatever the item's priority", () async {
+      final harness = _newHarness(now: () => DateTime.utc(2026, 12, 8, 9));
+      final items = StreamController<InboxPushItem>();
+      final listener = InboxPushListener(
+        source: items.stream,
+        contentBuilder: const PushNotificationContentBuilder(),
+        dispatcher: harness.dispatcher,
+      )..start();
+      addTearDown(listener.dispose);
+
+      items.add((
+        kind: InboxPushKind.reminder,
+        profileName: "Home",
+        itemId: "todo-b",
+        title: "Renew the domain",
+        priority: SesoriInboxPriority.whenever,
+      ));
+      await pumpEventQueue();
+
+      final payload = harness.client.sentPayloads.single;
+      expect(
+        (payload.title, payload.body, payload.category, payload.priority, payload.collapseKey),
+        (
+          "Sesori · Home",
+          "Reminder: Renew the domain",
+          NotificationCategory.sesoriInbox,
+          SesoriInboxPriority.urgent,
+          "${NotificationCategory.sesoriInbox.id}-todo-b",
+        ),
+      );
+      expect(payload.data?.eventType, NotificationEventType.inboxItem);
     });
 
     group("agent notification", () {

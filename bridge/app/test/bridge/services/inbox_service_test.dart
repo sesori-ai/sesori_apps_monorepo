@@ -2770,8 +2770,16 @@ void main() {
       expect(await unreadAfterEvents(), 0, reason: "a snoozed page is not counted as unread");
       expect(await service.snooze(kind: SesoriInboxItemKind.todo, id: "todo-missing", until: future), isFalse);
 
+      final reminders = <InboxItemPush>[];
+      final reminded = service.remindedItems.listen(reminders.add);
+      addTearDown(reminded.cancel);
       final countsBefore = counts.length;
       await service.resolveDueSnoozes();
+      await pumpEventQueue();
+      expect(
+        [for (final reminder in reminders) (reminder.profileName, reminder.itemId, reminder.title, reminder.priority)],
+        [("Work", todo.id, "Sign", SesoriInboxPriority.normal)],
+      );
       final woken = await todos.find(id: todo.id);
       expect((woken?.snoozedUntil, woken?.readAt), (null, null));
       expect((await pages.find(id: pageId))?.snoozedUntil, future);
@@ -2781,6 +2789,7 @@ void main() {
       await service.resolveDueSnoozes();
       await pumpEventQueue();
       expect(counts.length, countsBefore + 1, reason: "nothing else was due");
+      expect(reminders, hasLength(1), reason: "an item is reminded once");
     });
 
     test("the read and snooze routes act on either kind and refuse unknown items", () async {

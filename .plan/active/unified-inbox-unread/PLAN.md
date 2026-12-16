@@ -26,6 +26,8 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
 - Snoozed: a folded "Snoozed · N" group styled like Closed, between Whenever and Answered/Closed. Each row says
   "Back in 1h" / "Back tomorrow 9:00" / "Back Mon 9:00". When the time is up, the item comes back unread.
 - Approvals stay pinned and unchanged: no dot, no menu, no snooze.
+- When a snooze ends, the phone gets a push, "Reminder: <title>", once per item and whatever its priority, under
+  the same notification settings as a new item (decided 2026-12-16).
 - Reference mocks (may be gone): `/tmp/priority-cue-mocks/inbox-bar_*`, `inbox-menu_*`, `inbox-snoozed_*`.
 
 ## Decisions (engineering, this plan)
@@ -41,7 +43,9 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
 - **Snooze times are absolute UTC milliseconds chosen by the client**, which knows the user's time zone (9:00 local).
   The bridge only stores and wakes them.
 - **Wake-up** runs in the existing 30-second `CheckInTimerListener` pass: `InboxService.resolveDueSnoozes()` clears
-  `snoozedUntil` and `readAt` of every due item and sends the counts of each touched profile.
+  `snoozedUntil` and `readAt` of every due item, sends the counts of each touched profile, and reminds each item
+  once through `InboxService.remindedItems`. `InboxPushListener` pushes it through the new-item path
+  (`dispatchInboxItem`, category `sesori_inbox`) as urgent, so every device threshold but Off lets it through.
 - **Unread count:** waiting pages and open To-dos with no `readAt` and no `snoozedUntil`. Approvals count while open
   (nothing marks them read).
 - **Sync:** every read or snooze write sends the existing `sesoriInboxCounts` event, which now carries `unread`; open
@@ -75,8 +79,8 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   `SesoriInboxItemKind { page, todo, unknown }`, `SetInboxItemReadRequest { kind, id, read }`,
   `SnoozeInboxItemRequest { kind, id, until }`.
 - Routes: `POST /inbox/item/read` and `POST /inbox/item/snooze`, 404 for an unknown item or kind.
-- Service: `setRead`, `snooze`, `resolveDueSnoozes`; `openPage` also reads the page and sends counts; `InboxCounts`
-  gains `unread`; the orchestrator forwards it. `CheckInTimerListener` calls `resolveDueSnoozes` each pass.
+- Service: `setRead`, `snooze`, `resolveDueSnoozes` (with the reminder push); `openPage` also reads the page and
+  sends counts; `InboxCounts` gains `unread`; the orchestrator forwards it and feeds reminders to the push listener. `CheckInTimerListener` calls `resolveDueSnoozes` each pass.
 - Client: only the shared constructor changes in test fixtures (`readAt: null, snoozedUntil: null`). No behavior
   change.
 - Tests: migration test; `inbox_service_test` (read/unread, opening reads, Sesori updates unread, snooze, due wake,
@@ -138,8 +142,7 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   across devices, and a snooze must survive a bridge restart.
 - In memory: none. The wake-up reuses the existing 30-second pass; no new timer, registry or queue.
 - Wire: two optional item fields, one optional count, two request models, two routes.
-- Deliberately not added: a per-device read state, an unsnooze route (not in the menu), a push when a snooze ends
-  (open question), re-reading or unsnoozing on settle (settled items never show unread or snoozed), guards against
+- Deliberately not added: a per-device read state, an unsnooze route (not in the menu), re-reading or unsnoozing on settle (settled items never show unread or snoozed), guards against
   snoozing approvals or settled items (no UI offers it).
 
 ## Risks
@@ -155,11 +158,6 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   bridge sends `SesoriInbox.unread`, so the client never recomputes unread and can tell an older bridge; approvals
   never mark read on open; pages read through `POST /inbox/page/open`; unknown kinds answer 404; test and doc
   bookkeeping aligned with this plan.
-
-## Open questions
-
-- Should a snooze ending push to the phone, like a newly filed item? Not planned; it would reuse the filed-item push
-  in `InboxService`.
 
 ## Later phases (rough; each becomes its own plan when it starts)
 
