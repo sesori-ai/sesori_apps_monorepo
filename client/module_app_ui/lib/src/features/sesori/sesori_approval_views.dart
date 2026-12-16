@@ -28,7 +28,7 @@ class const _ApprovalsHeading({required final int count}) extends StatelessWidge
 class const _ApprovalCard({
   required final SesoriInboxTodo todo,
   required final SesoriInboxApproval approval,
-  required final InboxSend<TodoOutcomeKind>? send,
+  required final InboxSend? send,
   required final VoidCallback onOpen,
 }) extends StatelessWidget {
   @override
@@ -187,7 +187,7 @@ class const _ApprovalUnsupported() extends StatelessWidget {
 /// once one went through.
 class const _ApprovalActions({
   required final SesoriInboxTodo todo,
-  required final InboxSend<TodoOutcomeKind>? send,
+  required final InboxSend? send,
   required final _Blocked? blocked,
   required final String? alwaysAllowLabel,
   required final VoidCallback? onSent,
@@ -274,7 +274,7 @@ class const _ApprovalActions({
 class const _ApprovalDetail({
   required final SesoriInboxTodo todo,
   required final SesoriInboxApproval approval,
-  required final InboxSend<TodoOutcomeKind>? send,
+  required final InboxSend? send,
   required final _Blocked? blocked,
 
   /// As [SesoriTodoDetail.knownClosed].

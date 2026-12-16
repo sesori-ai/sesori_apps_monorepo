@@ -1329,7 +1329,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
 /// Under a To-do's actions: why its last outcome did not send, or why the
 /// actions wait, with Retry for lists that failed to load.
 class const _TodoSendFeedback({
-  required final InboxSend<TodoOutcomeKind>? send,
+  required final InboxSend? send,
   required final _Blocked? blocked,
 }) extends StatelessWidget {
   @override
