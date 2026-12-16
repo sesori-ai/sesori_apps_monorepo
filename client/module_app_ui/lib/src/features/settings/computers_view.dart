@@ -190,6 +190,7 @@ class const _ComputerRow({
         behavior: HitTestBehavior.opaque,
         onSecondaryTap: isBusy ? null : openRowMenu,
         child: PregoGroupedRow(
+          iconDot: null,
           icon: ComputerMenu.platformIcon(platform: computer.platform),
           title: Row(
             spacing: PregoSpacing.sm,

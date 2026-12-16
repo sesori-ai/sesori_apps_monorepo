@@ -86,6 +86,7 @@ class const _SkillGroups({
               // Newest first, so the first is the newest.
               for (final (:agent, :skills) in agentsWithSkills)
                 PregoGroupedRow(
+                  iconDot: null,
                   key: ValueKey("skills-agent-${agent.id}"),
                   icon: TablerRegular.robot,
                   title: Text(
@@ -129,6 +130,7 @@ class const _SkillRows({required final List<SesoriSkill> skills, required final 
       children: [
         for (final skill in skills)
           PregoGroupedRow(
+            iconDot: null,
             key: ValueKey("skills-skill-${skill.id}"),
             icon: TablerRegular.school,
             title: Text(skill.name, maxLines: 1, overflow: TextOverflow.ellipsis),

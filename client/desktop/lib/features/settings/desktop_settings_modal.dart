@@ -629,6 +629,7 @@ class const _DesktopBridgeSettingsPage({
                     children: [
                       if (access.state.status != FileAccessStatus.unsupported)
                         PregoGroupedRow(
+                          iconDot: null,
                           icon: TablerRegular.shield,
                           title: Text(loc.desktopFileAccessTitle),
                           subtitle: Text(switch (access.state.status) {
@@ -643,11 +644,13 @@ class const _DesktopBridgeSettingsPage({
                           onTap: access.openSystemSettings,
                         ),
                       PregoGroupedRow(
+                        iconDot: null,
                         icon: TablerRegular.server,
                         title: Text(loc.desktopLocalBridgeTitle),
                         subtitle: Text(control.state.statusLabel),
                       ),
                       PregoGroupedRow(
+                        iconDot: null,
                         icon: TablerRegular.file_text,
                         title: Text(loc.desktopBridgeOpenLogs),
                         trailing: const Icon(TablerRegular.external_link),

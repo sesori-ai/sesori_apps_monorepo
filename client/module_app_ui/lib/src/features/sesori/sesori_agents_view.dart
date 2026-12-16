@@ -125,6 +125,7 @@ class const _AgentRows({
         PregoGroupedRows(
           children: [
             PregoGroupedRow(
+              iconDot: null,
               key: const Key("sesori-agents-sesori"),
               selectableText: true,
               leading: const SesoriAgentMark(),
@@ -144,6 +145,7 @@ class const _AgentRows({
             // Sesori's own list, apart from its chat and from the user's
             // To-dos.
             PregoGroupedRow(
+              iconDot: null,
               key: const Key("sesori-agents-sesori-work"),
               selectableText: true,
               // An avatar-sized box, so the text lines up with the other rows.
@@ -158,6 +160,7 @@ class const _AgentRows({
             ),
             for (final AgentsRow(:agent, :activity, :nextDueAt) in loaded.agents)
               PregoGroupedRow(
+                iconDot: null,
                 key: Key("sesori-agent-${agent.id}"),
                 selectableText: true,
                 leading: SesoriAgentInitials(name: agent.name),
@@ -188,6 +191,7 @@ class const _AgentRows({
             children: [
               for (final agent in loaded.retired)
                 PregoGroupedRow(
+                  iconDot: null,
                   key: Key("sesori-agent-${agent.id}"),
                   selectableText: true,
                   leading: SesoriAgentInitials(name: agent.name),

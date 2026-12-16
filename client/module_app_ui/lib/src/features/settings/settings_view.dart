@@ -107,6 +107,7 @@ class const SettingsView({
                         AccountRow(account: account, onTap: onOpenProfile)
                       else
                         PregoGroupedRow(
+                          iconDot: null,
                           leading: const PregoAvatarUser(),
                           leadingWidth: 40,
                           title: Text(loc.settingsSectionAccount),
@@ -116,6 +117,7 @@ class const SettingsView({
                       // Shares the account row's avatar and two-line geometry,
                       // so both rows of the section align.
                       PregoGroupedRow(
+                        iconDot: null,
                         leading: const PregoAvatarUser(icon: TablerRegular.heart),
                         leadingWidth: 40,
                         title: Text(loc.settingsRateSesori),
@@ -143,12 +145,14 @@ class const SettingsView({
                     children: [
                       if (onOpenNotifications != null)
                         PregoGroupedRow(
+                          iconDot: null,
                           icon: TablerRegular.bell,
                           title: Text(loc.settingsNotificationsTitle),
                           trailing: const Icon(TablerRegular.chevron_right),
                           onTap: onOpenNotifications,
                         ),
                       PregoGroupedRow(
+                        iconDot: null,
                         icon: TablerRegular.keyboard,
                         title: Text(loc.settingsDefaultInputTitle),
                         trailing: Row(
@@ -226,6 +230,7 @@ class const SettingsAppInfo({
             children: [
               if (onBookCall case final onBookCall?)
                 PregoGroupedRow(
+                  iconDot: null,
                   key: const Key("settings_support_book_call"),
                   icon: TablerRegular.calendar_event,
                   title: Text(loc.settingsSupportBookCall),
@@ -234,6 +239,7 @@ class const SettingsAppInfo({
                 ),
               if (issueReportsEnabled)
                 PregoGroupedRow(
+                  iconDot: null,
                   key: const Key("settings_support_report_issue"),
                   icon: TablerRegular.bug,
                   title: Text(loc.settingsSupportReportIssue),
@@ -310,6 +316,7 @@ class const _SupportRow({
   @override
   Widget build(BuildContext context) {
     return PregoGroupedRow(
+      iconDot: null,
       icon: icon,
       title: Text(title),
       trailing: const Icon(TablerRegular.external_link),
@@ -329,6 +336,7 @@ class const _LegalRow({
   @override
   Widget build(BuildContext context) {
     return PregoGroupedRow(
+      iconDot: null,
       icon: icon,
       title: Text(title),
       trailing: const Icon(TablerRegular.chevron_right),

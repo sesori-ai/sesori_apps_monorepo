@@ -131,6 +131,7 @@ class _ProfileViewState() extends State<ProfileView> {
                 PregoGroupedRows(
                   children: [
                     PregoGroupedRow(
+                      iconDot: null,
                       icon: TablerRegular.logout,
                       title: Text(loc.settingsLogout),
                       trailing: _isLoggingOut
@@ -297,6 +298,7 @@ class const _ProductAnalyticsPreferenceRow({
     }
 
     final row = PregoGroupedRow(
+      iconDot: null,
       icon: TablerRegular.chart_bar,
       title: Text(loc.settingsBasicUsageAnalyticsTitle),
       subtitle: _ProductAnalyticsPreferenceSubtitle(

@@ -114,7 +114,7 @@ class const PregoGroupedRow({
 
   /// A small dot in this colour on [icon]'s top end corner, such as an unread
   /// mark; none when null. Ignored when [leading] is provided.
-  final Color? iconDot,
+  required final Color? iconDot,
 
   /// Custom leading widget (e.g. an avatar). Takes precedence over [icon].
   final Widget? leading,

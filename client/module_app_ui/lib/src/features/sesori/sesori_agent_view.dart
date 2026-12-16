@@ -487,6 +487,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
             children: [
               for (final duty in recurring)
                 PregoGroupedRow(
+                  iconDot: null,
                   key: Key("sesori-agent-duty-${duty.id}"),
                   icon: TablerRegular.repeat,
                   title: Text(duty.name),
@@ -611,6 +612,7 @@ class _WorktreeSectionState() extends State<_WorktreeSection> {
                       itemBuilder: (context, index, worktree) => PregoGroupedRowPosition(
                         isLast: index == worktrees.length - 1,
                         child: PregoGroupedRow(
+                          iconDot: null,
                           key: Key("sesori-agent-worktree-${worktree.id}"),
                           icon: TablerRegular.git_fork,
                           busy: _removing.contains(worktree.id),
@@ -697,6 +699,7 @@ class const _WakeUpSection({required final List<SessionWakeUp> wakeUps, required
                       itemBuilder: (context, index, wakeUp) => PregoGroupedRowPosition(
                         isLast: index == wakeUps.length - 1,
                         child: PregoGroupedRow(
+                          iconDot: null,
                           key: Key("sesori-agent-wake-up-${wakeUp.id}"),
                           icon: wakeUp.repeats ? TablerRegular.repeat : TablerRegular.alarm,
                           title: Text(wakeUp.label),
@@ -808,6 +811,7 @@ class const _SkillRows({
     children: [
       for (final skill in skills)
         PregoGroupedRow(
+          iconDot: null,
           key: Key("sesori-agent-skill-${skill.id}"),
           selectableText: true,
           title: Text(skill.name),

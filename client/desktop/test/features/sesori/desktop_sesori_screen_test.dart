@@ -423,6 +423,23 @@ void main() {
     verify(() => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 460))).called(1);
   });
 
+  testWidgets("the Inbox tab says waiting from an older bridge and unread from one that keeps read state", (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    expect(find.bySemanticsLabel("Inbox, 3 waiting"), findsOneWidget);
+
+    homeStates.add(
+      const SesoriHomeState.chat(
+        profile: profile,
+        counts: InboxCounts(profileId: "main", questions: 2, todos: 1, unread: 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel("Inbox, 1 unread"), findsOneWidget);
+    expect(find.bySemanticsLabel("Inbox, 3 waiting"), findsNothing);
+  });
+
   testWidgets("a drag far past the minimum hides the panel; the toggle restores the width it began from", (
     tester,
   ) async {

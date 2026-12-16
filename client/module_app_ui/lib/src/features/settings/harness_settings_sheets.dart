@@ -137,6 +137,7 @@ class _TimeoutSheetState() extends State<_TimeoutSheet> {
                 if (widget.allowUseDefault)
                   MergeSemantics(
                     child: PregoGroupedRow(
+                      iconDot: null,
                       key: const Key("harness_management_timeout_use_default"),
                       title: Text(loc.harnessManagementTimeoutUseDefault),
                       trailing: Radio<_TimeoutChoice>(
@@ -148,6 +149,7 @@ class _TimeoutSheetState() extends State<_TimeoutSheet> {
                   ),
                 MergeSemantics(
                   child: PregoGroupedRow(
+                    iconDot: null,
                     key: const Key("harness_management_timeout_no_timeout"),
                     title: Text(loc.harnessManagementTimeoutNoTimeout),
                     trailing: Radio<_TimeoutChoice>(
@@ -159,6 +161,7 @@ class _TimeoutSheetState() extends State<_TimeoutSheet> {
                 ),
                 MergeSemantics(
                   child: PregoGroupedRow(
+                    iconDot: null,
                     key: const Key("harness_management_timeout_custom"),
                     title: Text(loc.harnessManagementTimeoutCustom),
                     trailing: Radio<_TimeoutChoice>(
@@ -490,6 +493,7 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
             PregoGroupedRows(
               children: [
                 PregoGroupedRow(
+                  iconDot: null,
                   key: const Key("harness_authentication_code"),
                   icon: TablerRegular.key,
                   title: Text(loc.harnessAuthenticationCodeLabel),

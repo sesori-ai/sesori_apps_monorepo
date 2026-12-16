@@ -59,6 +59,7 @@ class const HarnessSettingsDetailView({
                   color: context.prego.colors.bgSurface2,
                   children: [
                     PregoGroupedRow(
+                      iconDot: null,
                       icon: TablerRegular.plug,
                       title: Text(context.loc.mcpTitle),
                       trailing: const Icon(TablerRegular.chevron_right, size: PregoIconSize.sm),
@@ -225,6 +226,7 @@ class const _HarnessControlCard({
       (
         "identity",
         PregoGroupedRow(
+          iconDot: null,
           key: Key("harness_management_identity_$pluginId"),
           minHeight: 52,
           verticalPadding: PregoSpacing.xs,
@@ -248,7 +250,11 @@ class const _HarnessControlCard({
       if (failureReason != null)
         (
           "failure_reason",
-          PregoGroupedRow(key: Key("harness_management_failure_reason_$pluginId"), title: Text(failureReason)),
+          PregoGroupedRow(
+            iconDot: null,
+            key: Key("harness_management_failure_reason_$pluginId"),
+            title: Text(failureReason),
+          ),
         ),
       if (runtimeVersion != null) ("version", _FactRow(title: loc.harnessesVersionLabel, value: Text(runtimeVersion))),
       if (showWork)
@@ -263,6 +269,7 @@ class const _HarnessControlCard({
         (
           "action_hint",
           PregoGroupedRow(
+            iconDot: null,
             key: Key("harness_management_action_hint_$pluginId"),
             title: PregoInlineCodeText(text: actionHint),
           ),
@@ -271,6 +278,7 @@ class const _HarnessControlCard({
         (
           "external",
           PregoGroupedRow(
+            iconDot: null,
             key: Key("harness_management_external_$pluginId"),
             icon: TablerRegular.info_circle,
             title: Text(loc.harnessManagementExternalTitle),
@@ -281,6 +289,7 @@ class const _HarnessControlCard({
         (
           "authentication",
           PregoGroupedRow(
+            iconDot: null,
             key: Key("harness_authentication_$pluginId"),
             icon: TablerRegular.login,
             title: Text(
@@ -362,6 +371,7 @@ class const _HarnessControlCard({
                 children: [
                   if (showSetupRefresh)
                     PregoGroupedRow(
+                      iconDot: null,
                       key: Key("harness_management_refresh_$pluginId"),
                       icon: TablerRegular.refresh,
                       minHeight: 68,
@@ -374,6 +384,7 @@ class const _HarnessControlCard({
                     ),
                   if (showRestart)
                     PregoGroupedRow(
+                      iconDot: null,
                       key: Key("harness_management_restart_$pluginId"),
                       icon: TablerRegular.rotate,
                       minHeight: 68,
@@ -397,6 +408,7 @@ class const _HarnessControlCard({
                 children: [
                   if (showTimeout)
                     PregoGroupedRow(
+                      iconDot: null,
                       key: Key("harness_management_timeout_$pluginId"),
                       icon: TablerRegular.clock,
                       verticalPadding: PregoSpacing.lg,
@@ -461,6 +473,7 @@ class const _HarnessAccounts({
           color: context.prego.colors.bgSurface2,
           children: [
             PregoGroupedRow(
+              iconDot: null,
               key: Key("harness_accounts_unavailable_$pluginId"),
               icon: TablerRegular.info_circle,
               title: Text(loc.harnessAccountsWindowsUnavailable),
@@ -477,6 +490,7 @@ class const _HarnessAccounts({
         color: context.prego.colors.bgSurface2,
         children: [
           PregoGroupedRow(
+            iconDot: null,
             key: Key("harness_computer_login_$pluginId"),
             icon: TablerRegular.device_desktop,
             title: Text(loc.harnessAccountsComputerLogin),
@@ -522,6 +536,7 @@ class const _HarnessAccounts({
           ),
           for (final account in plugin.accounts)
             PregoGroupedRow(
+              iconDot: null,
               key: Key("harness_account_${account.id}"),
               icon: TablerRegular.user,
               title: Text(account.label, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -577,6 +592,7 @@ class const _HarnessAccounts({
             ),
           if (viewSignIn)
             PregoGroupedRow(
+              iconDot: null,
               key: Key("harness_accounts_view_sign_in_$pluginId"),
               icon: TablerRegular.login,
               title: Text(_continueSignInTitle(context: context, accounts: plugin.accounts, target: signInTarget)),
@@ -585,6 +601,7 @@ class const _HarnessAccounts({
             )
           else
             PregoGroupedRow(
+              iconDot: null,
               key: Key("harness_accounts_add_$pluginId"),
               icon: TablerRegular.plus,
               title: Text(loc.harnessAccountsAdd),
@@ -737,6 +754,7 @@ class const _FactRow({required final String title, required final Widget value})
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => PregoGroupedRow(
+      iconDot: null,
       minHeight: 52,
       title: Text(title),
       trailing: ConstrainedBox(

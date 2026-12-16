@@ -454,6 +454,7 @@ class const _SettledRow({
     final prego = context.prego;
     final detail = outcome.detail;
     return PregoGroupedRow(
+      iconDot: null,
       selectableText: true,
       title: Text(
         title,
@@ -580,6 +581,7 @@ class const _InboxRow({
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: unread ? const TextStyle(fontWeight: FontWeight.w700) : null,
+        semanticsLabel: unread ? loc.sesoriInboxUnreadTitle(title) : null,
       ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

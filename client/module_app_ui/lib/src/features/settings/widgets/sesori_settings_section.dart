@@ -37,11 +37,13 @@ class const SesoriSettingsSection({
               children: [
                 // ponytail: read-only until switching Sesori's harness lands.
                 PregoGroupedRow(
+                  iconDot: null,
                   icon: TablerRegular.cpu,
                   title: Text(loc.settingsSesoriAi),
                   trailing: Text(PregoBrandLogo.displayNameFor(pluginId), style: valueStyle),
                 ),
                 PregoGroupedRow(
+                  iconDot: null,
                   key: const Key("sesori-settings-check-ins"),
                   icon: TablerRegular.clock,
                   title: Text(loc.settingsCheckInsTitle),
@@ -56,6 +58,7 @@ class const SesoriSettingsSection({
                   onTap: onOpenCheckIns,
                 ),
                 PregoGroupedRow(
+                  iconDot: null,
                   key: const Key("sesori-settings-skills"),
                   icon: TablerRegular.school,
                   title: Text(loc.settingsSkillsTitle),

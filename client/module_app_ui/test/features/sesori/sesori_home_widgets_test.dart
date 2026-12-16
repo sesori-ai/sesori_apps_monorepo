@@ -154,6 +154,16 @@ void main() {
       expect(find.bySemanticsLabel("Inbox, 123 waiting"), findsOneWidget);
     });
 
+    testWidgets("a badge of unread items says unread, not waiting", (tester) async {
+      await tester.pumpWidget(
+        bar(counts: const InboxCounts(profileId: "main", questions: 3, todos: 4, unread: 2)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsLabel("Inbox, 2 unread"), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp("waiting")), findsNothing);
+    });
+
     testWidgets("reports the tapped tab", (tester) async {
       SesoriTab? tapped;
       await tester.pumpWidget(

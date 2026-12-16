@@ -242,13 +242,21 @@ class _SesoriTabBarState() extends State<SesoriTabBar> with RegroupHold<SesoriTa
                   null => 0,
                 },
               },
+              countsUnread: tab == SesoriTab.inbox && widget.counts?.unread != null,
             ),
         ],
       ),
     );
   }
 
-  static GlassTab _tab({required AppLocalizations loc, required SesoriTab tab, required int count}) {
+  /// [countsUnread] says the badge counts unread items rather than every
+  /// waiting one, as with a bridge that keeps read state.
+  static GlassTab _tab({
+    required AppLocalizations loc,
+    required SesoriTab tab,
+    required int count,
+    required bool countsUnread,
+  }) {
     final label = switch (tab) {
       SesoriTab.chat => loc.sesoriTabChat,
       SesoriTab.inbox => loc.sesoriTabInbox,
@@ -256,7 +264,11 @@ class _SesoriTabBarState() extends State<SesoriTabBar> with RegroupHold<SesoriTa
     };
     return GlassTab(
       label: label,
-      semanticLabel: count > 0 ? loc.sesoriTabWaiting(label, count) : label,
+      semanticLabel: switch ((count > 0, countsUnread)) {
+        (false, _) => label,
+        (true, true) => loc.sesoriTabUnread(label, count),
+        (true, false) => loc.sesoriTabWaiting(label, count),
+      },
       icon: _TabIcon(
         key: Key("sesori-tab-${tab.name}"),
         icon: switch (tab) {

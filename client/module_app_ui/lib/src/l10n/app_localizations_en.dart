@@ -4452,6 +4452,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriInboxUnreadTitle(String title) {
+    return '$title, unread';
+  }
+
+  @override
+  String sesoriTabUnread(String tab, int count) {
+    return '$tab, $count unread';
+  }
+
+  @override
   String get sesoriAgents => 'Agents';
 
   @override

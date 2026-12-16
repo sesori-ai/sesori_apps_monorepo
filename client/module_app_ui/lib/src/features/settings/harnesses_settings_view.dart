@@ -210,6 +210,7 @@ class const _ReadyView({
               color: context.prego.colors.bgSurface2,
               children: [
                 PregoGroupedRow(
+                  iconDot: null,
                   key: const Key("harness_management_default_timeout"),
                   icon: TablerRegular.clock,
                   title: Text(loc.harnessManagementDefaultTimeout),
@@ -243,6 +244,7 @@ class const _HarnessOverviewRow({
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
     return PregoGroupedRow(
+      iconDot: null,
       key: Key("harnesses_card_${plugin.setup.id}"),
       minHeight: pointer ? null : 68,
       leading: !pointer
@@ -368,6 +370,7 @@ class const _MessageRow({
     return PregoGroupedRows(
       children: [
         PregoGroupedRow(
+          iconDot: null,
           icon: TablerRegular.alert_triangle,
           title: Text(title),
           subtitle: Text(description),
@@ -408,6 +411,7 @@ class const _HarnessActionFeedback({
         ),
       ),
       PluginManagementActionForceConfirmationRequired() => PregoGroupedRow(
+        iconDot: null,
         key: Key("harness_management_force_review_${action.pluginId}"),
         title: Text(
           action.action == PluginManagementForceAction.disable

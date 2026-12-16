@@ -18,7 +18,7 @@ class _StatefulGroupedRowState() extends State<_StatefulGroupedRow> {
   final identity = Object();
 
   @override
-  Widget build(BuildContext context) => PregoGroupedRow(title: Text(widget.label));
+  Widget build(BuildContext context) => PregoGroupedRow(iconDot: null, title: Text(widget.label));
 }
 
 void main() {
@@ -26,7 +26,7 @@ void main() {
     await tester.pumpWidget(
       _harness(
         const PregoGroupedRows(
-          children: [PregoGroupedRow(title: Text("Alpha"))],
+          children: [PregoGroupedRow(iconDot: null, title: Text("Alpha"))],
         ),
       ),
     );
@@ -44,6 +44,7 @@ void main() {
         PregoGroupedRows(
           children: [
             PregoGroupedRow(
+              iconDot: null,
               icon: TablerRegular.bell,
               title: const Text("Notifications"),
               trailing: const Icon(TablerRegular.chevron_right),
@@ -67,8 +68,8 @@ void main() {
       _harness(
         const PregoGroupedRows(
           children: [
-            PregoGroupedRow(title: Text("Alpha"), subtitle: Text("first")),
-            PregoGroupedRow(title: Text("Beta")),
+            PregoGroupedRow(iconDot: null, title: Text("Alpha"), subtitle: Text("first")),
+            PregoGroupedRow(iconDot: null, title: Text("Beta")),
           ],
         ),
       ),
@@ -85,9 +86,9 @@ void main() {
       _harness(
         const PregoGroupedRows(
           children: [
-            PregoGroupedRow(leading: PregoAvatarUser(), leadingWidth: 40, title: Text("Avatar")),
-            PregoGroupedRow(icon: TablerRegular.bell, title: Text("Glyph")),
-            PregoGroupedRow(title: Text("Last")),
+            PregoGroupedRow(iconDot: null, leading: PregoAvatarUser(), leadingWidth: 40, title: Text("Avatar")),
+            PregoGroupedRow(iconDot: null, icon: TablerRegular.bell, title: Text("Glyph")),
+            PregoGroupedRow(iconDot: null, title: Text("Last")),
           ],
         ),
       ),
@@ -107,8 +108,8 @@ void main() {
           color: PregoDesignSystem.light.colors.bgSurface2,
           showDividers: false,
           children: const [
-            PregoGroupedRow(title: Text("Alpha"), minHeight: 68),
-            PregoGroupedRow(title: Text("Beta"), minHeight: 68),
+            PregoGroupedRow(iconDot: null, title: Text("Alpha"), minHeight: 68),
+            PregoGroupedRow(iconDot: null, title: Text("Beta"), minHeight: 68),
           ],
         ),
       ),
@@ -163,8 +164,8 @@ void main() {
       _harness(
         const PregoGroupedRows(
           children: [
-            PregoGroupedRow(title: Text("Alpha"), subtitle: Text("first")),
-            PregoGroupedRow(title: Text("Beta")),
+            PregoGroupedRow(iconDot: null, title: Text("Alpha"), subtitle: Text("first")),
+            PregoGroupedRow(iconDot: null, title: Text("Beta")),
           ],
         ),
       ),

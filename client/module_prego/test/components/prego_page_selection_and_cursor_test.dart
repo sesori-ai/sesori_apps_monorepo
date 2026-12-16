@@ -54,8 +54,8 @@ void main() {
         _harness(
           child: PregoGroupedRows(
             children: [
-              PregoGroupedRow(key: const Key("tappable"), title: const Text("Tappable"), onTap: () {}),
-              const PregoGroupedRow(key: Key("read-only"), title: Text("Read-only")),
+              PregoGroupedRow(iconDot: null, key: const Key("tappable"), title: const Text("Tappable"), onTap: () {}),
+              const PregoGroupedRow(iconDot: null, key: Key("read-only"), title: Text("Read-only")),
             ],
           ),
         ),
@@ -94,8 +94,13 @@ void main() {
                 ),
                 PregoGroupedRows(
                   children: [
-                    PregoGroupedRow(key: const Key("row"), title: const Text("Open row"), onTap: () => rowTaps++),
-                    const PregoGroupedRow(title: Text("Detail line")),
+                    PregoGroupedRow(
+                      iconDot: null,
+                      key: const Key("row"),
+                      title: const Text("Open row"),
+                      onTap: () => rowTaps++,
+                    ),
+                    const PregoGroupedRow(iconDot: null, title: Text("Detail line")),
                   ],
                 ),
               ],
@@ -140,7 +145,14 @@ void main() {
               children: [
                 const Text("Selectable words on the page", key: Key("text")),
                 PregoGroupedRows(
-                  children: [PregoGroupedRow(key: const Key("row"), title: const Text("Row"), onTap: () => rowTaps++)],
+                  children: [
+                    PregoGroupedRow(
+                      iconDot: null,
+                      key: const Key("row"),
+                      title: const Text("Row"),
+                      onTap: () => rowTaps++,
+                    ),
+                  ],
                 ),
               ],
             ),

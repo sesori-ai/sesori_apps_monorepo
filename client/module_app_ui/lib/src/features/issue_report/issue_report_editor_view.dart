@@ -300,6 +300,7 @@ class const _TickRow({
     final onChanged = this.onChanged;
     return MergeSemantics(
       child: PregoGroupedRow(
+        iconDot: null,
         leading: Checkbox(
           value: value,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

@@ -444,6 +444,7 @@ class InboxCubit({
     if (loaded is! InboxLoaded) return;
     final todo = loaded.openTodos.where((todo) => todo.id == todoId).firstOrNull;
     if (todo == null || todo.kind is SesoriInboxApproval || !loaded.isUnread(item: InboxOpenTodo(todo: todo))) return;
+    final profileId = _profile?.profileId;
     final readAt = DateTime.now().millisecondsSinceEpoch;
     _update(
       change: (loaded) => loaded.copyWith(
@@ -456,7 +457,19 @@ class InboxCubit({
       :final error,
     )) {
       logw("Could not mark To-do $todoId read", error);
-      // Shows it unread again, as the bridge still has it.
+      // Shows it unread again, as the bridge still has it, even when the
+      // reload fails too, so the next open tries again. A later stamp or
+      // another profile's lists are left alone.
+      if (_profile?.profileId == profileId) {
+        _update(
+          change: (loaded) => loaded.copyWith(
+            openTodos: [
+              for (final open in loaded.openTodos)
+                open.id == todoId && open.readAt == readAt ? open.copyWith(readAt: null) : open,
+            ],
+          ),
+        );
+      }
       unawaited(_load());
     }
   }

@@ -216,6 +216,7 @@ class const _Agenda({required final CalendarLoaded loaded}) extends StatelessWid
             children: [
               for (final CalendarFire(:duty, :at) in fires)
                 PregoGroupedRow(
+                  iconDot: null,
                   key: Key("sesori-calendar-fire-${duty.id}-${at.millisecondsSinceEpoch}"),
                   title: Text(duty.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: SesoriDutySubtitle(
@@ -236,6 +237,7 @@ class const _Agenda({required final CalendarLoaded loaded}) extends StatelessWid
             children: [
               for (final duty in checks)
                 PregoGroupedRow(
+                  iconDot: null,
                   key: Key("sesori-calendar-check-${duty.id}"),
                   icon: TablerRegular.repeat,
                   title: Text(duty.name, maxLines: 2, overflow: TextOverflow.ellipsis),

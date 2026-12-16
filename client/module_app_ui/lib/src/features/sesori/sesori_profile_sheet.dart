@@ -46,6 +46,7 @@ class const _ProfileSheet({required final VoidCallback onNewProfile}) extends St
             children: [
               for (final profile in profiles)
                 PregoGroupedRow(
+                  iconDot: null,
                   key: ValueKey("sesori-profile-${profile.id}"),
                   title: Text(
                     profile.name,
@@ -70,6 +71,7 @@ class const _ProfileSheet({required final VoidCallback onNewProfile}) extends St
                   },
                 ),
               PregoGroupedRow(
+                iconDot: null,
                 key: const ValueKey("sesori-profile-new"),
                 icon: TablerRegular.plus,
                 title: Text(loc.sesoriNewProfile),

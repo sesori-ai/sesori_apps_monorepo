@@ -818,6 +818,31 @@ void main() {
       );
     });
 
+    test("a failed read with a failed reload shows the To-do unread, and opening it again retries", () async {
+      inboxWithReadState(unread: 2);
+      when(
+        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      when(
+        () => inboxRepository.loadInbox(profileId: any(named: "profileId")),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+
+      await cubit.markTodoRead(todoId: "high");
+      await pumpEventQueue();
+      final loaded = cubit.state as InboxLoaded;
+      expect(
+        loaded.isUnread(
+          item: InboxOpenTodo(todo: loaded.todoById(id: "high") ?? fail("gone")),
+        ),
+        isTrue,
+      );
+
+      await cubit.markTodoRead(todoId: "high");
+      verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true)).called(2);
+    });
+
     test("a failed read reloads, so the To-do shows unread again as the bridge has it", () async {
       inboxWithReadState(unread: 2);
       when(

@@ -304,6 +304,8 @@ void main() {
     expect(find.descendant(of: find.byKey(Key("sesori-todo-${_dns.id}")), matching: dot), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key("sesori-todo-read")), matching: dot), findsNothing);
     expect(weight("Unread one"), FontWeight.w700);
+    expect(find.bySemanticsLabel(RegExp("Unread one, unread")), findsOneWidget, reason: "screen readers hear it");
+    expect(find.bySemanticsLabel(RegExp("Read one, unread")), findsNothing);
     expect(weight("Read one"), isNot(FontWeight.w700));
 
     when(() => cubit.state).thenReturn(loaded(open: [unread, read]));

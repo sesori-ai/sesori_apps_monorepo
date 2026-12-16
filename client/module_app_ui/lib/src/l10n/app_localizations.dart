@@ -7612,6 +7612,18 @@ abstract class AppLocalizations {
   /// **'{tab}, {count} waiting'**
   String sesoriTabWaiting(String tab, int count);
 
+  /// Screen reader label of an unread Inbox item's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, unread'**
+  String sesoriInboxUnreadTitle(String title);
+
+  /// Screen reader label of the Inbox tab whose badge shows how many waiting items the user has not read.
+  ///
+  /// In en, this message translates to:
+  /// **'{tab}, {count} unread'**
+  String sesoriTabUnread(String tab, int count);
+
   /// No description provided for @sesoriAgents.
   ///
   /// In en, this message translates to:

@@ -53,6 +53,7 @@ class const DesktopRestartRow({
     };
     final duration = context.isReducedMotion ? Duration.zero : _switchDuration;
     return PregoGroupedRow(
+      iconDot: null,
       key: const Key("desktop_restart_setting"),
       icon: TablerRegular.rotate_clockwise,
       busy: busy,
