@@ -721,6 +721,7 @@ void main() {
         settledTodoCount: 3,
         olderPages: "pages-1",
         olderTodos: "todos-1",
+        unread: null,
       );
     });
 
@@ -815,6 +816,7 @@ void main() {
         settledTodoCount: 3,
         olderPages: "pages-1b",
         olderTodos: "todos-1",
+        unread: null,
       );
       countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
       await pumpEventQueue();
@@ -849,6 +851,7 @@ void main() {
         settledTodoCount: 3,
         olderPages: "pages-new",
         olderTodos: "todos-1",
+        unread: null,
       );
       countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
       await pumpEventQueue();

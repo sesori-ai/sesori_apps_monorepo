@@ -2804,9 +2804,17 @@ void main() {
 
       final inbox = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
       expect(
-        (inbox.pages.single.snoozedUntil, inbox.pages.single.readAt == null, inbox.todos.single.readAt == null),
-        (until, false, false),
+        (
+          inbox.pages.single.snoozedUntil,
+          inbox.pages.single.readAt == null,
+          inbox.todos.single.readAt == null,
+          inbox.unread,
+        ),
+        (until, false, false, 0),
       );
+      await post(read, "/inbox/item/read", {"kind": "todo", "id": todo.id, "read": false});
+      final unread = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
+      expect(unread.unread, 1, reason: "the To-do is unread again; the snoozed page is not counted");
     });
   });
 }

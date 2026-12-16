@@ -746,7 +746,7 @@ class InboxService({
   /// `GET /inbox`: [profileId]'s waiting items, then its [settledLimit] most
   /// recently settled ones of each kind.
   Future<SesoriInbox> inbox({required String profileId, required int settledLimit}) async {
-    final (pending, answered, open, settled, pageCount, todoCount, members) = await (
+    final (pending, answered, open, settled, pageCount, todoCount, members, unreadPages, unreadTodos) = await (
       _pages.pending(profileId: profileId, query: null),
       _pages.settled(profileId: profileId, before: null, limit: settledLimit),
       _todos.open(profileId: profileId),
@@ -754,6 +754,8 @@ class InboxService({
       _pages.countSettled(profileId: profileId),
       _todos.countSettled(profileId: profileId),
       _agents.membersOfProfile(profileId: profileId),
+      _pages.countUnread(profileId: profileId),
+      _todos.countUnread(profileId: profileId),
     ).wait;
     return SesoriInbox(
       pages: [
@@ -769,6 +771,7 @@ class InboxService({
       settledTodoCount: todoCount,
       olderPages: answered.older?.encode(),
       olderTodos: settled.older?.encode(),
+      unread: unreadPages + unreadTodos,
     );
   }
 

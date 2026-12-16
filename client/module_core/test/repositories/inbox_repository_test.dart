@@ -126,6 +126,7 @@ void main() {
           settledTodoCount: 0,
           olderPages: "cursor-1",
           olderTodos: null,
+          unread: null,
         ),
       ),
     );

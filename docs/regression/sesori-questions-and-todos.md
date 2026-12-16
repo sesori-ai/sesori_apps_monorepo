@@ -33,7 +33,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   reads an item or marks it unread without touching that lock. Sesori replacing or adding to a page, or changing a
   To-do, makes it unread again. `POST /inbox/item/snooze` puts an item away until a UTC time the app chose; the
   bridge's 30-second check-in pass brings it back unread once that time came. Every such change sends
-  `sesori.inbox.counts`, whose `unread` counts the waiting items that are unread and not snoozed. Items from before
+  `sesori.inbox.counts`; it and `GET /inbox` carry `unread`, the waiting items that are unread and not snoozed. Items from before
   read state (schema v56) read as read, except open approvals.
 - With nothing waiting, the Inbox says "Nothing waits for you."; the line stays above the Answered and Closed
   sections when settled items exist. Rows grow in and out as items come and go, and a page or To-do that settles

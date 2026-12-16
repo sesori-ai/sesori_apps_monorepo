@@ -42,6 +42,12 @@ sealed class SesoriInbox with _$SesoriInbox {
     /// Null when the lists already hold every settled item of that kind.
     required String? olderPages,
     required String? olderTodos,
+
+    /// How many waiting pages and To-dos are unread and not snoozed, as
+    /// `sesori.inbox.counts` counts them.
+    // COMPATIBILITY 2026-12-16 (v2.0.0): bridges before read state omit it, which reads as null; apps then
+    // show no read state. Remove the nullability once no supported bridge predates read state.
+    required int? unread,
   }) = _SesoriInbox;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxFromJson(json);

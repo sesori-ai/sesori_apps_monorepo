@@ -96,6 +96,7 @@ void main() {
         settledTodoCount: 0,
         olderPages: null,
         olderTodos: null,
+        unread: null,
       );
       expect(SesoriInbox.fromJson(inbox.toJson()).todos.single.kind, report);
     });

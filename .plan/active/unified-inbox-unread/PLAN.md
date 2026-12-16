@@ -46,6 +46,10 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   (nothing marks them read).
 - **Sync:** every read or snooze write sends the existing `sesoriInboxCounts` event, which now carries `unread`; open
   Inbox screens already reload on it. `POST /inbox/page/open` now sends it too, because opening reads the page.
+- **The bridge owns the unread count.** `GET /inbox` and `sesoriInboxCounts` both carry `unread` (null from bridges
+  before read state). The client never recomputes it, and `unread == null` is how it knows the bridge has no read
+  state.
+- **Unknown item kinds** (from a newer app) answer 404, like an unknown id: this bridge has no such item.
 
 ## Current behavior
 
@@ -67,30 +71,31 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   unread. Replace/add-sections (pages) and `updateOpen` (To-dos) clear `read_at` in the same write.
 - Models: `QuestionPage` and `Todo` gain `readAt` and `snoozedUntil`; the inbox mapper sends them.
 - Shared: `SesoriInboxPage` / `SesoriInboxTodo` gain `readAt` and `snoozedUntil` (UTC ms, null = unread / not
-  snoozed). `SesoriSseEvent.sesoriInboxCounts` gains nullable `unread` (null from older bridges). New
+  snoozed). `SesoriInbox` and `SesoriSseEvent.sesoriInboxCounts` gain nullable `unread` (null from older bridges). New
   `SesoriInboxItemKind { page, todo, unknown }`, `SetInboxItemReadRequest { kind, id, read }`,
   `SnoozeInboxItemRequest { kind, id, until }`.
-- Routes: `POST /inbox/item/read` and `POST /inbox/item/snooze`, 404 for an unknown item, 400 for an unknown kind.
+- Routes: `POST /inbox/item/read` and `POST /inbox/item/snooze`, 404 for an unknown item or kind.
 - Service: `setRead`, `snooze`, `resolveDueSnoozes`; `openPage` also reads the page and sends counts; `InboxCounts`
   gains `unread`; the orchestrator forwards it. `CheckInTimerListener` calls `resolveDueSnoozes` each pass.
 - Client: only the shared constructor changes in test fixtures (`readAt: null, snoozedUntil: null`). No behavior
   change.
-- Tests: migration test, `inbox_service_test` (read/unread, opening reads, Sesori updates unread, snooze, due wake,
-  unread counts), handler tests for the two routes, listener pass.
+- Tests: migration test; `inbox_service_test` (read/unread, opening reads, Sesori updates unread, snooze, due wake,
+  unread counts, and the two routes). The listener only adds one call to its existing pass, so it gets no test of
+  its own.
+- Regression doc: the bridge's read and snooze contract in `docs/regression/sesori-questions-and-todos.md`.
 - Complexity: 🚧 (persistence migration, wire contract, timer-driven state change).
 
 ### Step 2/3: unread dot, bold title, unread badge, mark read on open
 
-- `module_core`: `InboxCounts` gains `unread`. The badge (phone tab, desktop side panel, profile switcher) shows
-  `unread`; with an older bridge (`unread == null`) it keeps `questions + todos`. `loadCounts` computes `unread` from
-  the loaded lists (open, not snoozed, `readAt == null`).
-- Repository/API: `setRead({kind, id, read})`. Opening a To-do detail calls it with `read: true` when the To-do is
-  unread; a page's open path calls it when the page is already opened (`openedAt != null`) but unread, since the open
-  route reads a first-opened page itself.
+- `module_core`: `InboxCounts` gains `unread`, from the event or from `SesoriInbox.unread` in `loadCounts`; the client
+  never recomputes it. The badge (phone tab, desktop side panel, profile switcher) shows `unread`; with an older
+  bridge (`unread == null`) it keeps `questions + todos`, the rows show no unread cues and the app sends no read
+  calls.
+- Repository/API: `setRead({kind, id, read})`. Opening an unread To-do detail calls it with `read: true`; approvals
+  never do, so they stay counted while they wait. A page calls `POST /inbox/page/open` whenever it is unopened or
+  unread: that route locks a first-opened page and reads it, and works on older bridges too.
 - Rows: a red dot on the type glyph and a bold title for an unread waiting row; approvals unchanged; settled rows
-  never show unread. With an older bridge every item reads as unread; the rows then show no unread cues (the
-  loaded counts tell the cubit whether the bridge sends read state). The red is a Prego danger token per brightness,
-  kept in the views' existing colour helper.
+  never show unread. The red is a Prego danger token per brightness, kept in the views' existing colour helper.
 - Tests: cubit (unread counts, mark read on open), views (dot and bold per state), shells (badge source).
   Fixture screenshots, dark and light, phone and desktop.
 - Complexity: ⚙️.
@@ -104,14 +109,14 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
   Closed, between Whenever and Answered/Closed; rows say "Back in 1h" / "Back tomorrow 9:00" / "Back Mon 9:00".
 - Analytics: consider one closed event for snooze choice per the add-analytics skill; skip if it answers no product
   question.
-- Update `docs/regression/sesori-questions-and-todos.md` (read state, badge, menu, snooze), run the verification
+- Extend `docs/regression/sesori-questions-and-todos.md` (step 1 added the bridge contract) with the app's read
+  cues, badge, menu and Snoozed group (step 2 adds its own part), run the verification
   below, record it in `TRACKER.md`, and move the plan to `.plan/completed/unified-inbox-unread/`.
 - Complexity: ⚙️.
 
 ## Verification
 
-- L2 automated: bridge `inbox_service_test`, the new route tests, `sesori_inbox_migration_test`,
-  `check_in_timer_listener` coverage; client `inbox_cubit_test`, `inbox_repository_test`, `sesori_inbox_views_test`,
+- L2 automated: bridge `inbox_service_test` (service and routes), `sesori_inbox_read_state_migration_test`; client `inbox_cubit_test`, `inbox_repository_test`, `sesori_inbox_views_test`,
   `sesori_home_screen_test`, `desktop_sesori_screen_test`. `dart analyze --fatal-infos` / `flutter analyze` on every
   touched package.
 - L4 (step 3): a local bridge (sesori-local-testing slots) with the app on a headless iOS simulator, fixture data:
@@ -143,6 +148,13 @@ The Inbox tells the user what they have not looked at yet, and lets them put an 
 - A newer app on an older bridge gets no `unread` and no `readAt`: the badge keeps the waiting count and rows show no
   unread cues (step 2). An older app on a newer bridge ignores the new fields; its page opens still mark pages read.
 - A snooze wakes up to 30 s late (the pass interval). Accepted.
+
+## Review
+
+- Architecture review (implementation of step 1 and this plan), 2026-12-16: approved with findings. Applied: the
+  bridge sends `SesoriInbox.unread`, so the client never recomputes unread and can tell an older bridge; approvals
+  never mark read on open; pages read through `POST /inbox/page/open`; unknown kinds answer 404; test and doc
+  bookkeeping aligned with this plan.
 
 ## Open questions
 

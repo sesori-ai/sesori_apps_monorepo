@@ -17,6 +17,7 @@ _SesoriInbox _$SesoriInboxFromJson(Map json) => _SesoriInbox(
   settledTodoCount: (json['settledTodoCount'] as num).toInt(),
   olderPages: json['olderPages'] as String?,
   olderTodos: json['olderTodos'] as String?,
+  unread: (json['unread'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$SesoriInboxToJson(_SesoriInbox instance) =>
@@ -27,6 +28,7 @@ Map<String, dynamic> _$SesoriInboxToJson(_SesoriInbox instance) =>
       'settledTodoCount': instance.settledTodoCount,
       'olderPages': ?instance.olderPages,
       'olderTodos': ?instance.olderTodos,
+      'unread': ?instance.unread,
     };
 
 _SesoriInboxSettledPages _$SesoriInboxSettledPagesFromJson(Map json) =>
