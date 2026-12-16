@@ -22,22 +22,6 @@ class const _ApprovalsHeading({required final int count}) extends StatelessWidge
   }
 }
 
-/// The heading over the other open items while approvals are pinned above
-/// them.
-class const _OpenItemsHeading() extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    return Padding(
-      padding: const EdgeInsets.only(top: PregoSpacing.md, bottom: PregoSpacing.md),
-      child: Text(
-        context.loc.sesoriInboxOpenHeading,
-        style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textTertiary),
-      ),
-    );
-  }
-}
-
 /// An open approval in the Inbox: its tags, title, command and, for a
 /// secret run, its folder, and its actions right on the card. The card opens
 /// the approval in full.

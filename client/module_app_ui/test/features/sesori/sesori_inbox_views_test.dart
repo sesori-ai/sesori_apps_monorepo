@@ -282,6 +282,56 @@ void main() {
     expect(openedTodos, ["dns"]);
   });
 
+  testWidgets("open items group under coloured priority headings, with a bar for urgent and high", (tester) async {
+    SesoriInboxTodo todo({required String id, required SesoriInboxPriority priority}) =>
+        _dns.copyWith(id: id, title: "Title of $id", priority: priority);
+    when(() => cubit.state).thenReturn(
+      loaded(
+        open: [
+          todo(id: "high", priority: SesoriInboxPriority.high),
+          todo(id: "normal", priority: SesoriInboxPriority.normal),
+          todo(id: "newer", priority: SesoriInboxPriority.unknown),
+          todo(id: "later", priority: SesoriInboxPriority.whenever),
+        ],
+      ).copyWith(waitingPages: [_refund]),
+    );
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+    );
+
+    expect(find.text("Urgent · 1"), findsOneWidget);
+    expect(find.text("High · 1"), findsOneWidget);
+    expect(find.text("Normal · 2"), findsOneWidget, reason: "an unknown priority joins Normal");
+    expect(find.text("Whenever · 1"), findsOneWidget);
+    for (final chip in ["Urgent", "High", "Normal", "Whenever"]) {
+      expect(find.text(chip), findsNothing, reason: "the rows carry no priority chip");
+    }
+    double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
+    expect(top("sesori-priority-heading-high"), greaterThan(top("sesori-question-refund")));
+    expect(top("sesori-todo-newer"), lessThan(top("sesori-priority-heading-whenever")));
+
+    final light = PregoDesignSystem.light.colors;
+    Color? bar(String id) =>
+        (tester.widget<DecoratedBox>(find.byKey(Key("sesori-priority-bar-$id"))).decoration as BoxDecoration).color;
+    expect(bar("refund"), light.pointerWarningFill);
+    expect(bar("high"), light.fgBrandPrimary);
+    expect(find.byKey(const Key("sesori-priority-bar-normal")), findsNothing);
+    expect(find.byKey(const Key("sesori-priority-bar-later")), findsNothing);
+    expect(
+      tester
+          .widget<Opacity>(
+            find.ancestor(of: find.byKey(const Key("sesori-todo-later")), matching: find.byType(Opacity)).first,
+          )
+          .opacity,
+      0.75,
+    );
+    expect(
+      find.ancestor(of: find.byKey(const Key("sesori-todo-normal")), matching: find.byType(Opacity)),
+      findsNothing,
+    );
+  });
+
   testWidgets("a page's row sums up its one question's choices, or says how many questions it asks", (tester) async {
     final choice = _page(
       id: "choice",

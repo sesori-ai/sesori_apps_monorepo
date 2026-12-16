@@ -78,7 +78,7 @@ No wire, bridge or database change in any step.
 ### Step 2/3: priority sections and the leading bar
 
 - Group the open rows under per-priority section headers: "Urgent · N", "High · N", "Normal · N", "Whenever · N".
-  An unknown priority joins Normal. The headers are coloured on a tinted band; each row gets the 3px bar; Whenever
+  An unknown priority joins Normal. The detail page and approval cards keep their priority chip. The headers are coloured on a tinted band; each row gets the 3px bar; Whenever
   rows are dimmed; the priority chip leaves the rows. The "Questions and To-dos" heading goes.
 - Colours come from the Prego tokens named under Decisions, per brightness. Keep them in one small helper in the
   views file; don't add a new design-system primitive unless the mock's band and bar turn out to need one.
@@ -121,12 +121,12 @@ across pages and To-dos, which would interleave two cursor-paged lists (see Open
 
 - Desktop's stored tab: an old `questions` or `todos` value opens Inbox. That is the intended outcome.
 - Answering is one step slower for one-tap pages: the user opens the page. The user chose this.
-- Two settled sections (Answered, Closed) remain under one tab. This is accepted for phase 1.
+- Two settled sections (Answered, Closed) remain under one tab. This is accepted for phase 1 (see Open notes).
 
-## Open questions
+## Open notes
 
-- Should Answered and Closed merge into one history section? That needs a merged, time-ordered page across two
-  cursors. It would be cleanest as one bridge history endpoint, so it belongs with phase 2's protocol work.
+- Answered and Closed stay two folded sections for phase 1 (coordinator decision, 2026-12-16); revisit merging them
+  into one history in phase 2, where a merged, time-ordered history across two cursors fits the bridge protocol work.
 
 ## Later phases (rough; each becomes its own plan when it starts)
 

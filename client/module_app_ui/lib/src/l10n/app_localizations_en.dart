@@ -4987,7 +4987,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriInboxEmpty => 'Nothing waits for you.';
 
   @override
-  String get sesoriInboxOpenHeading => 'Questions and To-dos';
+  String sesoriInboxPrioritySection(String priority, int count) {
+    return '$priority · $count';
+  }
 
   @override
   String sesoriQuestionChoices(String choices) {

@@ -34,14 +34,20 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 
 ### Inbox tab
 
-- Approvals pin on top under "Waiting for your approval" (see Approvals). Below them, under "Questions and To-dos"
-  while approvals show, every waiting page and every other open To-do is one flat row, sorted together by priority,
-  then oldest first. Answered (pages) and Closed (To-dos) follow as two folded sections.
+- Approvals pin on top under "Waiting for your approval" (see Approvals). Below them, every waiting page and every
+  other open To-do is one flat row, sorted together by priority, then oldest first, under a heading per priority:
+  "Urgent · <n>", "High · <n>", "Normal · <n>" (an unknown priority joins it) and "Whenever · <n>". Answered (pages)
+  and Closed (To-dos) follow as two folded sections.
+- Urgent is orange and High blue, never red (red stands for unread): their headings are bold in that colour on a band
+  of it at about 14% opacity, and each of their rows has a 3px bar in it at its leading edge. Dark uses
+  `fgWarningPrimary` and `borderBrand`; light uses `smallWarningText`/`textBrandSecondary` for text and
+  `pointerWarningFill`/`fgBrandPrimary` for bands and bars. Normal's heading is plain, Whenever's grey, and Whenever
+  rows are dimmed to 75%; neither has a bar.
 - A row shows a glyph for its kind (a question mark for a page, a checklist for a To-do), the title, a one-line
-  summary, then tags, and a chevron. The whole row opens the item; its text is selectable on desktop.
+  summary, then tags (no priority: its heading says it), and a chevron. The whole row opens the item; its text is selectable on desktop.
 - A page's summary is its one question's title when that differs from the page title; otherwise, for a page with one
-  choice question, "Answer: <option> / <option>"; otherwise "<n> questions". Its tags are the priority, "from
-  <agent>" when Sesori filed it for an agent, and "Updated" when Sesori changed it.
+  choice question, "Answer: <option> / <option>"; otherwise "<n> questions". Its tags are "from <agent>" when
+  Sesori filed it for an agent, and "Updated" when Sesori changed it.
 - The list answers no page itself: a tap on a page's row opens the shared question page, titled with the page title
   and "From <agent>" when it has one. The lists load again when the page closes.
 - `move_agent` has the bridge file a page of its own, "Move <agent> to <profile>?", from that agent: an intro on
@@ -105,7 +111,7 @@ the Inbox use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 ### To-dos
 
 - An open To-do's row shows the title and a one-line summary as plain text (Sesori's `summary`, or the first non-empty line
-  of the details without Markdown marks), then tags: priority, "for <agent>", and "Refining" while the user's
+  of the details without Markdown marks), then tags: "for <agent>", and "Refining" while the user's
   refine request waits, otherwise "Updated" when Sesori changed it.
 - Under "Closed", settled To-dos (newest first) show who closed them instead of tags: "Done", "Done · note",
   "Rejected", "Rejected · note" or "Withdrawn by Sesori · <reason>".
