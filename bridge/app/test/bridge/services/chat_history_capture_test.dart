@@ -2471,6 +2471,31 @@ void main() {
         }
       });
 
+      test("a replay keeps the stored prompt id, under the same id or another one", () async {
+        for (final replayId in ["live", "replay"]) {
+          final history = createTestChatHistory(
+            sessionRepository: _FakeSessionRepository(
+              transcript: [_messageWithText(id: replayId, text: "Fixture request", createdAt: 100, promptId: null)],
+            ),
+          );
+          await _captureMessageWithParts(
+            history: history,
+            message: _messageWithText(id: "live", text: "Fixture request", createdAt: 100, promptId: "prompt-1"),
+          );
+
+          await history.service.backfillSession(sessionId: "ses_a");
+
+          final stored = await _storedMessages(history: history, sessionId: "ses_a");
+          expect(
+            [
+              for (final message in stored)
+                if (message.info case MessageUser(:final id, :final promptId)) (id, promptId),
+            ],
+            [(replayId, "prompt-1")],
+          );
+        }
+      });
+
       test(
         "marking a send as not sent replaces a sent stamp or stamps an unstamped request, and announces each",
         () async {

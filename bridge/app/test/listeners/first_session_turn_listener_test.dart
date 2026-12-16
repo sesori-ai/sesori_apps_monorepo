@@ -37,9 +37,10 @@ void main() {
 
   final prompt = [_user(), _part(messageId: "user", text: "Please help")];
 
-  test("records once Sesori's reply to the user's prompt finishes with text", () async {
+  test("records Sesori's reply to the user's prompt once the chat goes idle, with no completion time", () async {
+    // Claude Code's shape: no message carries a completion time.
     expect(await requestsAfter([...prompt, _reply(), _part(messageId: "reply", text: "Done")]), 0);
-    expect(await requestsAfter([_reply(completed: true)]), 1);
+    expect(await requestsAfter([_idle(sessionId: _chatId)]), 1);
   });
 
   test("counts text that only streams in as deltas, and an attachment-only prompt", () async {
@@ -59,18 +60,23 @@ void main() {
       _reply(),
       _part(messageId: "reply", text: ""),
       delta,
-      _reply(completed: true),
+      _idle(sessionId: _chatId),
     ];
     expect(await requestsAfter(events), 1);
   });
 
-  test("records a reply that completes before its text arrives", () async {
-    const idle = SesoriSseEvent.sessionStatus(sessionID: _chatId, status: SessionStatus.idle());
-    expect(await requestsAfter([...prompt, _reply(completed: true), _part(messageId: "reply", text: "Done"), idle]), 1);
+  test("records a reply whose text arrives before its message", () async {
+    expect(
+      await requestsAfter([...prompt, _part(messageId: "reply", text: "Done"), _reply(), _idle(sessionId: _chatId)]),
+      1,
+    );
   });
 
   test("ignores an empty prompt row", () async {
-    expect(await requestsAfter([_user(), _reply(), _part(messageId: "reply", text: "Hi"), _reply(completed: true)]), 0);
+    expect(
+      await requestsAfter([_user(), _reply(), _part(messageId: "reply", text: "Hi"), _idle(sessionId: _chatId)]),
+      0,
+    );
   });
 
   test("ignores a partial reply that ends in an error", () async {
@@ -87,26 +93,48 @@ void main() {
         time: null,
       ),
     );
-    const idle = SesoriSseEvent.sessionStatus(sessionID: _chatId, status: SessionStatus.idle());
-    expect(await requestsAfter([...prompt, _reply(), _part(messageId: "reply", text: "Part"), error, idle]), 0);
+    expect(
+      await requestsAfter([
+        ...prompt,
+        _reply(),
+        _part(messageId: "reply", text: "Part"),
+        error,
+        _idle(sessionId: _chatId),
+      ]),
+      0,
+    );
+  });
+
+  test("ignores a partial reply whose session failed before going idle", () async {
+    const failed = SesoriSseEvent.sessionError(sessionID: _chatId);
+    expect(
+      await requestsAfter([
+        ...prompt,
+        _reply(),
+        _part(messageId: "reply", text: "Part"),
+        failed,
+        _idle(sessionId: _chatId),
+      ]),
+      0,
+    );
   });
 
   test("a notice ends the prompt's turn, so the reply to the notice does not count", () async {
     final events = [
       ...prompt,
-      _reply(id: "notice", sender: MessageSender.sesori, completed: true),
+      _reply(id: "notice", sender: MessageSender.sesori),
       _part(messageId: "notice", text: "An agent finished"),
       _reply(),
       _part(messageId: "reply", text: "Noted"),
-      _reply(completed: true),
+      _idle(sessionId: _chatId),
     ];
     expect(await requestsAfter(events), 0);
   });
 
   test("ignores unprompted replies, blank text and agents' sessions", () async {
-    expect(await requestsAfter([_reply(), _part(messageId: "reply", text: "Hi"), _reply(completed: true)]), 0);
+    expect(await requestsAfter([_reply(), _part(messageId: "reply", text: "Hi"), _idle(sessionId: _chatId)]), 0);
     expect(
-      await requestsAfter([...prompt, _reply(), _part(messageId: "reply", text: " "), _reply(completed: true)]),
+      await requestsAfter([...prompt, _reply(), _part(messageId: "reply", text: " "), _idle(sessionId: _chatId)]),
       0,
     );
     final agentTurn = [
@@ -114,7 +142,7 @@ void main() {
       _part(messageId: "user", text: "Go", sessionId: "ses-agent"),
       _reply(sessionId: "ses-agent"),
       _part(messageId: "reply", text: "Ok", sessionId: "ses-agent"),
-      _reply(sessionId: "ses-agent", completed: true),
+      _idle(sessionId: "ses-agent"),
     ];
     expect(await requestsAfter(agentTurn), 0);
   });
@@ -136,7 +164,6 @@ SesoriSseEvent _reply({
   String id = "reply",
   String sessionId = _chatId,
   MessageSender sender = MessageSender.agent,
-  bool completed = false,
 }) => SesoriSseEvent.messageUpdated(
   info: Message.assistant(
     id: id,
@@ -145,7 +172,7 @@ SesoriSseEvent _reply({
     modelID: null,
     providerID: null,
     sender: sender,
-    time: MessageTime(created: 1, completed: completed ? 2 : null),
+    time: const MessageTime(created: 1, completed: null),
     notice: null,
   ),
 );
@@ -154,3 +181,6 @@ SesoriSseEvent _part({required String messageId, required String text, String se
     SesoriSseEvent.messagePartUpdated(
       part: MessagePart.text(id: "$messageId-text", sessionID: sessionId, messageID: messageId, text: text),
     );
+
+SesoriSseEvent _idle({required String sessionId}) =>
+    SesoriSseEvent.sessionStatus(sessionID: sessionId, status: const SessionStatus.idle());
